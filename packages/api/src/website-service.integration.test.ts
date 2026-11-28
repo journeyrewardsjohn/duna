@@ -46,7 +46,9 @@ vi.mock("@openai/agents", () => ({
   },
 }));
 import {
+  discardWebsiteChanges,
   processWebsiteRevision,
+  saveWebsiteEdit,
   processPendingWebsiteRevisions,
   requestWebsiteRevision,
   updateWebsiteBrief,
@@ -398,5 +400,130 @@ describe("website generation durable lifecycle", () => {
       "failed",
     );
     expect((await db.query.websiteSites.findFirst())?.draft).toBeNull();
+  });
+});
+
+describe("website changes wait for a person to publish", () => {
+  const site = async () =>
+    (await db.query.websiteSites.findFirst({
+      where: eq(schema.websiteSites.id, siteId),
+    }))!;
+  const statusOf = async (id: string) =>
+    (
+      await db.query.websiteRevisions.findFirst({
+        where: eq(schema.websiteRevisions.id, id),
+      })
+    )?.status;
+  async function live() {
+    const r = await revision({
+      status: "published",
+      operationId: crypto.randomUUID(),
+      document: { ...doc, creditCost: 0 },
+      createdAt: new Date(Date.now() - 60_000),
+    });
+    await db
+      .update(schema.websiteSites)
+      .set({ draft: doc, publishedRevisionId: r.id })
+      .where(eq(schema.websiteSites.id, siteId));
+    return r;
+  }
+
+  it("a proposal from Duna becomes an unpublished version and never goes live", async () => {
+    const published = await live();
+    const proposal = await requestWebsiteRevision(actor, {
+      siteId,
+      prompt: "Change the headline to: Winter leagues start 6 January",
+      operationId: crypto.randomUUID(),
+    });
+    state.run.mockResolvedValue({
+      finalOutput: { ...doc, headline: "Winter leagues start 6 January" },
+    });
+    await processWebsiteRevision(proposal.id);
+    expect(await statusOf(proposal.id)).toBe("draft");
+    const after = await site();
+    expect(after.publishedRevisionId).toBe(published.id);
+    expect(after.publishingRevisionId).toBeNull();
+    expect(after.provisioningStatus).toBe("draft");
+    expect((after.draft as { headline: string }).headline).toBe(
+      "Winter leagues start 6 January",
+    );
+  });
+
+  it("a hand edit is saved as a free unpublished version, replay-safe", async () => {
+    const published = await live();
+    const operation = crypto.randomUUID();
+    const input = {
+      siteId,
+      document: { ...doc, headline: "Summer camps are open" },
+      summary: "Headline: Summer camps are open",
+      operationId: operation,
+    };
+    const first = await saveWebsiteEdit(actor, input);
+    const again = await saveWebsiteEdit(actor, input);
+    expect(again.id).toBe(first.id);
+    expect(first.status).toBe("draft");
+    expect((first.document as { creditCost: number }).creditCost).toBe(0);
+    expect(await balance()).toBe(1000);
+    const after = await site();
+    expect(after.publishedRevisionId).toBe(published.id);
+    expect((after.draft as { headline: string }).headline).toBe(
+      "Summer camps are open",
+    );
+  });
+
+  it("refuses a hand edit while Duna is making a change", async () => {
+    await revision({ status: "generating", operationId: crypto.randomUUID() });
+    await expect(
+      saveWebsiteEdit(actor, {
+        siteId,
+        document: doc,
+        summary: "Headline edit",
+        operationId: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow("still making a change");
+  });
+
+  it("discard puts the draft back to the live version and keeps the live site", async () => {
+    const published = await live();
+    const one = await saveWebsiteEdit(actor, {
+      siteId,
+      document: { ...doc, headline: "One" },
+      summary: "Headline: One",
+      operationId: crypto.randomUUID(),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const two = await saveWebsiteEdit(actor, {
+      siteId,
+      document: { ...doc, headline: "Two" },
+      summary: "Headline: Two",
+      operationId: crypto.randomUUID(),
+    });
+    expect(
+      await discardWebsiteChanges(actor, { siteId, fromRevisionId: two.id }),
+    ).toEqual({ discarded: 1 });
+    expect(((await site()).draft as { headline: string }).headline).toBe("One");
+    expect(await discardWebsiteChanges(actor, { siteId })).toEqual({
+      discarded: 1,
+    });
+    expect(await statusOf(one.id)).toBe("discarded");
+    expect(await statusOf(two.id)).toBe("discarded");
+    const after = await site();
+    expect(after.publishedRevisionId).toBe(published.id);
+    expect((after.draft as { headline: string }).headline).toBe(doc.headline);
+  });
+
+  it("a coach can neither edit nor discard", async () => {
+    const coach: ApiActor = { ...actor, roles: ["coach"], scopes: [] };
+    await expect(
+      saveWebsiteEdit(coach, {
+        siteId,
+        document: doc,
+        summary: "Headline edit",
+        operationId: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow("authorized club owner");
+    await expect(discardWebsiteChanges(coach, { siteId })).rejects.toThrow(
+      "authorized club owner",
+    );
   });
 });

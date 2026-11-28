@@ -131,7 +131,7 @@ that slug. Names are the keys in `hqRoutes`.
 
 | Old address               | New address                         | Outcome | Name                       | Reason                                                                   |
 | ------------------------- | ----------------------------------- | ------- | -------------------------- | ------------------------------------------------------------------------ |
-| `/website`                | `/website`                          | Stayed  | `website`                  | IA: Website.                                                             |
+| `/website`                | `/website`                          | Moved   | `website`                  | H-WEBSITE: rebuilt in `app/(next)`; `?site=`, `?new=1`, `?plan=`.        |
 | `/marketing` (`[module]`) | `/marketing` (`[module]`)           | Stayed  | `module`                   | IA: Marketing.                                                           |
 | `/marketing/create`       | `/marketing/create`                 | Stayed  | `marketingCreate`          |                                                                          |
 | `/audiences`              | `/marketing/audiences`              | Moved   | `marketingAudiences`       | IA: Marketing › Audiences (R2 proposal).                                 |

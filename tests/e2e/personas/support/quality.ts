@@ -86,6 +86,16 @@ export class QualityMonitor {
       if (message.type() !== "error") return;
       if (this.isThirdPartyLoadError(message.text(), message.location().url))
         return;
+      // The monitor's own init script (`install`) is injected into every
+      // frame, including script-free sandboxed previews (HQ Website), where
+      // the browser refuses to run it. That refusal is the harness's, not
+      // the app's.
+      if (
+        /^Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed/.test(
+          message.text(),
+        )
+      )
+        return;
       this.issues.push({
         kind: "console-error",
         detail: message.text(),
