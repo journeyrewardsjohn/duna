@@ -150,53 +150,6 @@
     border-top: 1px solid var(--hairline);
   }
 }
-
-/* Operator setup and finance stay on the same neutral workspace ground. */
-
-.hq-shell .settings-center__nav button.active {
-  color: var(--hq-ink);
-  background: var(--hq-tint);
-  transform: none;
-}
-.hq-shell .settings-center__nav button.active small {
-  color: var(--hq-muted);
-}
-.hq-shell .settings-readiness {
-  color: var(--hq-ink);
-  background: var(--hq-surface);
-  border-color: var(--hq-border);
-  box-shadow: none;
-}
-.hq-shell .settings-readiness h2 {
-  color: var(--hq-ink);
-  font-weight: 500;
-  font-size: clamp(1.5rem, 2.5vw, 2rem);
-  line-height: 1.15;
-}
-.hq-shell .settings-readiness :is(p, .hq-eyebrow, small, li) {
-  color: var(--hq-muted);
-}
-.hq-shell .settings-readiness__score {
-  background: conic-gradient(
-    var(--hq-ink) var(--settings-completion),
-    var(--hq-tint) 0
-  );
-}
-.hq-shell .settings-readiness__score::before {
-  background: var(--hq-surface);
-  border-color: var(--hq-border);
-}
-.hq-shell .settings-readiness > ul {
-  background: var(--hq-tint);
-  border-color: var(--hq-border);
-}
-.hq-shell .settings-readiness > ul li svg:first-child {
-  color: var(--hq-ink);
-}
-.hq-shell .settings-readiness .hq-button {
-  color: var(--hq-surface);
-  background: var(--hq-ink);
-}
 .hq-shell
   .guided-product-builder
   :is(
@@ -951,15 +904,6 @@ body[data-zone="operator"]
   :is(.product-performance-metrics article:first-child)
   :is(strong, .duna-numeric) {
   color: var(--hq-text);
-}
-body[data-zone="operator"]
-  .hq-shell--focused
-  .settings-readiness
-  :is(h2, p, .hq-eyebrow) {
-  color: var(--hq-text);
-}
-body[data-zone="operator"] .hq-shell--focused .settings-readiness p {
-  color: var(--hq-muted);
 }
 @media (max-width: 720px) {
   .hq-shell--focused.hq-shell--immersive .duna-action-center__launcher {

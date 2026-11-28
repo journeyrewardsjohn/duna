@@ -358,7 +358,7 @@ export function MembershipForm({
         ) : waivers.length === 0 ? (
           <p className="pt-quiet">
             No active waiver yet.{" "}
-            <a className="of-inline-link" href="/settings?section=waivers">
+            <a className="of-inline-link" href="/settings/waivers">
               Add one in Settings
             </a>
           </p>

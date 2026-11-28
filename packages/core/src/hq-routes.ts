@@ -163,7 +163,16 @@ export const hqRoutes = {
   marketingPromoCodes: "/marketing/promo-codes",
 
   // Account menu.
+  /** Settings (H-SETTINGS): the overview of every club setting and where it lives. */
   settings: "/settings",
+  /** What Duna costs the club; payments readers only (`?billing=` on return). */
+  settingsPlan: "/settings/plan",
+  /** Time zone, legal name and address. */
+  settingsBusiness: "/settings/business",
+  /** The waiver library. */
+  settingsWaivers: "/settings/waivers",
+  /** Add a waiver, or a new version of one (`?revise=<id>`). */
+  settingsWaiverNew: "/settings/waivers/new",
   account: "/account",
 
   /** Generic operator module page; prefer hqModuleHref(slug). */

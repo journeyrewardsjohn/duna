@@ -36,6 +36,9 @@ export const hq: SurfaceContract = {
     "apps/hq/components/reports/",
     "apps/hq/app/(next)/(hq)/website/",
     "apps/hq/components/website/",
+    "apps/hq/app/(next)/(hq)/settings/",
+    "apps/hq/app/(next)/(hq)/account/",
+    "apps/hq/components/settings/",
   ],
   checks: [
     { kind: "noFontPackages", app: "hq" },
@@ -92,6 +95,7 @@ export const hq: SurfaceContract = {
       "apps/hq/components/events",
       "apps/hq/components/reports",
       "apps/hq/components/website",
+      "apps/hq/components/settings",
     ].map((root) => ({
       kind: "treeExcludes" as const,
       root,

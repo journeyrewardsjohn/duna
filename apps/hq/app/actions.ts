@@ -174,70 +174,6 @@ function friendlyErrorMessage(error: unknown): string {
   return message;
 }
 
-type WaiverSectionDraft = {
-  readonly id: string;
-  readonly title: string;
-  readonly markdown: string;
-  readonly acknowledgementRequired: boolean;
-};
-
-function waiverSections(formData: FormData): WaiverSectionDraft[] {
-  const serializedSections = optionalField(formData, "keySections") || "[]";
-  let sections: unknown;
-  try {
-    sections = JSON.parse(serializedSections);
-  } catch {
-    throw new Error(
-      "Duna could not read the highlighted sections. Remove and add the affected section again.",
-    );
-  }
-  if (!Array.isArray(sections)) {
-    throw new Error("The highlighted sections could not be read.");
-  }
-  if (sections.length > 20) {
-    throw new Error("A waiver can include up to 20 highlighted sections.");
-  }
-  return sections.map((section, index) => {
-    if (!section || typeof section !== "object") {
-      throw new Error(
-        `Key section ${index + 1} is invalid. Remove it and add it again.`,
-      );
-    }
-    const candidate = section as Record<string, unknown>;
-    const id = typeof candidate.id === "string" ? candidate.id.trim() : "";
-    const title =
-      typeof candidate.title === "string" ? candidate.title.trim() : "";
-    const markdown =
-      typeof candidate.markdown === "string" ? candidate.markdown.trim() : "";
-    if (!id || id.length > 80) {
-      throw new Error(
-        `Key section ${index + 1} needs a valid section identifier.`,
-      );
-    }
-    if (!title || title.length > 160) {
-      throw new Error(
-        `Key section ${index + 1} needs a title of 160 characters or fewer.`,
-      );
-    }
-    if (!markdown || markdown.length > 100_000) {
-      throw new Error(
-        `Key section ${index + 1} needs text between 1 and 100,000 characters.`,
-      );
-    }
-    if (typeof candidate.acknowledgementRequired !== "boolean") {
-      throw new Error(
-        `Key section ${index + 1} acknowledgement setting is invalid.`,
-      );
-    }
-    return {
-      id,
-      title,
-      markdown,
-      acknowledgementRequired: candidate.acknowledgementRequired,
-    };
-  });
-}
-
 function errorState(error: unknown): OperatorActionState {
   return result("error", friendlyErrorMessage(error));
 }
@@ -255,54 +191,6 @@ function revalidateOperator() {
   revalidatePath("/settings");
   revalidatePath("/setup/places");
   revalidatePath("/setup/places", "layout");
-}
-
-export async function createWaiverAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const sections = waiverSections(formData);
-    const playerAcknowledgementAge = optionalNumberField(
-      formData,
-      "playerAcknowledgementMinimumAge",
-    );
-    if (
-      playerAcknowledgementAge !== undefined &&
-      (playerAcknowledgementAge < 13 || playerAcknowledgementAge > 17)
-    ) {
-      throw new Error(
-        "Player acknowledgement can start from age 13 through 17.",
-      );
-    }
-    const caller = await getServerCaller();
-    const created = await caller.operator.createWaiver({
-      waiverDocumentId: optionalField(formData, "waiverDocumentId"),
-      title: field(formData, "title"),
-      markdown: field(formData, "markdown"),
-      sourceFilename: optionalField(formData, "sourceFilename"),
-      sourceMimeType: optionalField(formData, "sourceMimeType"),
-      requiresSignature: field(formData, "requiresSignature") !== "false",
-      signatureValidityDays: numberField(formData, "signatureValidityDays"),
-      requiresParentForMinors:
-        field(formData, "requiresParentForMinors") !== "false",
-      playerAcknowledgementMinimumAge: playerAcknowledgementAge,
-      keySections: sections,
-      appliesToMembers: field(formData, "appliesToMembers") === "true",
-      appliesToBookings: field(formData, "appliesToBookings") === "true",
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidatePath("/settings");
-    revalidatePath("/offerings");
-    return result(
-      "success",
-      "Waiver saved in the club library.",
-      undefined,
-      created.id,
-    );
-  } catch (error) {
-    return errorState(error);
-  }
 }
 
 export async function updateCommerceSettingsAction(
@@ -340,34 +228,6 @@ export async function updateCommerceSettingsAction(
       "success",
       "Business address and automatic-tax preference saved.",
     );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function updateOrganizationProfileAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const volleyballType = field(formData, "volleyballType");
-    if (!["beach", "indoor", "both"].includes(volleyballType)) {
-      throw new Error("Choose beach volleyball, indoor volleyball, or both.");
-    }
-    const caller = await getServerCaller();
-    await caller.operator.updateOrganizationProfile({
-      name: field(formData, "name"),
-      timezone: field(formData, "timezone"),
-      volleyballTypes:
-        volleyballType === "both"
-          ? ["beach", "indoor"]
-          : volleyballType === "indoor"
-            ? ["indoor"]
-            : ["beach"],
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result("success", "Business details saved across Duna HQ.");
   } catch (error) {
     return errorState(error);
   }
@@ -1711,66 +1571,6 @@ export async function startStripeOnboardingAction(
       "Stripe’s secure onboarding link is ready. You must personally complete its identity and legal steps.",
       onboarding.onboardingUrl,
     );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function startOrganizationPlanCheckoutAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  void _previous;
-  const plan = field(formData, "plan");
-  const interval = field(formData, "interval");
-  const uploadPackQuantity = Number(field(formData, "uploadPackQuantity") || 0);
-  const livePackQuantity = Number(field(formData, "livePackQuantity") || 0);
-  if (
-    !["small-club", "club"].includes(plan) ||
-    !["month", "year"].includes(interval)
-  ) {
-    return result("error", "Choose a valid organization plan and interval.");
-  }
-  try {
-    const caller = await getServerCaller();
-    const origin = await hqOrigin();
-    const checkout = await caller.operator.startPlanCheckout({
-      plan: plan as "small-club" | "club",
-      interval: interval as "month" | "year",
-      uploadPackQuantity,
-      livePackQuantity,
-      payAsYouGo: formData.get("payAsYouGo") === "on",
-      successUrl: `${origin}/settings?section=business&billing=success`,
-      cancelUrl: `${origin}/settings?section=business&billing=cancelled`,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    if (!checkout.url) {
-      return result("error", "Stripe did not return a secure checkout link.");
-    }
-    return result(
-      "success",
-      "Your secure organization-plan checkout is ready.",
-      checkout.url,
-    );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function openOrganizationBillingPortalAction(
-  _previous: OperatorActionState,
-  _formData: FormData,
-): Promise<OperatorActionState> {
-  void _previous;
-  void _formData;
-  try {
-    const caller = await getServerCaller();
-    const origin = await hqOrigin();
-    const portal = await caller.operator.openPlanBillingPortal({
-      returnUrl: `${origin}/settings?section=business`,
-    });
-    return result("success", "Stripe billing management is ready.", portal.url);
   } catch (error) {
     return errorState(error);
   }
