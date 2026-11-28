@@ -82,7 +82,10 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   const { writes, turns } = await installAskDunaFixture(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`${hqBaseUrl}/marketing`);
+  // Promo codes and Marketing are still legacy pages (Schedule, Inbox,
+  // Reports and Settings moved to the new shell; Website hides the floating
+  // surface for its own composer and is being rebuilt).
+  await page.goto(`${hqBaseUrl}/marketing/promo-codes`);
   const floating = page.getByRole("region", { name: "Floating Ask Duna" });
   const input = floating.getByRole("textbox", { name: "Ask Duna anything" });
   await expect(floating).toBeHidden();
@@ -95,21 +98,21 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
     mimeType: "text/plain",
     buffer: Buffer.from("Two courts available"),
   });
-  // Schedule, Inbox and Reports moved to the new shell; Settings is still a
-  // legacy page (Website hides the floating surface for its own composer).
-  const settingsLink = page
-    .getByRole("link", { name: "Settings", exact: true })
+  const marketingLink = page
+    .getByRole("link", { name: "Marketing", exact: true })
     .first();
-  if (!(await settingsLink.isVisible()))
+  if (!(await marketingLink.isVisible()))
     await page.locator(".hq-mobile-navigation-more > summary").click();
   await page
-    .getByRole("link", { name: "Settings", exact: true })
+    .getByRole("link", { name: "Marketing", exact: true })
     .filter({ visible: true })
     .click();
-  await expect(page).toHaveURL(`${hqBaseUrl}/settings`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/marketing`);
   await expect(input).toHaveValue("Help plan next week");
   await expect(floating.getByText("courts.txt", { exact: true })).toBeVisible();
-  await expect(floating.locator(".ask-duna-context")).toContainText("Settings");
+  await expect(floating.locator(".ask-duna-context")).toContainText(
+    "Marketing",
+  );
   await page.screenshot({
     path: testInfo.outputPath("floating-ask-duna.png"),
     style: "nextjs-portal { display: none; }",
@@ -122,24 +125,15 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   await expect(
     floating.getByText("Ready for your review", { exact: true }),
   ).toBeVisible();
-  await expect(page).toHaveURL(`${hqBaseUrl}/settings`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/marketing`);
   expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
   expect(writes.find((row) => row.path === "conversations")?.body.page).toBe(
-    "/settings",
+    "/marketing",
   );
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
   await floating.getByRole("button", { name: "Minimize Ask Duna" }).click();
   await expect(floating).toBeHidden();
   await expect(floatingReturnTarget(page)).toBeFocused();
-  const marketingLink = page
-    .getByRole("link", { name: "Marketing", exact: true })
-    .first();
-  if (!(await marketingLink.isVisible()))
-    await page.locator(".hq-mobile-navigation-more > summary").click();
-  await page
-    .getByRole("link", { name: "Marketing", exact: true })
-    .filter({ visible: true })
-    .click();
   await expect(page).toHaveURL(`${hqBaseUrl}/marketing`);
   await openFloating(page);
   await expect(input).toBeEnabled();

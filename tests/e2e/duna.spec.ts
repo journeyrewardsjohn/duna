@@ -526,10 +526,10 @@ test("account controls, profile editing, and legal documents stay reachable", as
 
   await page.goto(`${hqBaseUrl}/account`);
   await expect(
-    page.getByRole("heading", { name: "Your Duna identity." }),
+    page.getByRole("heading", { level: 1, name: "Your account" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /Review deletion requirements/ }),
+    page.getByRole("button", { name: "See what deleting needs" }),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

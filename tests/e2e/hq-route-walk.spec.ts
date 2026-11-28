@@ -72,6 +72,17 @@ const offering = "d0130000-0000-4000-8000-000000000102";
 const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.ask]: ["/ask", "/ask/history"],
   [hqRoutes.module]: ["/events", "/marketing"],
+  // Settings (H-SETTINGS): back from the payment page, and a new version of
+  // a waiver that isn't in the library.
+  [hqRoutes.settingsPlan]: [
+    "/settings/plan",
+    "/settings/plan?billing=success",
+    "/settings/plan?billing=cancelled",
+  ],
+  [hqRoutes.settingsWaiverNew]: [
+    "/settings/waivers/new",
+    "/settings/waivers/new?revise=00000000-0000-4000-8000-000000000000",
+  ],
   // Reports (H-REPORTS): the rows behind each number, and an unknown report.
   [hqRoutes.reportsDetail]: [
     "/reports/activity",
