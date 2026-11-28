@@ -17,6 +17,7 @@ import {
   type OperatorActivityDetail,
   type OperatorDivisionDetail,
 } from "./contracts";
+import { reportsOverviewSchema } from "./contracts/reports";
 import {
   MONEY_PATHS,
   REVIEWED_VISIBLE_PATHS,
@@ -303,6 +304,27 @@ describe("operator procedures return money only to payments roles", () => {
       }
     }
   });
+
+  it.each(ROLES)("operator.reports.overview as %s", async (role) => {
+    const scopes = scopesForRoles([role]);
+    const call = callerFor(role).operator.reports.overview({
+      period: "last-90-days",
+    });
+    if (!scopes.includes("*") && !scopes.includes("reports:read")) {
+      await expect(call).rejects.toThrow();
+      return;
+    }
+    const report = await call;
+    expect(report.access.money).toBe(SEES_AMOUNTS[role]);
+    if (SEES_AMOUNTS[role]) {
+      expect(report.earnings?.collectedMinor).toBeGreaterThan(0);
+    } else {
+      // Absent, never zero, and no amount anywhere in the answer.
+      expect(report.earnings).toBeUndefined();
+      expect("earnings" in report).toBe(false);
+      expect(JSON.stringify(report)).not.toMatch(/Minor"|amount/i);
+    }
+  });
 });
 
 const MONEY_LIKE =
@@ -349,6 +371,7 @@ describe("every money-like output field is reviewed", () => {
     activityDetail: operatorActivityDetailSchema,
     workspace: operatorWorkspaceSchema,
     memberProfile: operatorMemberProfileSchema,
+    reports: reportsOverviewSchema,
   };
   it.each(Object.keys(schemas) as MoneyRedactedOutput[])("%s", (output) => {
     const reviewed = new Set<string>([

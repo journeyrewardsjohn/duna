@@ -117,6 +117,11 @@ export const MONEY_PATHS = {
     ],
     paidState: [],
   },
+  /** H-REPORTS: earnings is the only money in a report. */
+  reports: {
+    amounts: ["earnings"],
+    paidState: [],
+  },
 } as const satisfies Record<
   string,
   { readonly amounts: readonly string[]; readonly paidState: readonly string[] }
@@ -165,6 +170,7 @@ export const REVIEWED_VISIBLE_PATHS: Record<
     // The refund records stay (reason, status); their amounts are redacted.
     "purchases[].refunds",
   ],
+  reports: [],
 };
 
 function omitPath(value: unknown, segments: readonly string[]): unknown {

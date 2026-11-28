@@ -129,16 +129,16 @@ that slug. Names are the keys in `hqRoutes`.
 
 ### Grow
 
-| Old address               | New address                         | Outcome | Name                      | Reason                                                                   |
-| ------------------------- | ----------------------------------- | ------- | ------------------------- | ------------------------------------------------------------------------ |
-| `/website`                | `/website`                          | Stayed  | `website`                 | IA: Website.                                                             |
-| `/marketing` (`[module]`) | `/marketing` (`[module]`)           | Stayed  | `module`                  | IA: Marketing.                                                           |
-| `/marketing/create`       | `/marketing/create`                 | Stayed  | `marketingCreate`         |                                                                          |
-| `/audiences`              | `/marketing/audiences`              | Moved   | `marketingAudiences`      | IA: Marketing › Audiences (R2 proposal).                                 |
-| `/audiences/create`       | `/marketing/audiences/create`       | Moved   | `marketingAudienceCreate` |                                                                          |
-| `/audiences/[audienceId]` | `/marketing/audiences/[audienceId]` | Moved   | `marketingAudience`       |                                                                          |
-| `/promo-codes`            | `/marketing/promo-codes`            | Moved   | `marketingPromoCodes`     | IA: Marketing › Promo codes (R2 proposal). Q1 fixes the demo-mode crash. |
-| `/reports` (`[module]`)   | `/reports` (`[module]`)             | Stayed  | `module`                  | IA: Reports.                                                             |
+| Old address               | New address                         | Outcome | Name                       | Reason                                                                   |
+| ------------------------- | ----------------------------------- | ------- | -------------------------- | ------------------------------------------------------------------------ |
+| `/website`                | `/website`                          | Stayed  | `website`                  | IA: Website.                                                             |
+| `/marketing` (`[module]`) | `/marketing` (`[module]`)           | Stayed  | `module`                   | IA: Marketing.                                                           |
+| `/marketing/create`       | `/marketing/create`                 | Stayed  | `marketingCreate`          |                                                                          |
+| `/audiences`              | `/marketing/audiences`              | Moved   | `marketingAudiences`       | IA: Marketing › Audiences (R2 proposal).                                 |
+| `/audiences/create`       | `/marketing/audiences/create`       | Moved   | `marketingAudienceCreate`  |                                                                          |
+| `/audiences/[audienceId]` | `/marketing/audiences/[audienceId]` | Moved   | `marketingAudience`        |                                                                          |
+| `/promo-codes`            | `/marketing/promo-codes`            | Moved   | `marketingPromoCodes`      | IA: Marketing › Promo codes (R2 proposal). Q1 fixes the demo-mode crash. |
+| `/reports` (`[module]`)   | `/reports`, `/reports/[report]`     | Moved   | `reports`, `reportsDetail` | H-REPORTS: rebuilt in `app/(next)`; rows behind each number.             |
 
 ### Account, Super Admin and the generic pages
 

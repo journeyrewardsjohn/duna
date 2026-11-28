@@ -30,6 +30,7 @@ export const demoIdPrefixes = {
   invites: "d0150000",
   schedule: "d0160000",
   storefront: "d01f0000",
+  reports: "d0210000",
   tournament: "d01e0000",
 } as const;
 
