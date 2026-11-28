@@ -22,8 +22,8 @@ export const hqRoutes = {
   /** Schedule (H-SCHEDULE): the club calendar, its filters in the query string. */
   schedule: "/schedule",
 
-  // People and play. Marketing and Reports lists are served by the
-  // generic module page; see hqModuleHref.
+  // People and play. The Marketing list is served by the generic module
+  // page; see hqModuleHref.
   /** People (H-PEOPLE): the list, adding, importing, merging, each person. */
   people: "/people",
   /** Add a person (the old "Invite a person" address). */
@@ -134,6 +134,11 @@ export const hqRoutes = {
   moneyDunaPayBusiness: "/money/duna-pay/business",
   moneyDunaPayVerify: "/money/duna-pay/verify",
   moneyDunaPayPayouts: "/money/duna-pay/payouts",
+
+  /** Reports (H-REPORTS): the club's answers for a period (`?period=`). */
+  reports: "/reports",
+  /** The rows behind one report's number (activity, filling, new-people, slipping, earnings). */
+  reportsDetail: "/reports/[report]",
   setup: "/setup",
   setupStart: "/setup/start",
   setupStartComplete: "/setup/start/complete",
@@ -200,7 +205,7 @@ export function isHqDevOnlyRoute(path: string): boolean {
  * Operator module slugs that have no page of their own and are served by
  * apps/hq/app/[module]/page.tsx (slugs from apps/hq/components/navigation.ts).
  */
-export const hqOperatorModuleSlugs = ["marketing", "reports"] as const;
+export const hqOperatorModuleSlugs = ["marketing"] as const;
 
 /** Admin module slugs served by apps/hq/app/admin/[module]/page.tsx. */
 export const hqAdminModuleSlugs = [

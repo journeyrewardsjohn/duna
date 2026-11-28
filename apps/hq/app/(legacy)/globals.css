@@ -1643,7 +1643,6 @@ button {
 
 .metric-grid,
 .program-metrics,
-.report-metrics,
 .rating-health {
   display: grid;
   gap: 0.75rem;
@@ -1653,7 +1652,6 @@ button {
 
 .metric-grid > article,
 .program-metrics > article,
-.report-metrics > article,
 .rating-health > article {
   background: var(--color-depth);
   border: 1px solid rgb(var(--overlay-rgb) / 7%);
@@ -1677,7 +1675,6 @@ button {
 
 .metric-grid article > .duna-numeric,
 .program-metrics article > .duna-numeric,
-.report-metrics article > .duna-numeric,
 .rating-health article > .duna-numeric {
   display: block;
   font-family: var(--font-display);
@@ -1689,7 +1686,6 @@ button {
 
 .metric-grid article > p,
 .program-metrics article > span:last-child,
-.report-metrics article > span:last-child,
 .rating-health article > span:last-child {
   color: var(--color-bone-muted);
   font-size: 0.75rem;
@@ -2376,8 +2372,7 @@ button {
 }
 
 .entity-toolbar,
-.calendar-toolbar,
-.report-controls {
+.calendar-toolbar {
   align-items: center;
   background: var(--color-depth);
   border: 1px solid rgb(var(--overlay-rgb) / 7%);
@@ -2412,8 +2407,7 @@ button {
   width: 100%;
 }
 
-.entity-toolbar > button,
-.report-controls > button {
+.entity-toolbar > button {
   align-items: center;
   background: transparent;
   border: 1px solid rgb(var(--overlay-rgb) / 10%);
@@ -3326,14 +3320,10 @@ button {
   padding: 0.55rem 0.75rem;
 }
 
-/* Reports */
-
-.report-metrics > article,
 .rating-health > article {
   min-height: 120px;
 }
 
-.reports-grid,
 .ratings-admin-grid,
 .payments-ops-grid,
 .health-grid {
@@ -3342,7 +3332,6 @@ button {
   grid-template-columns: minmax(0, 1.4fr) minmax(300px, 0.6fr);
 }
 
-.report-main-chart,
 .product-performance,
 .rating-distribution,
 .rating-integrity,
@@ -3350,116 +3339,6 @@ button {
 .uptime-chart,
 .freshness-card {
   padding: 1.1rem;
-}
-
-.stacked-bars {
-  align-items: end;
-  background-image: linear-gradient(
-    rgb(var(--overlay-rgb) / 5%) 1px,
-    transparent 1px
-  );
-  background-size: 100% 25%;
-  display: flex;
-  gap: 2%;
-  height: 280px;
-  margin-top: 1.2rem;
-  padding: 0 1%;
-}
-
-.stacked-bars > div {
-  align-items: end;
-  display: flex;
-  flex: 1;
-  height: 100%;
-  justify-content: center;
-  position: relative;
-}
-
-.stacked-bars i {
-  background: var(--color-aqua-deep);
-  border-radius: 3px 3px 0 0;
-  display: block;
-  width: 48%;
-}
-
-.stacked-bars b {
-  background: var(--color-sand);
-  border-radius: 3px 3px 0 0;
-  display: block;
-  width: 24%;
-}
-
-.chart-axis {
-  color: var(--color-bone-muted);
-  display: flex;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  justify-content: space-between;
-  margin-top: 0.4rem;
-}
-
-.report-main-chart > footer {
-  display: flex;
-  gap: 1.5rem;
-  margin-top: 1rem;
-}
-
-.report-main-chart > footer > span {
-  align-items: center;
-  color: var(--color-bone-muted);
-  display: flex;
-  font-size: 0.75rem;
-  gap: 0.4rem;
-}
-
-.report-main-chart > footer i {
-  background: var(--color-aqua-deep);
-  border-radius: 50%;
-  height: 6px;
-  width: 6px;
-}
-
-.report-main-chart > footer span:nth-child(2) i {
-  background: var(--color-sand);
-}
-
-.report-library {
-  align-items: start;
-  display: grid;
-  gap: 2rem;
-  grid-template-columns: 220px 1fr;
-  margin-top: 2rem;
-}
-
-.report-library h2 {
-  font-family: var(--font-display);
-  font-size: 1.6rem;
-  letter-spacing: -0.03em;
-  margin: 0.3rem 0;
-}
-
-.report-library > div:last-child {
-  display: grid;
-  gap: 0.55rem;
-  grid-template-columns: repeat(3, 1fr);
-}
-
-.report-library button {
-  align-items: center;
-  background: var(--color-depth);
-  border: 1px solid rgb(var(--overlay-rgb) / 7%);
-  border-radius: 12px;
-  color: var(--color-bone);
-  display: grid;
-  font-size: 0.75rem;
-  gap: 0.5rem;
-  grid-template-columns: auto 1fr auto;
-  padding: 0.8rem;
-  text-align: left;
-}
-
-.report-library button > svg:first-child {
-  color: var(--color-aqua);
 }
 
 /* AI */
@@ -5052,7 +4931,6 @@ button {
 @media (max-width: 980px) {
   .metric-grid,
   .program-metrics,
-  .report-metrics,
   .rating-health {
     grid-template-columns: 1fr 1fr;
   }
@@ -5060,7 +4938,6 @@ button {
   .overview-grid,
   .lower-overview-grid,
   .calendar-layout,
-  .reports-grid,
   .ratings-admin-grid,
   .payments-ops-grid,
   .health-grid,
@@ -5095,14 +4972,6 @@ button {
   }
 
   .builder-steps {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .report-library {
-    grid-template-columns: 1fr;
-  }
-
-  .report-library > div:last-child {
     grid-template-columns: 1fr 1fr;
   }
 
@@ -5267,14 +5136,12 @@ button {
 
   .metric-grid,
   .program-metrics,
-  .report-metrics,
   .rating-health {
     grid-template-columns: 1fr 1fr;
   }
 
   .metric-grid > article,
   .program-metrics > article,
-  .report-metrics > article,
   .rating-health > article {
     min-height: 130px;
   }
@@ -5339,10 +5206,6 @@ button {
     max-width: 88%;
   }
 
-  .report-library > div:last-child {
-    grid-template-columns: 1fr;
-  }
-
   .ai-workspace {
     display: block;
     height: auto;
@@ -5402,7 +5265,6 @@ button {
 @media (max-width: 460px) {
   .metric-grid,
   .program-metrics,
-  .report-metrics,
   .rating-health {
     grid-template-columns: 1fr;
   }
@@ -5464,12 +5326,6 @@ button {
   .service-health > div > .duna-badge {
     grid-column: 2;
     grid-row: 1;
-  }
-
-  .report-main-chart > footer {
-    align-items: start;
-    flex-direction: column;
-    gap: 0.4rem;
   }
 
   .ai-action-gate {
@@ -9711,7 +9567,6 @@ body {
 .hq-card,
 .metric-grid > article,
 .program-metrics > article,
-.report-metrics > article,
 .rating-health > article,
 .hq-analytics-board,
 .admin-org-panel,
@@ -9724,7 +9579,6 @@ body {
 
 .metric-grid article > .duna-numeric,
 .program-metrics article > .duna-numeric,
-.report-metrics article > .duna-numeric,
 .rating-health article > .duna-numeric,
 .admin-org-metric-grid .duna-numeric {
   font-family: var(--font-data);

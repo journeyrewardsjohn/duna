@@ -71,7 +71,15 @@ const offering = "d0130000-0000-4000-8000-000000000102";
 /** Concrete paths for every dynamic template (static ones walk as written). */
 const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.ask]: ["/ask", "/ask/history"],
-  [hqRoutes.module]: ["/events", "/marketing", "/reports"],
+  [hqRoutes.module]: ["/events", "/marketing"],
+  // Reports (H-REPORTS): the rows behind each number, and an unknown report.
+  [hqRoutes.reportsDetail]: [
+    "/reports/activity",
+    "/reports/filling",
+    "/reports/new-people",
+    "/reports/slipping",
+    "/reports/earnings?period=last-month",
+  ],
   // People (H-PEOPLE): Maya (adult, shares health) and Ava (a junior).
   [hqRoutes.member]: [`/people/${member}`, `/people/${junior}`],
   [hqRoutes.memberMemberships]: [`/people/${member}/memberships`],

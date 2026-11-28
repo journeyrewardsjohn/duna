@@ -50,6 +50,7 @@ import { scheduleOperatorRouter } from "./routers/schedule";
 import { assertMayRecordSessionAttendance } from "./services/schedule";
 import { teamPayOperatorRouter } from "./routers/team-pay";
 import { peopleOperatorRouter } from "./routers/people";
+import { reportsOperatorRouter } from "./routers/reports";
 import { teamPayoutsOperatorRouter } from "./routers/team-payouts";
 import {
   trainingProgramsOperatorRouter,
@@ -14179,6 +14180,8 @@ const operatorRouter = router({
   // HQ People (PEOPLE-API): import, merge, notes, tags, households,
   // documents and membership changes.
   people: peopleOperatorRouter,
+  // H-REPORTS: the club's reports for a period (./routers/reports.ts).
+  reports: reportsOperatorRouter,
 });
 
 const agentConfirmationSchema = z.object({

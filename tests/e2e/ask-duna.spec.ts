@@ -95,20 +95,21 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
     mimeType: "text/plain",
     buffer: Buffer.from("Two courts available"),
   });
-  // Schedule and Inbox moved to the new shell; Reports is still a legacy page.
-  const reportsLink = page
-    .getByRole("link", { name: "Reports", exact: true })
+  // Schedule, Inbox and Reports moved to the new shell; Settings is still a
+  // legacy page (Website hides the floating surface for its own composer).
+  const settingsLink = page
+    .getByRole("link", { name: "Settings", exact: true })
     .first();
-  if (!(await reportsLink.isVisible()))
+  if (!(await settingsLink.isVisible()))
     await page.locator(".hq-mobile-navigation-more > summary").click();
   await page
-    .getByRole("link", { name: "Reports", exact: true })
+    .getByRole("link", { name: "Settings", exact: true })
     .filter({ visible: true })
     .click();
-  await expect(page).toHaveURL(`${hqBaseUrl}/reports`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/settings`);
   await expect(input).toHaveValue("Help plan next week");
   await expect(floating.getByText("courts.txt", { exact: true })).toBeVisible();
-  await expect(floating.locator(".ask-duna-context")).toContainText("Reports");
+  await expect(floating.locator(".ask-duna-context")).toContainText("Settings");
   await page.screenshot({
     path: testInfo.outputPath("floating-ask-duna.png"),
     style: "nextjs-portal { display: none; }",
@@ -121,10 +122,10 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   await expect(
     floating.getByText("Ready for your review", { exact: true }),
   ).toBeVisible();
-  await expect(page).toHaveURL(`${hqBaseUrl}/reports`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/settings`);
   expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
   expect(writes.find((row) => row.path === "conversations")?.body.page).toBe(
-    "/reports",
+    "/settings",
   );
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
   await floating.getByRole("button", { name: "Minimize Ask Duna" }).click();

@@ -5,7 +5,7 @@ import { operatorModules, operatorPanelArea } from "@/components/navigation";
 import { OperatorShell } from "@/components/operator-shell";
 import { getServerCaller } from "@/lib/api";
 
-/** List pages served here: marketing and reports (Events moved to app/(next)). */
+/** List pages served here: marketing (Events and Reports moved to app/(next)). */
 function servedModule(module: string) {
   return (hqOperatorModuleSlugs as readonly string[]).includes(module)
     ? operatorModules.find((entry) => entry.slug === module)

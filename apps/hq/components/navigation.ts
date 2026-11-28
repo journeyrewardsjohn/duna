@@ -130,7 +130,7 @@ export const operatorModules = [
   {
     slug: "reports",
     label: "Reports",
-    href: hqModuleHref("reports"),
+    href: hqRoutes.reports,
     icon: "signal-line",
     group: "Grow",
   },

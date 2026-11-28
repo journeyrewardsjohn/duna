@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Bot,
   Building2,
-  CircleAlert,
   CreditCard,
   ShoppingBag,
   MapPinned,
@@ -26,7 +25,7 @@ import { DunaAiWorkspace } from "./duna-ai-workspace";
 const moduleCopy: Record<
   Exclude<
     OperatorPanel,
-    "today" | "inbox" | "offerings" | "events" | "leagues"
+    "today" | "inbox" | "offerings" | "events" | "leagues" | "reports"
   >,
   {
     readonly eyebrow: string;
@@ -83,12 +82,6 @@ const moduleCopy: Record<
     title: "Marketing",
     description:
       "Campaigns and simple Segment, Trigger, Action flows with consent and guardian-safe routing.",
-  },
-  reports: {
-    eyebrow: "Operating truth",
-    title: "Reports",
-    description:
-      "Connected inventory, member, facility, payment, and activation signals.",
   },
   ask: {
     eyebrow: "Governed assistance",
@@ -430,33 +423,6 @@ function MessagesPanel({
   );
 }
 
-function ReportsPanel({
-  dashboard,
-}: {
-  readonly dashboard: OperatorDashboard;
-}) {
-  return (
-    <div className="module-grid module-grid--two">
-      {dashboard.metrics.map((metric) => (
-        <article className="hq-card module-feature-card" key={metric.label}>
-          <span className="hq-eyebrow">{metric.label}</span>
-          <Numeric>{metric.value}</Numeric>
-          <p>{metric.change ?? "Connected current value"}</p>
-        </article>
-      ))}
-      {dashboard.alerts.map((alert) => (
-        <article className="hq-card module-feature-card" key={alert.id}>
-          <CircleAlert size={23} />
-          <span className="hq-eyebrow">Activation item</span>
-          <h2>{alert.title}</h2>
-          <p>{alert.detail}</p>
-          <Badge tone="warning">{alert.action}</Badge>
-        </article>
-      ))}
-    </div>
-  );
-}
-
 function AiPanel({ dashboard }: { readonly dashboard: OperatorDashboard }) {
   const atRisk = dashboard.events.filter(
     (event) => event.spotsRemaining <= Math.max(2, event.capacity * 0.1),
@@ -617,13 +583,15 @@ export function ModulePanel({
   readonly pageCopy?: ModulePageCopy;
   readonly workspace: OperatorWorkspace;
 }) {
-  // Offerings (H-OFFER) and Events (H-EVENTS) have their own screens in app/(next).
+  // Offerings (H-OFFER), Events (H-EVENTS) and Reports (H-REPORTS) have
+  // their own screens in app/(next).
   if (
     module === "today" ||
     module === "inbox" ||
     module === "offerings" ||
     module === "events" ||
-    module === "leagues"
+    module === "leagues" ||
+    module === "reports"
   )
     return null;
   const copy = pageCopy ?? moduleCopy[module];
@@ -662,8 +630,6 @@ export function ModulePanel({
         <VenuePortfolioPanel workspace={workspace} />
       ) : module === "money" ? null : module === "marketing" ? (
         <MessagesPanel workspace={workspace} />
-      ) : module === "reports" ? (
-        <ReportsPanel dashboard={dashboard} />
       ) : module === "ask" ? (
         <AiPanel dashboard={dashboard} />
       ) : (
