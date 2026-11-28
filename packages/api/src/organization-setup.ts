@@ -62,7 +62,7 @@ export function getOrganizationSetupReadiness(
       label: "Confirm your business",
       detail:
         "Set the name, volleyball format, and time zone Duna should use everywhere.",
-      href: "/settings?section=business",
+      href: "/settings/business",
       actionLabel: "Review business",
       complete: businessReady,
     },

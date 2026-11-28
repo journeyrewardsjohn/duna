@@ -1794,7 +1794,7 @@ export async function loadOperatorCommerceWorkspace(
       detail:
         "Duna needs the organization address and each venue address to choose the right taxable location for automatic tax.",
       action: "Complete address",
-      href: "/settings#tax",
+      href: "/settings/business#legal-title",
       tone: "attention",
     });
   }
@@ -1805,7 +1805,7 @@ export async function loadOperatorCommerceWorkspace(
       detail:
         "Add a hero image or video, logo, tagline, and colors. This is a profile theme—not a website builder.",
       action: "Open Theme Kit",
-      href: "/settings#theme-kit",
+      href: "/setup/identity#brand-title",
       tone: "setup",
     });
   }
@@ -1816,7 +1816,7 @@ export async function loadOperatorCommerceWorkspace(
       detail:
         "Add approved brand voice, service, venue, product, and operating knowledge so Duna drafts from your real business context.",
       action: "Add Brand Knowledge",
-      href: "/settings#brand-knowledge",
+      href: "/setup/identity#knowledge-title",
       tone: "setup",
     });
   }

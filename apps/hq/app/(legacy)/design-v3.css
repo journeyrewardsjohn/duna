@@ -3262,42 +3262,11 @@ body[data-zone="operator"]
 }
 
 body[data-zone="operator"]
-  .hq-page-heading.settings-page__heading
-  > div:first-child {
-  align-items: start;
-  display: grid;
-  gap: 0.3rem;
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 52rem;
-}
-
-body[data-zone="operator"] .hq-page-heading.settings-page__heading h1 {
-  margin-block: 0.25rem 0.35rem;
-}
-
-body[data-zone="operator"] .settings-readiness h2 {
-  color: #fff;
-}
-
-body[data-zone="operator"] .settings-readiness :is(p, .hq-eyebrow) {
-  color: rgb(255 255 255 / 74%);
-}
-
-body[data-zone="operator"]
-  :is(
-    .hq-page-heading p,
-    .settings-section__header p,
-    .settings-summary-card p,
-    .hq-ai-analyst__intro p,
-    .hq-ai-signal p
-  ) {
+  :is(.hq-page-heading p, .hq-ai-analyst__intro p, .hq-ai-signal p) {
   font-size: max(0.875rem, 14px);
   line-height: 1.55;
 }
 
-body[data-zone="operator"] .settings-center__nav button strong,
-body[data-zone="operator"] .settings-summary-card > button,
-body[data-zone="operator"] .settings-plan-card > button,
 body[data-zone="operator"] .hq-ai-signal h3 {
   font-size: max(0.875rem, 14px);
 }
@@ -8696,11 +8665,6 @@ body[data-zone="operator"] :is(.hq-page-heading, .hq-page-header) p {
   max-width: 76ch;
 }
 
-body[data-zone="operator"] .hq-account-page {
-  margin-inline: 0;
-  max-width: 90rem;
-}
-
 body[data-zone="operator"] .hq-overview-heading,
 body[data-zone="operator"] .hq-overview-layout {
   margin-inline: 0;
@@ -8777,31 +8741,7 @@ body[data-zone="operator"] :where(button, input, select, textarea) {
 }
 
 body[data-zone="operator"]
-  .hq-page-heading.settings-page__heading
-  > div:first-child {
-  align-items: start;
-  display: grid;
-  gap: 0.3rem;
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 52rem;
-}
-
-body[data-zone="operator"] .settings-readiness h2 {
-  color: #fff;
-}
-
-body[data-zone="operator"] .settings-readiness :is(p, .hq-eyebrow) {
-  color: rgb(255 255 255 / 74%);
-}
-
-body[data-zone="operator"]
-  :is(
-    .hq-page-heading p,
-    .settings-section__header p,
-    .settings-summary-card p,
-    .hq-ai-analyst__intro p,
-    .hq-ai-signal p
-  ) {
+  :is(.hq-page-heading p, .hq-ai-analyst__intro p, .hq-ai-signal p) {
   font-size: max(0.875rem, 14px);
   line-height: 1.55;
 }
