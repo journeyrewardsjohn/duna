@@ -124,7 +124,7 @@ that slug. Names are the keys in `hqRoutes`.
 | `/locations/[venueId]/courts/create`     | `/setup/places/[venueId]/courts/create`    | Moved   | `placeCourtCreate`    |                                                                                                     |
 | `/locations/[venueId]/courts/[courtId]`  | `/setup/places/[venueId]/courts/[courtId]` | Moved   | `placeCourt`          |                                                                                                     |
 | `/settings/theme`                        | `/setup/identity`                          | Moved   | `setupIdentity`       | IA: theme → Club setup (R2 proposal).                                                               |
-| `/settings`                              | `/settings`                                | Stayed  | `settings`            | IA: opens from the account menu, not the sidebar.                                                   |
+| `/settings`                              | `/settings`                                | Stayed  | `settings`            | H-SETTINGS: rebuilt in `app/(next)`; plan, business, waivers below.                                 |
 | `/stripe/return`                         | `/stripe/return`                           | Stayed  | `stripeReturn`        | Duna Pay return and refresh address given to Stripe. It now forwards to `/money?stripe=…`.          |
 
 ### Grow
