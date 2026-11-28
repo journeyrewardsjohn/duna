@@ -41,12 +41,8 @@ export async function loadReportsFacts(input: {
   // who has something booked.
   const asOf = Math.min(input.now.getTime(), to.getTime());
   const playsFrom = new Date(asOf - 2 * 84 * DAY_MS);
-
-  const clubSessions = db
-    .select({ id: sessions.id })
-    .from(sessions)
-    .innerJoin(programs, eq(programs.id, sessions.programId))
-    .where(eq(programs.organizationId, organizationId));
+  // "Nothing booked" looks a year ahead; every read is bounded by time.
+  const playsTo = new Date(asOf + 365 * DAY_MS);
 
   const [sessionRows, courtRows, joinedRows, playRows] = await Promise.all([
     db
@@ -96,13 +92,15 @@ export async function loadReportsFacts(input: {
       })
       .from(registrations)
       .innerJoin(sessions, eq(sessions.id, registrations.sessionId))
+      .innerJoin(programs, eq(programs.id, sessions.programId))
       .innerJoin(people, eq(people.id, registrations.personId))
       .where(
         and(
-          inArray(registrations.sessionId, clubSessions),
+          eq(programs.organizationId, organizationId),
           inArray(registrations.status, ["confirmed", "checked-in"]),
           ne(sessions.status, "cancelled"),
           gte(sessions.startsAt, playsFrom),
+          lt(sessions.startsAt, playsTo),
         ),
       ),
   ]);
