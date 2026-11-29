@@ -174,11 +174,11 @@ test("a page not rebuilt yet opens from the new shell, and Today opens from it",
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openToday(page);
-  await page
-    .getByRole("navigation", { name: "Duna HQ" })
-    .getByRole("link", { name: "Marketing" })
-    .click();
-  await expect(page).toHaveURL(hq("/marketing"));
+  // Every sidebar area is on the new shell now; adding a place is still on
+  // the old one, opened from Club setup › Places.
+  await page.goto(hq("/setup/places"));
+  await page.getByRole("link", { name: "Add a place" }).first().click();
+  await expect(page).toHaveURL(hq("/setup/places/create"));
   await expect(page.locator(".hqs")).toHaveCount(0);
   await page
     .getByRole("navigation", { name: "Operator modules" })

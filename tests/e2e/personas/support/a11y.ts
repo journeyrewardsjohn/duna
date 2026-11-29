@@ -62,6 +62,14 @@ export async function scanAccessibility(page: Page): Promise<A11yFinding[]> {
       detail: `${match[1]} without a name (after: ${context || "start of page"})`,
     });
   });
+  // A client navigation swaps the document title in after the new page's
+  // metadata streams in: wait (briefly) for it instead of reading the gap
+  // between two titles. A page that never gets one still fails.
+  await page
+    .waitForFunction(() => document.title.trim().length > 0, undefined, {
+      timeout: 5_000,
+    })
+    .catch(() => undefined);
   const facts = await page.evaluate(() => ({
     lang: document.documentElement.getAttribute("lang") ?? "",
     title: document.title.trim(),

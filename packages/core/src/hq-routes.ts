@@ -22,8 +22,7 @@ export const hqRoutes = {
   /** Schedule (H-SCHEDULE): the club calendar, its filters in the query string. */
   schedule: "/schedule",
 
-  // People and play. The Marketing list is served by the generic module
-  // page; see hqModuleHref.
+  // People and play.
   /** People (H-PEOPLE): the list, adding, importing, merging, each person. */
   people: "/people",
   /** Add a person (the old "Invite a person" address). */
@@ -156,11 +155,18 @@ export const hqRoutes = {
 
   // Grow.
   website: "/website",
+  /** Marketing (H-MARKETING): campaigns; audiences and promo codes are its tabs. */
+  marketing: "/marketing",
+  /** Write, review and confirm a campaign (`?audience=`, `?from=` a draft). */
   marketingCreate: "/marketing/create",
+  /** One campaign: its open review, or each person's delivery. */
+  marketingCampaign: "/marketing/campaigns/[campaignId]",
   marketingAudiences: "/marketing/audiences",
   marketingAudienceCreate: "/marketing/audiences/create",
   marketingAudience: "/marketing/audiences/[audienceId]",
   marketingPromoCodes: "/marketing/promo-codes",
+  /** A new promo code, or a new version of one (`?revise=<id>`). */
+  marketingPromoCodeCreate: "/marketing/promo-codes/create",
 
   // Account menu.
   /** Settings (H-SETTINGS): the overview of every club setting and where it lives. */
@@ -174,9 +180,6 @@ export const hqRoutes = {
   /** Add a waiver, or a new version of one (`?revise=<id>`). */
   settingsWaiverNew: "/settings/waivers/new",
   account: "/account",
-
-  /** Generic operator module page; prefer hqModuleHref(slug). */
-  module: "/[module]",
 
   // Super Admin (7 pages).
   admin: "/admin",
@@ -210,12 +213,6 @@ export function isHqDevOnlyRoute(path: string): boolean {
   );
 }
 
-/**
- * Operator module slugs that have no page of their own and are served by
- * apps/hq/app/[module]/page.tsx (slugs from apps/hq/components/navigation.ts).
- */
-export const hqOperatorModuleSlugs = ["marketing"] as const;
-
 /** Admin module slugs served by apps/hq/app/admin/[module]/page.tsx. */
 export const hqAdminModuleSlugs = [
   "audit",
@@ -236,7 +233,6 @@ export const hqAdminModuleSlugs = [
   "vision",
 ] as const;
 
-export type HqOperatorModuleSlug = (typeof hqOperatorModuleSlugs)[number];
 export type HqAdminModuleSlug = (typeof hqAdminModuleSlugs)[number];
 
 type PathSegments<T extends string> = T extends `/${infer Head}/${infer Rest}`
@@ -276,10 +272,6 @@ export function hqHref<N extends HqRouteName>(
       Record<string, string | readonly string[] | undefined>
     >,
   );
-}
-
-export function hqModuleHref(slug: HqOperatorModuleSlug): string {
-  return hqHref("module", { module: slug });
 }
 
 export function hqAdminModuleHref(slug: HqAdminModuleSlug): string {

@@ -487,7 +487,37 @@ test.describe("CO-12 Grow: reports, marketing and the website", () => {
   test("CO-12.1 Reports open", async ({ page }) => {
     await openHqArea(page, "Reports");
   });
-  test.fixme("CO-12.2 Send a campaign to an audience after a confirm [H13]", async () => {});
+  test("CO-12.2 Send a campaign to an audience after a confirm restating the count", async ({
+    page,
+  }) => {
+    await openHqArea(page, "Marketing");
+    await page.getByRole("link", { name: "New campaign" }).first().click();
+    await expectPageReady(page, "New campaign");
+    await fillForm(page, {
+      "Campaign name": "Spring clinics",
+      Audience: { option: "Active players · 3 people" },
+      Message: "Spring clinics start on Monday. Book in the Duna app.",
+    });
+    await page.getByRole("button", { name: "Review who gets it" }).click();
+    // The review: who gets it on which channel. Nothing is sent yet.
+    const reached = page.getByRole("list", { name: "People who get it" });
+    await expect(reached).toContainText("Duna app");
+    await expect(reached).toContainText("Maya Chen");
+    await expect(page.getByText(/Nothing has been sent/)).toBeVisible();
+    await pressAndConfirm(
+      page,
+      page.getByRole("button", { name: "Send campaign" }),
+      "confirm",
+      { confirmButton: /^Send to \d+ (person|people)$/ },
+    );
+    await expectToast(page, /^Sent to \d+ (person|people)/);
+    await expect(page).toHaveURL(/\/marketing\/campaigns\//);
+    // The new page's title streams in after the client navigation.
+    await expect(page).toHaveTitle(/Campaign/);
+    await expect(
+      page.getByRole("list", { name: "Delivery to each person" }),
+    ).toContainText("Maya Chen");
+  });
   test("CO-12.3 Change the website, preview it and publish after a confirm", async ({
     page,
   }) => {

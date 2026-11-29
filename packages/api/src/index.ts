@@ -27,6 +27,7 @@ export * from "./contracts/schedule";
 export * from "./contracts/invites";
 export * from "./contracts/people";
 export * from "./contracts/reports";
+export * from "./contracts/marketing";
 export * from "./auth";
 export * from "./account-deletion";
 export * from "./admission-service";

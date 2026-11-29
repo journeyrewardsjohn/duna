@@ -20,6 +20,7 @@ the per-domain seams below; nobody else edits those files.
 | `facility`          | B9    | `operator.facility`, `player.facility`, `public.facility`                   |
 | `search`            | B10   | `public.search`, `player.search`                                            |
 | `conditions`        | B11   | `operator.conditions`, `public.conditions`                                  |
+| `marketing`         | H13   | `operator.marketing` (audiences and campaigns)                              |
 | flags (R3)          | R3    | `public.flags` (`public.flags.enabled`)                                     |
 | readiness (R3)      | R3    | `admin.readiness` (`admin.readiness.providers`, Super Admin only)           |
 
