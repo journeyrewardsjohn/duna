@@ -178,9 +178,7 @@ test.describe("CO-4 Add places and courts", () => {
     await expect(
       page.getByRole("textbox", { name: "What would you like to create?" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Create manually →" }),
-    ).toBeVisible();
+    await expect(page.getByRole("form", { name: "New place" })).toBeVisible();
   });
   test("CO-4.2 The place lists its courts with surface and lights", async ({
     page,

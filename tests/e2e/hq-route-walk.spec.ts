@@ -203,24 +203,13 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.adminModule]: ["/admin/organizations"],
 };
 
-const extraPaths = {
-  eventCourtBooking: `/events/court-bookings/${missing}`,
-  stripeReturn: hqRoutes.stripeReturn,
-  adminMessagingSafety: hqRoutes.adminMessagingSafety,
-  adminSupport: hqRoutes.adminSupport,
-  adminOrganization: `/admin/organizations/${missing}`,
-} as const;
-
 /**
  * Pages that fail one of the checks in demo mode on `main` before S2, each
  * with the package that fixes it. Keyed by the concrete path walked.
  */
-const knownFailures: Readonly<Record<string, string>> = {
-  [extraPaths.adminMessagingSafety]:
-    "Unassigned (Super Admin access state; no package yet): throws for any actor without the Super Admin role instead of the access-denied state.",
-  [extraPaths.adminSupport]:
-    "Unassigned (Super Admin access state; no package yet): throws for any actor without the Super Admin role instead of the access-denied state.",
-};
+// None today: message safety and Duna Support used to throw for anyone
+// without the Super Admin role; they now show the access-denied state.
+const knownFailures: Readonly<Record<string, string>> = {};
 
 /** One or more concrete paths per page template, plus the league filter. */
 function walkPaths(): string[] {

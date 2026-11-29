@@ -611,102 +611,59 @@ test("HQ, admin, and AI changes preserve explicit control", async ({
     page.getByRole("link", { name: "Details and pricing" }),
     /\/setup\/places\/10000000-0000-4000-8000-000000000101\/details$/,
   );
-  const venueDetails = page.getByRole("button", {
-    name: "Venue details",
-    exact: true,
-  });
-  await expect(venueDetails).toBeVisible({ timeout: navigationTimeout });
-  await venueDetails.click();
+  const placeForm = page.getByRole("form", { name: "Place details" });
+  await expect(placeForm).toBeVisible({ timeout: navigationTimeout });
   await expect(
-    page.getByRole("radio", { name: /Public location/ }),
-  ).toBeVisible({ timeout: navigationTimeout });
+    placeForm.getByRole("radio", { name: /Public location/ }),
+  ).toBeVisible();
   await expect(
-    page.getByRole("radio", { name: /Private venue/ }),
+    placeForm.getByRole("radio", { name: /Private venue/ }),
   ).toBeChecked();
   const exactPin = page.getByRole("button", { name: /Exact venue pin/ });
   await expect(exactPin).toBeVisible();
-  const longitudeBefore = await page
-    .locator('input[name="longitude"]')
-    .inputValue();
+  const pinBefore = await page.getByTestId("pin-coordinates").textContent();
   await exactPin.press("ArrowRight");
-  await expect(page.locator('input[name="longitude"]')).not.toHaveValue(
-    longitudeBefore,
+  await expect(page.getByTestId("pin-coordinates")).not.toHaveText(
+    pinBefore ?? "",
   );
-  await expect(
-    page.getByRole("radio", { name: "Free parking on-site" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("radio", { name: "Paid parking on-site" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("radio", { name: "Public restrooms" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("radio", { name: "Private restrooms" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: /Courts & rates/ }).click();
-  const venueCourtList = page.locator(".venue-court-list");
-  await expect(
-    venueCourtList.getByText("Championship Court", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    venueCourtList.getByText("Community Court", { exact: true }),
-  ).toBeVisible();
-  const ratePlanCreator = page.locator(".venue-rate-plans__creator");
-  await expect(ratePlanCreator).toBeVisible();
-  await ratePlanCreator.locator("summary").press("Enter");
-  const ratePlanPricingStep = ratePlanCreator.locator(
-    ".rate-plan-step--pricing",
-  );
-  await expect(ratePlanPricingStep).toBeVisible();
-  await expect(
-    ratePlanPricingStep.locator(".rate-plan-price-field"),
-  ).toHaveCount(3);
-  const currencyInsets = await ratePlanPricingStep
-    .locator(".operator-money-input")
-    .evaluateAll((moneyInputs) =>
-      moneyInputs.map((moneyInput) => {
-        const field = moneyInput.getBoundingClientRect();
-        const currency = moneyInput
-          .querySelector("small")
-          ?.getBoundingClientRect();
-
-        return currency ? currency.left - field.left : 0;
-      }),
-    );
-  currencyInsets.forEach((inset) => expect(inset).toBeGreaterThanOrEqual(8));
+  // Moving the pin is an unsaved change until Save.
+  await expect(placeForm.getByText("Unsaved changes")).toBeVisible();
+  for (const name of [
+    "Free parking on-site",
+    "Paid parking on-site",
+    "Public restrooms",
+    "Private restrooms",
+  ]) {
+    await expect(placeForm.getByRole("radio", { name })).toBeVisible();
+  }
+  const prices = page.getByRole("list", { name: "Court prices" });
+  await expect(prices.getByText("Standard court time")).toBeVisible();
   await expectNoHorizontalOverflow(page);
+  await page.goto(
+    `${hqBaseUrl}/setup/places/10000000-0000-4000-8000-000000000101`,
+  );
   await clickAndWaitForUrl(
     page,
     page.getByRole("link", { name: /Championship Court/ }),
     /\/setup\/places\/10000000-0000-4000-8000-000000000101\/courts\/10000000-0000-4000-8000-000000000103$/,
   );
   await expect(
-    page.getByRole("heading", { name: "Championship Court" }),
+    page.getByRole("heading", { name: "Championship Court", level: 1 }),
   ).toBeVisible({ timeout: navigationTimeout });
-  await expect(
-    page.getByRole("button", { name: "Availability", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Pricing & rules", exact: true }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Availability", exact: true })
-    .dispatchEvent("click");
+  await page.getByRole("tab", { name: "Availability", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Set recurring court hours." }),
   ).toBeVisible();
   await expect(page.getByLabel("Monday start time")).toHaveValue("07:00");
   await page
-    .getByRole("button", { name: "Pricing & rules", exact: true })
+    .getByRole("tab", { name: "Pricing and rules", exact: true })
     .click();
-  const courtRateSummary = page.locator(".court-rate-summary");
+  await expect(page.getByTestId("court-price-count")).toHaveText(
+    "1 price attached",
+  );
   await expect(
-    courtRateSummary.getByText("1 rate plan attached", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    courtRateSummary.getByText("Standard court time", { exact: true }),
-  ).toBeVisible();
+    page.getByRole("list", { name: "Prices for this court" }),
+  ).toContainText("Standard court time");
   await expectNoHorizontalOverflow(page);
 
   await page.goto(
@@ -740,19 +697,19 @@ test("HQ, admin, and AI changes preserve explicit control", async ({
   await expectNoHorizontalOverflow(page);
 
   await page.goto(`${hqBaseUrl}/setup/places/create`);
-  await page
-    .getByRole("button", { name: "Create manually →", exact: true })
-    .click();
-  await expect(page.getByRole("heading", { name: "Add venue" })).toBeVisible({
-    timeout: navigationTimeout,
-  });
   await expect(
-    page.getByRole("radio", { name: /Public location/ }),
+    page.getByRole("heading", { name: "Add venue", level: 1 }),
+  ).toBeVisible({ timeout: navigationTimeout });
+  const newPlace = page.getByRole("form", { name: "New place" });
+  await expect(
+    newPlace.getByRole("radio", { name: /Public location/ }),
   ).toBeChecked();
   await expect(
-    page.getByRole("radio", { name: /Private venue/ }),
+    newPlace.getByRole("radio", { name: /Private venue/ }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+  // Saving with nothing filled in says what is missing and saves nothing.
+  await newPlace.getByRole("button", { name: "Save place as a draft" }).click();
+  await expect(newPlace.getByText(/things need attention/)).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   await page.goto(`${hqBaseUrl}/schedule?view=day`);

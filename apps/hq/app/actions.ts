@@ -82,19 +82,6 @@ function optionalNumberField(
   return parsed;
 }
 
-function optionalMoneyMinor(
-  formData: FormData,
-  name: string,
-): number | undefined {
-  const value = field(formData, name);
-  if (!value) return undefined;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < 0) {
-    throw new Error(`${name} must be a non-negative amount.`);
-  }
-  return Math.round(parsed * 100);
-}
-
 function confirmed(formData: FormData, name = "confirmed"): true {
   if (field(formData, name) !== "true") {
     throw new Error("Review and confirm this change before continuing.");
@@ -182,91 +169,6 @@ function revalidateOperator() {
   revalidatePath("/settings");
   revalidatePath("/setup/places");
   revalidatePath("/setup/places", "layout");
-}
-
-export async function updateCommerceSettingsAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const addressLine1 = field(formData, "addressLine1");
-    const locality = field(formData, "locality");
-    const administrativeArea = field(formData, "administrativeArea");
-    const postalCode = field(formData, "postalCode");
-    if (!addressLine1 || !locality || !administrativeArea || !postalCode) {
-      throw new Error(
-        "Choose a complete Google address, or enter the city, state or region, and postal code manually.",
-      );
-    }
-    const caller = await getServerCaller();
-    await caller.operator.updateCommerceSettings({
-      legalName: optionalField(formData, "legalName"),
-      addressLine1,
-      addressLine2: optionalField(formData, "addressLine2"),
-      locality,
-      administrativeArea,
-      postalCode,
-      countryCode: field(formData, "countryCode") || "US",
-      googlePlaceId: optionalField(formData, "googlePlaceId"),
-      latitude: optionalNumberField(formData, "latitude"),
-      longitude: optionalNumberField(formData, "longitude"),
-      stripeTaxEnabled: field(formData, "stripeTaxEnabled") === "true",
-      confirmed: confirmed(formData),
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result(
-      "success",
-      "Business address and automatic-tax preference saved.",
-    );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function addCalendarParticipantAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const caller = await getServerCaller();
-    await caller.operator.addCalendarParticipant({
-      sessionId: field(formData, "sessionId"),
-      personId: field(formData, "personId"),
-      reason: field(formData, "reason") || "Added by an organization operator.",
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result(
-      "success",
-      "Player added. Their in-app and push updates are queued.",
-    );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function launchDivisionTournamentAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const caller = await getServerCaller();
-    await caller.operator.launchDivisionTournament({
-      divisionId: field(formData, "divisionId"),
-      reason:
-        field(formData, "reason") || "Director launched tournament operations.",
-      confirmed: confirmed(formData),
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result(
-      "success",
-      "Tournament is live. Courts can start scoring and players can follow the official draw.",
-    );
-  } catch (error) {
-    return errorState(error);
-  }
 }
 
 export async function grantOrganizationAccessAction(
@@ -554,50 +456,6 @@ export async function applyVenueLayoutCourtAssignmentsAction(
   }
 }
 
-export async function updateMoneySettingsAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  void _previous;
-  try {
-    const payoutInterval = field(formData, "payoutInterval");
-    const weeklyPayoutDay = field(formData, "weeklyPayoutDay");
-    if (!["manual", "daily", "weekly", "monthly"].includes(payoutInterval)) {
-      throw new Error("Choose a valid payout frequency.");
-    }
-    if (
-      !["monday", "tuesday", "wednesday", "thursday", "friday"].includes(
-        weeklyPayoutDay,
-      )
-    ) {
-      throw new Error("Choose a valid weekly payout day.");
-    }
-    const caller = await getServerCaller();
-    await caller.operator.updateMoneySettings({
-      payoutInterval: payoutInterval as
-        "manual" | "daily" | "weekly" | "monthly",
-      weeklyPayoutDay: weeklyPayoutDay as
-        "monday" | "tuesday" | "wednesday" | "thursday" | "friday",
-      monthlyPayoutDay: numberField(formData, "monthlyPayoutDay"),
-      minimumPayoutMinor: optionalMoneyMinor(formData, "minimumPayout") ?? 0,
-      statementDescriptor: optionalField(formData, "statementDescriptor"),
-      payoutStatementDescriptor: optionalField(
-        formData,
-        "payoutStatementDescriptor",
-      ),
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidatePath("/money");
-    revalidatePath("/money/setup");
-    return result(
-      "success",
-      "Money settings saved. Stripe remains on manual rail payouts so Duna can enforce every refund hold before following your selected schedule.",
-    );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
 export async function createRefundPolicyAction(
   _previous: OperatorActionState,
   formData: FormData,
@@ -630,27 +488,6 @@ export async function createRefundPolicyAction(
     return result(
       "success",
       "Refund policy saved and ready for new purchases.",
-    );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function createManualPayoutAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  void _previous;
-  try {
-    const caller = await getServerCaller();
-    await caller.operator.createManualPayout({
-      confirmed: confirmed(formData),
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidatePath("/money");
-    return result(
-      "success",
-      "Payout submitted to the organization’s connected bank. Refund-held funds were excluded.",
     );
   } catch (error) {
     return errorState(error);

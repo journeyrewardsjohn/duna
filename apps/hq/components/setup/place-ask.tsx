@@ -43,6 +43,7 @@ export function DescribeToAsk({
       <div className="pl-actions">
         {examples.map((example) => (
           <Button
+            className="pl-example"
             key={example}
             onClick={() => setWords(example)}
             size="sm"

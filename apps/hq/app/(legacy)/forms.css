@@ -17,7 +17,8 @@ body[data-zone="operator"] .hq-shell--focused:not(.admin-shell) .hq-sidebar {
 .hq-shell--focused:not(.hq-shell--immersive) .hq-content {
   max-width: 1480px;
 }
-.hq-shell--focused :is(.hq-button, .guided-choice, .venue-kind-choices label) {
+.hq-shell--focused :is(.hq-button,
+.guided-choice {
   border-radius: 8px;
 }
 .hq-shell--focused .operator-form label > span:first-child {
@@ -31,12 +32,6 @@ body[data-zone="operator"] .hq-shell--focused:not(.admin-shell) .hq-sidebar {
   .guided-offer-preview__price
   :is(svg, small, strong) {
   color: var(--hq-text);
-}
-.hq-shell--focused .venue-create-page__header {
-  margin-bottom: 24px;
-}
-.hq-shell--focused .venue-create-stage {
-  padding: 24px;
 }
 .hq-shell--focused .hq-work-prompts button {
   border-radius: 6px;
@@ -61,22 +56,7 @@ body[data-zone="operator"] .hq-shell--focused:not(.admin-shell) .hq-sidebar {
   border-radius: 8px;
   box-shadow: var(--hq-shadow-control);
 }
-
-.hq-shell--focused .venue-create-preview {
-  background: var(--hq-soft);
-  color: var(--hq-text);
-  border: 1px solid var(--hq-line);
-  border-radius: 8px;
-  min-height: 0;
-  padding: 20px;
-  align-self: start;
-}
-.hq-shell--focused .venue-create-preview::before,
-.hq-shell--focused .venue-create-preview::after,
-.hq-shell--focused .venue-create-preview__mark {
-  display: none;
-}
-.hq-shell--focused .venue-create-preview > :is(small, span) {
+span) {
   color: var(--hq-muted);
 }
 

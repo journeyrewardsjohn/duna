@@ -147,19 +147,6 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
     floating.getByText("Action receipt", { exact: true }),
   ).toBeVisible();
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(1);
-  await floating.getByRole("link", { name: "Expand conversation" }).click();
-  await expect(page).toHaveURL(`${hqBaseUrl}/ask/${askConversationId}`);
-  await expect(floating).toBeHidden();
-  await expect(
-    page.locator(".hq-shell--ask").getByText("Action receipt", { exact: true }),
-  ).toBeVisible();
-  await page.goBack();
-  await expect(floating).toBeVisible();
-  await expect(
-    floating.getByText("Action receipt", { exact: true }),
-  ).toBeVisible();
-  expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
-  await expect(input).toBeEnabled();
   await page
     .getByRole("button", {
       name: "Color theme: Match device. Activate for Light.",
@@ -178,6 +165,19 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
       () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   ).toBe(true);
+  // Expanding carries the conversation to the docked panel on Today (Ask
+  // Duna has no page of its own on the new shell), receipt and all.
+  await floating.getByRole("link", { name: "Expand conversation" }).click();
+  await expect(page).toHaveURL(
+    `${hqBaseUrl}/?duna=ask&conversation=${askConversationId}`,
+  );
+  const docked = page.getByRole("complementary", { name: "Ask Duna" });
+  await expect(docked).toBeVisible();
+  await expect(
+    docked.getByText("Action receipt", { exact: true }),
+  ).toBeVisible();
+  expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
+  expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 
@@ -220,16 +220,17 @@ test("Ask Duna composer supports references, files, effort and accessible respon
   page.on("pageerror", (error) => errors.push(error.message));
   await installAskDunaFixture(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
+  // `/ask` opens the docked panel on Today.
   await page.goto(`${hqBaseUrl}/ask`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/?duna=ask`);
+  const docked = page.getByRole("complementary", { name: "Ask Duna" });
+  await expect(docked).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: /What can I take off your plate/ }),
+    docked.getByRole("list", { name: "Suggested questions" }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Take care of the details", exact: false })
-    .click();
-  await expect(
-    page.getByRole("textbox", { name: "Ask Duna anything" }),
-  ).toHaveValue(/What needs my attention/);
+  await docked
+    .getByRole("textbox", { name: "Ask Duna anything" })
+    .fill("What needs my attention today?");
   await page.getByRole("button", { name: "Add files or references" }).click();
   await page.getByRole("button", { name: "Reference a person" }).click();
   await page.getByRole("button", { name: "Devon Parker" }).click();
@@ -292,26 +293,33 @@ test("Ask Duna resumes a thread and only executes a reviewed proposal after an e
 }, testInfo) => {
   const { writes, turns } = await installAskDunaFixture(page);
   await page.goto(`${hqBaseUrl}/ask/${askConversationId}`);
+  await expect(page).toHaveURL(
+    `${hqBaseUrl}/?duna=ask&conversation=${askConversationId}`,
+  );
+  const docked = page.getByRole("complementary", { name: "Ask Duna" });
   await expect(
-    page.getByText("I’ve prepared the change for your review.", {
+    docked.getByText("I’ve prepared the change for your review.", {
       exact: false,
     }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Approve change" }),
-  ).toBeVisible();
+  const approve = docked.getByRole("button", { name: "Approve change" });
+  await expect(approve).toBeVisible();
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
-  await page.getByText("View exact change", { exact: true }).click();
-  await expect(page.locator(".ask-duna-review pre").first()).toContainText(
-    '"name": "Court 2"',
-  );
+  await expect(docked.getByText("Court 2").first()).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("ask-duna-review.png"),
     fullPage: true,
     style: "nextjs-portal { display: none; }",
   });
-  await page.getByRole("button", { name: "Approve change" }).click();
-  await expect(page.getByText("Action receipt", { exact: true })).toBeVisible();
+  // Approve asks once more, at the action's tier; only then does it run.
+  await approve.click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toBeVisible();
+  expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
+  await confirm.getByRole("button", { name: /^Approve:/ }).click();
+  await expect(
+    docked.getByText("Action receipt", { exact: true }),
+  ).toBeVisible();
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(1);
   await expect
     .poll(() => turns)
@@ -321,25 +329,24 @@ test("Ask Duna resumes a thread and only executes a reviewed proposal after an e
       }),
     ]);
   await page.reload();
-  await expect(page.getByText("Action receipt", { exact: true })).toBeVisible();
-  await page
+  await expect(
+    docked.getByText("Action receipt", { exact: true }),
+  ).toBeVisible();
+  await docked
     .getByRole("button", { name: "Archive conversation", exact: true })
     .click();
   await expect(
-    page.getByText("This conversation is archived.", { exact: false }),
+    docked.getByText("This conversation is archived.", { exact: false }),
   ).toBeVisible();
-  await page
+  await docked
     .getByRole("button", { name: "Restore conversation", exact: true })
     .click();
   await expect(
-    page.getByRole("textbox", { name: "Ask Duna anything" }),
+    docked.getByRole("textbox", { name: "Ask Duna anything" }),
   ).toBeVisible();
-  await page
-    .locator(".ask-duna-header")
-    .getByRole("link", { name: "New conversation" })
-    .click();
+  await docked.getByRole("button", { name: "New conversation" }).click();
   await expect(
-    page.getByRole("heading", { name: /What can I take off your plate/ }),
+    docked.getByRole("list", { name: "Suggested questions" }),
   ).toBeVisible();
 });
 
@@ -348,15 +355,18 @@ test("Ask Duna creates a durable thread from a new message", async ({
 }) => {
   const { writes } = await installAskDunaFixture(page);
   await page.goto(`${hqBaseUrl}/ask`);
-  await page
+  const docked = page.getByRole("complementary", { name: "Ask Duna" });
+  await docked
     .getByRole("textbox", { name: "Ask Duna anything" })
     .fill("Add a second court for next week");
-  await page.getByRole("button", { name: "Send message" }).click();
-  await expect(page).toHaveURL(`${hqBaseUrl}/ask/${askConversationId}`);
+  await docked.getByRole("button", { name: "Send message" }).click();
   await expect(
-    page.getByText("Ready for your review", { exact: true }),
+    docked.getByRole("button", { name: "Approve change" }),
   ).toBeVisible();
   expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
+  expect(writes.find((row) => row.path === "conversations")?.body.page).toBe(
+    "/",
+  );
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
 });
 
@@ -365,26 +375,26 @@ test("Ask Duna preserves the draft when its connection fails and searches saved 
 }) => {
   await installAskDunaFixture(page, { creationFails: true });
   await page.goto(`${hqBaseUrl}/ask`);
-  const input = page.getByRole("textbox", { name: "Ask Duna anything" });
+  const docked = page.getByRole("complementary", { name: "Ask Duna" });
+  const input = docked.getByRole("textbox", { name: "Ask Duna anything" });
   await input.fill("Please keep this draft");
-  await page.getByRole("button", { name: "Send message" }).click();
+  await docked.getByRole("button", { name: "Send message" }).click();
   await expect(input).toHaveValue("Please keep this draft");
-  await expect(page.getByRole("alert").first()).toContainText(
+  await expect(docked.getByRole("alert").first()).toContainText(
     "could not start",
   );
+  // Every conversation, searched, in the panel.
   await page.goto(`${hqBaseUrl}/ask/history`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/?duna=ask&ask=history`);
   await expect(
-    page.getByRole("region", { name: "Floating Ask Duna" }),
-  ).toBeHidden();
-  await openFloating(page);
-  await expect(
-    page.getByRole("region", { name: "Floating Ask Duna" }),
+    docked.getByRole("region", { name: "All conversations" }),
   ).toBeVisible();
-  await page
-    .getByRole("textbox", { name: "Search conversations", exact: true })
+  await expect(docked.getByText("Plan next week")).toBeVisible();
+  await docked
+    .getByRole("textbox", { name: "Search conversations" })
     .fill("unmatched search");
   await expect(
-    page.getByText("No conversations match your search."),
+    docked.getByText("No conversations match your search."),
   ).toBeVisible();
 });
 

@@ -118,6 +118,15 @@
     .pl-describe {
       display: grid;
       gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .pl-example {
+      max-width: 100%;
+      height: auto;
+      min-height: var(--td-size-control-sm);
+      white-space: normal;
+      text-align: start;
     }
 
     /* ---------- Address and the exact pin ---------- */
@@ -464,7 +473,7 @@
     .pl-window {
       display: grid;
       grid-template-columns:
-        minmax(6.5rem, 8rem) auto minmax(6.5rem, 8rem) minmax(0, 1fr)
+        minmax(8rem, 9.5rem) auto minmax(8rem, 9.5rem) minmax(0, 1fr)
         auto;
       align-items: center;
       gap: var(--td-space-2);
@@ -483,11 +492,20 @@
       }
 
       .pl-window {
-        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
 
-        > .td-select,
-        > [role="combobox"] {
-          grid-column: 1 / 4;
+        > .td-meta:not(.pl-window__dates) {
+          display: none;
+        }
+
+        > :nth-child(4) {
+          grid-column: 1 / -1;
+          grid-row: 2;
+        }
+
+        > :nth-child(5) {
+          grid-column: 3;
+          grid-row: 1;
         }
       }
 

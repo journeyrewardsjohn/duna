@@ -118,29 +118,32 @@ test("filling in an event yourself keeps keyboard focus and fits a dark screen",
   });
 });
 
-test("manual /setup/places/create remains available with keyboard focus and dark containment", async ({
+test("/setup/places/create offers describing it and the form by hand, with keyboard focus and dark containment", async ({
   page,
 }, info) => {
   const path = "/setup/places/create";
   const heading = "Add venue";
-  const builder = ".venue-create-studio";
+  const builder = 'form[aria-label="New place"]';
   {
     await page.addInitScript(() => localStorage.setItem("duna-theme", "dark"));
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await page.goto(`${base}${path}`);
-    const manual = page.getByRole("button", {
-      name: "Create manually",
-      exact: false,
-    });
-    await manual.focus();
-    await page.keyboard.press("Enter");
     await expect(
       page.getByRole("heading", { name: heading, level: 1, exact: true }),
-    ).toBeFocused();
-    await expect(page.locator(builder)).toBeVisible();
+    ).toBeVisible();
+    // Describe it (to Ask Duna) and the form by hand are both on the page.
     await expect(
       page.getByRole("textbox", { name: "What would you like to create?" }),
-    ).toHaveCount(0);
+    ).toBeVisible();
+    await expect(page.locator(builder)).toBeVisible();
+    // The keyboard reaches the form: the first choice takes focus.
+    await page
+      .locator(builder)
+      .getByRole("radio", { name: /Public location/ })
+      .focus();
+    await expect(
+      page.locator(builder).getByRole("radio", { name: /Public location/ }),
+    ).toBeFocused();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await contained(page);
     const outside = await page
