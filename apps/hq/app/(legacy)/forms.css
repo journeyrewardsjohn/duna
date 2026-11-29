@@ -17,12 +17,7 @@ body[data-zone="operator"] .hq-shell--focused:not(.admin-shell) .hq-sidebar {
 .hq-shell--focused:not(.hq-shell--immersive) .hq-content {
   max-width: 1480px;
 }
-.hq-shell--focused
-  :is(
-    .hq-button,
-    .guided-choice,
-    .venue-kind-choices label
-  ) {
+.hq-shell--focused :is(.hq-button, .guided-choice, .venue-kind-choices label) {
   border-radius: 8px;
 }
 .hq-shell--focused .operator-form label > span:first-child {
