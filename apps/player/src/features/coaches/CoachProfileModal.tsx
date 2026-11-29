@@ -46,11 +46,17 @@ function serviceUrl(coach: MobileCoach, slug: string): string {
   return `${dunaWebUrl}/clubs/${coach.organizationSlug}/products/${slug}`;
 }
 
-function sessionWhen(session: Session): { day: string; month: string; time: string } {
+function sessionWhen(session: Session): {
+  day: string;
+  month: string;
+  time: string;
+} {
   const start = new Date(session.startsAt);
   const zone = { timeZone: session.timezone };
   return {
-    day: new Intl.DateTimeFormat("en-US", { day: "numeric", ...zone }).format(start),
+    day: new Intl.DateTimeFormat("en-US", { day: "numeric", ...zone }).format(
+      start,
+    ),
     month: new Intl.DateTimeFormat("en-US", { month: "short", ...zone })
       .format(start)
       .toUpperCase(),
@@ -103,7 +109,11 @@ function CoachHead({
           <CrestBackdrop color={tokens.brand.dune} height={220} />
         </View>
         <View style={styles.headTop}>
-          <Text style={{ color: tokens.brand.dune }} variant="phone-meta" weight={600}>
+          <Text
+            style={{ color: tokens.brand.dune }}
+            variant="phone-meta"
+            weight={600}
+          >
             {`@${coach.handle}`}
           </Text>
           <HeaderButton
@@ -125,8 +135,13 @@ function CoachHead({
             <Title style={[styles.centre, { color: tokens.brand.salt }]}>
               {coach.displayName}
             </Title>
-            <Text style={[styles.centre, { color: tokens.brand.dune }]} variant="phone-meta">
-              {[coach.organizationName, coach.homeMarket].filter(Boolean).join(" · ")}
+            <Text
+              style={[styles.centre, { color: tokens.brand.dune }]}
+              variant="phone-meta"
+            >
+              {[coach.organizationName, coach.homeMarket]
+                .filter(Boolean)
+                .join(" · ")}
             </Text>
           </View>
         </Rise>
@@ -140,7 +155,11 @@ function CoachHead({
             `${coach.displayName} coaches through ${coach.organizationName}. Their lessons and sessions are below.`}
         </Text>
         {onPrimary && primaryLabel ? (
-          <Button label={primaryLabel} onPress={onPrimary} testID="coach-profile-primary" />
+          <Button
+            label={primaryLabel}
+            onPress={onPrimary}
+            testID="coach-profile-primary"
+          />
         ) : null}
       </View>
     </ThemeOverride>
@@ -186,9 +205,15 @@ export function CoachProfileModal({
   const firstService = coach.services[0];
   const firstSession = coach.upcomingSessions[0];
   const primary = firstService
-    ? { label: "See times and prices", onPress: () => openService(firstService.slug) }
+    ? {
+        label: "See times and prices",
+        onPress: () => openService(firstService.slug),
+      }
     : firstSession
-      ? { label: `Join ${firstSession.title}`, onPress: () => openSession(firstSession) }
+      ? {
+          label: `Join ${firstSession.title}`,
+          onPress: () => openSession(firstSession),
+        }
       : null;
 
   return (
@@ -204,7 +229,9 @@ export function CoachProfileModal({
         style={[styles.fill, { backgroundColor: colors.ground }]}
         testID="coach-profile"
       >
-        <ScrollView contentContainerStyle={{ paddingBottom: tokens.space["8"] }}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: tokens.space["8"] }}
+        >
           <CoachHead
             coach={coach}
             onClose={onClose}
@@ -249,14 +276,24 @@ export function CoachProfileModal({
                         <Text variant="phone-body" weight={600}>
                           {service.title}
                         </Text>
-                        <Text numberOfLines={3} tone="text-2" variant="phone-meta">
+                        <Text
+                          numberOfLines={3}
+                          tone="text-2"
+                          variant="phone-meta"
+                        >
                           {service.shortSummary ??
                             service.description ??
                             "See live availability and booking options."}
                         </Text>
-                        <View style={[styles.cardFoot, { gap: tokens.space["2"] }]}>
+                        <View
+                          style={[styles.cardFoot, { gap: tokens.space["2"] }]}
+                        >
                           {price ? (
-                            <Chip label={price} tone="on-selected" wash="selected" />
+                            <Chip
+                              label={price}
+                              tone="on-selected"
+                              wash="selected"
+                            />
                           ) : (
                             <View />
                           )}
@@ -264,7 +301,11 @@ export function CoachProfileModal({
                             <Text tone="link" variant="phone-meta" weight={600}>
                               Times and booking
                             </Text>
-                            <Icon name="chevron-right" size="inline" tone="link" />
+                            <Icon
+                              name="chevron-right"
+                              size="inline"
+                              tone="link"
+                            />
                           </View>
                         </View>
                       </Pressable>
@@ -336,10 +377,16 @@ export function CoachProfileModal({
                             {session.title}
                           </Text>
                           <Text tone="text-2" variant="phone-meta">
-                            {[when.time, session.venueName].filter(Boolean).join(" · ")}
+                            {[when.time, session.venueName]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </Text>
                         </View>
-                        <Icon name="chevron-right" size="inline" tone="text-3" />
+                        <Icon
+                          name="chevron-right"
+                          size="inline"
+                          tone="text-3"
+                        />
                       </Pressable>
                     );
                   })}

@@ -54,5 +54,7 @@ export function BrandBand({
 export function useBandGround(band: RouteBand): string {
   const { colors, scheme, tokens } = useTheme();
   if (band === "tidewater") return tokens.ramp["tideblue-600"];
-  return scheme === "dark" ? colors["surface-raised"] : tokens.brand["night-court"];
+  return scheme === "dark"
+    ? colors["surface-raised"]
+    : tokens.brand["night-court"];
 }

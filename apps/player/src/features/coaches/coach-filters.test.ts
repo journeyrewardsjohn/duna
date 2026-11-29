@@ -25,8 +25,17 @@ function coach(overrides: Partial<MobileCoach>): MobileCoach {
 }
 
 describe("visibleCoaches", () => {
-  const near = coach({ personId: "near", organizationId: "a", genderCategory: "Men" });
-  const far = coach({ personId: "far", organizationId: "b", displayName: "Sam Rivera", playingExperience: "collegiate" });
+  const near = coach({
+    personId: "near",
+    organizationId: "a",
+    genderCategory: "Men",
+  });
+  const far = coach({
+    personId: "far",
+    organizationId: "b",
+    displayName: "Sam Rivera",
+    playingExperience: "collegiate",
+  });
   const venues: Record<string, { latitude: number; longitude: number }> = {
     a: { latitude: 33.88, longitude: -118.41 },
     b: { latitude: 34.4, longitude: -119.7 },
@@ -35,18 +44,56 @@ describe("visibleCoaches", () => {
 
   it("sorts nearest first and searches names", () => {
     expect(
-      visibleCoaches([far, near], NO_FILTERS, (c) => venues[c.organizationId], origin).map((c) => c.personId),
+      visibleCoaches(
+        [far, near],
+        NO_FILTERS,
+        (c) => venues[c.organizationId],
+        origin,
+      ).map((c) => c.personId),
     ).toEqual(["near", "far"]);
     expect(
-      visibleCoaches([far, near], { ...NO_FILTERS, query: "rivera" }, () => undefined, undefined).map((c) => c.personId),
+      visibleCoaches(
+        [far, near],
+        { ...NO_FILTERS, query: "rivera" },
+        () => undefined,
+        undefined,
+      ).map((c) => c.personId),
     ).toEqual(["far"]);
   });
 
   it("filters by gender, experience, organisation and virtual", () => {
-    expect(visibleCoaches([far, near], { ...NO_FILTERS, gender: "Men" }, () => undefined, undefined)).toEqual([near]);
-    expect(visibleCoaches([far, near], { ...NO_FILTERS, experience: "collegiate" }, () => undefined, undefined)).toEqual([far]);
-    expect(visibleCoaches([far, near], { ...NO_FILTERS, organizationId: "b" }, () => undefined, undefined)).toEqual([far]);
-    expect(visibleCoaches([far, near], { ...NO_FILTERS, mode: "virtual" }, () => undefined, undefined)).toEqual([]);
+    expect(
+      visibleCoaches(
+        [far, near],
+        { ...NO_FILTERS, gender: "Men" },
+        () => undefined,
+        undefined,
+      ),
+    ).toEqual([near]);
+    expect(
+      visibleCoaches(
+        [far, near],
+        { ...NO_FILTERS, experience: "collegiate" },
+        () => undefined,
+        undefined,
+      ),
+    ).toEqual([far]);
+    expect(
+      visibleCoaches(
+        [far, near],
+        { ...NO_FILTERS, organizationId: "b" },
+        () => undefined,
+        undefined,
+      ),
+    ).toEqual([far]);
+    expect(
+      visibleCoaches(
+        [far, near],
+        { ...NO_FILTERS, mode: "virtual" },
+        () => undefined,
+        undefined,
+      ),
+    ).toEqual([]);
   });
 
   it("offers only the filter values coaches have", () => {
@@ -60,15 +107,26 @@ describe("visibleCoaches", () => {
 
   it("says where a coach is without inventing a distance", () => {
     expect(coachWhere(near, "near", 1.234)).toBe("1.2 mi away");
-    expect(coachWhere(near, "near", Number.POSITIVE_INFINITY)).toBe("Location on their profile");
-    expect(coachWhere(coach({ homeMarket: "South Bay" }), "near", Number.POSITIVE_INFINITY)).toBe("South Bay");
+    expect(coachWhere(near, "near", Number.POSITIVE_INFINITY)).toBe(
+      "Location on their profile",
+    );
+    expect(
+      coachWhere(
+        coach({ homeMarket: "South Bay" }),
+        "near",
+        Number.POSITIVE_INFINITY,
+      ),
+    ).toBe("South Bay");
   });
 });
 
 describe("previewCoaches", () => {
   it("uses only people and sessions the preview data already has", () => {
     const coaches = previewCoaches();
-    expect(coaches.map((c) => c.displayName)).toEqual(["Theo Park", "Sam Rivera"]);
+    expect(coaches.map((c) => c.displayName)).toEqual([
+      "Theo Park",
+      "Sam Rivera",
+    ]);
     for (const c of coaches) {
       expect(c.bio).toBeUndefined();
       expect(c.services).toEqual([]);

@@ -120,10 +120,20 @@ function AppearancePreview({ option }: { readonly option: ThemePreference }) {
   const dark = option === "dark";
   return (
     <Svg height={64} viewBox="0 0 44 64" width={44}>
-      <Rect fill={dark ? night : salt} height={62} rx={8} width={42} x={1} y={1} />
+      <Rect
+        fill={dark ? night : salt}
+        height={62}
+        rx={8}
+        width={42}
+        x={1}
+        y={1}
+      />
       {dark || light ? null : (
         // Match device: Salt above the diagonal, Night Court below it.
-        <Path d="M43 1 V55 A8 8 0 0 1 35 63 H9 A8 8 0 0 1 1 55 Z" fill={night} />
+        <Path
+          d="M43 1 V55 A8 8 0 0 1 35 63 H9 A8 8 0 0 1 1 55 Z"
+          fill={night}
+        />
       )}
       <Rect
         fill="none"
@@ -136,7 +146,14 @@ function AppearancePreview({ option }: { readonly option: ThemePreference }) {
         x={1}
         y={1}
       />
-      <Rect fill={dark ? salt : night} height={5} rx={2} width={22} x={7} y={9} />
+      <Rect
+        fill={dark ? salt : night}
+        height={5}
+        rx={2}
+        width={22}
+        x={7}
+        y={9}
+      />
       <Rect fill={dune} height={14} rx={3} width={30} x={7} y={20} />
       <Rect
         fill={dark ? salt : night}
@@ -353,7 +370,9 @@ export function AccountScreen() {
                       padding: tokens.space["3"],
                       gap: tokens.space["3"],
                       marginBottom: tokens.space["2"],
-                      backgroundColor: active ? colors.selected : colors.surface,
+                      backgroundColor: active
+                        ? colors.selected
+                        : colors.surface,
                       borderColor: active ? colors.action : colors.line,
                     },
                     pressed ? PRESSED : null,
@@ -393,8 +412,8 @@ export function AccountScreen() {
           </Rally>
           {organizations.length === 0 ? (
             <Text tone="text-2" variant="phone-meta">
-              You are not a member of an organisation yet. Clubs and coaches
-              add you when you join or book with them.
+              You are not a member of an organisation yet. Clubs and coaches add
+              you when you join or book with them.
             </Text>
           ) : null}
           <Pressable

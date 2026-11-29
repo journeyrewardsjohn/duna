@@ -84,9 +84,14 @@ function NextUp({ item }: { readonly item: PlanItem }) {
         ]}
         testID="plans-next"
       >
-        <View style={[styles.rowTop, { gap: tokens.space["2"] }]}>
+        <View
+          style={[
+            large ? styles.stacked : styles.rowTop,
+            { gap: tokens.space["2"] },
+          ]}
+        >
           <Text
-            style={[styles.flex, { color: tokens.brand.dune }]}
+            style={[large ? null : styles.flex, { color: tokens.brand.dune }]}
             variant="phone-meta"
             weight={600}
           >
@@ -395,23 +400,19 @@ export function PlansScreen() {
   const [when, setWhen] = useState<"upcoming" | "past">("upcoming");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const preview = runtime.mode === "preview";
-  const now = Date.now();
-  // Stable for the screen's life, so a minute's tick does not reshuffle.
+  // Stable for the screen's life, so plans do not reshuffle as it is read.
+  const [now] = useState(() => Date.now());
   const bookings = useMemo(
     () =>
-      preview
-        ? previewBookings(now)
-        : (runtime.dashboard?.bookings ?? []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [preview, runtime.dashboard?.bookings],
+      preview ? previewBookings(now) : (runtime.dashboard?.bookings ?? []),
+    [now, preview, runtime.dashboard?.bookings],
   );
   const events = useMemo(
     () =>
       preview
         ? shiftPreviewSchedule(demoEvents, now)
         : (runtime.dashboard?.events ?? []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [preview, runtime.dashboard?.events],
+    [now, preview, runtime.dashboard?.events],
   );
   const player = runtime.dashboard?.player ?? demoPlayer;
   const model = useMemo(
@@ -422,8 +423,7 @@ export function PlansScreen() {
         now,
         timeZone: deviceTimeZone,
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bookings, player],
+    [bookings, now, player],
   );
   const training = runtime.training ?? (preview ? previewTraining() : null);
   const practice = training?.nextPractice;
@@ -449,7 +449,9 @@ export function PlansScreen() {
   return (
     <>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: edges.bottom + tokens.space["8"] }}
+        contentContainerStyle={{
+          paddingBottom: edges.bottom + tokens.space["8"],
+        }}
         style={{ backgroundColor: colors.ground }}
         testID="plans-screen"
       >
@@ -559,7 +561,11 @@ export function PlansScreen() {
                       : "Book a court or join a game and it appears here."
                     : "Plans you have played appear here once they end."
                 }
-                title={when === "upcoming" ? "Nothing else coming up" : "No past plans yet"}
+                title={
+                  when === "upcoming"
+                    ? "Nothing else coming up"
+                    : "No past plans yet"
+                }
               />
             )}
           </View>

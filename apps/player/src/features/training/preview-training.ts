@@ -7,7 +7,9 @@
 import type { PlayerTrainingWorkspace } from "../../../runtime";
 
 export type TrainingEvent = PlayerTrainingWorkspace["upcomingEvents"][number];
-export type PracticeBlock = NonNullable<TrainingEvent["practice"]>["blocks"][number];
+export type PracticeBlock = NonNullable<
+  TrainingEvent["practice"]
+>["blocks"][number];
 
 const DAY = 86_400_000;
 
@@ -214,4 +216,3 @@ export function previewTraining(): PlayerTrainingWorkspace {
     ],
   };
 }
-

@@ -62,15 +62,35 @@ describe("route table", () => {
       presentation: "window",
     });
     expect(ROUTES.ai).toMatchObject({ legacy: false, presentation: "window" });
-    const legacy: RouteKey[] = [
-      "coaches",
-      "plans",
-      "insights",
-      "video",
-      "health",
-      "training",
-      "predictions",
-    ];
+    // Account, Plans, Coaches and Training were rebuilt by M-P8: each opens
+    // on a brand band and draws its own title.
+    expect(ROUTES.account).toMatchObject({
+      legacy: false,
+      ownTitle: true,
+      band: "night-court",
+    });
+    expect(ROUTES.plans).toMatchObject({
+      legacy: false,
+      ownTitle: true,
+      band: "night-court",
+    });
+    expect(ROUTES.coaches).toMatchObject({
+      legacy: false,
+      ownTitle: true,
+      band: "tidewater",
+    });
+    expect(ROUTES.training).toMatchObject({
+      legacy: false,
+      ownTitle: true,
+      band: "tidewater",
+    });
+    const legacy: RouteKey[] = ["insights", "video", "health", "predictions"];
+    // A band route's header shows only Back on the band: the screen must
+    // draw its own title, and only rebuilt screens draw on a band.
+    for (const [key, route] of Object.entries(ROUTES)) {
+      if (route.band)
+        expect(route, key).toMatchObject({ ownTitle: true, legacy: false });
+    }
     for (const key of legacy) expect(ROUTES[key].legacy).toBe(true);
     // The scorekeeper covers the window; a result opens from a list.
     expect(ROUTES.live.presentation).toBe("window");

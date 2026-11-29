@@ -193,7 +193,10 @@ function planItem(
     title: booking.title,
     day,
     timeRange: formatTimeRange(start, end, { locale, timeZone }).text,
-    place: [booking.organization?.name, booking.court?.name ?? booking.venueName]
+    place: [
+      booking.organization?.name,
+      booking.court?.name ?? booking.venueName,
+    ]
       .filter(Boolean)
       .join(" · "),
     state: booking.status,
@@ -204,8 +207,10 @@ function planItem(
     weekday: new Intl.DateTimeFormat(locale, { weekday: "short", timeZone })
       .format(new Date(start))
       .toUpperCase(),
-    dayOfMonth: new Intl.DateTimeFormat(locale, { day: "numeric", timeZone })
-      .format(new Date(start)),
+    dayOfMonth: new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      timeZone,
+    }).format(new Date(start)),
     startsAt: booking.startsAt,
     past,
   };

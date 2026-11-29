@@ -25,10 +25,22 @@ describe("buildPlans", () => {
   it("puts the soonest future plan first and keeps past plans, newest first", () => {
     const model = buildPlans({
       bookings: [
-        booking({ id: "later", startsAt: "2026-12-03T01:00:00.000Z", endsAt: "2026-12-03T02:00:00.000Z" }),
+        booking({
+          id: "later",
+          startsAt: "2026-12-03T01:00:00.000Z",
+          endsAt: "2026-12-03T02:00:00.000Z",
+        }),
         booking({ id: "soon" }),
-        booking({ id: "old", startsAt: "2026-11-20T01:00:00.000Z", endsAt: "2026-11-20T02:00:00.000Z" }),
-        booking({ id: "older", startsAt: "2026-11-10T01:00:00.000Z", endsAt: "2026-11-10T02:00:00.000Z" }),
+        booking({
+          id: "old",
+          startsAt: "2026-11-20T01:00:00.000Z",
+          endsAt: "2026-11-20T02:00:00.000Z",
+        }),
+        booking({
+          id: "older",
+          startsAt: "2026-11-10T01:00:00.000Z",
+          endsAt: "2026-11-10T02:00:00.000Z",
+        }),
       ],
       player,
       now,
@@ -64,13 +76,27 @@ describe("planPeople", () => {
       booking({
         participantNames: [],
         participants: [
-          { id: "1", personId: "p2", displayName: "Theo Park", status: "confirmed", avatarUrl: "https://example.test/t.jpg" },
-          { id: "2", personId: "p3", displayName: "Elena Torres", status: "cancelled" },
+          {
+            id: "1",
+            personId: "p2",
+            displayName: "Theo Park",
+            status: "confirmed",
+            avatarUrl: "https://example.test/t.jpg",
+          },
+          {
+            id: "2",
+            personId: "p3",
+            displayName: "Elena Torres",
+            status: "cancelled",
+          },
         ],
       }),
       player,
     );
-    expect(people.map((person) => person.name)).toEqual(["Mara Lewis", "Theo Park"]);
+    expect(people.map((person) => person.name)).toEqual([
+      "Mara Lewis",
+      "Theo Park",
+    ]);
     expect(people[1]?.photoUrl).toBe("https://example.test/t.jpg");
   });
 });
@@ -78,7 +104,14 @@ describe("planPeople", () => {
 describe("cancelLine", () => {
   it("says free only when nothing was paid", () => {
     expect(
-      cancelLine(booking({ cancellationDeadline: "2026-11-29T01:00:00.000Z", paymentStatus: "free" }), now, zone),
+      cancelLine(
+        booking({
+          cancellationDeadline: "2026-11-29T01:00:00.000Z",
+          paymentStatus: "free",
+        }),
+        now,
+        zone,
+      ),
     ).toMatch(/^Free to cancel until Today, 5:00/);
     expect(
       cancelLine(
@@ -94,9 +127,19 @@ describe("cancelLine", () => {
   });
 
   it("is honest when there is no deadline, it has passed, or the booking cannot be cancelled", () => {
-    expect(cancelLine(booking({}), now, zone)).toBe("Cancellation terms are on the booking");
-    expect(cancelLine(booking({ cancellationDeadline: "2026-11-28T17:00:00.000Z" }), now, zone)).toBe("Cancellation has closed");
-    expect(cancelLine(booking({ canCancel: false }), now, zone)).toBe("Cancellation has closed");
+    expect(cancelLine(booking({}), now, zone)).toBe(
+      "Cancellation terms are on the booking",
+    );
+    expect(
+      cancelLine(
+        booking({ cancellationDeadline: "2026-11-28T17:00:00.000Z" }),
+        now,
+        zone,
+      ),
+    ).toBe("Cancellation has closed");
+    expect(cancelLine(booking({ canCancel: false }), now, zone)).toBe(
+      "Cancellation has closed",
+    );
   });
 });
 

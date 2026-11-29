@@ -75,7 +75,12 @@ export function AvatarStack({
             },
           ]}
         >
-          <Text maxFontSizeMultiplier={1.2} tabular variant="micro" weight={600}>
+          <Text
+            maxFontSizeMultiplier={1.2}
+            tabular
+            variant="micro"
+            weight={600}
+          >
             {`+${rest}`}
           </Text>
         </View>

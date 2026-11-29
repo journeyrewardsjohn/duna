@@ -14,6 +14,14 @@
  * 10, an optional note, the privacy line) and now reports failures with a
  * reference and haptics on choice, success and failure.
  */
+import {
+  Animated,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { report } from "@duna/observability";
 import {
   EmptyState,
@@ -29,14 +37,6 @@ import {
 } from "@duna/ui/native";
 import * as Crypto from "expo-crypto";
 import { useMemo, useState } from "react";
-import {
-  Animated,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Rect } from "react-native-svg";
 import { usePlayerRuntime } from "../../../runtime";
@@ -69,10 +69,19 @@ function PracticeCourt() {
   const layer = (value: Animated.Value) => ({
     opacity: value,
     transform: [
-      { scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
+      {
+        scale: value.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.94, 1],
+        }),
+      },
     ],
   });
-  const box = { width: "100%" as const, aspectRatio: 240 / 132, maxHeight: 200 };
+  const box = {
+    width: "100%" as const,
+    aspectRatio: 240 / 132,
+    maxHeight: 200,
+  };
   return (
     <View
       accessibilityElementsHidden
@@ -128,7 +137,14 @@ function PracticeCourt() {
             y1={54}
             y2={32}
           />
-          <Circle cx={120} cy={54} fill={tokens.brand.salt} r={5} stroke={ink} strokeWidth={1.5} />
+          <Circle
+            cx={120}
+            cy={54}
+            fill={tokens.brand.salt}
+            r={5}
+            stroke={ink}
+            strokeWidth={1.5}
+          />
         </Svg>
       </Animated.View>
     </View>
@@ -150,7 +166,10 @@ function LoadPath({
   return (
     <View
       accessibilityLabel={`Planned load by week, out of 100: ${weeks
-        .map((week) => `${week.week} ${week.planned}${week.tournament ? ", tournament week" : ""}`)
+        .map(
+          (week) =>
+            `${week.week} ${week.planned}${week.tournament ? ", tournament week" : ""}`,
+        )
         .join("; ")}`}
       accessible
       style={[
@@ -180,10 +199,20 @@ function LoadPath({
               }}
             />
           </View>
-          <Text maxFontSizeMultiplier={1.4} tabular variant="micro" weight={600}>
+          <Text
+            maxFontSizeMultiplier={1.4}
+            tabular
+            variant="micro"
+            weight={600}
+          >
             {String(week.planned)}
           </Text>
-          <Text maxFontSizeMultiplier={1.4} numberOfLines={1} tone="text-2" variant="micro">
+          <Text
+            maxFontSizeMultiplier={1.4}
+            numberOfLines={1}
+            tone="text-2"
+            variant="micro"
+          >
             {week.week}
           </Text>
         </View>
@@ -247,7 +276,10 @@ function CheckInSheet({
       <SafeAreaView style={[styles.fill, { backgroundColor: colors.ground }]}>
         <ScrollView
           automaticallyAdjustKeyboardInsets
-          contentContainerStyle={{ padding: tokens.space["4"], gap: tokens.space["4"] }}
+          contentContainerStyle={{
+            padding: tokens.space["4"],
+            gap: tokens.space["4"],
+          }}
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
         >
@@ -255,7 +287,11 @@ function CheckInSheet({
             <Text tone="text-2" variant="phone-meta" weight={600}>
               Private check-in
             </Text>
-            <HeaderButton icon="close" label="Close check-in" onPress={onClose} />
+            <HeaderButton
+              icon="close"
+              label="Close check-in"
+              onPress={onClose}
+            />
           </View>
           <Title>How hard did it feel?</Title>
           <Text tone="text-2" variant="phone-body">
@@ -266,38 +302,44 @@ function CheckInSheet({
             accessibilityRole="radiogroup"
             style={[styles.rpe, { gap: tokens.space["2"] }]}
           >
-            {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => {
-              const selected = rpe === value;
-              return (
-                <Pressable
-                  accessibilityLabel={`Effort ${value}${value === 1 ? ", very easy" : value === 10 ? ", maximum" : ""}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  key={value}
-                  onPress={() => {
-                    haptics.selection();
-                    setRpe(value);
-                  }}
-                  style={[
-                    styles.rpeCell,
-                    {
-                      borderRadius: tokens.radius.lg,
-                      backgroundColor: selected ? colors.action : colors.surface,
-                      borderColor: selected ? colors.action : colors.line,
-                    },
-                  ]}
-                  testID={`rpe-${value}`}
-                >
-                  <Text
-                    style={{ color: selected ? colors["on-action"] : colors.text }}
-                    tabular
-                    variant="phone-heading"
+            {Array.from({ length: 10 }, (_, index) => index + 1).map(
+              (value) => {
+                const selected = rpe === value;
+                return (
+                  <Pressable
+                    accessibilityLabel={`Effort ${value}${value === 1 ? ", very easy" : value === 10 ? ", maximum" : ""}`}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    key={value}
+                    onPress={() => {
+                      haptics.selection();
+                      setRpe(value);
+                    }}
+                    style={[
+                      styles.rpeCell,
+                      {
+                        borderRadius: tokens.radius.lg,
+                        backgroundColor: selected
+                          ? colors.action
+                          : colors.surface,
+                        borderColor: selected ? colors.action : colors.line,
+                      },
+                    ]}
+                    testID={`rpe-${value}`}
                   >
-                    {String(value)}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    <Text
+                      style={{
+                        color: selected ? colors["on-action"] : colors.text,
+                      }}
+                      tabular
+                      variant="phone-heading"
+                    >
+                      {String(value)}
+                    </Text>
+                  </Pressable>
+                );
+              },
+            )}
           </View>
           <View style={styles.legend}>
             <Text tone="text-2" variant="phone-meta">
@@ -369,7 +411,9 @@ export function TrainingScreen() {
   const [checkedIn, setCheckedIn] = useState<string | null>(null);
   const program = workspace?.programs[0];
   const practice = workspace?.nextPractice;
-  const pending = workspace ? pendingCheckIn(workspace.recentSessions) : undefined;
+  const pending = workspace
+    ? pendingCheckIn(workspace.recentSessions)
+    : undefined;
   const waiting = pending && pending.id !== checkedIn ? pending : undefined;
   const progress = program ? programProgress(program) : null;
   const groups = useMemo(
@@ -382,13 +426,21 @@ export function TrainingScreen() {
   return (
     <>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: edges.bottom + tokens.space["8"] }}
+        contentContainerStyle={{
+          paddingBottom: edges.bottom + tokens.space["8"],
+        }}
         style={{ backgroundColor: colors.ground }}
         testID="training-screen"
       >
         <ScreenBand
           band="tidewater"
-          line={program ? program.currentPhase : loading ? "Loading your training" : "No Program yet"}
+          line={
+            program
+              ? program.currentPhase
+              : loading
+                ? "Loading your training"
+                : "No Program yet"
+          }
           testID="training-band"
           title="Training"
         >
@@ -418,7 +470,10 @@ export function TrainingScreen() {
                     <View
                       accessibilityLabel={progress.label}
                       accessible
-                      style={[styles.track, { backgroundColor: "rgba(244,242,236,0.2)" }]}
+                      style={[
+                        styles.track,
+                        { backgroundColor: "rgba(244,242,236,0.2)" },
+                      ]}
                     >
                       <Animated.View
                         style={[
@@ -432,14 +487,22 @@ export function TrainingScreen() {
                         ]}
                       />
                     </View>
-                    <Text style={{ color: tokens.brand.dune }} variant="phone-meta" weight={600}>
+                    <Text
+                      style={{ color: tokens.brand.dune }}
+                      variant="phone-meta"
+                      weight={600}
+                    >
                       {progress.label}
                     </Text>
                   </View>
                 ) : null}
                 {program.nextMilestone ? (
                   <View style={[styles.inline, { gap: tokens.space["2"] }]}>
-                    <Icon color={tokens.brand.salt} name="trophy" size="inline" />
+                    <Icon
+                      color={tokens.brand.salt}
+                      name="trophy"
+                      size="inline"
+                    />
                     <Text tone="text" variant="phone-meta">
                       {milestoneLine(program.nextMilestone, Date.now())}
                     </Text>
@@ -474,7 +537,9 @@ export function TrainingScreen() {
             <OfflineState
               compact
               lastFreshAt={
-                runtime.lastSuccessfulSyncAt ? new Date(runtime.lastSuccessfulSyncAt) : null
+                runtime.lastSuccessfulSyncAt
+                  ? new Date(runtime.lastSuccessfulSyncAt)
+                  : null
               }
             />
           ) : null}
@@ -532,9 +597,15 @@ export function TrainingScreen() {
                       label={`Focus: ${practice.focusArea ?? practice.practice?.focusArea}`}
                     />
                   ) : null}
-                  <Chip icon="improve" label={loadLabel(practice.plannedLoad)} />
+                  <Chip
+                    icon="improve"
+                    label={loadLabel(practice.plannedLoad)}
+                  />
                   {practice.practice ? (
-                    <Chip icon="timer" label={`${practice.practice.durationMinutes} min`} />
+                    <Chip
+                      icon="timer"
+                      label={`${practice.practice.durationMinutes} min`}
+                    />
                   ) : null}
                 </View>
                 {practice.practice?.totalTouchesTypical ? (
@@ -555,22 +626,40 @@ export function TrainingScreen() {
               <SectionHead title="The work" />
               <Rally>
                 {groups.map(([minute, blocks], index) => (
-                  <View key={minute} style={[styles.step, { gap: tokens.space["3"] }]}>
+                  <View
+                    key={minute}
+                    style={[styles.step, { gap: tokens.space["3"] }]}
+                  >
                     <View style={styles.rail}>
                       <View
                         style={[
                           styles.dot,
                           {
                             backgroundColor:
-                              index === 0 ? tokens.ramp["tideblue-600"] : colors.text,
+                              index === 0
+                                ? tokens.ramp["tideblue-600"]
+                                : colors.text,
                           },
                         ]}
                       />
                       {index < groups.length - 1 ? (
-                        <View style={[styles.railLine, { backgroundColor: colors.line }]} />
+                        <View
+                          style={[
+                            styles.railLine,
+                            { backgroundColor: colors.line },
+                          ]}
+                        />
                       ) : null}
                     </View>
-                    <View style={[styles.fill, { gap: tokens.space["2"], paddingBottom: tokens.space["3"] }]}>
+                    <View
+                      style={[
+                        styles.fill,
+                        {
+                          gap: tokens.space["2"],
+                          paddingBottom: tokens.space["3"],
+                        },
+                      ]}
+                    >
                       <Text tabular tone="text-2" variant="micro" weight={600}>
                         {minute === 0 ? "START" : `+${minute} MIN`}
                       </Text>
@@ -599,7 +688,11 @@ export function TrainingScreen() {
                               {block.title}
                             </Text>
                             <Text tone="text-2" variant="phone-meta">
-                              {[block.lane, block.focusArea ?? block.kind.replace("-", " "), `${block.durationMinutes} min`].join(" · ")}
+                              {[
+                                block.lane,
+                                block.focusArea ?? block.kind.replace("-", " "),
+                                `${block.durationMinutes} min`,
+                              ].join(" · ")}
                             </Text>
                           </View>
                         ))}
@@ -615,8 +708,8 @@ export function TrainingScreen() {
             <View style={{ gap: tokens.space["3"] }}>
               <SectionHead title="Load path" />
               <Text tone="text-2" variant="phone-meta">
-                Your coach's planned load for each week, out of 100.
-                Tournament weeks show in brown.
+                Your coach's planned load for each week, out of 100. Tournament
+                weeks show in brown.
               </Text>
               <LoadPath weeks={workspace.weeklyLoad} />
             </View>
@@ -652,7 +745,8 @@ export function TrainingScreen() {
                           backgroundColor:
                             event.kind === "tournament"
                               ? tokens.brand.hardwood
-                              : event.kind === "recovery" || event.kind === "rest"
+                              : event.kind === "recovery" ||
+                                  event.kind === "rest"
                                 ? tokens.brand.dune
                                 : tokens.ramp["tideblue-600"],
                         },
@@ -669,7 +763,8 @@ export function TrainingScreen() {
                             ? "trophy"
                             : event.kind === "travel"
                               ? "directions"
-                              : event.kind === "recovery" || event.kind === "rest"
+                              : event.kind === "recovery" ||
+                                  event.kind === "rest"
                                 ? "tide"
                                 : "whistle"
                         }
@@ -746,7 +841,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "flex-end",
   },
-  kind: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  kind: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   loadTag: { alignItems: "center" },
   sheetTop: {
     flexDirection: "row",
@@ -762,6 +862,10 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   legend: { flexDirection: "row", justifyContent: "space-between" },
-  note: { minHeight: 110, borderWidth: StyleSheet.hairlineWidth, textAlignVertical: "top" },
+  note: {
+    minHeight: 110,
+    borderWidth: StyleSheet.hairlineWidth,
+    textAlignVertical: "top",
+  },
   private: { flexDirection: "row", alignItems: "flex-start" },
 });

@@ -12,6 +12,7 @@
  * and the profile with its services and sessions. New: loading, offline and
  * "no coaches yet" states, and the location note when distance is unknown.
  */
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { demoEvents } from "@duna/core/demo";
 import {
   EmptyState,
@@ -26,7 +27,6 @@ import {
 import * as Location from "expo-location";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { DiscoveryCoordinates } from "../../../discovery-search";
 import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
@@ -106,7 +106,9 @@ function ModeSwitch({
             <Text
               maxFontSizeMultiplier={1.6}
               style={{
-                color: selected ? tokens.brand["night-court"] : tokens.brand.salt,
+                color: selected
+                  ? tokens.brand["night-court"]
+                  : tokens.brand.salt,
               }}
               variant="phone-meta"
               weight={600}
@@ -273,6 +275,7 @@ function CoachRow({
 
 export function FindCoachScreen() {
   const runtime = usePlayerRuntime();
+  const large = useLargeText();
   const shell = useShell();
   const edges = usePaneEdges();
   const { colors, tokens } = useTheme();
@@ -325,7 +328,9 @@ export function FindCoachScreen() {
   return (
     <>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: edges.bottom + tokens.space["8"] }}
+        contentContainerStyle={{
+          paddingBottom: edges.bottom + tokens.space["8"],
+        }}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         style={{ backgroundColor: colors.ground }}
@@ -388,7 +393,10 @@ export function FindCoachScreen() {
             <FilterRow
               label="Gender"
               onChange={(gender) => set({ gender })}
-              options={options.genders.map((value) => ({ id: value, name: value }))}
+              options={options.genders.map((value) => ({
+                id: value,
+                name: value,
+              }))}
               value={filters.gender}
             />
           ) : null}
@@ -412,8 +420,13 @@ export function FindCoachScreen() {
             />
           ) : null}
 
-          <View style={[styles.count, { gap: tokens.space["2"] }]}>
-            <Text style={styles.flex} variant="phone-heading">
+          <View
+            style={[
+              large ? styles.stacked : styles.count,
+              { gap: tokens.space["2"] },
+            ]}
+          >
+            <Text style={large ? null : styles.flex} variant="phone-heading">
               {filters.mode === "near" ? "Coaches near you" : "Coaching online"}
             </Text>
             {loading ? null : (
@@ -430,7 +443,12 @@ export function FindCoachScreen() {
           ) : null}
 
           {loading ? (
-            <LoadingState count={3} label="Loading coaches" loading skeleton="row" />
+            <LoadingState
+              count={3}
+              label="Loading coaches"
+              loading
+              skeleton="row"
+            />
           ) : shown.length ? (
             <Rally>
               {shown.map((coach) => (
@@ -450,7 +468,10 @@ export function FindCoachScreen() {
             <EmptyState
               action={
                 filtersActive(filters) || filters.mode === "virtual"
-                  ? { label: "Clear filters", onPress: () => setFilters(NO_FILTERS) }
+                  ? {
+                      label: "Clear filters",
+                      onPress: () => setFilters(NO_FILTERS),
+                    }
                   : undefined
               }
               compact
@@ -460,7 +481,9 @@ export function FindCoachScreen() {
                   : "Try Near me, clear a filter or search a broader skill."
               }
               title={
-                coaches.length === 0 ? "No coaches here yet" : "No coaches match"
+                coaches.length === 0
+                  ? "No coaches here yet"
+                  : "No coaches match"
               }
             />
           )}
