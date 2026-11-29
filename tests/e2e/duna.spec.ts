@@ -799,15 +799,26 @@ test("HQ, admin, and AI changes preserve explicit control", async ({
     page.getByRole("link", { name: /Create league/ }),
     /\/events\/create\?type=league$/,
   );
-  await page
-    .getByRole("button", { name: "Create manually →", exact: true })
-    .click();
+  // The studio opens on the words box: nothing is drafted until a person
+  // asks, and filling it in by hand creates nothing either.
   await expect(
-    page.getByRole("heading", { name: "Create event" }),
+    page.getByRole("heading", { name: "Create league", level: 1 }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "League", exact: true }),
-  ).toBeVisible();
+    page.getByRole("button", { name: "Continue with Duna" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Fill it in yourself" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Basics", level: 2 }),
+  ).toBeFocused();
+  await expect(
+    page.getByRole("radio", { name: "League", exact: true }),
+  ).toBeChecked();
+  await page.getByLabel("Event name", { exact: true }).fill("QA league");
+  // Typing keeps the draft in this browser; nothing is saved to Duna or
+  // published without the Review step's confirmation.
+  await expect(page.getByText(/Kept in this browser/)).toBeVisible();
+  await expect(page).toHaveURL(/\/events\/create\?type=league$/);
 
   await page.goto(`${hqBaseUrl}/ask`);
   await expect(page).toHaveURL(/\/ask$/);
