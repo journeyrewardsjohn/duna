@@ -18,6 +18,7 @@ import {
 import { useRegionLayout } from "@duna/ui/native/layout";
 import { useContext, useEffect, useState, type ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { usePlayerRuntime } from "../../runtime";
 import { VideoStudioScreen } from "../../video-studio";
 import {
@@ -32,10 +33,15 @@ import { FindList, FindMapPane } from "../features/find/FindScreen";
 import { ConnectScreen } from "../features/connect/ConnectScreen";
 import { ImproveHub } from "../features/improve/ImproveHub";
 import { shellPlan } from "./layout-plan";
-import { ROUTES, tabDefinition, type TabKey } from "./router";
+import {
+  ROUTES,
+  tabDefinition,
+  type RouteDefinition,
+  type TabKey,
+} from "./router";
 import { SCREENS } from "./screens";
 import { RouteEntryContext, ShellContext, useShell } from "./ShellContext";
-import { BandStatusBarContext } from "./BrandBand";
+import { BandStatusBarContext, useBandGround } from "./BrandBand";
 import { EdgeSwipeBack } from "./EdgeSwipeBack";
 import {
   isRouteActive,
@@ -50,29 +56,37 @@ export function RouteHeader({
   title,
   backLabel,
   onBack,
+  ground,
 }: {
   /** Absent when the screen draws its own title: only Back shows. */
   readonly title?: string;
   readonly backLabel?: string;
   readonly onBack?: () => void;
+  /**
+   * The screen's band ground (M-P8): Back is drawn on it in Salt, with no
+   * rule, so the band runs from the top of the pane.
+   */
+  readonly ground?: string;
 }) {
   const edges = usePaneEdges();
   const { colors, tokens } = useTheme();
   if (!title && !onBack) {
     return (
-      <View style={{ height: edges.top, backgroundColor: colors.ground }} />
+      <View
+        style={{ height: edges.top, backgroundColor: ground ?? colors.ground }}
+      />
     );
   }
-  return (
+  const header = (
     <View
       style={{
         paddingTop: edges.top + tokens.space["1"],
         paddingLeft: edges.left + tokens.space["4"],
         paddingRight: edges.right + tokens.space["4"],
-        paddingBottom: tokens.space["2"],
-        backgroundColor: colors.ground,
+        paddingBottom: ground ? 0 : tokens.space["2"],
+        backgroundColor: ground ?? colors.ground,
         borderBottomColor: colors.line,
-        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomWidth: ground ? 0 : StyleSheet.hairlineWidth,
         gap: tokens.space["1"],
       }}
     >
@@ -85,13 +99,40 @@ export function RouteHeader({
           onPress={onBack}
           style={styles.back}
         >
-          <Text tone="link" variant="phone-body" weight={600}>
+          <Text
+            style={ground ? { color: tokens.brand.salt } : undefined}
+            tone="link"
+            variant="phone-body"
+            weight={600}
+          >
             {`‹ ${backLabel ?? "Back"}`}
           </Text>
         </Pressable>
       ) : null}
       {title ? <Title size={24}>{title}</Title> : null}
     </View>
+  );
+  return ground ? <ThemeOverride theme="dark">{header}</ThemeOverride> : header;
+}
+
+/** The Back row on a band route's ground, and its light status bar. */
+function BandHeader({
+  band,
+  backLabel,
+  onBack,
+  ownsStatusBar,
+}: {
+  readonly band: NonNullable<RouteDefinition["band"]>;
+  readonly backLabel: string;
+  readonly onBack?: () => void;
+  readonly ownsStatusBar: boolean;
+}) {
+  const ground = useBandGround(band);
+  return (
+    <>
+      {ownsStatusBar ? <StatusBar style="light" /> : null}
+      <RouteHeader backLabel={backLabel} ground={ground} onBack={onBack} />
+    </>
   );
 }
 
@@ -100,21 +141,37 @@ function RouteStack({
   entry,
   tab,
   showBack,
+  ownsStatusBar,
 }: {
   readonly entry: RouteEntry;
   readonly tab: TabKey;
   readonly showBack: boolean;
+  /** This route is what the status bar sits over (one pane, on top). */
+  readonly ownsStatusBar: boolean;
 }) {
   const shell = useShell();
   const definition = ROUTES[entry.key];
+  // A band route opens on its brand ground when it has the pane to itself;
+  // side by side the status bar spans two grounds, so the header stays on
+  // Salt and the band starts below it.
+  const band: RouteDefinition["band"] = showBack ? definition.band : null;
   const body = (
     <EdgeSwipeBack enabled={showBack} onBack={() => shell.back(tab)}>
       <View style={styles.fill}>
-        <RouteHeader
-          backLabel={tabDefinition(tab).title}
-          onBack={showBack ? () => shell.back(tab) : undefined}
-          title={definition.ownTitle ? undefined : definition.title}
-        />
+        {band ? (
+          <BandHeader
+            backLabel={tabDefinition(tab).title}
+            band={band}
+            onBack={() => shell.back(tab)}
+            ownsStatusBar={ownsStatusBar}
+          />
+        ) : (
+          <RouteHeader
+            backLabel={tabDefinition(tab).title}
+            onBack={showBack ? () => shell.back(tab) : undefined}
+            title={definition.ownTitle ? undefined : definition.title}
+          />
+        )}
         {/* A nested provider: the legacy screen's own safe-area views measure
             from below the header, so nothing is padded twice. */}
         <SafeAreaProvider style={styles.fill}>
@@ -246,7 +303,12 @@ export function TabRoot({
     state.tab === tab && !state.window && !plan.sideBySide && !selected;
   const detail: ReactNode =
     shown && ROUTES[shown.key].presentation === "pane" ? (
-      <RouteStack entry={shown} showBack={plan.showBack} tab={tab} />
+      <RouteStack
+        entry={shown}
+        ownsStatusBar={state.tab === tab && !state.window && !plan.sideBySide}
+        showBack={plan.showBack}
+        tab={tab}
+      />
     ) : null;
 
   let content: ReactNode;
