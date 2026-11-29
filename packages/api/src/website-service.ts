@@ -636,6 +636,200 @@ export async function processPendingWebsiteRevisions() {
   await Promise.all(rows.map((row) => processWebsiteRevision(row.id)));
   return { processed: rows.length };
 }
+const WORKING_STATUSES = ["preparing", "queued", "generating", "generated"];
+const COMPLETED_STATUSES = ["draft", "published", "deploying"];
+
+/** The public facts a hand edit renders with: the last built version's, or today's. */
+async function editSnapshot(
+  actor: ApiActor,
+  site: typeof websiteSites.$inferSelect,
+) {
+  const [latest] = await getDatabase()
+    .select()
+    .from(websiteRevisions)
+    .where(
+      and(
+        eq(websiteRevisions.siteId, site.id),
+        eq(websiteRevisions.organizationId, site.organizationId),
+        inArray(websiteRevisions.status, COMPLETED_STATUSES),
+      ),
+    )
+    .orderBy(desc(websiteRevisions.createdAt))
+    .limit(1);
+  const saved = websiteRevisionSnapshot(latest?.document);
+  return {
+    context: saved.context ?? (await websitePublicContext(actor, site.id)),
+    origin:
+      saved.origin ??
+      `https://${site.domain || `duna-club-${site.id}.vercel.app`}`,
+  };
+}
+
+/**
+ * A person's own edit to the site (a section's words, the headline): saved
+ * as a new unpublished version, exactly like a change Duna proposes, and
+ * never published here. No AI runs, so no credits are used. Refused while
+ * Duna is still making a change, so neither overwrites the other.
+ */
+export async function saveWebsiteEdit(
+  actor: ApiActor,
+  input: {
+    siteId: string;
+    document: unknown;
+    summary: string;
+    operationId: string;
+  },
+) {
+  const site = await ownedWebsite(actor, input.siteId);
+  const summary = z.string().trim().min(3).max(200).parse(input.summary);
+  const operationId = z.uuid().parse(input.operationId);
+  const document = validateWebsiteDocument({
+    ...(input.document as object),
+    changeSummary: summary,
+  });
+  const snapshot = await editSnapshot(actor, site);
+  return getTransactionalDatabase().transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`website-edit:${site.id}`}))`,
+    );
+    const prior = await tx
+      .select()
+      .from(websiteRevisions)
+      .where(eq(websiteRevisions.siteId, site.id));
+    const replay = prior.find((r) => r.operationId === operationId);
+    if (replay) return replay;
+    if (prior.some((r) => WORKING_STATUSES.includes(r.status)))
+      throw new Error(
+        "Duna is still making a change. Wait for it to finish before editing.",
+      );
+    const [revision] = await tx
+      .insert(websiteRevisions)
+      .values({
+        siteId: site.id,
+        organizationId: site.organizationId,
+        createdBy: actor.personId,
+        operationId,
+        brief: summary,
+        document: {
+          ...document,
+          origin: "hand",
+          creditCost: 0,
+          publicContext: snapshot.context,
+          publicOrigin: snapshot.origin,
+        },
+        status: "draft",
+      })
+      .returning();
+    await tx
+      .update(websiteSites)
+      .set({ draft: document, updatedAt: new Date() })
+      .where(
+        and(
+          eq(websiteSites.id, site.id),
+          eq(websiteSites.organizationId, site.organizationId),
+        ),
+      );
+    await tx.insert(auditLog).values({
+      actorType: "person",
+      actorPersonId: actor.personId,
+      organizationId: site.organizationId,
+      action: "website.draft_edited",
+      entityType: "website",
+      entityId: site.id,
+      reason: "Edited by hand in HQ; nothing published.",
+    });
+    return revision!;
+  });
+}
+
+/**
+ * Throws away unpublished versions: all of them, or one change and every
+ * change made after it. The live site is untouched; the working draft goes
+ * back to the newest version that remains (the live one, or nothing yet).
+ */
+export async function discardWebsiteChanges(
+  actor: ApiActor,
+  input: { siteId: string; fromRevisionId?: string },
+) {
+  const site = await ownedWebsite(actor, input.siteId);
+  const from = input.fromRevisionId
+    ? z.uuid().parse(input.fromRevisionId)
+    : undefined;
+  return getTransactionalDatabase().transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`website-edit:${site.id}`}))`,
+    );
+    const [current] = await tx
+      .select()
+      .from(websiteSites)
+      .where(eq(websiteSites.id, site.id))
+      .for("update");
+    const revisions = await tx
+      .select()
+      .from(websiteRevisions)
+      .where(
+        and(
+          eq(websiteRevisions.siteId, site.id),
+          eq(websiteRevisions.organizationId, site.organizationId),
+        ),
+      )
+      .orderBy(desc(websiteRevisions.createdAt));
+    if (revisions.some((r) => WORKING_STATUSES.includes(r.status)))
+      throw new Error(
+        "Duna is still making a change. Wait for it to finish before discarding.",
+      );
+    const live = revisions.find((r) => r.id === current?.publishedRevisionId);
+    const unpublished = revisions.filter(
+      (r) =>
+        r.status === "draft" &&
+        r.id !== live?.id &&
+        (!live || r.createdAt > live.createdAt),
+    );
+    const target = from ? unpublished.find((r) => r.id === from) : undefined;
+    if (from && !target)
+      throw new Error("That change is no longer waiting to be published.");
+    const discard = target
+      ? unpublished.filter((r) => r.createdAt >= target.createdAt)
+      : unpublished;
+    if (!discard.length) return { discarded: 0 };
+    const gone = new Set(discard.map((r) => r.id));
+    await tx
+      .update(websiteRevisions)
+      .set({ status: "discarded", leaseExpiresAt: null })
+      .where(
+        and(
+          eq(websiteRevisions.siteId, site.id),
+          inArray(websiteRevisions.id, [...gone]),
+        ),
+      );
+    const kept = revisions.find(
+      (r) => !gone.has(r.id) && COMPLETED_STATUSES.includes(r.status),
+    );
+    await tx
+      .update(websiteSites)
+      .set({
+        draft: kept ? validateWebsiteDocument(kept.document) : null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(websiteSites.id, site.id),
+          eq(websiteSites.organizationId, site.organizationId),
+        ),
+      );
+    await tx.insert(auditLog).values({
+      actorType: "person",
+      actorPersonId: actor.personId,
+      organizationId: site.organizationId,
+      action: "website.draft_discarded",
+      entityType: "website",
+      entityId: site.id,
+      reason: `Discarded ${gone.size} unpublished version(s); the live site is unchanged.`,
+    });
+    return { discarded: gone.size };
+  });
+}
+
 export async function websitePreview(
   actor: ApiActor,
   siteId: string,

@@ -4,6 +4,7 @@ import {
   validateCreditAmount,
   validateWebsitePrice,
   WEBSITE_MONTHLY_CREDITS,
+  websitePermissions,
 } from "./website-billing";
 import type { ApiActor } from "./context";
 const actor: ApiActor = {
@@ -30,6 +31,33 @@ describe("website billing boundaries", () => {
       assertWebsiteActor({ ...actor, roles: ["manager"] }, true),
     ).toThrow();
     expect(assertWebsiteActor(actor, true)).toBe("club");
+  });
+  it("follows the role table: a coach neither edits nor publishes", () => {
+    expect(websitePermissions(["owner"])).toEqual({
+      edit: true,
+      publish: true,
+    });
+    expect(websitePermissions(["manager", "player"])).toEqual({
+      edit: true,
+      publish: false,
+    });
+    for (const role of [
+      "coach",
+      "front-desk",
+      "scorekeeper",
+      "accountant",
+      "player",
+      "guardian",
+    ] as const) {
+      expect(websitePermissions([role])).toEqual({
+        edit: false,
+        publish: false,
+      });
+      expect(() => assertWebsiteActor({ ...actor, roles: [role] })).toThrow();
+      expect(() =>
+        assertWebsiteActor({ ...actor, roles: [role] }, true),
+      ).toThrow();
+    }
   });
   it("rejects negative, fractional, infinite or over-budget reservations", () => {
     for (const value of [0, -1, 1.5, NaN, Infinity, 1001])
