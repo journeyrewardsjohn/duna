@@ -250,8 +250,8 @@ test.describe("CH-7 Plan practice", () => {
       "serves to",
     );
     await page.getByRole("button", { name: "Save the drill" }).click();
-    await expectToast(page, /saved$/);
     await page.waitForURL(/\/training\/drills\/[0-9a-f-]{36}$/);
+    await expectToast(page, / saved/);
     await page.getByRole("link", { name: "Edit", exact: true }).click();
     await expect(page.getByRole("list", { name: "Steps" })).toBeVisible();
     await page.getByRole("button", { name: /^Save as version \d+/ }).click();
