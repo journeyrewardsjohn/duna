@@ -88,6 +88,24 @@
       gap: var(--td-space-4);
     }
 
+    .adm-link {
+      color: var(--td-link);
+      font: var(--td-type-label);
+      text-underline-offset: 3px;
+
+      &:focus-visible {
+        border-radius: var(--td-radius-xs);
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    .adm-quiet {
+      margin: 0;
+      color: var(--td-text-3);
+      font: var(--td-type-meta);
+    }
+
     .adm-empty {
       padding-block: var(--td-space-3);
     }

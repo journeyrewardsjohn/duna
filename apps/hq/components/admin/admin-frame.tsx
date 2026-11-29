@@ -1,5 +1,5 @@
 import { DunaMark } from "@duna/ui";
-import { Button, Chip, ErrorState } from "@duna/ui/tideline";
+import { Button, Chip, ErrorState, Toaster } from "@duna/ui/tideline";
 import type { ReactNode } from "react";
 import { AccessDeniedState } from "@/lib/access-state";
 import { PageHeader } from "../shell/page-header";
@@ -47,6 +47,7 @@ export function AdminFrame({
           {children}
         </main>
       </div>
+      <Toaster />
     </div>
   );
 }

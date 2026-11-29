@@ -8,7 +8,6 @@ import {
   EmptyState,
   Field,
   Textarea,
-  useAction,
   useConfirm,
 } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
@@ -57,42 +56,40 @@ function GuardianReview({ review }: { readonly review: GuardianReviewItem }) {
   const [reason, setReason] = useState("");
   const consent = review.consent?.granted === true;
   const short = reason.trim().length < 10;
-  const decide = useAction(
-    async ({ idempotencyKey }, decision: "verified" | "rejected") => {
-      const outcome = await confirm.run({
-        tier: "confirm",
-        destructive: decision === "rejected",
-        title:
-          decision === "verified"
-            ? `Verify ${review.guardianName} as ${review.minorName}'s guardian?`
-            : `Reject ${review.guardianName} as ${review.minorName}'s guardian?`,
-        description: reason.trim(),
-        affected:
-          decision === "verified"
-            ? "Guardian-gated registration, payments, consent and messages open for this guardian."
-            : "The guardian keeps no guardian controls for this minor.",
-        verb: decision === "verified" ? "Verify relationship" : "Reject",
-        cancelLabel: "Not yet",
-        agentConfirm: `Decides a guardian relationship: ${decision}`,
-        perform: async () =>
-          unwrap(
-            await reviewGuardianAction({
-              guardianId: review.guardianId,
-              minorId: review.minorId,
-              decision,
-              reason,
-              idempotencyKey,
-            }),
-          ),
-        success:
-          decision === "verified"
-            ? "Relationship verified"
-            : "Relationship rejected",
-        report,
-      });
-      if (outcome.status === "done") router.refresh();
-    },
-  );
+  const decide = async (decision: "verified" | "rejected") => {
+    const outcome = await confirm.run({
+      tier: "confirm",
+      destructive: decision === "rejected",
+      title:
+        decision === "verified"
+          ? `Verify ${review.guardianName} as ${review.minorName}'s guardian?`
+          : `Reject ${review.guardianName} as ${review.minorName}'s guardian?`,
+      description: reason.trim(),
+      affected:
+        decision === "verified"
+          ? "Guardian-gated registration, payments, consent and messages open for this guardian."
+          : "The guardian keeps no guardian controls for this minor.",
+      verb: decision === "verified" ? "Verify relationship" : "Reject",
+      cancelLabel: "Not yet",
+      agentConfirm: `Decides a guardian relationship: ${decision}`,
+      perform: async ({ idempotencyKey }) =>
+        unwrap(
+          await reviewGuardianAction({
+            guardianId: review.guardianId,
+            minorId: review.minorId,
+            decision,
+            reason,
+            idempotencyKey,
+          }),
+        ),
+      success:
+        decision === "verified"
+          ? "Relationship verified"
+          : "Relationship rejected",
+      report,
+    });
+    if (outcome.status === "done") router.refresh();
+  };
   return (
     <article
       aria-label={`${review.guardianName} and ${review.minorName}`}
@@ -149,8 +146,8 @@ function GuardianReview({ review }: { readonly review: GuardianReviewItem }) {
       </Field>
       <div className="adm-actions">
         <Button
-          disabled={short || decide.pending}
-          onClick={() => void decide.run("rejected")}
+          disabled={short || confirm.open}
+          onClick={() => void decide("rejected")}
           size="sm"
           variant="secondary"
         >
@@ -158,8 +155,8 @@ function GuardianReview({ review }: { readonly review: GuardianReviewItem }) {
         </Button>
         <Button
           disabled={short || !consent}
-          loading={decide.pending}
-          onClick={() => void decide.run("verified")}
+          loading={confirm.open}
+          onClick={() => void decide("verified")}
           size="sm"
           variant="primary"
         >

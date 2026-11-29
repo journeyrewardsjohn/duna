@@ -123,7 +123,7 @@ export async function OverviewAreaPage({
             )}
           />
           {area === "payments" ? (
-            <p className="setup-quiet">
+            <p className="adm-quiet">
               Processor balances, fees and payout timing are not estimated here.
             </p>
           ) : null}

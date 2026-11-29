@@ -9,7 +9,7 @@ import {
   Field,
   Notice,
   Textarea,
-  useAction,
+  useConfirm,
   useLeaveGuard,
   useOnline,
 } from "@duna/ui/tideline";
@@ -90,34 +90,40 @@ function SupportThread({ item }: { readonly item: SupportQueueItem }) {
     crypto.randomUUID(),
   );
   useLeaveGuard(body.trim().length > 0);
-  const send = useAction(
-    async () =>
-      unwrap(
-        await replyAsSupportAction({
-          conversationId: item.conversationId,
-          body,
-          clientMessageId,
-        }),
-      ),
-    {
-      messages: {
-        success: `Reply sent to ${item.member.displayName}`,
-        error: "The reply wasn't sent. It's still in the box.",
-      },
+  const confirm = useConfirm();
+  const send = async () => {
+    const outcome = await confirm.run({
+      tier: "confirm",
+      title: `Send this reply to ${item.member.displayName}?`,
+      description: body.trim(),
+      affected: `${item.member.displayName} sees it in their Duna Support conversation.`,
+      verb: "Send reply",
+      cancelLabel: "Keep editing",
+      agentConfirm: `Sends a Duna Support reply to ${item.member.displayName}`,
+      perform: async () =>
+        unwrap(
+          await replyAsSupportAction({
+            conversationId: item.conversationId,
+            body,
+            clientMessageId,
+          }),
+        ),
+      success: `Reply sent to ${item.member.displayName}`,
       report: (error) =>
         void report(error, { event: "hq.admin.support_reply_failed" }),
-      onSuccess: () => {
-        setBody("");
-        setClientMessageId(crypto.randomUUID());
-        router.refresh();
-      },
-    },
-  );
+    });
+    if (outcome.status === "done") {
+      setBody("");
+      setClientMessageId(crypto.randomUUID());
+      router.refresh();
+    }
+  };
   return (
     <section
       aria-label={`Conversation with ${item.member.displayName}`}
       className="adm-support__thread"
     >
+      {confirm.dialog}
       <header className="adm-support__head">
         <strong>{item.member.displayName}</strong>
         <span className="td-meta">
@@ -148,7 +154,7 @@ function SupportThread({ item }: { readonly item: SupportQueueItem }) {
         className="adm-support__reply"
         onSubmit={(event) => {
           event.preventDefault();
-          if (body.trim()) void send.run();
+          if (body.trim() && !confirm.open) void send();
         }}
       >
         <Field label="Support reply">
@@ -169,7 +175,7 @@ function SupportThread({ item }: { readonly item: SupportQueueItem }) {
           <Button
             data-agent-confirm={`Sends a Duna Support reply to ${item.member.displayName}`}
             disabled={!online || !body.trim()}
-            loading={send.pending}
+            loading={confirm.open}
             type="submit"
             variant="primary"
           >

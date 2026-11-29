@@ -512,9 +512,53 @@ export async function addDependent(input: {
   };
 }
 
+/**
+ * Demo mode's guardian relationships waiting for review (fixed, fictional
+ * people from the demo club), so Duna Admin's Trust page shows real rows to
+ * a demo staff member. Never read with a database and a real actor.
+ */
+export const demoGuardianReviews = [
+  {
+    guardianId: "10000000-0000-4000-8000-000000000204",
+    guardianName: "Jordan Rivera",
+    minorId: "10000000-0000-4000-8000-000000000203",
+    minorName: "Ava Rivera",
+    minorAgeBand: "under-13" as const,
+    relationship: "parent",
+    emergencyContact: true,
+    canApproveSpending: true,
+    status: "pending" as const,
+    createdAt: "2026-11-20T17:00:00.000Z",
+    consent: {
+      granted: true,
+      method: "signed-attestation" as const,
+      disclosureVersion: "guardian-consent-2026-10",
+      occurredAt: "2026-11-20T17:05:00.000Z",
+    },
+  },
+  {
+    guardianId: "10000000-0000-4000-8000-000000000205",
+    guardianName: "Sam Okafor",
+    minorId: "10000000-0000-4000-8000-000000000206",
+    minorName: "Theo Okafor",
+    minorAgeBand: "teen" as const,
+    relationship: "guardian",
+    emergencyContact: false,
+    canApproveSpending: false,
+    status: "pending" as const,
+    createdAt: "2026-11-24T15:30:00.000Z",
+  },
+];
+
 export async function loadGuardianReviewQueue(input?: {
   readonly includeReviewed?: boolean;
+  readonly demo?: boolean;
 }) {
+  if (input?.demo) {
+    return demoGuardianReviews.filter(
+      (review) => input?.includeReviewed || review.status === "pending",
+    );
+  }
   requireDatabase();
   const database = getDatabase();
   const relationshipRows = await database
@@ -619,6 +663,15 @@ export async function reviewGuardianship(input: {
   readonly status: "verified" | "rejected";
   readonly reviewedAt: string;
 }> {
+  if (input.actor.isDemo) {
+    // Demo mode records nothing; the same answer a saved review gives.
+    return {
+      guardianId: input.guardianId,
+      minorId: input.minorId,
+      status: input.decision,
+      reviewedAt: input.now.toISOString(),
+    };
+  }
   requireDatabase();
   const database = getDatabase();
   const relationship = await database.query.guardianships.findFirst({

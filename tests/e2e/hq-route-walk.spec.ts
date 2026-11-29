@@ -300,3 +300,44 @@ test.describe("HQ route walk (demo mode)", () => {
     });
   }
 });
+
+/**
+ * Duna Admin's pages on the new shell, walked as a Duna staff member (the
+ * test-only `duna-staff` persona), so each renders its data, not only the
+ * access-denied state the walk above sees (H-LAST).
+ */
+test.describe("HQ route walk as Duna staff (demo mode)", () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "Route health does not depend on the viewport; one width is enough here.",
+    );
+  });
+
+  for (const path of [
+    "/admin",
+    "/admin/organizations",
+    "/admin/trust",
+    "/admin/messaging-safety",
+    "/admin/support",
+    "/admin/ratings",
+    "/admin/payments",
+    "/admin/audit",
+    "/admin/health",
+  ]) {
+    test(`staff route ${path}`, async ({ page }) => {
+      await page
+        .context()
+        .addCookies([
+          { name: "duna-demo-persona", value: "duna-staff", url: hqBaseUrl },
+        ]);
+      await expectHealthyPage(page, path);
+      await expect(
+        page.getByText("Platform administration access required."),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("navigation", { name: "Duna administration" }),
+      ).toBeVisible();
+    });
+  }
+});

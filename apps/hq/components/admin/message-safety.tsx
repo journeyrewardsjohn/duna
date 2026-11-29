@@ -8,7 +8,6 @@ import {
   EmptyState,
   Field,
   Textarea,
-  useAction,
   useConfirm,
 } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
@@ -87,7 +86,7 @@ function SafetyCase({ item }: { readonly item: MessagingModerationCase }) {
   const router = useRouter();
   const confirm = useConfirm();
   const [note, setNote] = useState("");
-  const decide = useAction(async (_context, decision: SafetyDecision) => {
+  const decide = async (decision: SafetyDecision) => {
     const words = decisionWords[decision];
     const outcome = await confirm.run({
       tier: words.tier,
@@ -112,7 +111,7 @@ function SafetyCase({ item }: { readonly item: MessagingModerationCase }) {
       report,
     });
     if (outcome.status === "done") router.refresh();
-  });
+  };
   const severe = item.severity === "high" || item.severity === "critical";
   return (
     <article aria-label={item.conversationTitle} className="adm-case">
@@ -186,24 +185,24 @@ function SafetyCase({ item }: { readonly item: MessagingModerationCase }) {
       </Field>
       <div className="adm-actions">
         <Button
-          loading={decide.pending}
-          onClick={() => void decide.run("cleared")}
+          loading={confirm.open}
+          onClick={() => void decide("cleared")}
           size="sm"
           variant="secondary"
         >
           Clear
         </Button>
         <Button
-          disabled={decide.pending}
-          onClick={() => void decide.run("escalated")}
+          disabled={confirm.open}
+          onClick={() => void decide("escalated")}
           size="sm"
           variant="secondary"
         >
           Escalate
         </Button>
         <Button
-          disabled={decide.pending}
-          onClick={() => void decide.run("restricted")}
+          disabled={confirm.open}
+          onClick={() => void decide("restricted")}
           size="sm"
           variant="primary"
         >

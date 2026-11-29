@@ -47,7 +47,7 @@ export default async function AdminHomePage() {
       </PageSection>
       <PageSection
         aside={
-          <a className="setup-link" href="/admin/health">
+          <a className="adm-link" href="/admin/health">
             All services
           </a>
         }
@@ -58,7 +58,7 @@ export default async function AdminHomePage() {
       </PageSection>
       <PageSection
         aside={
-          <a className="setup-link" href="/admin/audit">
+          <a className="adm-link" href="/admin/audit">
             Full audit log
           </a>
         }

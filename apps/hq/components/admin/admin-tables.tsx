@@ -32,7 +32,7 @@ export function AdminTable({
   readonly empty: string;
   readonly count: number;
 }) {
-  if (count === 0) return <p className="setup-quiet adm-empty">{empty}</p>;
+  if (count === 0) return <p className="adm-quiet adm-empty">{empty}</p>;
   return (
     <div className="adm-table-wrap">
       <table className="adm-table">
@@ -98,7 +98,7 @@ export function OrganizationsTable({
         <tr key={organization.id}>
           <th data-label="Organization" scope="row">
             <a
-              className="setup-link"
+              className="adm-link"
               href={`/admin/organizations/${organization.id}`}
             >
               {organization.name}
