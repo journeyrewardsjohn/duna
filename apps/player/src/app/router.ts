@@ -168,14 +168,14 @@ export const ROUTES = {
     "Messages",
     "message",
     "Clubs, coaches and the people you play with",
-    { presentation: "window" },
+    { presentation: "window", legacy: false, ownTitle: true },
   ),
   ai: route(
     "connect",
     "Ask Duna",
     "thread",
     "Ask about your games, bookings and clubs",
-    { presentation: "window" },
+    { presentation: "window", legacy: false, ownTitle: true },
   ),
   // The wallet (WALLET-2): club cards, the pass, credits and the balance.
   wallet: route(

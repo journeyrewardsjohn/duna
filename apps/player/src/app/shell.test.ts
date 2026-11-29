@@ -55,6 +55,13 @@ describe("route table", () => {
     expect(ROUTES.wallet).toMatchObject({ legacy: false, ownTitle: true });
     // The profile was rebuilt by M-P5; the person's name is its title.
     expect(ROUTES.you).toMatchObject({ legacy: false, ownTitle: true });
+    // Messages and Duna AI were rebuilt by M-P6; each draws its own title.
+    expect(ROUTES.messages).toMatchObject({
+      legacy: false,
+      ownTitle: true,
+      presentation: "window",
+    });
+    expect(ROUTES.ai).toMatchObject({ legacy: false, presentation: "window" });
     const legacy: RouteKey[] = [
       "coaches",
       "plans",
@@ -62,8 +69,6 @@ describe("route table", () => {
       "video",
       "health",
       "training",
-      "messages",
-      "ai",
       "predictions",
     ];
     for (const key of legacy) expect(ROUTES[key].legacy).toBe(true);
