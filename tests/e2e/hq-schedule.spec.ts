@@ -104,6 +104,12 @@ test("creates a booking on an empty slot, and a double click books once", async 
   await sheet.getByRole("button", { name: /^Book for \$/ }).dblclick();
   await expect(page.getByText(/Booking added: Community Court/)).toBeVisible();
   expect(posts).toHaveLength(1);
+  // Read the day again from the server (the demo keeps changes in a cookie),
+  // so the check does not race the refresh that follows the action.
+  await page.reload();
+  await grid.evaluate((element) => {
+    element.scrollTop = 420;
+  });
   await expect(
     grid.getByRole("button", {
       name: /Court booking: Court hire, .*Jamie Stone/,
@@ -281,6 +287,7 @@ test("a closure lists the sessions it affects and confirms at the strong tier", 
   );
   await sheet.getByRole("button", { name: "Close 2 courts" }).click();
   await expect(page.getByText(/2 courts closed/)).toBeVisible();
+  await page.reload();
   await expect(
     page.getByRole("button", { name: /Blocked time: Closed/ }).first(),
   ).toBeVisible();
@@ -380,12 +387,17 @@ test("a coach sees their own day and cannot change other people's bookings", asy
   page,
 }) => {
   await signIn(page, "coach");
-  await openSchedule(page, "?view=day");
-  await expect(page.getByText("This is your day.")).toBeVisible();
+  // Tomorrow, not today: today's grid starts at the current time, and the
+  // coach's own lesson "starting soon" exists only today, so what was on
+  // screen depended on when the test ran. Tomorrow has the same fixed day.
+  await openSchedule(page, `?date=${placeDate(1)}&view=day`);
+  await expect(page.getByText(/This is your day\./)).toBeVisible();
   await expect(page.getByRole("button", { name: "New booking" })).toHaveCount(
     0,
   );
+  // Another coach's day: Theo Park's 10 AM private lesson.
   await page.getByRole("button", { name: "Coaches" }).click();
+  await choose(page, "Coach", "Theo Park");
   await page
     .getByRole("button", { name: /Lesson: Private lesson/ })
     .first()

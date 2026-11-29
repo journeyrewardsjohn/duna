@@ -16355,7 +16355,7 @@ const adminRouter = router({
     .query(() => getRepository().admin.audit()),
   guardianships: adminProcedure
     .output(z.array(guardianReviewItemSchema).readonly())
-    .query(() => loadGuardianReviewQueue()),
+    .query(({ ctx }) => loadGuardianReviewQueue({ demo: ctx.actor!.isDemo })),
   demoData: adminProcedure
     .output(demoDataControlSchema)
     .query(({ ctx }) => loadBeachEliteDemoDataControl(ctx.actor!)),

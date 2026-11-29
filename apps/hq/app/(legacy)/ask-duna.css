@@ -62,23 +62,6 @@
   background: var(--hq-surface);
   font-size: 14px;
 }
-.ask-duna-hero {
-  padding: 68px 0 32px;
-  max-width: 760px;
-}
-.ask-duna-emblem {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--hq-line);
-  border-radius: 13px;
-  margin-bottom: 22px;
-}
-.ask-duna-emblem svg {
-  width: 25px;
-  height: 25px;
-}
 .ask-duna-eyebrow {
   display: flex;
   gap: 8px;
@@ -96,71 +79,6 @@
   word-spacing: 0.015em;
   margin: 0 0 20px;
   max-width: 680px;
-}
-.ask-duna-hero > p:last-child,
-.ask-duna-history-title > p {
-  color: var(--hq-muted);
-  line-height: 1.7;
-  margin: 0;
-}
-.ask-duna-suggestions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-.ask-duna-suggestions > button {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 14px;
-  padding: 18px;
-  text-align: left;
-  border: 1px solid var(--hq-line);
-  border-radius: 15px;
-  color: var(--hq-text);
-  background: var(--hq-surface);
-  transition:
-    border-color 160ms,
-    background 160ms;
-}
-.ask-duna-suggestions > button:hover {
-  border-color: var(--hq-core);
-  background: var(--hq-soft);
-}
-.ask-duna-suggestions > button > span {
-  display: flex;
-  justify-content: space-between;
-  color: var(--hq-muted);
-}
-.ask-duna-suggestions strong {
-  font-size: 14px;
-  font-weight: 500;
-}
-.ask-duna-suggestions small {
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--hq-muted);
-}
-.ask-duna-recents {
-  margin: 42px 0 30px;
-}
-.ask-duna-recents > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.ask-duna-recents h2 {
-  font-size: 14px;
-  font-weight: 500;
-}
-.ask-duna-recents header a {
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-decoration: none;
-  font-size: 12px;
-  color: var(--hq-muted);
 }
 .ask-duna-conversation-list {
   display: grid;
@@ -554,29 +472,6 @@
   color: var(--hq-text);
   text-decoration: underline;
   font: inherit;
-}
-.ask-duna-history-title {
-  margin: 46px 0 28px;
-}
-.ask-duna-history-controls {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-.ask-duna-history-controls label {
-  flex: 1;
-}
-.ask-duna-history-controls button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--hq-line);
-  border-radius: 10px;
-  background: var(--hq-surface);
-  color: var(--hq-muted);
-  font-size: 14px;
-  padding: 8px 12px;
-  min-height: 48px;
 }
 .ask-duna-transcript {
   display: flex;
@@ -1000,28 +895,9 @@
   font-size: 14px;
   cursor: pointer;
 }
-@media (min-width: 1600px) {
-  .ask-duna-hero {
-    padding-top: 90px;
-  }
-}
 @media (max-width: 1000px) {
   .ask-duna {
     padding: 0 20px 20px;
-  }
-  .ask-duna-suggestions {
-    grid-template-columns: 1fr;
-  }
-  .ask-duna-suggestions button {
-    display: grid;
-    grid-template-columns: 32px 1fr;
-    gap: 8px 12px;
-  }
-  .ask-duna-suggestions button > span {
-    grid-row: 1 / 3;
-  }
-  .ask-duna-suggestions button > span > svg:last-child {
-    display: none;
   }
   .ask-duna-admin-controls {
     grid-template-columns: 1fr;
@@ -1046,24 +922,6 @@
   .ask-duna-header button {
     font-size: 12px;
     padding: 8px;
-  }
-  .ask-duna-hero {
-    padding: 35px 0 25px;
-  }
-  .ask-duna-hero h1 {
-    font-size: 32px;
-  }
-  .ask-duna-hero br {
-    display: none;
-  }
-  .ask-duna-suggestions {
-    gap: 8px;
-  }
-  .ask-duna-suggestions button {
-    padding: 14px;
-  }
-  .ask-duna-recents {
-    margin-top: 28px;
   }
   .ask-duna-dock {
     bottom: 0;
@@ -1101,9 +959,6 @@
   .ask-duna-review footer button {
     min-height: 56px;
   }
-  .ask-duna-history-controls {
-    flex-direction: column;
-  }
   .ask-duna-error {
     flex-wrap: wrap;
   }
@@ -1126,17 +981,6 @@
     scroll-behavior: auto;
     transition: none;
   }
-}
-
-.ask-duna-load-more {
-  min-height: 48px;
-  font-size: 14px;
-  padding: 12px 18px;
-  background: var(--hq-surface);
-  color: var(--hq-text);
-  border: 1px solid var(--hq-line);
-  border-radius: 12px;
-  margin: 16px 0;
 }
 
 /* One persistent assistant above route changes; page dialogs remain above it. */
@@ -1345,7 +1189,6 @@ body.ask-duna-floating-visible
 .hq-shell--ask .duna-action-center__launcher {
   display: none;
 }
-.ask-duna-recents header a,
 .ask-duna-popover > header button,
 .ask-duna-popover > header a,
 .ask-duna-nav__recent a {
@@ -1361,22 +1204,6 @@ body.ask-duna-floating-visible
   }
   .hq-shell--ask .hq-content {
     padding-bottom: calc(90px + env(safe-area-inset-bottom));
-  }
-}
-@media (max-width: 700px) {
-  .ask-duna-hero {
-    padding-top: 28px;
-    padding-bottom: 24px;
-  }
-  .ask-duna-suggestions > button {
-    min-height: 56px;
-    padding: 12px;
-  }
-  .ask-duna-suggestions small {
-    display: none;
-  }
-  .ask-duna-recents {
-    margin-top: 20px;
   }
 }
 /* Desktop already has a persistent assistant action in the topbar. */

@@ -2,8 +2,8 @@
 
 import { RouteError } from "@/components/observability/route-error";
 
-/** Super Admin: a failed admin page offers the way back to the admin home. */
-export default function AdminError({
+/** Duna Admin's older tool pages: a failed page offers the way back. */
+export default function LegacyAdminError({
   error,
   reset,
   unstable_retry,

@@ -978,7 +978,8 @@
 
         > button,
         .ask-duna-reference-results button,
-        .ask-duna-conversation-list a {
+        .ask-duna-conversation-list a,
+        .ask-duna-conversation-list .ask-duna-linkbutton {
           display: flex;
           align-items: center;
           gap: var(--td-space-2);
@@ -1060,9 +1061,130 @@
         gap: 2px;
       }
 
-      .td-proposal {
+      /* Ask Duna's own links, opened inside the panel (H-LAST). */
+      .ask-duna-linkbutton {
+        border: 0;
+        background: none;
+        color: var(--td-link);
+        cursor: pointer;
+        font: inherit;
+        text-align: start;
+
+        &:focus-visible {
+          border-radius: var(--td-radius-xs);
+          box-shadow: var(--td-focus-ring);
+          outline: none;
+        }
+      }
+
+      .ask-duna-conversation-list .ask-duna-linkbutton {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        gap: var(--td-space-2);
+        padding: var(--td-space-2);
+        border-radius: var(--td-radius-md);
+        color: var(--td-text);
+        font: var(--td-type-body);
+
+        &:hover {
+          background: var(--td-surface-subtle);
+        }
+
+        span {
+          display: grid;
+          min-width: 0;
+          flex: 1;
+        }
+
+        small,
+        time {
+          color: var(--td-text-3);
+          font: var(--td-type-meta);
+        }
+      }
+
+      .ask-duna-empty {
+        margin: 0;
+        color: var(--td-text-3);
+        font: var(--td-type-meta);
+      }
+
+      /* The conversation's own row in the panel: title, archive. */
+      .ask-duna-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--td-space-2);
+        padding-block-end: var(--td-space-2);
+        border-block-end: 1px solid var(--td-line);
+        font: var(--td-type-label);
+
+        summary {
+          cursor: pointer;
+          overflow-wrap: anywhere;
+        }
+
+        form {
+          display: flex;
+          gap: var(--td-space-2);
+          margin-block-start: var(--td-space-2);
+        }
+
+        input {
+          min-width: 0;
+          flex: 1;
+          min-height: var(--td-size-control-sm);
+          padding-inline: var(--td-space-2);
+          border: 1px solid var(--td-line-strong);
+          border-radius: var(--td-radius-sm);
+          background: var(--td-surface);
+          color: var(--td-text);
+          font: var(--td-type-body);
+        }
+
+        button {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--td-space-1);
+          min-height: var(--td-size-control-sm);
+          padding-inline: var(--td-space-2);
+          border: 1px solid var(--td-line);
+          border-radius: var(--td-radius-sm);
+          background: var(--td-surface);
+          color: var(--td-text);
+          cursor: pointer;
+          font: var(--td-type-meta);
+
+          &:focus-visible {
+            box-shadow: var(--td-focus-ring);
+            outline: none;
+          }
+        }
+      }
+    }
+
+    .hqs-ask__history {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-3);
+
+      > p {
         margin: 0;
       }
+
+      > .td-btn {
+        justify-self: start;
+      }
+    }
+
+    .hqs-ask__loading {
+      margin: 0;
+    }
+
+    .hqs-ask .td-proposal {
+      margin: 0;
     }
 
     /* ---------- Shared page parts ---------- */

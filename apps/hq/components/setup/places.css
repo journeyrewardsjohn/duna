@@ -1,0 +1,521 @@
+/*
+ * Places and courts editors (H-LAST) on the Duna Design System: the place
+ * form, its address and exact pin, pictures, arrival features, court
+ * prices, and a court's details, weekly hours, closures and booking rules.
+ * Imported by app/(next)/(hq)/setup/layout.tsx with setup.css. Tokens only,
+ * in the `hq` layer; container queries on the shell's `hqs-main`. Nothing
+ * here wears the live colour. No legacy sheet is imported.
+ */
+@layer hq {
+  .td {
+    .pl-form {
+      display: grid;
+      gap: var(--td-space-5);
+      min-width: 0;
+    }
+
+    .pl-form--inset {
+      padding-block-start: var(--td-space-4);
+    }
+
+    .pl-block {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+      padding-block-end: var(--td-space-5);
+      border-block-end: 1px solid var(--td-line);
+
+      &:last-of-type {
+        border-block-end: 0;
+      }
+    }
+
+    .pl-block__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+    }
+
+    .pl-block__title {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-18);
+    }
+
+    .pl-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
+    .pl-grid__wide {
+      grid-column: 1 / -1;
+    }
+
+    .pl-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+      min-width: 0;
+    }
+
+    .pl-fieldset {
+      display: grid;
+      gap: var(--td-space-2);
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .pl-checks {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+      gap: var(--td-space-2) var(--td-space-4);
+    }
+
+    .pl-days {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-1);
+    }
+
+    .pl-submit {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--td-space-2);
+      padding-block-start: var(--td-space-3);
+      border-block-start: 1px solid var(--td-line);
+    }
+
+    .pl-submit__note {
+      margin-inline-end: auto;
+      color: var(--td-text-3);
+    }
+
+    .pl-error {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      color: var(--td-danger);
+      font: var(--td-type-meta);
+      list-style: none;
+    }
+
+    .pl-status {
+      margin: 0;
+    }
+
+    /* ---------- Describe it to Ask Duna ---------- */
+
+    .pl-describe {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .pl-example {
+      max-width: 100%;
+      height: auto;
+      min-height: var(--td-size-control-sm);
+      white-space: normal;
+      text-align: start;
+    }
+
+    /* ---------- Address and the exact pin ---------- */
+
+    .pl-address {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .pl-address__search {
+      position: relative;
+      min-width: 0;
+    }
+
+    .pl-address__suggest {
+      display: grid;
+      margin: var(--td-space-1) 0 0;
+      padding: var(--td-space-1);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface);
+      box-shadow: var(--td-shadow-raised);
+      list-style: none;
+
+      button {
+        display: flex;
+        align-items: center;
+        gap: var(--td-space-2);
+        width: 100%;
+        min-height: var(--td-size-control);
+        padding: var(--td-space-2);
+        border: 0;
+        border-radius: var(--td-radius-sm);
+        background: none;
+        color: var(--td-text);
+        font: var(--td-type-body);
+        text-align: start;
+        cursor: pointer;
+
+        &:hover {
+          background: var(--td-surface-subtle);
+        }
+
+        &:focus-visible {
+          box-shadow: var(--td-focus-ring);
+          outline: none;
+        }
+      }
+    }
+
+    .pl-address__card {
+      display: grid;
+      grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto;
+      align-items: start;
+      gap: var(--td-space-4);
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+    }
+
+    .pl-address__map {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-subtle);
+      object-fit: cover;
+    }
+
+    .pl-address__lines {
+      display: grid;
+      gap: var(--td-space-1);
+      min-width: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-body);
+      overflow-wrap: anywhere;
+    }
+
+    .pl-address__street {
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .pl-address__error {
+      margin: 0;
+      color: var(--td-danger);
+      font: var(--td-type-meta);
+    }
+
+    .pl-pin {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .pl-pin__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2);
+
+      .td-label {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--td-space-1);
+      }
+    }
+
+    .pl-pin__map {
+      position: relative;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface-subtle);
+      cursor: crosshair;
+
+      img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        user-select: none;
+      }
+    }
+
+    .pl-pin__pin {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      display: grid;
+      place-items: center;
+      width: var(--td-size-control-lg);
+      height: var(--td-size-control-lg);
+      margin: calc(var(--td-size-control-lg) / -1) 0 0
+        calc(var(--td-size-control-lg) / -2);
+      padding: 0;
+      border: 0;
+      border-radius: var(--td-radius-sm);
+      background: none;
+      color: var(--td-text);
+      cursor: grab;
+      touch-action: none;
+
+      &[data-dragging] {
+        cursor: grabbing;
+      }
+
+      &:focus-visible {
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    /* ---------- Pictures and features ---------- */
+
+    .pl-picture {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .pl-picture__row {
+      display: grid;
+      grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+      align-items: start;
+      gap: var(--td-space-4);
+    }
+
+    .pl-picture__preview {
+      display: grid;
+      place-items: center;
+      aspect-ratio: 16 / 10;
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface-subtle) center / cover no-repeat;
+      color: var(--td-text-3);
+    }
+
+    .pl-picture__controls {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+
+      > p {
+        margin: 0;
+      }
+    }
+
+    .pl-features {
+      display: grid;
+      gap: var(--td-space-4);
+    }
+
+    /* ---------- Rows: prices, closures ---------- */
+
+    .pl-rows {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .pl-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2) var(--td-space-4);
+      padding-block: var(--td-space-3);
+      border-block-start: 1px solid var(--td-line);
+    }
+
+    .pl-row__main {
+      display: grid;
+      flex: 1 1 14rem;
+      gap: var(--td-space-1);
+      min-width: 0;
+
+      strong {
+        font: var(--td-type-label);
+      }
+    }
+
+    .pl-row__value {
+      font: var(--td-type-meta);
+      font-family: var(--td-font-mono);
+      white-space: nowrap;
+    }
+
+    .pl-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--td-space-1);
+      }
+    }
+
+    .pl-dates,
+    .pl-people {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .pl-disclosure {
+      border-block-start: 1px solid var(--td-line);
+      padding-block-start: var(--td-space-3);
+    }
+
+    .pl-disclosure__summary {
+      width: fit-content;
+      min-height: var(--td-size-control);
+      color: var(--td-link);
+      font: var(--td-type-label);
+      line-height: var(--td-size-control);
+      cursor: pointer;
+
+      &:focus-visible {
+        border-radius: var(--td-radius-xs);
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    /* ---------- A court ---------- */
+
+    .pl-court {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+
+      .td-tabpanel {
+        padding-block-start: var(--td-space-4);
+      }
+    }
+
+    .pl-hours {
+      display: grid;
+      gap: var(--td-space-6);
+      margin-block-end: var(--td-space-6);
+    }
+
+    .pl-ask {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface-subtle);
+
+      > p {
+        margin: 0;
+      }
+    }
+
+    .pl-ask__form {
+      display: grid;
+      gap: var(--td-space-3);
+
+      > .td-btn {
+        justify-self: start;
+      }
+    }
+
+    .pl-week {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .pl-day {
+      display: grid;
+      gap: var(--td-space-2);
+      padding-block: var(--td-space-3);
+      border-block-start: 1px solid var(--td-line);
+
+      > p {
+        margin: 0;
+      }
+    }
+
+    .pl-day__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2);
+      font: var(--td-type-label);
+    }
+
+    .pl-day__windows {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .pl-window {
+      display: grid;
+      grid-template-columns:
+        minmax(8rem, 9.5rem) auto minmax(8rem, 9.5rem) minmax(0, 1fr)
+        auto;
+      align-items: center;
+      gap: var(--td-space-2);
+      min-width: 0;
+    }
+
+    .pl-window__dates {
+      grid-column: 1 / -1;
+    }
+
+    @container hqs-main (max-width: 720px) {
+      .pl-grid,
+      .pl-address__card,
+      .pl-picture__row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .pl-window {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+
+        > .td-meta:not(.pl-window__dates) {
+          display: none;
+        }
+
+        > :nth-child(4) {
+          grid-column: 1 / -1;
+          grid-row: 2;
+        }
+
+        > :nth-child(5) {
+          grid-column: 3;
+          grid-row: 1;
+        }
+      }
+
+      .pl-submit {
+        justify-content: stretch;
+
+        > .td-btn {
+          flex: 1 1 auto;
+        }
+      }
+    }
+  }
+}

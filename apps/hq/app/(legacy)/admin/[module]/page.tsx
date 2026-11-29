@@ -21,6 +21,20 @@ const professionalTourTools = new Set<ProfessionalTourTool>([
 
 const sandDataTools = new Set<SandDataTool>(["overview", "sources", "reviews"]);
 
+/** The admin tools still on the older design (a separate package rebuilds them). */
+const legacyAdminTools = new Set<string>([
+  "people",
+  "sand-data",
+  "pro-tour",
+  "player-intelligence",
+  "player-mapping",
+  "ratings-lab",
+  "predictions",
+  "video",
+  "vision",
+  "flags",
+]);
+
 export async function generateMetadata({
   params,
 }: {
@@ -93,7 +107,8 @@ export default async function AdminModulePage({
     ? (tool as SandDataTool)
     : undefined;
   const item = adminModules.find((entry) => entry.slug === module);
-  if (!item || module === "overview") notFound();
+  // The rest of Duna Admin is on the new shell (app/(next)/admin).
+  if (!item || !legacyAdminTools.has(module)) notFound();
   const caller = await getServerCaller();
   const needsSandData = [
     "sand-data",
@@ -104,7 +119,6 @@ export default async function AdminModulePage({
   const result = await Promise.all([
     caller.admin.overview(),
     caller.admin.organizations(),
-    module === "trust" ? caller.admin.guardianships() : Promise.resolve([]),
     module === "flags"
       ? caller.admin.featureFlags()
       : Promise.resolve({ flags: [], canManage: false }),
@@ -151,7 +165,6 @@ export default async function AdminModulePage({
       ([
         overview,
         organizations,
-        guardianReviews,
         featureFlags,
         demoData,
         sandData,
@@ -166,7 +179,6 @@ export default async function AdminModulePage({
       ]) => ({
         overview,
         organizations,
-        guardianReviews,
         featureFlags,
         demoData,
         sandData,
@@ -199,7 +211,6 @@ export default async function AdminModulePage({
         module={module as AdminModule}
         organizations={result.organizations}
         overview={result.overview}
-        guardianReviews={result.guardianReviews}
         featureFlags={result.featureFlags}
         demoData={result.demoData}
         video={result.video}

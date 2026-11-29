@@ -27,9 +27,19 @@ handlers), `actions.ts` and `workspace-actions.ts` (server actions),
 `fonts.ts`, the metadata files (icons, manifest, Open Graph image),
 `global-error.tsx` and `global-not-found.tsx` (each its own document, on the
 design system only, because Next loads `global-error`'s CSS with every page;
-`experimental.globalNotFound` is on in `next.config.mjs`). The Duna Pay return
-page (`/stripe/return`) is a page, so it lives in `(legacy)` at the same
-address.
+`experimental.globalNotFound` is on in `next.config.mjs`).
+
+After H-LAST, `(legacy)` holds only the classic drill studio
+(`/training/drills/classic*`, replaced by the drill editor package), the
+place layout studio (`/setup/places/[venueId]/layout`, a map editor of its
+own) and Duna Admin's large tool consoles (`/admin/[module]` for people,
+sand data, pro tour, player profiles and mapping, ratings lab, predictions,
+video, vision and flags; `/admin/organizations/[id]`; `/admin/ask-duna`;
+`/admin/video`). Duna Admin's frame, network, organizations, trust,
+message safety, Duna Support, ratings, payments, audit and health are in
+`app/(next)/admin` (`components/admin`). Ask Duna has no page:
+`/ask`, `/ask/history` and `/ask/<id>` redirect to Today with the docked
+panel open on the same thing (`components/shell/ask-link.ts`).
 
 `scripts/design-contracts/hq.ts` pins this: both layouts load the font module;
 `(next)`'s layout is a design-system document; nothing under `app/(next)`,

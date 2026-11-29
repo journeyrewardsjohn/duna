@@ -174,11 +174,13 @@ test("a page not rebuilt yet opens from the new shell, and Today opens from it",
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openToday(page);
-  // Every sidebar area is on the new shell now; adding a place is still on
-  // the old one, opened from Club setup › Places.
+  // Adding a place is on the new shell (H-LAST): it stays inside it.
   await page.goto(hq("/setup/places"));
   await page.getByRole("link", { name: "Add a place" }).first().click();
   await expect(page).toHaveURL(hq("/setup/places/create"));
+  await expect(page.locator(".hqs")).toHaveCount(1);
+  // The classic drill studio is the page still on the old design.
+  await page.goto(hq("/training/drills/classic"));
   await expect(page.locator(".hqs")).toHaveCount(0);
   await page
     .getByRole("navigation", { name: "Operator modules" })

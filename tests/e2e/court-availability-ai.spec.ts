@@ -13,10 +13,11 @@ test("court availability hands natural language and the selected court to Ask Du
   const { writes, turns } = await installAskDunaFixture(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`${hq}/setup/places/${venueId}/courts/${courtId}`);
+  // The page is on the new shell: Ask Duna is the docked panel, closed.
   await expect(
-    page.getByRole("region", { name: "Floating Ask Duna" }),
+    page.getByRole("complementary", { name: "Ask Duna" }),
   ).toBeHidden();
-  await page.getByRole("button", { name: "Availability", exact: true }).click();
+  await page.getByRole("tab", { name: "Availability", exact: true }).click();
   const mondayBefore = await page.getByLabel("Monday start time").inputValue();
   const request = "Block Monday to Friday 9 am to noon for morning sessions";
   const input = page.getByRole("textbox", {
@@ -27,8 +28,10 @@ test("court availability hands natural language and the selected court to Ask Du
   await expect(ask).toBeDisabled();
   await input.fill(request);
   await ask.click();
+  const docked = page.getByRole("complementary", { name: "Ask Duna" });
+  await expect(docked).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Approve change" }),
+    docked.getByRole("button", { name: "Approve change" }),
   ).toBeVisible();
   expect(writes.find((row) => row.path === "conversations")?.body.page).toBe(
     `/setup/places/${venueId}/courts/${courtId}`,
@@ -37,7 +40,8 @@ test("court availability hands natural language and the selected court to Ask Du
   expect(JSON.stringify(turns)).toContain("Championship Court");
   expect(JSON.stringify(turns)).toContain("America/Los_Angeles");
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
-  await page.getByRole("button", { name: "Minimize Ask Duna" }).click();
+  await docked.getByRole("button", { name: "Close Ask Duna" }).click();
+  await expect(docked).toBeHidden();
   await expect(page.getByLabel("Monday start time")).toHaveValue(mondayBefore);
   expect(
     await page.evaluate(
@@ -49,8 +53,10 @@ test("court availability hands natural language and the selected court to Ask Du
   await page.screenshot({
     path: testInfo.outputPath("court-availability-ai.png"),
   });
-  await page.getByRole("button", { name: /Color theme:/ }).click();
-  await page.getByRole("button", { name: /Color theme:/ }).click();
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+    document.body.dataset.theme = "dark";
+  });
   await expect(input).toBeVisible();
   expect(
     await page.evaluate(
@@ -67,10 +73,11 @@ test("unsaved manual hours stay protected before an AI request", async ({
 }) => {
   await installAskDunaFixture(page);
   await page.goto(`${hq}/setup/places/${venueId}/courts/${courtId}`);
+  // The page is on the new shell: Ask Duna is the docked panel, closed.
   await expect(
-    page.getByRole("region", { name: "Floating Ask Duna" }),
+    page.getByRole("complementary", { name: "Ask Duna" }),
   ).toBeHidden();
-  await page.getByRole("button", { name: "Availability", exact: true }).click();
+  await page.getByRole("tab", { name: "Availability", exact: true }).click();
   await page.getByLabel("Monday start time").fill("10:00");
   await page
     .getByRole("textbox", { name: "Describe the court availability change" })

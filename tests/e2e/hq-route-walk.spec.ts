@@ -200,27 +200,16 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.placeCourtCreate]: [`/setup/places/${venue}/courts/create`],
   [hqRoutes.placeCourt]: [`/setup/places/${venue}/courts/${court}`],
   [hqRoutes.adminOrganization]: [`/admin/organizations/${missing}`],
-  [hqRoutes.adminModule]: ["/admin/organizations"],
+  [hqRoutes.adminModule]: ["/admin/people"],
 };
-
-const extraPaths = {
-  eventCourtBooking: `/events/court-bookings/${missing}`,
-  stripeReturn: hqRoutes.stripeReturn,
-  adminMessagingSafety: hqRoutes.adminMessagingSafety,
-  adminSupport: hqRoutes.adminSupport,
-  adminOrganization: `/admin/organizations/${missing}`,
-} as const;
 
 /**
  * Pages that fail one of the checks in demo mode on `main` before S2, each
  * with the package that fixes it. Keyed by the concrete path walked.
  */
-const knownFailures: Readonly<Record<string, string>> = {
-  [extraPaths.adminMessagingSafety]:
-    "Unassigned (Super Admin access state; no package yet): throws for any actor without the Super Admin role instead of the access-denied state.",
-  [extraPaths.adminSupport]:
-    "Unassigned (Super Admin access state; no package yet): throws for any actor without the Super Admin role instead of the access-denied state.",
-};
+// None today: message safety and Duna Support used to throw for anyone
+// without the Super Admin role; they now show the access-denied state.
+const knownFailures: Readonly<Record<string, string>> = {};
 
 /** One or more concrete paths per page template, plus the league filter. */
 function walkPaths(): string[] {
@@ -308,6 +297,47 @@ test.describe("HQ route walk (demo mode)", () => {
       const owner = knownFailures[path];
       test.fail(Boolean(owner), owner);
       await expectHealthyPage(page, path);
+    });
+  }
+});
+
+/**
+ * Duna Admin's pages on the new shell, walked as a Duna staff member (the
+ * test-only `duna-staff` persona), so each renders its data, not only the
+ * access-denied state the walk above sees (H-LAST).
+ */
+test.describe("HQ route walk as Duna staff (demo mode)", () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "Route health does not depend on the viewport; one width is enough here.",
+    );
+  });
+
+  for (const path of [
+    "/admin",
+    "/admin/organizations",
+    "/admin/trust",
+    "/admin/messaging-safety",
+    "/admin/support",
+    "/admin/ratings",
+    "/admin/payments",
+    "/admin/audit",
+    "/admin/health",
+  ]) {
+    test(`staff route ${path}`, async ({ page }) => {
+      await page
+        .context()
+        .addCookies([
+          { name: "duna-demo-persona", value: "duna-staff", url: hqBaseUrl },
+        ]);
+      await expectHealthyPage(page, path);
+      await expect(
+        page.getByText("Platform administration access required."),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("navigation", { name: "Duna administration" }),
+      ).toBeVisible();
     });
   }
 });

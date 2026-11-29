@@ -73,4 +73,34 @@ describe("demo persona switch (test only)", () => {
     );
     expect(visitor.actor).toBeUndefined();
   });
+
+  it("makes a Duna staff member only where every persona is allowed", async () => {
+    expect(
+      requestedDemoPersonaRoles("duna-demo-persona=duna-staff", enabled),
+    ).toEqual(["super-admin", "player"]);
+    for (const env of [
+      {},
+      { ...enabled, NEXT_PUBLIC_DEMO_MODE: "false" },
+      { ...enabled, VERCEL_ENV: "production" },
+    ]) {
+      expect(
+        requestedDemoPersonaRoles("duna-demo-persona=duna-staff", env),
+      ).toBeUndefined();
+    }
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true");
+    vi.stubEnv("DUNA_DEMO_PERSONAS", "enabled");
+    vi.stubEnv("VERCEL_ENV", "production");
+    const production = await createApiContextFromRequest(
+      requestWithPersona("duna-staff"),
+    );
+    expect(production.actor?.roles).not.toContain("super-admin");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    const staff = await createApiContextFromRequest(
+      requestWithPersona("duna-staff"),
+    );
+    expect(staff.actor).toMatchObject({
+      roles: ["super-admin", "player"],
+      isDemo: true,
+    });
+  });
 });
