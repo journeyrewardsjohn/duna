@@ -10,7 +10,6 @@
  */
 import type { ReactNode } from "react";
 import { HealthScreen } from "../../health-screen";
-import { PlayerMessagingScreen } from "../../messaging-screen";
 import { PlayerTrainingScreen } from "../../training-screen";
 import { PlansScreen } from "../features/calendar/PlansScreen";
 import { FindCoachScreen } from "../features/coaches/FindCoachScreen";
@@ -18,33 +17,18 @@ import { CourtTimesScreen } from "../features/find/CourtTimesScreen";
 import { SessionDetailScreen } from "../features/find/SessionDetailScreen";
 import { PredictionPortfolioScreen } from "../features/predictions/PredictionPortfolioScreen";
 import { PerformanceScreen } from "../features/profile/PerformanceScreen";
+import { MessagesScreen } from "../features/messages/MessagesScreen";
 import { ProfileScreen } from "../features/profile/ProfileScreen";
 import { RatingHomeScreen } from "../features/rating/RatingHomeScreen";
 import { AddResultScreen } from "../features/score/AddResultScreen";
 import { ResultScreen } from "../features/score/ResultScreen";
 import { WalletScreen } from "../features/wallet/WalletScreen";
-import { colors, rgba } from "../shared/palette";
 import { AccountScreen } from "./AccountScreen";
 import type { ShellNavigation } from "./ShellContext";
 import type { RouteKey } from "./router";
 import type { RouteEntry } from "./shell-state";
 
 type Renderer = (entry: RouteEntry, shell: ShellNavigation) => ReactNode;
-
-/** The legacy messaging palette, unchanged until Concierge rebuilds (M-P5a). */
-const messagingPalette = {
-  canvas: colors.canvas,
-  surface: colors.depth,
-  surfaceAlt: colors.navyLift,
-  border: rgba(colors.overlayRgb, 0.12),
-  text: colors.bone,
-  muted: colors.muted,
-  accent: colors.aqua,
-  onAccent: colors.onAccent,
-  positive: colors.positive,
-  warning: colors.warning,
-  danger: colors.danger,
-};
 
 export const SCREENS = {
   // Find's root is drawn by `TabRoot` (list, map and search share one
@@ -89,21 +73,8 @@ export const SCREENS = {
   health: () => <HealthScreen theme="light" />,
   training: () => <PlayerTrainingScreen />,
   you: () => <ProfileScreen />,
-  messages: (entry, shell) => (
-    <PlayerMessagingScreen
-      initialConversationId={
-        entry.conversationId && entry.conversationId !== "support"
-          ? entry.conversationId
-          : undefined
-      }
-      initialSupport={entry.conversationId === "support"}
-      key={entry.nonce}
-      onClose={() => shell.dispatch({ type: "close-window" })}
-      onOpenDunaAi={() => shell.open("ai")}
-      onUnreadCountChange={shell.setUnreadMessages}
-      palette={messagingPalette}
-    />
-  ),
+  // Messages (M-P6): its list and threads; reads the route entry itself.
+  messages: (entry) => <MessagesScreen key={entry.nonce} />,
   // Ask Duna stays mounted for the whole session (its conversation survives);
   // `DunaApp` renders it over the window.
   ai: () => null,

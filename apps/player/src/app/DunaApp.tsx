@@ -10,13 +10,7 @@ import { AppState, Linking, StyleSheet, View } from "react-native";
 import type { EventSummary, MatchSummary } from "@duna/core";
 import { demoBookings, demoEvents, demoMatches } from "@duna/core/demo";
 import { DevicePostureProvider } from "@duna/expo-device-posture";
-import {
-  NavigationChrome,
-  ThemeOverride,
-  useHaptics,
-  useTheme,
-} from "@duna/ui/native";
-import { dunaAppColors } from "@duna/ui/mobile";
+import { NavigationChrome, useHaptics, useTheme } from "@duna/ui/native";
 import { StatusBar } from "expo-status-bar";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -33,11 +27,11 @@ import {
   type ManagedBooking,
 } from "../../booking-management";
 import { createDeferredModalTransition } from "../../deferred-modal-transition";
-import { PlayerDunaAiScreen } from "../../duna-ai-screen";
 import { NativeEventDetails } from "../../event-details";
 import { HealthHistorySyncAgent } from "../../health-history-sync-agent";
 import { NativeMatchDetails } from "../../match-details";
 import { listenForMessagingNotificationResponses } from "../../messaging-notifications";
+import { AskDunaScreen } from "../features/messages/AskDunaScreen";
 import { dunaWebUrl } from "../../mobile-api";
 import { OrganizationExperienceModal } from "../../organization-experience";
 import { PlayerCalendarAutoSync } from "../../player-calendar-sync";
@@ -132,7 +126,7 @@ export function quickActionNavigation(
 export function DunaApp() {
   const runtime = usePlayerRuntime();
   const haptics = useHaptics();
-  const { statusBar, setPreference } = useTheme();
+  const { statusBar, setPreference, colors: themeColors } = useTheme();
   const setPreferenceRef = useRef(setPreference);
   setPreferenceRef.current = setPreference;
   const [state, dispatch] = useReducer(shellReducer, undefined, () =>
@@ -661,14 +655,20 @@ export function DunaApp() {
                 />
               )}
               {windowRoute?.key === "messages" ? (
-                <View style={[StyleSheet.absoluteFill, styles.window]}>
-                  {/* Messages is drawn light: dark status bar text on it. */}
-                  <StatusBar style="dark" />
-                  <ThemeOverride theme="light">
-                    <SafeAreaProvider style={styles.fill}>
-                      {SCREENS.messages(windowRoute, shell)}
-                    </SafeAreaProvider>
-                  </ThemeOverride>
+                <View
+                  style={[
+                    StyleSheet.absoluteFill,
+                    styles.window,
+                    { backgroundColor: themeColors.ground },
+                  ]}
+                >
+                  {/* Messages opens on its Night Court band: light status bar. */}
+                  <StatusBar style="light" />
+                  <SafeAreaProvider style={styles.fill}>
+                    <RouteEntryContext.Provider value={windowRoute}>
+                      {SCREENS.messages(windowRoute)}
+                    </RouteEntryContext.Provider>
+                  </SafeAreaProvider>
                 </View>
               ) : null}
               {/* Ask Duna stays mounted so its conversation survives closing it. */}
@@ -679,8 +679,8 @@ export function DunaApp() {
                   windowRoute?.key === "ai" ? styles.window : styles.hidden,
                 ]}
               >
-                {windowRoute?.key === "ai" ? <StatusBar style="dark" /> : null}
-                <PlayerDunaAiScreen
+                {windowRoute?.key === "ai" ? <StatusBar style="light" /> : null}
+                <AskDunaScreen
                   active={windowRoute?.key === "ai"}
                   initialPrompt={aiInitialPrompt}
                   onClose={() => dispatch({ type: "close-window" })}
@@ -710,19 +710,6 @@ export function DunaApp() {
                   }
                   onOpenPath={openPath}
                   onOpenVenue={(venueId) => openCourt({ venueId })}
-                  palette={{
-                    canvas: dunaAppColors.card,
-                    surface: dunaAppColors.card,
-                    surfaceAlt: dunaAppColors.subtle,
-                    border: dunaAppColors.hairline,
-                    text: dunaAppColors.ink,
-                    muted: dunaAppColors.textSecondary,
-                    accent: dunaAppColors.ink,
-                    onAccent: dunaAppColors.card,
-                    positive: colors.positive,
-                    warning: colors.warning,
-                    danger: colors.danger,
-                  }}
                   pathname="/app/ai"
                 />
               </View>

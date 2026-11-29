@@ -15,6 +15,7 @@ const migrated: readonly string[] = [
   "apps/player/src/features/rating",
   "apps/player/src/features/wallet",
   "apps/player/src/features/booking",
+  "apps/player/src/features/messages",
 ];
 
 export const player: SurfaceContract = {
@@ -252,16 +253,20 @@ export const player: SurfaceContract = {
     {
       kind: "declares",
       root,
-      declarations: ["function PlayerMessagingScreen("],
+      declarations: [
+        "function MessagesScreen(",
+        "function ThreadList(",
+        "function ThreadView(",
+        "function AskDuna(",
+      ],
       values: [
-        'accessibilityLabel="Close Duna AI and Messages"',
-        'accessibilityHint="Returns to the Player home screen"',
-        'accessibilityLabel="Open recent Duna AI chats"',
+        'label="Close Messages"',
+        'hint="Returns to where you were"',
+        'label="Back to messages"',
+        'label="Close Duna AI"',
       ],
       message:
-        "Player messaging must preserve the full-screen chat exit contract",
-      legacy:
-        "legacy: delete when Connect / Concierge migrates (M-P5a); keep an accessible exit",
+        "Messages and Duna AI keep a visible way back (Back to the list) and out (Close) on every size",
     },
   ],
 };

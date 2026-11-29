@@ -202,8 +202,8 @@ Removed at the shell: top-only safe-area edges (both shells). The shells and
 shared mobile code had no `Dimensions.get`, idiom or orientation reads.
 Left for screen packages: 50 `SafeAreaView` uses in 31 feature files with
 top/bottom-only edges; 40 `presentationStyle="pageSheet"` modals;
-`player-calendar.tsx` (`Math.max(insets.top, 54)`), `messaging-screen.tsx`
-fixed bottom minimums; the absolute docks and the `bottom: 94` transfer
+`player-calendar.tsx` (`Math.max(insets.top, 54)`) (Messages was rebuilt
+on the scaffolds in M-P6); the absolute docks and the `bottom: 94` transfer
 banner (go away with `NavigationChrome`, M-P0 / M-R0);
 `video-studio.tsx` `ScreenOrientation.lockAsync` and
 `DunaVideoCaptureModule.swift` `UIScreen.main.brightness` /
