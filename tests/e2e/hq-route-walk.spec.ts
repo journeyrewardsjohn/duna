@@ -200,7 +200,7 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.placeCourtCreate]: [`/setup/places/${venue}/courts/create`],
   [hqRoutes.placeCourt]: [`/setup/places/${venue}/courts/${court}`],
   [hqRoutes.adminOrganization]: [`/admin/organizations/${missing}`],
-  [hqRoutes.adminModule]: ["/admin/organizations"],
+  [hqRoutes.adminModule]: ["/admin/people"],
 };
 
 /**

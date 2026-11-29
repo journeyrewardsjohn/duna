@@ -181,8 +181,16 @@ export const hqRoutes = {
   settingsWaiverNew: "/settings/waivers/new",
   account: "/account",
 
-  // Super Admin (7 pages).
+  // Super Admin (13 pages). Network, organizations, trust, message safety,
+  // support, ratings, payments, audit and health are on the new shell
+  // (H-LAST); the other tools are the generic module page.
   admin: "/admin",
+  adminOrganizations: "/admin/organizations",
+  adminTrust: "/admin/trust",
+  adminRatings: "/admin/ratings",
+  adminPayments: "/admin/payments",
+  adminAudit: "/admin/audit",
+  adminHealth: "/admin/health",
   adminAskDuna: "/admin/ask-duna",
   adminMessagingSafety: "/admin/messaging-safety",
   adminOrganization: "/admin/organizations/[organizationId]",
@@ -213,23 +221,17 @@ export function isHqDevOnlyRoute(path: string): boolean {
   );
 }
 
-/** Admin module slugs served by apps/hq/app/admin/[module]/page.tsx. */
+/** Admin module slugs served by apps/hq/app/(legacy)/admin/[module]/page.tsx. */
 export const hqAdminModuleSlugs = [
-  "audit",
   "flags",
-  "health",
-  "organizations",
-  "payments",
   "people",
   "player-intelligence",
   "player-mapping",
   "predictions",
   "pro-tour",
   "profile-merge",
-  "ratings",
   "ratings-lab",
   "sand-data",
-  "trust",
   "vision",
 ] as const;
 

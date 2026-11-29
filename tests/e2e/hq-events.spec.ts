@@ -104,6 +104,10 @@ test.describe("Events", () => {
       dialog.getByText("Move Nguyen / Silva to the waitlist?"),
     ).toBeVisible();
     await dialog.getByRole("button", { name: "Move to the waitlist" }).click();
+    await expect(dialog).toBeHidden();
+    // Read the entries again from the server (the demo keeps the change in a
+    // cookie), so the check does not race the refresh after the action.
+    await page.reload();
     await expect(
       page.getByRole("list", { name: "Open doubles: the waitlist" }),
     ).toContainText("Nguyen / Silva");
