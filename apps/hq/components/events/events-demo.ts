@@ -1,4 +1,5 @@
 import type {
+  OperatorActivityDetail,
   OperatorDivisionDetail,
   OperatorSessionDetail,
   OperatorWorkspace,
@@ -53,6 +54,8 @@ export interface DemoEventsStore {
   }[];
   /** Division id → its entry fee, changed after people entered. */
   readonly fees: Readonly<Record<string, number>>;
+  /** Division id → its field size, raised by the director. */
+  readonly capacity: Readonly<Record<string, number>>;
 }
 
 export const emptyDemoEvents: DemoEventsStore = {
@@ -70,6 +73,7 @@ export const emptyDemoEvents: DemoEventsStore = {
   sharedNotes: [],
   notes: [],
   fees: {},
+  capacity: {},
 };
 
 const record = (value: unknown) =>
@@ -95,6 +99,7 @@ export function parseDemoEvents(value: string | undefined): DemoEventsStore {
       sharedNotes: list(parsed.sharedNotes),
       notes: list(parsed.notes),
       fees: record(parsed.fees) as DemoEventsStore["fees"],
+      capacity: record(parsed.capacity) as DemoEventsStore["capacity"],
     };
   } catch {
     return emptyDemoEvents;
@@ -126,6 +131,10 @@ export const demoEventIds = {
 export function isDemoEventId(value: string): boolean {
   return (Object.values(demoEventIds) as string[]).includes(value);
 }
+
+/** The demo club's player-hosted match (the match page's fixture). */
+export const demoPickupId = id(4);
+export const isDemoPickupId = (value: string) => value === demoPickupId;
 
 const players = [
   "Maya Chen",
@@ -327,19 +336,38 @@ function teamsFrom(
   });
 }
 
+/**
+ * A bigger field: the next fully paid teams on the waitlist move in, in
+ * waitlist order, and are seeded after the field (as the API does).
+ */
+export function promoteWaitlist<
+  Team extends {
+    readonly selection: string;
+    readonly paid: number;
+    readonly seed?: number;
+  },
+>(teams: readonly Team[], maximumTeams: number): Team[] {
+  let open =
+    maximumTeams -
+    teams.filter((team) => team.selection === "confirmed").length;
+  let seed = Math.max(0, ...teams.map((team) => team.seed ?? 0));
+  return teams.map((team) => {
+    if (open <= 0 || team.selection !== "waitlisted" || team.paid < 2)
+      return team;
+    open -= 1;
+    seed += 1;
+    return { ...team, selection: "confirmed", seed };
+  });
+}
+
 function divisionsOf(
   sessionId: string,
   nowMs: number,
   store: DemoEventsStore,
 ): DemoDivision[] {
   const registered = nowMs - 30 * DAY;
-  const withStore = (division: DemoDivision): DemoDivision => ({
-    ...division,
-    feeMinor: store.fees[division.id] ?? division.feeMinor,
-    seedsFinal: division.seedsFinal || store.seedsFinal.includes(division.id),
-    drawFinal: division.drawFinal || store.drawFinal.includes(division.id),
-    live: division.live || store.live.includes(sessionId),
-    teams: division.teams.map((team) => {
+  const withStore = (division: DemoDivision): DemoDivision => {
+    const teams = division.teams.map((team) => {
       const changed = store.selection[team.id];
       if (!changed) return team;
       return {
@@ -347,8 +375,21 @@ function divisionsOf(
         selection: changed.status as DemoTeam["selection"],
         ...(changed.seed ? { seed: changed.seed } : {}),
       };
-    }),
-  });
+    });
+    const maximumTeams = store.capacity[division.id] ?? division.maximumTeams;
+    return {
+      ...division,
+      feeMinor: store.fees[division.id] ?? division.feeMinor,
+      maximumTeams,
+      seedsFinal: division.seedsFinal || store.seedsFinal.includes(division.id),
+      drawFinal: division.drawFinal || store.drawFinal.includes(division.id),
+      live: division.live || store.live.includes(sessionId),
+      teams:
+        maximumTeams > division.maximumTeams
+          ? promoteWaitlist(teams, maximumTeams)
+          : teams,
+    };
+  };
   if (sessionId === demoEventIds.live) {
     return [
       {
@@ -922,7 +963,25 @@ export function demoEvent(
               format: division.pools.length
                 ? "pool-play"
                 : "single-elimination",
-              structure: {},
+              structure: division.pools.length
+                ? {
+                    teams: division.teams
+                      .filter((team) => team.seed)
+                      .map((team) => ({
+                        id: team.id,
+                        seed: team.seed,
+                        name: team.name,
+                      })),
+                    pools: Object.fromEntries(
+                      division.pools.map((pool, index) => [
+                        String.fromCharCode(65 + index),
+                        pool.flatMap((at) =>
+                          division.teams[at] ? [division.teams[at]!.id] : [],
+                        ),
+                      ]),
+                    ),
+                  }
+                : {},
               ...(division.live
                 ? { liveAt: new Date(startsAt - DAY).toISOString() }
                 : {}),
@@ -1171,5 +1230,67 @@ export function applyDemoToDetail(
           }),
         }
       : detail.cancellationPreview,
+  };
+}
+
+/**
+ * The demo club's player-hosted match, in the shape `operator.activityDetail`
+ * answers: four players on a court this evening, the host among them.
+ * Amounts are present for the money view; the page drops them for roles
+ * without a payments read (the API does the same with real data).
+ */
+export function demoPickup(
+  place: Place,
+  nowMs: number,
+  store: DemoEventsStore,
+): OperatorActivityDetail {
+  const startsAt = Math.ceil(nowMs / HOUR) * HOUR + 2 * HOUR;
+  const people = [players[2], players[5], players[9], players[12]] as const;
+  return {
+    activity: {
+      id: demoPickupId,
+      type: "pickup",
+      title: "Evening doubles",
+      startsAt: new Date(startsAt).toISOString(),
+      endsAt: new Date(startsAt + 2 * HOUR).toISOString(),
+      timezone: place.timeZone,
+      status: "confirmed",
+      ...(place.venueId ? { venueId: place.venueId } : {}),
+      venueName: place.venueName,
+      ...(place.courts[0]
+        ? { courtId: place.courts[0].id, courtName: place.courts[0].name }
+        : {}),
+      capacity: 4,
+      organizerPersonId: id(800),
+      organizerName: people[0],
+      paymentMode: "split",
+      totalAmountMinor: 6_000,
+      fundedAmountMinor: 4_500,
+      currency: "USD",
+    },
+    participants: people.map((name, index) => {
+      const participantId = id(810 + index);
+      const status = store.attendance[participantId];
+      return {
+        id: participantId,
+        personId: id(800 + index),
+        displayName: name,
+        role: index === 0 ? "organizer" : "player",
+        status: index === 3 ? "accepted" : "paid",
+        shareAmountMinor: 1_500,
+        attendanceStatus:
+          status === "attended" || status === "no-show" ? status : "scheduled",
+        reliability:
+          index === 3
+            ? { label: "new", tracked: 1, attended: 1, noShows: 0 }
+            : {
+                label: "reliable",
+                tracked: 6 + index,
+                attended: 6 + index - (index === 2 ? 1 : 0),
+                noShows: index === 2 ? 1 : 0,
+                score: 92 - index * 3,
+              },
+      };
+    }),
   };
 }

@@ -49,7 +49,7 @@ import {
   type TeamView,
 } from "./events-model";
 
-type SelectionChange = "confirmed" | "waitlisted" | "withdrawn";
+export type SelectionChange = "confirmed" | "waitlisted" | "withdrawn";
 
 /**
  * Divisions and entries: each division's field (seeded, then pending, then
@@ -158,14 +158,17 @@ export function EventEntries({
   );
 }
 
-function DivisionEntries({
+export function DivisionEntries({
   division,
   editable,
   money,
   currency,
   eventId,
   onChange,
+  controlsLink = true,
 }: {
+  /** The link to the division's own page (off on that page). */
+  readonly controlsLink?: boolean;
   readonly division: DivisionView;
   readonly editable: boolean;
   readonly money: boolean;
@@ -249,12 +252,14 @@ function DivisionEntries({
               Fee
             </Chip>
           ) : null}
-          <a
-            className="ev-link"
-            href={`/events/${eventId}/divisions/${division.id}`}
-          >
-            Division controls
-          </a>
+          {controlsLink ? (
+            <a
+              className="ev-link"
+              href={`/events/${eventId}/divisions/${division.id}`}
+            >
+              Division controls
+            </a>
+          ) : null}
         </span>
       }
       flush
@@ -317,7 +322,7 @@ const changeWords: Readonly<
   },
 };
 
-function SelectionDialog({
+export function SelectionDialog({
   change,
   eventId,
   onClose,

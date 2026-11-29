@@ -9,11 +9,17 @@ import type { EventCapability } from "@/components/events/events-capabilities";
 import {
   DEMO_EVENTS_COOKIE,
   isDemoEventId,
+  isDemoPickupId,
   parseDemoEvents,
   serializeDemoEvents,
   type DemoEventsStore,
 } from "@/components/events/events-demo";
 import { localInputToInstant } from "@/components/events/events-model";
+import {
+  DRAW_FORMATS,
+  type DrawFormat,
+} from "@/components/events/division-model";
+import type { StudioPayload } from "@/components/events/studio-model";
 import { getHqSession } from "@/components/shell/hq-session";
 import { getServerCaller, getServerContext } from "@/lib/api";
 import { isPermissionDenied } from "@/lib/permission-denied";
@@ -858,4 +864,281 @@ export async function entrantsLinkAction(input: {
     },
     { read: true },
   );
+}
+
+/* ───────────────────────────── The studio ───────────────────────────── */
+
+type ServerCaller = Awaited<ReturnType<typeof getServerCaller>>;
+type DraftInput = Parameters<ServerCaller["operator"]["createEventDraft"]>[0];
+
+/**
+ * Saves the studio's draft: creates the private draft the first time, then
+ * updates it. A published event's changes come with the director's reason;
+ * paid registrations keep the price they paid (the server's rule). The
+ * person reviewed the fees on the page (each one is set by hand, none is
+ * defaulted), which is the price confirmation the API asks for.
+ */
+export async function saveEventDraftAction(input: {
+  readonly sessionId?: string;
+  readonly payload: StudioPayload;
+  readonly reason?: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ id: string }>> {
+  return run("save_draft", input.sessionId, async () => {
+    if (await isDemo()) {
+      throw new NotAvailableYet(
+        "The demo club keeps this draft in your browser only; saving to Duna needs the club's own data. Nothing was saved.",
+      );
+    }
+    const caller = await getServerCaller();
+    const body = {
+      ...(input.payload as unknown as Omit<
+        DraftInput,
+        "confirmedPrice" | "idempotencyKey"
+      >),
+      confirmedPrice: true as const,
+      idempotencyKey: key(input.idempotencyKey),
+    };
+    const result = input.sessionId
+      ? await caller.operator.updateEventDraft({
+          ...body,
+          sessionId: input.sessionId,
+          reason: reasonOf(input.reason ?? "", "Updated the event draft."),
+        })
+      : await caller.operator.createEventDraft(body);
+    return { id: result.id };
+  });
+}
+
+/** The saved draft's division and ticket ids, so later saves update them in place. */
+export async function eventDraftIdsAction(input: {
+  readonly sessionId: string;
+}): Promise<
+  Result<{
+    divisions: readonly { id: string; name: string }[];
+    tickets: readonly { id: string; name: string }[];
+  }>
+> {
+  return run(
+    "draft_ids",
+    undefined,
+    async () => {
+      const caller = await getServerCaller();
+      const editor = await caller.operator.eventDraft({
+        sessionId: input.sessionId,
+      });
+      return {
+        divisions: editor.divisions.map(({ id, name }) => ({ id, name })),
+        tickets: editor.tickets.map(({ id, name }) => ({ id, name })),
+      };
+    },
+    { read: true },
+  );
+}
+
+/* ───────────────────────── Division controls ───────────────────────── */
+
+const demoField =
+  "The demo club's field stays as it is for this. Nothing was changed.";
+
+/** Re-ranks the field by the division's seeding rule (overrides stay). */
+export async function recalculateSeedsAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ provisional: boolean }>> {
+  return run("recalculate_seeds", input.sessionId, async () => {
+    if (await isDemo()) throw new NotAvailableYet(demoField);
+    const caller = await getServerCaller();
+    const result = await caller.operator.reconcileDivisionSelection({
+      divisionId: input.divisionId,
+      force: false,
+      confirmed: true,
+      idempotencyKey: key(input.idempotencyKey),
+    });
+    return { provisional: result.status === "awaiting-registration-close" };
+  });
+}
+
+/** Raises the field's size; the next eligible, fully paid waitlisted teams move in. */
+export async function expandFieldAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly maximumTeams: number;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ id: string }>> {
+  return run("expand_field", input.sessionId, async () => {
+    if (!Number.isInteger(input.maximumTeams) || input.maximumTeams < 2) {
+      throw Object.assign(new Error("Enter a field of 2 or more."), {
+        code: "BAD_REQUEST",
+      });
+    }
+    if (await isDemo()) {
+      if (!isDemoEventId(input.sessionId)) throw new NotAvailableYet(demoOnly);
+      await updateDemo((store) => ({
+        ...store,
+        capacity: { ...store.capacity, [input.divisionId]: input.maximumTeams },
+      }));
+      return { id: input.divisionId };
+    }
+    const caller = await getServerCaller();
+    const result = await caller.operator.expandDivisionField({
+      divisionId: input.divisionId,
+      maximumTeams: input.maximumTeams,
+      reason: reasonOf(input.reason, "Director expanded the field."),
+      confirmed: true,
+      idempotencyKey: key(input.idempotencyKey),
+    });
+    return { id: result.id };
+  });
+}
+
+/** Makes a new version of the draw; earlier versions and match history stay. */
+export async function makeDrawAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly format: DrawFormat;
+  readonly poolCount?: number;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ id: string }>> {
+  return run("make_draw", input.sessionId, async () => {
+    if (!DRAW_FORMATS.includes(input.format)) {
+      throw Object.assign(new Error("Choose a format from the list."), {
+        code: "BAD_REQUEST",
+      });
+    }
+    if (await isDemo()) throw new NotAvailableYet(demoField);
+    const caller = await getServerCaller();
+    const result = await caller.operator.persistDivisionBracket({
+      divisionId: input.divisionId,
+      format: input.format,
+      ...(input.format === "pool-play" && input.poolCount
+        ? { poolCount: input.poolCount }
+        : {}),
+      reason: reasonOf(input.reason, "Director made the draw."),
+      confirmed: true,
+      idempotencyKey: key(input.idempotencyKey),
+    });
+    return { id: result.id };
+  });
+}
+
+/** Swaps two teams between pools, with the reason kept. */
+export async function swapPoolTeamsAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly teamAId: string;
+  readonly teamBId: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ id: string }>> {
+  return run("swap_pool_teams", input.sessionId, async () => {
+    if (input.reason.trim().length < 3) {
+      throw Object.assign(new Error("Say why, in a few words."), {
+        code: "BAD_REQUEST",
+      });
+    }
+    if (await isDemo()) throw new NotAvailableYet(demoField);
+    const caller = await getServerCaller();
+    const result = await caller.operator.swapDivisionPoolTeams({
+      divisionId: input.divisionId,
+      teamAId: input.teamAId,
+      teamBId: input.teamBId,
+      reason: input.reason.trim().slice(0, 500),
+      confirmed: true,
+      idempotencyKey: key(input.idempotencyKey),
+    });
+    return { id: result.id };
+  });
+}
+
+/** Adds a whole team to the field: complimentary, or cash taken at the desk. */
+export async function addTeamAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly playerIds: readonly string[];
+  readonly payment: "complimentary" | "cash";
+  readonly cashMinor?: number;
+  readonly cashReference?: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ id: string }>> {
+  return run("add_team", input.sessionId, async () => {
+    const players = [...new Set(input.playerIds)].filter(Boolean);
+    if (players.length === 0) {
+      throw Object.assign(new Error("Choose the players first."), {
+        code: "BAD_REQUEST",
+      });
+    }
+    if (
+      input.payment === "cash" &&
+      (!input.cashMinor || !Number.isInteger(input.cashMinor))
+    ) {
+      throw Object.assign(new Error("Enter the cash you received."), {
+        code: "BAD_REQUEST",
+      });
+    }
+    if (await isDemo()) throw new NotAvailableYet(demoField);
+    const caller = await getServerCaller();
+    const result = await caller.operator.addManualDivisionEntry({
+      divisionId: input.divisionId,
+      playerIds: players.slice(0, 6),
+      payment: input.payment,
+      ...(input.payment === "cash"
+        ? {
+            cashAmountMinor: input.cashMinor,
+            ...(input.cashReference?.trim()
+              ? { cashReference: input.cashReference.trim().slice(0, 160) }
+              : {}),
+          }
+        : {}),
+      reason: reasonOf(
+        input.reason,
+        input.payment === "cash"
+          ? "Cash received and checked at the desk."
+          : "Director-granted complimentary entry.",
+      ),
+      confirmed: true,
+      idempotencyKey: key(input.idempotencyKey),
+    });
+    return { id: result.id };
+  });
+}
+
+/* ───────────────────────────── A player match ───────────────────────────── */
+
+/** Here or no-show for a player-hosted match (and back to expected). */
+export async function markMatchAttendanceAction(input: {
+  readonly activityId: string;
+  readonly participantId: string;
+  readonly status: "scheduled" | "attended" | "no-show";
+  readonly idempotencyKey: string;
+}): Promise<Result<{ status: string }>> {
+  const result = await run("match_attendance", undefined, async () => {
+    if (await isDemo()) {
+      if (!isDemoPickupId(input.activityId))
+        throw new NotAvailableYet(demoOnly);
+      await updateDemo((store) => ({
+        ...store,
+        attendance: {
+          ...store.attendance,
+          [input.participantId]: input.status,
+        },
+      }));
+      return { status: input.status };
+    }
+    const caller = await getServerCaller();
+    await caller.operator.recordActivityAttendance({
+      activityType: "pickup",
+      activityId: input.activityId,
+      participantId: input.participantId,
+      status: input.status,
+      idempotencyKey: key(input.idempotencyKey),
+    });
+    return { status: input.status };
+  });
+  if (result.ok) revalidatePath(`/events/matches/${input.activityId}`);
+  return result;
 }

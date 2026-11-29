@@ -14,6 +14,10 @@ const hq = (path: string) => new URL(path, hqBaseUrl).toString();
 
 /** The demo club's live tournament (apps/hq/components/events/events-demo.ts). */
 const live = "7e000000-0000-4000-8000-000000000001";
+const draftLeague = "7e000000-0000-4000-8000-000000000002";
+const openDoubles = "7e000000-0000-4000-8000-000000000101";
+const coedDoubles = "7e000000-0000-4000-8000-000000000111";
+const playerMatch = "7e000000-0000-4000-8000-000000000004";
 
 async function as(page: Page, persona: string) {
   await page.context().clearCookies();
@@ -110,7 +114,9 @@ test.describe("Events", () => {
     await as(page, "club-owner");
     await page.goto(hq(`/events/${live}/money`));
     const orders = page.getByRole("region", { name: /^Orders/ });
-    const first = orders.getByRole("listitem").first();
+    // One named order, not "the first row": the list re-renders after the refund.
+    const first = orders.getByRole("listitem").filter({ hasText: "Maya Chen" });
+    await expect(first).toHaveCount(1);
     await expect(first).toContainText("to the card they paid with");
     await first.getByRole("button", { name: "Refund" }).click();
     const dialog = page.getByRole("dialog");
@@ -122,7 +128,8 @@ test.describe("Events", () => {
     );
     await expect(dialog.getByText(/can't be undone/)).toBeVisible();
     await dialog.getByRole("button", { name: "Refund", exact: true }).click();
-    await expect(first).toContainText("Refunded");
+    await expect(dialog).toBeHidden();
+    await expect(first).toContainText("Refunded", { timeout: 15_000 });
   });
 
   test("a coach sees the event but not its money", async ({ page }) => {
@@ -142,6 +149,162 @@ test.describe("Events", () => {
     await expect(main).not.toContainText("$");
     await page.goto(hq(`/events/${live}/money`));
     await expect(main.getByText(/have access to Event money/)).toBeVisible();
+    await expect(main).not.toContainText("$");
+  });
+
+  test("the studio checks each step, keeps the draft, and says what publishing makes public", async ({
+    page,
+  }) => {
+    await as(page, "club-owner");
+    await page.goto(hq("/events/create"));
+    await page.getByRole("button", { name: "Fill it in yourself" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Basics", level: 2 }),
+    ).toBeFocused();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Still to do here" }),
+    ).toContainText("Give the event a name of at least 3 letters.");
+    await page
+      .getByLabel("Event name", { exact: true })
+      .fill("Harbor Winter Open");
+    await page
+      .getByLabel("One-line summary")
+      .fill("Two divisions on the sand.");
+    const summary = page.getByRole("complementary", {
+      name: "What will be created",
+    });
+    await expect(summary).toContainText("Tournament: Harbor Winter Open");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Divisions and fees", level: 2 }),
+    ).toBeVisible();
+    // No fee is invented: moving on asks for one.
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Still to do here" }),
+    ).toContainText("Set Open's entry fee (0 if it's free).");
+    await page.getByLabel("Entry fee").fill("0");
+    await page.getByLabel("Entry fee").blur();
+    await expect(summary).toContainText("Open: Free");
+    await noOverflow(page);
+
+    // Left and resumed: the demo club keeps it in this browser.
+    await expect(page.getByText(/Kept in this browser at/)).toBeVisible();
+    await page.reload();
+    await page
+      .getByRole("button", { name: "Pick up where you left off" })
+      .click();
+    await expect(page.getByLabel("Event name", { exact: true })).toHaveValue(
+      "Harbor Winter Open",
+    );
+
+    await page
+      .getByRole("navigation", { name: "Steps" })
+      .getByRole("button", { name: /Review/ })
+      .click();
+    const publicPart = page.getByRole("region", { name: "When you publish" });
+    await expect(publicPart).toContainText(
+      "The public page for Harbor Winter Open",
+    );
+    await expect(publicPart).toContainText(
+      "Open: open to enter, Free, up to 16 teams.",
+    );
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    const question = page.getByRole("alertdialog");
+    await expect(question).toContainText("Publish Harbor Winter Open?");
+    await expect(question).toContainText("Entries stay open until it starts.");
+    await question
+      .getByRole("button", { name: "Publish and open entries" })
+      .click();
+    // The demo club never publishes; it says so and nothing changes.
+    await expect(
+      page.getByText(
+        "The demo club can't publish new events. Nothing was published.",
+      ),
+    ).toBeVisible();
+  });
+
+  test("division controls sit inside the event and say what a bigger field changes", async ({
+    page,
+  }) => {
+    await as(page, "club-owner");
+    await page.goto(hq(`/events/${draftLeague}/entries`));
+    await page.getByRole("link", { name: "Division controls" }).first().click();
+    await expect(page).toHaveURL(
+      new RegExp(`/events/${draftLeague}/divisions/${coedDoubles}$`),
+    );
+    // The event's own header and tabs stay, with a way back.
+    await expect(
+      page.getByRole("heading", { name: "Thursday night league", level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "All divisions" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Getting the division ready" }),
+    ).toContainText("Entries not open yet");
+    await page.getByRole("button", { name: "Make the field bigger" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Room for").fill("14");
+    await dialog.getByLabel("Why").fill("Two more courts this season");
+    await expect(dialog.getByRole("status")).toContainText(
+      "Nobody fully paid is waiting",
+    );
+    await dialog.getByRole("button", { name: "Review" }).click();
+    await expect(
+      dialog.getByText("Room for 14 in Coed doubles?"),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Make it bigger" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(/of 14 teams/).first()).toBeVisible();
+    await noOverflow(page);
+  });
+
+  test("correcting a result says it changes the standings and the bracket", async ({
+    page,
+  }) => {
+    await as(page, "club-owner");
+    await page.goto(hq(`/events/${live}/divisions/${openDoubles}`));
+    await expect(page.getByRole("heading", { name: "Pools" })).toBeVisible();
+    await page.getByRole("button", { name: "Correct result" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Review" }).click();
+    await expect(dialog).toContainText(
+      "The result updates the standings and the bracket.",
+    );
+    await expect(
+      dialog.getByRole("button", { name: "Record result" }),
+    ).toBeVisible();
+  });
+
+  test("a player match: check-in with Undo, and no money for a coach", async ({
+    page,
+  }) => {
+    await as(page, "club-owner");
+    await page.goto(hq(`/events/matches/${playerMatch}`));
+    await expect(
+      page.getByRole("heading", { name: "Evening doubles", level: 1 }),
+    ).toBeVisible();
+    await expect(page.getByRole("main")).toContainText("$45.00");
+    await page.getByRole("button", { name: "Ava is here" }).click();
+    await expect(page.getByText("Ava Patel is here")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Undo Ava here" }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Undo Ava here" }),
+    ).toBeVisible();
+    await noOverflow(page);
+
+    await as(page, "coach");
+    await page.goto(hq(`/events/matches/${playerMatch}`));
+    const main = page.getByRole("main");
+    await expect(main.getByText("Liam Torres")).toBeVisible();
+    await expect(main).not.toContainText("$");
+    await page.goto(hq(`/events/${live}/divisions/${openDoubles}`));
+    await expect(main.getByText("Chen / Smith").first()).toBeVisible();
     await expect(main).not.toContainText("$");
   });
 });
