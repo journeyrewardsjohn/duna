@@ -1,0 +1,414 @@
+/*
+ * Duna Admin on the Duna Design System (H-LAST): the staff frame, plain
+ * tables (cards on a phone), metrics, held-message and guardian cases, and
+ * Duna Support's inbox. Imported by app/(next)/admin/layout.tsx only. Tokens
+ * only, in the `hq` layer. No legacy sheet is imported.
+ */
+@layer hq {
+  .td {
+    .adm {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 100dvh;
+      background: var(--td-ground);
+    }
+
+    .adm-top {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      min-height: var(--td-hq-top-bar, 56px);
+      padding-inline: var(--td-space-5);
+      border-block-end: 1px solid var(--td-line);
+      background: var(--td-surface);
+    }
+
+    .adm-top__brand {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      color: var(--td-text);
+      font: var(--td-type-label);
+      text-decoration: none;
+
+      &:focus-visible {
+        border-radius: var(--td-radius-xs);
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    .adm-top > .td-btn:last-child {
+      margin-inline-start: auto;
+    }
+
+    .adm-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      min-width: 0;
+
+      &[data-nav] {
+        grid-template-columns: 15rem minmax(0, 1fr);
+      }
+    }
+
+    .adm-nav {
+      align-self: start;
+      position: sticky;
+      inset-block-start: var(--td-hq-top-bar, 56px);
+      max-height: calc(100dvh - var(--td-hq-top-bar, 56px));
+      overflow: auto;
+      padding: var(--td-space-4) var(--td-space-3);
+      border-inline-end: 1px solid var(--td-line);
+      background: var(--td-surface);
+    }
+
+    .adm-main {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-5);
+      min-width: 0;
+      max-width: 72rem;
+      padding: var(--td-space-6) var(--td-space-6) var(--td-space-10);
+
+      &:focus {
+        outline: none;
+      }
+
+      > .hqs-page-head {
+        margin-block-end: 0;
+      }
+    }
+
+    .adm-state {
+      display: grid;
+      gap: var(--td-space-4);
+    }
+
+    .adm-empty {
+      padding-block: var(--td-space-3);
+    }
+
+    .adm-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--td-space-2);
+
+      > .td-meta {
+        margin-inline-end: auto;
+      }
+    }
+
+    .adm-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    /* ---------- Metrics ---------- */
+
+    .adm-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+      gap: var(--td-space-3);
+      margin: 0;
+    }
+
+    .adm-metric {
+      display: grid;
+      gap: var(--td-space-1);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+
+      dd {
+        margin: 0;
+      }
+    }
+
+    .adm-metric__value {
+      color: var(--td-text);
+      font: var(--td-type-figure-sm);
+      font-family: var(--td-font-mono);
+    }
+
+    /* ---------- Plain tables ---------- */
+
+    .adm-table-wrap {
+      min-width: 0;
+      overflow-x: auto;
+    }
+
+    .adm-table {
+      width: 100%;
+      border-collapse: collapse;
+      font: var(--td-type-body);
+
+      th,
+      td {
+        padding: var(--td-space-3);
+        border-block-end: 1px solid var(--td-line);
+        text-align: start;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+
+      thead th {
+        color: var(--td-text-3);
+        font: var(--td-type-meta);
+        white-space: nowrap;
+      }
+
+      tbody th {
+        font: var(--td-type-label);
+      }
+
+      .td-num {
+        font-family: var(--td-font-mono);
+        white-space: nowrap;
+      }
+    }
+
+    /* ---------- Cases: held messages, guardians ---------- */
+
+    .adm-cases {
+      display: grid;
+      gap: var(--td-space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .adm-case {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+
+      > p {
+        margin: 0;
+      }
+    }
+
+    .adm-case__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2);
+      font: var(--td-type-label);
+    }
+
+    .adm-case__quote {
+      margin: 0;
+      padding: var(--td-space-3);
+      border-inline-start: 3px solid var(--td-line-strong);
+      border-radius: var(--td-radius-sm);
+      background: var(--td-surface-subtle);
+      color: var(--td-text);
+      font: var(--td-type-body);
+      overflow-wrap: anywhere;
+    }
+
+    .adm-case__files {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      a {
+        display: grid;
+        gap: var(--td-space-1);
+        color: var(--td-link);
+        font: var(--td-type-meta);
+      }
+
+      img {
+        width: 8rem;
+        height: 6rem;
+        border-radius: var(--td-radius-md);
+        object-fit: cover;
+      }
+    }
+
+    .adm-facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+      gap: var(--td-space-3);
+      margin: 0;
+
+      dd {
+        margin: 0;
+        font: var(--td-type-body);
+      }
+    }
+
+    /* ---------- Duna Support ---------- */
+
+    .adm-support {
+      display: grid;
+      grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
+    .adm-support__list ul {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .adm-support__item {
+      display: grid;
+      gap: var(--td-space-1);
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface);
+      color: var(--td-text);
+      text-decoration: none;
+
+      &[aria-current="page"] {
+        border-color: var(--td-line-strong);
+        background: var(--td-surface-subtle);
+      }
+
+      &:focus-visible {
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+
+      .td-chip {
+        justify-self: start;
+      }
+    }
+
+    .adm-support__preview {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .adm-support__thread {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-3);
+      min-width: 0;
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+    }
+
+    .adm-support__head {
+      display: grid;
+      gap: var(--td-space-1);
+      font: var(--td-type-label);
+    }
+
+    .adm-support__messages {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .adm-message {
+      display: grid;
+      gap: var(--td-space-1);
+      max-width: 40rem;
+      padding: var(--td-space-3);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-subtle);
+
+      &[data-from="support"] {
+        justify-self: end;
+        background: var(--td-surface-sunken);
+      }
+
+      p {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .adm-support__reply {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    @media (max-width: 960px) {
+      .adm-body[data-nav] {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .adm-nav {
+        position: static;
+        max-height: none;
+        border-inline-end: 0;
+        border-block-end: 1px solid var(--td-line);
+      }
+
+      .adm-support {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .adm-top {
+        padding-inline: var(--td-space-4);
+      }
+
+      .adm-main {
+        padding: var(--td-space-5) var(--td-space-4) var(--td-space-10);
+      }
+
+      /* Each row becomes a card; the cell's own label names it. */
+      .adm-table {
+        thead {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+
+        tr {
+          display: grid;
+          gap: var(--td-space-1);
+          padding-block: var(--td-space-3);
+          border-block-end: 1px solid var(--td-line);
+        }
+
+        th,
+        td {
+          display: grid;
+          grid-template-columns: 7rem minmax(0, 1fr);
+          gap: var(--td-space-2);
+          padding: 0;
+          border: 0;
+
+          &::before {
+            content: attr(data-label);
+            color: var(--td-text-3);
+            font: var(--td-type-meta);
+          }
+        }
+      }
+    }
+  }
+}
