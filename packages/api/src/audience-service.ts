@@ -23,6 +23,7 @@ import {
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { ApiActor } from "./context";
 import { stableHash } from "./canonical";
+import { canSeeClubMoney } from "./money-visibility";
 
 export class AudienceServiceError extends Error {
   constructor(
@@ -52,6 +53,21 @@ export interface AudienceSummary {
     readonly initials: string;
     readonly avatarUrl?: string;
   }[];
+  /**
+   * The current revision's rule. Absent when the actor may not see it (a
+   * rule on payment facts for an actor without `payments:read`). The
+   * existing `operator.audiences` output schema strips it; Marketing
+   * (`operator.marketing.*`) returns it.
+   */
+  readonly ruleAst?: AudienceRuleAst;
+  /** The rule uses payment facts (lifetime value, payment state). */
+  readonly usesPaymentFacts: boolean;
+  /**
+   * The rule and the people in it are hidden from this actor: a rule on
+   * payment facts lets anyone who sees its members infer who spends more
+   * (docs/product/money-visibility.md). Decided here, on the server.
+   */
+  readonly restricted: boolean;
 }
 
 export interface AudienceBuilderWorkspace {
@@ -77,7 +93,8 @@ function organizationId(actor: ApiActor): string {
   return actor.organizationId;
 }
 
-function canUseDynamic(actor: ApiActor): boolean {
+/** Owners and managers may build live-rule audiences; others pick people. */
+export function canUseDynamic(actor: ApiActor): boolean {
   return (
     actor.scopes.includes("*") ||
     actor.roles.some((role) => role === "owner" || role === "manager")
@@ -86,6 +103,37 @@ function canUseDynamic(actor: ApiActor): boolean {
 
 function hasScope(actor: ApiActor, scope: string): boolean {
   return actor.scopes.includes("*") || actor.scopes.includes(scope);
+}
+
+/** True when an audience definition reads payment facts. */
+export function audienceUsesPaymentFacts(
+  mode: AudienceMode,
+  ruleAst: unknown,
+): boolean {
+  if (mode === "static" || !ruleAst || typeof ruleAst !== "object")
+    return false;
+  try {
+    return audienceRuleRequiresScope(
+      ruleAst as AudienceRuleAst,
+      "payments:read",
+    );
+  } catch {
+    // A rule that no longer parses is treated as sensitive: hide it.
+    return true;
+  }
+}
+
+/**
+ * PRIV-2 follow-up (H-MARKETING): an audience built on payment facts shows
+ * its rule and its members only to actors who may see money. Everyone else
+ * sees its name and size, never who is in it.
+ */
+export function audienceRestrictedFor(
+  actor: ApiActor,
+  mode: AudienceMode,
+  ruleAst: unknown,
+): boolean {
+  return audienceUsesPaymentFacts(mode, ruleAst) && !canSeeClubMoney(actor);
 }
 
 function requireAudienceDatabase(actor: ApiActor): void {
@@ -173,6 +221,22 @@ async function validateAudienceDefinition(input: {
   return ruleAst;
 }
 
+const demoRuleAst: AudienceRuleAst = {
+  version: 1,
+  root: {
+    kind: "group",
+    operator: "all",
+    rules: [
+      {
+        kind: "condition",
+        fact: "person-type",
+        operator: "is",
+        value: "player",
+      },
+    ],
+  },
+};
+
 const demoAudience: AudienceSummary = {
   id: "00000000-0000-4000-8000-000000000091",
   name: "Active players",
@@ -184,24 +248,84 @@ const demoAudience: AudienceSummary = {
   projectionStatus: "complete",
   unavailableFactKeys: [],
   updatedAt: "2026-08-21T12:00:00.000Z",
+  // The demo players the rule matches (see `demoBuilderPeople`).
   members: [
     {
-      id: "00000000-0000-4000-8000-000000000001",
+      id: "10000000-0000-4000-8000-000000000201",
       displayName: "Maya Chen",
       initials: "MC",
     },
     {
-      id: "00000000-0000-4000-8000-000000000002",
-      displayName: "Jordan Lee",
-      initials: "JL",
+      id: "10000000-0000-4000-8000-000000000202",
+      displayName: "Jordan Smith",
+      initials: "JS",
     },
     {
-      id: "00000000-0000-4000-8000-000000000003",
-      displayName: "Sam Rivera",
-      initials: "SR",
+      id: "10000000-0000-4000-8000-000000000205",
+      displayName: "Noah Martinez",
+      initials: "NM",
     },
   ],
+  ruleAst: demoRuleAst,
+  usesPaymentFacts: false,
+  restricted: false,
 };
+
+/**
+ * A demo audience on a payment fact: its rule and members are hidden from
+ * roles without `payments:read`. Payment facts are not connected to the
+ * projection yet, so it is partial and counts nobody (never a made-up size).
+ */
+const demoPaymentAudience: AudienceSummary = {
+  id: "00000000-0000-4000-8000-000000000095",
+  name: "Payment needs attention",
+  mode: "dynamic",
+  status: "active",
+  currentVersionId: "00000000-0000-4000-8000-000000000096",
+  revision: 1,
+  estimatedSize: 0,
+  projectionStatus: "partial",
+  unavailableFactKeys: ["payment-state"],
+  updatedAt: "2026-08-21T12:00:00.000Z",
+  members: [],
+  ruleAst: {
+    version: 1,
+    root: {
+      kind: "group",
+      operator: "all",
+      rules: [
+        {
+          kind: "condition",
+          fact: "payment-state",
+          operator: "is",
+          value: "failed",
+        },
+      ],
+    },
+  },
+  usesPaymentFacts: true,
+  restricted: false,
+};
+
+/** What this actor may see of an audience: the rule and members, or neither. */
+function visibleTo(
+  actor: ApiActor,
+  audience: AudienceSummary,
+): AudienceSummary {
+  const restricted = audienceRestrictedFor(
+    actor,
+    audience.mode,
+    audience.ruleAst,
+  );
+  const usesPaymentFacts = audienceUsesPaymentFacts(
+    audience.mode,
+    audience.ruleAst,
+  );
+  if (!restricted) return { ...audience, usesPaymentFacts, restricted };
+  const { ruleAst: hidden, ...rest } = audience;
+  void hidden; // never leaves the server for this actor
+  return { ...rest, members: [], usesPaymentFacts, restricted: true };
+}
 
 const demoBuilderPeople: AudienceBuilderWorkspace["people"] = [
   {
@@ -433,7 +557,10 @@ export async function listAudiences(
   actor: ApiActor,
 ): Promise<readonly AudienceSummary[]> {
   requireAudienceDatabase(actor);
-  if (actor.isDemo) return [demoAudience];
+  if (actor.isDemo)
+    return [demoAudience, demoPaymentAudience].map((audience) =>
+      visibleTo(actor, audience),
+    );
   const orgId = organizationId(actor);
   const database = getDatabase();
   const rows = await database
@@ -497,21 +624,28 @@ export async function listAudiences(
     });
     previews.set(row.snapshotId, current);
   }
-  return selected.map(({ audience, version, snapshot }) => ({
-    id: audience.id,
-    name: audience.name,
-    mode: audience.mode as AudienceMode,
-    status: audience.status as "active" | "archived",
-    currentVersionId: audience.currentVersionId ?? undefined,
-    revision: version?.revision ?? 0,
-    estimatedSize: snapshot?.memberCount ?? 0,
-    projectionStatus:
-      (snapshot?.status as AudienceSummary["projectionStatus"] | undefined) ??
-      "unavailable",
-    unavailableFactKeys: snapshot?.unavailableFactKeys ?? [],
-    updatedAt: audience.updatedAt.toISOString(),
-    members: snapshot ? (previews.get(snapshot.id) ?? []) : [],
-  }));
+  return selected.map(({ audience, version, snapshot }) =>
+    visibleTo(actor, {
+      id: audience.id,
+      name: audience.name,
+      mode: audience.mode as AudienceMode,
+      status: audience.status as "active" | "archived",
+      currentVersionId: audience.currentVersionId ?? undefined,
+      revision: version?.revision ?? 0,
+      estimatedSize: snapshot?.memberCount ?? 0,
+      projectionStatus:
+        (snapshot?.status as AudienceSummary["projectionStatus"] | undefined) ??
+        "unavailable",
+      unavailableFactKeys: snapshot?.unavailableFactKeys ?? [],
+      updatedAt: audience.updatedAt.toISOString(),
+      members: snapshot ? (previews.get(snapshot.id) ?? []) : [],
+      ...(version?.ruleAst
+        ? { ruleAst: version.ruleAst as unknown as AudienceRuleAst }
+        : {}),
+      usesPaymentFacts: false,
+      restricted: false,
+    }),
+  );
 }
 
 export async function getAudience(
@@ -531,28 +665,14 @@ export async function getAudience(
 export async function getAudienceDetail(actor: ApiActor, audienceId: string) {
   requireAudienceDatabase(actor);
   if (actor.isDemo) {
+    const summary = await getAudience(actor, audienceId);
     return {
-      ...(await getAudience(actor, audienceId)),
-      ruleAst: {
-        version: 1,
-        root: {
-          kind: "group",
-          operator: "all",
-          rules: [
-            {
-              kind: "condition",
-              fact: "person-type",
-              operator: "is",
-              value: "player",
-            },
-          ],
-        },
-      },
+      ...summary,
+      // Hidden from roles without payments:read: never the rule itself.
+      ruleAst: summary.restricted ? null : (summary.ruleAst ?? null),
       includePersonIds: [] as readonly string[],
       excludePersonIds: [] as readonly string[],
-      history: [
-        { revision: 1, createdAt: demoAudience.updatedAt, current: true },
-      ],
+      history: [{ revision: 1, createdAt: summary.updatedAt, current: true }],
     };
   }
   const summary = await getAudience(actor, audienceId);
@@ -582,6 +702,21 @@ export async function getAudienceDetail(actor: ApiActor, audienceId: string) {
     .from(audienceVersions)
     .where(eq(audienceVersions.audienceId, audienceId))
     .orderBy(desc(audienceVersions.revision));
+  if (summary.restricted) {
+    // The rule reads payment facts and this actor may not see money: its
+    // definition and the people in it stay on the server.
+    return {
+      ...summary,
+      ruleAst: null,
+      includePersonIds: [] as readonly string[],
+      excludePersonIds: [] as readonly string[],
+      history: versions.map((version) => ({
+        revision: version.revision,
+        createdAt: version.createdAt.toISOString(),
+        current: version.id === current.id,
+      })),
+    };
+  }
   return {
     ...summary,
     ruleAst: current.ruleAst,
@@ -618,6 +753,9 @@ export async function createAudience(input: {
       name: input.name,
       mode: input.mode,
       updatedAt: input.now.toISOString(),
+      ruleAst,
+      usesPaymentFacts: audienceUsesPaymentFacts(input.mode, ruleAst),
+      restricted: false,
     };
   }
   const audienceId = crypto.randomUUID();
@@ -719,6 +857,9 @@ export async function createAudience(input: {
     unavailableFactKeys: projection.unavailable,
     updatedAt: input.now.toISOString(),
     members: [],
+    ruleAst,
+    usesPaymentFacts: audienceUsesPaymentFacts(input.mode, ruleAst),
+    restricted: false,
   };
 }
 
@@ -811,7 +952,8 @@ export async function reviseAudience(input: {
   readonly now: Date;
 }): Promise<AudienceSummary> {
   requireAudienceDatabase(input.actor);
-  if (input.actor.isDemo)
+  if (input.actor.isDemo) {
+    refuseRestrictedDemo(input.actor, input.audienceId);
     return {
       ...demoAudience,
       id: input.audienceId,
@@ -819,6 +961,7 @@ export async function reviseAudience(input: {
       currentVersionId: crypto.randomUUID(),
       updatedAt: input.now.toISOString(),
     };
+  }
   const orgId = organizationId(input.actor);
   const db = getDatabase();
   const [audience] = await db
@@ -835,6 +978,7 @@ export async function reviseAudience(input: {
       "NOT_FOUND",
       "Active audience not found for this organization.",
     );
+  await refuseRestricted(input.actor, audience.id, audience.mode);
   const ast = await validateAudienceDefinition({
     ...input,
     mode: audience.mode as AudienceMode,
@@ -951,7 +1095,47 @@ export async function reviseAudience(input: {
     unavailableFactKeys: projection.unavailable,
     updatedAt: input.now.toISOString(),
     members: [],
+    ruleAst: ast,
+    usesPaymentFacts: audienceUsesPaymentFacts(
+      audience.mode as AudienceMode,
+      ast,
+    ),
+    restricted: false,
   };
+}
+
+/**
+ * An audience whose current rule reads payment facts can be changed or
+ * archived only by someone who may see it (`payments:read`).
+ */
+async function refuseRestricted(
+  actor: ApiActor,
+  audienceId: string,
+  mode: string,
+): Promise<void> {
+  if (mode === "static" || canSeeClubMoney(actor)) return;
+  const [current] = await getDatabase()
+    .select({ ruleAst: audienceVersions.ruleAst })
+    .from(audiences)
+    .innerJoin(
+      audienceVersions,
+      eq(audienceVersions.id, audiences.currentVersionId),
+    )
+    .where(eq(audiences.id, audienceId))
+    .limit(1);
+  if (audienceRestrictedFor(actor, mode as AudienceMode, current?.ruleAst))
+    throw new AudienceServiceError(
+      "FORBIDDEN",
+      "This audience uses payment information. Only people who can see club money can change it.",
+    );
+}
+
+function refuseRestrictedDemo(actor: ApiActor, audienceId: string): void {
+  if (audienceId === demoPaymentAudience.id && !canSeeClubMoney(actor))
+    throw new AudienceServiceError(
+      "FORBIDDEN",
+      "This audience uses payment information. Only people who can see club money can change it.",
+    );
 }
 
 export async function archiveAudience(
@@ -960,14 +1144,24 @@ export async function archiveAudience(
   now: Date,
 ): Promise<AudienceSummary> {
   requireAudienceDatabase(actor);
-  if (actor.isDemo)
+  if (actor.isDemo) {
+    refuseRestrictedDemo(actor, audienceId);
     return {
       ...demoAudience,
       id: audienceId,
       status: "archived",
       updatedAt: now.toISOString(),
     };
+  }
   const orgId = organizationId(actor);
+  const [existing] = await getDatabase()
+    .select({ id: audiences.id, mode: audiences.mode })
+    .from(audiences)
+    .where(
+      and(eq(audiences.id, audienceId), eq(audiences.organizationId, orgId)),
+    )
+    .limit(1);
+  if (existing) await refuseRestricted(actor, existing.id, existing.mode);
   const tx = getTransactionalDatabase();
   const audience = await tx.transaction(async (database) => {
     const result = await database
@@ -1008,5 +1202,119 @@ export async function archiveAudience(
     unavailableFactKeys: [],
     updatedAt: now.toISOString(),
     members: [],
+    usesPaymentFacts: false,
+    restricted: false,
+  };
+}
+
+/**
+ * Who an audience includes right now, for a campaign's Send review
+ * (H-MARKETING). Evaluated fresh from the current revision, never from a
+ * caller's list. Refuses an archived audience and, for an actor without
+ * `payments:read`, an audience on payment facts (its members would reveal
+ * who spends more).
+ */
+export async function resolveAudienceMembers(
+  actor: ApiActor,
+  audienceId: string,
+): Promise<{
+  readonly audience: {
+    readonly id: string;
+    readonly name: string;
+    readonly revision: number;
+    readonly versionId?: string;
+  };
+  readonly personIds: readonly string[];
+  readonly projectionStatus: "complete" | "partial";
+}> {
+  requireAudienceDatabase(actor);
+  if (actor.isDemo) {
+    const summary = await getAudience(actor, audienceId);
+    if (summary.restricted)
+      throw new AudienceServiceError(
+        "FORBIDDEN",
+        "This audience uses payment information. Only people who can see club money can message it.",
+      );
+    const ruleAst = summary.ruleAst ?? demoRuleAst;
+    const personIds = summary.usesPaymentFacts
+      ? []
+      : demoBuilderPeople
+          .filter(
+            (person) =>
+              evaluateAudienceRule(ruleAst, {
+                personType: person.isMinor
+                  ? "minor"
+                  : person.roles.includes("parent")
+                    ? "adult-guardian"
+                    : "player",
+                verifiedDependentCount: person.roles.includes("parent") ? 1 : 0,
+              }).matches,
+          )
+          .map((person) => person.id);
+    return {
+      audience: {
+        id: summary.id,
+        name: summary.name,
+        revision: summary.revision,
+        ...(summary.currentVersionId
+          ? { versionId: summary.currentVersionId }
+          : {}),
+      },
+      personIds,
+      projectionStatus: summary.usesPaymentFacts ? "partial" : "complete",
+    };
+  }
+  const orgId = organizationId(actor);
+  const db = getDatabase();
+  const [row] = await db
+    .select({ audience: audiences, version: audienceVersions })
+    .from(audiences)
+    .innerJoin(
+      audienceVersions,
+      eq(audienceVersions.id, audiences.currentVersionId),
+    )
+    .where(
+      and(eq(audiences.id, audienceId), eq(audiences.organizationId, orgId)),
+    )
+    .limit(1);
+  if (!row || row.audience.status !== "active")
+    throw new AudienceServiceError(
+      "NOT_FOUND",
+      "Active audience not found for this organization.",
+    );
+  const mode = row.audience.mode as AudienceMode;
+  if (audienceRestrictedFor(actor, mode, row.version.ruleAst))
+    throw new AudienceServiceError(
+      "FORBIDDEN",
+      "This audience uses payment information. Only people who can see club money can message it.",
+    );
+  const members = await db
+    .select()
+    .from(audienceVersionMembers)
+    .where(eq(audienceVersionMembers.audienceVersionId, row.version.id));
+  const projection = await projectAudience({
+    organizationId: orgId,
+    mode,
+    ruleAst: canonicalizeAudienceRuleAst(
+      row.version.ruleAst as unknown as AudienceRuleAst,
+    ),
+    includePersonIds: members
+      .filter((member) => member.disposition === "include")
+      .map((member) => member.personId),
+    excludePersonIds: members
+      .filter((member) => member.disposition === "exclude")
+      .map((member) => member.personId),
+  });
+  return {
+    audience: {
+      id: row.audience.id,
+      name: row.audience.name,
+      revision: row.version.revision,
+      versionId: row.version.id,
+    },
+    personIds: projection.members
+      .filter((member) => member.included)
+      .map((member) => member.personId),
+    projectionStatus: projection.status,
   };
 }

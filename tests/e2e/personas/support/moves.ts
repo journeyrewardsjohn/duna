@@ -1,9 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import {
-  hqHref,
-  hqModuleHref,
-  hqRoutes,
-} from "../../../../packages/core/src/hq-routes";
+import { hqHref, hqRoutes } from "../../../../packages/core/src/hq-routes";
 import { hq } from "./fixtures";
 
 /**
@@ -29,7 +25,7 @@ export const hqAreas = {
   Money: hqRoutes.money,
   "Club setup": hqRoutes.setup,
   Website: hqRoutes.website,
-  Marketing: hqModuleHref("marketing"),
+  Marketing: hqRoutes.marketing,
   Reports: hqHref("reports"),
   Settings: hqRoutes.settings,
   Account: hqRoutes.account,

@@ -57,8 +57,9 @@ test("HQ assistant deep links open Ask Duna in the new shell and the floating su
   await expect(
     docked.getByRole("textbox", { name: "Ask Duna anything" }),
   ).toBeVisible();
-  // Marketing is not rebuilt yet: the legacy floating surface still opens there.
-  await page.goto(`${hqBaseUrl}/marketing`);
+  // The event studio is not rebuilt yet: the legacy floating surface still
+  // opens there (Marketing moved to the new shell in H-MARKETING).
+  await page.goto(`${hqBaseUrl}/events/create`);
   await expect(
     page.getByRole("region", { name: "Floating Ask Duna" }),
   ).toBeHidden();
@@ -67,7 +68,7 @@ test("HQ assistant deep links open Ask Duna in the new shell and the floating su
   } else {
     await page.keyboard.press("Control+j");
   }
-  await expect(page).toHaveURL(`${hqBaseUrl}/marketing`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/events/create`);
   await expect(
     page.getByRole("region", { name: "Floating Ask Duna" }),
   ).toBeVisible();
@@ -82,10 +83,11 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   const { writes, turns } = await installAskDunaFixture(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  // Promo codes and Marketing are still legacy pages (Schedule, Inbox,
+  // The event studio is still a legacy page (Marketing, Schedule, Inbox,
   // Reports and Settings moved to the new shell; Website hides the floating
-  // surface for its own composer and is being rebuilt).
-  await page.goto(`${hqBaseUrl}/marketing/promo-codes`);
+  // surface for its own composer and is being rebuilt). The package
+  // rebuilding the event studio owns this spec's final shape.
+  await page.goto(`${hqBaseUrl}/events/create`);
   const floating = page.getByRole("region", { name: "Floating Ask Duna" });
   const input = floating.getByRole("textbox", { name: "Ask Duna anything" });
   await expect(floating).toBeHidden();
@@ -98,21 +100,13 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
     mimeType: "text/plain",
     buffer: Buffer.from("Two courts available"),
   });
-  const marketingLink = page
-    .getByRole("link", { name: "Marketing", exact: true })
-    .first();
-  if (!(await marketingLink.isVisible()))
-    await page.locator(".hq-mobile-navigation-more > summary").click();
-  await page
-    .getByRole("link", { name: "Marketing", exact: true })
-    .filter({ visible: true })
-    .click();
-  await expect(page).toHaveURL(`${hqBaseUrl}/marketing`);
+  // Minimised and reopened, the draft and the file are still there.
+  await floating.getByRole("button", { name: "Minimize Ask Duna" }).click();
+  await expect(floating).toBeHidden();
+  await openFloating(page);
   await expect(input).toHaveValue("Help plan next week");
   await expect(floating.getByText("courts.txt", { exact: true })).toBeVisible();
-  await expect(floating.locator(".ask-duna-context")).toContainText(
-    "Marketing",
-  );
+  await expect(floating.locator(".ask-duna-context")).toContainText("Events");
   await page.screenshot({
     path: testInfo.outputPath("floating-ask-duna.png"),
     style: "nextjs-portal { display: none; }",
@@ -125,16 +119,16 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   await expect(
     floating.getByText("Ready for your review", { exact: true }),
   ).toBeVisible();
-  await expect(page).toHaveURL(`${hqBaseUrl}/marketing`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/events/create`);
   expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
   expect(writes.find((row) => row.path === "conversations")?.body.page).toBe(
-    "/marketing",
+    "/events/create",
   );
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
   await floating.getByRole("button", { name: "Minimize Ask Duna" }).click();
   await expect(floating).toBeHidden();
   await expect(floatingReturnTarget(page)).toBeFocused();
-  await expect(page).toHaveURL(`${hqBaseUrl}/marketing`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/events/create`);
   await openFloating(page);
   await expect(input).toBeEnabled();
   await input.fill("Use the people on this page");
@@ -142,7 +136,9 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   await expect
     .poll(() =>
       turns.some((turn) =>
-        JSON.stringify(turn.message).includes("Current Duna page: /marketing"),
+        JSON.stringify(turn.message).includes(
+          "Current Duna page: /events/create",
+        ),
       ),
     )
     .toBe(true);
@@ -189,14 +185,12 @@ test("Floating Ask Duna respects protected pages and its menus dismiss accessibl
   page,
 }) => {
   await installAskDunaFixture(page);
-  await page.goto(`${hqBaseUrl}/marketing`);
+  await page.goto(`${hqBaseUrl}/events/create`);
   const floating = page.getByRole("region", { name: "Floating Ask Duna" });
   await expect(floating).toBeHidden();
   await openFloating(page);
   await expect(floating).toBeVisible();
-  await expect(floating.locator(".ask-duna-context")).toContainText(
-    "Marketing",
-  );
+  await expect(floating.locator(".ask-duna-context")).toContainText("Events");
   await floating.getByRole("button", { name: "Duna Medium" }).click();
   await page.keyboard.press("Escape");
   await expect(floating.getByRole("dialog")).toHaveCount(0);

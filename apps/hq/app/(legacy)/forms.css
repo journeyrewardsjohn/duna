@@ -29,13 +29,7 @@ body[data-zone="operator"] .hq-shell--focused:not(.admin-shell) .hq-sidebar {
   border-radius: 10px;
   box-shadow: var(--hq-shadow-control);
 }
-.hq-shell--focused
-  :is(
-    .hq-button,
-    .operator-create-page__back,
-    .guided-choice,
-    .venue-kind-choices label
-  ) {
+.hq-shell--focused :is(.hq-button, .guided-choice, .venue-kind-choices label) {
   border-radius: 8px;
 }
 .hq-shell--focused
@@ -211,21 +205,6 @@ body[data-zone="operator"] .hq-shell--focused:not(.admin-shell) .hq-sidebar {
   color: var(--hq-muted);
 }
 
-body[data-zone="operator"]
-  .hq-shell--focused
-  .operator-create-page__heading
-  .operator-create-page__copy {
-  align-items: flex-start;
-  text-align: left;
-}
-body[data-zone="operator"]
-  .hq-shell--focused
-  .operator-create-page__copy
-  :is(h1, p) {
-  text-align: left;
-  margin-left: 0;
-}
-
 /* Surface depth identifies the workspace, controls, and temporary overlays. */
 body[data-zone="operator"] .hq-shell--focused .hq-card,
 .hq-shell--focused .hq-data-scroll,
@@ -251,8 +230,7 @@ body[data-zone="operator"]
   box-shadow: var(--hq-shadow-control);
 }
 .hq-shell--focused .hq-button,
-.hq-shell--focused .guided-product-builder .hq-button,
-.hq-shell--focused .operator-create-page__back {
+.hq-shell--focused .guided-product-builder .hq-button {
   box-shadow: var(--hq-shadow-control);
 }
 .hq-shell--focused .hq-button:not(.hq-button--primary):not(.hq-button--danger) {

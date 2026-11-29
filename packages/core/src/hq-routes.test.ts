@@ -5,8 +5,6 @@ import {
   hqAdminModuleSlugs,
   hqHref,
   hqLeaguesPath,
-  hqModuleHref,
-  hqOperatorModuleSlugs,
   hqRoutes,
   isHqDevOnlyRoute,
 } from "./hq-routes";
@@ -50,17 +48,13 @@ describe("HQ route map", () => {
     expect(filesystem.size).toBe(templates.length);
   });
 
-  it("only lists module slugs that HQ still serves and that have no page of their own", () => {
+  it("only lists admin module slugs that HQ still serves and that have no page of their own", () => {
     const sources = [
       readFileSync(join(hqApp, "../components/navigation.ts"), "utf8"),
-      readFileSync(join(hqApp, "(legacy)/[module]/page.tsx"), "utf8"),
       readFileSync(join(hqApp, "(legacy)/admin/[module]/page.tsx"), "utf8"),
     ].join("\n");
-    for (const slug of [...hqOperatorModuleSlugs, ...hqAdminModuleSlugs]) {
+    for (const slug of hqAdminModuleSlugs) {
       expect(sources, slug).toContain(`"${slug}"`);
-    }
-    for (const slug of hqOperatorModuleSlugs) {
-      expect(servedBy(slug, "page.tsx"), slug).toBe(false);
     }
     for (const slug of hqAdminModuleSlugs) {
       expect(servedBy("admin", slug, "page.tsx"), slug).toBe(false);
@@ -91,11 +85,7 @@ describe("HQ route map", () => {
       "/promo-codes",
       "/settings/theme",
     ];
-    const concrete = [
-      ...templates,
-      ...hqOperatorModuleSlugs.map((slug) => hqModuleHref(slug)),
-      hqLeaguesPath,
-    ];
+    const concrete = [...templates, hqLeaguesPath];
     for (const path of concrete) {
       for (const prefix of retired) {
         expect(

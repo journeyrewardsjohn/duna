@@ -39,8 +39,9 @@ test.describe("honest provider states answer 200, not an error", () => {
         asked.push(response.status());
     });
     // Rebuilt pages (the new shell, S1) do not ask at all in demo mode; a
-    // page still on the legacy shell asks and must get a 200.
-    await page.goto(hq("/marketing"));
+    // page still on the legacy shell (the event studio) asks and must get a
+    // 200.
+    await page.goto(hq("/events/create"));
     await expectPageReady(page);
     await expect.poll(() => asked.length).toBeGreaterThan(0);
     expect(asked.every((status) => status === 200)).toBe(true);
@@ -139,9 +140,9 @@ test.describe("pages that used to crash", () => {
       page,
     }) => {
       await page.goto(hq("/marketing/promo-codes"));
-      await expectPageReady(page, "A better reason to join now.");
+      await expectPageReady(page, "Marketing");
       await expect(page.getByText("This page didn’t load")).toHaveCount(0);
-      await expect(page.getByText("Active codes")).toBeVisible();
+      await expect(page.getByText("No promo codes yet")).toBeVisible();
     });
   });
 
