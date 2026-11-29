@@ -61,16 +61,32 @@ export async function resolveWebsitePriceId(): Promise<string> {
   validateWebsitePrice(price);
   return price.id;
 }
+/**
+ * Who may do what with a club website, from the role table
+ * (role-scopes.ts): the roles that run the club's sessions (owner, manager)
+ * edit the site and ask Duna for changes; only an owner publishes, connects
+ * a domain or buys and cancels the website plan, because those reach the
+ * public and the club's card. A coach, front desk, scorekeeper, accountant
+ * or player does neither. HQ reads this to decide what to offer; every
+ * server entry point still asserts it (`assertWebsiteActor`).
+ */
+export function websitePermissions(roles: readonly string[]): {
+  readonly edit: boolean;
+  readonly publish: boolean;
+} {
+  const has = (allowed: readonly string[]) =>
+    roles.some((role) => allowed.includes(role));
+  return {
+    edit: has(["owner", "manager", "super-admin"]),
+    publish: has(["owner", "super-admin"]),
+  };
+}
 export function assertWebsiteActor(actor: ApiActor, billing = false): string {
+  const may = websitePermissions(actor.roles);
   if (
     actor.isDemo ||
     !actor.organizationId ||
-    !actor.roles.some((r) =>
-      (billing
-        ? ["owner", "super-admin"]
-        : ["owner", "manager", "super-admin"]
-      ).includes(r),
-    )
+    !(billing ? may.publish : may.edit)
   )
     throw new Error("An authorized club owner is required.");
   return actor.organizationId;
