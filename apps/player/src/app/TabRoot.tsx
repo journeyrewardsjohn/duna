@@ -1,11 +1,12 @@
 /**
- * One tab of the Player shell (M-P0): a Title-led hub (Home on Play) and the
+ * One tab of the Player shell (M-P0): the tab's root (Find's search, Home on
+ * Play, the Improve and Connect hubs of M-P7) and the
  * selected route, arranged by `layout-plan.ts` for the window the tab has:
  * pushed detail on iPhone and the closed Duo, side by side on the open Duo
  * and iPad (with a third column on a full iPad), and on the Duo propped
  * half-open, content on the top pane and controls on the bottom pane.
  */
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import {
   AdaptiveScaffold,
   FoldScaffold,
@@ -28,25 +29,21 @@ import {
 } from "../features/home/HomeScreen";
 import { FindProvider } from "../features/find/FindContext";
 import { FindList, FindMapPane } from "../features/find/FindScreen";
+import { ConnectScreen } from "../features/connect/ConnectScreen";
+import { ImproveHub } from "../features/improve/ImproveHub";
 import { shellPlan } from "./layout-plan";
-import {
-  ROUTES,
-  routesForTab,
-  tabDefinition,
-  type RouteKey,
-  type TabKey,
-} from "./router";
+import { ROUTES, tabDefinition, type TabKey } from "./router";
 import { SCREENS } from "./screens";
 import { RouteEntryContext, ShellContext, useShell } from "./ShellContext";
+import { BandStatusBarContext } from "./BrandBand";
 import { EdgeSwipeBack } from "./EdgeSwipeBack";
-import { ShellStatus } from "./ShellStatus";
 import {
   isRouteActive,
   visibleRoute,
   type RouteEntry,
   type ShellState,
 } from "./shell-state";
-import { Row, SideBySideContext, usePaneEdges } from "./ui";
+import { SideBySideContext, usePaneEdges } from "./ui";
 
 /** The header over a route: Back (one pane at a time) and the route's title. */
 export function RouteHeader({
@@ -134,54 +131,6 @@ function RouteStack({
     <ThemeOverride theme="light">{body}</ThemeOverride>
   ) : (
     body
-  );
-}
-
-/** A tab's hub: one Jost title, its status, and its routes as rows. */
-function TabHub({
-  tab,
-  selected,
-}: {
-  readonly tab: TabKey;
-  readonly selected: RouteEntry | null;
-}) {
-  const shell = useShell();
-  const edges = usePaneEdges();
-  const sideBySide = useContext(SideBySideContext);
-  const { colors, tokens } = useTheme();
-  const definition = tabDefinition(tab);
-  const isSelected = (key: RouteKey) => sideBySide && selected?.key === key;
-  return (
-    <ScrollView
-      contentContainerStyle={{
-        paddingTop: edges.top + tokens.space["4"],
-        paddingBottom: edges.bottom + tokens.space["8"],
-        paddingLeft: edges.left + tokens.space["2"],
-        paddingRight: edges.right + tokens.space["2"],
-        gap: tokens.space["1"],
-      }}
-      style={{ backgroundColor: colors.ground }}
-      testID={`hub-${tab}`}
-    >
-      <View style={[styles.hubHead, { paddingHorizontal: tokens.space["2"] }]}>
-        <Title>{definition.title}</Title>
-        <Text tone="text-2" variant="phone-meta">
-          {definition.summary}
-        </Text>
-        <ShellStatus />
-      </View>
-      {routesForTab(tab).map((key) => (
-        <Row
-          icon={ROUTES[key].icon}
-          key={key}
-          onPress={() => shell.open(key)}
-          selected={isSelected(key)}
-          summary={ROUTES[key].summary}
-          testID={`hub-row-${key}`}
-          title={ROUTES[key].title}
-        />
-      ))}
-    </ScrollView>
   );
 }
 
@@ -290,6 +239,11 @@ export function TabRoot({
     if (state.tab === tab) setVisited(true);
   }, [state.tab, tab]);
   const shown = visibleRoute(state, tab, plan.sideBySide && visited ? 2 : 1);
+  // A hub's brand band sets the status bar only while it is what the bar
+  // sits over: this tab is showing, nothing covers the window, no detail is
+  // pushed over the hub, and the bar does not span two panes' grounds.
+  const bandOwnsStatusBar =
+    state.tab === tab && !state.window && !plan.sideBySide && !selected;
   const detail: ReactNode =
     shown && ROUTES[shown.key].presentation === "pane" ? (
       <RouteStack entry={shown} showBack={plan.showBack} tab={tab} />
@@ -331,11 +285,19 @@ export function TabRoot({
       />
     );
   } else {
+    // Connect and Improve draw their own hubs (M-P7): the person, live
+    // state and drawn doors instead of a list of links.
     content = (
       <AdaptiveScaffold
         detail={detail}
         layout={region.layout}
-        primary={<TabHub selected={shown} tab={tab} />}
+        primary={
+          tab === "connect" ? (
+            <ConnectScreen selected={shown} />
+          ) : (
+            <ImproveHub selected={shown} />
+          )
+        }
       />
     );
   }
@@ -348,7 +310,9 @@ export function TabRoot({
       testID={`tab-${tab}`}
     >
       <SideBySideContext.Provider value={plan.sideBySide}>
-        {content}
+        <BandStatusBarContext.Provider value={bandOwnsStatusBar}>
+          {content}
+        </BandStatusBarContext.Provider>
       </SideBySideContext.Provider>
       {tab === "improve" && shell ? (
         <FilmLayer active={isRouteActive(state, "video")} />
@@ -361,5 +325,4 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   hidden: { opacity: 0 },
   back: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
-  hubHead: { gap: 4, paddingBottom: 12 },
 });
