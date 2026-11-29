@@ -351,26 +351,30 @@ test("public event creation carries a clean starter into guided HQ", async ({
   const localHqHandoff = new URL("/events/create", hqBaseUrl);
   localHqHandoff.search = handoffUrl.search;
   await page.goto(localHqHandoff.href);
+  // The starter skips the words box and opens the studio's steps, filled in.
   await expect(
-    page.getByRole("heading", {
-      name: "Create event",
-    }),
+    page.getByRole("heading", { name: "Create league", level: 1 }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /Continue/ }).click();
-  await expect(page.getByLabel("Event name")).toHaveValue(
+  await expect(page.getByLabel("Event name", { exact: true })).toHaveValue(
     "Hermosa Moonlight League",
   );
-  await page.getByRole("button", { name: /Divisions$/ }).click();
-  await expect(page.getByText("Price basis", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: /Pricing$/ }).click();
+  await expect(page.getByLabel("One-line summary")).toHaveValue(
+    "Six weeks of balanced teams and live standings.",
+  );
+  await expect(page.getByLabel("Place name")).toHaveValue("Hermosa Beach");
+  await page
+    .getByRole("button", { name: /Divisions and fees/ })
+    .first()
+    .click();
   await expect(
-    page.getByRole("heading", { name: "Price the event in one place." }),
+    page.getByRole("heading", { name: "Divisions and fees", level: 2 }),
   ).toBeVisible();
+  // No fee is filled in for the club: it sets each one.
+  await expect(page.getByLabel("Entry fee")).toHaveValue("");
   await expect(
-    page.getByRole("spinbutton", { name: /Gross price/ }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("No paid registrations need grandfathering."),
+    page.getByText(
+      "Nobody has paid yet, so fees can change freely until you publish.",
+    ),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

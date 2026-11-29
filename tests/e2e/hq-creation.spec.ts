@@ -26,11 +26,14 @@ test.beforeEach(async ({ page }) => {
 
 // These are UI contract checks with a mocked assistant. They do not establish
 // model capability, resource creation, provider transactions or production data.
-test("creation examples wait for explicit AI submission and preserve review", async ({
+test("describing an event hands it to Ask Duna and nothing is created until a person approves", async ({
   page,
 }, info) => {
   const { writes, turns } = await installAskDunaFixture(page);
   await page.goto(`${base}/events/create`);
+  await expect(
+    page.getByRole("heading", { name: "Create event", level: 1 }),
+  ).toBeVisible();
   const brief = page.getByRole("textbox", {
     name: "What would you like to create?",
   });
@@ -45,12 +48,8 @@ test("creation examples wait for explicit AI submission and preserve review", as
   await expect(brief).toBeFocused();
   expect(writes).toHaveLength(0);
   expect(turns).toHaveLength(0);
-  await expect(
-    page.getByRole("region", { name: "Floating Ask Duna" }),
-  ).toBeHidden();
-  await expect(
-    page.getByRole("button", { name: "Open Ask Duna", exact: true }),
-  ).toBeHidden();
+  const panel = page.getByRole("complementary", { name: "Ask Duna" });
+  await expect(panel).toBeHidden();
   await contained(page);
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -61,32 +60,71 @@ test("creation examples wait for explicit AI submission and preserve review", as
     fullPage: true,
   });
   await submit.click();
-  const floating = page.getByRole("region", { name: "Floating Ask Duna" });
-  await expect(floating).toBeVisible();
-  await expect(
-    floating.getByText("Ready for your review", { exact: true }),
-  ).toBeVisible();
+  await expect(panel).toBeVisible();
+  // Ask Duna proposes the draft; approving it asks first.
+  const approve = panel.getByRole("button", { name: "Approve change" });
+  await expect(approve).toBeVisible();
+  await expect(page.getByText("Ask Duna is drafting it")).toBeVisible();
   expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
   await expect.poll(() => turns.length).toBe(1);
   expect(JSON.stringify(turns[0])).toContain("two divisions and a waitlist");
+  expect(JSON.stringify(turns[0])).toContain(
+    "Don't publish, charge or message",
+  );
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
   await expect(page).toHaveURL(`${base}/events/create`);
-  await floating
-    .getByRole("textbox", { name: "Ask Duna anything" })
-    .press("Escape");
-  await expect(floating).toBeHidden();
-  await expect(
-    page.locator(".hq-ai-button:focus, .hq-creation__composer textarea:focus"),
-  ).toHaveCount(1);
+  await approve.click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Not yet" }).click();
+  expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
 });
 
-for (const [path, heading, builder] of [
-  ["/events/create", "Create event", ".event-builder"],
-  ["/setup/places/create", "Add venue", ".venue-create-studio"],
-] as const) {
-  test(`manual ${path} remains available with keyboard focus and dark containment`, async ({
-    page,
-  }, info) => {
+test("filling in an event yourself keeps keyboard focus and fits a dark screen", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => localStorage.setItem("duna-theme", "dark"));
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto(`${base}/events/create`);
+  const manual = page.getByRole("button", { name: "Fill it in yourself" });
+  await manual.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Basics", level: 2 }),
+  ).toBeFocused();
+  await expect(
+    page.getByRole("textbox", { name: "What would you like to create?" }),
+  ).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await contained(page);
+  const outside = await page
+    .locator(".ev-studio input:not([type=hidden]), .ev-studio textarea")
+    .evaluateAll((nodes) =>
+      nodes
+        .filter((node) => {
+          const bounds = node.getBoundingClientRect();
+          return (
+            bounds.width > 0 &&
+            bounds.height > 0 &&
+            (bounds.left < -1 || bounds.right > window.innerWidth + 1)
+          );
+        })
+        .map((node) => node.getAttribute("name") ?? node.tagName),
+    );
+  expect(outside).toEqual([]);
+  await page.screenshot({
+    path: info.outputPath("manual-form-dark.png"),
+    fullPage: true,
+  });
+});
+
+test("manual /setup/places/create remains available with keyboard focus and dark containment", async ({
+  page,
+}, info) => {
+  const path = "/setup/places/create";
+  const heading = "Add venue";
+  const builder = ".venue-create-studio";
+  {
     await page.addInitScript(() => localStorage.setItem("duna-theme", "dark"));
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await page.goto(`${base}${path}`);
@@ -130,22 +168,25 @@ for (const [path, heading, builder] of [
       path: info.outputPath("manual-form-dark.png"),
       fullPage: true,
     });
-  });
-}
+  }
+});
 
-test("event prefills bypass AI and remain available in the manual builder", async ({
+test("an event starter from the public site skips the words box and fills the studio", async ({
   page,
 }) => {
   await page.goto(
     `${base}/events/create?title=QA%20junior%20league&type=league`,
   );
-  await expect(page.locator(".event-builder")).toBeVisible();
-  await expect(page.locator(".hq-creation")).toHaveCount(0);
-  await page
-    .locator(".event-builder__steps")
-    .getByRole("button", { name: /Basics/ })
-    .click();
   await expect(
-    page.getByRole("textbox", { name: "Event name", exact: true }),
-  ).toHaveValue("QA junior league");
+    page.getByRole("heading", { name: "Create league", level: 1 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "What would you like to create?" }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("Event name", { exact: true })).toHaveValue(
+    "QA junior league",
+  );
+  await expect(
+    page.getByRole("radio", { name: "League", exact: true }),
+  ).toBeChecked();
 });

@@ -65,6 +65,9 @@ const coach = "10000000-0000-4000-8000-000000000011";
 const payRun = "d0040000-0000-4000-8000-000000000201";
 // The demo club's live tournament (apps/hq/components/events/events-demo.ts).
 const liveEvent = "7e000000-0000-4000-8000-000000000001";
+// Its Open doubles division, and the demo club's player-hosted match.
+const liveDivision = "7e000000-0000-4000-8000-000000000101";
+const playerMatch = "7e000000-0000-4000-8000-000000000004";
 // The demo club's weekly clinic (apps/hq/components/offerings/offerings-demo.ts).
 const offering = "d0130000-0000-4000-8000-000000000102";
 
@@ -147,9 +150,9 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
     `/events/${clinic}/settings`,
     `/events/${liveEvent}/settings`,
   ],
-  [hqRoutes.eventDivision]: [`/events/${tournament}/divisions/${missing}`],
+  [hqRoutes.eventDivision]: [`/events/${liveEvent}/divisions/${liveDivision}`],
   [hqRoutes.eventCourtBooking]: [`/events/court-bookings/${missing}`],
-  [hqRoutes.eventMatch]: [`/events/matches/${missing}`],
+  [hqRoutes.eventMatch]: [`/events/matches/${playerMatch}`],
   [hqRoutes.eventType]: [
     "/events/types/tournaments",
     "/events/types/clinics",
@@ -186,9 +189,7 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
 };
 
 const extraPaths = {
-  eventDivision: `/events/${tournament}/divisions/${missing}`,
   eventCourtBooking: `/events/court-bookings/${missing}`,
-  eventMatch: `/events/matches/${missing}`,
   stripeReturn: hqRoutes.stripeReturn,
   adminMessagingSafety: hqRoutes.adminMessagingSafety,
   adminSupport: hqRoutes.adminSupport,
@@ -200,9 +201,6 @@ const extraPaths = {
  * with the package that fixes it. Keyed by the concrete path walked.
  */
 const knownFailures: Readonly<Record<string, string>> = {
-  [extraPaths.eventDivision]: "H9: no demo event has an entry division (404).",
-  [extraPaths.eventMatch]:
-    "H9: operator.activityDetail needs the connected database in demo mode.",
   [extraPaths.adminMessagingSafety]:
     "Unassigned (Super Admin access state; no package yet): throws for any actor without the Super Admin role instead of the access-denied state.",
   [extraPaths.adminSupport]:

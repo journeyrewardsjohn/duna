@@ -1,5 +1,7 @@
 import {
   appRouter,
+  type EventDraftEditor,
+  type OperatorActivityDetail,
   type OperatorDivisionDetail,
   type OperatorSessionDetail,
   type OperatorWorkspace,
@@ -25,9 +27,11 @@ import {
   applyDemoToDetail,
   DEMO_EVENTS_COOKIE,
   demoEvent,
+  demoPickup,
   demoPlace,
   demoSessions,
   isDemoEventId,
+  isDemoPickupId,
   parseDemoEvents,
 } from "./events-demo";
 import {
@@ -85,6 +89,8 @@ export type EventLoad =
   | {
       readonly state: "ok";
       readonly view: EventView;
+      /** Each division as `operator.divisionDetail` answered (the division pages read it). */
+      readonly details: readonly OperatorDivisionDetail[];
       readonly approvals: readonly TicketApprovalRow[];
       /** Parts that could not be read (the rest works). */
       readonly partial: readonly string[];
@@ -345,6 +351,199 @@ export const loadEvent = cache(
     const approvals = (
       await approvalsFor(caller, context.permissions, context.timeZone)
     ).filter((approval) => approval.sessionId === sessionId);
-    return { state: "ok", view, approvals, partial, context };
+    return {
+      state: "ok",
+      view,
+      details: divisions,
+      approvals,
+      partial,
+      context,
+    };
   },
 );
+
+/* ───────────────────────── A player-hosted match ───────────────────────── */
+
+export type MatchLoad =
+  | {
+      readonly state: "ok";
+      readonly detail: OperatorActivityDetail;
+      readonly context: EventsContext;
+    }
+  | { readonly state: "missing" }
+  | { readonly state: "denied" }
+  | { readonly state: "error"; readonly reference: string };
+
+/** Drops amounts for people who may not see money (the API does too). */
+function withoutMoney(detail: OperatorActivityDetail): OperatorActivityDetail {
+  const { totalAmountMinor, fundedAmountMinor, ...activity } = detail.activity;
+  void totalAmountMinor;
+  void fundedAmountMinor;
+  return {
+    ...detail,
+    activity,
+    participants: detail.participants.map((participant) => {
+      const { shareAmountMinor, ...rest } = participant;
+      void shareAmountMinor;
+      return rest;
+    }),
+  };
+}
+
+/** A player-hosted match (pickup): who is coming, check-in, its booking. */
+export const loadMatch = cache(
+  async (activityId: string, nowMs = Date.now()): Promise<MatchLoad> => {
+    const session = await getHqSession();
+    if (!hasScope(session, "sessions:read")) return { state: "denied" };
+    const caller = await getServerCaller();
+    let workspace: OperatorWorkspace;
+    try {
+      workspace = await caller.operator.workspace();
+    } catch (error) {
+      if (isPermissionDenied(error)) return { state: "denied" };
+      const reference = report(error, { event: "hq.events.match_failed" });
+      return { state: "error", reference };
+    }
+    const context = contextOf(session, workspace, nowMs);
+    if (session.demo && !isDemoPickupId(activityId)) {
+      // The demo club has one player match; any other id isn't there.
+      return { state: "missing" };
+    }
+    if (session.demo) {
+      const detail = demoPickup(demoPlace(workspace), nowMs, await demoStore());
+      return {
+        state: "ok",
+        detail: context.permissions.money ? detail : withoutMoney(detail),
+        context,
+      };
+    }
+    try {
+      const detail = await caller.operator.activityDetail({
+        activityType: "pickup",
+        activityId,
+      });
+      return { state: "ok", detail, context };
+    } catch (error) {
+      if (isPermissionDenied(error)) return { state: "denied" };
+      const code = (error as { code?: unknown } | null)?.code;
+      if (code === "NOT_FOUND" || code === "BAD_REQUEST") {
+        return { state: "missing" };
+      }
+      const reference = report(error, { event: "hq.events.match_failed" });
+      return { state: "error", reference };
+    }
+  },
+);
+
+/* ───────────────────────────── The studio ───────────────────────────── */
+
+export interface StudioContext {
+  readonly organizationId: string;
+  readonly currency: string;
+  readonly timeZone: string;
+  readonly demo: boolean;
+  readonly paymentsReady: boolean;
+  readonly permissions: EventPermissions;
+  readonly venues: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly timezone: string;
+    readonly courts: readonly { readonly id: string; readonly name: string }[];
+  }[];
+  readonly people: readonly { readonly id: string; readonly name: string }[];
+  readonly waivers: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly markdown: string;
+    readonly versionId?: string;
+    readonly contentHash?: string;
+  }[];
+  readonly publicBase: string;
+}
+
+export type StudioLoad =
+  | {
+      readonly state: "ok";
+      readonly context: StudioContext;
+      readonly editor?: EventDraftEditor;
+    }
+  | { readonly state: "missing" }
+  /** A demo fixture: the studio edits the club's own events only. */
+  | { readonly state: "fixture"; readonly sessionId: string }
+  | { readonly state: "denied" }
+  | { readonly state: "error"; readonly reference: string };
+
+/** The event studio: the club's places, people and waivers, and the event when editing one. */
+export async function loadStudio(draftId?: string): Promise<StudioLoad> {
+  const session = await getHqSession();
+  const permissions = eventPermissions(session);
+  if (!permissions.change) return { state: "denied" };
+  if (session.demo && draftId && isDemoEventId(draftId)) {
+    return { state: "fixture", sessionId: draftId };
+  }
+  const caller = await getServerCaller();
+  try {
+    const [workspace, waivers, editor] = await Promise.all([
+      caller.operator.workspace(),
+      caller.operator.waiverWorkspace().catch((error: unknown) => {
+        if (!isPermissionDenied(error) && !isNotConfiguredAnswer(error)) {
+          log.warn("hq.events.studio_waivers_unavailable", {});
+        }
+        return undefined;
+      }),
+      draftId
+        ? caller.operator
+            .eventDraft({ sessionId: draftId })
+            .catch((error: unknown) => {
+              const code = (error as { code?: unknown } | null)?.code;
+              if (code === "NOT_FOUND" || isNotConfiguredAnswer(error)) {
+                return null;
+              }
+              throw error;
+            })
+        : Promise.resolve(undefined),
+    ]);
+    if (editor === null) return { state: "missing" };
+    return {
+      state: "ok",
+      context: {
+        organizationId: workspace.organization.id,
+        currency: workspace.organization.currency,
+        timeZone: workspace.organization.timezone,
+        demo: session.demo,
+        paymentsReady: Boolean(workspace.organization.stripeChargesEnabled),
+        permissions,
+        venues: workspace.venues
+          .filter((venue) => venue.status === "active")
+          .map((venue) => ({
+            id: venue.id,
+            name: venue.name,
+            timezone: venue.timezone,
+            courts: venue.courts.map((court) => ({
+              id: court.id,
+              name: court.name,
+            })),
+          })),
+        people: workspace.messageRecipients.map((person) => ({
+          id: person.id,
+          name: person.displayName,
+        })),
+        waivers: (waivers?.documents ?? [])
+          .filter((waiver) => waiver.status === "active" && waiver.markdown)
+          .map((waiver) => ({
+            id: waiver.id,
+            title: waiver.title,
+            markdown: waiver.markdown ?? "",
+            ...(waiver.versionId ? { versionId: waiver.versionId } : {}),
+            ...(waiver.contentHash ? { contentHash: waiver.contentHash } : {}),
+          })),
+        publicBase: publicBase(),
+      },
+      ...(editor ? { editor } : {}),
+    };
+  } catch (error) {
+    if (isPermissionDenied(error)) return { state: "denied" };
+    const reference = report(error, { event: "hq.events.studio_failed" });
+    return { state: "error", reference };
+  }
+}

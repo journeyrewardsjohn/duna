@@ -198,7 +198,7 @@ export function EventSchedule({
   );
 }
 
-function MoveMatch({
+export function MoveMatch({
   match,
   courts,
   eventId,
@@ -323,7 +323,7 @@ function MoveMatch({
 }
 
 /** Enter or correct a result by hand (a switch: courtside scoring sends results today). */
-function RecordResult({
+export function RecordResult({
   match,
   eventId,
   onClose,

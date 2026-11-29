@@ -19,18 +19,6 @@ body[data-zone="operator"] .hq-shell--focused:not(.admin-shell) .hq-sidebar {
 }
 .hq-shell--focused
   :is(
-    .hq-card,
-    .hq-analytics-board,
-    .operator-control-surface,
-    .event-builder__canvas,
-    .guided-product-stage,
-    .venue-create-stage
-  ) {
-  border-radius: 10px;
-  box-shadow: var(--hq-shadow-control);
-}
-.hq-shell--focused
-  :is(
     .hq-button,
     .operator-create-page__back,
     .guided-choice,
@@ -38,112 +26,11 @@ body[data-zone="operator"] .hq-shell--focused:not(.admin-shell) .hq-sidebar {
   ) {
   border-radius: 8px;
 }
-.hq-shell--focused
-  :is(
-    .operator-form,
-    .guided-product-form,
-    .event-builder__canvas,
-    .venue-create-studio
-  )
-  :is(
-    input:not(
-      [type="checkbox"],
-      [type="radio"],
-      [type="range"],
-      [type="hidden"]
-    ),
-    select,
-    textarea
-  ) {
-  background: var(--hq-ground);
-  color: var(--hq-text);
-  border: 1px solid var(--hq-line);
-  border-radius: 6px;
-  min-height: 48px;
-  min-width: 0;
-  font-family: var(--font-body);
-  font-size: 16px;
-  font-weight: 400;
-  box-shadow: var(--hq-shadow-inset);
-}
-.hq-shell--focused
-  :is(
-    .operator-form,
-    .guided-product-form,
-    .event-builder__canvas,
-    .venue-create-studio
-  )
-  :is(input, select, textarea):focus-visible {
-  border-color: var(--hq-core);
-  outline: 2px solid var(--hq-focus);
-  outline-offset: 2px;
-}
-.hq-shell--focused
-  :is(
-    .operator-form,
-    .guided-product-form,
-    .event-builder__canvas,
-    .venue-create-studio
-  )
-  :is(input, textarea)::placeholder {
-  color: var(--hq-muted);
-}
-.hq-shell--focused
-  :is(
-    .operator-form,
-    .guided-product-form,
-    .event-builder__canvas,
-    .venue-create-studio
-  )
-  label {
-  font-size: 14px;
-  letter-spacing: 0;
-}
 .hq-shell--focused .operator-form label > span:first-child {
   font-size: 14px;
   font-weight: 500;
   letter-spacing: 0;
   color: var(--hq-text);
-}
-.hq-shell--focused .event-builder__header {
-  gap: 20px;
-  margin-bottom: 24px;
-}
-.hq-shell--focused .event-builder__header a {
-  margin-bottom: 8px;
-  min-height: 48px;
-  font-size: 14px;
-}
-.hq-shell--focused .event-builder__header h1 {
-  line-height: 1.25;
-  margin: 8px 0;
-}
-.hq-shell--focused .event-builder__status {
-  border-radius: 8px;
-  background: var(--hq-ground);
-}
-.hq-shell--focused .event-builder__steps button {
-  grid-template-columns: 24px minmax(0, 1fr);
-  font-size: 14px;
-  border-radius: 6px;
-}
-.hq-shell--focused .event-builder__steps button > span {
-  display: none;
-}
-.hq-shell--focused .event-builder__steps button strong {
-  font-size: 14px;
-  font-weight: 500;
-}
-.hq-shell--focused .event-builder__steps button.active {
-  background: var(--hq-soft);
-  color: var(--hq-text);
-}
-.hq-shell--focused :is(.event-builder-panel, .event-review, .event-type-grid) {
-  min-height: 0;
-  padding: 24px;
-}
-.hq-shell--focused .event-builder-panel > header > span:first-child {
-  display: none;
 }
 .hq-shell--focused
   .guided-product-builder
@@ -169,18 +56,6 @@ body[data-zone="operator"] .hq-shell--focused:not(.admin-shell) .hq-sidebar {
   }
   .hq-shell--focused:not(.hq-shell--immersive) .hq-topbar {
     border-radius: 0;
-  }
-  .hq-shell--focused
-    :is(
-      .event-builder-panel,
-      .event-review,
-      .event-type-grid,
-      .venue-create-stage
-    ) {
-    padding: 16px;
-  }
-  .hq-shell--focused .event-builder__steps button {
-    display: flex;
   }
 }
 
