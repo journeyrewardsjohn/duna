@@ -173,9 +173,9 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   );
   const docked = page.getByRole("complementary", { name: "Ask Duna" });
   await expect(docked).toBeVisible();
-  await expect(
-    docked.getByText("Action receipt", { exact: true }),
-  ).toBeVisible();
+  // The docked panel shows the reviewed change as applied (its receipt).
+  await expect(docked.getByText("Applied", { exact: true })).toBeVisible();
+  await expect(docked.getByText("Add Court 2 to your venue")).toBeVisible();
   expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(1);
   expect(errors).toEqual([]);
@@ -317,9 +317,7 @@ test("Ask Duna resumes a thread and only executes a reviewed proposal after an e
   await expect(confirm).toBeVisible();
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
   await confirm.getByRole("button", { name: /^Approve:/ }).click();
-  await expect(
-    docked.getByText("Action receipt", { exact: true }),
-  ).toBeVisible();
+  await expect(docked.getByText("Applied", { exact: true })).toBeVisible();
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(1);
   await expect
     .poll(() => turns)
@@ -329,9 +327,7 @@ test("Ask Duna resumes a thread and only executes a reviewed proposal after an e
       }),
     ]);
   await page.reload();
-  await expect(
-    docked.getByText("Action receipt", { exact: true }),
-  ).toBeVisible();
+  await expect(docked.getByText("Applied", { exact: true })).toBeVisible();
   await docked
     .getByRole("button", { name: "Archive conversation", exact: true })
     .click();
@@ -391,7 +387,7 @@ test("Ask Duna preserves the draft when its connection fails and searches saved 
   ).toBeVisible();
   await expect(docked.getByText("Plan next week")).toBeVisible();
   await docked
-    .getByRole("textbox", { name: "Search conversations" })
+    .getByRole("searchbox", { name: "Search conversations" })
     .fill("unmatched search");
   await expect(
     docked.getByText("No conversations match your search."),

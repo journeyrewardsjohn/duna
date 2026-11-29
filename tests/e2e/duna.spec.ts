@@ -777,17 +777,17 @@ test("HQ, admin, and AI changes preserve explicit control", async ({
   await expect(page.getByText(/Kept in this browser/)).toBeVisible();
   await expect(page).toHaveURL(/\/events\/create\?type=league$/);
 
+  // Ask Duna is the docked panel: `/ask` opens it on Today. In demo data it
+  // says honestly that it needs a signed-in club account.
   await page.goto(`${hqBaseUrl}/ask`);
-  await expect(page).toHaveURL(/\/ask$/);
+  await expect(page).toHaveURL(`${hqBaseUrl}/?duna=ask`);
+  const docked = page.getByRole("complementary", { name: "Ask Duna" });
+  await expect(docked).toBeVisible({ timeout: navigationTimeout });
   await expect(
-    page.getByRole("heading", { name: /What can I take off your plate/ }),
-  ).toBeVisible({ timeout: navigationTimeout });
-  await expect(
-    page.getByText(/Review changes before they happen/),
+    docked.getByText("Duna proposes. You approve every change."),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Add files or references" }),
-  ).toBeVisible();
+  await docked.getByRole("button", { name: "Close Ask Duna" }).click();
+  await expect(docked).toBeHidden();
   await page.keyboard.press("Meta+K");
   await expect(
     page.getByRole("dialog", { name: "Search Duna HQ" }),
