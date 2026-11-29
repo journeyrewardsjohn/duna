@@ -104,7 +104,6 @@ export function CampaignReview({
       .then((outcome) => {
         if (outcome.status === "done") {
           router.push(`/marketing/campaigns/${review.campaignId}`);
-          router.refresh();
         }
       });
 

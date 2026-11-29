@@ -134,7 +134,6 @@ export function PromoEditor({
         if (outcome.status === "done") {
           setSaved(true);
           router.push("/marketing/promo-codes");
-          router.refresh();
         }
       });
   };

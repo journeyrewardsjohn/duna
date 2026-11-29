@@ -512,6 +512,8 @@ test.describe("CO-12 Grow: reports, marketing and the website", () => {
     );
     await expectToast(page, /^Sent to \d+ (person|people)/);
     await expect(page).toHaveURL(/\/marketing\/campaigns\//);
+    // The new page's title streams in after the client navigation.
+    await expect(page).toHaveTitle(/Campaign/);
     await expect(
       page.getByRole("list", { name: "Delivery to each person" }),
     ).toContainText("Maya Chen");

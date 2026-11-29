@@ -198,7 +198,6 @@ export function AudienceEditor({
       onSuccess: (result) => {
         setSaved(true);
         router.push(`/marketing/audiences/${result.id}`);
-        router.refresh();
       },
     },
   );

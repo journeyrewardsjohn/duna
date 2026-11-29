@@ -56,26 +56,27 @@ test("HQ page tasks retain context and secondary navigation stays reachable", as
   page,
 }) => {
   const { writes } = await installAskDunaFixture(page);
-  // The event studio is still a legacy page with the page task (H-MARKETING
-  // moved Marketing to the new shell).
-  await page.goto(`${hqBaseUrl}/events/create`);
+  // The classic drill studio is still a legacy page with the page task
+  // (H-MARKETING moved Marketing to the new shell; creation flows such as
+  // the event studio hide the page task).
+  await page.goto(`${hqBaseUrl}/training/drills/classic`);
   await page.getByText("Ask Duna about this page", { exact: true }).click();
   const prompt = page.getByRole("textbox", {
-    name: "Ask Duna about events",
+    name: "Ask Duna about training",
   });
   await prompt.fill("Find the people who need a follow-up.");
   await prompt.press("Enter");
   await expect(
     page.getByRole("button", { name: "Approve change" }),
   ).toBeVisible();
-  await expect(page).toHaveURL(`${hqBaseUrl}/events/create`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/training/drills/classic`);
   expect(
     writes.find((row) => row.path === "conversations")?.body,
   ).toMatchObject({
-    page: "/events/create",
+    page: "/training/drills/classic",
     title: "Find the people who need a follow-up.",
   });
-  await page.goto(`${hqBaseUrl}/events/create`);
+  await page.goto(`${hqBaseUrl}/training/drills/classic`);
   // The IA has no "More tools": every area is in the sidebar and Settings is
   // at its foot. The phone keeps a More drawer for the rest.
   const sidebar = page.locator(".hq-sidebar");

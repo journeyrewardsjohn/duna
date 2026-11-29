@@ -29,6 +29,19 @@ export default async function PromoCodesPage() {
   const active = workspace?.promoCodes.filter(
     (promo) => promoState(promo) === "active",
   ).length;
+  const totals = workspace?.promoCodes.reduce(
+    (sum, promo) => ({
+      uses: sum.uses + promo.metrics.redemptions,
+      sales: sum.sales + promo.metrics.grossSalesMinor,
+      discounts: sum.discounts + promo.metrics.discountsMinor,
+    }),
+    { uses: 0, sales: 0, discounts: 0 },
+  );
+  const money = (minor: number) =>
+    new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: workspace?.organization.currency ?? "USD",
+    }).format(minor / 100);
   return (
     <MarketingScreen
       actions={
@@ -45,10 +58,21 @@ export default async function PromoCodesPage() {
       ]}
       description="Codes people type at checkout for money off"
       meta={
-        workspace && workspace.promoCodes.length ? (
-          <Chip kind="metric" value={String(active ?? 0)}>
-            Active
-          </Chip>
+        workspace && totals && workspace.promoCodes.length ? (
+          <>
+            <Chip kind="metric" value={String(active ?? 0)}>
+              Active
+            </Chip>
+            <Chip kind="metric" value={totals.uses.toLocaleString("en-US")}>
+              Uses
+            </Chip>
+            <Chip kind="metric" value={money(totals.sales)}>
+              Sales with codes
+            </Chip>
+            <Chip kind="metric" value={money(totals.discounts)}>
+              Discounts given
+            </Chip>
+          </>
         ) : undefined
       }
       tab="promo-codes"

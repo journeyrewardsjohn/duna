@@ -40,7 +40,6 @@ export function AudienceArchive({
             .then((outcome) => {
               if (outcome.status === "done") {
                 router.push("/marketing/audiences");
-                router.refresh();
               }
             })
         }
