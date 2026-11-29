@@ -13,6 +13,8 @@
 export const TRAINING_CAPABILITY_PROCEDURES = {
   /** "Describe a drill": Duna proposes a scene; nothing is saved. */
   describeDrill: "operator.trainingDrills.describe",
+  /** "Write the coaching notes" from the drawing; nothing is saved. */
+  interpretDrill: "operator.trainingDrills.interpret",
   /** Archive and restore a drill. */
   archiveDrill: "operator.trainingDrills.archive",
 } as const;

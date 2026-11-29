@@ -74,6 +74,8 @@ export const hqRoutes = {
   trainingDrillClassicAdvanced: "/training/drills/classic/advanced",
   trainingDrill: "/training/drills/[drillId]",
   trainingDrillEdit: "/training/drills/[drillId]/edit",
+  /** A drill's steps on a printable sheet (replaces the AI storyboard image). */
+  trainingDrillPrint: "/training/drills/[drillId]/print",
   /** Old address: opens Training › Programs. */
   programs: "/programs",
   /** Events (H-EVENTS): live, upcoming, past and drafts; `?type=` filters. */

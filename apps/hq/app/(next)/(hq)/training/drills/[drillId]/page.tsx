@@ -63,6 +63,15 @@ export default async function DrillPage({
             >
               Use in a plan
             </Button>
+            {data.scene ? (
+              <Button
+                href={hqHref("trainingDrillPrint", { drillId: data.id })}
+                size="sm"
+                variant="ghost"
+              >
+                Step sheet
+              </Button>
+            ) : null}
             {data.purchased ? null : (
               <Button
                 href={`${hqHref("trainingDrillCreate")}?copy=${data.id}`}

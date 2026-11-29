@@ -4,7 +4,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DrillEditor } from "@/components/training/drill-editor";
 import {
+  loadDescribeState,
   loadDrill,
+  trainingCapabilities,
   trainingContext,
 } from "@/components/training/training-data";
 import {
@@ -23,7 +25,12 @@ export default async function EditDrillPage({
   const { drillId } = await params;
   const context = await trainingContext();
   if (context.session.access !== "operator") return null;
-  const drill = context.canWrite ? await loadDrill(drillId) : undefined;
+  const [drill, writer] = context.canWrite
+    ? await Promise.all([
+        loadDrill(drillId),
+        trainingCapabilities().interpretDrill ? loadDescribeState() : undefined,
+      ])
+    : [undefined, undefined];
   if (drill?.state === "not-found") notFound();
   const data = drill?.state === "ok" ? drill.data : undefined;
   const readOnly = data && (data.scope === "duna" || data.purchased);
@@ -62,7 +69,10 @@ export default async function EditDrillPage({
           This drill is archived. Restore it from its page to change it.
         </Notice>
       ) : (
-        <DrillEditor drill={drill.data} />
+        <DrillEditor
+          drill={drill.data}
+          {...(writer ? { interpret: writer } : {})}
+        />
       )}
     </TrainingScreen>
   );

@@ -20,6 +20,7 @@ describe("training capability switches", () => {
   it("turns a control on only when its procedure exists", () => {
     expect(capabilitiesFrom(["operator.workspace"])).toEqual({
       describeDrill: false,
+      interpretDrill: false,
       archiveDrill: false,
     });
     expect(

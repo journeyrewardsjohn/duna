@@ -80,8 +80,13 @@ test("Ask Duna proposes a drill, shown playing; nothing is saved until the coach
   await expect(
     proposal.getByRole("list", { name: "What Duna assumed" }),
   ).toContainText("demo club");
-  // The proposal plays on the real scene player.
+  // The proposal plays on the real scene player, and it is announced in
+  // place: no toast sits over "Use this drill".
   await expect(proposal.locator(".td-scene--player")).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Review it below" }),
+  ).toBeVisible();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
   expect(posts).toHaveLength(1);
 
   // Discarding changes nothing and calls nothing.
@@ -231,4 +236,39 @@ test("the classic studio's old addresses open the drill editor", async ({
     await expect(page).toHaveURL(/\/training\/drills\/create$/);
     await expect(page.locator(".hqs")).toHaveCount(1);
   }
+});
+
+test("Duna writes the coaching notes from the drawing; they change nothing until used", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto(hq(`/training/drills/${clubDrill}/edit`));
+  const posts = actions(page);
+  await page
+    .getByRole("button", { name: "Write the coaching notes with Duna" })
+    .click();
+  const notes = page.getByRole("region", { name: "Duna's coaching notes" });
+  await expect(notes).toContainText("Coaching notes for your drawing");
+  expect(posts).toHaveLength(1);
+  const variations = page.getByRole("textbox", {
+    name: /^Variations and notes/,
+  });
+  const before = await variations.inputValue();
+  await notes.getByRole("button", { name: "Use these words" }).click();
+  await expect(variations).toHaveValue(/How to run it/);
+  await page.keyboard.press("Control+z");
+  await expect(variations).toHaveValue(before);
+  expect(posts).toHaveLength(1);
+});
+
+test("a drill's steps print as a sheet drawn by the scene renderer", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto(hq(`/training/drills/${clubDrill}`));
+  await page.getByRole("link", { name: "Step sheet" }).click();
+  const sheet = page.getByRole("article", { name: "Step sheet" });
+  await expect(sheet.getByRole("figure").first()).toBeVisible();
+  expect(await sheet.getByRole("figure").count()).toBeGreaterThan(1);
+  await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
 });

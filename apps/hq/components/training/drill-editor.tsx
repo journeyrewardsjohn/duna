@@ -15,7 +15,6 @@ import {
   Segmented,
   Select,
   Textarea,
-  successToast,
   useAction,
   useAutosave,
   useLeaveGuard,
@@ -32,6 +31,7 @@ import { unwrap } from "../money/money-action-result";
 import { reportFailure } from "../team/team-report";
 import { DrillCourt, type CourtSelection, type CourtTool } from "./drill-court";
 import { DrillDescribe } from "./drill-describe";
+import { DrillInterpret } from "./drill-interpret";
 import {
   acceptProposal,
   type DrillInfo,
@@ -112,6 +112,11 @@ export interface DrillEditorProps {
   /** A drill to start from as a copy (Duplicate). */
   readonly copyOf?: TrainingDrillsDetail;
   readonly describe?: { readonly state: DescribeState; readonly demo: boolean };
+  /** "Write the coaching notes" from the drawing (classic Interpret with Sol). */
+  readonly interpret?: {
+    readonly state: DescribeState;
+    readonly demo: boolean;
+  };
 }
 
 const STORAGE_PREFIX = "duna.hq.drill-draft:";
@@ -191,7 +196,12 @@ function stepDurations(doc: SceneDoc): (number | undefined)[] {
   });
 }
 
-export function DrillEditor({ drill, copyOf, describe }: DrillEditorProps) {
+export function DrillEditor({
+  drill,
+  copyOf,
+  describe,
+  interpret,
+}: DrillEditorProps) {
   const router = useRouter();
   const initial = useMemo(
     () =>
@@ -446,8 +456,8 @@ export function DrillEditor({ drill, copyOf, describe }: DrillEditorProps) {
     setStep(undefined);
     setSelection(undefined);
     setNotes([]);
-    successToast(
-      "Duna's drill is in the editor. Change anything; nothing is saved until you save.",
+    setAnnounce(
+      "Duna's drill is in the editor. Nothing is saved until you save.",
     );
   };
 
@@ -822,6 +832,21 @@ export function DrillEditor({ drill, copyOf, describe }: DrillEditorProps) {
         </details>
       ) : null}
 
+      {interpret ? (
+        <DrillInterpret
+          demo={interpret.demo}
+          doc={doc}
+          info={info}
+          onAccept={(patch) => {
+            apply((state) => {
+              const nextInfo = { ...state.info, ...patch };
+              return { info: nextInfo, doc: withInfo(state.doc, nextInfo) };
+            });
+            setAnnounce("Duna's words are in the details.");
+          }}
+          state={interpret.state}
+        />
+      ) : null}
       <DetailsForm
         doc={doc}
         editing={Boolean(drill)}

@@ -6,6 +6,7 @@ import { draftTrainingDrill } from "../../training-service";
 import {
   demoProposal,
   describeDrill,
+  interpretDrill,
   modelInputFor,
   proposalFromDrill,
   readDescription,
@@ -99,6 +100,32 @@ describe("a proposal", () => {
     expect(text).not.toContain("<script>");
   });
 
+  it("writes the coaching words from the coach's drawing (the classic Interpret with Sol)", async () => {
+    const drawing =
+      "P1 (Passer) starts at the deep left of side A.\nStep 1: C (Coach) tosses to P1 (Passer)\nStep 2: P1 (Passer) passes to the target";
+    const drill = await draftTrainingDrill(
+      modelInputFor(`Triangle. ${drawing}`, {}),
+      new Date("2026-11-28T12:00:00.000Z"),
+    );
+    const draft = vi.fn(async (_input: unknown) => drill);
+    const written = await interpretDrill(
+      {
+        organizationId: "org",
+        title: "Triangle",
+        drawing,
+        durationMinutes: 12,
+        players: { min: 3, max: 3, recommended: 3 },
+        intensity: 5,
+      },
+      draft,
+    );
+    const call = draft.mock.calls[0]![0] as { description: string };
+    expect(call.description).toContain("Step 2: P1 (Passer) passes");
+    expect(written.source).toBe("model");
+    expect(written.coachingCues.length).toBeGreaterThan(0);
+    expect(written.variations).toContain("How to run it");
+  });
+
   it("the demo club says it shows an example instead of reading the words", () => {
     const proposal = demoProposal(readDescription(words));
     expect(proposal.source).toBe("demo");
@@ -136,6 +163,15 @@ describe("operator.trainingDrills.describe", () => {
     });
     expect(proposal.source).toBe("demo");
     expect(proposal.validation.ok).toBe(true);
+    const notes = await coach.operator.trainingDrills.interpret({
+      title: "Triangle",
+      drawing: "Step 1: P1 (Passer) passes to P2 (Setter)",
+      durationMinutes: 12,
+      players: { min: 2, max: 4, recommended: 2 },
+      intensity: 5,
+    });
+    expect(notes.source).toBe("demo");
+    expect(notes.summary).toMatch(/Demo club/);
   });
 
   it("is for people who may write drills", async () => {

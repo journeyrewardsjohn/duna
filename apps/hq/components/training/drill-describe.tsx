@@ -46,14 +46,19 @@ export function DrillDescribe({
   const [words, setWords] = useState("");
   const [problem, setProblem] = useState<string>();
   const [proposal, setProposal] = useState<TrainingDrillsProposal>();
+  const [accepted, setAccepted] = useState(false);
   const describe = useAction(
     async (_, text: string) => unwrap(await describeDrillAction(text)),
     {
       // Asking again right after an answer is deliberate (another wording).
       repeatGuardMs: 0,
       report: reportFailure("hq.training.describe_drill_failed"),
-      onSuccess: (result) => setProposal(result),
-      messages: { success: "Duna's drill is ready to review" },
+      // Announced in place (the proposal and a polite status), never by a
+      // toast that could sit over "Use this drill".
+      onSuccess: (result) => {
+        setAccepted(false);
+        setProposal(result);
+      },
     },
   );
 
@@ -158,6 +163,13 @@ export function DrillDescribe({
             : "Duna couldn't draft that drill. Try again."}
         </p>
       ) : null}
+      <p className="tr-quiet" role="status">
+        {proposal
+          ? `Duna proposes ${proposal.details.title}. Review it below.`
+          : accepted
+            ? "Duna's drill is in the editor below. Change anything; nothing is saved until you save."
+            : ""}
+      </p>
       {proposal ? (
         <div
           aria-label="Duna's proposed drill"
@@ -172,6 +184,7 @@ export function DrillDescribe({
                   onClick={() => {
                     onAccept(proposal);
                     setProposal(undefined);
+                    setAccepted(true);
                     setWords("");
                   }}
                   size="sm"

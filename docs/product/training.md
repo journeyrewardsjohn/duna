@@ -83,6 +83,26 @@ zones, named spots, arcs) survives a save exactly.
   it back) or discards it. Nothing is saved until the coach saves. Kill
   switch `training.describeDrill`; without Duna's AI it says "not
   configured"; the demo club answers with an example and says so.
+- **What the classic studio did, and what does it now.** The classic
+  editor (any coach with `training:write`) had two AI actions:
+  - _Interpret with Sol_: the coach's hand drawing (phases, people, ball
+    entries, ordered actions) and notes went to the training methodologist,
+    which wrote the title, summary, how to run it, coaching cues, scoring and
+    a progression (simplify, progress, where it fits, next drill). Now
+    **Write the coaching notes with Duna** in the editor (new and edit):
+    `operator.trainingDrills.interpret` sends the same methodologist the
+    drawing in words (who starts where, every step) and the coach's notes,
+    and proposes the purpose, summary, coaching points, success criteria
+    and how to run, simplify and progress it, as a before / after the coach
+    uses (undoable) or discards. "Describe a drill" covers the other
+    direction (words to a drawing). Same kill switch and AI as describe.
+  - _Render storyboard_: sent the drill to an outside image model
+    (`createHiggsfieldImage`, `gpt_image_2`) for a still "storyboard"
+    picture, marked "AI-generated, review before sharing". Now the drill's
+    **Step sheet** (`/training/drills/[id]/print`): one court drawing per
+    step from the scene renderer itself, with the purpose and coaching
+    points, to print or save as a PDF from the print dialog. No image
+    model, no provider, and it always matches what plays.
 - **Duplicate** (`?copy=<id>`, not for purchased drills), **archive /
   restore** (`operator.trainingDrills.archive`, the people who may edit it;
   archived drills leave the library and are listed with "Show archived

@@ -2,6 +2,7 @@
 
 import type {
   trainingDrillsFiltersSchema,
+  trainingDrillsInterpretInputSchema,
   trainingDrillsPurchaseInputSchema,
   trainingDrillsSaveListingInputSchema,
   trainingDrillsSaveVersionInputSchema,
@@ -51,6 +52,8 @@ const notConfiguredWords: Record<string, string> = {
   saveListing:
     "Paid listings aren't set up yet: Duna hasn't set its store fee. Nothing was listed. A free listing works today.",
   purchase: "The drill store isn't available right now. Nothing was bought.",
+  interpretDrill:
+    "Writing the coaching notes needs Duna's AI, which isn't set up here yet. Nothing was changed.",
   describeDrill:
     "Describing a drill needs Duna's AI, which isn't set up here yet. Nothing was changed; you can draw the drill yourself.",
 };
@@ -365,6 +368,23 @@ export async function describeDrillAction(description: string) {
     async () => {
       const caller = await getServerCaller();
       return caller.operator.trainingDrills.describe({ description });
+    },
+    { revalidate: false },
+  );
+}
+
+/**
+ * "Write the coaching notes": Duna's coaching words for the coach's drawing
+ * (the classic editor's "Interpret with Sol"). Saves nothing.
+ */
+export async function interpretDrillAction(
+  input: z.input<typeof trainingDrillsInterpretInputSchema>,
+) {
+  return run(
+    "interpretDrill",
+    async () => {
+      const caller = await getServerCaller();
+      return caller.operator.trainingDrills.interpret(input);
     },
     { revalidate: false },
   );

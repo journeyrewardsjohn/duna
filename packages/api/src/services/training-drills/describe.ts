@@ -23,7 +23,10 @@ import {
 } from "@duna/core/training-scene";
 import { log } from "@duna/observability";
 import { TRPCError } from "@trpc/server";
-import type { TrainingDrillsProposal } from "../../contracts/training-drills";
+import type {
+  TrainingDrillsInterpretation,
+  TrainingDrillsProposal,
+} from "../../contracts/training-drills";
 import type { TrainingDrill } from "../../training-contracts";
 
 /** What the coach's words say outright. Missing means Duna assumed it. */
@@ -329,4 +332,105 @@ export async function describeDrill(
     issues: proposal.validation.issues.length,
   });
   return proposal;
+}
+
+/* ----------------------------------------- "Write the coaching notes" */
+
+export interface InterpretInput {
+  readonly title: string;
+  readonly drawing: string;
+  readonly notes?: string;
+  readonly focus?: string;
+  readonly level?: string;
+  readonly durationMinutes: number;
+  readonly players: { min: number; max: number; recommended: number };
+  readonly intensity: number;
+}
+
+function variationsFrom(drill: TrainingDrill): string {
+  const progression = drill.interpretation?.progression;
+  return [
+    drill.steps.length > 0 ? "How to run it" : undefined,
+    ...drill.steps.map((step, index) => `${index + 1}. ${step}`),
+    progression ? `Make it easier: ${progression.simplify}` : undefined,
+    progression ? `Make it harder: ${progression.progress}` : undefined,
+    progression ? `Where it fits: ${progression.programFit}` : undefined,
+    progression ? `Next drill: ${progression.nextDrill}` : undefined,
+    ...drill.variations.map((line) => `- ${line}`),
+  ]
+    .filter((line): line is string => Boolean(line))
+    .join("\n")
+    .slice(0, 20_000);
+}
+
+/**
+ * The classic editor's "Interpret with Sol": the methodologist reads the
+ * drawing (in words) and the coach's notes and writes the coaching words.
+ * `draft` is the model call (injected for tests). Saves nothing.
+ */
+export async function interpretDrill(
+  input: InterpretInput & { readonly organizationId: string },
+  draft: (
+    modelInput: ReturnType<typeof modelInputFor>,
+  ) => Promise<TrainingDrill>,
+): Promise<TrainingDrillsInterpretation> {
+  const description = [
+    input.title ? `${input.title}.` : undefined,
+    "The coach drew this drill; keep every contact and movement as drawn.",
+    input.drawing,
+    input.notes ? `Coach's notes: ${input.notes}` : undefined,
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 6000);
+  const drill = await draft({
+    ...modelInputFor(description, {
+      players: input.players,
+      durationMinutes: input.durationMinutes,
+      ...(input.level ? { level: input.level } : {}),
+    }),
+    intensity: input.intensity,
+    ...(input.title ? { titleHint: input.title } : {}),
+  } as ReturnType<typeof modelInputFor>);
+  const result: TrainingDrillsInterpretation = {
+    source: "model",
+    summary: text(drill.summary, 500, ""),
+    purpose: text(drill.purpose, 2000, ""),
+    coachingCues: drill.coachingCues
+      .map((cue) => cue.trim().slice(0, 300))
+      .filter(Boolean)
+      .slice(0, 20),
+    successCriteria: text(drill.scoring, 500, ""),
+    variations: variationsFrom(drill),
+  };
+  log.info("training-drills.interpret.proposed", {
+    organizationId: input.organizationId,
+    cues: result.coachingCues.length,
+  });
+  return result;
+}
+
+/**
+ * The demo club has no model: it writes back the drawing's own steps and
+ * says so, so the flow can be tried without pretending to be Duna's AI.
+ */
+export function demoInterpretation(
+  input: InterpretInput,
+): TrainingDrillsInterpretation {
+  const steps = input.drawing
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /^Step \d+:/.test(line));
+  return {
+    source: "demo",
+    summary:
+      `Demo club: Duna's AI isn't used here. ${steps.length} ${steps.length === 1 ? "step" : "steps"} from your drawing.`.slice(
+        0,
+        500,
+      ),
+    purpose: input.notes?.slice(0, 2000) ?? "",
+    coachingCues: [],
+    successCriteria: "",
+    variations: ["How to run it", ...steps].join("\n").slice(0, 20_000),
+  };
 }

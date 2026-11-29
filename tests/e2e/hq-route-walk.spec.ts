@@ -149,6 +149,7 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   ],
   [hqRoutes.trainingDrill]: [`/training/drills/${drill}`],
   [hqRoutes.trainingDrillEdit]: [`/training/drills/${drill}/edit`],
+  [hqRoutes.trainingDrillPrint]: [`/training/drills/${drill}/print`],
   [hqRoutes.event]: [
     `/events/${clinic}`,
     `/events/${tournament}`,

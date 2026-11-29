@@ -33,8 +33,10 @@ export {
 export {
   assumptionsFor,
   type DescriptionReading,
+  demoInterpretation,
   demoProposal,
   describeDrill,
+  interpretDrill,
   modelInputFor,
   proposalFromDrill,
   readDescription,

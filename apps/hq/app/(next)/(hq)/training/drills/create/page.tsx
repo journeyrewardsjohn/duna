@@ -4,6 +4,7 @@ import { DrillEditor } from "@/components/training/drill-editor";
 import {
   loadDescribeState,
   loadDrill,
+  trainingCapabilities,
   trainingContext,
 } from "@/components/training/training-data";
 import {
@@ -59,6 +60,9 @@ export default async function NewDrillPage({
         <DrillEditor
           {...(copyOf ? { copyOf } : {})}
           {...(describe && !copyOf ? { describe } : {})}
+          {...(describe && trainingCapabilities().interpretDrill
+            ? { interpret: describe }
+            : {})}
         />
       ) : null}
     </TrainingScreen>

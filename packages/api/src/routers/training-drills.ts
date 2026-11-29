@@ -28,6 +28,8 @@ import {
   trainingDrillsArchiveInputSchema,
   trainingDrillsDescribeAvailabilitySchema,
   trainingDrillsDescribeInputSchema,
+  trainingDrillsInterpretationSchema,
+  trainingDrillsInterpretInputSchema,
   trainingDrillsDetailSchema,
   trainingDrillsDrillInputSchema,
   trainingDrillsLibraryInputSchema,
@@ -251,6 +253,42 @@ export const trainingDrillsOperatorRouter = router({
       }
       return service.describeDrill(
         { description: input.description, organizationId: ctx.organizationId },
+        (modelInput) => draftTrainingDrillWithModel(modelInput, ctx.now),
+      );
+    }),
+
+  /**
+   * "Write the coaching notes" (H-DRILL; the classic "Interpret with Sol"):
+   * the drawing in words in, coaching words out. Saves nothing. Same kill
+   * switch and AI as describe.
+   */
+  interpret: write
+    .use(
+      rateLimitMiddleware({
+        id: "training-drill-interpret",
+        capacity: 12,
+        refillPerMinute: 4,
+        scope: "organization",
+      }),
+    )
+    .input(trainingDrillsInterpretInputSchema)
+    .output(trainingDrillsInterpretationSchema)
+    .mutation(async ({ input, ctx }) => {
+      if (!(await describeEnabled(ctx))) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Duna's drill writing is switched off here.",
+        });
+      }
+      if (usesDemoData()) return service.demoInterpretation(input);
+      if (!trainingModelConfigured()) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: PROVIDER_NOT_CONFIGURED_MESSAGE,
+        });
+      }
+      return service.interpretDrill(
+        { ...input, organizationId: ctx.organizationId },
         (modelInput) => draftTrainingDrillWithModel(modelInput, ctx.now),
       );
     }),

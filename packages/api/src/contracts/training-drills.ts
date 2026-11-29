@@ -296,6 +296,36 @@ export const trainingDrillsProposalSchema = z.object({
   assumptions: z.array(z.string().min(1).max(300)).max(12),
 });
 
+/**
+ * "Write the coaching notes" (H-DRILL; the classic editor's "Interpret with
+ * Sol"): the coach's drawing, said in words, in; Duna's coaching words
+ * out. Nothing is saved: the coach takes them into the details or not.
+ */
+export const trainingDrillsInterpretInputSchema = z.object({
+  title: z.string().trim().max(160),
+  /** The drawing in words: who starts where and every step. */
+  drawing: z.string().trim().min(20).max(4000),
+  notes: z.string().trim().max(2000).optional(),
+  focus: z.string().trim().max(80).optional(),
+  level: z.string().trim().max(80).optional(),
+  durationMinutes: z.number().int().min(1).max(480),
+  players: trainingDrillsPlayersSchema,
+  intensity: z.number().int().min(1).max(10),
+});
+
+export const trainingDrillsInterpretationSchema = z.object({
+  source: z.enum(["model", "demo"]),
+  summary: z.string().max(500),
+  purpose: z.string().max(2000),
+  coachingCues: z.array(z.string().max(300)).max(20),
+  successCriteria: z.string().max(500),
+  /** How to run it, and how to make it easier, harder and what comes next. */
+  variations: z.string().max(20_000),
+});
+export type TrainingDrillsInterpretation = z.infer<
+  typeof trainingDrillsInterpretationSchema
+>;
+
 /** Whether "Describe a drill" can run here: the kill switch and Duna's AI. */
 export const trainingDrillsDescribeAvailabilitySchema = z.object({
   enabled: z.boolean(),
