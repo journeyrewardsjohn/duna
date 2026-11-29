@@ -36,7 +36,7 @@ export function AudiencePreview({
           name: member.displayName,
           ...(member.avatarUrl ? { src: member.avatarUrl } : {}),
         }))}
-        size="xs"
+        size="sm"
       />
       <span>
         {names.join(", ")}

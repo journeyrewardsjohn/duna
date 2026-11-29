@@ -59,7 +59,7 @@ export default async function NewPromoCodePage({
                 Back to promo codes
               </Button>
             }
-            area="Creating promo codes"
+            area="new promo codes"
             grantedBy={`an owner or director of ${context.organization}`}
           />
         </div>

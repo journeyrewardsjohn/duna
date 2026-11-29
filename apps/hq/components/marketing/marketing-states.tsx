@@ -33,7 +33,7 @@ export function MarketingBlockState({
     case "denied":
       return (
         <AccessDeniedState
-          area={what.replace(/^\w/, (c) => c.toUpperCase())}
+          area={what}
           compact
           grantedBy={`an owner of ${organization}`}
         />

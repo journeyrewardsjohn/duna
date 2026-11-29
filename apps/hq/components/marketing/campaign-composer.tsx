@@ -101,6 +101,7 @@ export function CampaignComposer({
   );
 
   const choices = [
+    { value: "", label: "Choose who it goes to", disabled: true },
     {
       value: "everyone",
       label:
@@ -146,7 +147,7 @@ export function CampaignComposer({
       ) : (
         <form
           aria-label="New campaign"
-          className="mk-form"
+          className="mk-form hqs-section mk-pad"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -175,7 +176,7 @@ export function CampaignComposer({
                   setDraft({ ...draft, audienceId: value ?? "" })
                 }
                 options={choices}
-                value={draft.audienceId || null}
+                value={draft.audienceId}
               />
             </Field>
             {audiencesUnavailable ? (
@@ -205,7 +206,10 @@ export function CampaignComposer({
             </Field>
           </fieldset>
 
-          <section aria-labelledby="mk-channels-title" className="mk-fieldset">
+          <section
+            aria-labelledby="mk-channels-title"
+            className="mk-fieldset mk-fieldset--last"
+          >
             <h2 className="mk-fieldset__title" id="mk-channels-title">
               How it&apos;s delivered
             </h2>
@@ -224,9 +228,8 @@ export function CampaignComposer({
                           ? "positive"
                           : "neutral"
                       }
-                      value={availabilityWords[entry.availability]}
                     >
-                      {channelWords[entry.channel]}
+                      {`${channelWords[entry.channel]} · ${availabilityWords[entry.availability]}`}
                     </Chip>
                   </li>
                 ))}

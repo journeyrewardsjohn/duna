@@ -405,14 +405,25 @@ export const audienceModeWords: Readonly<
   hybrid: "Rules and people",
 };
 
-/** Fact keys the projection can't evaluate yet, in words. */
+const pendingFactWords: Readonly<Record<string, string>> = {
+  "person-type": "the kind of person",
+  "verified-dependent-count": "linked juniors",
+  registration: "registrations",
+  "session-count": "sessions played",
+  "lifetime-value-minor": "total spent",
+  "payment-state": "payment status",
+  "membership-status": "memberships",
+  "last-activity-at": "when people last played",
+};
+
+/** Fact keys the projection can't evaluate yet, in words: "payment status". */
 export function pendingFactsWords(keys: readonly string[]): string {
-  const labels = keys.map(
-    (key) =>
-      factOptions.find((option) => option.key === key)?.label.toLowerCase() ??
-      key.replaceAll("-", " "),
+  const words = keys.map(
+    (key) => pendingFactWords[key] ?? key.replaceAll("-", " "),
   );
-  return labels.join(", ");
+  return words.length > 1
+    ? `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`
+    : (words[0] ?? "");
 }
 
 /* -------------------------------------------------------------- Promo codes */
@@ -688,7 +699,7 @@ export function promoSummary(
       ? draft.discountType === "percent"
         ? `${value}% off`
         : `${money(Math.round(value * 100), context.currency)} off`
-      : "a discount (not set yet)";
+      : "an amount (not set yet) off";
   const categories = [
     draft.plans ? "memberships and plans" : "",
     draft.services ? "services and lessons" : "",

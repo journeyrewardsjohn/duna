@@ -41,7 +41,7 @@ export default async function NewAudiencePage() {
                 Back to audiences
               </Button>
             }
-            area="Creating audiences"
+            area="new audiences"
             grantedBy={`an owner or manager of ${context.organization}`}
           />
         </div>

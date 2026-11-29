@@ -73,7 +73,7 @@ export default async function NewCampaignPage({
                 Back to campaigns
               </Button>
             }
-            area="Writing campaigns"
+            area="new campaigns"
             grantedBy={`an owner or manager of ${context.organization}`}
           />
         </div>
@@ -85,26 +85,22 @@ export default async function NewCampaignPage({
           what="that campaign"
         />
       ) : (
-        <div className="hqs-section mk-pad">
-          <CampaignComposer
-            audiences={audienceList}
-            audiencesUnavailable={audiences?.state !== "ok"}
-            canSend={context.canSendCampaigns}
-            channels={channels?.state === "ok" ? channels.data : undefined}
-            everyoneCount={
-              audiences?.state === "ok"
-                ? audiences.data.everyoneCount
-                : undefined
-            }
-            initial={{
-              ...(draft ? { campaignId: draft.campaignId } : {}),
-              name: draft?.name ?? "",
-              audienceId: preset,
-              body: draft?.body ?? "",
-            }}
-            organization={context.organization}
-          />
-        </div>
+        <CampaignComposer
+          audiences={audienceList}
+          audiencesUnavailable={audiences?.state !== "ok"}
+          canSend={context.canSendCampaigns}
+          channels={channels?.state === "ok" ? channels.data : undefined}
+          everyoneCount={
+            audiences?.state === "ok" ? audiences.data.everyoneCount : undefined
+          }
+          initial={{
+            ...(draft ? { campaignId: draft.campaignId } : {}),
+            name: draft?.name ?? "",
+            audienceId: preset,
+            body: draft?.body ?? "",
+          }}
+          organization={context.organization}
+        />
       )}
     </MarketingScreen>
   );

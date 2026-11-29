@@ -378,6 +378,12 @@
       }
     }
 
+    .mk-editor__main > .mk-fieldset:last-child,
+    .mk-fieldset--last {
+      padding-block-end: 0;
+      border-block-end: 0;
+    }
+
     .mk-pair {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
