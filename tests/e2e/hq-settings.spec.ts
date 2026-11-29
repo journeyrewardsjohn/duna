@@ -195,7 +195,10 @@ test("the waiver library starts empty and the editor checks before saving", asyn
   // Nothing saves until the answers are complete.
   await page.getByRole("button", { name: "Add to library" }).click();
   await expect(page.getByText("Give the waiver a name.")).toBeVisible();
-  await expect(page.getByText("Add the full waiver text.")).toBeVisible();
+  // The message can be on screen twice for a moment while it animates in.
+  await expect(
+    page.getByText("Add the full waiver text.").first(),
+  ).toBeVisible();
 
   await page
     .getByRole("textbox", { name: "Name" })

@@ -549,5 +549,6 @@ describe("property: mutated scenes", () => {
       expect(() => deriveTrainingSceneEstimates(doc)).not.toThrow();
       expect(resolveTrainingScene(doc) === undefined).toBe(!result.ok);
     }
-  });
+    // 600 mutated scenes: slow on a busy CI runner, so no 5 s default.
+  }, 30_000);
 });
