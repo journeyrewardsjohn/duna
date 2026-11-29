@@ -17,10 +17,6 @@ body[data-zone="operator"] .hq-shell--focused:not(.admin-shell) .hq-sidebar {
 .hq-shell--focused:not(.hq-shell--immersive) .hq-content {
   max-width: 1480px;
 }
-.hq-shell--focused :is(.hq-button,
-.guided-choice {
-  border-radius: 8px;
-}
 .hq-shell--focused .operator-form label > span:first-child {
   font-size: 14px;
   font-weight: 500;
@@ -55,9 +51,6 @@ body[data-zone="operator"] .hq-shell--focused:not(.admin-shell) .hq-sidebar {
   max-width: 900px;
   border-radius: 8px;
   box-shadow: var(--hq-shadow-control);
-}
-span) {
-  color: var(--hq-muted);
 }
 
 /* Surface depth identifies the workspace, controls, and temporary overlays. */

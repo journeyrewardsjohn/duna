@@ -5194,12 +5194,6 @@ body[data-zone="operator"] :is(h1, h2, h3) {
   line-height: 1.6;
 }
 
-textarea)::placeholder,
-textarea)::placeholder {
-  color: var(--text-3);
-  font-weight: 400;
-}
-
 .location-pin-picker {
   display: grid;
   gap: 0.6rem;
