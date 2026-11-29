@@ -18,6 +18,8 @@
       inset-block-start: 0;
       z-index: 2;
       display: flex;
+      flex-wrap: wrap;
+      min-width: 0;
       align-items: center;
       gap: var(--td-space-3);
       min-height: var(--td-hq-top-bar, 56px);
@@ -41,8 +43,16 @@
       }
     }
 
+    .adm-search {
+      margin-inline-start: auto;
+    }
+
     .adm-top > .td-btn:last-child {
       margin-inline-start: auto;
+    }
+
+    .adm-search + .td-btn:last-child {
+      margin-inline-start: 0;
     }
 
     .adm-body {
@@ -388,7 +398,13 @@
 
     @media (max-width: 640px) {
       .adm-top {
-        padding-inline: var(--td-space-4);
+        position: static;
+        gap: var(--td-space-2);
+        padding: var(--td-space-2) var(--td-space-4);
+
+        .td-kbd {
+          display: none;
+        }
       }
 
       .adm-main {

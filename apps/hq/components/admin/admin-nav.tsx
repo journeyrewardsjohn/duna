@@ -1,7 +1,13 @@
 "use client";
 
-import { SectionNav, type SectionNavGroup } from "@duna/ui/tideline";
+import {
+  CommandPalette,
+  SectionNav,
+  type SectionNavGroup,
+} from "@duna/ui/tideline";
 import { usePathname } from "next/navigation";
+import { useCallback, useState } from "react";
+import { useSearchShortcut } from "../shell/search-shortcut";
 
 /** Duna Admin's areas, in the order staff work through them. */
 export const adminAreas = [
@@ -63,6 +69,35 @@ export function AdminNav() {
       current={adminAreaForPath(pathname)}
       groups={groups()}
       label="Duna administration"
+    />
+  );
+}
+
+/** Search Duna Admin's areas (Cmd K or Ctrl K, or the button), and get back to club HQ. */
+export function AdminSearch() {
+  const [open, setOpen] = useState(false);
+  const show = useCallback(() => setOpen(true), []);
+  useSearchShortcut(show);
+  return (
+    <CommandPalette
+      className="adm-search"
+      commands={[
+        ...adminAreas.map((area) => ({
+          value: adminAreaHref(area.slug),
+          label: area.label,
+          group: area.group,
+        })),
+        { value: "/", label: "Club HQ: Today", group: "Leave Admin" },
+      ]}
+      emptyText="Nothing matches. Try an area name, like Audit log."
+      onAction={(href) => {
+        window.location.assign(href);
+      }}
+      onOpenChange={setOpen}
+      open={open}
+      placeholder="Go to an admin area"
+      title="Search Duna HQ"
+      triggerLabel="Search"
     />
   );
 }

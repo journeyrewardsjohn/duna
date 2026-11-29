@@ -49,6 +49,9 @@ export interface CommandPaletteProps {
   /** The keys that open it from anywhere. `mod` is Cmd on Apple, Ctrl elsewhere. */
   shortcut?: string;
   className?: string;
+  /** Controlled open state, for a host that opens it from its own keys. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -65,8 +68,15 @@ export function CommandPalette({
   emptyText = "No commands match.",
   shortcut = "mod+k",
   className,
+  open: controlledOpen,
+  onOpenChange,
 }: CommandPaletteProps) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const groups = new Map<string, CommandPaletteItem[]>();
   for (const command of commands) {
     const name = command.group ?? "";

@@ -659,7 +659,7 @@ test("HQ, admin, and AI changes preserve explicit control", async ({
     .getByRole("tab", { name: "Pricing and rules", exact: true })
     .click();
   await expect(page.getByTestId("court-price-count")).toHaveText(
-    /^\d+ prices? attached$/,
+    "1 price attached",
   );
   await expect(
     page.getByRole("list", { name: "Prices for this court" }),

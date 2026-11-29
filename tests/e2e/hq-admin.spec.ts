@@ -139,6 +139,26 @@ test.describe("Duna Admin (staff)", () => {
   });
 });
 
+test("search opens with Cmd K or Ctrl K in the admin frame and in the shell", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "One width is enough.");
+  await asStaff(page);
+  for (const [path, keys] of [
+    ["/admin/audit", "Control+K"],
+    ["/admin/audit", "Meta+K"],
+    ["/", "Control+K"],
+    ["/", "Meta+K"],
+  ] as const) {
+    await page.goto(`${hq}${path}`);
+    await page.keyboard.press(keys);
+    const search = page.getByRole("dialog", { name: "Search Duna HQ" });
+    await expect(search, `${path} ${keys}`).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(search).toBeHidden();
+  }
+});
+
 test.describe("Duna Admin refuses people who are not staff", () => {
   test.beforeEach(({}, testInfo) => {
     test.skip(

@@ -6,7 +6,7 @@ import { PageHeader } from "../shell/page-header";
 import type { AdminAccess, AdminLevel, AdminLoaded } from "./admin-access";
 import { hasAdminLevel } from "./admin-access";
 
-import { AdminNav } from "./admin-nav";
+import { AdminNav, AdminSearch } from "./admin-nav";
 
 /**
  * Duna Admin's frame on the design system: Duna staff only. The brand row,
@@ -37,6 +37,7 @@ export function AdminFrame({
         <Chip kind="status" tone="attention">
           Staff only
         </Chip>
+        {access.platform ? <AdminSearch /> : null}
         <Button href="/" size="sm" variant="ghost">
           Back to club HQ
         </Button>
