@@ -222,7 +222,12 @@ function CardButton({
         },
       ]}
     >
-      <Text style={{ color: ink }} variant="phone-body" weight={600}>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={{ color: ink }}
+        variant="phone-body"
+        weight={600}
+      >
         {label}
       </Text>
     </Pressable>

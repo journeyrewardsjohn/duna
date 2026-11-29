@@ -33,6 +33,7 @@ import {
 } from "@duna/ui/native";
 import { usePane } from "@duna/ui/native/layout";
 import * as Crypto from "expo-crypto";
+import { StatusBar } from "expo-status-bar";
 import {
   useCallback,
   useEffect,
@@ -62,7 +63,7 @@ import {
   type ChosenAttachment,
   type ThreadItem,
 } from "./messages-model";
-import { GroupMark, HeaderButton, PrincipalMark } from "./parts";
+import { GroupMark, HeaderButton, PrincipalMark, useLargeText } from "./parts";
 import { NoticeBar } from "./ThreadList";
 import { ReportSheet, ThreadMenuSheet } from "./ThreadSheets";
 import type { MessagesModel } from "./use-messages";
@@ -97,11 +98,12 @@ export function ThreadView({
   readonly onBack: () => void;
   readonly onOpenAi: () => void;
 }) {
-  const { colors, tokens } = useTheme();
+  const { colors, tokens, scheme } = useTheme();
   const haptics = useHaptics();
   const pane = usePane();
   const shell = useShell();
   const keyboardShown = useKeyboardShown();
+  const large = useLargeText();
   const { detail, me } = model;
   const [draft, setDraft] = useState("");
   const [attachments, setAttachments] = useState<readonly ChosenAttachment[]>(
@@ -317,7 +319,7 @@ export function ThreadView({
           <PrincipalMark principal={counterpart} size={40} />
         )}
         <View accessibilityRole="header" accessible style={styles.fill}>
-          <Text numberOfLines={1} variant="phone-body" weight={600}>
+          <Text numberOfLines={2} variant="phone-body" weight={600}>
             {conversation.title}
           </Text>
           <Text numberOfLines={1} tone="text-2" variant="micro">
@@ -360,7 +362,9 @@ export function ThreadView({
           Youth-safe thread
         </Text>
         <Text tone="text-2" variant="phone-meta">
-          {`Duna checks every message before it is delivered. ${audienceSentence(threadAudience(detail, me))}`}
+          {large
+            ? "Tap to see who else can read it."
+            : `Duna checks every message before it is delivered. ${audienceSentence(threadAudience(detail, me))}`}
         </Text>
       </View>
       <Icon name="chevron-right" size="inline" tone="text-3" />
@@ -502,6 +506,10 @@ export function ThreadView({
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={[styles.fill, { backgroundColor: colors.ground }]}
     >
+      {/* The thread's header is a light surface: dark status bar text. */}
+      {!sideBySide ? (
+        <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      ) : null}
       {header()}
       {safety}
       {support}

@@ -49,6 +49,7 @@ import {
   PrincipalMark,
   SpaceSwitch,
   UnreadBadge,
+  useLargeText,
 } from "./parts";
 import type { MessagesModel } from "./use-messages";
 
@@ -79,6 +80,7 @@ function ThreadRow({
 }) {
   const { colors, tokens } = useTheme();
   const haptics = useHaptics();
+  const large = useLargeText();
   const kind = threadKind(conversation);
   const counterpart = threadCounterpart(conversation, model.me);
   const people = otherPeople(conversation, model.me);
@@ -140,9 +142,9 @@ function ThreadRow({
           <PrincipalMark principal={counterpart} size={52} />
         )}
         <View style={styles.rowBody}>
-          <View style={styles.rowTop}>
+          <View style={large ? styles.rowStack : styles.rowTop}>
             <Text
-              numberOfLines={1}
+              numberOfLines={large ? 3 : 1}
               style={styles.shrink}
               tone={selected ? "on-selected" : "text"}
               variant="phone-body"
@@ -262,7 +264,7 @@ export function ThreadList({
         <View style={{ gap: tokens.space["1"] }}>
           <Title style={{ color: tokens.brand.salt }}>Messages</Title>
           <Text style={{ color: tokens.brand.dune }} variant="phone-meta">
-            {model.loading && !model.inbox
+            {(model.loading && !model.inbox) || model.conversations.length === 0
               ? "Clubs, coaches and the people you play with"
               : unread > 0
                 ? `${unread} unread · Clubs, coaches and your groups`
@@ -535,6 +537,7 @@ const styles = StyleSheet.create({
   search: { flexDirection: "row", alignItems: "center", minHeight: 48 },
   row: { flexDirection: "row", alignItems: "flex-start" },
   rowBody: { flex: 1, gap: 4, minWidth: 0 },
+  rowStack: { gap: 2 },
   rowTop: {
     flexDirection: "row",
     alignItems: "center",

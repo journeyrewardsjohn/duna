@@ -163,6 +163,17 @@ describe("thread list lines", () => {
     expect(
       threadCounterpart(summary({ participants: [me, jordan] }), me),
     ).toEqual(jordan);
+    // A lesson is with its coach, not the club.
+    const coach = { ...jordan, isProfessional: true };
+    expect(
+      threadCounterpart(
+        summary({
+          participants: [club, coach, me],
+          context: { type: "lesson", id: "l", label: "Lesson" },
+        }),
+        me,
+      ),
+    ).toEqual(coach);
   });
 
   it("prefixes your own last line and a group member's first name", () => {

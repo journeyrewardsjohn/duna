@@ -6,7 +6,13 @@
  * press has a pressed state and a haptic.
  */
 import type { MessagingPrincipal } from "@duna/messaging-client";
-import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
 import {
   DunaMark,
   Icon,
@@ -16,8 +22,7 @@ import {
   type GlyphName,
   type NativeColorRole,
 } from "@duna/ui/native";
-import { ClubMark } from "@duna/ui/native/search";
-import { PersonAvatar } from "../../shared/PersonAvatar";
+import { initialsOf, PersonAvatar } from "../../shared/PersonAvatar";
 
 const PRESSED: ViewStyle = { opacity: 0.72, transform: [{ scale: 0.97 }] };
 
@@ -31,7 +36,8 @@ export function PrincipalMark({
   readonly size: number;
   readonly ring?: boolean;
 }) {
-  const { tokens } = useTheme();
+  const { tokens, colors, scheme } = useTheme();
+  const { fontScale } = useWindowDimensions();
   if (!principal || principal.type === "agent") {
     return (
       <View
@@ -43,7 +49,11 @@ export function PrincipalMark({
             width: size,
             height: size,
             borderRadius: size / 2,
-            backgroundColor: tokens.brand["night-court"],
+            // On the dark ground the mark sits on the lifted court tone.
+            backgroundColor:
+              scheme === "dark"
+                ? colors["mesh-night-court-b"]
+                : tokens.brand["night-court"],
           },
         ]}
       >
@@ -65,7 +75,37 @@ export function PrincipalMark({
           size={size}
         />
       );
-    return <ClubMark size={size} title={principal.displayName} />;
+    // A club's two-letter monogram on the club colour, in a rounded square.
+    // Its letters stop growing at 1.2x so it stays a mark beside the words.
+    const scaled = Math.round(size * Math.min(fontScale, 1.2));
+    return (
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          styles.center,
+          {
+            width: scaled,
+            height: scaled,
+            borderRadius: Math.round(scaled * 0.24),
+            backgroundColor: colors["club-core"],
+          },
+        ]}
+      >
+        <Text
+          maxFontSizeMultiplier={1.2}
+          numberOfLines={1}
+          style={{
+            color: colors["on-club-core"],
+            fontSize: Math.max(12, Math.round(size * 0.34)),
+            lineHeight: Math.max(14, Math.round(size * 0.42)),
+          }}
+          weight={600}
+        >
+          {initialsOf(principal.displayName)}
+        </Text>
+      </View>
+    );
   }
   return (
     <PersonAvatar
@@ -89,7 +129,7 @@ export function GroupMark({
   const [first, second] = people;
   if (!first) return <PrincipalMark size={size} />;
   if (!second) return <PrincipalMark principal={first} size={size} />;
-  const small = Math.round(size * 0.72);
+  const small = Math.round(size * 0.66);
   return (
     <View
       accessibilityElementsHidden
@@ -354,7 +394,12 @@ export function Button({
       testID={testID}
     >
       {icon ? <Icon color={ink} name={icon} size="control" /> : null}
-      <Text style={{ color: ink }} variant="phone-body" weight={600}>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={{ color: ink }}
+        variant="phone-body"
+        weight={600}
+      >
         {label}
       </Text>
     </Pressable>
@@ -406,3 +451,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
 });
+
+/** The largest accessibility text sizes: rows stack instead of sharing a line. */
+export function useLargeText(): boolean {
+  return useWindowDimensions().fontScale >= 1.6;
+}

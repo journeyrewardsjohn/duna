@@ -87,6 +87,14 @@ export function threadCounterpart(
   const others = conversation.participants.filter(
     (participant) => !samePrincipal(participant, me),
   );
+  // A lesson is with its coach; other club threads are the club's.
+  if (threadKind(conversation) === "lesson") {
+    const coach = others.find(
+      (participant) =>
+        participant.type === "user" && participant.isProfessional,
+    );
+    if (coach) return coach;
+  }
   return (
     others.find((participant) => participant.type === "agent") ??
     others.find((participant) => participant.type === "organization") ??
