@@ -161,11 +161,6 @@
   background: var(--hq-ink);
   border-color: var(--hq-ink);
 }
-.hq-shell .operator-create-page__heading .operator-create-page__back {
-  height: 48px;
-  width: 48px;
-  box-shadow: none;
-}
 .hq-shell .duna-action-center__launcher {
   background: var(--hq-surface);
   border-color: var(--hq-border);

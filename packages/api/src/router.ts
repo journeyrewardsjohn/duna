@@ -51,6 +51,7 @@ import { assertMayRecordSessionAttendance } from "./services/schedule";
 import { teamPayOperatorRouter } from "./routers/team-pay";
 import { peopleOperatorRouter } from "./routers/people";
 import { reportsOperatorRouter } from "./routers/reports";
+import { marketingOperatorRouter } from "./routers/marketing";
 import { teamPayoutsOperatorRouter } from "./routers/team-payouts";
 import {
   trainingProgramsOperatorRouter,
@@ -14182,6 +14183,8 @@ const operatorRouter = router({
   people: peopleOperatorRouter,
   // H-REPORTS: the club's reports for a period (./routers/reports.ts).
   reports: reportsOperatorRouter,
+  // H-MARKETING: audiences and campaigns (./routers/marketing.ts).
+  marketing: marketingOperatorRouter,
 });
 
 const agentConfirmationSchema = z.object({

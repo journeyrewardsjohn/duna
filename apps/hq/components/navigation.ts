@@ -20,12 +20,7 @@ import {
   UsersRound,
   Waves,
 } from "lucide-react";
-import {
-  hqHref,
-  hqLeaguesPath,
-  hqModuleHref,
-  hqRoutes,
-} from "@duna/core/hq-routes";
+import { hqHref, hqLeaguesPath, hqRoutes } from "@duna/core/hq-routes";
 import type { IconName } from "@duna/ui/icons";
 import type { LucideIcon } from "lucide-react";
 
@@ -123,7 +118,7 @@ export const operatorModules = [
   {
     slug: "marketing",
     label: "Marketing",
-    href: hqModuleHref("marketing"),
+    href: hqRoutes.marketing,
     icon: "send",
     group: "Grow",
   },

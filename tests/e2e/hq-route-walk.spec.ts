@@ -48,6 +48,8 @@ const tournament = "10000000-0000-4000-8000-000000000303";
 const member = "10000000-0000-4000-8000-000000000201";
 const junior = "10000000-0000-4000-8000-000000000203";
 const audience = "00000000-0000-4000-8000-000000000091";
+// The demo audience on a payment fact (hidden from a coach).
+const paymentAudience = "00000000-0000-4000-8000-000000000095";
 const transaction = "00000000-0000-4000-8000-000000000093";
 // Training demo fixtures (@duna/core/demo/training-programs, training-drills).
 const practicePlan = "d0060000-0000-4000-8000-000000000300";
@@ -74,7 +76,21 @@ const offering = "d0130000-0000-4000-8000-000000000102";
 /** Concrete paths for every dynamic template (static ones walk as written). */
 const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.ask]: ["/ask", "/ask/history"],
-  [hqRoutes.module]: ["/events", "/marketing"],
+  // Marketing (H-MARKETING): a missing campaign, a campaign started from an
+  // audience, the demo audiences (one on payment facts), a new promo code.
+  [hqRoutes.marketingCampaign]: [`/marketing/campaigns/${missing}`],
+  [hqRoutes.marketingCreate]: [
+    "/marketing/create",
+    `/marketing/create?audience=${audience}`,
+  ],
+  [hqRoutes.marketingAudience]: [
+    `/marketing/audiences/${audience}`,
+    `/marketing/audiences/${paymentAudience}`,
+  ],
+  [hqRoutes.marketingPromoCodeCreate]: [
+    "/marketing/promo-codes/create",
+    `/marketing/promo-codes/create?revise=${missing}`,
+  ],
   // Settings (H-SETTINGS): back from the payment page, and a new version of
   // a waiver that isn't in the library.
   [hqRoutes.settingsPlan]: [
@@ -183,7 +199,6 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.placeDetails]: [`/setup/places/${venue}/details`],
   [hqRoutes.placeCourtCreate]: [`/setup/places/${venue}/courts/create`],
   [hqRoutes.placeCourt]: [`/setup/places/${venue}/courts/${court}`],
-  [hqRoutes.marketingAudience]: [`/marketing/audiences/${audience}`],
   [hqRoutes.adminOrganization]: [`/admin/organizations/${missing}`],
   [hqRoutes.adminModule]: ["/admin/organizations"],
 };

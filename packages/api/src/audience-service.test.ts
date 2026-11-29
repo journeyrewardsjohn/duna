@@ -12,7 +12,7 @@ describe("audience service", () => {
 
   it("keeps demo projections usable without a database and validates a rule preview", async () => {
     const actor = createDemoActor(["manager"]);
-    await expect(listAudiences(actor)).resolves.toHaveLength(1);
+    await expect(listAudiences(actor)).resolves.toHaveLength(2);
     const ruleAst = {
       version: 1 as const,
       root: {

@@ -412,7 +412,7 @@ export function OfferingUnavailable({
             Events are edited in Events.{" "}
             <Link
               className={buttonClassName({ variant: "secondary", size: "sm" })}
-              href={hqHref("module", { module: "events" })}
+              href={hqHref("events")}
             >
               Open Events
             </Link>

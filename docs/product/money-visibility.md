@@ -124,6 +124,27 @@ before, neither wider nor narrower.
 - **Pro cancel sheet:** says "refunded the way they paid" when amounts are
   absent.
 
+## Audiences on payment facts (H-MARKETING, closed)
+
+An audience whose rule reads a payment fact (`lifetime-value-minor`,
+`payment-state`) used to list its members and rule to every
+`audiences:read` role, so a coach could infer who spends more. Now
+`audience-service.ts` decides, per actor, with `audienceRestrictedFor`
+(`canSeeClubMoney`):
+
+- `operator.audiences`, `operator.audience`, `operator.audienceDetail` and
+  `operator.marketing.audiences` / `.audience`: for an actor without
+  `payments:read` / `payments:write` the members are empty, the rule
+  (`ruleAst`) is absent (`null` in the older detail), and the hand-picked
+  ids are empty. The name, size and revisions stay. Marketing's answer says
+  `restricted: true`.
+- Changing, archiving or sending a campaign to such an audience is refused
+  (`FORBIDDEN`) for that actor; building one already needed
+  `payments:read`.
+- `services/marketing/marketing.integration.test.ts` calls the procedures
+  as owner, director, manager, coach, accountant, front desk and
+  scorekeeper; `marketing-demo.test.ts` does the same in demo mode.
+
 ## Found, not changed here (follow-ups)
 
 - **Payment collection results** (`startPaymentCollection`,
@@ -137,8 +158,6 @@ before, neither wider nor narrower.
 - **`people.planChangePreview`** (members:read) shows a member's plan charge
   and credit. This is a list price plus a proration, so it was left as is and
   needs review.
-- **Payment-rule audiences** (for example lifetime value) list their members
-  to `audiences:read` roles, which lets someone infer spend.
 - **`trainingDrills.purchases`** (training:read) shows the club's drill
   purchase prices.
 - **Platform admin "Gross volume":** intended for platform staff.
