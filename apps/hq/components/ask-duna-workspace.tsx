@@ -11,7 +11,6 @@ import { openConversationInputs, useEveAgent } from "eve/react";
 import type { UserContent } from "ai";
 import {
   ArrowUp,
-  ArrowUpRight,
   Archive,
   CalendarDays,
   Check,
@@ -31,8 +30,9 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  createContext,
   Fragment,
-  useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -42,7 +42,6 @@ import { defaultComponents, Streamdown, type Components } from "streamdown";
 import { getAskDunaInternalHref } from "../lib/ask-duna-links";
 import {
   askDunaFetch,
-  notifyAskDunaHistory,
   type AskAction,
   type AskActionControls,
   type AskConversation,
@@ -72,24 +71,6 @@ type Attachment = {
   data: string;
   size: number;
 };
-const suggestions = [
-  {
-    icon: CalendarDays,
-    title: "Make room for what’s next",
-    text: "Help me plan next week around our coaches, courts, and existing events.",
-  },
-  {
-    icon: Users,
-    title: "Keep your community close",
-    text: "Review our members and help me prepare an update for the right audience.",
-  },
-  {
-    icon: SlidersHorizontal,
-    title: "Take care of the details",
-    text: "What needs my attention today across our schedule, events, and business?",
-  },
-];
-
 const retryLastRequest =
   "Please retry my last request. Check saved action receipts first and do not repeat any completed changes.";
 
@@ -107,333 +88,66 @@ function operatorMessageLabel(text: string) {
   return page ? `From ${page[1]}` : text;
 }
 
-export function AskDunaWorkspace({
-  conversationId,
-  history = false,
-  operatorName,
-  organizationName,
-  scopeKey,
+/** Where an Ask Duna link goes: a conversation, the history, or a new one. */
+export type AskTarget =
+  | { readonly kind: "new" }
+  | { readonly kind: "history" }
+  | { readonly kind: "conversation"; readonly id: string };
+
+/**
+ * Inside the docked panel, Ask Duna's own links (a saved conversation, all
+ * conversations, a new one) open in the panel instead of loading a page.
+ * Outside it (the older pages' floating surface) they are ordinary links;
+ * `/ask/…` opens the panel on Today.
+ */
+export const AskNavigationContext = createContext<
+  ((target: AskTarget) => void) | null
+>(null);
+
+function askTargetHref(target: AskTarget): string {
+  return target.kind === "conversation"
+    ? `/ask/${target.id}`
+    : target.kind === "history"
+      ? "/ask/history"
+      : "/ask";
+}
+
+export function AskLink({
+  to,
+  className,
+  children,
+  onClick,
 }: {
-  conversationId?: string;
-  history?: boolean;
-  operatorName: string;
-  organizationName: string;
-  scopeKey: string;
+  to: AskTarget;
+  className?: string;
+  children: ReactNode;
+  onClick?: () => void;
 }) {
-  const [conversation, setConversation] = useState<AskConversation | null>(
-    null,
-  );
-  const [recents, setRecents] = useState<AskConversation[]>([]);
-  const [nextOffset, setNextOffset] = useState<number | null>(null);
-  const requestSequence = useRef(0);
-  const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
-  const [loading, setLoading] = useState(Boolean(conversationId));
-  const [draft, setDraft] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [effort, setEffort] = useState<AskDunaEffort>("medium");
-  const [pendingMessage, setPendingMessage] = useState<UserContent | null>(
-    null,
-  );
-  const [sourcePage, setSourcePage] = useState("/ask");
-  const newDraftKey = `ask-duna:draft:${scopeKey}`;
-
-  const refresh = useCallback(() => {
-    const sequence = ++requestSequence.current;
-    return askDunaFetch<{
-      conversations: AskConversation[];
-      nextOffset: number | null;
-    }>(`conversations?q=${encodeURIComponent(search)}&archived=${showArchived}`)
-      .then((result) => {
-        if (sequence === requestSequence.current) {
-          setRecents(result.conversations);
-          setNextOffset(result.nextOffset);
+  const navigate = useContext(AskNavigationContext);
+  if (navigate) {
+    return (
+      <button
+        className={
+          className ? `${className} ask-duna-linkbutton` : "ask-duna-linkbutton"
         }
-      })
-      .catch((failure: Error) => {
-        if (sequence === requestSequence.current) setError(failure.message);
-      });
-  }, [search, showArchived]);
-  async function loadMore() {
-    const sequence = ++requestSequence.current;
-    try {
-      const result = await askDunaFetch<{
-        conversations: AskConversation[];
-        nextOffset: number | null;
-      }>(
-        `conversations?q=${encodeURIComponent(search)}&archived=${showArchived}&offset=${nextOffset ?? 0}`,
-      );
-      if (sequence === requestSequence.current) {
-        setRecents((current) => [
-          ...new Map(
-            [...current, ...result.conversations].map((row) => [row.id, row]),
-          ).values(),
-        ]);
-        setNextOffset(result.nextOffset);
-      }
-    } catch (failure) {
-      setError((failure as Error).message);
-    }
-  }
-  useEffect(() => {
-    const reset = () => {
-      setConversation(null);
-      setPendingMessage(null);
-      setDraft("");
-      setError("");
-      consumeDraft();
-    };
-    window.addEventListener("ask-duna:new", reset);
-    return () => window.removeEventListener("ask-duna:new", reset);
-  }, [newDraftKey]);
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void refresh();
-    }, 180);
-    return () => clearTimeout(timer);
-  }, [refresh]);
-  useEffect(() => {
-    if (!conversationId) {
-      if (!history) consumeDraft();
-      return;
-    }
-    const abort = new AbortController();
-    void askDunaFetch<{ conversation: AskConversation }>(
-      `conversations/${conversationId}`,
-      { signal: abort.signal },
-    )
-      .then((result) => {
-        setConversation(result.conversation);
-        setEffort(result.conversation.effort);
-      })
-      .catch((failure: Error) => {
-        if (!abort.signal.aborted) setError(failure.message);
-      })
-      .finally(() => {
-        if (!abort.signal.aborted) setLoading(false);
-      });
-    return () => abort.abort();
-  }, [conversationId, newDraftKey]);
-
-  function consumeDraft() {
-    try {
-      const saved = sessionStorage.getItem(newDraftKey);
-      if (!saved) return;
-      sessionStorage.removeItem(newDraftKey);
-      const handoff = JSON.parse(saved) as {
-        prompt?: string;
-        page?: string;
-        submit?: boolean;
-      };
-      if (typeof handoff.prompt !== "string") return;
-      const page =
-        typeof handoff.page === "string" && /^\/(?!\/)/.test(handoff.page)
-          ? handoff.page
-          : "/ask";
-      setDraft(handoff.prompt);
-      setSourcePage(page);
-      if (handoff.submit)
-        void start(
-          [{ type: "text", text: handoff.prompt }],
-          handoff.prompt,
-          page,
-        ).catch(() => {});
-    } catch {
-      /* Optional handoff; the composer remains usable. */
-    }
-  }
-
-  async function start(message: UserContent, text: string, page = sourcePage) {
-    if (creating) return;
-    setCreating(true);
-    setError("");
-    try {
-      const result = await askDunaFetch<{ conversation: AskConversation }>(
-        "conversations",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            title: text.slice(0, 100) || "Attached files",
-            effort,
-            page,
-          }),
-        },
-      );
-      setConversation(result.conversation);
-      setPendingMessage(message);
-      // Keep this component mounted while the first durable turn starts.
-      window.history.replaceState(
-        window.history.state,
-        "",
-        `/ask/${result.conversation.id}`,
-      );
-      notifyAskDunaHistory();
-    } catch (failure) {
-      setError((failure as Error).message);
-      throw failure;
-    } finally {
-      setCreating(false);
-    }
-  }
-
-  if (loading)
-    return (
-      <div className="ask-duna-loading" role="status">
-        <LoaderCircle className="ask-duna-spin" size={22} /> Opening your
-        conversation…
-      </div>
-    );
-  if (conversation)
-    return (
-      <AskDunaThread
-        key={conversation.id}
-        conversation={conversation}
-        initialMessage={pendingMessage}
-        organizationName={organizationName}
-        recents={recents}
-        onChanged={() => {
-          void refresh();
-          notifyAskDunaHistory();
+        onClick={() => {
+          onClick?.();
+          navigate(to);
         }}
-      />
+        type="button"
+      >
+        {children}
+      </button>
     );
-
+  }
   return (
-    <section
-      className={`ask-duna ${history ? "ask-duna--history" : "ask-duna--new"}`}
-      data-zone="editorial"
-    >
-      <header className="ask-duna-header">
-        <span>
-          <MessageCircle size={18} aria-hidden />
-          {history ? "All conversations" : "New conversation"}
-        </span>
-        {history && (
-          <Link href="/ask">
-            <Plus size={16} aria-hidden /> New conversation
-          </Link>
-        )}
-      </header>
-      {history ? (
-        <>
-          <div className="ask-duna-history-title">
-            <h1>Conversations</h1>
-            <p>
-              Your conversations in {organizationName}. Pick up where you left
-              off.
-            </p>
-          </div>
-          <div className="ask-duna-history-controls">
-            <label className="ask-duna-search">
-              <Search size={18} aria-hidden />
-              <input
-                aria-label="Search conversations"
-                placeholder="Search your conversations…"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </label>
-            <button
-              type="button"
-              aria-pressed={showArchived}
-              onClick={() => setShowArchived(!showArchived)}
-            >
-              <Archive size={16} aria-hidden />
-              {showArchived ? "Including archived" : "Show archived"}
-            </button>
-          </div>
-          <ConversationList
-            conversations={recents}
-            empty={
-              search
-                ? "No conversations match your search."
-                : "Your conversations will appear here."
-            }
-          />
-          {nextOffset !== null && (
-            <button
-              className="ask-duna-load-more"
-              type="button"
-              onClick={() => void loadMore()}
-            >
-              Load more conversations
-            </button>
-          )}
-        </>
-      ) : (
-        <>
-          <div className="ask-duna-hero">
-            <div className="ask-duna-emblem">
-              <DunaMark decorative size={24} />
-            </div>
-            <p className="ask-duna-eyebrow">
-              A little less work. A little more play.
-            </p>
-            <h1>
-              What can I take off your plate
-              {operatorName ? `, ${operatorName.split(" ")[0]}` : ""}?
-            </h1>
-            <p>
-              Your people, your schedule, your business.
-              <br /> Ask naturally. We’ll work through it together.
-            </p>
-          </div>
-          <div className="ask-duna-suggestions">
-            {suggestions.map(({ icon: Icon, title, text }) => (
-              <button type="button" key={title} onClick={() => setDraft(text)}>
-                <span>
-                  <Icon size={20} aria-hidden />
-                  <ArrowUpRight size={16} aria-hidden />
-                </span>
-                <strong>{title}</strong>
-                <small>{text}</small>
-              </button>
-            ))}
-          </div>
-          <div className="ask-duna-recents">
-            <header>
-              <h2>Recent conversations</h2>
-              <Link href="/ask/history">
-                View all <span aria-hidden>→</span>
-              </Link>
-            </header>
-            <ConversationList
-              conversations={recents.slice(0, 5)}
-              empty="Start a conversation. It will be saved here for next time."
-            />
-          </div>
-          <AskDunaComposer
-            text={draft}
-            onText={setDraft}
-            effort={effort}
-            onEffort={setEffort}
-            organizationName={organizationName}
-            busy={creating}
-            onSend={start}
-            recents={recents}
-          />
-        </>
-      )}
-      {error && (
-        <p className="ask-duna-error" role="alert">
-          {error}
-          <button
-            type="button"
-            onClick={() => {
-              setError("");
-              void refresh();
-            }}
-          >
-            Try again
-          </button>
-        </p>
-      )}
-    </section>
+    <Link className={className} href={askTargetHref(to)} onClick={onClick}>
+      {children}
+    </Link>
   );
 }
 
-function ConversationList({
+export function ConversationList({
   conversations,
   empty,
 }: {
@@ -446,7 +160,7 @@ function ConversationList({
         <p className="ask-duna-empty">{empty}</p>
       ) : (
         conversations.map((item) => (
-          <Link href={`/ask/${item.id}`} key={item.id}>
+          <AskLink key={item.id} to={{ kind: "conversation", id: item.id }}>
             <MessageCircle size={18} aria-hidden />
             <span>
               <strong>{item.title}</strong>
@@ -459,7 +173,7 @@ function ConversationList({
               })}
             </time>
             {item.archivedAt && <Archive size={14} aria-label="Archived" />}
-          </Link>
+          </AskLink>
         ))
       )}
     </div>
@@ -473,6 +187,7 @@ export function AskDunaThread({
   onChanged,
   recents,
   floating = false,
+  header = !floating,
   pageContext,
   pageLabel,
   visible = true,
@@ -485,6 +200,8 @@ export function AskDunaThread({
   onChanged: () => void;
   recents: AskConversation[];
   floating?: boolean;
+  /** The title, archive and new-conversation row (on by default outside the floating surface). */
+  header?: boolean;
   pageContext?: string;
   pageLabel?: string;
   visible?: boolean;
@@ -684,7 +401,7 @@ export function AskDunaThread({
       data-zone="editorial"
       role={floating ? undefined : "main"}
     >
-      {!floating && (
+      {header && (
         <header className="ask-duna-header">
           <details className="ask-duna-title-editor">
             <summary>{title}</summary>
@@ -715,13 +432,15 @@ export function AskDunaThread({
               <Archive size={17} aria-hidden />
               {archived ? "Restore" : "Archive"}
             </button>
-            <Link
-              href="/ask"
-              onClick={() => window.dispatchEvent(new Event("ask-duna:new"))}
-            >
-              <Plus size={17} aria-hidden />
-              New conversation
-            </Link>
+            {floating ? null : (
+              <AskLink
+                onClick={() => window.dispatchEvent(new Event("ask-duna:new"))}
+                to={{ kind: "new" }}
+              >
+                <Plus size={17} aria-hidden />
+                New conversation
+              </AskLink>
+            )}
           </div>
         </header>
       )}
@@ -943,7 +662,7 @@ export function AskDunaThread({
             ? "Ask Duna has reached its AI spending limit. A Super Admin needs to update the Gateway budget. Your conversation is saved."
             : "Duna could not finish this response. Your conversation and completed changes are saved."}
           {terminalFailure ? (
-            <Link href="/ask">Start a new conversation</Link>
+            <AskLink to={{ kind: "new" }}>Start a new conversation</AskLink>
           ) : (
             <button
               type="button"
@@ -1289,15 +1008,18 @@ export function AskDunaComposer({
             <>
               <header>
                 <strong>Recent conversations</strong>
-                <Link href="/ask">New</Link>
+                <AskLink to={{ kind: "new" }}>New</AskLink>
               </header>
               <ConversationList
                 conversations={recents.slice(0, 5)}
                 empty="Open your saved conversations below."
               />
-              <Link href="/ask/history" className="ask-duna-popover-footer">
+              <AskLink
+                className="ask-duna-popover-footer"
+                to={{ kind: "history" }}
+              >
                 All conversations →
-              </Link>
+              </AskLink>
             </>
           )}
           {menu === "references" && (

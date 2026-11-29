@@ -266,7 +266,10 @@ export function CourtCreate({
               { value: "180", label: "3 hours" },
             ])}
           </Field>
-          <Field hint="Minutes, separated by commas" label="Lengths people can book">
+          <Field
+            hint="Minutes, separated by commas"
+            label="Lengths people can book"
+          >
             <Input
               onChange={(event) => set("lengths", event.currentTarget.value)}
               value={draft.lengths}
@@ -328,9 +331,7 @@ export function CourtCreate({
         </span>
         <Button
           onClick={() =>
-            void leave.guard(() =>
-              router.push(hqHref("place", { venueId })),
-            )
+            void leave.guard(() => router.push(hqHref("place", { venueId })))
           }
           variant="ghost"
         >

@@ -17,10 +17,7 @@ import {
 } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import {
-  isStructuredAddressComplete,
-  type AddressValue,
-} from "@/lib/address";
+import { isStructuredAddressComplete, type AddressValue } from "@/lib/address";
 import { PlaceAddress } from "./place-address";
 import {
   createPlaceAction,
@@ -159,7 +156,10 @@ export function PlaceForm({
         return unwrap(await createPlaceAction(input, idempotencyKey));
       }
       return unwrap(
-        await updatePlaceAction({ ...input, venueId: venueId! }, idempotencyKey),
+        await updatePlaceAction(
+          { ...input, venueId: venueId! },
+          idempotencyKey,
+        ),
       );
     },
     {

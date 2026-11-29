@@ -43,6 +43,7 @@ import {
 import { parseShellCommand, shellCommandsFor } from "./shell-commands";
 import { Sidebar, type NavCounts } from "./sidebar";
 import { applyThemePreference } from "./theme";
+import { askHandoff, askRequestFromLocation } from "./ask-link";
 
 /** The width from which the sidebar is expanded unless the person chose. */
 const WIDE_QUERY = "(min-width: 1200px)";
@@ -142,11 +143,23 @@ export function ShellFrame({
     return () => window.removeEventListener("keydown", shortcut);
   }, [askOpen, closeAsk, openAsk]);
 
-  // A link with ?duna=ask (from Ask Duna's own links and older bookmarks)
-  // opens the panel.
+  // A link with ?duna=ask (Ask Duna's own links, `/ask/…` addresses and
+  // older bookmarks) opens the panel: on a saved conversation
+  // (&conversation=<id>), on every conversation (&ask=history), or with a
+  // task an older page handed over (session storage, see askHandoff).
+  const sessionRef = useRef(session);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("duna") === "ask") {
-      setAskOpen(true);
+    sessionRef.current = session;
+  }, [session]);
+  useEffect(() => {
+    const request = askRequestFromLocation(window.location.search, () =>
+      askHandoff(sessionRef.current),
+    );
+    if (!request) return;
+    setAskOpen(true);
+    setMoreOpen(false);
+    if (request.conversationId || request.view || request.prompt) {
+      setAskRequest({ ...request, id: ++requestSequence.current });
     }
   }, [pathname]);
 

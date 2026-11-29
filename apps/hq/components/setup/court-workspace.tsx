@@ -120,7 +120,6 @@ export function CourtWorkspace({
     setHours(next);
     setSavedHours(next);
     // Only when the court's saved hours change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverHours]);
 
   const attached = ratePlans.filter((rate) =>
@@ -281,11 +280,7 @@ function SaveRow({
             ? "Unsaved changes"
             : "All changes saved"}
       </span>
-      <Button
-        disabled={!dirty || pending}
-        onClick={onUndo}
-        variant="ghost"
-      >
+      <Button disabled={!dirty || pending} onClick={onUndo} variant="ghost">
         Undo changes
       </Button>
       <Button
@@ -334,8 +329,10 @@ function CourtDetails({
   const [tried, setTried] = useState(false);
   const save = useCourtSave(court, settings, "Court details", onSaved);
   const problems = settingsProblems(settings);
-  const set = <K extends keyof CourtSettings>(key: K, value: CourtSettings[K]) =>
-    onChange({ ...settings, [key]: value });
+  const set = <K extends keyof CourtSettings>(
+    key: K,
+    value: CourtSettings[K],
+  ) => onChange({ ...settings, [key]: value });
   return (
     <form
       aria-label="Court details"
@@ -359,7 +356,10 @@ function CourtDetails({
         <Field label="Surface">
           <Select
             onValueChange={(next) =>
-              set("surface", (next ?? settings.surface) as CourtSettings["surface"])
+              set(
+                "surface",
+                (next ?? settings.surface) as CourtSettings["surface"],
+              )
             }
             options={COURT_SURFACE_OPTIONS.map((option) => ({
               value: option.id,
@@ -777,7 +777,9 @@ function CourtClosures({
         </p>
       ) : null}
       <div className="pl-submit">
-        <span className="td-meta pl-submit__note">Times are in {timeZone}.</span>
+        <span className="td-meta pl-submit__note">
+          Times are in {timeZone}.
+        </span>
         <Button
           disabled={!online}
           loading={block.pending}
@@ -837,8 +839,10 @@ function CourtRules({
   );
   const [tried, setTried] = useState(false);
   const problems = settingsProblems(settings);
-  const set = <K extends keyof CourtSettings>(key: K, value: CourtSettings[K]) =>
-    onChange({ ...settings, [key]: value });
+  const set = <K extends keyof CourtSettings>(
+    key: K,
+    value: CourtSettings[K],
+  ) => onChange({ ...settings, [key]: value });
   const save = useAction(async ({ idempotencyKey }) => {
     const outcome = await confirm.run({
       tier: "confirm",
@@ -933,7 +937,10 @@ function CourtRules({
               value={String(settings.maximumDurationMinutes)}
             />
           </Field>
-          <Field hint="Minutes, separated by commas" label="Lengths people can book">
+          <Field
+            hint="Minutes, separated by commas"
+            label="Lengths people can book"
+          >
             <Input
               onBlur={() =>
                 setLengths(settings.durationOptionsMinutes.join(", "))
@@ -1014,7 +1021,9 @@ function CourtRules({
           <Field className="pl-grid__wide" label="Policy title">
             <Input
               maxLength={120}
-              onChange={(event) => set("policyTitle", event.currentTarget.value)}
+              onChange={(event) =>
+                set("policyTitle", event.currentTarget.value)
+              }
               value={settings.policyTitle}
             />
           </Field>

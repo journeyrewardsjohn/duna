@@ -350,7 +350,9 @@ export function PlaceAddress({
           size="sm"
           variant="ghost"
         >
-          {manual ? "Search for the address instead" : "Type the address by hand"}
+          {manual
+            ? "Search for the address instead"
+            : "Type the address by hand"}
         </Button>
         {manual || complete ? (
           <Button onClick={useTyped} size="sm" variant="secondary">
@@ -399,7 +401,13 @@ export function PinPicker({
   const move = (map: HTMLElement, x: number, y: number) => {
     const { deltaX, deltaY } = mapDelta(map, x, y);
     onChange(
-      moveMapCoordinate({ latitude, longitude, deltaX, deltaY, zoom: PIN_ZOOM }),
+      moveMapCoordinate({
+        latitude,
+        longitude,
+        deltaX,
+        deltaY,
+        zoom: PIN_ZOOM,
+      }),
     );
   };
   return (

@@ -95,12 +95,6 @@ function optionalMoneyMinor(
   return Math.round(parsed * 100);
 }
 
-function moneyMinor(formData: FormData, name: string): number {
-  const value = optionalMoneyMinor(formData, name);
-  if (value === undefined) throw new Error(`${name} is required.`);
-  return value;
-}
-
 function confirmed(formData: FormData, name = "confirmed"): true {
   if (field(formData, name) !== "true") {
     throw new Error("Review and confirm this change before continuing.");

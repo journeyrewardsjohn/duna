@@ -279,7 +279,8 @@ export function closureProblem(input: {
   readonly endTime: string;
   readonly reason: string;
 }): string | undefined {
-  if (!input.startDate || !input.endDate) return "Choose when it starts and ends.";
+  if (!input.startDate || !input.endDate)
+    return "Choose when it starts and ends.";
   const start = `${input.startDate}T${input.startTime}`;
   const end = `${input.endDate}T${input.endTime}`;
   if (end <= start) return "The closure has to end after it starts.";

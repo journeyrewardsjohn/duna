@@ -66,7 +66,9 @@ export default async function PlaceDetailsPage({
   const plans = data.ratePlans.filter((rate) =>
     rate.courtIds.some((id) => courtIds.has(id)),
   );
-  const courtNames = new Map(venue.courts.map((court) => [court.id, court.name]));
+  const courtNames = new Map(
+    venue.courts.map((court) => [court.id, court.name]),
+  );
   const canPrice = hasScope(context.session, "payments:write");
   return (
     <SetupScreen
@@ -82,7 +84,11 @@ export default async function PlaceDetailsPage({
           description={placeAddress(venue) || "No address yet"}
           status={{ label: status.label, tone: status.tone }}
           subnav={
-            <PlaceSubNav current="details" name={venue.name} venueId={venue.id} />
+            <PlaceSubNav
+              current="details"
+              name={venue.name}
+              venueId={venue.id}
+            />
           }
           title={venue.name}
         />

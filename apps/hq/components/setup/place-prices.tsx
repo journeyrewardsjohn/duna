@@ -206,8 +206,7 @@ export function RatePlanBuilder({
                   draft.coverage === "range" ? draft.range?.[0] : undefined,
                 endsOn:
                   draft.coverage === "range" ? draft.range?.[1] : undefined,
-                specificDates:
-                  draft.coverage === "specific" ? draft.dates : [],
+                specificDates: draft.coverage === "specific" ? draft.dates : [],
                 courtIds: draft.courtIds,
                 eligiblePersonIds:
                   draft.audience === "selected-users" ? draft.people : [],
@@ -273,7 +272,11 @@ export function RatePlanBuilder({
             value={draft.base}
           />
         </Field>
-        <Field hint="For people who aren't members" label="Public price" optional>
+        <Field
+          hint="For people who aren't members"
+          label="Public price"
+          optional
+        >
           <MoneyInput
             currency={currency}
             onValueChange={(minor) => set("publicPrice", minor)}
@@ -312,7 +315,9 @@ export function RatePlanBuilder({
               key={day}
               onClick={() => set("weekdays", toggle(draft.weekdays, weekday))}
               size="sm"
-              variant={draft.weekdays.includes(weekday) ? "primary" : "secondary"}
+              variant={
+                draft.weekdays.includes(weekday) ? "primary" : "secondary"
+              }
             >
               {day}
             </Button>
