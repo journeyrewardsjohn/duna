@@ -214,6 +214,12 @@
       justify-content: flex-end;
     }
 
+    .mk-search {
+      display: grid;
+      gap: var(--td-space-2);
+      padding: 0 var(--td-space-5) var(--td-space-3);
+    }
+
     .mk-preview {
       display: inline-flex;
       align-items: center;
@@ -459,6 +465,13 @@
       grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
       align-items: end;
       gap: var(--td-space-3);
+    }
+
+    .mk-rule__registration {
+      display: grid;
+      grid-column: 3 / 4;
+      gap: var(--td-space-3);
+      min-width: 0;
     }
 
     .mk-people {

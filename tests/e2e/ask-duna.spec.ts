@@ -57,9 +57,10 @@ test("HQ assistant deep links open Ask Duna in the new shell and the floating su
   await expect(
     docked.getByRole("textbox", { name: "Ask Duna anything" }),
   ).toBeVisible();
-  // The event studio is not rebuilt yet: the legacy floating surface still
-  // opens there (Marketing moved to the new shell in H-MARKETING).
-  await page.goto(`${hqBaseUrl}/events/create`);
+  // The classic drill studio is not rebuilt yet: the legacy floating
+  // surface still opens there (Marketing and the event studio moved to the
+  // new shell).
+  await page.goto(`${hqBaseUrl}/training/drills/classic`);
   await expect(
     page.getByRole("region", { name: "Floating Ask Duna" }),
   ).toBeHidden();
@@ -68,7 +69,7 @@ test("HQ assistant deep links open Ask Duna in the new shell and the floating su
   } else {
     await page.keyboard.press("Control+j");
   }
-  await expect(page).toHaveURL(`${hqBaseUrl}/events/create`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/training/drills/classic`);
   await expect(
     page.getByRole("region", { name: "Floating Ask Duna" }),
   ).toBeVisible();
@@ -85,8 +86,7 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   page.on("pageerror", (error) => errors.push(error.message));
   // The classic drill studio is still a legacy page that offers the
   // floating surface at every width (Marketing moved to the new shell;
-  // creation flows such as the event studio hide its phone button). The
-  // package rebuilding the event studio owns this spec's final shape.
+  // creation flows hide its phone button).
   await page.goto(`${hqBaseUrl}/training/drills/classic`);
   const floating = page.getByRole("region", { name: "Floating Ask Duna" });
   const input = floating.getByRole("textbox", { name: "Ask Duna anything" });

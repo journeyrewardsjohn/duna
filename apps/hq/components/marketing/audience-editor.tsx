@@ -42,6 +42,8 @@ import {
   type FactKey,
   type RuleOperator,
   type RuleRow,
+  registrationStatusWords,
+  type RuleReference,
   ruleFromRows,
   ruleRowProblem,
   rowsFromRule,
@@ -63,11 +65,14 @@ const nextRowId = () => `rule-${(rowSequence += 1)}`;
  */
 export function AudienceEditor({
   people,
+  references = [],
   canUseRules,
   canSeePaymentRules,
   audience,
 }: {
   readonly people: readonly MarketingAudiencePerson[];
+  /** Events and offerings a "registered for" rule can name. */
+  readonly references?: readonly RuleReference[];
   readonly canUseRules: boolean;
   readonly canSeePaymentRules: boolean;
   /** Present: save a new revision of this audience. */
@@ -213,8 +218,7 @@ export function AudienceEditor({
   };
 
   const offered = factOptions.filter(
-    (option) =>
-      option.key !== "registration" && (!option.payment || canSeePaymentRules),
+    (option) => !option.payment || canSeePaymentRules,
   );
   const toggle = (
     list: readonly string[],
@@ -226,6 +230,7 @@ export function AudienceEditor({
   const words = audienceInWords({
     mode,
     ruleAst,
+    references,
     includeCount: usesPeople ? included.length : 0,
     excludeCount: mode === "hybrid" ? excluded.length : 0,
   });
@@ -318,6 +323,7 @@ export function AudienceEditor({
                           : undefined
                       }
                       problem={rowProblems[index]}
+                      references={references}
                       row={row}
                     />
                   ))}
@@ -492,6 +498,7 @@ function RuleEditor({
   row,
   index,
   offered,
+  references,
   problem,
   onChange,
   onRemove,
@@ -499,6 +506,7 @@ function RuleEditor({
   readonly row: RuleRow;
   readonly index: number;
   readonly offered: typeof factOptions;
+  readonly references: readonly RuleReference[];
   readonly problem?: string;
   readonly onChange: (row: RuleRow) => void;
   readonly onRemove?: () => void;
@@ -548,6 +556,7 @@ function RuleEditor({
         <RuleValue
           label={label}
           onChange={(value) => onChange({ ...row, value })}
+          references={references}
           row={row}
           problem={problem}
         />
@@ -575,11 +584,13 @@ function RuleEditor({
 function RuleValue({
   row,
   label,
+  references,
   problem,
   onChange,
 }: {
   readonly row: RuleRow;
   readonly label: string;
+  readonly references: readonly RuleReference[];
   readonly problem?: string;
   readonly onChange: (value: unknown) => void;
 }) {
@@ -615,6 +626,69 @@ function RuleValue({
         />
       </Field>
     );
+  if (row.fact === "registration") {
+    const value = (row.value ?? {}) as {
+      kind?: "event" | "product";
+      referenceId?: string;
+      status?: string;
+    };
+    const kind = value.kind ?? "event";
+    const choices = references.filter(
+      (reference) => (reference.kind ?? "event") === kind,
+    );
+    return (
+      <div className="mk-rule__registration">
+        <Field label={`${label}: kind`}>
+          <Select
+            onValueChange={(next) =>
+              onChange({ ...value, kind: next ?? "event", referenceId: "" })
+            }
+            options={[
+              { value: "event", label: "An event" },
+              { value: "product", label: "An offering" },
+            ]}
+            value={kind}
+          />
+        </Field>
+        <Field error={problem} label={`${label}: which`}>
+          <Select
+            onValueChange={(next) =>
+              onChange({ ...value, kind, referenceId: next ?? "" })
+            }
+            options={[
+              {
+                value: "",
+                label: choices.length
+                  ? "Choose one"
+                  : kind === "event"
+                    ? "No events yet"
+                    : "No offerings yet",
+                disabled: true,
+              },
+              ...choices.map((reference) => ({
+                value: reference.id,
+                label: reference.detail
+                  ? `${reference.title} · ${reference.detail}`
+                  : reference.title,
+              })),
+            ]}
+            value={value.referenceId ?? ""}
+          />
+        </Field>
+        <Field label={`${label}: state`}>
+          <Select
+            onValueChange={(next) =>
+              onChange({ ...value, kind, status: next ?? "registered" })
+            }
+            options={Object.entries(registrationStatusWords).map(
+              ([option, text]) => ({ value: option, label: text }),
+            )}
+            value={value.status ?? "registered"}
+          />
+        </Field>
+      </div>
+    );
+  }
   if (row.fact === "last-activity-at")
     return (
       <Field error={problem} label={`${label}: date`}>

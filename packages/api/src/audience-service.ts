@@ -1,4 +1,8 @@
 import {
+  catalogFulfillments,
+  registrations as sessionRegistrations,
+  programs,
+  sessions,
   audienceSnapshotMembers,
   audienceSnapshots,
   audienceVersionMembers,
@@ -465,6 +469,103 @@ export async function getAudienceBuilderWorkspace(
   return { candidateCount: builderPeople.length, people: builderPeople };
 }
 
+type RegistrationFact = {
+  readonly referenceId: string;
+  readonly kind: "event" | "product";
+  readonly status: string;
+};
+
+function audienceRuleUsesFact(ruleAst: AudienceRuleAst, fact: string) {
+  const visit = (rule: AudienceRuleAst["root"]["rules"][number]): boolean =>
+    rule.kind === "condition" ? rule.fact === fact : rule.rules.some(visit);
+  return ruleAst.root.rules.some(visit);
+}
+
+/**
+ * Registration facts for the "registered for" rule: event registrations
+ * (`registrations` by session) and offering purchases (`catalog_fulfillments`
+ * by catalog item), for this club only. A live registration counts as
+ * "registered" and as its own state; read only when a rule needs it.
+ */
+async function loadRegistrationFacts(input: {
+  readonly organizationId: string;
+  readonly personIds: readonly string[];
+  readonly needed: boolean;
+}): Promise<Map<string, RegistrationFact[]> | undefined> {
+  if (!input.needed) return undefined;
+  const byPerson = new Map<string, RegistrationFact[]>();
+  if (input.personIds.length === 0) return byPerson;
+  const add = (personId: string, fact: RegistrationFact) => {
+    const list = byPerson.get(personId) ?? [];
+    list.push(fact);
+    byPerson.set(personId, list);
+  };
+  const db = getDatabase();
+  const [eventRows, productRows] = await Promise.all([
+    db
+      .select({
+        personId: sessionRegistrations.personId,
+        sessionId: sessionRegistrations.sessionId,
+        status: sessionRegistrations.status,
+      })
+      .from(sessionRegistrations)
+      .innerJoin(sessions, eq(sessions.id, sessionRegistrations.sessionId))
+      .innerJoin(programs, eq(programs.id, sessions.programId))
+      .where(
+        and(
+          eq(programs.organizationId, input.organizationId),
+          inArray(sessionRegistrations.personId, [...input.personIds]),
+        ),
+      ),
+    db
+      .select({
+        personId: catalogFulfillments.personId,
+        catalogItemId: catalogFulfillments.catalogItemId,
+        status: catalogFulfillments.status,
+      })
+      .from(catalogFulfillments)
+      .where(
+        and(
+          eq(catalogFulfillments.organizationId, input.organizationId),
+          inArray(catalogFulfillments.personId, [...input.personIds]),
+        ),
+      ),
+  ]);
+  for (const row of eventRows) {
+    const status = row.status as string;
+    add(row.personId, { kind: "event", referenceId: row.sessionId, status });
+    if (
+      status === "pending" ||
+      status === "confirmed" ||
+      status === "checked-in"
+    )
+      add(row.personId, {
+        kind: "event",
+        referenceId: row.sessionId,
+        status: "registered",
+      });
+  }
+  for (const row of productRows) {
+    if (!row.personId) continue;
+    const live = ["held", "pending", "ready", "fulfilled"].includes(row.status);
+    const statuses = live
+      ? [
+          "registered",
+          ...(row.status === "held" || row.status === "pending"
+            ? []
+            : ["confirmed"]),
+        ]
+      : [row.status];
+    for (const status of statuses)
+      add(row.personId, {
+        kind: "product",
+        referenceId: row.catalogItemId,
+        status,
+      });
+  }
+  return byPerson;
+}
+
 async function projectAudience(input: {
   organizationId: string;
   mode: AudienceMode;
@@ -506,6 +607,11 @@ async function projectAudience(input: {
       guardian.guardianId,
       (dependents.get(guardian.guardianId) ?? 0) + 1,
     );
+  const registrationsByPerson = await loadRegistrationFacts({
+    organizationId: input.organizationId,
+    personIds: candidateIds,
+    needed: audienceRuleUsesFact(input.ruleAst, "registration"),
+  });
   const unavailable = new Set<string>();
   const members = candidates.map((person) => {
     const facts = {
@@ -515,6 +621,9 @@ async function projectAudience(input: {
           ? ("adult-guardian" as const)
           : ("player" as const),
       verifiedDependentCount: dependents.get(person.id) ?? 0,
+      ...(registrationsByPerson
+        ? { registrations: registrationsByPerson.get(person.id) ?? [] }
+        : {}),
     };
     const evaluation =
       input.mode === "static"

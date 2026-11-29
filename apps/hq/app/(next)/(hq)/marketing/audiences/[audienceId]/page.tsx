@@ -2,13 +2,11 @@ import { Button, Chip, Notice } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { AudienceArchive } from "@/components/marketing/audience-archive";
 import { AudienceEditor } from "@/components/marketing/audience-editor";
-import {
-  AudiencePreview,
-  RESTRICTED_RULE_WORDS,
-} from "@/components/marketing/audience-list";
+import { AudiencePreview } from "@/components/marketing/audience-list";
 import {
   loadAudience,
   loadAudiencePeople,
+  loadAudienceReferences,
   loadAudiences,
   marketingContext,
 } from "@/components/marketing/marketing-data";
@@ -16,6 +14,7 @@ import {
   audienceInWords,
   audienceModeWords,
   pendingFactsWords,
+  RESTRICTED_RULE_WORDS,
 } from "@/components/marketing/marketing-model";
 import { MarketingScreen } from "@/components/marketing/marketing-screen";
 import { MarketingBlockState } from "@/components/marketing/marketing-states";
@@ -55,9 +54,11 @@ export default async function AudiencePage({
     !audience!.restricted &&
     context.canWriteAudiences &&
     context.capabilities.audiences;
-  const [people, list] = canChange
-    ? await Promise.all([loadAudiencePeople(), loadAudiences()])
-    : [undefined, undefined];
+  const [people, list, references] = await Promise.all([
+    canChange ? loadAudiencePeople() : undefined,
+    canChange ? loadAudiences() : undefined,
+    audience && !audience.restricted ? loadAudienceReferences() : [],
+  ]);
   return (
     <MarketingScreen
       actions={
@@ -119,6 +120,7 @@ export default async function AudiencePage({
                   mode: audience.mode,
                   ruleAst: audience.ruleAst,
                   includeCount: audience.includePersonIds.length,
+                  references,
                   excludeCount: audience.excludePersonIds.length,
                 })}
               </p>
@@ -152,6 +154,7 @@ export default async function AudiencePage({
                 }
                 canUseRules={list?.state === "ok" && list.data.canUseRules}
                 people={people.data}
+                references={references}
               />
             </PageSection>
           ) : null}

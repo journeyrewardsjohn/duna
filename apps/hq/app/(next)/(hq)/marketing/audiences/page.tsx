@@ -2,6 +2,7 @@ import { Button } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { AudienceList } from "@/components/marketing/audience-list";
 import {
+  loadAudienceReferences,
   loadAudiences,
   marketingContext,
 } from "@/components/marketing/marketing-data";
@@ -18,10 +19,10 @@ export const metadata: Metadata = { title: "Audiences" };
  */
 export default async function AudiencesPage() {
   const context = await marketingContext();
-  const audiences =
+  const [audiences, references] =
     context.session.access === "operator" && context.canReadAudiences
-      ? await loadAudiences()
-      : undefined;
+      ? await Promise.all([loadAudiences(), loadAudienceReferences()])
+      : [undefined, []];
   const canCreate = context.canWriteAudiences && context.capabilities.audiences;
   const data = audiences?.state === "ok" ? audiences.data : undefined;
   return (
@@ -58,6 +59,7 @@ export default async function AudiencesPage() {
           <AudienceList
             audiences={audiences.data.audiences}
             canCreate={canCreate}
+            references={references}
           />
         )}
       </PageSection>

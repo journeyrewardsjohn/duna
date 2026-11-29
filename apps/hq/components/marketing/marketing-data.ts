@@ -19,7 +19,7 @@ import {
   capabilitiesFrom,
   type MarketingCapabilities,
 } from "./marketing-capabilities";
-import { MARKETING_SCOPES } from "./marketing-model";
+import { MARKETING_SCOPES, type RuleReference } from "./marketing-model";
 
 /**
  * Marketing's reads (H-MARKETING). Each procedure is read once per request
@@ -170,6 +170,32 @@ export const loadChannels = cache(
           .channels,
       "channels",
     );
+  },
+);
+
+/** Events and offerings a "registered for" rule can name (empty if unreadable). */
+export const loadAudienceReferences = cache(
+  async (): Promise<readonly RuleReference[]> => {
+    const loaded = await settle(
+      async () => (await getServerCaller()).operator.workspace(),
+      "audience-references",
+    );
+    if (loaded.state !== "ok") return [];
+    const day = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+    return [
+      ...loaded.data.sessions.map((session) => ({
+        id: session.id,
+        title: session.title,
+        kind: "event" as const,
+        detail: day.format(new Date(session.startsAt)),
+      })),
+      ...loaded.data.catalog.map((item) => ({
+        id: item.id,
+        title: item.title,
+        kind: "product" as const,
+        detail: item.type.replaceAll("-", " "),
+      })),
+    ];
   },
 );
 

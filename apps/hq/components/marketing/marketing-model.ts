@@ -93,7 +93,19 @@ export interface RuleRow {
 export interface RuleReference {
   readonly id: string;
   readonly title: string;
+  /** An event (a session) or an offering (a catalog item). */
+  readonly kind?: "event" | "product";
+  /** "Sat 6 Dec" or "Clinic", shown after the title. */
+  readonly detail?: string;
 }
+
+export const registrationStatusWords: Readonly<Record<string, string>> = {
+  registered: "registered",
+  confirmed: "confirmed",
+  "checked-in": "checked in",
+  cancelled: "cancelled",
+  refunded: "refunded",
+};
 
 const numberOperators: readonly RuleOperator[] = [
   "greater-than-or-equal",
@@ -140,7 +152,6 @@ export const factOptions: readonly {
     key: "registration",
     label: "Registered for",
     operators: ["is", "is-not"],
-    pending: true,
   },
   {
     key: "payment-state",
@@ -396,6 +407,10 @@ export function ruleRowProblem(row: RuleRow): string | undefined {
   }
   return typeof row.value === "string" && row.value ? undefined : "Choose one.";
 }
+
+/** Hidden, for a role that may not see club money (decided by the server). */
+export const RESTRICTED_RULE_WORDS =
+  "Its rule uses payment information, so it and the people in it are shown only to people who can see club money.";
 
 export const audienceModeWords: Readonly<
   Record<"static" | "dynamic" | "hybrid", string>

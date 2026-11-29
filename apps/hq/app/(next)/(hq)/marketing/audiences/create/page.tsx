@@ -4,6 +4,7 @@ import { AccessDeniedState } from "@/lib/access-state";
 import { AudienceEditor } from "@/components/marketing/audience-editor";
 import {
   loadAudiencePeople,
+  loadAudienceReferences,
   loadAudiences,
   marketingContext,
 } from "@/components/marketing/marketing-data";
@@ -19,9 +20,13 @@ export default async function NewAudiencePage() {
     context.session.access === "operator" &&
     context.canWriteAudiences &&
     context.capabilities.audiences;
-  const [people, audiences] = allowed
-    ? await Promise.all([loadAudiencePeople(), loadAudiences()])
-    : [undefined, undefined];
+  const [people, audiences, references] = allowed
+    ? await Promise.all([
+        loadAudiencePeople(),
+        loadAudiences(),
+        loadAudienceReferences(),
+      ])
+    : [undefined, undefined, []];
   return (
     <MarketingScreen
       askLabel="New audience"
@@ -62,6 +67,7 @@ export default async function NewAudiencePage() {
               audiences?.state === "ok" && audiences.data.canUseRules
             }
             people={people.data}
+            references={references}
           />
         </div>
       ) : null}

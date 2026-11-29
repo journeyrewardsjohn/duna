@@ -242,6 +242,53 @@ describe("audiences on payment facts: rule and members only for money roles", ()
   });
 });
 
+describe("registration rules count who is registered", () => {
+  it("includes the people booked into an offering", async () => {
+    const { startCatalogCheckout } = await import("../../catalog-checkout");
+    await startCatalogCheckout({
+      actor: testActor(players[3]!),
+      catalogItemId: academy.item,
+      catalogVariantId: academy.variant,
+      paymentMethod: "credit",
+      quantity: 1,
+      catalogSessionOccurrenceId: academy.occurrence,
+      successUrl: "",
+      cancelUrl: "",
+      idempotencyKey: key(),
+      requestId: key(),
+      now,
+    });
+    const preview = await api(
+      staff(owner, "owner"),
+    ).operator.marketing.previewAudience({
+      mode: "dynamic",
+      ruleAst: {
+        version: 1,
+        root: {
+          kind: "group",
+          operator: "all",
+          rules: [
+            {
+              kind: "condition",
+              fact: "registration",
+              operator: "is",
+              value: {
+                kind: "product",
+                referenceId: academy.item,
+                status: "registered",
+              },
+            },
+          ],
+        },
+      },
+      includePersonIds: [],
+      excludePersonIds: [],
+    });
+    expect(preview.unavailableFactKeys).toEqual([]);
+    expect(preview.memberIds).toEqual([players[3]]);
+  });
+});
+
 describe("campaigns: a person confirms, opt-outs and quiet hours hold on the server", () => {
   async function setup() {
     const audience = await api(
