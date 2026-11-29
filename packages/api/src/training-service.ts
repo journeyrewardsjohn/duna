@@ -27,8 +27,10 @@ import {
   trainingTags,
 } from "@duna/db";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { stableHash } from "./canonical";
+import { PROVIDER_NOT_CONFIGURED_MESSAGE } from "./observability/trpc";
 import type { ApiActor } from "./context";
 import {
   archiveTrainingPracticePlanInputSchema,
@@ -930,14 +932,19 @@ export async function importTrainingTournamentDetails(
   });
 }
 
-export async function draftTrainingDrill(
-  rawInput: DraftTrainingDrillInput,
-  now = new Date(),
+type TrainingAiRuntime = NonNullable<ReturnType<typeof trainingAiRuntime>>;
+
+/** Whether Duna's AI for training drafts is configured here (no value is read out). */
+export function trainingModelConfigured(): boolean {
+  return Boolean(trainingAiRuntime());
+}
+
+/** The methodologist's draft. Throws when the model fails; never falls back. */
+async function methodologistDraft(
+  input: z.output<typeof draftTrainingDrillInputSchema>,
+  runtime: TrainingAiRuntime,
+  fallback: TrainingDrill,
 ): Promise<TrainingDrill> {
-  const input = draftTrainingDrillInputSchema.parse(rawInput);
-  const fallback = buildFallbackDrill(input, now);
-  const runtime = trainingAiRuntime();
-  if (!runtime) return fallback;
   const agent = new Agent({
     name: "Duna Volleyball Methodologist",
     model: runtime.model,
@@ -958,60 +965,90 @@ export async function draftTrainingDrill(
       "Do not copy named third-party drills or source language. Produce original Duna coaching content.",
     ].join("\n"),
   });
+  const result = await run(agent, JSON.stringify(input), {
+    maxTurns: 4,
+    ...(runtime.modelProvider ? { modelProvider: runtime.modelProvider } : {}),
+  });
+  const generated = aiDrillDraftSchema.parse(result.finalOutput);
+  const estimate = estimateTrainingContacts({
+    durationMinutes: input.durationMinutes,
+    playerCount: input.playerCount,
+    ballCount: input.ballCount,
+    mode: input.mode,
+    contactsPerMinutePerBall: generated.contactsPerMinutePerBall,
+    livePlayRatio: generated.livePlayRatio,
+    jumpShare: generated.jumpShare,
+  });
+  return trainingDrillSchema.parse({
+    ...fallback,
+    title: input.titleHint || generated.title,
+    slug: slugify(input.titleHint || generated.title),
+    purpose: generated.purpose,
+    targetAudience: generated.targetAudience,
+    summary: generated.summary,
+    descriptionMarkdown: [
+      "## Purpose",
+      generated.purpose,
+      "## Flow",
+      ...generated.steps.map((step, index) => `${index + 1}. ${step}`),
+      "## Scoring",
+      generated.scoring,
+    ].join("\n\n"),
+    focusArea: generated.focusArea,
+    steps: generated.steps,
+    coachingCues: generated.coachingCues,
+    safety: generated.safety,
+    variations: generated.variations,
+    scoring: generated.scoring,
+    equipment: generated.equipment,
+    tags: [
+      standardTag(generated.focusArea),
+      ...generated.extraTags
+        .slice(0, 4)
+        .map((tag, index) => customTag(tag, index + 1)),
+    ],
+    estimate,
+    scene: generated.scene,
+    ...(input.editor ? { editor: input.editor } : {}),
+    interpretation: generated.interpretation,
+    animation: {
+      ...fallback.animation,
+      altText: `Animated court diagram for ${input.titleHint || generated.title}, showing player rotations and ball paths.`,
+    },
+  });
+}
+
+/**
+ * Duna's model alone (H-DRILL "Describe a drill"): no template fallback and
+ * no storyboard. Throws PRECONDITION_FAILED when Duna's AI is not configured
+ * and rethrows the model's failure, so a caller never mistakes a template for
+ * the model's reading of the coach's words.
+ */
+export async function draftTrainingDrillWithModel(
+  rawInput: DraftTrainingDrillInput,
+  now = new Date(),
+): Promise<TrainingDrill> {
+  const input = draftTrainingDrillInputSchema.parse(rawInput);
+  const runtime = trainingAiRuntime();
+  if (!runtime) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: PROVIDER_NOT_CONFIGURED_MESSAGE,
+    });
+  }
+  return methodologistDraft(input, runtime, buildFallbackDrill(input, now));
+}
+
+export async function draftTrainingDrill(
+  rawInput: DraftTrainingDrillInput,
+  now = new Date(),
+): Promise<TrainingDrill> {
+  const input = draftTrainingDrillInputSchema.parse(rawInput);
+  const fallback = buildFallbackDrill(input, now);
+  const runtime = trainingAiRuntime();
+  if (!runtime) return fallback;
   try {
-    const result = await run(agent, JSON.stringify(input), {
-      maxTurns: 4,
-      ...(runtime.modelProvider
-        ? { modelProvider: runtime.modelProvider }
-        : {}),
-    });
-    const generated = aiDrillDraftSchema.parse(result.finalOutput);
-    const estimate = estimateTrainingContacts({
-      durationMinutes: input.durationMinutes,
-      playerCount: input.playerCount,
-      ballCount: input.ballCount,
-      mode: input.mode,
-      contactsPerMinutePerBall: generated.contactsPerMinutePerBall,
-      livePlayRatio: generated.livePlayRatio,
-      jumpShare: generated.jumpShare,
-    });
-    const interpreted = trainingDrillSchema.parse({
-      ...fallback,
-      title: input.titleHint || generated.title,
-      slug: slugify(input.titleHint || generated.title),
-      purpose: generated.purpose,
-      targetAudience: generated.targetAudience,
-      summary: generated.summary,
-      descriptionMarkdown: [
-        "## Purpose",
-        generated.purpose,
-        "## Flow",
-        ...generated.steps.map((step, index) => `${index + 1}. ${step}`),
-        "## Scoring",
-        generated.scoring,
-      ].join("\n\n"),
-      focusArea: generated.focusArea,
-      steps: generated.steps,
-      coachingCues: generated.coachingCues,
-      safety: generated.safety,
-      variations: generated.variations,
-      scoring: generated.scoring,
-      equipment: generated.equipment,
-      tags: [
-        standardTag(generated.focusArea),
-        ...generated.extraTags
-          .slice(0, 4)
-          .map((tag, index) => customTag(tag, index + 1)),
-      ],
-      estimate,
-      scene: generated.scene,
-      ...(input.editor ? { editor: input.editor } : {}),
-      interpretation: generated.interpretation,
-      animation: {
-        ...fallback.animation,
-        altText: `Animated court diagram for ${input.titleHint || generated.title}, showing player rotations and ball paths.`,
-      },
-    });
+    const interpreted = await methodologistDraft(input, runtime, fallback);
     const animationAgent = new Agent({
       name: "Duna Volleyball Animation Director",
       model: runtime.model,

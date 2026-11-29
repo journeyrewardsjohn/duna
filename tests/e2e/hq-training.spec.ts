@@ -315,6 +315,7 @@ test("every Training page fits 375 and 1024 px and loads no legacy stylesheet", 
     "/training/drills?tab=store",
     "/training/drills/create",
     `/training/drills/${clubDrill}`,
+    `/training/drills/${clubDrill}/edit`,
   ];
   for (const width of [375, 1024]) {
     await page.setViewportSize({ width, height: 900 });
@@ -352,7 +353,7 @@ test("old addresses keep resolving", async ({ page }) => {
   await page.goto(hq("/training?view=drills"));
   await expect(page).toHaveURL(/\/training\/drills$/);
   await page.goto(hq("/training/drills/create/advanced"));
-  await expect(page).toHaveURL(/\/training\/drills\/classic\/advanced$/);
+  await expect(page).toHaveURL(/\/training\/drills\/create$/);
   await page.goto(hq("/activities"));
   await expect(page).toHaveURL(/\/offerings$/);
 });

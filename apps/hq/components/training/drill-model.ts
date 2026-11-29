@@ -324,28 +324,3 @@ export function sceneIssueWords(validation: TrainingSceneValidation): string[] {
       issue.repair ? `${issue.message} ${issue.repair}` : issue.message,
     );
 }
-
-/** Parses a pasted scene document: JSON only, never executed. */
-export function parseSceneText(
-  text: string,
-):
-  | { readonly ok: true; readonly document: Record<string, unknown> }
-  | { readonly ok: false; readonly message: string } {
-  const trimmed = text.trim();
-  if (!trimmed) return { ok: false, message: "Paste a scene document first." };
-  if (trimmed.length > 65_536) {
-    return { ok: false, message: "That scene is larger than 64 KB." };
-  }
-  try {
-    const value: unknown = JSON.parse(trimmed);
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
-      return { ok: false, message: "A scene is a JSON object ({ … })." };
-    }
-    return { ok: true, document: value as Record<string, unknown> };
-  } catch {
-    return {
-      ok: false,
-      message: "That isn't valid JSON. Check for a missing comma or quote.",
-    };
-  }
-}

@@ -2,7 +2,7 @@ import { hqHref } from "@duna/core/hq-routes";
 import { Notice } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DrillForm } from "@/components/training/drill-form";
+import { DrillEditor } from "@/components/training/drill-editor";
 import {
   loadDrill,
   trainingContext,
@@ -14,7 +14,7 @@ import {
 
 export const metadata: Metadata = { title: "Edit drill" };
 
-/** Edit a drill as a new version (plans keep the version they use). */
+/** Edit a drill in the drill editor; saving makes a new version (plans keep theirs). */
 export default async function EditDrillPage({
   params,
 }: {
@@ -53,9 +53,16 @@ export default async function EditDrillPage({
           what="this drill"
         />
       ) : readOnly ? (
-        <Notice tone="info">Duna and purchased drills are read-only.</Notice>
+        <Notice tone="info">
+          Duna and purchased drills are read-only. Duplicate it to make your
+          own.
+        </Notice>
+      ) : drill.data.status === "archived" ? (
+        <Notice tone="info">
+          This drill is archived. Restore it from its page to change it.
+        </Notice>
       ) : (
-        <DrillForm drill={drill.data} />
+        <DrillEditor drill={drill.data} />
       )}
     </TrainingScreen>
   );

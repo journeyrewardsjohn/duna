@@ -122,6 +122,15 @@ export const MONEY_PATHS = {
     amounts: ["earnings"],
     paidState: [],
   },
+  /** H-DRILL: what the club (or a coach) paid for store drills. */
+  trainingDrillPurchases: {
+    amounts: ["items[].price"],
+    paidState: [],
+  },
+  trainingDrillPurchase: {
+    amounts: ["price"],
+    paidState: [],
+  },
 } as const satisfies Record<
   string,
   { readonly amounts: readonly string[]; readonly paidState: readonly string[] }
@@ -171,6 +180,8 @@ export const REVIEWED_VISIBLE_PATHS: Record<
     "purchases[].refunds",
   ],
   reports: [],
+  trainingDrillPurchases: [],
+  trainingDrillPurchase: [],
 };
 
 function omitPath(value: unknown, segments: readonly string[]): unknown {

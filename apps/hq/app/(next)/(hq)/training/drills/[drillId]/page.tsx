@@ -4,14 +4,17 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageSection } from "@/components/shell/page-header";
 import {
+  ArchiveDrill,
   ListingPanel,
   ShareWithClub,
   SubmitForStore,
 } from "@/components/training/drill-actions";
 import { drillFacts, scopeLabels } from "@/components/training/drill-model";
 import { SceneSlot } from "@/components/training/scene-slot";
+import { tagsOf } from "@/components/training/scene-draft";
 import {
   loadDrill,
+  trainingCapabilities,
   trainingContext,
 } from "@/components/training/training-data";
 import {
@@ -45,6 +48,9 @@ export default async function DrillPage({
   const canEdit =
     !readOnly &&
     (data!.scope === "personal" ? isAuthor : isAuthor || context.canManage);
+  const archived = data?.status === "archived";
+  const capabilities = trainingCapabilities();
+  const tags = data?.scene ? tagsOf(data.scene.document) : [];
   return (
     <TrainingScreen
       actions={
@@ -57,20 +63,25 @@ export default async function DrillPage({
             >
               Use in a plan
             </Button>
-            <Button
-              href={hqHref("trainingDrillClassic")}
-              size="sm"
-              variant="ghost"
-            >
-              Open the classic editor
-            </Button>
-            {canEdit ? (
+            {data.purchased ? null : (
+              <Button
+                href={`${hqHref("trainingDrillCreate")}?copy=${data.id}`}
+                size="sm"
+                variant="ghost"
+              >
+                Duplicate
+              </Button>
+            )}
+            {canEdit && capabilities.archiveDrill ? (
+              <ArchiveDrill drill={data} />
+            ) : null}
+            {canEdit && !archived ? (
               <Button
                 href={hqHref("trainingDrillEdit", { drillId: data.id })}
                 size="sm"
                 variant="primary"
               >
-                Edit as a new version
+                Edit
               </Button>
             ) : null}
           </>
@@ -104,6 +115,12 @@ export default async function DrillPage({
               {data.sourceLabel ?? scopeLabels[data.scope]}
             </Chip>
             {data.purchased ? <Chip kind="taxonomy">Purchased</Chip> : null}
+            {archived ? <Chip tone="neutral">Archived</Chip> : null}
+            {tags.map((tag) => (
+              <Chip key={tag} kind="taxonomy">
+                {tag}
+              </Chip>
+            ))}
             <Chip kind="metric">{`Version ${data.version}`}</Chip>
             <span className="tr-quiet">{`Used in ${data.usedInPlans} ${data.usedInPlans === 1 ? "plan" : "plans"}`}</span>
           </p>
@@ -116,7 +133,9 @@ export default async function DrillPage({
               />
               {data.scene && data.scene.source === "converted" ? (
                 <p className="tr-quiet">
-                  Converted from the drill&apos;s original drawing.
+                  Converted from the drill&apos;s drawing in Duna&apos;s earlier
+                  format: positions pinned where they stood, each movement one
+                  step. Edit it to check the steps.
                 </p>
               ) : null}
               {data.scene && data.scene.validationStatus === "invalid" ? (
@@ -161,6 +180,25 @@ export default async function DrillPage({
                   <div>
                     <dt>Rotation</dt>
                     <dd>{data.rotationRule}</dd>
+                  </div>
+                ) : null}
+                {data.source ? (
+                  <div>
+                    <dt>Adapted from</dt>
+                    <dd>
+                      <a
+                        className="tr-link"
+                        href={data.source.url}
+                        rel="noopener noreferrer nofollow"
+                        target="_blank"
+                      >
+                        {data.source.name}
+                      </a>
+                      {` · ${data.source.license}`}
+                      {data.source.attribution
+                        ? ` · ${data.source.attribution}`
+                        : ""}
+                    </dd>
                   </div>
                 ) : null}
               </dl>
@@ -237,9 +275,8 @@ export default async function DrillPage({
           ) : readOnly ? (
             <p className="tr-quiet">
               {data.scope === "duna"
-                ? "Duna's drills are read-only."
-                : "Purchased drills are read-only."}{" "}
-              Use it in a plan, or make your own drill from it.
+                ? "Duna's drills are read-only. Use it in a plan, or duplicate it to make your own."
+                : "Purchased drills are read-only. Use it in a plan."}
             </p>
           ) : null}
         </>

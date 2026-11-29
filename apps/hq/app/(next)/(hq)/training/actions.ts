@@ -51,6 +51,8 @@ const notConfiguredWords: Record<string, string> = {
   saveListing:
     "Paid listings aren't set up yet: Duna hasn't set its store fee. Nothing was listed. A free listing works today.",
   purchase: "The drill store isn't available right now. Nothing was bought.",
+  describeDrill:
+    "Describing a drill needs Duna's AI, which isn't set up here yet. Nothing was changed; you can draw the drill yourself.",
 };
 
 async function run<T>(
@@ -307,19 +309,21 @@ export async function drillForPlanAction(drillId: string) {
 export async function searchLibraryAction(
   input: z.input<typeof trainingDrillsFiltersSchema> & {
     readonly scope: "personal" | "club" | "duna" | "purchased" | "store";
+    readonly archived?: boolean;
   },
 ) {
   return run(
     "searchLibrary",
     async () => {
       const caller = await getServerCaller();
-      const { scope, ...filters } = input;
+      const { scope, archived, ...filters } = input;
       if (scope === "store") {
         const store = await caller.operator.trainingDrills.store(filters);
         return { kind: "store" as const, ...store };
       }
       const library = await caller.operator.trainingDrills.library({
         scope,
+        ...(archived ? { archived: true } : {}),
         ...filters,
       });
       return { kind: "library" as const, ...library };
@@ -338,6 +342,32 @@ export async function saveDrillAction(
       idempotencyKey: uuid(input.idempotencyKey),
     });
   });
+}
+
+/** Archive or restore a drill (the people who may edit it). */
+export async function archiveDrillAction(input: {
+  readonly drillId: string;
+  readonly archived: boolean;
+}) {
+  return run(input.archived ? "archiveDrill" : "restoreDrill", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.trainingDrills.archive(input);
+  });
+}
+
+/**
+ * "Describe a drill": Duna's proposed scene for the coach's words. Saves
+ * nothing; the coach reviews it, then edits, saves or discards it.
+ */
+export async function describeDrillAction(description: string) {
+  return run(
+    "describeDrill",
+    async () => {
+      const caller = await getServerCaller();
+      return caller.operator.trainingDrills.describe({ description });
+    },
+    { revalidate: false },
+  );
 }
 
 export async function setDrillScopeAction(input: {

@@ -160,6 +160,24 @@ export const trainingDrillsListingSchema = z.object({
   delistedAt: w3DateTimeSchema.optional(),
 });
 
+/**
+ * Where an adapted drill came from and the right to adapt it (H-DRILL,
+ * carried over from the classic studio). A web address alone grants no
+ * permission: the coach confirms the club may adapt and store it.
+ */
+export const trainingDrillsSourceSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((value) => /^https?:\/\/\S+$/i.test(value), {
+      message: "Enter a complete http or https address.",
+    }),
+  license: z.string().trim().min(2).max(240),
+  attribution: z.string().trim().max(240).optional(),
+});
+
 export const trainingDrillsDetailSchema = trainingDrillsSummarySchema.extend({
   summary: z.string(),
   purpose: z.string(),
@@ -168,6 +186,7 @@ export const trainingDrillsDetailSchema = trainingDrillsSummarySchema.extend({
   coachingCues: z.array(z.string()),
   rotationRule: z.string().optional(),
   successCriteria: z.string().optional(),
+  source: trainingDrillsSourceSchema.optional(),
   currentVersionId: w3IdSchema,
   versions: z.array(trainingDrillsVersionSchema),
   scene: trainingDrillsSceneSchema.optional(),
@@ -185,7 +204,11 @@ export const trainingDrillsFiltersSchema = z.object({
 });
 
 export const trainingDrillsLibraryInputSchema = trainingDrillsFiltersSchema
-  .extend({ scope: trainingDrillsLibraryScopeSchema })
+  .extend({
+    scope: trainingDrillsLibraryScopeSchema,
+    /** Archived drills only (H-DRILL). Omitted: archived drills are hidden. */
+    archived: z.boolean().optional(),
+  })
   .strict();
 export const trainingDrillsLibrarySchema = z.object({
   scope: trainingDrillsLibraryScopeSchema,
@@ -211,6 +234,10 @@ export const trainingDrillsSaveVersionInputSchema = z.object({
   rotationRule: z.string().max(500).optional(),
   successCriteria: z.string().max(500).optional(),
   scene: z.record(z.string(), z.unknown()).optional(),
+  /** An adapted drill's origin; `rightsConfirmed` must be true to keep it. */
+  source: trainingDrillsSourceSchema
+    .extend({ rightsConfirmed: z.literal(true) })
+    .optional(),
   changeNote: z.string().max(500).optional(),
   idempotencyKey: w3IdempotencyKeySchema,
 });
@@ -219,6 +246,63 @@ export const trainingDrillsSetScopeInputSchema = z.object({
   drillId: w3IdSchema,
   scope: z.enum(["personal", "club"]),
 });
+/**
+ * Archive (or restore) a club or personal drill (H-DRILL). Same people as
+ * editing it; plans keep the versions they use; Duna and purchased drills
+ * are read-only.
+ */
+export const trainingDrillsArchiveInputSchema = z.object({
+  drillId: w3IdSchema,
+  archived: z.boolean(),
+});
+
+/**
+ * "Describe a drill" (H-DRILL): a coach's words in, Duna's proposed scene
+ * out. Nothing is saved: the coach reviews the proposal, then edits or
+ * saves it with `saveVersion` like any drill.
+ */
+export const trainingDrillsDescribeInputSchema = z.object({
+  description: z.string().trim().min(20).max(2000),
+});
+
+export const trainingDrillsProposalSchema = z.object({
+  /** Where the proposal came from: Duna's model, or the demo club's example. */
+  source: z.enum(["model", "demo"]),
+  /** The proposed `duna.drill/2` document. Data only; validated on the server. */
+  scene: z.record(z.string(), z.unknown()),
+  /** The scene validator's verdict on the proposal (errors first). */
+  validation: z.object({
+    ok: z.boolean(),
+    issues: z.array(
+      z.object({
+        level: z.enum(["error", "warning", "info"]),
+        message: z.string().min(1),
+      }),
+    ),
+  }),
+  details: z.object({
+    title: z.string().min(1).max(160),
+    focus: z.string().min(1).max(80),
+    summary: z.string().max(500),
+    purpose: z.string().max(2000),
+    level: z.string().min(1).max(80),
+    durationMinutes: z.number().int().min(1).max(480),
+    players: trainingDrillsPlayersSchema,
+    intensity: z.number().int().min(1).max(10),
+    equipment: z.array(z.string().max(80)).max(20),
+    coachingCues: z.array(z.string().max(300)).max(20),
+  }),
+  /** What Duna had to assume because the words did not say, in plain sentences. */
+  assumptions: z.array(z.string().min(1).max(300)).max(12),
+});
+
+/** Whether "Describe a drill" can run here: the kill switch and Duna's AI. */
+export const trainingDrillsDescribeAvailabilitySchema = z.object({
+  enabled: z.boolean(),
+  configured: z.boolean(),
+  demo: z.boolean(),
+});
+
 export const trainingDrillsSubmitForReviewInputSchema = z.object({
   drillId: w3IdSchema,
   drillVersionId: w3IdSchema,
@@ -259,7 +343,11 @@ export const trainingDrillsPurchaseSchema = z.object({
   listingId: w3IdSchema,
   drillId: w3IdSchema,
   status: trainingDrillsPurchaseStatusSchema,
-  price: w3AmountSchema,
+  /**
+   * What was paid. Club money (docs/product/money-visibility.md): absent for
+   * actors without `payments:read`; never sent as zero.
+   */
+  price: w3AmountSchema.optional(),
   buyer: z.object({
     kind: z.enum(["organization", "person"]),
     id: w3IdSchema,
@@ -286,3 +374,6 @@ export type TrainingDrillsPurchase = z.infer<
   typeof trainingDrillsPurchaseSchema
 >;
 export type TrainingDrillsScene = z.infer<typeof trainingDrillsSceneSchema>;
+export type TrainingDrillsProposal = z.infer<
+  typeof trainingDrillsProposalSchema
+>;

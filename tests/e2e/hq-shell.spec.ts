@@ -179,11 +179,19 @@ test("a page not rebuilt yet opens from the new shell, and Today opens from it",
   await page.getByRole("link", { name: "Add a place" }).first().click();
   await expect(page).toHaveURL(hq("/setup/places/create"));
   await expect(page.locator(".hqs")).toHaveCount(1);
-  // The classic drill studio is the page still on the old design.
-  await page.goto(hq("/training/drills/classic"));
+  // The place layout studio is the page still on the old design: an
+  // immersive editor whose back link returns to the place on the new shell.
+  await page.goto(
+    hq("/setup/places/10000000-0000-4000-8000-000000000101/layout"),
+  );
   await expect(page.locator(".hqs")).toHaveCount(0);
+  await page.getByRole("link", { name: /^Back to / }).click();
+  await expect(page).toHaveURL(
+    hq("/setup/places/10000000-0000-4000-8000-000000000101"),
+  );
+  await expect(page.locator(".hqs")).toHaveCount(1);
   await page
-    .getByRole("navigation", { name: "Operator modules" })
+    .getByRole("navigation", { name: "Duna HQ" })
     .getByRole("link", { name: "Today", exact: true })
     .click();
   await expect(page).toHaveURL(hq("/"));
