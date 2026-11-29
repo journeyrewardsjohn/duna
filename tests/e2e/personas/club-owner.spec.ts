@@ -516,7 +516,34 @@ test.describe("CO-12 Grow: reports, marketing and the website", () => {
       page.getByRole("list", { name: "Delivery to each person" }),
     ).toContainText("Maya Chen");
   });
-  test.fixme("CO-12.3 Change the website, preview it and publish after a confirm [B8a, H12]", async () => {});
+  test("CO-12.3 Change the website, preview it and publish after a confirm", async ({
+    page,
+  }) => {
+    await openHqArea(page, "Website");
+    await page
+      .getByRole("button", { name: /^Headline and introduction/ })
+      .click();
+    await page
+      .getByRole("textbox", { name: "Headline" })
+      .fill("Winter leagues start 6 January");
+    await page.getByRole("button", { name: "Save change" }).click();
+    await expectToast(page, "Saved. Not published yet");
+    const heading = page
+      .frameLocator('iframe[title^="Preview"]')
+      .getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText("Winter leagues start 6 January");
+    await pressAndConfirm(
+      page,
+      page.getByRole("button", { name: "Publish", exact: true }),
+      "confirm",
+      { confirmButton: "Publish to website" },
+    );
+    await expect(page.getByText("Up to date", { exact: true })).toBeVisible();
+    // Undo exists: an earlier version can be made live again.
+    await expect(
+      page.getByRole("button", { name: "Make live again" }),
+    ).toBeVisible();
+  });
 });
 
 test.describe("CO-13 Identity chrome", () => {
