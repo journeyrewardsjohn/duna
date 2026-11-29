@@ -26,7 +26,6 @@ import {
   Numerals,
   Rise,
   Text,
-  ThemeOverride,
   Title,
   useHaptics,
   useTheme,
@@ -34,6 +33,7 @@ import {
 import { useContext } from "react";
 import { usePlayerRuntime } from "../../../runtime";
 import { ROUTES, routesForTab, type RouteKey } from "../../app/router";
+import { BrandBand } from "../../app/BrandBand";
 import { useShell } from "../../app/ShellContext";
 import { ShellStatus } from "../../app/ShellStatus";
 import type { RouteEntry } from "../../app/shell-state";
@@ -275,40 +275,38 @@ export function ImproveHub({
       style={{ backgroundColor: colors.ground }}
       testID="hub-improve"
     >
-      <ThemeOverride theme="dark">
-        <View
-          style={[
-            styles.band,
-            {
-              backgroundColor: band,
-              paddingTop: edges.top + tokens.space["4"],
-              paddingLeft: edges.left + tokens.space["4"],
-              paddingRight: edges.right + tokens.space["4"],
-              paddingBottom: tokens.space["5"],
-              gap: tokens.space["3"],
-            },
-          ]}
-          testID="improve-band"
-        >
-          <View style={[styles.backdrop, { top: edges.top + 20 }]}>
-            <CrestBackdrop
-              color={tokens.brand.salt}
-              height={200}
-              opacity={0.12}
-            />
-          </View>
-          <Rise>
-            <View style={{ gap: tokens.space["1"] }}>
-              <Title style={{ color: tokens.brand.salt }}>Improve</Title>
-              <Text style={{ color: tokens.brand.salt }} variant="phone-meta">
-                Sand Rating, film, health and training
-              </Text>
-            </View>
-          </Rise>
-          <ShellStatus />
-          <RatingDoor selected={shown === "performance"} />
+      <BrandBand
+        ground={band}
+        style={[
+          styles.band,
+          {
+            paddingTop: edges.top + tokens.space["4"],
+            paddingLeft: edges.left + tokens.space["4"],
+            paddingRight: edges.right + tokens.space["4"],
+            paddingBottom: tokens.space["5"],
+            gap: tokens.space["3"],
+          },
+        ]}
+        testID="improve-band"
+      >
+        <View style={[styles.backdrop, { top: edges.top + 20 }]}>
+          <CrestBackdrop
+            color={tokens.brand.salt}
+            height={200}
+            opacity={0.12}
+          />
         </View>
-      </ThemeOverride>
+        <Rise>
+          <View style={{ gap: tokens.space["1"] }}>
+            <Title style={{ color: tokens.brand.salt }}>Improve</Title>
+            <Text style={{ color: tokens.brand.salt }} variant="phone-meta">
+              Sand Rating, film, health and training
+            </Text>
+          </View>
+        </Rise>
+        <ShellStatus />
+        <RatingDoor selected={shown === "performance"} />
+      </BrandBand>
       <View
         style={[
           large ? styles.doorsStacked : styles.doors,

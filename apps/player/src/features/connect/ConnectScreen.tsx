@@ -33,7 +33,6 @@ import {
   Rally,
   Rise,
   Text,
-  ThemeOverride,
   Title,
   useHaptics,
   useTheme,
@@ -51,6 +50,7 @@ import {
 } from "@duna/tideline-core";
 import { useContext, useMemo, useState } from "react";
 import { usePlayerRuntime } from "../../../runtime";
+import { BrandBand } from "../../app/BrandBand";
 import { useShell } from "../../app/ShellContext";
 import { ShellStatus } from "../../app/ShellStatus";
 import {
@@ -172,82 +172,80 @@ function ConnectBand({
     badge: route === "messages" ? model.unread : undefined,
   }));
   return (
-    <ThemeOverride theme="dark">
+    <BrandBand
+      ground={band}
+      style={[
+        styles.band,
+        {
+          paddingTop: edges.top + tokens.space["4"],
+          paddingLeft: edges.left + tokens.space["4"],
+          paddingRight: edges.right + tokens.space["4"],
+          paddingBottom: tokens.space["5"],
+          gap: tokens.space["4"],
+        },
+      ]}
+      testID="connect-band"
+    >
+      <View style={[styles.backdrop, { top: edges.top + 28 }]}>
+        <CrestBackdrop color={tokens.brand.dune} height={230} />
+      </View>
+      <Rise>
+        <View style={[styles.who, { gap: tokens.space["3"] }]}>
+          <Pressable
+            accessibilityHint="Opens your profile"
+            accessibilityLabel={`Your profile, ${player.displayName}`}
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={() => shell.open("you")}
+            style={({ pressed }) => (pressed ? PRESSED : null)}
+          >
+            <PersonAvatar
+              name={player.displayName}
+              photoUrl={player.avatarUrl}
+              ring
+              size={56}
+            />
+          </Pressable>
+          <View style={styles.flex}>
+            <Title style={{ color: tokens.brand.salt }}>Connect</Title>
+            <Text
+              numberOfLines={large ? 3 : 2}
+              style={{ color: tokens.brand.dune }}
+              testID="connect-headline"
+              variant="phone-meta"
+              weight={600}
+            >
+              {model.headline}
+            </Text>
+          </View>
+        </View>
+      </Rise>
+      <ShellStatus />
       <View
         style={[
-          styles.band,
-          {
-            backgroundColor: band,
-            paddingTop: edges.top + tokens.space["4"],
-            paddingLeft: edges.left + tokens.space["4"],
-            paddingRight: edges.right + tokens.space["4"],
-            paddingBottom: tokens.space["5"],
-            gap: tokens.space["4"],
-          },
+          large ? styles.doorsStacked : styles.doors,
+          { gap: tokens.space["2"] },
         ]}
-        testID="connect-band"
       >
-        <View style={[styles.backdrop, { top: edges.top + 28 }]}>
-          <CrestBackdrop color={tokens.brand.dune} height={230} />
-        </View>
-        <Rise>
-          <View style={[styles.who, { gap: tokens.space["3"] }]}>
-            <Pressable
-              accessibilityHint="Opens your profile"
-              accessibilityLabel={`Your profile, ${player.displayName}`}
-              accessibilityRole="button"
-              hitSlop={6}
-              onPress={() => shell.open("you")}
-              style={({ pressed }) => (pressed ? PRESSED : null)}
-            >
-              <PersonAvatar
-                name={player.displayName}
-                photoUrl={player.avatarUrl}
-                ring
-                size={56}
-              />
-            </Pressable>
-            <View style={styles.flex}>
-              <Title style={{ color: tokens.brand.salt }}>Connect</Title>
-              <Text
-                numberOfLines={large ? 3 : 2}
-                style={{ color: tokens.brand.dune }}
-                testID="connect-headline"
-                variant="phone-meta"
-                weight={600}
-              >
-                {model.headline}
-              </Text>
-            </View>
-          </View>
-        </Rise>
-        <ShellStatus />
-        <View
-          style={[
-            large ? styles.doorsStacked : styles.doors,
-            { gap: tokens.space["2"] },
-          ]}
-        >
-          {doors.map((door, index) => {
-            const words = model.doors[door.route];
-            return (
-              <Door
-                badge={door.badge}
-                index={index}
-                key={door.kind}
-                kind={door.kind}
-                label={words.label}
-                line={words.line}
-                onPress={() => shell.open(door.route)}
-                selected={selected === door.route}
-                stacked={large}
-                title={words.title}
-              />
-            );
-          })}
-        </View>
+        {doors.map((door, index) => {
+          const words = model.doors[door.route];
+          return (
+            <Door
+              badge={door.badge}
+              index={index}
+              key={door.kind}
+              kind={door.kind}
+              label={words.label}
+              line={words.line}
+              onPress={() => shell.open(door.route)}
+              selected={selected === door.route}
+              stacked={large}
+              title={words.title}
+            />
+          );
+        })}
       </View>
-    </ThemeOverride>
+    </BrandBand>
   );
 }
 

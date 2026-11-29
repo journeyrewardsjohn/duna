@@ -35,6 +35,7 @@ import { shellPlan } from "./layout-plan";
 import { ROUTES, tabDefinition, type TabKey } from "./router";
 import { SCREENS } from "./screens";
 import { RouteEntryContext, ShellContext, useShell } from "./ShellContext";
+import { BandStatusBarContext } from "./BrandBand";
 import { EdgeSwipeBack } from "./EdgeSwipeBack";
 import {
   isRouteActive,
@@ -238,6 +239,11 @@ export function TabRoot({
     if (state.tab === tab) setVisited(true);
   }, [state.tab, tab]);
   const shown = visibleRoute(state, tab, plan.sideBySide && visited ? 2 : 1);
+  // A hub's brand band sets the status bar only while it is what the bar
+  // sits over: this tab is showing, nothing covers the window, no detail is
+  // pushed over the hub, and the bar does not span two panes' grounds.
+  const bandOwnsStatusBar =
+    state.tab === tab && !state.window && !plan.sideBySide && !selected;
   const detail: ReactNode =
     shown && ROUTES[shown.key].presentation === "pane" ? (
       <RouteStack entry={shown} showBack={plan.showBack} tab={tab} />
@@ -304,7 +310,9 @@ export function TabRoot({
       testID={`tab-${tab}`}
     >
       <SideBySideContext.Provider value={plan.sideBySide}>
-        {content}
+        <BandStatusBarContext.Provider value={bandOwnsStatusBar}>
+          {content}
+        </BandStatusBarContext.Provider>
       </SideBySideContext.Provider>
       {tab === "improve" && shell ? (
         <FilmLayer active={isRouteActive(state, "video")} />
