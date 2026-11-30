@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { MatchSummary } from "@duna/core";
+import { demoPlayer } from "@duna/core/demo";
+import { ratingSnapshot } from "../home/home-model";
 import { ratingRingLabel, ratingRingModel } from "@duna/tideline-core";
 import {
   isProvisional,
   movements,
+  ratingFigure,
   ratingRingProps,
   reliabilityOf,
   trendPoints,
@@ -173,5 +176,34 @@ describe("recent matches and the trend", () => {
 
   it("says what counts in two sentences", () => {
     expect(WHAT_COUNTS).toHaveLength(2);
+  });
+});
+
+describe("ratingFigure (M-P8: the Improve hub and the Sand Rating agree)", () => {
+  it("writes an established rating to two decimals", () => {
+    expect(ratingFigure(demoPlayer.rating)).toBe("4.62");
+  });
+
+  it("is null with no rating and while provisional", () => {
+    expect(ratingFigure(undefined)).toBeNull();
+    expect(
+      ratingFigure({ ...demoPlayer.rating, confidence: "Provisional" }),
+    ).toBeNull();
+  });
+
+  it("matches the ring's value and Home's snapshot for every confidence", () => {
+    for (const confidence of [
+      "Provisional",
+      "Developing",
+      "Reliable",
+      "Locked",
+    ] as const) {
+      const rating = { ...demoPlayer.rating, confidence };
+      const ring = ratingRingProps({ rating }).value;
+      const home = ratingSnapshot(rating, [], demoPlayer.id).value;
+      const figure = ratingFigure(rating);
+      expect(ring === null ? null : ring!.toFixed(2)).toBe(figure);
+      expect(home === null ? null : home.toFixed(2)).toBe(figure);
+    }
   });
 });

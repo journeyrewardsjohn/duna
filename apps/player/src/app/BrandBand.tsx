@@ -14,7 +14,8 @@
 import { StatusBar } from "expo-status-bar";
 import { createContext, useContext, type ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
-import { ThemeOverride } from "@duna/ui/native";
+import { ThemeOverride, useTheme } from "@duna/ui/native";
+import type { RouteBand } from "./router";
 
 /** True while this pane's top band is what the status bar sits over. */
 export const BandStatusBarContext = createContext(false);
@@ -43,4 +44,17 @@ export function BrandBand({
       </View>
     </ThemeOverride>
   );
+}
+
+/**
+ * A band's fill (M-P8). Night Court lifts to the raised surface in dark
+ * appearance (a Night Court band on a Night Court ground would vanish);
+ * Tidewater is the same blue in both.
+ */
+export function useBandGround(band: RouteBand): string {
+  const { colors, scheme, tokens } = useTheme();
+  if (band === "tidewater") return tokens.ramp["tideblue-600"];
+  return scheme === "dark"
+    ? colors["surface-raised"]
+    : tokens.brand["night-court"];
 }

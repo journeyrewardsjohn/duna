@@ -9,7 +9,6 @@
  * accessible form either way.
  */
 import { ScrollView, StyleSheet, View } from "react-native";
-import { demoMatches } from "@duna/core/demo";
 import {
   EmptyState,
   Numerals,
@@ -36,6 +35,7 @@ import {
   trendSummary,
   WHAT_COUNTS,
 } from "./rating-model";
+import { useRatedPlayer } from "./use-rated-player";
 
 export function RatingHomeScreen() {
   const runtime = usePlayerRuntime();
@@ -47,10 +47,7 @@ export function RatingHomeScreen() {
   // size that still shows its label.
   const ringSize = Math.max(240, Math.min(260, pane.width - 64));
   const { colors, tokens } = useTheme();
-  const player = runtime.dashboard?.player;
-  const matches =
-    runtime.dashboard?.recentMatches ??
-    (runtime.mode === "preview" ? demoMatches : []);
+  const { player, matches, loading } = useRatedPlayer();
   const list = useMemo(
     () => movements(matches, player?.id),
     [matches, player?.id],
@@ -86,9 +83,11 @@ export function RatingHomeScreen() {
           {...ratingRingProps({ rating: player?.rating })}
         />
         <Text style={styles.center} tone="text-2" variant="phone-meta">
-          {provisional
-            ? "Your Sand Rating shows as a dash until a few confirmed matches give it enough to go on."
-            : `${player?.rating.confidence ?? ""} · beach doubles`}
+          {loading
+            ? "Loading your Sand Rating."
+            : provisional
+              ? "Your Sand Rating shows as a dash until a few confirmed matches give it enough to go on."
+              : `${player?.rating.confidence ?? ""} · beach doubles`}
         </Text>
       </View>
 

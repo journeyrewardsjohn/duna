@@ -1,0 +1,195 @@
+/* Sign in and sign up. White page, one headline, one dark button; the
+   photograph sits under a night-court wash with the brand line on glass. */
+.auth {
+  background: var(--td-surface);
+  color: var(--td-text);
+  display: grid;
+  gap: var(--td-space-4);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100svh;
+  padding: var(--td-space-4);
+}
+
+.auth__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--td-space-6);
+  order: 2;
+  padding: var(--td-space-4) var(--td-space-2) var(--td-space-6);
+}
+
+.auth__brand {
+  align-self: flex-start;
+}
+
+.auth__body {
+  display: grid;
+  gap: var(--td-space-4);
+  max-width: 30rem;
+}
+
+.auth__title {
+  font-family: var(--td-font-brand);
+  font-size: clamp(2.5rem, 9vw, 4.25rem);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.auth__lead {
+  color: var(--td-text-2);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.auth__primary {
+  align-items: center;
+  background: var(--td-action);
+  border-radius: var(--td-radius-pill);
+  color: var(--td-on-action);
+  display: flex;
+  font-size: 1rem;
+  font-weight: 500;
+  gap: var(--td-space-2);
+  justify-content: center;
+  margin-top: var(--td-space-2);
+  min-height: 3.5rem;
+  padding: 0 var(--td-space-6);
+  text-decoration: none;
+  transition: transform var(--td-duration-hover) var(--td-ease-ui);
+}
+
+.auth__primary:active {
+  transform: scale(0.98);
+}
+
+.auth__primary:focus-visible,
+.auth__alternate a:focus-visible {
+  outline: 2px solid var(--td-focus-ring);
+  outline-offset: 3px;
+}
+
+.auth__secure {
+  align-items: center;
+  color: var(--td-text-2);
+  display: flex;
+  font-size: 0.8125rem;
+  gap: var(--td-space-2);
+  justify-content: center;
+  margin: 0;
+}
+
+.auth__alternate {
+  border-top: 1px solid var(--td-line);
+  color: var(--td-text-2);
+  font-size: 0.9375rem;
+  margin: var(--td-space-2) 0 0;
+  padding-top: var(--td-space-4);
+  text-align: center;
+}
+
+.auth__alternate a {
+  color: var(--td-text);
+  font-weight: 500;
+  text-underline-offset: 5px;
+}
+
+.auth__photo {
+  aspect-ratio: 4 / 3;
+  background: var(--td-brand-night-court);
+  border-radius: 28px;
+  isolation: isolate;
+  order: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+.auth__photo img {
+  object-fit: cover;
+  object-position: 68% 50%;
+}
+
+/* The wash that makes glass legible over the photograph. */
+.auth__photo::after {
+  background:
+    radial-gradient(60% 70% at 0% 100%, rgb(42 82 130 / 55%), transparent 70%),
+    linear-gradient(180deg, rgb(14 26 34 / 5%) 30%, rgb(14 26 34 / 72%) 100%);
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.auth__glass {
+  background: rgb(46 62 74 / 62%);
+  border-radius: 24px;
+  bottom: var(--td-space-3);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 38%),
+    0 24px 48px -24px rgb(6 14 20 / 55%);
+  color: #fff;
+  left: var(--td-space-3);
+  padding: var(--td-space-4) var(--td-space-5);
+  position: absolute;
+  right: var(--td-space-3);
+  z-index: 1;
+}
+
+@supports (
+  (backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))
+) {
+  .auth__glass {
+    -webkit-backdrop-filter: blur(24px) saturate(1.3);
+    backdrop-filter: blur(24px) saturate(1.3);
+    background: rgb(255 255 255 / 16%);
+  }
+}
+
+.auth__line {
+  font-family: var(--td-font-brand);
+  font-size: clamp(1.5rem, 4vw, 2.5rem);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  margin: 0;
+}
+
+.auth__sub {
+  color: rgb(255 255 255 / 84%);
+  font-size: 0.9375rem;
+  margin: var(--td-space-2) 0 0;
+}
+
+@media (min-width: 900px) {
+  .auth {
+    gap: var(--td-space-6);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: var(--td-space-6);
+  }
+
+  .auth__panel {
+    order: 1;
+    padding: var(--td-space-6) var(--td-space-12);
+  }
+
+  .auth__body {
+    margin-block: auto;
+  }
+
+  .auth__photo {
+    aspect-ratio: auto;
+    min-height: calc(100svh - 2 * var(--td-space-6));
+    order: 2;
+  }
+
+  .auth__glass {
+    bottom: var(--td-space-6);
+    left: var(--td-space-6);
+    max-width: 26rem;
+    padding: var(--td-space-6);
+    right: auto;
+  }
+}
