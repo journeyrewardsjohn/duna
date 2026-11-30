@@ -15,9 +15,11 @@ export interface GlassProps extends ComponentProps<"div"> {
   as?: ElementType;
 }
 
-const development = () =>
-  (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process?.env
-    ?.NODE_ENV !== "production";
+/**
+ * Read `process.env.NODE_ENV` directly: the bundler inlines it, so the server
+ * and the browser agree and the markup hydrates.
+ */
+const development = () => process.env.NODE_ENV !== "production";
 
 /**
  * Glass: a translucent pane that blurs what is behind it. It only looks like
