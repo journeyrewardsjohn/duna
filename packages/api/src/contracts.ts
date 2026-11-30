@@ -1670,6 +1670,24 @@ export const courtCalibrationSchema = z.object({
     .optional(),
   lens: z.string().max(80).optional(),
   zoomFactor: z.number().positive().max(30).optional(),
+  // From the recorder's court finder. "short" is 16 × 8 m, "full" 18 × 9 m.
+  courtSize: z.enum(["short", "full"]).optional(),
+  // False when nothing with a real-world size (a LiDAR camera height, a
+  // clearly read net) settled short versus full and the player's choice or
+  // the short-court default was used.
+  courtSizeCertain: z.boolean().optional(),
+  // False when the net height is an assumption rather than a reading.
+  netHeightSeen: z.boolean().optional(),
+  // The finder offered this outline as a suggestion, not a detection.
+  needsConfirmation: z.boolean().optional(),
+  // Which way is down in the camera frame, and the lens, so analysis can
+  // re-project the court later without the phone.
+  gravity: z
+    .array(z.number().min(-1.01).max(1.01))
+    .length(3)
+    .readonly()
+    .optional(),
+  focalLengthOverWidth: z.number().positive().max(10).optional(),
   warnings: z.array(z.string().max(240)).max(12).readonly(),
   calibratedAt: z.iso.datetime(),
 });

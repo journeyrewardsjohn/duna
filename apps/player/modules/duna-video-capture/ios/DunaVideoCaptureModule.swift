@@ -3448,16 +3448,9 @@ public final class DunaVideoCaptureModule: Module {
       )
     }.runOnQueue(.main)
 
-    AsyncFunction("startRecording") { (audioEnabled: Bool, promise: Promise) in
-      try DunaVideoCaptureController.shared.startRecording(
-        audioEnabled: audioEnabled,
-        promise: promise
-      )
-    }.runOnQueue(.main)
-
-    AsyncFunction("stopRecording") { (promise: Promise) in
-      DunaVideoCaptureController.shared.stopRecording(promise: promise)
-    }.runOnQueue(.main)
+    // Recording moved to the DunaCapture module. This module now only
+    // broadcasts live and helps import a video from the library; it is to be
+    // deleted once live runs on the new engine too.
 
     AsyncFunction("pickVideo") { (promise: Promise) in
       guard let parent = appContext?.utilities?.currentViewController() else {
