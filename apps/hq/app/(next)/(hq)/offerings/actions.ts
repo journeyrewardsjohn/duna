@@ -15,6 +15,7 @@ import {
   type DemoSessionChange,
 } from "@/components/offerings/demo-store";
 import {
+  creditPrice,
   saveInputFromItem,
   templateConfiguration,
   templateCover,
@@ -351,8 +352,12 @@ export async function saveGroupRuleAction(input: {
   return run("groupRule", async () => {
     const item = await offering(input.itemId);
     if (input.rule) {
+      // The same validation (and words) the server applies on save,
+      // credits included: the private-lesson price must cover the booking.
       const check = validateParticipationRuleV2(input.rule, {
         capacity: input.capacity,
+        allowCredits: item.allowCredits,
+        creditCost: creditPrice(item),
       });
       if (!check.rule) {
         const error = new Error(check.issues.join(" "));

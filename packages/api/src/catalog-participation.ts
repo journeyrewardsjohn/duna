@@ -30,6 +30,7 @@ import {
   type LedgerPosting,
   type ParticipationCreditTier,
   type ParticipationMinimumOutcome,
+  type SoloPrivateOfferStatus,
 } from "@duna/core";
 import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { stableHash } from "./canonical";
@@ -52,6 +53,13 @@ import {
   loadDecision,
   queueParticipationNotices,
 } from "./services/participation/catalog";
+import {
+  bookingSoloPrivateOffer,
+  lapseSoloPrivateAnswers,
+  queueSoloPrivateOfferNotice,
+  refundSoloPrivateSupplement,
+  runSoloPrivateAtLock,
+} from "./services/participation/solo-private";
 
 export class CatalogParticipationError extends Error {
   constructor(
@@ -866,6 +874,18 @@ export async function refundCancelledOccurrenceBookings(input: {
       results.push({ ...base, refundStatus: "released" });
       continue;
     }
+    // A booking that ran as a private also paid a difference on its own
+    // order: it comes back too.
+    const supplement = await refundSoloPrivateSupplement({
+      organizationId: input.organizationId,
+      fulfillment: booking.fulfillment,
+      actor: await systemActor(
+        input.actorPersonId ?? booking.order.buyerPersonId,
+        input.organizationId,
+      ),
+      reason: refundReason,
+      now: input.now,
+    });
     try {
       const refund = await refundOrganizationOrder({
         actor: await systemActor(
@@ -882,7 +902,7 @@ export async function refundCancelledOccurrenceBookings(input: {
       results.push({
         ...base,
         refundStatus:
-          refund.status === "failed"
+          refund.status === "failed" || supplement === "review-required"
             ? "review-required"
             : booking.reservedCredits > 0
               ? "credits-restored"
@@ -1001,6 +1021,19 @@ export async function evaluateCatalogSessionParticipation(input: {
       return { occurrenceId: occurrence.id, status: "no-rules", ...empty };
     }
     if (!input.force && input.now < effectiveLockAt(decision)) {
+      // The solo private offer: a second player lapses any acceptance; a
+      // sole player whose offer opened hears about it once.
+      if (resolved.soloPrivateOffer) {
+        await lapseSoloPrivateAnswers({
+          occurrenceId: occurrence.id,
+          now: input.now,
+        });
+        await queueSoloPrivateOfferNotice({
+          occurrence,
+          decision,
+          now: input.now,
+        });
+      }
       return {
         occurrenceId: occurrence.id,
         status: "not-due",
@@ -1021,8 +1054,29 @@ export async function evaluateCatalogSessionParticipation(input: {
       decided === "cancel-under-minimum" && input.now >= occurrence.startsAt;
     const forcedRun =
       decided === "cancel-under-minimum" && decision.forcedOutcome === "run";
+    // The solo private offer: the only booked player agreed to run it as a
+    // private lesson. The difference is charged and the booking settled at
+    // the private price before the decision is claimed; if that fails,
+    // nothing changed and the usual call-off runs.
+    const soloPrivate =
+      decided === "cancel-under-minimum" &&
+      !decidedLate &&
+      !forcedRun &&
+      resolved.soloPrivateOffer
+        ? await runSoloPrivateAtLock({
+            occurrence,
+            rule: resolved,
+            forcedRun,
+            late: decidedLate,
+            actorPersonId: input.actorPersonId,
+            requestId: input.requestId,
+            now: input.now,
+          })
+        : { ran: false as const };
     const outcome: ParticipationMinimumOutcome =
-      decidedLate || forcedRun ? "run-under-minimum" : decided;
+      decidedLate || forcedRun || soloPrivate.ran
+        ? "run-under-minimum"
+        : decided;
     // Claiming the decision in one statement means two concurrent runs cannot
     // both decide; the loser re-reads what the winner recorded.
     const claimed = await database
@@ -1094,6 +1148,7 @@ export async function evaluateCatalogSessionParticipation(input: {
           minParticipants: rules.minParticipants,
           minimumPolicy: rules.minimumPolicy,
           forcedRun,
+          ...(soloPrivate.ran ? { soloPrivate: true } : {}),
         }),
         reason:
           outcome === "cancel-under-minimum"
@@ -1102,9 +1157,11 @@ export async function evaluateCatalogSessionParticipation(input: {
               ? `Session had ${headcount} of the ${rules.minParticipants} players it needs, but had already started when this was decided. It was not cancelled automatically.`
               : forcedRun
                 ? `Session runs with ${headcount} players, under its minimum of ${rules.minParticipants}, because the club chose to run it anyway.`
-                : outcome === "run-under-minimum"
-                  ? `Session runs with ${headcount} players, under its minimum of ${rules.minParticipants}.`
-                  : `Session confirmed with ${headcount} players.`,
+                : soloPrivate.ran
+                  ? `Session runs as a private lesson: the one booked player agreed to pay ${soloPrivate.privateCredits} credits.`
+                  : outcome === "run-under-minimum"
+                    ? `Session runs with ${headcount} players, under its minimum of ${rules.minParticipants}.`
+                    : `Session confirmed with ${headcount} players.`,
         traceId: input.requestId,
         createdAt: input.now,
       });
@@ -1128,10 +1185,26 @@ export async function evaluateCatalogSessionParticipation(input: {
             kind:
               outcome === "cancel-under-minimum"
                 ? "cancelled-low"
-                : "confirmed",
+                : soloPrivate.ran
+                  ? "solo-private-confirmed"
+                  : "confirmed",
             at: input.now,
           })
         : [];
+      if (soloPrivate.ran) {
+        // The coach is told the session became a private (owner question:
+        // the coach does not have to agree).
+        for (const coach of occurrence.coachPersonIds) {
+          notices.push({
+            organizationId,
+            subjectId: occurrence.id,
+            recipientPersonId: coach,
+            bookingId: null,
+            kind: "staff-private",
+            scheduledFor: input.now,
+          });
+        }
+      }
       if (outcome === "cancel-under-minimum") {
         for (const coach of occurrence.coachPersonIds) {
           notices.push({
@@ -1154,6 +1227,7 @@ export async function evaluateCatalogSessionParticipation(input: {
         min: rules.minParticipants,
         capacity: occurrence.capacity,
         decidedLate,
+        soloPrivate: soloPrivate.ran,
       });
     }
     occurrence = mirrored;
@@ -1509,6 +1583,12 @@ export interface OperatorCatalogSessionOccurrence {
     readonly isMinor?: boolean;
     /** PART-B: a junior's guardian (the one who booked, else a linked guardian). */
     readonly guardianDisplayName?: string;
+    /** The solo private offer's state; `extraCredits` with `payments:read` only. */
+    readonly soloPrivateOffer?: {
+      readonly status: SoloPrivateOfferStatus;
+      readonly answeredAt?: string;
+      readonly extraCredits?: number;
+    };
   }[];
 }
 
@@ -1522,6 +1602,15 @@ function configurationId(value: unknown): string | undefined {
 }
 
 const NO_ID = "00000000-0000-4000-8000-000000000000";
+
+/** The session's offer without the club's private price. */
+function withoutPrivateCredits(
+  offer: NonNullable<OccurrenceParticipationState["soloPrivateOffer"]>,
+): NonNullable<OccurrenceParticipationState["soloPrivateOffer"]> {
+  const kept = { ...offer };
+  delete (kept as { privateCredits?: number }).privateCredits;
+  return kept;
+}
 
 /**
  * Rosters with headcount, minimum, settlement state, coach, court, venue and
@@ -1737,6 +1826,15 @@ export async function loadOperatorCatalogSessionOccurrences(input: {
       participation: picture
         ? {
             ...picture.state,
+            // The private price is club money: staff without payments:read
+            // see that an offer exists and its state, never the credits.
+            ...(picture.state.soloPrivateOffer && !seesMoney
+              ? {
+                  soloPrivateOffer: withoutPrivateCredits(
+                    picture.state.soloPrivateOffer,
+                  ),
+                }
+              : {}),
             minimumPolicy: picture.rule.minimumPolicy,
             settlementBasis: picture.rule.legacySettlementBasis ?? "cutoff",
             decidedAt: occurrence.participationDecidedAt?.toISOString(),
@@ -1794,6 +1892,32 @@ export async function loadOperatorCatalogSessionOccurrences(input: {
                   : undefined,
           isMinor,
           ...(guardian ? { guardianDisplayName: guardian } : {}),
+          ...(() => {
+            if (!picture?.rule.soloPrivateOffer || !booking.confirmed) {
+              return {};
+            }
+            const offer = bookingSoloPrivateOffer({
+              rule: picture.rule,
+              decision: picture.decision,
+              lockAt: picture.lockAt,
+              confirmedPlaces: picture.confirmed,
+              booking,
+              now: input.now,
+            });
+            return offer
+              ? {
+                  soloPrivateOffer: {
+                    status: offer.status,
+                    ...(offer.answeredAt
+                      ? { answeredAt: offer.answeredAt }
+                      : {}),
+                    ...(seesMoney
+                      ? { extraCredits: offer.extraCredits ?? 0 }
+                      : {}),
+                  },
+                }
+              : {};
+          })(),
         };
       }),
     };

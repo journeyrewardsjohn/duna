@@ -162,6 +162,7 @@ at its first booking; editing the offering changes only unbooked sessions.
 | `player.bookCatalogSessions`                        | signed in                                             | Book up to 20 session occurrences with credits; atomic by default, per-session results                                                                                                                                                                                                                                  |
 | `player.catalogSessionBookings`                     | signed in                                             | The schedule; `participation` adds `displayState`, `lockAt`, `freeCancelUntil`; `lateCancelCharge`                                                                                                                                                                                                                      |
 | `player.cancelCatalogSessionBooking`                | signed in                                             | Free before the decision; after it, needs acknowledgement and returns `chargedCredits` (the final price)                                                                                                                                                                                                                |
+| `player.answerSoloPrivateOffer`                     | booker, payer, adult participant, verified guardian   | The solo private offer: `accept` or `decline` before the lock; accepting checks the paying wallet covers the difference (`PRECONDITION_FAILED` if not); the server sets the price; idempotent                                                                                                                           |
 | `operator.catalogSessionOccurrences`                | `sessions:read`                                       | Rosters with the snapshot rule, `displayState`, attendance; `atStake*` with `payments:read`. PART-B: `coach`, `court`, `venue` (null when none), per booking `isMinor` and `guardianDisplayName` (never an age or birth date); optional `occurrenceId` reads one session; fixed query count; demo fixtures in demo mode |
 | `operator.settleCatalogSessionOccurrence`           | `payments:write`                                      | Decide early, or settle a 289 attendance-priced session                                                                                                                                                                                                                                                                 |
 
@@ -189,6 +190,15 @@ Invariants an integration must preserve:
 - Only an adult with a verified, reviewed guardianship that carries spending
   approval may book for a dependent. The booking belongs to the dependent; the
   order belongs to whoever's wallet paid. A dependent can see but not cancel it.
+- The solo private offer (optional `soloPrivateOffer` on the rule, credits
+  only): the public summary carries its terms, each occurrence's
+  `participation.soloPrivateOffer` its state and times, and each
+  `player.catalogSessionBookings` row `soloPrivateOffer` with the booking's
+  answer, `heldCredits`, `extraCredits` and `canAnswer`. At the decision an
+  accepted offer charges the difference as its own credit-paid order and
+  settles the booking at the private price in one transaction; if the wallet
+  no longer covers it, the usual call-off runs. Staff without
+  `payments:read` see the offer's state, never its credits.
 
 ## Add a score without an account (`public.addScore`, `player.addScore`, `admin.addScore`, SITE-3)
 

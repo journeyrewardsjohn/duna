@@ -10,6 +10,7 @@ import {
   matchParticipationPreset,
   MAX_PARTICIPATION_CAPACITY,
   PARTICIPATION_POLICY,
+  PARTICIPATION_SOLO_PRIVATE_DEFAULT_OPENS_MINUTES,
   PARTICIPATION_PRESETS,
   participationPreset,
   readParticipationRuleV2,
@@ -46,7 +47,18 @@ export interface RuleDraft {
   /** "Price by group size" switched on. */
   readonly priceBySize: boolean;
   readonly ladder: readonly LadderRowDraft[];
+  /** "If only one player has booked, offer them a private lesson". */
+  readonly soloPrivate: boolean;
+  /** What the private lesson costs, in credits. Typed by the club; never a default. */
+  readonly privateCredits: number | null;
+  /** How long before the decision the offer opens. */
+  readonly privateOpensMinutes: number;
 }
+
+/** When the private-lesson offer can open, in minutes before the decision. */
+export const SOLO_PRIVATE_OPENS_CHOICES: readonly number[] = [
+  60, 180, 360, 720, 1_440, 2_880, 4_320, 10_080,
+];
 
 /** Times the group can be decided, in minutes before the start. */
 export const LOCK_CHOICES: readonly number[] = [
@@ -96,6 +108,11 @@ export function draftFromRule(
     waitlist: rule?.waitlist ?? false,
     priceBySize: (rule?.tiers.length ?? 0) > 0,
     ladder: rule ? ladderFromTiers(rule) : [],
+    soloPrivate: rule?.soloPrivateOffer !== undefined,
+    privateCredits: rule?.soloPrivateOffer?.privateCredits ?? null,
+    privateOpensMinutes:
+      rule?.soloPrivateOffer?.opensMinutesBeforeLock ??
+      PARTICIPATION_SOLO_PRIVATE_DEFAULT_OPENS_MINUTES,
   };
 }
 
@@ -119,6 +136,13 @@ export function draftFromPreset(
     ladder: preset.priceBySize
       ? [{ from: preset.rule.minParticipants, credits: null }]
       : [],
+    // The private offer only fits a rule that calls a session off.
+    soloPrivate:
+      current.soloPrivate &&
+      preset.rule.minParticipants >= 2 &&
+      preset.rule.minimumPolicy === "cancel",
+    privateCredits: current.privateCredits,
+    privateOpensMinutes: current.privateOpensMinutes,
   };
 }
 
@@ -188,6 +212,14 @@ export function ruleInputFromDraft(draft: RuleDraft): Record<string, unknown> {
       : {}),
     waitlist: draft.waitlist,
     tiers: draft.priceBySize ? ladderTiers(draft.ladder, draft.capacity) : [],
+    ...(draft.soloPrivate
+      ? {
+          soloPrivateOffer: {
+            privateCredits: draft.privateCredits ?? undefined,
+            opensMinutesBeforeLock: draft.privateOpensMinutes,
+          },
+        }
+      : {}),
   };
 }
 
@@ -338,5 +370,8 @@ export function ruleSentenceText(
     rule.minimumPolicy === "cancel"
       ? "cancel and return credits or payment"
       : "run it anyway";
-  return `Runs with at least ${rule.minParticipants} ${noun}. We decide ${lockPhrase(lock)} before it starts. If fewer are booked, ${outcome}.${rule.waitlist ? " When it's full, keep a waitlist." : ""}`;
+  const privateOffer = rule.soloPrivateOffer
+    ? ` If only one player has booked, they can run it as a private lesson for ${rule.soloPrivateOffer.privateCredits} credit${rule.soloPrivateOffer.privateCredits === 1 ? "" : "s"}.`
+    : "";
+  return `Runs with at least ${rule.minParticipants} ${noun}. We decide ${lockPhrase(lock)} before it starts. If fewer are booked, ${outcome}.${privateOffer}${rule.waitlist ? " When it's full, keep a waitlist." : ""}`;
 }
