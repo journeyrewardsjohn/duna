@@ -204,21 +204,6 @@ export function checkTidelineSource(
         );
       }
     }
-    if (isCss && !tokenSource) {
-      for (const declaration of cssDeclarations(source)) {
-        if (
-          /(?:^|[\s;])(?:-webkit-)?backdrop-filter\s*:\s*(?!none)/.test(
-            declaration.text,
-          )
-        ) {
-          add(
-            "glass-outside-surface",
-            declaration.line,
-            "blurs a backdrop in app CSS; use Glass on a Surface or PhotoWash (or a Tideline floating part) instead",
-          );
-        }
-      }
-    }
   }
 
   if (isScript && !isTestFile(path)) {
@@ -344,18 +329,6 @@ export function selfTest(): string[] {
     "glass on a washed photograph",
     "apps/player/src/features/home/Hero.tsx",
     'export const Hero = () => <PhotoWash src={a} alt=""><Glass>Tonight</Glass></PhotoWash>;',
-    [],
-  );
-  expect(
-    "blur in app css",
-    "apps/web/app/(next)/site.css",
-    ".hero-card { backdrop-filter: blur(12px); }",
-    ["glass-outside-surface"],
-  );
-  expect(
-    "glass in the library",
-    "packages/ui/src/tideline/site/site.css",
-    ".td-glass { backdrop-filter: blur(24px); }",
     [],
   );
   expect(

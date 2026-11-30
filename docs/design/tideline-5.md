@@ -223,12 +223,15 @@ Skeleton timing is `LoadingState skeleton=...` from the state parts.
 - `pnpm verify:design-system` (the Tideline guard,
   `scripts/design-contracts/tideline-guard.ts`), rule
   `glass-outside-surface`: a migrated app file that renders `<Glass>` with
-  no dark `Surface`, `PhotoWash` or `GlassGround` in the same file fails, and
-  so does migrated app CSS that blurs a backdrop itself. Four site sheets
-  that blurred a backdrop before the rule existed are listed as exemptions
-  in `public.ts` and `web.ts`; the adoption packages delete those entries.
-  The existing rules still apply: tracking no tighter than -0.03em, Solar
-  only in live states, no `!important`.
+  no dark `Surface`, `PhotoWash` or `GlassGround` in the same file fails
+  (First light does not count). The existing rules still apply: tracking no
+  tighter than -0.03em, Solar only in live states, no `!important`.
+- Not checked yet: app CSS that blurs a backdrop itself. Five site sheets do
+  today (`apps/web/app/(next)/site.css`, `(site)/detail.css`,
+  `(site)/pages.css`, `(auth)/auth.css` and
+  `apps/web/components/discover/discover.css`). When the adoption packages
+  have moved them to `Glass` and the floating parts, add a
+  `backdrop-filter` check for app CSS to the same rule.
 - Unit tests in `packages/ui`: bracket connectors from data, pool order,
   ties and re-sort, the number roll's spoken text, the floating action's
   collapse, skeleton timing, glass only on a ground, and the native twins.
