@@ -357,6 +357,10 @@ Command: `vercel env ls production --scope suttonx --cwd <linked duna-web dir>` 
   before the deploy; it was not rehearsed on a Neon branch by B4/B5 (left to the orchestrator).
 - `TRAINING_MARKETPLACE_FEE_BPS` (basis points, e.g. `1500`): the owner's marketplace fee on paid
   drill listings. Unset, paid listings answer "not configured"; free listings work.
+- "Describe a drill" (H-DRILL, kill switch `training.describeDrill`) uses the AI Gateway credential
+  the training drafts already use (`AI_GATEWAY_API_KEY` or the Vercel OIDC token; model
+  `DUNA_TRAINING_MODEL`). Without it the box says "not configured" and no model call is made. No new
+  provider, no migration.
 - Owner decisions: who records the "Duna review" decision on a drill (no admin procedure yet); how
   a paid drill purchase reaches catalog checkout (listings carry no catalog item); scheduling a job
   that marks ended programs `completed` (reads already report them as completed).

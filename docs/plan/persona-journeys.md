@@ -209,7 +209,7 @@ parents, gets paid. Mostly on the phone (Pro, Watch); plans in HQ.
 | CH-7.1 | Opens the practice plan builder                                                                                    | HQ         | H7              | Main    |
 | CH-7.2 | Starts a drill from a description                                                                                  | HQ         | H8              | Main    |
 | CH-7.3 | Builds a plan with totals, diagrams, coach mode; prints it with diagrams                                           | HQ         | H7, B6b         | Planned |
-| CH-7.4 | Creates a drill with AI placing the players; edits and versions it                                                 | HQ         | B6d, H8         | Planned |
+| CH-7.4 | Creates a drill with AI placing the players; edits and versions it                                                 | HQ         | H-DRILL         | Main    |
 | CH-7.n | Runs coach mode and the 2D drill player on the phone or iPad                                                       | Pro        | M-R6            | Native  |
 | CH-8.1 | Opens Training on their programs                                                                                   | HQ         | H6              | Main    |
 | CH-8.2 | Opens a program's Roster and Schedule tabs (deep-linkable)                                                         | HQ         | H6, S3          | Planned |

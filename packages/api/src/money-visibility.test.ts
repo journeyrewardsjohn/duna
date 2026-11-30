@@ -19,6 +19,10 @@ import {
 } from "./contracts";
 import { reportsOverviewSchema } from "./contracts/reports";
 import {
+  trainingDrillsPurchaseSchema,
+  trainingDrillsPurchasesSchema,
+} from "./contracts/training-drills";
+import {
   MONEY_PATHS,
   REVIEWED_VISIBLE_PATHS,
   moneyVisibilityFor,
@@ -325,6 +329,25 @@ describe("operator procedures return money only to payments roles", () => {
       expect(JSON.stringify(report)).not.toMatch(/Minor"|amount/i);
     }
   });
+
+  // H-DRILL: what the club paid for store drills is club money.
+  it.each(ROLES)("operator.trainingDrills.purchases as %s", async (role) => {
+    const call = callerFor(role).operator.trainingDrills.purchases();
+    const scopes = scopesForRoles([role]);
+    if (!scopes.includes("*") && !scopes.includes("training:read")) {
+      await expect(call).rejects.toThrow();
+      return;
+    }
+    const purchases = await call;
+    expect(purchases.items.length).toBeGreaterThan(0);
+    if (SEES_AMOUNTS[role]) {
+      expect(purchases.items.every((item) => item.price)).toBe(true);
+    } else {
+      expectRedacted("trainingDrillPurchases", purchases, role);
+      // Absent, never zero; the state ("pending") stays.
+      expect(purchases.items.every((item) => item.status)).toBe(true);
+    }
+  });
 });
 
 const MONEY_LIKE =
@@ -372,6 +395,8 @@ describe("every money-like output field is reviewed", () => {
     workspace: operatorWorkspaceSchema,
     memberProfile: operatorMemberProfileSchema,
     reports: reportsOverviewSchema,
+    trainingDrillPurchases: trainingDrillsPurchasesSchema,
+    trainingDrillPurchase: trainingDrillsPurchaseSchema,
   };
   it.each(Object.keys(schemas) as MoneyRedactedOutput[])("%s", (output) => {
     const reviewed = new Set<string>([

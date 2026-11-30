@@ -17,6 +17,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  archiveDrillAction,
   delistAction,
   saveListingAction,
   setDrillScopeAction,
@@ -93,6 +94,65 @@ export function ShareWithClub({
           {toClub ? "Share with my club" : "Make it private"}
         </Button>
       </span>
+      {confirm.dialog}
+    </>
+  );
+}
+
+/**
+ * Archive a drill, or restore it (H-DRILL). Archived drills leave the
+ * library; plans keep the versions they use. Behind its capability switch.
+ */
+export function ArchiveDrill({
+  drill,
+}: {
+  readonly drill: Pick<
+    TrainingDrillsDetail,
+    "id" | "title" | "status" | "usedInPlans"
+  >;
+}) {
+  const router = useRouter();
+  const confirm = useConfirm();
+  const archived = drill.status === "archived";
+  return (
+    <>
+      <Button
+        onClick={() =>
+          void confirm
+            .run({
+              tier: "confirm",
+              title: archived
+                ? `Restore ${drill.title}?`
+                : `Archive ${drill.title}?`,
+              description: archived
+                ? "It comes back to the library for every coach who could see it."
+                : drill.usedInPlans > 0
+                  ? `It leaves the library. The ${drill.usedInPlans} ${drill.usedInPlans === 1 ? "plan" : "plans"} that use it keep their version. You can restore it from the library's archived drills.`
+                  : "It leaves the library. You can restore it from the library's archived drills.",
+              verb: archived ? "Restore it" : "Archive it",
+              cancelLabel: "Not now",
+              agentConfirm: archived
+                ? `Restores the drill ${drill.title}`
+                : `Archives the drill ${drill.title}`,
+              perform: async () =>
+                unwrap(
+                  await archiveDrillAction({
+                    drillId: drill.id,
+                    archived: !archived,
+                  }),
+                ),
+              success: archived ? "Drill restored" : "Drill archived",
+              report: reportFailure("hq.training.archive_drill_failed"),
+            })
+            .then((outcome) => {
+              if (outcome.status === "done") router.refresh();
+            })
+        }
+        size="sm"
+        variant="ghost"
+      >
+        {archived ? "Restore" : "Archive"}
+      </Button>
       {confirm.dialog}
     </>
   );

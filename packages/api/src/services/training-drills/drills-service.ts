@@ -351,6 +351,7 @@ export async function library(
   context: TrainingContext,
   input: Filters & {
     readonly scope: z.infer<typeof trainingDrillsLibraryScopeSchema>;
+    readonly archived?: boolean;
   },
 ): Promise<{ scope: typeof input.scope; items: Summary[] }> {
   if (!hasScope(context.actor, "training:write")) {
@@ -381,10 +382,14 @@ export async function library(
               ),
               purchasedCondition(context),
             );
+  // Archived drills are out of the library unless asked for (H-DRILL).
+  const archivedCondition = input.archived
+    ? eq(trainingDrills.status, "archived")
+    : ne(trainingDrills.status, "archived");
   const rows = await getDatabase()
     .select()
     .from(trainingDrills)
-    .where(and(scopeCondition, ...filterConditions(input)))
+    .where(and(scopeCondition, archivedCondition, ...filterConditions(input)))
     .orderBy(desc(trainingDrills.updatedAt), asc(trainingDrills.title))
     .limit(LIBRARY_LIMIT);
   return { scope: input.scope, items: await summaries(context, rows) };
@@ -577,6 +582,18 @@ async function detailOf(
       : typeof scoring.instructions === "string" && scoring.instructions
         ? { successCriteria: scoring.instructions.slice(0, 500) }
         : {}),
+    ...(row.sourceName && row.sourceUrl && row.sourceLicense
+      ? {
+          source: {
+            name: row.sourceName,
+            url: row.sourceUrl,
+            license: row.sourceLicense,
+            ...(row.sourceAttribution
+              ? { attribution: row.sourceAttribution }
+              : {}),
+          },
+        }
+      : {}),
     currentVersionId,
     versions: visibleVersions.map((version) => {
       const createdBy = peopleById.get(version.createdByPersonId ?? "");
@@ -888,6 +905,14 @@ export async function saveVersion(
                 ? { successCriteria: input.successCriteria }
                 : {}),
             },
+            ...(input.source
+              ? {
+                  sourceName: input.source.name,
+                  sourceUrl: input.source.url,
+                  sourceLicense: input.source.license,
+                  sourceAttribution: input.source.attribution ?? null,
+                }
+              : {}),
             currentVersionId: versionId,
             updatedAt: context.now,
           };
@@ -1038,6 +1063,52 @@ export async function setScope(
     drillId: row.id,
     scope: input.scope,
   });
+  return detailOf(context, await loadVisibleDrill(context, row.id));
+}
+
+/**
+ * Archive or restore a drill (H-DRILL). The same people who may edit it:
+ * the owner of a personal drill; a club drill's author or a manager. Duna
+ * and purchased drills are read-only. Plans keep the versions they pinned;
+ * an archived drill leaves the library and its store listing stays as it
+ * is (delist it separately). Restoring makes a club drill published again
+ * and a personal one a draft, as when it was made.
+ */
+export async function setArchived(
+  context: TrainingContext,
+  input: { readonly drillId: string; readonly archived: boolean },
+): Promise<Detail> {
+  const row = await loadVisibleDrill(context, input.drillId);
+  assertCanEdit(context, row);
+  const isArchived = row.status === "archived";
+  if (isArchived === input.archived) return detailOf(context, row);
+  const status = input.archived
+    ? "archived"
+    : row.scope === "club"
+      ? "published"
+      : "draft";
+  await getTransactionalDatabase().transaction(async (transaction) => {
+    await transaction
+      .update(trainingDrills)
+      .set({ status, updatedAt: context.now })
+      .where(eq(trainingDrills.id, row.id));
+    await audit(transaction, context, {
+      action: input.archived
+        ? "training-drill.archived"
+        : "training-drill.restored",
+      entityType: "training-drill",
+      entityId: row.id,
+      before: { status: row.status },
+      after: { status },
+      reason: input.archived ? "Archived the drill." : "Restored the drill.",
+    });
+  });
+  log.info(
+    input.archived
+      ? "training-drills.drill.archived"
+      : "training-drills.drill.restored",
+    { organizationId: context.organizationId, drillId: row.id },
+  );
   return detailOf(context, await loadVisibleDrill(context, row.id));
 }
 

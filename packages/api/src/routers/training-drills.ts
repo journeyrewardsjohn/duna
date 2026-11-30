@@ -20,10 +20,16 @@ import {
   organizationProcedure,
   protectedProcedure,
   publicProcedure,
+  rateLimitMiddleware,
   router,
 } from "../auth";
 import type { ApiActor, ApiContext } from "../context";
 import {
+  trainingDrillsArchiveInputSchema,
+  trainingDrillsDescribeAvailabilitySchema,
+  trainingDrillsDescribeInputSchema,
+  trainingDrillsInterpretationSchema,
+  trainingDrillsInterpretInputSchema,
   trainingDrillsDetailSchema,
   trainingDrillsDrillInputSchema,
   trainingDrillsLibraryInputSchema,
@@ -33,6 +39,7 @@ import {
   trainingDrillsPurchaseInputSchema,
   trainingDrillsPurchaseSchema,
   trainingDrillsPurchasesSchema,
+  trainingDrillsProposalSchema,
   trainingDrillsSaveListingInputSchema,
   trainingDrillsSaveVersionInputSchema,
   trainingDrillsSetScopeInputSchema,
@@ -42,12 +49,18 @@ import {
   trainingDrillsSubmitForReviewInputSchema,
 } from "../contracts/training-drills";
 import { isFeatureEnabled } from "../feature-flag-evaluator";
+import { redactMoney } from "../money-visibility";
+import { PROVIDER_NOT_CONFIGURED_MESSAGE } from "../observability/trpc";
 import { usesDemoData } from "../services/data-source";
 import * as service from "../services/training-drills";
 import {
   followedPeople,
   type TrainingContext,
 } from "../services/training-programs";
+import {
+  draftTrainingDrillWithModel,
+  trainingModelConfigured,
+} from "../training-service";
 import { domainSeamStatus, domainSeamStatusSchema } from "./seam-status";
 
 const DOMAIN = "training-drills";
@@ -101,6 +114,13 @@ async function storefrontEnabled(ctx: ApiContext): Promise<boolean> {
   });
 }
 
+async function describeEnabled(ctx: ApiContext): Promise<boolean> {
+  return isFeatureEnabled("training.describeDrill", {
+    organizationId: ctx.actor?.organizationId,
+    context: ctx,
+  });
+}
+
 async function demoStore(ctx: ApiContext) {
   const enabled = await storefrontEnabled(ctx);
   return { enabled, items: enabled ? [...demo.store] : [] };
@@ -119,10 +139,14 @@ export const trainingDrillsOperatorRouter = router({
       if (usesDemoData()) {
         return {
           scope: input.scope,
-          items: demo.summaries.filter((item) =>
-            input.scope === "purchased"
-              ? item.purchased
-              : !item.purchased && item.scope === input.scope,
+          items: demo.summaries.filter(
+            (item) =>
+              (input.archived
+                ? item.status === "archived"
+                : item.status !== "archived") &&
+              (input.scope === "purchased"
+                ? item.purchased
+                : !item.purchased && item.scope === input.scope),
           ),
         };
       }
@@ -158,6 +182,115 @@ export const trainingDrillsOperatorRouter = router({
         return { ...demoDetail(input.drillId), scope: input.scope };
       }
       return service.setScope(trainingContext(ctx), input);
+    }),
+
+  /** Archive or restore (H-DRILL): the people who may edit it. Plans keep their versions. */
+  archive: write
+    .input(trainingDrillsArchiveInputSchema)
+    .output(trainingDrillsDetailSchema)
+    .mutation(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        const detail = demoDetail(input.drillId);
+        if (detail.scope === "duna" || detail.purchased) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message:
+              "Duna and purchased drills are read-only. Copy it to change it.",
+          });
+        }
+        return {
+          ...detail,
+          status: input.archived
+            ? ("archived" as const)
+            : detail.scope === "club"
+              ? ("published" as const)
+              : ("draft" as const),
+        };
+      }
+      return service.setArchived(trainingContext(ctx), input);
+    }),
+
+  /** Whether "Describe a drill" can run here: kill switch, Duna's AI, demo. */
+  describeAvailability: write
+    .output(trainingDrillsDescribeAvailabilitySchema)
+    .query(async ({ ctx }) => ({
+      enabled: await describeEnabled(ctx),
+      configured: usesDemoData() || trainingModelConfigured(),
+      demo: usesDemoData(),
+    })),
+
+  /**
+   * "Describe a drill" (H-DRILL): the coach's words in, Duna's proposed
+   * scene out, validated by the scene model. Saves nothing; the coach saves
+   * with saveVersion. Off: PRECONDITION_FAILED; no model: not configured.
+   */
+  describe: write
+    .use(
+      rateLimitMiddleware({
+        id: "training-drill-describe",
+        capacity: 12,
+        refillPerMinute: 4,
+        scope: "organization",
+      }),
+    )
+    .input(trainingDrillsDescribeInputSchema)
+    .output(trainingDrillsProposalSchema)
+    .mutation(async ({ input, ctx }) => {
+      if (!(await describeEnabled(ctx))) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Describing a drill is switched off here.",
+        });
+      }
+      if (usesDemoData()) {
+        return service.demoProposal(service.readDescription(input.description));
+      }
+      if (!trainingModelConfigured()) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: PROVIDER_NOT_CONFIGURED_MESSAGE,
+        });
+      }
+      return service.describeDrill(
+        { description: input.description, organizationId: ctx.organizationId },
+        (modelInput) => draftTrainingDrillWithModel(modelInput, ctx.now),
+      );
+    }),
+
+  /**
+   * "Write the coaching notes" (H-DRILL; the classic "Interpret with Sol"):
+   * the drawing in words in, coaching words out. Saves nothing. Same kill
+   * switch and AI as describe.
+   */
+  interpret: write
+    .use(
+      rateLimitMiddleware({
+        id: "training-drill-interpret",
+        capacity: 12,
+        refillPerMinute: 4,
+        scope: "organization",
+      }),
+    )
+    .input(trainingDrillsInterpretInputSchema)
+    .output(trainingDrillsInterpretationSchema)
+    .mutation(async ({ input, ctx }) => {
+      if (!(await describeEnabled(ctx))) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Duna's drill writing is switched off here.",
+        });
+      }
+      if (usesDemoData()) return service.demoInterpretation(input);
+      if (!trainingModelConfigured()) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: PROVIDER_NOT_CONFIGURED_MESSAGE,
+        });
+      }
+      return service.interpretDrill(
+        { ...input, organizationId: ctx.organizationId },
+        (modelInput) => draftTrainingDrillWithModel(modelInput, ctx.now),
+      );
     }),
 
   /** Start the checks a public listing needs (scene, no personal data, Duna review). */
@@ -243,32 +376,45 @@ export const trainingDrillsOperatorRouter = router({
       if (usesDemoData()) {
         const listing = demoListing(input.listingId);
         const paid = listing.price.amountMinor > 0;
-        return {
-          id: demo.purchases[paid ? 2 : 1]!.id,
-          listingId: listing.id,
-          drillId: listing.drillId,
-          status: paid ? ("pending" as const) : ("complete" as const),
-          price: listing.price,
-          buyer: {
-            kind: input.buyAs,
-            id:
-              input.buyAs === "organization"
-                ? ctx.actor!.organizationId!
-                : ctx.actor!.personId,
+        return redactMoney(
+          "trainingDrillPurchase",
+          {
+            id: demo.purchases[paid ? 2 : 1]!.id,
+            listingId: listing.id,
+            drillId: listing.drillId,
+            status: paid ? ("pending" as const) : ("complete" as const),
+            price: listing.price,
+            buyer: {
+              kind: input.buyAs,
+              id:
+                input.buyAs === "organization"
+                  ? ctx.actor!.organizationId!
+                  : ctx.actor!.personId,
+            },
+            checkoutRequired: paid,
+            ...(paid ? {} : { completedAt: "2026-11-27T18:30:00.000Z" }),
           },
-          checkoutRequired: paid,
-          ...(paid ? {} : { completedAt: "2026-11-27T18:30:00.000Z" }),
-        };
+          ctx.actor!,
+        );
       }
-      return service.purchase(trainingContext(ctx), input, true);
+      return redactMoney(
+        "trainingDrillPurchase",
+        await service.purchase(trainingContext(ctx), input, true),
+        ctx.actor!,
+      );
     }),
 
   purchases: read
     .output(trainingDrillsPurchasesSchema)
-    .query(async ({ ctx }) => {
-      if (usesDemoData()) return { items: [...demo.purchases] };
-      return service.purchases(trainingContext(ctx));
-    }),
+    .query(async ({ ctx }) =>
+      redactMoney(
+        "trainingDrillPurchases",
+        usesDemoData()
+          ? { items: [...demo.purchases] }
+          : await service.purchases(trainingContext(ctx)),
+        ctx.actor!,
+      ),
+    ),
 });
 
 export const trainingDrillsPlayerRouter = router({
