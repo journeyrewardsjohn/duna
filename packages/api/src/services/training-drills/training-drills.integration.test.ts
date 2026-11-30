@@ -50,6 +50,7 @@ import {
   purchases,
   saveListing,
   saveVersion,
+  setArchived,
   setScope,
   store,
   submitForReview,
@@ -251,6 +252,56 @@ describe("versions and scenes", () => {
     await expect(drillDetail(desk, created.id)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+  });
+});
+
+describe("archive (H-DRILL)", () => {
+  it("only the people who may edit a drill archive it; it leaves the library and comes back", async () => {
+    const created = await saveVersion(coach, drillInput());
+    // Another coach may not; a manager may; Duna drills are read-only.
+    await expect(
+      setArchived(coachB, { drillId: created.id, archived: true }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      setArchived(owner, { drillId: ids.dunaDrill, archived: true }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      setArchived(desk, { drillId: created.id, archived: true }),
+    ).rejects.toBeTruthy();
+    const archived = await setArchived(coach, {
+      drillId: created.id,
+      archived: true,
+    });
+    expect(archived.status).toBe("archived");
+    expect(
+      (await library(coach, { scope: "club" })).items.map((item) => item.id),
+    ).not.toContain(created.id);
+    expect(
+      (await library(coach, { scope: "club", archived: true })).items.map(
+        (item) => item.id,
+      ),
+    ).toEqual([created.id]);
+    // An archived drill is not changed until it is restored.
+    await expect(
+      saveVersion(
+        coach,
+        drillInput({ drillId: created.id, idempotencyKey: "x" }),
+      ),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    const restored = await setArchived(owner, {
+      drillId: created.id,
+      archived: false,
+    });
+    expect(restored.status).toBe("published");
+    const audit = await pg.query<{ action: string }>(
+      `SELECT action FROM audit_log WHERE action LIKE 'training-drill.%'`,
+    );
+    expect(audit.rows.map((row) => row.action)).toEqual(
+      expect.arrayContaining([
+        "training-drill.archived",
+        "training-drill.restored",
+      ]),
+    );
   });
 });
 

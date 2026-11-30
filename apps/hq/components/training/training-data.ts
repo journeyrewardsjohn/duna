@@ -1,7 +1,8 @@
-import type {
-  TrainingDrillsDetail,
-  TrainingProgramsProgram,
-  TrainingProgramsSession,
+import {
+  appRouter,
+  type TrainingDrillsDetail,
+  type TrainingProgramsProgram,
+  type TrainingProgramsSession,
 } from "@duna/api";
 import { PROVIDER_NOT_CONFIGURED_MESSAGE } from "@duna/api/observability";
 import { log, report } from "@duna/observability";
@@ -19,6 +20,10 @@ import type { ShellSession } from "../shell/session-types";
 import { loadTeamWorkspace } from "../team/team-data";
 import { toRuleSchedule } from "../team/team-model";
 import type { LibraryTab } from "./drill-model";
+import {
+  capabilitiesFrom,
+  type TrainingCapabilities,
+} from "./training-capabilities";
 
 /**
  * Training's reads (H-TRAIN). Every read becomes an honest result a block
@@ -187,13 +192,18 @@ export const loadPracticePlan = cache(async (practicePlanId: string) => {
 });
 
 export const loadLibrary = cache(
-  async (scope: Exclude<LibraryTab, "store">, query?: string) => {
+  async (
+    scope: Exclude<LibraryTab, "store">,
+    query?: string,
+    archived?: boolean,
+  ) => {
     const caller = await getServerCaller();
     return settle(
       () =>
         caller.operator.trainingDrills.library({
           scope,
           ...(query ? { query } : {}),
+          ...(archived ? { archived: true } : {}),
         }),
       "library",
     );
@@ -220,6 +230,42 @@ export const loadDrill = cache(
       () => caller.operator.trainingDrills.drill({ drillId }),
       "drill",
     );
+  },
+);
+
+/** Which Training controls have their procedure (capability switches). */
+export function trainingCapabilities(): TrainingCapabilities {
+  const definition = (
+    appRouter as unknown as { _def?: { procedures?: Record<string, unknown> } }
+  )._def;
+  return capabilitiesFrom(Object.keys(definition?.procedures ?? {}));
+}
+
+/**
+ * "Describe a drill" here: its procedure, its kill switch and Duna's AI.
+ * `missing`: no procedure; `off`: switched off; `not-configured`: no AI.
+ */
+export type DescribeState = "on" | "missing" | "off" | "not-configured";
+
+export const loadDescribeState = cache(
+  async (): Promise<{
+    readonly state: DescribeState;
+    readonly demo: boolean;
+  }> => {
+    if (!trainingCapabilities().describeDrill) {
+      return { state: "missing", demo: false };
+    }
+    const caller = await getServerCaller();
+    const loaded = await settle(
+      () => caller.operator.trainingDrills.describeAvailability(),
+      "describeAvailability",
+    );
+    if (loaded.state !== "ok") return { state: "not-configured", demo: false };
+    const { enabled, configured, demo } = loaded.data;
+    return {
+      state: !enabled ? "off" : !configured ? "not-configured" : "on",
+      demo,
+    };
   },
 );
 

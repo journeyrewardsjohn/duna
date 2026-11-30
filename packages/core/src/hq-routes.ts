@@ -64,17 +64,18 @@ export const hqRoutes = {
   trainingPracticePlanPrint: "/training/practice-plans/[planId]/print",
   trainingDrills: "/training/drills",
   trainingDrillCreate: "/training/drills/create",
-  /** Old advanced editor address: opens New drill. */
+  /** Old advanced editor address: opens New drill (the drill editor). */
   trainingDrillCreateAdvanced: "/training/drills/create/advanced",
   /**
-   * The classic Drill Studio (describe a drill, AI draft) and its court
-   * editor (draw, animate, storyboard), kept until the scene AI and editor
-   * package replaces them. Reached from the drill pages, not the navigation.
+   * Old addresses of the classic Drill Studio and its court editor, which
+   * the drill editor (H-DRILL) replaced: both open New drill.
    */
   trainingDrillClassic: "/training/drills/classic",
   trainingDrillClassicAdvanced: "/training/drills/classic/advanced",
   trainingDrill: "/training/drills/[drillId]",
   trainingDrillEdit: "/training/drills/[drillId]/edit",
+  /** A drill's steps on a printable sheet (replaces the AI storyboard image). */
+  trainingDrillPrint: "/training/drills/[drillId]/print",
   /** Old address: opens Training › Programs. */
   programs: "/programs",
   /** Events (H-EVENTS): live, upcoming, past and drafts; `?type=` filters. */

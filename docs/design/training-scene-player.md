@@ -70,6 +70,13 @@ Reduced motion: nothing plays on load, Play becomes "Play steps" (a still per
 step, 2.6 s each), stepping jumps to stills, 3D cameras cut instead of
 moving.
 
+### The drawing for an editor (H-DRILL)
+
+`SceneSvg`, `buildDrawing` (with `bounds` to pin the frame, so the court
+stays still while things move), `project`, `placePhrase` and the
+`Drawing` / `Bounds` types are exported for the HQ drill editor, which
+draws exactly what the player plays and lays its own buttons over it.
+
 ### Pure functions (shared with native)
 
 `prepareTrainingScene`, `buildTimeline`, `sampleTimeline`, `itemIndexAt`,

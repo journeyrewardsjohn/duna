@@ -39,9 +39,11 @@ test.describe("honest provider states answer 200, not an error", () => {
         asked.push(response.status());
     });
     // Rebuilt pages (the new shell, S1) do not ask at all in demo mode; a
-    // page still on the legacy shell (the classic drill studio) asks and
+    // page still on the legacy shell (the place layout studio) asks and
     // must get a 200.
-    await page.goto(hq("/training/drills/classic"));
+    await page.goto(
+      hq("/setup/places/10000000-0000-4000-8000-000000000101/layout"),
+    );
     await expectPageReady(page);
     await expect.poll(() => asked.length).toBeGreaterThan(0);
     expect(asked.every((status) => status === 200)).toBe(true);
