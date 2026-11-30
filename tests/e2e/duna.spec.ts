@@ -205,7 +205,7 @@ test("branded identity entry preserves the secure auth handoff", async ({
 }) => {
   await page.goto("/sign-in?returnTo=%2Fapp%2Fprofile");
   await expect(
-    page.getByRole("heading", { name: /Your game.*stays with you/ }),
+    page.getByRole("heading", { name: "Pick up where you left off." }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Continue to Duna" }),
