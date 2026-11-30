@@ -123,7 +123,8 @@ export async function loadLiveEvent(
       database
         .select()
         .from(divisions)
-        .where(eq(divisions.sessionId, session.id)),
+        .where(eq(divisions.sessionId, session.id))
+        .orderBy(asc(divisions.createdAt), asc(divisions.name)),
       database
         .select()
         .from(liveEventState)
@@ -447,6 +448,17 @@ export async function loadLiveEvent(
           } satisfies LiveMatch,
         ];
       });
+    // The draw's own order, whatever order the rows came back in.
+    const stage = (match: LiveMatch) =>
+      match.bracket === "pool" ? 0 : match.bracket === "final" ? 2 : 1;
+    liveMatches.sort(
+      (left, right) =>
+        stage(left) - stage(right) ||
+        left.round - right.round ||
+        left.bracket.localeCompare(right.bracket) ||
+        left.position - right.position ||
+        left.logicalId.localeCompare(right.logicalId),
+    );
     liveDivisions.push({
       id: division.id,
       name: division.name,

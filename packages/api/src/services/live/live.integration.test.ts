@@ -95,6 +95,23 @@ const api = (actor?: ApiActor, at = now) =>
 const director = () => api(staff(live.director, "director")).operator.live;
 const owner = () => api(staff(live.owner, "owner")).operator.live;
 
+/** The field names of a JSON value, however deep, that look like money. */
+function moneyKeys(value: unknown, found = new Set<string>()): string[] {
+  if (Array.isArray(value)) for (const item of value) moneyKeys(item, found);
+  else if (value && typeof value === "object") {
+    for (const [name, inner] of Object.entries(value)) {
+      if (
+        /minor|amount|price|fee|paid|refund|balance|payout|currency|cost/i.test(
+          name,
+        )
+      )
+        found.add(name);
+      moneyKeys(inner, found);
+    }
+  }
+  return [...found];
+}
+
 async function rows<T>(sql: string, params: unknown[] = []) {
   return (await pg.query<T>(sql, params)).rows;
 }
@@ -694,7 +711,7 @@ describe("C. courts and the queue", () => {
     expect(
       desk.proposals.every((proposal) => proposal.reason === "planned"),
     ).toBe(true);
-    expect(JSON.stringify(desk)).not.toMatch(/minor"|Minor|fee|paid|refund/i);
+    expect(moneyKeys(desk)).toEqual([]);
     // Reading proposals applies nothing.
     await director().courtProposals({ sessionId: live.session });
     expect(await rows(`select 1 from live_schedule_changes`)).toHaveLength(0);
@@ -1442,7 +1459,7 @@ describe("E. reads", () => {
         .find((d) => d.name === "Open")!
         .pools.map((pool) => pool.key),
     ).toEqual(["A", "B", "C", "D"]);
-    expect(JSON.stringify(first)).not.toMatch(/Minor|"fee|paid|refund/);
+    expect(moneyKeys(first)).toEqual([]);
     const spy = vi.spyOn(pg, "query");
     const before = spy.mock.calls.length;
     const same = await api().public.live.snapshot({
