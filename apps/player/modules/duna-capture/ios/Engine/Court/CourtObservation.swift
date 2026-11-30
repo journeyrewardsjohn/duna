@@ -6,7 +6,8 @@ import simd
 
 /// What the app shows, and what is saved with a recording, about where the
 /// court is. Points are fractions of the frame (0,0 top left to 1,1 bottom
-/// right) so they mean the same at any resolution.
+/// right) so they mean the same at any resolution. A point may lie outside
+/// 0...1 when that part of the court is out of frame.
 struct CourtObservation: Codable, Equatable {
   struct Point: Codable, Equatable {
     var x: Double
@@ -19,85 +20,175 @@ struct CourtObservation: Codable, Equatable {
     case manual
   }
 
+  /// What was actually seen, as opposed to worked out from the rest.
+  struct Seen: Codable, Equatable {
+    var sidelines: Int
+    var farEndLine: Bool
+    var nearEndLine: Bool
+    var net: Bool
+    var posts: Int
+  }
+
   var source: Source
-  /// 0 to 1. Below about 0.5 it is a suggestion to confirm, not a detection.
+  /// 0 to 1.
   var confidence: Double
-  /// The four corners in order around the court. Empty when a corner is
-  /// behind the camera.
-  var corners: [Point]
-  /// Where the net meets the sand, and its top tape.
+  /// True when this is a suggestion for the player to confirm or adjust
+  /// rather than a detection to rely on: typically the sidelines and net
+  /// were found but neither end line was in view.
+  var needsConfirmation: Bool
+  /// The court's four edges as drawable segments, each clipped to the part
+  /// in front of the camera. The near end line is often out of frame.
+  var leftSideline: [Point]
+  var rightSideline: [Point]
+  var farEndLine: [Point]
+  var nearEndLine: [Point]
+  /// Where the net meets the ground, and its top tape, sideline to sideline.
   var netBase: [Point]
   var netTop: [Point]
-  /// Foot and top of each post.
-  var posts: [[Point]]
-  var cameraHeightMeters: Double
-  /// "measured" (LiDAR or supplied) or "solved" (from the court's size).
-  var cameraHeightSource: String
+  /// "short" (16 × 8 m) or "full" (18 × 9 m).
+  var size: CourtSize
+  /// False when nothing with a real-world size settled short versus full.
+  var sizeCertain: Bool
   var courtLengthMeters: Double
   var courtWidthMeters: Double
   var netHeightMeters: Double
-  /// False when the tape could not be seen well enough to tell the height.
-  var netHeightIdentified: Bool
-  /// Court centre relative to the camera, on the sand.
+  /// False when the net's height is an assumption rather than a reading.
+  var netHeightSeen: Bool
+  var cameraHeightMeters: Double
+  /// "measured" (LiDAR) or "solved" (from the court's size).
+  var cameraHeightSource: String
+  /// Court centre relative to the camera, on the ground.
   var distanceMeters: Double
   var offsetRightMeters: Double
   var yawDegrees: Double
-  /// By feature name: was it seen.
-  var featuresFound: [String: Bool]
-  /// By feature name: how much of it is in frame, 0 to 1.
-  var featuresVisible: [String: Double]
+  var seen: Seen
   /// What the fit was made from, so analysis can re-project later.
   var gravity: [Double]
-  var focalLengthPixels: Double
-  var frameWidth: Double
-  var frameHeight: Double
+  var focalLengthOverWidth: Double
 
-  init(
-    estimate: CourtEstimate,
-    source: Source,
-    intrinsics: CameraIntrinsics,
-    gravity: SIMD3<Double>
-  ) {
-    func points(_ pixels: [CGPoint]) -> [Point] {
-      pixels.map {
-        Point(
-          x: Double($0.x) / intrinsics.width,
-          y: Double($0.y) / intrinsics.height
+  init(solution: CourtSolution, source: Source) {
+    let camera = solution.camera
+    let frameWidth = camera.intrinsics.width
+    let frameHeight = camera.intrinsics.height
+    let halfWidth = solution.size.width / 2
+    let halfLength = solution.size.length / 2
+
+    /// The visible part of a straight court edge, as two points.
+    func segment(
+      from start: (along: Double, lateral: Double, height: Double),
+      to end: (along: Double, lateral: Double, height: Double)
+    ) -> [Point] {
+      var first: Point?
+      var last: Point?
+      for step in 0...48 {
+        let t = Double(step) / 48
+        guard
+          let pixel = solution.project(
+            along: start.along + (end.along - start.along) * t,
+            lateral: start.lateral + (end.lateral - start.lateral) * t,
+            height: start.height + (end.height - start.height) * t
+          )
+        else { continue }
+        let point = Point(
+          x: Double(pixel.x) / frameWidth,
+          y: Double(pixel.y) / frameHeight
         )
+        if first == nil { first = point }
+        last = point
       }
+      guard let first, let last, first != last else { return [] }
+      return [first, last]
     }
-    let outline = estimate.outline(intrinsics: intrinsics, gravity: gravity)
+
     self.source = source
-    confidence = estimate.confidence
-    corners = points(outline?.corners ?? [])
-    netBase = points(outline?.netBase ?? [])
-    netTop = points(outline?.netTop ?? [])
-    posts = (outline?.posts ?? []).map(points)
-    cameraHeightMeters = estimate.cameraHeight
-    cameraHeightSource = estimate.cameraHeightSource.rawValue
-    courtLengthMeters = estimate.dimensions.length
-    courtWidthMeters = estimate.dimensions.width
-    netHeightMeters = estimate.dimensions.netHeight
-    netHeightIdentified = estimate.netHeightIdentified
-    distanceMeters = estimate.pose.z
-    offsetRightMeters = estimate.pose.x
-    yawDegrees = estimate.pose.yaw * 180 / .pi
-    var found: [String: Bool] = [:]
-    var visible: [String: Double] = [:]
-    for feature in CourtFeature.allCases {
-      found[feature.name] = estimate.isDetected(feature)
-      visible[feature.name] = estimate.featureVisibility[feature.rawValue]
-    }
-    featuresFound = found
-    featuresVisible = visible
-    self.gravity = [gravity.x, gravity.y, gravity.z]
-    focalLengthPixels = intrinsics.fx
-    frameWidth = intrinsics.width
-    frameHeight = intrinsics.height
+    confidence = solution.confidence
+    needsConfirmation =
+      source == .automatic && solution.confidence < CourtDetectionTap.detectionConfidence
+    // "Left" and "right", "near" and "far", as the camera sees them.
+    let lateralSign: Double = solution.across.x >= 0 ? 1 : -1
+    leftSideline = segment(
+      from: (-halfLength, -halfWidth * lateralSign, 0),
+      to: (halfLength, -halfWidth * lateralSign, 0)
+    )
+    rightSideline = segment(
+      from: (-halfLength, halfWidth * lateralSign, 0),
+      to: (halfLength, halfWidth * lateralSign, 0)
+    )
+    farEndLine = segment(from: (halfLength, -halfWidth, 0), to: (halfLength, halfWidth, 0))
+    nearEndLine = segment(
+      from: (-halfLength, -halfWidth, 0),
+      to: (-halfLength, halfWidth, 0)
+    )
+    netBase = segment(from: (0, -halfWidth, 0), to: (0, halfWidth, 0))
+    netTop = segment(
+      from: (0, -halfWidth, solution.netHeight),
+      to: (0, halfWidth, solution.netHeight)
+    )
+    size = solution.size
+    sizeCertain = solution.sizeCertain
+    courtLengthMeters = solution.size.length
+    courtWidthMeters = solution.size.width
+    netHeightMeters = solution.netHeight
+    netHeightSeen = solution.netHeightSeen
+    cameraHeightMeters = solution.cameraHeight
+    cameraHeightSource = solution.cameraHeightMeasured ? "measured" : "solved"
+    distanceMeters = solution.centre.y
+    offsetRightMeters = solution.centre.x
+    yawDegrees = atan2(solution.axis.x, solution.axis.y) * 180 / .pi
+    seen = Seen(
+      sidelines: solution.sidelinesSeen,
+      farEndLine: solution.farEndLineSeen,
+      nearEndLine: solution.nearEndLineSeen,
+      net: solution.netSeen,
+      posts: solution.postsSeen
+    )
+    let down = -camera.up
+    gravity = [down.x, down.y, down.z]
+    focalLengthOverWidth = camera.intrinsics.fx / frameWidth
   }
 }
 
-/// Runs the court finder on live camera frames while the player is setting
+extension CourtSolution {
+  /// A court from four hand-marked corners.
+  init?(
+    manual solution: ManualCourtSolution,
+    size: CourtSize,
+    intrinsics: CameraIntrinsics,
+    gravity: SIMD3<Double>
+  ) {
+    guard
+      let camera = GroundCamera(
+        intrinsics: intrinsics,
+        gravity: gravity,
+        height: solution.cameraHeight
+      )
+    else { return nil }
+    let yaw = solution.pose.yaw
+    self.init(
+      camera: camera,
+      axis: SIMD2(sin(yaw), cos(yaw)),
+      across: SIMD2(cos(yaw), -sin(yaw)),
+      centre: SIMD2(solution.pose.x, solution.pose.z),
+      size: size,
+      sizeCertain: false,
+      netHeight: 2.43,
+      netHeightSeen: false,
+      cameraHeight: solution.cameraHeight,
+      cameraHeightMeasured: false,
+      sidelinesSeen: 0,
+      farEndLineSeen: false,
+      nearEndLineSeen: false,
+      netSeen: false,
+      postsSeen: 0,
+      // A shape that is not court-proportioned was marked carelessly.
+      confidence: max(0, min(1, 1 - solution.residual * 4)),
+      leftSideline: nil,
+      rightSideline: nil
+    )
+  }
+}
+
+/// Runs the court detector on live camera frames while the player is setting
 /// up. It is a frame tap, so it can never hold up or interrupt a recording,
 /// and it is paused automatically when the phone is hot.
 final class CourtDetectionTap: CaptureFrameTap {
@@ -107,7 +198,6 @@ final class CourtDetectionTap: CaptureFrameTap {
     /// Focal length divided by the frame's longer side, used when a frame
     /// carries no lens model of its own.
     var fallbackFocalRatio: Double
-    var dimensions: CourtDimensions
     var measuredCameraHeight: Double?
   }
 
@@ -115,10 +205,17 @@ final class CourtDetectionTap: CaptureFrameTap {
   let minimumInterval: TimeInterval
   let essential = false
 
+  /// Below this nothing is reported at all.
+  static let reportableConfidence = 0.5
+  /// From here up a result can be used without asking. Between the two it
+  /// is a suggestion for the player to confirm or adjust: typically the
+  /// sidelines and net were found but neither end line was in view.
+  static let detectionConfidence = 0.6
+
   private let inputs: () -> Inputs?
   private let handler: (CourtObservation?) -> Void
-  private var prior: CourtEstimate?
-  private var priorMisses = 0
+  private var lastGood: CourtObservation?
+  private var misses = 0
 
   init(
     interval: TimeInterval = 1,
@@ -134,46 +231,40 @@ final class CourtDetectionTap: CaptureFrameTap {
     guard
       let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer),
       let inputs = inputs(),
-      let map = EvidenceMap(pixelBuffer: pixelBuffer)
+      let frame = FrameImage(pixelBuffer: pixelBuffer)
     else { return }
-    let width = Double(CVPixelBufferGetWidth(pixelBuffer))
-    let height = Double(CVPixelBufferGetHeight(pixelBuffer))
-    let intrinsics =
-      Self.intrinsics(from: sampleBuffer, width: width, height: height)
+    let fullWidth = Double(CVPixelBufferGetWidth(pixelBuffer))
+    let fullHeight = Double(CVPixelBufferGetHeight(pixelBuffer))
+    let full =
+      Self.intrinsics(from: sampleBuffer, width: fullWidth, height: fullHeight)
       ?? CameraIntrinsics(
         focalRatio: inputs.fallbackFocalRatio,
-        width: width,
-        height: height
+        width: fullWidth,
+        height: fullHeight
       )
-
-    var finder = CourtFinder()
-    finder.dimensions = inputs.dimensions
-    finder.options.knownCameraHeight = inputs.measuredCameraHeight
-    finder.options.prior = prior
-    let estimate = finder.find(
-      in: map,
-      intrinsics: intrinsics,
-      gravity: inputs.gravity
+    let reading = CourtDetector.detect(
+      frame: frame,
+      fine: LumaPlane(pixelBuffer: pixelBuffer),
+      intrinsics: full.scaled(
+        toWidth: Double(frame.width),
+        height: Double(frame.height)
+      ),
+      gravity: inputs.gravity,
+      measuredCameraHeight: inputs.measuredCameraHeight,
+      people: PeopleMask(pixelBuffer: pixelBuffer, width: frame.width, height: frame.height)
     )
-    if let estimate, estimate.confidence >= 0.5 {
-      prior = estimate
-      priorMisses = 0
+    if let solution = reading.solution,
+      solution.confidence >= Self.reportableConfidence
+    {
+      lastGood = CourtObservation(solution: solution, source: .automatic)
+      misses = 0
     } else {
-      // Give a good earlier answer a few frames before searching from
-      // scratch: someone may just be walking through the shot.
-      priorMisses += 1
-      if priorMisses >= 3 { prior = nil }
+      // Keep a good answer for a few frames: someone may just be walking
+      // through the shot.
+      misses += 1
+      if misses >= 4 { lastGood = nil }
     }
-    handler(
-      estimate.map {
-        CourtObservation(
-          estimate: $0,
-          source: .automatic,
-          intrinsics: intrinsics,
-          gravity: inputs.gravity
-        )
-      }
-    )
+    handler(lastGood)
   }
 
   /// The lens model iOS attaches to a frame when asked to. Ignored if it
