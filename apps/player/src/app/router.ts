@@ -28,6 +28,13 @@ export type TabKey = "find" | "play" | "improve" | "connect";
  */
 export type RoutePresentation = "pane" | "tab" | "window";
 
+/**
+ * A brand ground a rebuilt screen opens on (M-P8). The shell draws the
+ * route's Back row on it and gives the status bar light text while the
+ * route is what the bar sits over; the screen's own band continues below.
+ */
+export type RouteBand = "night-court" | "tidewater";
+
 export interface RouteDefinition {
   readonly tab: TabKey;
   readonly title: string;
@@ -44,6 +51,8 @@ export interface RouteDefinition {
    * header shows only Back.
    */
   readonly ownTitle: boolean;
+  /** The screen opens on this brand ground (its band); none on Salt. */
+  readonly band: RouteBand | null;
 }
 
 function route(
@@ -52,7 +61,10 @@ function route(
   icon: GlyphName,
   summary: string,
   options: Partial<
-    Pick<RouteDefinition, "presentation" | "legacy" | "listed" | "ownTitle">
+    Pick<
+      RouteDefinition,
+      "presentation" | "legacy" | "listed" | "ownTitle" | "band"
+    >
   > = {},
 ): RouteDefinition {
   return {
@@ -64,6 +76,7 @@ function route(
     legacy: options.legacy ?? true,
     listed: options.listed ?? true,
     ownTitle: options.ownTitle ?? false,
+    band: options.band ?? null,
   };
 }
 
@@ -95,6 +108,7 @@ export const ROUTES = {
     "Coaches",
     "coach",
     "Lessons, clinics and coaches to book",
+    { legacy: false, ownTitle: true, band: "tidewater" },
   ),
   // Play: Home is the tab's root; plans and results live here.
   plans: route(
@@ -102,6 +116,7 @@ export const ROUTES = {
     "Plans",
     "schedule",
     "Your bookings, matches and calendar",
+    { legacy: false, ownTitle: true, band: "night-court" },
   ),
   // Scoring and results (M-P4a): add a result, a result and its states,
   // and the scorekeeper (whole window, the live zone).
@@ -153,6 +168,7 @@ export const ROUTES = {
     "Training",
     "whistle",
     "Programs, practice and coaching notes",
+    { legacy: false, ownTitle: true, band: "tidewater" },
   ),
   // The profile (M-P5): the person first, then four named sections.
   you: route(
@@ -197,7 +213,7 @@ export const ROUTES = {
     "Account",
     "you",
     "Organisations, sign-in and appearance",
-    { legacy: false },
+    { legacy: false, ownTitle: true, band: "night-court" },
   ),
 } as const satisfies Record<string, RouteDefinition>;
 
