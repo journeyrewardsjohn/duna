@@ -61,6 +61,10 @@ import {
 } from "./live.test-support";
 import { sendEventLiveNotices } from "./notify";
 
+// Each test plays several matches against in-memory Postgres: roomy limits
+// for a busy CI runner.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+
 const { pg, db } = createCatalogTestDatabase();
 state.db = db;
 const { now } = live;

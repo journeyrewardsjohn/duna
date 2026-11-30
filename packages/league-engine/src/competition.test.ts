@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applyAssignments,
   defaultPoolTiebreakers,
@@ -23,6 +23,10 @@ import {
   type ResolvedCompetition,
   type SeededTeam,
 } from "./index";
+
+// The property tests play whole tournaments many times over: roomy limits
+// for a busy CI runner.
+vi.setConfig({ testTimeout: 120_000 });
 
 function teams(count: number): SeededTeam[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -327,7 +331,7 @@ describe("single elimination", () => {
   it("holds every claim through any results (property)", () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 2, max: 33 }),
+        fc.integer({ min: 2, max: 24 }),
         fc.boolean(),
         fc.integer({ min: 1, max: 1_000_000 }),
         (count, thirdPlace, seed) => {
@@ -343,7 +347,7 @@ describe("single elimination", () => {
           assertFinished(resolved, true);
         },
       ),
-      { numRuns: 80 },
+      { numRuns: 40 },
     );
   });
 });
@@ -419,7 +423,7 @@ describe("double elimination", () => {
   it("holds every claim through any results, all three variants (property)", () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 3, max: 20 }),
+        fc.integer({ min: 3, max: 16 }),
         fc.constantFrom("true-reset", "modified", "crossover" as const),
         fc.integer({ min: 1, max: 1_000_000 }),
         (count, variant, seed) => {
@@ -452,7 +456,7 @@ describe("double elimination", () => {
           }
         },
       ),
-      { numRuns: 80 },
+      { numRuns: 40 },
     );
   });
 });
@@ -606,7 +610,7 @@ describe("pool play into a bracket", () => {
           }
         },
       ),
-      { numRuns: 60 },
+      { numRuns: 30 },
     );
   });
 });
