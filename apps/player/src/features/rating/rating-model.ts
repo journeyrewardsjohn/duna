@@ -26,6 +26,18 @@ export function isProvisional(rating: Rating | undefined): boolean {
   return !rating || rating.confidence === "Provisional";
 }
 
+/**
+ * The Sand Rating as it is written everywhere it appears (the Improve hub,
+ * this screen's ring, VoiceOver): two decimals, or null while there is no
+ * rating to show (none yet, or provisional). One function, so the hub and
+ * the Sand Rating can never disagree again (M-P8: the hub read the preview
+ * player and showed 4.62 while this screen read no player and showed a
+ * dash). Pure.
+ */
+export function ratingFigure(rating: Rating | undefined): string | null {
+  return isProvisional(rating) ? null : rating!.display.toFixed(2);
+}
+
 /** The ring's props for the signed-in player. Pure. */
 export function ratingRingProps(input: {
   readonly rating: Rating | undefined;

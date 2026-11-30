@@ -1,4 +1,4 @@
-import { BrandedAuthEntry } from "@/components/branded-auth-entry";
+import { AuthEntry } from "@/components/site/auth-entry";
 import { catalogPurchaseAuthContext } from "@/lib/catalog-auth";
 
 function safeReturnTo(value?: string | readonly string[]): string {
@@ -9,7 +9,7 @@ function safeReturnTo(value?: string | readonly string[]): string {
     : "/app";
 }
 
-export default async function SignUpPage({
+export default async function SignInPage({
   searchParams,
 }: {
   readonly searchParams: Promise<{
@@ -20,8 +20,8 @@ export default async function SignUpPage({
 }) {
   const { returnTo, product, organization } = await searchParams;
   return (
-    <BrandedAuthEntry
-      mode="sign-up"
+    <AuthEntry
+      mode="sign-in"
       purchaseContext={catalogPurchaseAuthContext({ product, organization })}
       returnTo={safeReturnTo(returnTo)}
     />
