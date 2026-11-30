@@ -107,7 +107,10 @@ describe("a proposal", () => {
       modelInputFor(`Triangle. ${drawing}`, {}),
       new Date("2026-11-28T12:00:00.000Z"),
     );
-    const draft = vi.fn(async (_input: unknown) => drill);
+    const draft = vi.fn(async (...args: unknown[]) => {
+      void args;
+      return drill;
+    });
     const written = await interpretDrill(
       {
         organizationId: "org",
