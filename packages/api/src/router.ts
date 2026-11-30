@@ -84,6 +84,11 @@ import {
   addScorePublicRouter,
 } from "./routers/add-score";
 import { invitesPlayerRouter } from "./routers/invites";
+import {
+  liveOperatorRouter,
+  livePlayerRouter,
+  livePublicRouter,
+} from "./routers/live";
 import { healthPlayerRouter } from "./routers/health";
 import {
   conditionsOperatorRouter,
@@ -2815,6 +2820,8 @@ const publicRouter = router({
   participation: participationPublicRouter,
   // SITE-3: add a score without an account (./routers/add-score.ts).
   addScore: addScorePublicRouter,
+  // LIVE-API: Duna Live snapshot, player search and a player's day.
+  live: livePublicRouter,
 });
 
 const playerRouter = router({
@@ -8582,6 +8589,8 @@ const playerRouter = router({
   addScore: addScorePlayerRouter,
   // INVITE-SMS: invitations by text message (preview, send, status).
   invites: invitesPlayerRouter,
+  // LIVE-API: my event day, follows, call opened, hide from event search.
+  live: livePlayerRouter,
 });
 
 const operatorRouter = router({
@@ -14185,6 +14194,8 @@ const operatorRouter = router({
   reports: reportsOperatorRouter,
   // H-MARKETING: audiences and campaigns (./routers/marketing.ts).
   marketing: marketingOperatorRouter,
+  // LIVE-API: the event-day desk, results, courts, calls (./routers/live.ts).
+  live: liveOperatorRouter,
 });
 
 const agentConfirmationSchema = z.object({

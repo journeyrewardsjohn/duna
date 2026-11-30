@@ -21,6 +21,7 @@ the per-domain seams below; nobody else edits those files.
 | `search`            | B10   | `public.search`, `player.search`                                            |
 | `conditions`        | B11   | `operator.conditions`, `public.conditions`                                  |
 | `marketing`         | H13   | `operator.marketing` (audiences and campaigns)                              |
+| `live`              | LIVE  | `operator.live`, `player.live`, `public.live` (Duna Live, tournament day)   |
 | flags (R3)          | R3    | `public.flags` (`public.flags.enabled`)                                     |
 | readiness (R3)      | R3    | `admin.readiness` (`admin.readiness.providers`, Super Admin only)           |
 
