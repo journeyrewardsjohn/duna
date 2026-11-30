@@ -151,9 +151,13 @@ test("search opens with Cmd K or Ctrl K in the admin frame and in the shell", as
     ["/", "Meta+K"],
   ] as const) {
     await page.goto(`${hq}${path}`);
-    await page.keyboard.press(keys);
     const search = page.getByRole("dialog", { name: "Search Duna HQ" });
-    await expect(search, `${path} ${keys}`).toBeVisible();
+    // The shortcut is wired when the shell hydrates; a key pressed before
+    // that is lost, so press until the dialog answers.
+    await expect(async () => {
+      await page.keyboard.press(keys);
+      await expect(search, `${path} ${keys}`).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await page.keyboard.press("Escape");
     await expect(search).toBeHidden();
   }
