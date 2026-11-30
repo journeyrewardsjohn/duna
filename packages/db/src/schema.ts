@@ -13317,3 +13317,5 @@ export * from "./schema/add-score";
 export * from "./schema/people";
 // INVITE-SMS: invitations by text message and the SMS suppression list.
 export * from "./schema/invites";
+// LIVE-API: tournament day (results, court changes, calls, follows, notices).
+export * from "./schema/live";

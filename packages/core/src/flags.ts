@@ -120,6 +120,13 @@ export const featureFlagRegistry = {
     defaultEnabled: true,
     clientVisible: true,
   },
+  "live.notices": {
+    description:
+      "Duna Live sends tournament-day push notices (event live, up soon, court or time changed, called to court, result and next match). Off: each notice is recorded as skipped and no provider call is made.",
+    owner: "LIVE-API",
+    defaultEnabled: true,
+    clientVisible: false,
+  },
 } as const satisfies Readonly<Record<string, FeatureFlagDefinition>>;
 
 export type FeatureFlagKey = keyof typeof featureFlagRegistry;

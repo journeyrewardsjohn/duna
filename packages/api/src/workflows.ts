@@ -1,5 +1,6 @@
 import { processWebsiteStripeEvent } from "./website-billing";
 import { processConciergeDelivery } from "./services/concierge/delivery";
+import { deliverLiveNotices } from "./services/live/notify";
 import type Stripe from "stripe";
 import { report } from "@duna/observability";
 import { syncPayAccount } from "./services/pay/account";
@@ -2074,6 +2075,13 @@ export async function processWorkflowJobById(
         },
         now,
       );
+    } else if (claimed.kind === "live.deliver-notices") {
+      // Duna Live: a delivery pass that failed is tried again; a notice
+      // that has waited too long is recorded as expired, never sent late.
+      await deliverLiveNotices({
+        sessionId: stringField(claimed.payload, "sessionId"),
+        now,
+      });
     } else if (claimed.kind === "messaging.push-receipts") {
       await processMessagingPushReceipts(claimed.payload, now);
     } else if (claimed.kind === "membership.renewal-reminder") {
