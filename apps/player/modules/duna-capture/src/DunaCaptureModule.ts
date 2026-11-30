@@ -3,8 +3,8 @@ import type {
   CaptureOptions,
   CapturedRecording,
   CourtObservation,
-  CourtOptions,
   CourtPoint,
+  CourtSize,
   DunaCaptureModuleEvents,
 } from "./DunaCapture.types";
 
@@ -31,13 +31,15 @@ declare class DunaCaptureNativeModule extends NativeModule<DunaCaptureModuleEven
    * Turns the live court finder on or off. It runs while setting up, reports
    * through `onCourt`, and is paused during a recording.
    */
-  setCourtDetection(enabled: boolean, options?: CourtOptions): void;
+  setCourtDetection(enabled: boolean): void;
   /**
    * The player marked the four corners (fractions of the frame, any order).
-   * Replaces the automatic result until detection is turned on again.
+   * Replaces the automatic result until detection is turned on again. `size`
+   * defaults to the short court.
    */
   setCourtCorners(
     corners: readonly CourtPoint[],
+    size?: CourtSize,
   ): Promise<CourtObservation | null>;
   /**
    * Measures the camera's height above the sand with LiDAR. Null when the

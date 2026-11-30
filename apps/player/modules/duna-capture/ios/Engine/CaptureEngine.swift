@@ -174,7 +174,6 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
   private let nonEssentialTapsAllowed = Locked(true)
   private let droppedFrames = Locked(0)
   /// What the court finder needs each time it runs, readable from its queue.
-  private let courtDimensions = Locked(CourtDimensions.beach)
   private let measuredCameraHeight = Locked<Double?>(nil)
   private let appliedRotationAngle = Locked(0)
   /// Focal length over the frame's longer side, from the camera format.
@@ -466,9 +465,8 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
 
   /// Turns the live court finder on or off. It runs while setting up and is
   /// paused during a recording.
-  func setCourtDetection(enabled: Bool, dimensions: CourtDimensions? = nil) {
+  func setCourtDetection(enabled: Bool) {
     sessionQueue.async {
-      if let dimensions { self.courtDimensions.set(dimensions) }
       self.courtDetectionEnabled = enabled
       if enabled {
         self.courtIsManual = false
@@ -483,6 +481,7 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
   /// frame. Replaces any automatic result until detection is turned on again.
   func setManualCourt(
     corners: [CGPoint],
+    size: CourtSize,
     completion: @escaping (CourtObservation?) -> Void
   ) {
     sessionQueue.async {
@@ -490,47 +489,33 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
         completion(nil)
         return
       }
-      let size = self.configuration.outputSize
+      let frame = self.configuration.outputSize
       let intrinsics = CameraIntrinsics(
         focalRatio: self.focalRatio.get(),
-        width: Double(size.width),
-        height: Double(size.height)
+        width: Double(frame.width),
+        height: Double(frame.height)
       )
-      let dimensions = self.courtDimensions.get()
       let pixels = corners.map {
-        CGPoint(x: $0.x * CGFloat(size.width), y: $0.y * CGFloat(size.height))
+        CGPoint(x: $0.x * CGFloat(frame.width), y: $0.y * CGFloat(frame.height))
       }
       guard
-        let solution = ManualCourtSolver.solve(
+        let manual = ManualCourtSolver.solve(
           corners: pixels,
           intrinsics: intrinsics,
           gravity: gravity,
-          dimensions: dimensions
+          dimensions: CourtDimensions(size: size)
+        ),
+        let solution = CourtSolution(
+          manual: manual,
+          size: size,
+          intrinsics: intrinsics,
+          gravity: gravity
         )
       else {
         completion(nil)
         return
       }
-      let features = CourtFeature.allCases.count
-      let estimate = CourtEstimate(
-        pose: solution.pose,
-        cameraHeight: solution.cameraHeight,
-        cameraHeightSource: .solved,
-        dimensions: dimensions,
-        netHeightIdentified: false,
-        // A shape that is not court-proportioned was marked carelessly.
-        confidence: max(0, min(1, 1 - solution.residual * 4)),
-        score: 0,
-        visibleFraction: 0,
-        featureVisibility: [Double](repeating: 0, count: features),
-        featureEvidence: [Double](repeating: 0, count: features)
-      )
-      let observation = CourtObservation(
-        estimate: estimate,
-        source: .manual,
-        intrinsics: intrinsics,
-        gravity: gravity
-      )
+      let observation = CourtObservation(solution: solution, source: .manual)
       self.courtIsManual = true
       self.tapHub.remove(identifier: "court-finder")
       self.publishCourt(observation)
@@ -793,7 +778,6 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
           return CourtDetectionTap.Inputs(
             gravity: gravity,
             fallbackFocalRatio: self.focalRatio.get(),
-            dimensions: self.courtDimensions.get(),
             measuredCameraHeight: self.measuredCameraHeight.get()
           )
         },
