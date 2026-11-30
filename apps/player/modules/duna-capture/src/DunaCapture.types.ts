@@ -108,54 +108,68 @@ export interface CourtPoint {
   readonly y: number;
 }
 
-export interface CourtOptions {
-  readonly courtLengthMeters?: number;
-  readonly courtWidthMeters?: number;
-  /** Starting assumption; the finder reports the height it actually sees. */
-  readonly netHeightMeters?: number;
-}
+/**
+ * The two court sizes: "short" is 16 × 8 m, the norm on sand; "full" is
+ * 18 × 9 m, the indoor size, sometimes marked out on sand for larger groups.
+ */
+export type CourtSize = "short" | "full";
 
-export type CourtFeatureName =
-  | "endLineA"
-  | "endLineB"
-  | "sidelineA"
-  | "sidelineB"
-  | "netTape"
-  | "postA"
-  | "postB";
-
-/** Where the court is in the frame, and how sure the finder is. */
+/**
+ * Where the court is in the frame, and how sure the finder is.
+ *
+ * Each line is drawable as it stands: an empty list, or the two ends of the
+ * part of that line in front of the camera. A point may lie outside 0...1
+ * when that part of the court is out of frame.
+ */
 export interface CourtObservation {
   readonly source: "automatic" | "manual";
-  /** 0 to 1. Below about 0.5 it is a suggestion to confirm. */
+  /** 0 to 1. */
   readonly confidence: number;
-  /** Four corners in order around the court; empty if one is out of view behind the camera. */
-  readonly corners: readonly CourtPoint[];
-  /** Where the net meets the sand. */
+  /**
+   * True when this is a suggestion for the player to confirm or adjust rather
+   * than a detection to rely on: typically the sidelines and net were found
+   * but neither end line was in view.
+   */
+  readonly needsConfirmation: boolean;
+  readonly leftSideline: readonly CourtPoint[];
+  readonly rightSideline: readonly CourtPoint[];
+  readonly farEndLine: readonly CourtPoint[];
+  /** Often out of frame when filming from behind the court. */
+  readonly nearEndLine: readonly CourtPoint[];
+  /** Where the net meets the sand, sideline to sideline. */
   readonly netBase: readonly CourtPoint[];
-  /** The top tape. */
+  /** The top tape, sideline to sideline. */
   readonly netTop: readonly CourtPoint[];
-  /** Foot and top of each post. */
-  readonly posts: readonly (readonly CourtPoint[])[];
-  readonly cameraHeightMeters: number;
-  /** "measured" by LiDAR, or "solved" from the court's size. */
-  readonly cameraHeightSource: "measured" | "solved";
+  readonly size: CourtSize;
+  /**
+   * False when nothing with a real-world size settled short versus full. The
+   * lines alone cannot: a full court looks the same as a short one seen from
+   * a little further away. A LiDAR camera height or a clearly read net does.
+   */
+  readonly sizeCertain: boolean;
   readonly courtLengthMeters: number;
   readonly courtWidthMeters: number;
   readonly netHeightMeters: number;
-  /** False when the tape could not be seen well enough to tell its height. */
-  readonly netHeightIdentified: boolean;
+  /** False when the net's height is an assumption rather than a reading. */
+  readonly netHeightSeen: boolean;
+  readonly cameraHeightMeters: number;
+  /** "measured" by LiDAR, or "solved" from the court's size. */
+  readonly cameraHeightSource: "measured" | "solved";
   /** Court centre relative to the camera, on the sand. */
   readonly distanceMeters: number;
   readonly offsetRightMeters: number;
   readonly yawDegrees: number;
-  readonly featuresFound: Readonly<Record<CourtFeatureName, boolean>>;
-  readonly featuresVisible: Readonly<Record<CourtFeatureName, number>>;
+  /** What was actually seen, as opposed to worked out from the rest. */
+  readonly seen: {
+    readonly sidelines: number;
+    readonly farEndLine: boolean;
+    readonly nearEndLine: boolean;
+    readonly net: boolean;
+    readonly posts: number;
+  };
   /** What the fit was made from, so analysis can re-project later. */
   readonly gravity: readonly number[];
-  readonly focalLengthPixels: number;
-  readonly frameWidth: number;
-  readonly frameHeight: number;
+  readonly focalLengthOverWidth: number;
 }
 
 export interface CapturePreviewFrame {

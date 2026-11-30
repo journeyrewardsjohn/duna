@@ -7,21 +7,20 @@ import simd
 
 @testable import DunaCaptureEngine
 
-// Runs the court finder on one photo or one frame of a video and writes the
-// result drawn over the picture. A clip from the Camera app carries no
-// gravity reading, so the camera's tilt is searched for as well; on the
-// phone the gravity sensor supplies it directly.
+// Developer tool: runs the court detector's stages on a photo or one frame
+// of a video and writes pictures of what each stage saw.
 
 struct Arguments {
   var input = ""
   var output: String?
-  var time = 2.0
-  /// Angle of view across the longer side. About 69° for the main camera.
-  var fieldOfView = 69.0
-  var pitch: Double?
-  var roll: Double?
+  var time = 0.5
+  var fieldOfView = 68.4
+  /// Camera height in metres, if it was measured.
   var cameraHeight: Double?
-  var netHeight = 2.43
+  /// The phone's tilt in degrees, if its motion sensor reading is known:
+  /// how far the lens looks down, and how far it leans to the right.
+  var pitch: Double?
+  var roll = 0.0
 }
 
 func parseArguments() -> Arguments? {
@@ -34,10 +33,9 @@ func parseArguments() -> Arguments? {
     case "--out": arguments.output = items.isEmpty ? nil : items.removeFirst()
     case "--time": arguments.time = value() ?? arguments.time
     case "--fov": arguments.fieldOfView = value() ?? arguments.fieldOfView
-    case "--pitch": arguments.pitch = value()
-    case "--roll": arguments.roll = value()
     case "--height": arguments.cameraHeight = value()
-    case "--net": arguments.netHeight = value() ?? arguments.netHeight
+    case "--pitch": arguments.pitch = value()
+    case "--roll": arguments.roll = value() ?? 0
     default: arguments.input = item
     }
   }
@@ -51,7 +49,6 @@ func loadFrame(_ path: String, time: Double) async -> CGImage? {
     let type = CGImageSourceGetType(source),
     UTType(type as String)?.conforms(to: .image) == true
   {
-    // Honour the photo's orientation tag so the picture is upright.
     let options: [CFString: Any] = [
       kCGImageSourceCreateThumbnailFromImageAlways: true,
       kCGImageSourceCreateThumbnailWithTransform: true,
@@ -68,7 +65,6 @@ func loadFrame(_ path: String, time: Double) async -> CGImage? {
   ).image
 }
 
-/// The frame at the detector's working size, as RGBA bytes.
 func rasterise(_ image: CGImage, width: Int) -> (pixels: [UInt8], width: Int, height: Int)? {
   let height = Int((Double(width) * Double(image.height) / Double(image.width)).rounded())
   var pixels = [UInt8](repeating: 0, count: width * height * 4)
@@ -91,71 +87,9 @@ func rasterise(_ image: CGImage, width: Int) -> (pixels: [UInt8], width: Int, he
   return drawn ? (pixels, width, height) : nil
 }
 
-func evidenceMap(_ pixels: [UInt8], width: Int, height: Int) -> EvidenceMap {
-  var luma = [Float](repeating: 0, count: width * height)
-  var cb = [Float](repeating: 0, count: width * height)
-  var cr = [Float](repeating: 0, count: width * height)
-  for index in 0..<(width * height) {
-    let red = Double(pixels[index * 4])
-    let green = Double(pixels[index * 4 + 1])
-    let blue = Double(pixels[index * 4 + 2])
-    let brightness = 0.299 * red + 0.587 * green + 0.114 * blue
-    luma[index] = Float(brightness)
-    cb[index] = Float(128 + (blue - brightness) * 0.564)
-    cr[index] = Float(128 + (red - brightness) * 0.713)
-  }
-  return EvidenceMap(luma: luma, cb: cb, cr: cr, width: width, height: height)
-}
-
-func gravity(pitch: Double, roll: Double) -> SIMD3<Double> {
-  let pitchRadians = pitch * .pi / 180
-  let rollRadians = roll * .pi / 180
-  return SIMD3(
-    sin(rollRadians) * cos(pitchRadians),
-    cos(rollRadians) * cos(pitchRadians),
-    sin(pitchRadians)
-  )
-}
-
-func writeOverlay(
-  pixels: [UInt8],
-  width: Int,
-  height: Int,
-  outline: CourtEstimate.Outline?,
-  to path: String
-) {
-  var canvas = pixels
-  canvas.withUnsafeMutableBytes { buffer in
-    guard
-      let context = CGContext(
-        data: buffer.baseAddress,
-        width: width,
-        height: height,
-        bitsPerComponent: 8,
-        bytesPerRow: width * 4,
-        space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-      ),
-      let outline
-    else { return }
-    context.translateBy(x: 0, y: CGFloat(height))
-    context.scaleBy(x: 1, y: -1)
-    context.setLineWidth(2)
-    func stroke(_ points: [CGPoint], closed: Bool, _ r: CGFloat, _ g: CGFloat, _ b: CGFloat) {
-      guard points.count >= 2 else { return }
-      context.setStrokeColor(red: r, green: g, blue: b, alpha: 1)
-      context.beginPath()
-      context.addLines(between: points)
-      if closed { context.closePath() }
-      context.strokePath()
-    }
-    stroke(outline.corners, closed: true, 1, 0.15, 0.6)
-    stroke(outline.netBase, closed: false, 1, 0.85, 0)
-    stroke(outline.netTop, closed: false, 0, 1, 0.4)
-    outline.posts.forEach { stroke($0, closed: false, 0, 1, 0.4) }
-  }
+func writePNG(_ pixels: [UInt8], width: Int, height: Int, to path: String) {
   guard
-    let provider = CGDataProvider(data: Data(canvas) as CFData),
+    let provider = CGDataProvider(data: Data(pixels) as CFData),
     let image = CGImage(
       width: width,
       height: height,
@@ -180,129 +114,224 @@ func writeOverlay(
   CGImageDestinationFinalize(destination)
 }
 
+/// Draws coloured strokes over a copy of the frame.
+func annotate(
+  _ pixels: [UInt8],
+  width: Int,
+  height: Int,
+  draw: (CGContext) -> Void
+) -> [UInt8] {
+  var canvas = pixels
+  canvas.withUnsafeMutableBytes { buffer in
+    guard
+      let context = CGContext(
+        data: buffer.baseAddress,
+        width: width,
+        height: height,
+        bitsPerComponent: 8,
+        bytesPerRow: width * 4,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+      )
+    else { return }
+    context.translateBy(x: 0, y: CGFloat(height))
+    context.scaleBy(x: 1, y: -1)
+    draw(context)
+  }
+  return canvas
+}
+
 guard let arguments = parseArguments() else {
-  print(
-    "usage: duna-court-probe <photo or video> [--time s] [--fov deg] [--pitch deg] [--roll deg] [--height m] [--net m] [--out result.png]"
-  )
+  print("usage: duna-court-probe <photo or video> [--time s] [--fov deg] [--height m] [--pitch deg [--roll deg]] [--out prefix]")
   exit(2)
 }
 guard
-  let frame = await loadFrame(arguments.input, time: arguments.time),
-  let raster = rasterise(frame, width: 960)
+  let source = await loadFrame(arguments.input, time: arguments.time),
+  let raster = rasterise(source, width: 960)
 else {
   print("could not read a frame from \(arguments.input)")
   exit(1)
 }
 
-let map = evidenceMap(raster.pixels, width: raster.width, height: raster.height)
+let started = Date()
+let frame = FrameImage(rgba: raster.pixels, width: raster.width, height: raster.height)
+let people = PeopleMask(image: source, width: raster.width, height: raster.height)
+let ground = GroundMask(frame: frame, people: people)
+let straps = StrapMap(frame: frame, ground: ground)
+let lines = LineFinder.find(in: straps)
+let elapsed = Date().timeIntervalSince(started)
+
+print(
+  String(
+    format: "ground colour Y %.0f Cb %.0f Cr %.0f, %.0f%% of the lower frame; %d lines in %.0f ms",
+    ground.colour.luma, ground.colour.cb, ground.colour.cr,
+    ground.coverage * 100, lines.count, elapsed * 1000
+  )
+)
+do {
+  var values = straps.strength.filter { $0 > 0 }
+  values.sort()
+  func pct(_ q: Double) -> Float { values.isEmpty ? 0 : values[min(values.count - 1, Int(Double(values.count) * q))] }
+  print(String(format: "strap pixels %d of %d; p50 %.0f p80 %.0f p90 %.0f p95 %.0f p98 %.0f p99 %.0f max %.0f", values.count, straps.strength.count, pct(0.5), pct(0.8), pct(0.9), pct(0.95), pct(0.98), pct(0.99), values.last ?? 0))
+  let cut = pct(0.95)
+  var stage = raster.pixels
+  for index in 0..<(raster.width * raster.height) where straps.strength[index] >= cut {
+    stage[index * 4] = 255; stage[index * 4 + 1] = 0; stage[index * 4 + 2] = 0
+  }
+  if let prefix = arguments.output { writePNG(stage, width: raster.width, height: raster.height, to: prefix + "-strong.png") }
+}
+for (index, line) in lines.enumerated() {
+  let a = line.position(line.start)
+  let b = line.position(line.end)
+  print(
+    String(
+      format: "  line %2d  (%4.0f,%4.0f) -> (%4.0f,%4.0f)  length %4.0f  covered %3.0f%%  weight %6.0f  distinct %.1f",
+      index, a.x, a.y, b.x, b.y, line.length, line.coverage * 100, line.weight, line.distinctness
+    )
+  )
+}
+
 let intrinsics = CameraIntrinsics.fromFieldOfView(
   degrees: arguments.fieldOfView,
   width: Double(raster.width),
   height: Double(raster.height)
 )
-var finder = CourtFinder()
-finder.dimensions.netHeight = arguments.netHeight
-finder.options.knownCameraHeight = arguments.cameraHeight
-
-/// With the tilt unknown, several placements can score alike. Prefer the one
-/// more different parts of the court agree with.
-func rank(_ estimate: CourtEstimate) -> Double {
-  estimate.score * (0.25 + estimate.confidence)
+let suppliedGravity: SIMD3<Double>? = arguments.pitch.map { pitch in
+  let down = pitch * .pi / 180
+  let lean = arguments.roll * .pi / 180
+  return SIMD3(sin(lean) * cos(down), cos(lean) * cos(down), sin(down))
 }
-
-// Try each plausible tilt and keep the one the picture agrees with most.
-let pitches = arguments.pitch.map { [$0] } ?? Array(stride(from: -2.0, through: 24.0, by: 2.0))
-let rolls = arguments.roll.map { [$0] } ?? [-4.0, -2.0, 0.0, 2.0, 4.0]
-var best: (estimate: CourtEstimate, pitch: Double, roll: Double)?
-for pitch in pitches {
-  for roll in rolls {
-    guard
-      let estimate = finder.find(
-        in: map,
-        intrinsics: intrinsics,
-        gravity: gravity(pitch: pitch, roll: roll)
+/// The pairs of parallel lines found on the sand for one tilt.
+func describePairs(gravity: SIMD3<Double>) -> [SidelinePair] {
+  guard let camera = GroundCamera(intrinsics: intrinsics, gravity: gravity, height: 1) else {
+    return []
+  }
+  let pairs = GroundLineSearch.sidelinePairs(
+    straps: straps,
+    camera: camera,
+    spacing: (8 / CourtAssembler.cameraHeightRange.upperBound)...(9 / CourtAssembler.cameraHeightRange.lowerBound),
+    limit: 30
+  )
+  for (index, pair) in pairs.enumerated() {
+    let a = pair.lineA
+    let b = pair.lineB
+    print(
+      String(
+        format: "  pair %d  turned %5.1f°  %.2f camera heights apart  strength %5.0f | (%3.0f,%3.0f)->(%3.0f,%3.0f) stands out %.1f | (%3.0f,%3.0f)->(%3.0f,%3.0f) stands out %.1f",
+        index, atan2(pair.axis.x, pair.axis.y) * 180 / .pi, pair.offsetB - pair.offsetA, pair.score,
+        a.position(a.start).x, a.position(a.start).y, a.position(a.end).x, a.position(a.end).y, a.distinctness,
+        b.position(b.start).x, b.position(b.start).y, b.position(b.end).x, b.position(b.end).y, b.distinctness
       )
-    else { continue }
-    if rank(estimate) > best.map({ rank($0.estimate) }) ?? -.infinity {
-      best = (estimate, pitch, roll)
-    }
+    )
   }
+  return pairs
 }
-// Tighten the tilt around the best coarse answer.
-if var current = best, arguments.pitch == nil || arguments.roll == nil {
-  for step in [1.0, 0.5] {
-    var improved = true
-    while improved {
-      improved = false
-      for (deltaPitch, deltaRoll) in [(step, 0.0), (-step, 0.0), (0.0, step), (0.0, -step)] {
-        if arguments.pitch != nil, deltaPitch != 0 { continue }
-        if arguments.roll != nil, deltaRoll != 0 { continue }
-        let pitch = current.pitch + deltaPitch
-        let roll = current.roll + deltaRoll
-        guard
-          let estimate = finder.find(
-            in: map,
-            intrinsics: intrinsics,
-            gravity: gravity(pitch: pitch, roll: roll)
-          ),
-          rank(estimate) > rank(current.estimate) + 0.002
-        else { continue }
-        current = (estimate, pitch, roll)
-        improved = true
-      }
-    }
-  }
-  best = current
-}
-
-guard let result = best else {
-  print("no court found")
-  exit(0)
-}
-let estimate = result.estimate
-let tilt = gravity(pitch: result.pitch, roll: result.roll)
-print(String(format: "confidence      %.2f  (score %.2f)", estimate.confidence, estimate.score))
-print(String(format: "camera tilt     %.1f° down, %.1f° roll (searched)", result.pitch, result.roll))
-print(
-  String(
-    format: "camera height   %.2f m (%@)",
-    estimate.cameraHeight,
-    estimate.cameraHeightSource.rawValue
-  )
-)
-print(
-  String(
-    format: "court centre    %.1f m ahead, %.1f m right, turned %.0f°",
-    estimate.pose.z,
-    estimate.pose.x,
-    estimate.pose.yaw * 180 / .pi
-  )
-)
-print(
-  String(
-    format: "net height      %.2f m (%@)",
-    estimate.dimensions.netHeight,
-    estimate.netHeightIdentified ? "seen" : "not sure"
-  )
-)
-for feature in CourtFeature.allCases {
+let solveStart = Date()
+let solution = CourtDetector.detect(
+  frame: frame,
+  fine: rasterise(source, width: min(1920, source.width)).map {
+    LumaPlane(rgba: $0.pixels, width: $0.width, height: $0.height)
+  },
+  intrinsics: intrinsics,
+  gravity: suppliedGravity,
+  measuredCameraHeight: arguments.cameraHeight,
+  people: people
+).solution
+if let solution {
   print(
     String(
-      format: "  %-10@ in frame %3.0f%%  agreement %3.0f%%  %@",
-      feature.name as NSString,
-      estimate.featureVisibility[feature.rawValue] * 100,
-      max(0, estimate.featureEvidence[feature.rawValue]) * 100,
-      estimate.isDetected(feature) ? "found" : "-"
+      format: "COURT confidence %.2f | %@ court%@ | camera %.2f m high, tilt %.1f° down | centre %.1f m ahead, %.1f m right | net %.2f m%@ | sidelines %d, far end %@, near end %@, net %@, posts %d | %.0f ms",
+      solution.confidence,
+      solution.size.rawValue,
+      solution.sizeCertain ? "" : " (size not certain)",
+      solution.cameraHeight,
+      solution.camera.pitch * 180 / .pi,
+      solution.centre.y, solution.centre.x,
+      solution.netHeight,
+      solution.netHeightSeen ? "" : " (assumed)",
+      solution.sidelinesSeen,
+      solution.farEndLineSeen ? "yes" : "no",
+      solution.nearEndLineSeen ? "yes" : "no",
+      solution.netSeen ? "yes" : "no",
+      solution.postsSeen,
+      Date().timeIntervalSince(solveStart) * 1000
     )
   )
+} else {
+  print("COURT none found")
 }
-if let output = arguments.output {
-  writeOverlay(
-    pixels: raster.pixels,
-    width: raster.width,
-    height: raster.height,
-    outline: estimate.outline(intrinsics: intrinsics, gravity: tilt),
-    to: output
-  )
-  print("wrote \(output)")
+if let gravity = suppliedGravity ?? solution.map({ -$0.camera.up }) {
+  print("pairs of parallel lines on the sand at that tilt:")
+  _ = describePairs(gravity: gravity)
+}
+
+if let prefix = arguments.output {
+  if let solution {
+    let halfWidth = solution.size.width / 2
+    let halfLength = solution.size.length / 2
+    let overlay = annotate(raster.pixels, width: raster.width, height: raster.height) { context in
+      func path(_ points: [(Double, Double, Double)], _ r: CGFloat, _ g: CGFloat, _ b: CGFloat, width: CGFloat = 2.5) {
+        // Subdivide so lines that leave the frame are still drawn up to its edge.
+        context.setStrokeColor(red: r, green: g, blue: b, alpha: 1)
+        context.setLineWidth(width)
+        for index in 0..<(points.count - 1) {
+          var previous: CGPoint?
+          for step in 0...60 {
+            let t = Double(step) / 60
+            let p = (
+              points[index].0 + (points[index + 1].0 - points[index].0) * t,
+              points[index].1 + (points[index + 1].1 - points[index].1) * t,
+              points[index].2 + (points[index + 1].2 - points[index].2) * t
+            )
+            let pixel = solution.project(along: p.0, lateral: p.1, height: p.2)
+            if let pixel, let previous {
+              context.beginPath(); context.move(to: previous); context.addLine(to: pixel); context.strokePath()
+            }
+            previous = pixel
+          }
+        }
+      }
+      path([(-halfLength, -halfWidth, 0), (-halfLength, halfWidth, 0), (halfLength, halfWidth, 0), (halfLength, -halfWidth, 0), (-halfLength, -halfWidth, 0)], 1, 0.1, 0.6)
+      path([(0, -halfWidth, 0), (0, halfWidth, 0)], 1, 0.85, 0)
+      path([(0, -halfWidth, solution.netHeight), (0, halfWidth, solution.netHeight)], 0, 1, 0.4)
+      path([(0, -halfWidth, solution.netHeight - 1), (0, halfWidth, solution.netHeight - 1)], 0, 1, 0.4, width: 1.5)
+      path([(0, -halfWidth, 0), (0, -halfWidth, solution.netHeight)], 0, 1, 0.4, width: 1.5)
+      path([(0, halfWidth, 0), (0, halfWidth, solution.netHeight)], 0, 1, 0.4, width: 1.5)
+    }
+    writePNG(overlay, width: raster.width, height: raster.height, to: prefix + "-court.png")
+  }
+  // Stage picture 1: ground in green tint, strap pixels in red.
+  var stage = raster.pixels
+  var peak: Float = 1
+  for value in straps.strength where value > peak { peak = value }
+  for index in 0..<(raster.width * raster.height) {
+    if ground.density[index] < 0.5 {
+      for channel in 0..<3 { stage[index * 4 + channel] /= 3 }
+    }
+    let value = straps.strength[index]
+    if value > 10 {
+      stage[index * 4] = 255
+      stage[index * 4 + 1] = UInt8(max(0, 120 - Int(value * 4)))
+      stage[index * 4 + 2] = 0
+    }
+  }
+  writePNG(stage, width: raster.width, height: raster.height, to: prefix + "-straps.png")
+
+  let palette: [(CGFloat, CGFloat, CGFloat)] = [
+    (1, 0.1, 0.5), (0.1, 0.9, 0.3), (0.2, 0.6, 1), (1, 0.8, 0), (0.8, 0.3, 1),
+    (0, 0.9, 0.9), (1, 0.5, 0.1),
+  ]
+  let overlay = annotate(raster.pixels, width: raster.width, height: raster.height) { context in
+    context.setLineWidth(2)
+    for (index, line) in lines.enumerated() {
+      let colour = palette[index % palette.count]
+      context.setStrokeColor(red: colour.0, green: colour.1, blue: colour.2, alpha: 1)
+      context.beginPath()
+      context.move(to: line.position(line.start))
+      context.addLine(to: line.position(line.end))
+      context.strokePath()
+    }
+  }
+  writePNG(overlay, width: raster.width, height: raster.height, to: prefix + "-lines.png")
+  print("wrote \(prefix)-straps.png and \(prefix)-lines.png")
 }
