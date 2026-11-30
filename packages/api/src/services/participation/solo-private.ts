@@ -779,16 +779,29 @@ export async function runSoloPrivateAtLock(input: {
       ...result,
     };
   } catch (error) {
-    // Nothing was written: the transaction rolled back. The call-off runs.
+    // Nothing was written: the transaction rolled back.
+    const messages: string[] = [];
+    for (
+      let cause: unknown = error;
+      cause instanceof Error && messages.length < 5;
+      cause = cause.cause
+    ) {
+      messages.push(cause.message);
+    }
+    const insufficient = messages.some((message) =>
+      /insufficient/i.test(message),
+    );
     log.warn("participation.solo_private.charge_failed", {
       organizationId,
       subjectId: input.occurrence.id,
       bookingId: booking.fulfillment.id,
-      reason:
-        error instanceof Error && /credit/i.test(error.message)
-          ? "credits.insufficient"
-          : "charge.failed",
+      reason: insufficient ? "credits.insufficient" : "charge.failed",
     });
+    // Only a wallet that truly cannot pay falls back to the call-off. Anything
+    // else (a concurrent wallet change, a database hiccup) must not cancel a
+    // session the player agreed to: this run fails and the next scheduled run
+    // tries again.
+    if (!insufficient) throw error;
     return { ran: false, reason: "charge-failed" };
   }
 }
