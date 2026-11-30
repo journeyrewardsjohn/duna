@@ -1,20 +1,6 @@
 import AVFoundation
 import ExpoModulesCore
 
-struct DunaCourtOptions: Record {
-  @Field var courtLengthMeters: Double = 16
-  @Field var courtWidthMeters: Double = 8
-  @Field var netHeightMeters: Double = 2.43
-
-  var dimensions: CourtDimensions {
-    var dimensions = CourtDimensions.beach
-    dimensions.length = courtLengthMeters
-    dimensions.width = courtWidthMeters
-    dimensions.netHeight = netHeightMeters
-    return dimensions
-  }
-}
-
 struct DunaCourtPoint: Record {
   @Field var x: Double = 0
   @Field var y: Double = 0
@@ -141,20 +127,19 @@ public final class DunaCaptureModule: Module {
       }
     }
 
-    Function("setCourtDetection") { (enabled: Bool, options: DunaCourtOptions?) in
-      DunaCaptureHost.shared.engine?.setCourtDetection(
-        enabled: enabled,
-        dimensions: options?.dimensions
-      )
+    Function("setCourtDetection") { (enabled: Bool) in
+      DunaCaptureHost.shared.engine?.setCourtDetection(enabled: enabled)
     }
 
-    AsyncFunction("setCourtCorners") { (corners: [DunaCourtPoint], promise: Promise) in
+    AsyncFunction("setCourtCorners") {
+      (corners: [DunaCourtPoint], size: String?, promise: Promise) in
       guard let engine = DunaCaptureHost.shared.engine else {
         promise.resolve(nil)
         return
       }
       engine.setManualCourt(
-        corners: corners.map { CGPoint(x: $0.x, y: $0.y) }
+        corners: corners.map { CGPoint(x: $0.x, y: $0.y) },
+        size: CourtSize(rawValue: size ?? "") ?? .short
       ) { observation in
         promise.resolve(observation.flatMap { DunaCaptureHost.shared.payload(for: $0) })
       }
