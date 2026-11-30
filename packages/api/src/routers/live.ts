@@ -142,14 +142,11 @@ const playerWrite = protectedProcedure.use(
     refillPerMinute: 30,
   }),
 );
-const publicRead = publicProcedure.use(
-  rateLimitMiddleware({
-    id: "live-public",
-    capacity: 240,
-    refillPerMinute: 240,
-    scope: "ip",
-  }),
-);
+/**
+ * Not limited beyond the public default: a whole venue polls from one
+ * network address.
+ */
+const publicRead = publicProcedure;
 
 interface Ctx {
   readonly actor: ApiActor;
@@ -704,8 +701,8 @@ export const livePublicRouter = router({
     .use(
       rateLimitMiddleware({
         id: "live-player-search",
-        capacity: 90,
-        refillPerMinute: 90,
+        capacity: 600,
+        refillPerMinute: 600,
         scope: "ip",
       }),
     )

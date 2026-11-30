@@ -672,6 +672,8 @@ export async function sendEventLiveNotices(input: {
   readonly organizationId: string;
   readonly sessionId: string;
   readonly personIds: readonly string[];
+  /** When the rows were queued: only that publish's rows are settled. */
+  readonly queuedAt?: Date;
   readonly now: Date;
 }): Promise<NoticeSummary> {
   if (input.personIds.length === 0) return EMPTY;
@@ -724,6 +726,7 @@ export async function sendEventLiveNotices(input: {
           eq(messages.channel, "push"),
           eq(messages.status, "queued"),
           inArray(messages.recipientPersonId, personIds),
+          ...(input.queuedAt ? [eq(messages.scheduledAt, input.queuedAt)] : []),
         ),
       );
   }

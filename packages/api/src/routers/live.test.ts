@@ -252,6 +252,28 @@ describe("who may change the day", () => {
         }),
       );
       await allowed(
+        courts,
+        caller.applyCourtProposals({
+          sessionId,
+          proposals: [
+            { matchId: liveDemoIds.final, courtId: liveDemoIds.courtTwo },
+          ],
+          confirmed: true,
+          idempotencyKey: key(),
+        }),
+      );
+      await allowed(
+        courts,
+        caller.resolveDivision({
+          divisionId: liveDemoIds.division,
+          idempotencyKey: key(),
+        }),
+      );
+      // Reading the day: every staff role, nobody else.
+      const staffRole = role !== "player" && role !== "guardian";
+      await allowed(staffRole, caller.courtProposals({ sessionId }));
+      await allowed(staffRole, caller.eventPlayers({ sessionId, query: "ma" }));
+      await allowed(
         message,
         caller.messageEntrants({ sessionId, text: "Courts open at 8." }),
       );

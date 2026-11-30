@@ -1169,15 +1169,22 @@ describe("D. notices that actually send", () => {
     for (const personId of [withDevice, noDevice]) {
       await pg.query(
         `insert into messages (organization_id, recipient_person_id, channel, kind, subject, body, status, scheduled_at)
-         values ($1, $2, 'push', 'tournament-live', 'Live', 'Body', 'queued', now()),
-                ($1, $2, 'in-app', 'tournament-live', 'Live', 'Body', 'queued', now())`,
-        [live.org, personId],
+         values ($1, $2, 'push', 'tournament-live', 'Live', 'Body', 'queued', $3),
+                ($1, $2, 'in-app', 'tournament-live', 'Live', 'Body', 'queued', $3)`,
+        [live.org, personId, now],
       );
     }
+    // An older publish's row for the same person is not this one's to settle.
+    await pg.query(
+      `insert into messages (organization_id, recipient_person_id, channel, kind, subject, body, status, scheduled_at)
+       values ($1, $2, 'push', 'tournament-live', 'Earlier', 'Body', 'queued', $3)`,
+      [live.org, withDevice, new Date(now.getTime() - 86_400_000)],
+    );
     const summary = await sendEventLiveNotices({
       organizationId: live.org,
       sessionId: live.session,
       personIds: [withDevice, noDevice],
+      queuedAt: now,
       now,
     });
     expect(summary).toEqual({ sent: 1, notConfigured: 0, skipped: 1 });
@@ -1191,6 +1198,7 @@ describe("D. notices that actually send", () => {
         `select recipient_person_id, status from messages where channel = 'push' order by status`,
       ),
     ).toEqual([
+      { recipient_person_id: withDevice, status: "queued" },
       { recipient_person_id: withDevice, status: "sent" },
       { recipient_person_id: noDevice, status: "skipped" },
     ]);

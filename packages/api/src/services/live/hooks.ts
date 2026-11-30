@@ -282,7 +282,13 @@ export async function onTournamentPublished(input: {
     });
   }
   try {
-    return await sendEventLiveNotices(input);
+    return await sendEventLiveNotices({
+      organizationId: input.organizationId,
+      sessionId: input.sessionId,
+      personIds: input.personIds,
+      queuedAt: input.now,
+      now: input.now,
+    });
   } catch (error) {
     report(error, {
       event: "live.hook.failed",
