@@ -31,6 +31,26 @@ export const publicWeb: SurfaceContract = {
   owners: "SITE-1…SITE-10, P3, P4",
   // The rebuilt public site: the (next) root layout, the site shell and
   // home page, and the legal center (L2, moved into the shell by SITE-1).
+  tidelineExemptions: [
+    {
+      path: "apps/web/app/(next)/site.css",
+      rules: ["glass-outside-surface"],
+      reason:
+        "legacy: delete when the site adopts Tideline 5 Glass and floating parts (the DS-5 adoption packages); these sheets blurred a backdrop before the rule existed",
+    },
+    {
+      path: "apps/web/app/(next)/(site)/detail.css",
+      rules: ["glass-outside-surface"],
+      reason:
+        "legacy: delete when the site adopts Tideline 5 Glass and floating parts (the DS-5 adoption packages); these sheets blurred a backdrop before the rule existed",
+    },
+    {
+      path: "apps/web/app/(next)/(site)/pages.css",
+      rules: ["glass-outside-surface"],
+      reason:
+        "legacy: delete when the site adopts Tideline 5 Glass and floating parts (the DS-5 adoption packages); these sheets blurred a backdrop before the rule existed",
+    },
+  ],
   migrated: [
     "apps/web/app/(next)/",
     "apps/web/components/site/",

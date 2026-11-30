@@ -170,6 +170,10 @@
       border-radius: 50%;
     }
 
+    .td-skeleton__block {
+      border-radius: var(--td-radius-md);
+    }
+
     .td-skeleton__media {
       aspect-ratio: 16 / 9;
       border-radius: var(--td-radius-md);

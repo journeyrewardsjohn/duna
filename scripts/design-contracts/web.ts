@@ -23,6 +23,14 @@ const legacySheets = [
 export const web: SurfaceContract = {
   surface: "web",
   owners: "P1, P3, P4, P5, P6, P7, P8, P9",
+  tidelineExemptions: [
+    {
+      path: "apps/web/components/discover/discover.css",
+      rules: ["glass-outside-surface"],
+      reason:
+        "legacy: delete when the site adopts Tideline 5 Glass and floating parts (the DS-5 adoption packages); these sheets blurred a backdrop before the rule existed",
+    },
+  ],
   migrated: [
     "apps/web/app/(next)/(app)/",
     "apps/web/components/app-shell/",

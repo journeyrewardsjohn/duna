@@ -49,6 +49,8 @@ const ALLOWED_OUTSIDE = [
   "icons/glyphs",
   "brand/geometry",
   "tideline/interactions/interaction-core",
+  // Tideline 5 live parts: states, court map, bracket and pool logic.
+  "tideline/event-day/event-day-core",
   // The legacy native palette the layout primitives default to (no DOM).
   "mobile",
 ];
@@ -131,7 +133,7 @@ describe("native boundary", () => {
         /brand\.solar|colors\.live\b|colors\["live(?:-ink|-wash)?"\]|tone="live(?:-ink|-wash)?"/;
       if (solar.test(source)) {
         expect(relative(here, file), "Solar outside a live state").toMatch(
-          /loaders\/loaders\.tsx$|foundations\/|participation\/Participation\.tsx$|map\/Map\.tsx$/,
+          /loaders\/loaders\.tsx$|foundations\/|participation\/Participation\.tsx$|map\/Map\.tsx$|site\/Floating\.tsx$|event-day\//,
         );
       }
     }

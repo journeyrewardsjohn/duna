@@ -1,0 +1,769 @@
+/* Tideline 5 live parts: status chip, number roll, updating line, timeline, path branches, court map and card, bracket, pool table, score stepper. Rules: see styles.css and docs/design/tideline-5.md. */
+@layer tideline {
+  .td {
+    /* ---------- StatusChip: a state in words, as a pill ---------- */
+
+    .td-statuschip {
+      min-height: 26px;
+      padding: 0 10px;
+      border-radius: var(--td-radius-pill);
+
+      /* Only the live tone carries a dot. */
+
+      &:not(.td-chip--live)::before {
+        content: none;
+      }
+    }
+
+    .td-statuschip--sm {
+      min-height: 22px;
+      padding: 0 var(--td-space-2);
+    }
+
+    .td-sync {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      align-items: center;
+    }
+
+    /* ---------- NumberRoll ---------- */
+
+    .td-roll {
+      display: inline-flex;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------- UpdatingLine and LiveFrame ---------- */
+
+    .td-updating {
+      display: block;
+      overflow: hidden;
+      height: 2px;
+      color: var(--td-ink-3);
+    }
+
+    .td-updating__line {
+      display: block;
+      height: 100%;
+      background: currentColor;
+      transform-origin: left;
+      animation: td-updating-line var(--td-duration-loader-shimmer)
+        var(--td-ease-ui) infinite;
+    }
+
+    .td-liveframe {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .td-liveframe__note {
+      justify-self: start;
+    }
+
+    /* ---------- Timeline ---------- */
+
+    .td-timeline {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .td-timeline__row {
+      display: grid;
+      grid-template-columns: 62px minmax(0, 1fr) auto;
+      gap: var(--td-space-3);
+      align-items: center;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--td-line);
+      color: var(--td-ink);
+
+      &:last-child {
+        border-bottom: 0;
+      }
+    }
+
+    .td-timeline__time {
+      font: var(--td-type-heading-18);
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+
+    .td-timeline__what {
+      display: grid;
+      min-width: 0;
+    }
+
+    .td-timeline__title {
+      font: var(--td-type-label);
+      font-weight: 400;
+    }
+
+    .td-timeline__detail {
+      color: var(--td-ink-2);
+      font: var(--td-type-meta);
+    }
+
+    .td-timeline__row--done {
+      color: var(--td-ink-3);
+
+      .td-timeline__detail {
+        color: inherit;
+      }
+    }
+
+    /* The one that matters now: lifted on a quiet panel. */
+
+    .td-timeline__row--now {
+      margin: 0 calc(var(--td-space-3) * -1);
+      padding: 14px var(--td-space-3);
+      border-bottom: 0;
+      border-radius: 18px;
+      background: var(--td-surface-subtle);
+
+      .td-timeline__title {
+        font-weight: 500;
+      }
+    }
+
+    /* ---------- PathBranch ---------- */
+
+    .td-paths {
+      display: grid;
+      gap: 10px;
+      container-type: inline-size;
+    }
+
+    @container (min-width: 560px) {
+      .td-paths {
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      }
+    }
+
+    .td-path {
+      display: grid;
+      gap: 6px;
+      align-content: start;
+      padding: var(--td-space-4);
+      border-radius: var(--td-radius-2xl);
+      background: var(--td-surface-subtle);
+      color: var(--td-text);
+    }
+
+    .td-path--lead {
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1.5px var(--td-action);
+    }
+
+    .td-path__if {
+      color: var(--td-text-2);
+      font: var(--td-type-micro);
+    }
+
+    .td-path__outcome {
+      font: var(--td-type-label);
+      font-weight: 600;
+    }
+
+    .td-path__detail {
+      font: var(--td-type-body);
+    }
+
+    .td-path__then {
+      display: flex;
+      gap: var(--td-space-2);
+      align-items: flex-start;
+      margin-top: var(--td-space-1);
+      padding-top: var(--td-space-2);
+      border-top: 1px solid var(--td-line);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+
+      & > .td-icon {
+        margin-top: 1px;
+      }
+    }
+
+    /* ---------- CourtMap ---------- */
+
+    .td-courtmap {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      color: var(--td-ink-2);
+      font: var(--td-type-micro);
+    }
+
+    .td-courtmap__ends {
+      display: flex;
+      gap: var(--td-space-3);
+      justify-content: space-between;
+    }
+
+    .td-courtmap__grid {
+      display: grid;
+      grid-template-columns: repeat(var(--td-courtmap-columns, 8), 1fr);
+      gap: 5px;
+    }
+
+    .td-courtmap__court {
+      position: relative;
+      display: grid;
+      place-items: center;
+      aspect-ratio: 3 / 4;
+      border-radius: 7px;
+      background: var(--td-surface-sunken);
+      color: var(--td-text-2);
+      font: var(--td-type-micro);
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--td-line);
+      transition:
+        background var(--td-duration-cross) var(--td-ease-cross),
+        color var(--td-duration-cross) var(--td-ease-cross),
+        scale var(--td-duration-cross) var(--td-ease-cross);
+    }
+
+    /* The viewer's court is lifted out of the row. */
+
+    .td-courtmap__court--mine {
+      z-index: 1;
+      background: var(--td-action);
+      color: var(--td-on-action);
+      box-shadow: var(--td-shadow-sm);
+      scale: 1.14;
+    }
+
+    .td-courtmap__live-dot {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--td-live);
+    }
+
+    .td-courtmap__caption {
+      color: inherit;
+    }
+
+    /* On a dark surface or a washed photograph the courts are glass tiles. */
+
+    [data-glass-ground] .td-courtmap {
+      .td-courtmap__court {
+        background: var(--td-glass-fill);
+        color: var(--td-on-sf-muted);
+        box-shadow: inset 0 0 0 1px var(--td-glass-edge);
+      }
+
+      .td-courtmap__court--mine {
+        background: var(--td-on-sf);
+        color: var(--td-brand-night-court);
+        box-shadow: var(--td-shadow-glass);
+      }
+    }
+
+    /* ---------- CourtCard ---------- */
+
+    .td-courtcard {
+      display: grid;
+      gap: 6px;
+      align-content: start;
+      width: 100%;
+      min-height: 118px;
+      margin: 0;
+      padding: var(--td-space-3);
+      border: 0;
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface);
+      color: var(--td-text);
+      font: var(--td-type-meta);
+      text-align: left;
+      box-shadow: inset 0 0 0 1px var(--td-line);
+      transition: box-shadow var(--td-duration-quick) var(--td-ease-ui);
+    }
+
+    button.td-courtcard {
+      cursor: pointer;
+
+      &:hover {
+        box-shadow: inset 0 0 0 1px var(--td-line-strong);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: 2px;
+      }
+    }
+
+    .td-courtcard--selected,
+    button.td-courtcard--selected:hover {
+      box-shadow:
+        inset 0 0 0 1.5px var(--td-action),
+        var(--td-shadow-sm);
+    }
+
+    .td-courtcard--open {
+      background: var(--td-surface-subtle);
+      color: var(--td-text-2);
+      box-shadow: none;
+    }
+
+    .td-courtcard--delayed {
+      background: var(--td-warning-wash);
+    }
+
+    .td-courtcard__head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .td-courtcard__number {
+      font: var(--td-type-heading-18);
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    .td-courtcard__team {
+      display: flex;
+      gap: 6px;
+      justify-content: space-between;
+    }
+
+    .td-courtcard__name {
+      overflow: hidden;
+      min-width: 0;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .td-courtcard__score {
+      font-family: var(--td-font-mono);
+      font-weight: 500;
+    }
+
+    .td-courtcard__note {
+      color: var(--td-text-2);
+      font: var(--td-type-micro);
+      font-weight: 400;
+    }
+
+    /* ---------- BracketMatch ---------- */
+
+    .td-match {
+      position: relative;
+      display: grid;
+      gap: var(--td-space-1);
+      min-width: 0;
+      padding: 10px var(--td-space-3);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface);
+      color: var(--td-text);
+      font: var(--td-type-meta);
+      list-style: none;
+      box-shadow: inset 0 0 0 1px var(--td-line);
+    }
+
+    .td-match__meta {
+      display: flex;
+      gap: var(--td-space-2);
+      justify-content: space-between;
+      margin-bottom: 2px;
+      color: var(--td-text-2);
+      font: var(--td-type-micro);
+      font-weight: 400;
+    }
+
+    .td-match__where {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .td-match__team {
+      display: flex;
+      gap: 10px;
+      justify-content: space-between;
+    }
+
+    .td-match__name {
+      overflow: hidden;
+      min-width: 0;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .td-match__team--followed .td-match__name {
+      font-weight: 600;
+    }
+
+    .td-match__team--lost {
+      color: var(--td-text-3);
+    }
+
+    .td-match__score {
+      font-family: var(--td-font-mono);
+      font-weight: 500;
+    }
+
+    /* The followed team's match is outlined in ink. */
+
+    .td-match--followed {
+      box-shadow: inset 0 0 0 1.5px var(--td-action);
+    }
+
+    .td-match--tbd {
+      background: var(--td-surface-subtle);
+      color: var(--td-text-3);
+      box-shadow: none;
+    }
+
+    /* A match in play: the live ring, and "Live" in words. */
+
+    .td-match--live {
+      box-shadow:
+        inset 0 0 0 1.5px var(--td-match-live-ring),
+        var(--td-shadow-sm);
+    }
+
+    .td-match__live {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      color: var(--td-live-ink);
+      font-weight: 600;
+    }
+
+    .td-match__live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--td-live);
+      animation: td-pulse var(--td-duration-loader-shimmer) var(--td-ease-ui)
+        infinite;
+    }
+
+    /* ---------- BracketTree ---------- */
+
+    .td-bracket {
+      min-width: 0;
+      container-type: inline-size;
+    }
+
+    .td-bracket__tree {
+      display: none;
+      gap: 40px;
+      align-items: stretch;
+    }
+
+    .td-bracket--tree {
+      overflow-x: auto;
+
+      .td-bracket__tree {
+        display: flex;
+      }
+
+      .td-bracket__list {
+        display: none;
+      }
+    }
+
+    @container (min-width: 720px) {
+      .td-bracket--auto .td-bracket__tree {
+        display: flex;
+      }
+
+      .td-bracket--auto .td-bracket__list {
+        display: none;
+      }
+    }
+
+    .td-bracket__round {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 168px;
+    }
+
+    .td-bracket__round-name {
+      margin-bottom: 10px;
+      color: var(--td-ink-2);
+      font: var(--td-type-meta);
+      font-weight: 500;
+    }
+
+    .td-bracket__pairs,
+    .td-bracket__matches {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: var(--td-space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .td-bracket__matches {
+      justify-content: space-around;
+    }
+
+    .td-bracket__matches--list {
+      gap: var(--td-space-3);
+      padding-top: var(--td-space-3);
+    }
+
+    .td-bracket__pair {
+      position: relative;
+      display: flex;
+      flex: 1;
+    }
+
+    /* The drawn connector: two matches join and run on to the match they feed. */
+
+    .td-bracket__pair--joined::after {
+      position: absolute;
+      top: 25%;
+      right: -20px;
+      bottom: 25%;
+      width: 20px;
+      border: 1.5px solid var(--td-line-strong);
+      border-left: 0;
+      border-radius: 0 var(--td-radius-lg) var(--td-radius-lg) 0;
+      content: "";
+    }
+
+    .td-bracket__pair--single::after {
+      position: absolute;
+      top: 50%;
+      right: -20px;
+      width: 20px;
+      border-top: 1.5px solid var(--td-line-strong);
+      content: "";
+    }
+
+    /* Dark along the followed team's path. */
+
+    .td-bracket__pair--won::after {
+      border-color: var(--td-action);
+    }
+
+    .td-bracket__round + .td-bracket__round .td-match::before {
+      position: absolute;
+      top: 50%;
+      left: -20px;
+      width: 20px;
+      height: 1.5px;
+      background: var(--td-line-strong);
+      content: "";
+    }
+
+    /* ---------- PoolTable ---------- */
+
+    .td-pool {
+      width: 100%;
+      border-collapse: collapse;
+      color: var(--td-text);
+      font: var(--td-type-label);
+      font-weight: 400;
+
+      & th,
+      & td {
+        padding: 11px 6px;
+        border-bottom: 1px solid var(--td-line);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+
+      & thead th {
+        padding: var(--td-space-2) 6px;
+        color: var(--td-text-2);
+        font: var(--td-type-micro);
+      }
+
+      & tbody th {
+        font-weight: 400;
+      }
+
+      & :is(th, td):first-child {
+        width: 40px;
+        padding-left: 0;
+        color: var(--td-text-2);
+        text-align: left;
+      }
+
+      & :is(th, td):nth-child(2) {
+        text-align: left;
+      }
+    }
+
+    .td-pool__caption {
+      padding-bottom: var(--td-space-2);
+      font: var(--td-type-label);
+      text-align: left;
+    }
+
+    /* Places that advance carry a mark as well as the word. */
+
+    .td-pool__row--advances .td-pool__team::before {
+      display: inline-block;
+      width: 3px;
+      height: 12px;
+      margin-right: var(--td-space-2);
+      background: var(--td-action);
+      vertical-align: -1px;
+      content: "";
+    }
+
+    .td-pool__row--followed .td-pool__team {
+      font-weight: 600;
+    }
+
+    /* A row that moved or changed warms once, then lets go. */
+
+    .td-pool__row--changed :is(th, td) {
+      animation: td-warm var(--td-duration-loader-ripple) var(--td-ease-ui) both;
+    }
+
+    /* ---------- ScoreStepper ---------- */
+
+    .td-scorestep {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--td-space-2) 14px;
+      align-items: center;
+      color: var(--td-text);
+    }
+
+    .td-scorestep__team {
+      overflow: hidden;
+      font: var(--td-type-label);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .td-scorestep__controls {
+      display: inline-flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .td-scorestep__value {
+      justify-content: center;
+      min-width: 52px;
+      font: var(--td-type-heading-32);
+      font-size: 40px;
+      font-weight: 400;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    .td-scorestep__btn {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--td-text);
+      cursor: pointer;
+      box-shadow: inset 0 0 0 1px var(--td-line-strong);
+      transition: scale var(--td-duration-press) var(--td-ease-ui);
+
+      &:active:not(:disabled) {
+        scale: calc(1 - 0.04 * var(--td-motion));
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: 2px;
+      }
+
+      &:disabled {
+        color: var(--td-text-disabled);
+        cursor: not-allowed;
+      }
+    }
+
+    .td-scorestep__btn--add:not(:disabled) {
+      background: var(--td-action);
+      color: var(--td-on-action);
+      box-shadow: none;
+    }
+
+    .td-scorestep--lg {
+      .td-scorestep__btn {
+        width: 64px;
+        height: 64px;
+      }
+
+      .td-scorestep__value {
+        min-width: 72px;
+        font-size: 56px;
+      }
+    }
+
+    .td-scorestep__note {
+      grid-column: 1 / -1;
+    }
+
+    /* ---------- Reduced motion: every loop has a resting state ---------- */
+
+    @media (prefers-reduced-motion: reduce) {
+      /* The line rests as a quiet full-width rule. */
+
+      .td-updating__line {
+        opacity: 0.35;
+        animation: none;
+      }
+
+      .td-match__live-dot {
+        animation: none;
+      }
+
+      .td-pool__row--changed :is(th, td) {
+        animation: none;
+      }
+
+      .td-courtmap__court {
+        transition-duration: var(--td-duration-fade-reduced);
+        transition-property: background, color;
+      }
+    }
+  }
+
+  @keyframes td-updating-line {
+    0% {
+      scale: 0 1;
+    }
+
+    70% {
+      opacity: 1;
+      scale: 1 1;
+    }
+
+    100% {
+      opacity: 0;
+      scale: 1 1;
+    }
+  }
+
+  @keyframes td-warm {
+    from {
+      background: var(--td-float-warm);
+    }
+
+    to {
+      background: transparent;
+    }
+  }
+}
