@@ -10,8 +10,8 @@
  */
 import type { ReactNode } from "react";
 import { HealthScreen } from "../../health-screen";
-import { PlayerTrainingScreen } from "../../training-screen";
 import { PlansScreen } from "../features/calendar/PlansScreen";
+import { TrainingScreen } from "../features/training/TrainingScreen";
 import { FindCoachScreen } from "../features/coaches/FindCoachScreen";
 import { CourtTimesScreen } from "../features/find/CourtTimesScreen";
 import { SessionDetailScreen } from "../features/find/SessionDetailScreen";
@@ -36,18 +36,8 @@ export const SCREENS = {
   discover: () => null,
   session: () => <SessionDetailScreen />,
   court: () => <CourtTimesScreen />,
-  coaches: (_entry, shell) => (
-    <FindCoachScreen onOpenEvent={shell.openEventAtIndex} />
-  ),
-  plans: (_entry, shell) => (
-    <PlansScreen
-      onOpenBooking={shell.openBooking}
-      onOpenEvent={shell.openEventAtIndex}
-      onReserveCourtVenue={shell.openCourtBooking}
-      onSeeAllMatches={() => shell.open("discover", { intent: "find-match" })}
-      onTraining={() => shell.open("training")}
-    />
-  ),
+  coaches: () => <FindCoachScreen />,
+  plans: () => <PlansScreen />,
   score: (entry, shell) => (
     <AddResultScreen
       draft={shell.scoreDraft}
@@ -71,7 +61,7 @@ export const SCREENS = {
   // capture session survive switching tabs); `TabRoot` renders it.
   video: () => null,
   health: () => <HealthScreen theme="light" />,
-  training: () => <PlayerTrainingScreen />,
+  training: () => <TrainingScreen />,
   you: () => <ProfileScreen />,
   // Messages (M-P6): its list and threads; reads the route entry itself.
   messages: (entry) => <MessagesScreen key={entry.nonce} />,

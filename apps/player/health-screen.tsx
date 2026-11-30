@@ -3365,7 +3365,8 @@ function createHealthStyles(colors: HealthPalette) {
       fontFamily: "Archivo-Hero",
       fontSize: 48,
       fontWeight: "800",
-      letterSpacing: -6,
+      // Was -6, which swallowed the decimal point: 8.4 read as "84".
+      letterSpacing: -1,
       lineHeight: 52,
     },
     readinessScale: {

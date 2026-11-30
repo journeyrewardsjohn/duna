@@ -43,6 +43,8 @@ import { CrestBackdrop, DoorArt, useEntrance } from "../connect/DoorArt";
 import { useHomeModel } from "../home/HomeScreen";
 import { useLargeText } from "../messages/parts";
 import { IMPROVE_DOORS } from "../connect/hub-doors";
+import { ratingFigure } from "../rating/rating-model";
+import { useRatedPlayer } from "../rating/use-rated-player";
 
 const PRESSED: ViewStyle = { opacity: 0.86, transform: [{ scale: 0.98 }] };
 
@@ -79,14 +81,14 @@ function RatingDoor({ selected }: { readonly selected: boolean }) {
   const haptics = useHaptics();
   const { tokens } = useTheme();
   const { model } = useHomeModel();
+  const rated = useRatedPlayer();
   const rating = model?.rating;
-  const value = rating?.value;
-  const figure =
-    value === null || value === undefined ? null : value.toFixed(2);
+  // The same player and the same rule as the Sand Rating's ring.
+  const figure = ratingFigure(rated.player?.rating);
   const form = rating?.form ?? [];
   const label = [
     "Sand Rating",
-    figure ?? "Not rated yet",
+    figure ?? (rated.loading ? "Loading" : "Not rated yet"),
     rating?.summary,
     form.length
       ? `Last ${form.length}: ${form.map((r) => (r === "W" ? "won" : "lost")).join(", ")}`
@@ -134,7 +136,7 @@ function RatingDoor({ selected }: { readonly selected: boolean }) {
             </Numerals>
           ) : (
             <Text style={{ color: tokens.brand.salt }} variant="phone-heading">
-              Not rated yet
+              {rated.loading ? "Loading…" : "Not rated yet"}
             </Text>
           )}
         </View>
