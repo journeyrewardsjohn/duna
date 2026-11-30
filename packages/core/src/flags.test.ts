@@ -21,6 +21,7 @@ describe("feature flag registry", () => {
         "live.notices",
         "pay.embeddedOnboarding",
         "team.contractorPayouts",
+        "training.describeDrill",
         "training.scene3d",
         "training.storefront",
         "website.workspace",

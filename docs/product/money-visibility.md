@@ -145,6 +145,15 @@ An audience whose rule reads a payment fact (`lifetime-value-minor`,
   as owner, director, manager, coach, accountant, front desk and
   scorekeeper; `marketing-demo.test.ts` does the same in demo mode.
 
+## Drill purchases (H-DRILL, closed)
+
+`operator.trainingDrills.purchases` and `purchase` used to return what the
+club paid for a store drill to every `training:read` role. The `price` is
+now in `MONEY_PATHS` (`trainingDrillPurchases`, `trainingDrillPurchase`):
+absent, never zero, without `payments:read`; the purchase's state
+("Waiting for payment") stays. Store list prices stay public. HQ shows "A
+store drill" without the figure.
+
 ## Found, not changed here (follow-ups)
 
 - **Payment collection results** (`startPaymentCollection`,
@@ -158,6 +167,4 @@ An audience whose rule reads a payment fact (`lifetime-value-minor`,
 - **`people.planChangePreview`** (members:read) shows a member's plan charge
   and credit. This is a list price plus a proration, so it was left as is and
   needs review.
-- **`trainingDrills.purchases`** (training:read) shows the club's drill
-  purchase prices.
 - **Platform admin "Gross volume":** intended for platform staff.

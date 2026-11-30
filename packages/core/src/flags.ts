@@ -78,6 +78,13 @@ export const featureFlagRegistry = {
     defaultEnabled: true,
     clientVisible: true,
   },
+  "training.describeDrill": {
+    description:
+      "Coaches may describe a drill in words and get Duna's proposed drawing to review. Off: the box says it is switched off and no model call is made. Nothing is saved until the coach saves the drill.",
+    owner: "H-DRILL",
+    defaultEnabled: true,
+    clientVisible: true,
+  },
   "training.scene3d": {
     description:
       "Offer the lazy-loaded three.js 3D player for training scenes alongside the 2D renderer.",

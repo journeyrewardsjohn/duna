@@ -5,16 +5,41 @@ const hqBaseUrl =
   process.env.PLAYWRIGHT_HQ_BASE_URL ??
   `http://127.0.0.1:${process.env.PLAYWRIGHT_HQ_PORT ?? "3001"}`;
 
+/**
+ * The place layout studio (the one page left on the old operator shell)
+ * is immersive: the old header is hidden, so Ctrl or Cmd + J opens the
+ * floating surface, and once open its own launcher brings it back.
+ */
 async function openFloating(page: Page) {
-  await floatingReturnTarget(page).click();
+  const launcher = floatingReturnTarget(page);
+  if (await launcher.isVisible()) {
+    await launcher.click();
+    return;
+  }
+  // The shortcut listens once the page has hydrated.
+  const floating = page.getByRole("region", { name: "Floating Ask Duna" });
+  await expect(async () => {
+    await page.keyboard.press("Control+j");
+    await expect(floating).toBeVisible({ timeout: 1000 });
+  }).toPass();
 }
 
 function floatingReturnTarget(page: Page) {
-  return page.getByRole("button", {
-    name:
-      (page.viewportSize()?.width ?? 1440) > 1100 ? "Duna AI" : "Open Ask Duna",
-    exact: true,
-  });
+  return page.getByRole("button", { name: "Open Ask Duna", exact: true });
+}
+
+/**
+ * Minimised, focus returns to the floating launcher on phones and tablets.
+ * On a desktop the old shell hides that launcher in favour of its header
+ * button, which the immersive studio also hides (a gap on the last
+ * old-design page, reported in H-DRILL): there, Ctrl or Cmd + J reopens.
+ */
+async function expectReturnTarget(page: Page) {
+  if ((page.viewportSize()?.width ?? 1440) <= 1100) {
+    await expect(floatingReturnTarget(page)).toBeFocused();
+  } else {
+    await expect(floatingReturnTarget(page)).toBeHidden();
+  }
 }
 
 test("Ask Duna opens product links within HQ and still reviews external links", async ({
@@ -57,19 +82,19 @@ test("HQ assistant deep links open Ask Duna in the new shell and the floating su
   await expect(
     docked.getByRole("textbox", { name: "Ask Duna anything" }),
   ).toBeVisible();
-  // The classic drill studio is not rebuilt yet: the legacy floating
-  // surface still opens there (Marketing and the event studio moved to the
-  // new shell).
-  await page.goto(`${hqBaseUrl}/training/drills/classic`);
+  // The place layout studio (a map editor) is still on the old design: the
+  // legacy floating surface opens there (the drill editor, Marketing and the
+  // event studio moved to the new shell).
+  await page.goto(
+    `${hqBaseUrl}/setup/places/10000000-0000-4000-8000-000000000101/layout`,
+  );
   await expect(
     page.getByRole("region", { name: "Floating Ask Duna" }),
   ).toBeHidden();
-  if ((page.viewportSize()?.width ?? 1440) > 1100) {
-    await page.getByRole("button", { name: "Duna AI", exact: true }).click();
-  } else {
-    await page.keyboard.press("Control+j");
-  }
-  await expect(page).toHaveURL(`${hqBaseUrl}/training/drills/classic`);
+  await openFloating(page);
+  await expect(page).toHaveURL(
+    `${hqBaseUrl}/setup/places/10000000-0000-4000-8000-000000000101/layout`,
+  );
   await expect(
     page.getByRole("region", { name: "Floating Ask Duna" }),
   ).toBeVisible();
@@ -84,10 +109,12 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   const { writes, turns } = await installAskDunaFixture(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  // The classic drill studio is still a legacy page that offers the
-  // floating surface at every width (Marketing moved to the new shell;
-  // creation flows hide its phone button).
-  await page.goto(`${hqBaseUrl}/training/drills/classic`);
+  // The place layout studio is still a legacy page that offers the
+  // floating surface at every width (the drill editor and Marketing moved
+  // to the new shell; creation flows hide its phone button).
+  await page.goto(
+    `${hqBaseUrl}/setup/places/10000000-0000-4000-8000-000000000101/layout`,
+  );
   const floating = page.getByRole("region", { name: "Floating Ask Duna" });
   const input = floating.getByRole("textbox", { name: "Ask Duna anything" });
   await expect(floating).toBeHidden();
@@ -106,7 +133,9 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   await openFloating(page);
   await expect(input).toHaveValue("Help plan next week");
   await expect(floating.getByText("courts.txt", { exact: true })).toBeVisible();
-  await expect(floating.locator(".ask-duna-context")).toContainText("Training");
+  await expect(floating.locator(".ask-duna-context")).toContainText(
+    "Club setup",
+  );
   await page.screenshot({
     path: testInfo.outputPath("floating-ask-duna.png"),
     style: "nextjs-portal { display: none; }",
@@ -119,16 +148,20 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   await expect(
     floating.getByText("Ready for your review", { exact: true }),
   ).toBeVisible();
-  await expect(page).toHaveURL(`${hqBaseUrl}/training/drills/classic`);
+  await expect(page).toHaveURL(
+    `${hqBaseUrl}/setup/places/10000000-0000-4000-8000-000000000101/layout`,
+  );
   expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
   expect(writes.find((row) => row.path === "conversations")?.body.page).toBe(
-    "/training/drills/classic",
+    "/setup/places/10000000-0000-4000-8000-000000000101/layout",
   );
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
   await floating.getByRole("button", { name: "Minimize Ask Duna" }).click();
   await expect(floating).toBeHidden();
-  await expect(floatingReturnTarget(page)).toBeFocused();
-  await expect(page).toHaveURL(`${hqBaseUrl}/training/drills/classic`);
+  await expectReturnTarget(page);
+  await expect(page).toHaveURL(
+    `${hqBaseUrl}/setup/places/10000000-0000-4000-8000-000000000101/layout`,
+  );
   await openFloating(page);
   await expect(input).toBeEnabled();
   await input.fill("Use the people on this page");
@@ -137,7 +170,7 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
     .poll(() =>
       turns.some((turn) =>
         JSON.stringify(turn.message).includes(
-          "Current Duna page: /training/drills/classic",
+          "Current Duna page: /setup/places/10000000-0000-4000-8000-000000000101/layout",
         ),
       ),
     )
@@ -147,14 +180,9 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
     floating.getByText("Action receipt", { exact: true }),
   ).toBeVisible();
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(1);
-  await page
-    .getByRole("button", {
-      name: "Color theme: Match device. Activate for Light.",
-    })
-    .click();
-  await page
-    .getByRole("button", { name: "Color theme: Light. Activate for Dark." })
-    .click();
+  // The studio hides the old header and its theme switch; the theme follows
+  // the device ("Match device").
+  await page.emulateMedia({ colorScheme: "dark" });
   await expect(floating).toHaveCSS("background-color", "rgb(23, 38, 47)");
   await page.screenshot({
     path: testInfo.outputPath("floating-ask-duna-thread-dark.png"),
@@ -185,12 +213,16 @@ test("Floating Ask Duna respects protected pages and its menus dismiss accessibl
   page,
 }) => {
   await installAskDunaFixture(page);
-  await page.goto(`${hqBaseUrl}/training/drills/classic`);
+  await page.goto(
+    `${hqBaseUrl}/setup/places/10000000-0000-4000-8000-000000000101/layout`,
+  );
   const floating = page.getByRole("region", { name: "Floating Ask Duna" });
   await expect(floating).toBeHidden();
   await openFloating(page);
   await expect(floating).toBeVisible();
-  await expect(floating.locator(".ask-duna-context")).toContainText("Training");
+  await expect(floating.locator(".ask-duna-context")).toContainText(
+    "Club setup",
+  );
   await floating.getByRole("button", { name: "Duna Medium" }).click();
   await page.keyboard.press("Escape");
   await expect(floating.getByRole("dialog")).toHaveCount(0);
@@ -199,12 +231,9 @@ test("Floating Ask Duna respects protected pages and its menus dismiss accessibl
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(floating).toBeHidden();
-  await expect(floatingReturnTarget(page)).toBeFocused();
-  if ((page.viewportSize()?.width ?? 1440) > 1100) {
-    await page
-      .getByRole("link", { name: "Open Duna Admin", exact: true })
-      .click();
-  } else await page.goto(`${hqBaseUrl}/admin`);
+  await expectReturnTarget(page);
+  // The studio hides the old header (and its Duna Admin link).
+  await page.goto(`${hqBaseUrl}/admin`);
   await expect(
     page.getByRole("heading", {
       name: "Platform administration access required.",

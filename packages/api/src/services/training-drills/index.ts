@@ -25,7 +25,19 @@ export {
   purchases,
   saveListing,
   saveVersion,
+  setArchived,
   setScope,
   store,
   submitForReview,
 } from "./drills-service";
+export {
+  assumptionsFor,
+  type DescriptionReading,
+  demoInterpretation,
+  demoProposal,
+  describeDrill,
+  interpretDrill,
+  modelInputFor,
+  proposalFromDrill,
+  readDescription,
+} from "./describe";

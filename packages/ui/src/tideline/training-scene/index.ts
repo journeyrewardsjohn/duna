@@ -29,3 +29,16 @@ export {
   type TimelineItem,
 } from "./timeline";
 export { sceneDescription, stepSentence } from "./sentences";
+/**
+ * The drawing itself, for an editor that draws what the player plays
+ * (H-DRILL): the court as SVG from a timeline, with a fixed frame.
+ */
+export { SceneSvg, type SceneSvgProps } from "./scene-svg";
+export { buildDrawing, type Drawing, type DrawingOptions } from "./drawing";
+export {
+  placePhrase,
+  project,
+  type Bounds,
+  type Orientation,
+  type Projection,
+} from "./geometry";

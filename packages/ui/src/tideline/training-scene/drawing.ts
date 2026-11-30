@@ -9,6 +9,7 @@ import type { ScenePoint } from "@duna/core/training-scene";
 import { type ContactKind, pathBow } from "./flight";
 import {
   bowControl,
+  type Bounds,
   type Box,
   courtLines,
   type CourtLine,
@@ -212,6 +213,11 @@ export interface DrawingOptions {
   readonly rotation?: boolean;
   /** People and balls at this frame instead of the item's start. */
   readonly frame?: Frame;
+  /**
+   * A fixed floor area to draw instead of the one fitted to the scene: an
+   * editor keeps the court still while things move (H-DRILL).
+   */
+  readonly bounds?: Bounds;
 }
 
 export function buildDrawing(
@@ -221,7 +227,7 @@ export function buildDrawing(
   const { resolved } = timeline.scene;
   const court = resolved.court;
   const projection = project(
-    frameBounds(court, pointsOf(timeline)),
+    options.bounds ?? frameBounds(court, pointsOf(timeline)),
     options.orientation,
   );
   const at = projection.at;

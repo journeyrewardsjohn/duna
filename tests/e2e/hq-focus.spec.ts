@@ -52,48 +52,55 @@ test("HQ Today hands a task to Ask Duna and every change waits for a person", as
   ).toBe(true);
 });
 
-test("HQ page tasks retain context and secondary navigation stays reachable", async ({
+test("Ask Duna on a page still on the old design keeps its context, and secondary navigation stays reachable", async ({
   page,
 }) => {
   const { writes } = await installAskDunaFixture(page);
-  // The classic drill studio is still a legacy page with the page task
-  // (H-MARKETING moved Marketing to the new shell; creation flows such as
-  // the event studio hide the page task).
-  await page.goto(`${hqBaseUrl}/training/drills/classic`);
-  await page.getByText("Ask Duna about this page", { exact: true }).click();
-  const prompt = page.getByRole("textbox", {
-    name: "Ask Duna about training",
-  });
-  await prompt.fill("Find the people who need a follow-up.");
-  await prompt.press("Enter");
+  // The place layout studio is the one page left on the old operator
+  // shell. It is immersive (the old header, sidebar and "Ask Duna about
+  // this page" are hidden), so Ctrl or Cmd + J opens Ask Duna there.
+  const legacyPath =
+    "/setup/places/10000000-0000-4000-8000-000000000101/layout";
+  await page.goto(`${hqBaseUrl}${legacyPath}`);
+  const floating = page.getByRole("region", { name: "Floating Ask Duna" });
+  // The shortcut listens once the page has hydrated.
+  await expect(async () => {
+    await page.keyboard.press("Control+j");
+    await expect(floating).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await floating
+    .getByRole("textbox", { name: "Ask Duna anything" })
+    .fill("Find the people who need a follow-up.");
+  await floating.getByRole("button", { name: "Send message" }).click();
   await expect(
-    page.getByRole("button", { name: "Approve change" }),
+    floating.getByRole("button", { name: "Approve change" }),
   ).toBeVisible();
-  await expect(page).toHaveURL(`${hqBaseUrl}/training/drills/classic`);
+  await expect(page).toHaveURL(`${hqBaseUrl}${legacyPath}`);
   expect(
     writes.find((row) => row.path === "conversations")?.body,
-  ).toMatchObject({
-    page: "/training/drills/classic",
-    title: "Find the people who need a follow-up.",
-  });
-  await page.goto(`${hqBaseUrl}/training/drills/classic`);
-  // The IA has no "More tools": every area is in the sidebar and Settings is
-  // at its foot. The phone keeps a More drawer for the rest.
-  const sidebar = page.locator(".hq-sidebar");
-  if ((page.viewportSize()?.width ?? 1440) <= 1100) {
-    await page.getByRole("button", { name: "Search HQ", exact: true }).click();
+  ).toMatchObject({ page: legacyPath });
+  // The IA has no "More tools": the new shell's sidebar reaches every area
+  // (club settings are in the account menu); phones keep a More sheet.
+  await page.goto(hqBaseUrl);
+  const sidebar = page.getByRole("navigation", { name: "Duna HQ" });
+  if (await sidebar.isVisible()) {
     await expect(
-      page.getByRole("dialog", { name: "Search Duna HQ" }),
+      sidebar.getByRole("link", { name: "Offerings", exact: true }),
     ).toBeVisible();
-    await page.keyboard.press("Escape");
+    await expect(
+      sidebar.getByRole("link", { name: "Reports", exact: true }),
+    ).toBeVisible();
+  } else {
+    await page
+      .getByRole("navigation", { name: "Quick navigation" })
+      .getByRole("button", { name: "More" })
+      .click();
+    const more = page.getByRole("dialog", { name: "Duna HQ" });
+    await expect(
+      more.getByRole("link", { name: "Offerings", exact: true }),
+    ).toBeVisible();
+    await expect(
+      more.getByRole("link", { name: "Reports", exact: true }),
+    ).toBeVisible();
   }
-  const phoneMore = page.locator(".hq-mobile-navigation-more");
-  const menu = (await phoneMore.isVisible()) ? phoneMore : sidebar;
-  if (menu === phoneMore) await menu.locator("summary").click();
-  await expect(
-    menu.getByRole("link", { name: "Offerings", exact: true }),
-  ).toBeVisible();
-  await expect(
-    menu.getByRole("link", { name: "Settings", exact: true }),
-  ).toBeVisible();
 });
