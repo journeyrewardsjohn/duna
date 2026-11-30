@@ -43,6 +43,8 @@
     "./native/participation": "./src/native/participation/index.ts",
     "./native/map": "./src/native/map/index.ts",
     "./native/identity": "./src/native/identity/index.ts",
+    "./native/site": "./src/native/site/index.ts",
+    "./native/event-day": "./src/native/event-day/index.ts",
     "./native/foundations": "./src/native/foundations/FoundationsScreen.tsx",
     "./assets/fonts/*": "./assets/fonts/*"
   },

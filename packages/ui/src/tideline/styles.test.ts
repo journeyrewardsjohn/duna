@@ -188,6 +188,10 @@ describe("Tideline stylesheet rules", () => {
         "td-ring-arc",
         "td-ring-fade",
         "td-window-drift",
+        // Tideline 5: the updating line (a loop with a resting state) and
+        // the pool row's warm (once).
+        "td-updating-line",
+        "td-warm",
       ]),
     );
     const marker = "@media (prefers-reduced-motion: reduce)";
@@ -213,6 +217,10 @@ describe("Tideline stylesheet rules", () => {
       ["motion", ".td-firstopen"],
       ["score", ".td-ring__arc"],
       ["avatar", ".td-window--drift .td-window__photo"],
+      ["site", ".td-npill__live-dot"],
+      ["event-day", ".td-updating__line"],
+      ["event-day", ".td-match__live-dot"],
+      ["event-day", ".td-pool__row--changed"],
     ] as const) {
       expect(reduced(name), selector).toContain(selector);
     }

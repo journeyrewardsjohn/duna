@@ -13,8 +13,11 @@ export interface TidelineProps extends ComponentProps<"div"> {
    * ground is Salt, the player ground.
    */
   zone?: "live" | "hq";
-  /** Paints the theme's ground behind the content. */
-  ground?: boolean;
+  /**
+   * Paints a ground behind the content: `true` is the theme's ground (Salt
+   * in light), `"site"` the Tideline 5 site ground (white in light).
+   */
+  ground?: boolean | "site";
   /**
    * `comfortable` is the consumer and conversion scale: larger radii, bolder
    * headings, more padding. `dense` is the product scale for tables and
@@ -38,7 +41,12 @@ export function Tideline({
 }: TidelineProps) {
   return (
     <div
-      className={cx("td", ground && "td--ground", className)}
+      className={cx(
+        "td",
+        ground === true && "td--ground",
+        ground === "site" && "td--ground-site",
+        className,
+      )}
       data-density={density}
       data-theme={theme}
       data-zone={zone}

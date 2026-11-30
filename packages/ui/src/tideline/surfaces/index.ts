@@ -7,6 +7,7 @@ export {
   FilterChip,
   Kbd,
   Notice,
+  isGlassGround,
   Surface,
   type BadgeProps,
   type CardProps,
@@ -16,5 +17,6 @@ export {
   type MeshName,
   type NoticeProps,
   type SurfaceProps,
+  type SurfaceVariant,
   type TidelineTone,
 } from "./surfaces";
