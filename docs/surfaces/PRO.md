@@ -65,9 +65,9 @@ calendar transaction, an audit record, and queued player notifications. See
 | Courtside scoring       | scorer in `App.tsx`, shared league engine/API   | Dark live zone, authoritative device, append-only events, reconnect                               |
 | Tap to Pay/readers      | `get-paid.tsx`, Stripe Terminal plugin          | Server-created PaymentIntent and amount; physical supported device and entitlements               |
 | Ticket/player check-in  | `ticket-scanner.tsx`, camera plugin             | Player registration and fan ticket validators remain separate; network failure never grants entry |
-| Session voice notes     | `session-notes.tsx`, LiveKit WebRTC plugins     | Save is a private draft; publishing to players is a second explicit action                        |
+| Session voice notes     | `src/features/notes`, LiveKit WebRTC plugins    | Save is a private draft; publishing to players is a second explicit action                        |
 | Arrival/ETA             | `arrival-location-task.ts`, Live Activities     | Explicit opt-in, bounded window, no raw-coordinate retention                                      |
-| Messaging               | messaging files and SQLite outbox               | Organization relationship/scope checks, cursor convergence                                        |
+| Messaging               | `src/features/messages` and SQLite outbox       | Organization relationship/scope checks, cursor convergence; a send to several people is confirmed |
 | Live Activities/widgets | `live-activities.ts`, `DunaProLiveActivity.tsx` | New native build for target/capability changes                                                    |
 | Product media           | `operator-create.tsx`, server upload route      | Short-lived authorized upload and server validation                                               |
 

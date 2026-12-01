@@ -12,7 +12,6 @@ import { DevicePostureProvider } from "@duna/expo-device-posture";
 import {
   LiveZone,
   NavigationChrome,
-  ThemeOverride,
   TitleRegion,
   useHaptics,
   useTheme,
@@ -27,9 +26,9 @@ import {
   useState,
 } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { DunaAiScreen } from "../../duna-ai-screen";
 import { listenForMessagingNotificationResponses } from "../../messaging-notifications";
 import { useProRuntime } from "../../runtime";
+import { AskDunaScreen } from "../features/ask";
 import { devLaunchUrl } from "../features/dev/dev-launch";
 import {
   ProFoundations,
@@ -42,7 +41,6 @@ import { WelcomeScreen } from "../features/welcome";
 import { setDevParams } from "../features/dev/dev-params";
 import { AttendanceProvider } from "../features/session";
 import { ConditionsSheet, DayProvider, useDay } from "../features/today";
-import { darkStyles, lightStyles, setActiveStyles } from "../legacy/styles";
 import { darkColors, lightColors, setActivePalette } from "../shared/palette";
 import {
   deepLinkNavigation,
@@ -52,7 +50,7 @@ import {
 } from "./deep-links";
 import { NewSheet } from "./NewSheet";
 import { ROUTES, TABS, audienceForRole, tabTitle, type TabKey } from "./router";
-import { askDunaPalette, SCREENS } from "./screens";
+import { SCREENS } from "./screens";
 import { ShellContext, type ShellNavigation } from "./ShellContext";
 import { initialShellState, shellReducer } from "./shell-state";
 import { TAB_IMAGES } from "./tab-images";
@@ -127,12 +125,11 @@ export function ProApp() {
   };
 
   const windowRoute = state.window?.entry;
-  // Legacy screens read a module-level palette; it follows the appearance,
+  // Film reads a module-level palette; it follows the appearance,
   // except Courtside and check-in, which are always the Live zone.
   const legacyDark =
     windowRoute && ROUTES[windowRoute.key].live ? true : scheme === "dark";
   setActivePalette(legacyDark ? darkColors : lightColors);
-  setActiveStyles(legacyDark ? darkStyles : lightStyles);
 
   // Preview builds: `audience=owner` in a dev link shows the owner's Pro.
   const [devAudience, setDevAudience] = useState<"owner" | "coach" | null>(
@@ -349,13 +346,12 @@ export function ProApp() {
                 testID="window-ai"
               >
                 <TitleRegion name="pro.window.ai">
-                  <ThemeOverride theme={legacyDark ? "dark" : "light"}>
-                    <DunaAiScreen
+                  <SafeAreaProvider style={styles.fill}>
+                    <AskDunaScreen
                       onClose={() => dispatch({ type: "close-window" })}
-                      palette={askDunaPalette()}
                       pathname={`/${windowTab}`}
                     />
-                  </ThemeOverride>
+                  </SafeAreaProvider>
                 </TitleRegion>
               </View>
               <NewSheet

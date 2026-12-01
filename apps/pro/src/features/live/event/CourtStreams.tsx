@@ -14,7 +14,11 @@ import type { LiveDesk, LiveMatchCard } from "../types";
 import { roleSlug, viewerForRole } from "./event-roles";
 import { previewStreams } from "./preview-streams";
 import { Label, useRead } from "./sheet-parts";
-import { streamActions, type StreamsAnswer } from "./streams-model";
+import {
+  STREAM_COPY,
+  streamActions,
+  type StreamsAnswer,
+} from "./streams-model";
 import { StreamLine, StreamsSheet } from "./StreamsSheet";
 
 export function CourtStreams({
@@ -56,7 +60,8 @@ export function CourtStreams({
     read.data?.matches.find((entry) => entry.matchId === match.id)?.streams ??
     [];
   // Nothing to read and nothing this person can do: say nothing.
-  if (!actions.manage && streams.length === 0 && !match.streams) return null;
+  if (!actions.manage && !actions.add && streams.length === 0 && !match.streams)
+    return null;
   return (
     <View style={{ gap: tokens.space["2"] }} testID="court-streams">
       <Label>
@@ -78,18 +83,21 @@ export function CourtStreams({
       {streams.map((stream) => (
         <StreamLine key={stream.id} stream={stream} />
       ))}
-      {actions.manage ? (
+      {actions.manage || actions.add ? (
         <>
           <ActionButton
-            icon="film"
-            label="Streams and camera code"
+            icon={actions.manage ? "film" : "plus"}
+            label={
+              actions.manage ? "Streams and camera code" : STREAM_COPY.addStream
+            }
             onPress={() => setOpen(true)}
             testID="court-streams-open"
           />
           <StreamsSheet
+            add={actions.add}
             desk={desk}
             focusMatchId={match.id}
-            manage
+            manage={actions.manage}
             onChanged={(note) => {
               setChanges((value) => value + 1);
               onChanged(note);

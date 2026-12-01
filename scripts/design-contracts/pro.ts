@@ -13,6 +13,13 @@ const migrated: readonly string[] = [
   "apps/pro/src/features/welcome",
   "apps/pro/src/features/money",
   "apps/pro/src/features/get-paid",
+  "apps/pro/src/features/calendar",
+  "apps/pro/src/features/checkin",
+  "apps/pro/src/features/courtside",
+  "apps/pro/src/features/create",
+  "apps/pro/src/features/notes",
+  "apps/pro/src/features/messages",
+  "apps/pro/src/features/ask",
 ];
 
 /** Duna Pro native (`apps/pro`). Owners: M-F5, M-R0 … M-R6, M-N1 for app config. */

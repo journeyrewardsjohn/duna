@@ -73,27 +73,27 @@ describe("route table", () => {
   });
 
   it("keeps every pre-shell Pro feature reachable (nothing dropped)", () => {
-    const legacy: RouteKey[] = [
-      "calendar",
-      "messages",
-      "ai",
-      "courtside",
-      "checkin",
-      "film",
-      "notes",
-      "create",
-      "tools",
-    ];
+    // Film is rebuilt with capture; Club tools keeps its hub.
+    const legacy: RouteKey[] = ["film", "tools"];
     for (const key of legacy) expect(ROUTES[key].legacy, key).toBe(true);
     expect(ROUTES.account.legacy).toBe(false);
     // Rebuilt in M-R4: a person's page, club money and Get paid; in M-LIVE:
     // the event desk, now Courts, and its score sheet.
+    // In P-BODIES: Calendar, Messages, Ask Duna, Courtside, check-in, notes
+    // and Create.
     for (const key of [
       "people",
       "money",
       "getPaid",
       "events",
       "scoreSheet",
+      "calendar",
+      "messages",
+      "ai",
+      "courtside",
+      "checkin",
+      "notes",
+      "create",
     ] as const)
       expect(ROUTES[key].legacy, key).toBe(false);
     // Courtside and check-in are the Live zone, full window.
