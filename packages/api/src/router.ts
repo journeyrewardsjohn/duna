@@ -1922,9 +1922,9 @@ const publicRouter = router({
         .optional(),
     )
     .output(z.array(videoSummarySchema).readonly())
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       try {
-        return await loadPublicVideos(input ?? {});
+        return await loadPublicVideos({ ...input, now: ctx.now });
       } catch (error) {
         return throwDomainError(error);
       }
@@ -2851,6 +2851,7 @@ const playerRouter = router({
         return await loadMatchVideosForActor({
           actor: ctx.actor!,
           matchId: input.matchId,
+          now: ctx.now,
         });
       } catch (error) {
         return throwDomainError(error);
