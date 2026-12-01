@@ -9,16 +9,15 @@
  * `useContext(RouteEntryContext)` instead of props.
  */
 import type { ReactNode } from "react";
-import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CoachVideoScreen } from "../../coach-video";
 import { ProMessagingScreen } from "../../messaging-screen";
-import { OperatorCreateScreen } from "../../operator-create";
 import { SessionNotesScreen } from "../../session-notes";
-import { TicketScannerScreen } from "../../ticket-scanner";
 import { AvailabilityScreen, TimeAwayScreen } from "../features/availability";
 import { CalendarScreen } from "../features/calendar";
+import { CheckInScreen } from "../features/checkin";
 import { ScorerScreen } from "../features/courtside";
+import { CreateScreen } from "../features/create";
 import { CourtsScreen } from "../features/live/CourtsScreen";
 import { ScoreSheetScreen } from "../features/live/ScoreSheetScreen";
 import { CoverScreen } from "../features/cover";
@@ -109,15 +108,11 @@ const openGroup = (
 
 export const SCREENS = {
   courtside: (entry, { shell }) => (
-    <SafeWindow bottom={false}>
-      <View style={legacy.app}>
-        <ScorerScreen
-          initialMatchId={entry.matchId}
-          key={entry.nonce}
-          onExit={shell.closeWindow}
-        />
-      </View>
-    </SafeWindow>
+    <ScorerScreen
+      initialMatchId={entry.matchId}
+      key={entry.nonce}
+      onExit={shell.closeWindow}
+    />
   ),
   notes: (entry, { shell, refresh }) =>
     entry.entryId ? (
@@ -143,14 +138,7 @@ export const SCREENS = {
       onScore={(matchId) => shell.open("courtside", matchId ? { matchId } : {})}
     />
   ),
-  checkin: (_entry, { shell }) => (
-    <SafeWindow top={false}>
-      <TicketScannerScreen
-        onClose={shell.closeWindow}
-        palette={{ ...legacyPalette(), overlay: rgba(colors.inkRgb, 0.35) }}
-      />
-    </SafeWindow>
-  ),
+  checkin: (_entry, { shell }) => <CheckInScreen onClose={shell.closeWindow} />,
   // Courts keeps its place (filter, chosen court) by event, not by open.
   events: (entry, { shell }) => (
     <CourtsScreen
@@ -200,7 +188,8 @@ export const SCREENS = {
     />
   ),
   create: (_entry, { shell, refresh }) => (
-    <OperatorCreateScreen
+    <CreateScreen
+      onBlockTime={() => shell.open("calendar")}
       onClose={shell.closeWindow}
       onCreated={refresh}
       onGetPaid={() => shell.open("getPaid")}
