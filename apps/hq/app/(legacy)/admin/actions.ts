@@ -8,14 +8,12 @@ export interface GuardianReviewActionState {
   readonly message: string;
 }
 
-export type FeatureFlagActionState = GuardianReviewActionState;
 export type VideoAdminActionState = GuardianReviewActionState;
 export type VisionAdminActionState = GuardianReviewActionState;
 export type OrganizationCommissionActionState = GuardianReviewActionState;
 export type OrganizationPlanActionState = GuardianReviewActionState;
 export type OrganizationVideoAllowanceActionState = GuardianReviewActionState;
 export type PredictionAdminActionState = GuardianReviewActionState;
-export type DemoDataActionState = GuardianReviewActionState;
 export interface PeopleAdminActionState extends GuardianReviewActionState {
   readonly reviewId?: string;
   readonly confirmationCode?: string;
@@ -34,146 +32,6 @@ function parseConfiguration(
     return parsed as Readonly<Record<string, unknown>>;
   } catch {
     return undefined;
-  }
-}
-
-export async function createFeatureFlagAction(
-  _previous: FeatureFlagActionState,
-  formData: FormData,
-): Promise<FeatureFlagActionState> {
-  const key = String(formData.get("key") ?? "").trim();
-  const organizationId =
-    String(formData.get("organizationId") ?? "").trim() || undefined;
-  const market = String(formData.get("market") ?? "").trim() || undefined;
-  const enabled = formData.get("enabled") === "true";
-  const reason = String(formData.get("reason") ?? "").trim();
-  const confirmed = formData.get("confirmed") === "true";
-  const configuration = parseConfiguration(formData.get("configuration"));
-  if (!key || reason.length < 10 || !confirmed || configuration === undefined) {
-    return {
-      status: "error",
-      message:
-        "Add a valid JSON object, a review reason of at least 10 characters, and confirm the exact rollout.",
-    };
-  }
-
-  try {
-    const caller = await getServerCaller();
-    const result = await caller.admin.createFeatureFlag({
-      key,
-      organizationId,
-      market,
-      enabled,
-      configuration,
-      reason,
-      confirmed: true,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidatePath("/admin");
-    revalidatePath("/admin/flags");
-    return {
-      status: "success",
-      message: `${result.key} was created ${result.enabled ? "enabled" : "disabled"} for the selected scope.`,
-    };
-  } catch (error) {
-    return {
-      status: "error",
-      message:
-        error instanceof Error
-          ? error.message
-          : "The feature flag could not be created.",
-    };
-  }
-}
-
-export async function updateFeatureFlagAction(
-  _previous: FeatureFlagActionState,
-  formData: FormData,
-): Promise<FeatureFlagActionState> {
-  const flagId = String(formData.get("flagId") ?? "");
-  const enabled = formData.get("enabled") === "true";
-  const reason = String(formData.get("reason") ?? "").trim();
-  const confirmed = formData.get("confirmed") === "true";
-  const configuration = parseConfiguration(formData.get("configuration"));
-  if (
-    !flagId ||
-    reason.length < 10 ||
-    !confirmed ||
-    configuration === undefined
-  ) {
-    return {
-      status: "error",
-      message:
-        "Add a valid JSON object, a review reason of at least 10 characters, and confirm the exact rollout.",
-    };
-  }
-
-  try {
-    const caller = await getServerCaller();
-    const result = await caller.admin.updateFeatureFlag({
-      flagId,
-      enabled,
-      configuration,
-      reason,
-      confirmed: true,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidatePath("/admin");
-    revalidatePath("/admin/flags");
-    return {
-      status: "success",
-      message: `${result.key} is now ${result.enabled ? "enabled" : "disabled"}.`,
-    };
-  } catch (error) {
-    return {
-      status: "error",
-      message:
-        error instanceof Error
-          ? error.message
-          : "The feature flag could not be updated.",
-    };
-  }
-}
-
-export async function setDemoDataAction(
-  _previous: DemoDataActionState,
-  formData: FormData,
-): Promise<DemoDataActionState> {
-  const enabled = formData.get("enabled") === "true";
-  const reason = String(formData.get("reason") ?? "").trim();
-  const confirmed = formData.get("confirmed") === "true";
-  if (reason.length < 10 || !confirmed) {
-    return {
-      status: "error",
-      message:
-        "Add a removal-safe audit reason and confirm this exact Demo data change.",
-    };
-  }
-  try {
-    const caller = await getServerCaller();
-    const result = await caller.admin.setDemoData({
-      enabled,
-      reason,
-      confirmed: true,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidatePath("/admin");
-    revalidatePath("/admin/flags");
-    revalidatePath("/events");
-    return {
-      status: "success",
-      message: result.enabled
-        ? `Demo data is live for ${result.target?.name ?? "Beach Elite Academy"} (${result.recordCount} tagged records).`
-        : "All tracked Beach Elite Academy Demo records were removed.",
-    };
-  } catch (error) {
-    return {
-      status: "error",
-      message:
-        error instanceof Error
-          ? error.message
-          : "The Demo data control could not be updated.",
-    };
   }
 }
 

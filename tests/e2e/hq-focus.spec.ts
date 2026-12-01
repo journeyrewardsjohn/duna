@@ -63,7 +63,7 @@ test("Ask Duna on a page still on the old design keeps its context, and secondar
     .addCookies([
       { name: "duna-demo-persona", value: "duna-staff", url: hqBaseUrl },
     ]);
-  const legacyPath = "/admin/flags";
+  const legacyPath = "/admin/predictions";
   await page.goto(`${hqBaseUrl}${legacyPath}`);
   const floating = page.getByRole("region", { name: "Floating Ask Duna" });
   // The shortcut listens once the page has hydrated.

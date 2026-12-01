@@ -6,7 +6,7 @@ const hqBaseUrl =
   `http://127.0.0.1:${process.env.PLAYWRIGHT_HQ_PORT ?? "3001"}`;
 
 /**
- * Duna Admin's tool consoles (here Feature flags) are the pages left on the
+ * Duna Admin's tool consoles (here Predictions) are the pages left on the
  * old design, and the only ones with the floating surface: Ctrl or Cmd + J
  * opens it, and once open its own launcher brings it back. They need Duna
  * staff, so these tests sign in as the test-only staff persona.
@@ -95,12 +95,12 @@ test("HQ assistant deep links open Ask Duna in the new shell and the floating su
   // Duna Admin's tool consoles are still on the old design: the
   // legacy floating surface opens there (the drill editor, Marketing and the
   // event studio moved to the new shell).
-  await page.goto(`${hqBaseUrl}/admin/flags`);
+  await page.goto(`${hqBaseUrl}/admin/predictions`);
   await expect(
     page.getByRole("region", { name: "Floating Ask Duna" }),
   ).toBeHidden();
   await openFloating(page);
-  await expect(page).toHaveURL(`${hqBaseUrl}/admin/flags`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/admin/predictions`);
   await expect(
     page.getByRole("region", { name: "Floating Ask Duna" }),
   ).toBeVisible();
@@ -119,7 +119,7 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   // Duna Admin's tool consoles are legacy pages that offer the
   // floating surface at every width (the drill editor and Marketing moved
   // to the new shell; creation flows hide its phone button).
-  await page.goto(`${hqBaseUrl}/admin/flags`);
+  await page.goto(`${hqBaseUrl}/admin/predictions`);
   const floating = page.getByRole("region", { name: "Floating Ask Duna" });
   const input = floating.getByRole("textbox", { name: "Ask Duna anything" });
   await expect(floating).toBeHidden();
@@ -139,7 +139,7 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   await expect(input).toHaveValue("Help plan next week");
   await expect(floating.getByText("courts.txt", { exact: true })).toBeVisible();
   await expect(floating.locator(".ask-duna-context")).toContainText(
-    "Feature flags",
+    "Predictions",
   );
   await page.screenshot({
     path: testInfo.outputPath("floating-ask-duna.png"),
@@ -153,16 +153,16 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
   await expect(
     floating.getByText("Ready for your review", { exact: true }),
   ).toBeVisible();
-  await expect(page).toHaveURL(`${hqBaseUrl}/admin/flags`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/admin/predictions`);
   expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
   expect(writes.find((row) => row.path === "conversations")?.body.page).toBe(
-    "/admin/flags",
+    "/admin/predictions",
   );
   expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
   await floating.getByRole("button", { name: "Minimize Ask Duna" }).click();
   await expect(floating).toBeHidden();
   await expectReturnTarget(page);
-  await expect(page).toHaveURL(`${hqBaseUrl}/admin/flags`);
+  await expect(page).toHaveURL(`${hqBaseUrl}/admin/predictions`);
   await openFloating(page);
   await expect(input).toBeEnabled();
   await input.fill("Use the people on this page");
@@ -171,7 +171,7 @@ test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ
     .poll(() =>
       turns.some((turn) =>
         JSON.stringify(turn.message).includes(
-          "Current Duna page: /admin/flags",
+          "Current Duna page: /admin/predictions",
         ),
       ),
     )
@@ -214,13 +214,13 @@ test("Floating Ask Duna respects protected pages and its menus dismiss accessibl
 }) => {
   await installAskDunaFixture(page);
   await asStaff(page);
-  await page.goto(`${hqBaseUrl}/admin/flags`);
+  await page.goto(`${hqBaseUrl}/admin/predictions`);
   const floating = page.getByRole("region", { name: "Floating Ask Duna" });
   await expect(floating).toBeHidden();
   await openFloating(page);
   await expect(floating).toBeVisible();
   await expect(floating.locator(".ask-duna-context")).toContainText(
-    "Feature flags",
+    "Predictions",
   );
   await floating.getByRole("button", { name: "Duna Medium" }).click();
   await page.keyboard.press("Escape");
@@ -233,7 +233,7 @@ test("Floating Ask Duna respects protected pages and its menus dismiss accessibl
   await expectReturnTarget(page);
   // Somebody who is not Duna staff gets no admin page and no floating surface.
   await page.context().clearCookies();
-  await page.goto(`${hqBaseUrl}/admin/flags`);
+  await page.goto(`${hqBaseUrl}/admin/predictions`);
   await expect(
     page.getByRole("heading", {
       name: "Platform administration access required.",
