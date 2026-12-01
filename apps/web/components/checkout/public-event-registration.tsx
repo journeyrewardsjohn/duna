@@ -1,3 +1,8 @@
+/**
+ * The signed-out event cart (`/checkout/[slug]`): what was chosen on the
+ * event page and its listed price, then a free account to finish. Nothing is
+ * held or charged here; the signed-in checkout does that.
+ */
 import {
   formatMoney,
   formatVenueTime,
@@ -5,17 +10,16 @@ import {
   type EventSummary,
   type EventTicketSummary,
 } from "@duna/core";
+import { Icon } from "@duna/ui/icons";
 import {
-  ArrowRight,
-  CalendarDays,
-  Check,
-  CircleUserRound,
-  MapPin,
-  ShieldCheck,
-  Ticket,
-  Trophy,
-} from "lucide-react";
-import Link from "next/link";
+  Button,
+  Chip,
+  EmptyState,
+  Glass,
+  SectionHeadline,
+  Surface,
+} from "@duna/ui/tideline";
+import { DunaAuthProvider } from "@/components/auth-provider";
 import { AuthenticatedEventCheckoutHandoff } from "./authenticated-event-checkout-handoff";
 
 type Selection =
@@ -103,61 +107,51 @@ export function PublicEventRegistration({
   const itemCurrency = selection?.item.price.currency;
 
   return (
-    <main className="public-registration" data-zone="editorial">
+    <main className="ck-page" id="main" tabIndex={-1}>
       {authConfigured ? (
-        <AuthenticatedEventCheckoutHandoff checkoutHref={returnTo} />
+        <DunaAuthProvider>
+          <AuthenticatedEventCheckoutHandoff checkoutHref={returnTo} />
+        </DunaAuthProvider>
       ) : null}
-      <section className="public-registration__hero">
-        <div>
-          <span className="section__eyebrow">YOUR EVENT CART</span>
-          <h1>Review your place on the sand.</h1>
-          <p>
-            Keep browsing, review your event details, then use a free Duna
-            account only when you are ready to securely complete registration.
-          </p>
-        </div>
-        <div className="public-registration__event-facts">
-          <span>
-            <CalendarDays aria-hidden size={18} />
-            <small>When</small>
-            <strong>{starts}</strong>
-          </span>
-          <span>
-            <MapPin aria-hidden size={18} />
-            <small>Where</small>
-            <strong>{event.location?.venueName ?? event.venueName}</strong>
-          </span>
-        </div>
-      </section>
+      <Surface as="section" className="ck-hero" variant="night-court">
+        <SectionHeadline level={1}>
+          Review your place on the sand.
+        </SectionHeadline>
+        <p>
+          Keep browsing, review your event details, then use a free Duna account
+          only when you are ready to securely complete registration.
+        </p>
+        <Glass as="dl" className="ck-facts">
+          <div>
+            <dt>Event</dt>
+            <dd>{event.title}</dd>
+          </div>
+          <div>
+            <dt>When</dt>
+            <dd>{starts}</dd>
+          </div>
+          <div>
+            <dt>Where</dt>
+            <dd>{event.location?.venueName ?? event.venueName}</dd>
+          </div>
+        </Glass>
+      </Surface>
 
-      <section
-        className="public-registration__body"
-        aria-label="Registration cart"
-      >
-        <div className="public-registration__cart">
-          <header>
-            <span>
-              <Ticket aria-hidden size={19} /> Cart
-            </span>
-            <Link href={`/events/${event.slug}`}>Back to event</Link>
-          </header>
+      <div className="ck-layout">
+        <section aria-labelledby="ck-cart" className="ck-step">
+          <div className="ck-step__head">
+            <h2 id="ck-cart">Your event cart</h2>
+            <Button href={`/events/${event.slug}`} size="sm" variant="ghost">
+              Back to event
+            </Button>
+          </div>
 
           {selection ? (
-            <article
-              className={
-                isVip
-                  ? "public-registration__item is-vip"
-                  : "public-registration__item"
-              }
-            >
-              <span className="public-registration__item-icon">
-                {selection.kind === "division" ? (
-                  <Trophy aria-hidden size={22} />
-                ) : (
-                  <Ticket aria-hidden size={22} />
-                )}
-              </span>
-              <div>
+            <div className="ck-row">
+              <Icon
+                name={selection.kind === "division" ? "tournament" : "pass"}
+              />
+              <span className="ck-option__text">
                 <small>
                   {selection.kind === "division"
                     ? "Player entry"
@@ -165,78 +159,83 @@ export function PublicEventRegistration({
                       ? "VIP experience"
                       : "Spectator access"}
                 </small>
-                <h2>{selection.item.name}</h2>
-                <p>
+                <strong>{selection.item.name}</strong>
+                <small>
                   {selection.kind === "division"
                     ? `${selection.item.teamSize ?? 1}-player team · ${selection.item.description ?? "Eligible players are checked before payment."}`
                     : `${selection.quantity} ${selection.quantity === 1 ? "ticket" : "tickets"} · ${selection.item.description ?? "Event access included."}`}
-                </p>
-              </div>
-              <strong>
+                </small>
+              </span>
+              <span className="ck-money">
                 {itemPrice === 0 || itemPrice === undefined
                   ? "Free"
                   : formatMoney(
                       itemPrice,
                       itemCurrency ?? event.price.currency,
                     )}
-              </strong>
-            </article>
+              </span>
+            </div>
           ) : (
-            <article className="public-registration__empty">
-              <Ticket aria-hidden size={22} />
-              <div>
-                <strong>Choose what you want to reserve.</strong>
-                <p>
-                  Select a player division or ticket on the event page; your
-                  cart will stay in view before you create an account.
-                </p>
-              </div>
-              <Link href={`/events/${event.slug}`}>Choose options</Link>
-            </article>
+            <EmptyState
+              actions={
+                <Button href={`/events/${event.slug}`} variant="primary">
+                  Choose options
+                </Button>
+              }
+              description="Select a player division or ticket on the event page; your cart will stay in view before you create an account."
+              icon="pass"
+              title="Choose what you want to reserve."
+            />
           )}
 
-          <div className="public-registration__checkout-note">
-            <Check aria-hidden size={17} />
-            <span>
+          <p className="ck-fact">
+            <Icon name="check" />
+            <span className="ck-option__text">
               <strong>No account wall before this point.</strong>
               <small>
                 You will add your team, accept any event agreements, and pay
                 after securely signing in or creating your free Duna account.
               </small>
             </span>
-          </div>
-        </div>
+          </p>
+        </section>
 
-        <aside className="public-registration__identity">
-          <span className="public-registration__identity-icon">
-            <CircleUserRound aria-hidden size={23} />
-          </span>
-          <span className="section__eyebrow">ONE LAST STEP</span>
-          <h2>Make the registration yours.</h2>
-          <p>
+        <aside aria-labelledby="ck-identity" className="ck-summary">
+          <Chip kind="taxonomy">One last step</Chip>
+          <h2 className="ck-h2" id="ck-identity">
+            Make the registration yours.
+          </h2>
+          <p className="ck-copy">
             Your account keeps your confirmation, payment, teammates, and event
             updates together. It is free to create.
           </p>
-          <Link
-            aria-disabled={!selection}
-            className="public-registration__create"
-            href={selection ? signUpHref : cartHref(event.slug, undefined)}
-          >
-            Create free account <ArrowRight aria-hidden size={17} />
-          </Link>
-          <Link
-            aria-disabled={!selection}
-            className="public-registration__sign-in"
-            href={selection ? signInHref : cartHref(event.slug, undefined)}
-          >
-            I already have Duna
-          </Link>
-          <small className="public-registration__secure">
-            <ShieldCheck aria-hidden size={15} /> Secure sign-in · your cart
-            stays with you
-          </small>
+          {selection ? (
+            <div className="ck-stack">
+              <Button
+                block
+                href={signUpHref}
+                iconEnd={<Icon name="chevron-right" />}
+                size="lg"
+                variant="primary"
+              >
+                Create free account
+              </Button>
+              <Button block href={signInHref} size="lg" variant="secondary">
+                I already have Duna
+              </Button>
+            </div>
+          ) : (
+            <p className="ck-copy" role="status">
+              Choose a division or a ticket first; then this is where you create
+              your account or sign in.
+            </p>
+          )}
+          <p className="ck-trust">
+            <Icon name="policy" size="inline" />
+            Secure sign-in · your cart stays with you
+          </p>
         </aside>
-      </section>
+      </div>
     </main>
   );
 }

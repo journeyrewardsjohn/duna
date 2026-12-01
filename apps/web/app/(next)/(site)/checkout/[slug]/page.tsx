@@ -1,13 +1,17 @@
+import "@/components/checkout/checkout.css";
+
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import { withAuth } from "@workos-inc/authkit-nextjs";
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { PublicEventRegistration } from "@/components/public-event-registration";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
+import { PublicEventRegistration } from "@/components/checkout/public-event-registration";
 import { getServerCaller } from "@/lib/api";
 import { playerEventCheckoutHref } from "@/lib/event-checkout";
 
-export const metadata = { title: "Review registration" };
+export const metadata: Metadata = {
+  title: "Review registration",
+  robots: { index: false, follow: false },
+};
 
 export default async function PublicCheckoutPage({
   params,
@@ -45,20 +49,16 @@ export default async function PublicCheckoutPage({
   if (!event) notFound();
 
   return (
-    <>
-      <SiteHeader />
-      <PublicEventRegistration
-        event={event}
-        initialDivisionId={query.division}
-        initialTicketQuantity={
-          Number.isSafeInteger(ticketQuantity) && (ticketQuantity ?? 0) > 0
-            ? ticketQuantity
-            : undefined
-        }
-        initialTicketTypeId={query.ticket}
-        authConfigured={isWorkOSAuthKitConfigured()}
-      />
-      <SiteFooter />
-    </>
+    <PublicEventRegistration
+      authConfigured={isWorkOSAuthKitConfigured()}
+      event={event}
+      initialDivisionId={query.division}
+      initialTicketQuantity={
+        Number.isSafeInteger(ticketQuantity) && (ticketQuantity ?? 0) > 0
+          ? ticketQuantity
+          : undefined
+      }
+      initialTicketTypeId={query.ticket}
+    />
   );
 }
