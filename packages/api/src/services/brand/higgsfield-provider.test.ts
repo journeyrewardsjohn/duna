@@ -150,6 +150,30 @@ describe("the card background maker", () => {
     });
   });
 
+  it("fails at once, in plain terms, when the service refuses the loop job", async () => {
+    const { HiggsfieldError } = await import("../../higgsfield");
+    const maker = createHiggsfieldCardBackgroundProvider();
+    provider.getHiggsfieldJob.mockResolvedValueOnce({
+      id: "frame-1",
+      status: "completed",
+      resultUrl: "https://maker.test/frame.png",
+    });
+    provider.createHiggsfieldVideo.mockRejectedValueOnce(
+      new (HiggsfieldError as new (...args: unknown[]) => Error)(
+        "PROVIDER_REQUEST_FAILED",
+        "HTTP 404",
+      ),
+    );
+    expect(
+      await maker.status({
+        stage: "frame",
+        frameJobId: "frame-1",
+        prompt: "p",
+        idempotencyKey: "k",
+      }),
+    ).toEqual({ state: "failed", failure: "service-failed" });
+  });
+
   it("uses the named model only when it looks like a model name", async () => {
     vi.stubEnv("HIGGSFIELD_CARD_VIDEO_MODEL", "../../etc/passwd");
     const maker = createHiggsfieldCardBackgroundProvider();

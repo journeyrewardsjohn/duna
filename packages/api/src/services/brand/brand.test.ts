@@ -73,6 +73,12 @@ describe("what a file is, by its own bytes", () => {
 
   it("knows an MP4, an SVG, and refuses a script or a program", () => {
     expect(sniffMedia(FAKE_LOOP_BYTES)?.kind).toBe("video");
+    const brand = (name: string) =>
+      Uint8Array.from([0, 0, 0, 24, ...Buffer.from(`ftyp${name}`), 0, 0, 0, 0]);
+    expect(sniffMedia(brand("mp42"))?.kind).toBe("video");
+    // QuickTime and HEIC share the container but are not MP4 video.
+    expect(sniffMedia(brand("qt  "))).toBeUndefined();
+    expect(sniffMedia(brand("heic"))).toBeUndefined();
     expect(
       sniffMedia(
         new TextEncoder().encode(

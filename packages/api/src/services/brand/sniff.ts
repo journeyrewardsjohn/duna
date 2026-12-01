@@ -123,9 +123,9 @@ export function sniffMedia(bytes: Uint8Array): SniffedMedia | undefined {
   }
   if (bytes.length > 12 && ascii(bytes, 4, 4) === "ftyp") {
     const brand = ascii(bytes, 8, 4);
-    // ISO base media brands a browser plays as MP4; not QuickTime, not HEIC.
+    // ISO base media brands that are MP4 video; not QuickTime, HEIC or AVIF.
     if (
-      ["isom", "iso2", "iso5", "iso6", "mp41", "mp42", "avc1", "M4V "].includes(
+      /^(isom|iso[2-9]|mp4[12v]|avc1|M4V |mp71|dash|MSNV|hvc1|hev1)$/.test(
         brand,
       )
     )

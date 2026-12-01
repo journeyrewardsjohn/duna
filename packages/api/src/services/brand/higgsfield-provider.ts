@@ -121,23 +121,33 @@ export function createHiggsfieldCardBackgroundProvider(): CardBackgroundProvider
         if (!frame.resultUrl)
           return { state: "failed", failure: "result-invalid" };
         const frameUrl = frame.resultUrl;
-        const video = await withProviderCall(
-          "imageGeneration",
-          "cardBackground.loop",
-          async () => {
-            const frameId = await uploadHiggsfieldReference(frameUrl);
-            return createHiggsfieldVideo({
-              jobType: videoModel(),
-              prompt: String(ref.prompt),
-              startImageId: frameId,
-              endImageId: frameId,
-              aspectRatio: "16:9",
-              durationSeconds: brandLimits.loopSeconds,
-              resolution: "720p",
-              idempotencyKey: `${String(ref.idempotencyKey)}-loop`,
-            });
-          },
-        );
+        // Asking for the loop is the one step that is not a poll. If the
+        // service refuses it, say so now instead of waiting out the clock
+        // (the request is not counted and the person can try again).
+        let video: HiggsfieldJob;
+        try {
+          video = await withProviderCall(
+            "imageGeneration",
+            "cardBackground.loop",
+            async () => {
+              const frameId = await uploadHiggsfieldReference(frameUrl);
+              return createHiggsfieldVideo({
+                jobType: videoModel(),
+                prompt: String(ref.prompt),
+                startImageId: frameId,
+                endImageId: frameId,
+                aspectRatio: "16:9",
+                durationSeconds: brandLimits.loopSeconds,
+                resolution: "720p",
+                idempotencyKey: `${String(ref.idempotencyKey)}-loop`,
+              });
+            },
+          );
+        } catch (error) {
+          if (error instanceof HiggsfieldError)
+            return { state: "failed", failure: "service-failed" };
+          throw error;
+        }
         return {
           state: "making",
           ref: { stage: "loop", videoJobId: video.id, frameUrl },
