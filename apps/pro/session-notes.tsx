@@ -14,6 +14,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Icon } from "@duna/ui/native";
+import { WindowBand } from "./src/app/Band";
 import {
   SatoshiText as Text,
   SatoshiTextInput as TextInput,
@@ -389,9 +391,14 @@ export function SessionNotesScreen({
 
   if (loading) {
     return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
+      <SafeAreaView edges={["bottom"]} style={styles.safe}>
+        <WindowBand
+          closeTestID="notes-close"
+          onClose={onClose}
+          title="Session notes"
+        />
         <View style={styles.centerState}>
-          <ActivityIndicator color="#3d6672" size="large" />
+          <ActivityIndicator color="#0E1A22" size="large" />
           <Text style={styles.centerTitle}>Opening the session</Text>
         </View>
       </SafeAreaView>
@@ -400,17 +407,26 @@ export function SessionNotesScreen({
 
   if (savedNoteId) {
     return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
+      <SafeAreaView edges={["bottom"]} style={styles.safe}>
+        <WindowBand
+          closeTestID="notes-close"
+          onClose={onClose}
+          title="Session notes"
+        />
         <ScrollView contentContainerStyle={styles.savedPage}>
           <View style={[styles.savedIcon, published && styles.savedIconShared]}>
-            <Text style={styles.savedIconText}>{published ? "✓" : "▣"}</Text>
+            <Icon
+              color="#0E1A22"
+              name={published ? "check" : "lesson"}
+              size="nav"
+            />
           </View>
           <Text style={styles.savedEyebrow}>
             {published
-              ? "SHARED WITH PLAYERS"
+              ? "Shared with players"
               : visibility === "private"
-                ? "PRIVATE NOTE SAVED"
-                : "SHAREABLE DRAFT SAVED"}
+                ? "Private note saved"
+                : "Shareable draft saved"}
           </Text>
           <Text style={styles.savedTitle}>
             {published
@@ -435,7 +451,7 @@ export function SessionNotesScreen({
           )}
           {visibility === "player" && !published && confirmPublish && (
             <View style={styles.confirmCard}>
-              <Text style={styles.confirmEyebrow}>FINAL CONFIRMATION</Text>
+              <Text style={styles.confirmEyebrow}>Final confirmation</Text>
               <Text style={styles.confirmTitle}>
                 Share with {recipientIds.size} player
                 {recipientIds.size === 1 ? "" : "s"}?
@@ -477,23 +493,19 @@ export function SessionNotesScreen({
   }
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
-      <View style={styles.topbar}>
-        <Pressable
-          disabled={busy || phase === "listening"}
-          onPress={onClose}
-          style={styles.topButton}
-        >
-          <Text style={styles.topButtonText}>Close</Text>
-        </Pressable>
-        <Text style={styles.topTitle}>Session notes</Text>
-        <View style={styles.topButton} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.safe}>
+      <WindowBand
+        closeTestID="notes-close"
+        onClose={() => {
+          // A note being recorded or saved is never dropped by a stray tap.
+          if (!busy && phase !== "listening") onClose();
+        }}
+        title="Session notes"
+      />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.eyebrow}>CAPTURE IT WHILE IT’S FRESH</Text>
         <Text style={styles.title}>
           {detail?.session.title ?? "Session note"}
         </Text>
@@ -511,12 +523,12 @@ export function SessionNotesScreen({
           <VoiceOrb active={phase === "listening"} />
           <Text style={styles.voiceState}>
             {phase === "connecting"
-              ? "CONNECTING LIVEKIT"
+              ? "Connecting voice"
               : phase === "listening"
                 ? `LISTENING · ${clock(elapsed)}`
                 : recorded
-                  ? "VOICE DRAFT READY"
-                  : "LIVEKIT VOICE NOTE"}
+                  ? "Voice draft ready"
+                  : "Voice note"}
           </Text>
           <Text style={styles.voicePrompt}>
             {phase === "listening"
@@ -556,7 +568,7 @@ export function SessionNotesScreen({
         </View>
 
         <View style={styles.fieldGroup}>
-          <Text style={styles.label}>EDITABLE TRANSCRIPT</Text>
+          <Text style={styles.label}>Editable transcript</Text>
           <TextInput
             multiline
             onChangeText={setTranscript}
@@ -567,7 +579,7 @@ export function SessionNotesScreen({
           />
         </View>
         <View style={styles.fieldGroup}>
-          <Text style={styles.label}>SHORT SUMMARY</Text>
+          <Text style={styles.label}>Short summary</Text>
           <TextInput
             multiline
             onChangeText={setSummary}
@@ -581,7 +593,7 @@ export function SessionNotesScreen({
           />
         </View>
         <View style={styles.fieldGroup}>
-          <Text style={styles.label}>TITLE · OPTIONAL</Text>
+          <Text style={styles.label}>Title · optional</Text>
           <TextInput
             onChangeText={setSubject}
             placeholder="Serve-receive follow-up"
@@ -600,7 +612,7 @@ export function SessionNotesScreen({
           ]}
         >
           <View style={styles.visibilityIcon}>
-            <Text style={styles.visibilityIconText}>▣</Text>
+            <Icon color="#0E1A22" name="key" size="control" />
           </View>
           <View style={styles.flex}>
             <Text style={styles.visibilityTitle}>Private coach note</Text>
@@ -622,7 +634,7 @@ export function SessionNotesScreen({
           ]}
         >
           <View style={styles.visibilityIcon}>
-            <Text style={styles.visibilityIconText}>↗</Text>
+            <Icon color="#0E1A22" name="send" size="control" />
           </View>
           <View style={styles.flex}>
             <Text style={styles.visibilityTitle}>Player-shareable draft</Text>
@@ -641,8 +653,8 @@ export function SessionNotesScreen({
           <>
             <Text style={styles.sectionLabel}>
               {visibility === "private"
-                ? "ATTACH TO PROFILES · OPTIONAL"
-                : "PLAYERS WHO MAY RECEIVE IT"}
+                ? "Attach to profiles · optional"
+                : "Players who may receive it"}
             </Text>
             <View style={styles.peopleList}>
               {detail?.attendees.map((attendee) => {
@@ -683,7 +695,9 @@ export function SessionNotesScreen({
                       </Text>
                     </View>
                     <View style={[styles.check, selected && styles.checkOn]}>
-                      {selected && <Text style={styles.checkText}>✓</Text>}
+                      {selected && (
+                        <Icon color="#fff" name="check" size="chip" />
+                      )}
                     </View>
                   </Pressable>
                 );
@@ -724,18 +738,6 @@ export function SessionNotesScreen({
 const styles = StyleSheet.create({
   safe: { backgroundColor: "#f6f5f1", flex: 1 },
   flex: { flex: 1 },
-  topbar: {
-    alignItems: "center",
-    borderBottomColor: "#e7e4dc",
-    borderBottomWidth: 1,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    minHeight: 58,
-    paddingHorizontal: 16,
-  },
-  topButton: { justifyContent: "center", minHeight: 48, minWidth: 72 },
-  topButtonText: { color: "#3d6672", fontSize: 15, fontWeight: "800" },
-  topTitle: { color: "#1b1b19", fontSize: 17, fontWeight: "900" },
   centerState: {
     alignItems: "center",
     flex: 1,
@@ -744,13 +746,6 @@ const styles = StyleSheet.create({
   },
   centerTitle: { color: "#1b1b19", fontSize: 18, fontWeight: "900" },
   content: { padding: 20, paddingBottom: 135 },
-  eyebrow: {
-    color: "#3d6672",
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 1.15,
-    marginTop: 12,
-  },
   title: {
     color: "#1b1b19",
     fontSize: 34,
@@ -796,7 +791,6 @@ const styles = StyleSheet.create({
     color: "#f7c86b",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1.2,
     marginTop: 15,
   },
   voicePrompt: {
@@ -808,7 +802,7 @@ const styles = StyleSheet.create({
   },
   recordButton: {
     alignItems: "center",
-    backgroundColor: "#3d6672",
+    backgroundColor: "#0E1A22",
     borderRadius: 16,
     flexDirection: "row",
     gap: 9,
@@ -846,7 +840,6 @@ const styles = StyleSheet.create({
     color: "#475467",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 0.9,
   },
   input: {
     backgroundColor: "#fff",
@@ -865,7 +858,6 @@ const styles = StyleSheet.create({
     color: "#475467",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 0.95,
     marginTop: 28,
     marginBottom: 8,
   },
@@ -881,7 +873,7 @@ const styles = StyleSheet.create({
     minHeight: 88,
     padding: 14,
   },
-  visibilityCardOn: { backgroundColor: "#edece6", borderColor: "#3d6672" },
+  visibilityCardOn: { backgroundColor: "#edece6", borderColor: "#0E1A22" },
   visibilityIcon: {
     alignItems: "center",
     backgroundColor: "#edece6",
@@ -890,7 +882,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     width: 44,
   },
-  visibilityIconText: { color: "#3d6672", fontSize: 19, fontWeight: "900" },
   visibilityTitle: { color: "#1b1b19", fontSize: 15, fontWeight: "900" },
   visibilityBody: {
     color: "#766f61",
@@ -907,9 +898,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     width: 22,
   },
-  radioOn: { borderColor: "#3d6672" },
+  radioOn: { borderColor: "#0E1A22" },
   radioDot: {
-    backgroundColor: "#3d6672",
+    backgroundColor: "#0E1A22",
     borderRadius: 5,
     height: 10,
     width: 10,
@@ -935,7 +926,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     width: 40,
   },
-  personAvatarText: { color: "#3d6672", fontSize: 12, fontWeight: "900" },
+  personAvatarText: { color: "#0E1A22", fontSize: 12, fontWeight: "900" },
   personName: { color: "#1b1b19", fontSize: 14, fontWeight: "900" },
   personMeta: { color: "#766f61", fontSize: 12, lineHeight: 15, marginTop: 3 },
   check: {
@@ -948,7 +939,6 @@ const styles = StyleSheet.create({
     width: 28,
   },
   checkOn: { backgroundColor: "#3d7d66", borderColor: "#3d7d66" },
-  checkText: { color: "#fff", fontSize: 14, fontWeight: "900" },
   privacyNote: {
     alignItems: "flex-start",
     backgroundColor: "#f0eee7",
@@ -979,7 +969,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     alignItems: "center",
-    backgroundColor: "#3d6672",
+    backgroundColor: "#0E1A22",
     borderRadius: 16,
     justifyContent: "center",
     minHeight: 56,
@@ -996,7 +986,7 @@ const styles = StyleSheet.create({
     minHeight: 54,
     paddingHorizontal: 20,
   },
-  secondaryButtonText: { color: "#3d6672", fontSize: 14, fontWeight: "900" },
+  secondaryButtonText: { color: "#0E1A22", fontSize: 14, fontWeight: "900" },
   disabled: { opacity: 0.5 },
   savedPage: {
     alignItems: "center",
@@ -1013,12 +1003,10 @@ const styles = StyleSheet.create({
     width: 74,
   },
   savedIconShared: { backgroundColor: "#dcf4e4" },
-  savedIconText: { color: "#3d6672", fontSize: 30, fontWeight: "900" },
   savedEyebrow: {
     color: "#3d7d66",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1.2,
     marginTop: 24,
   },
   savedTitle: {
@@ -1053,7 +1041,6 @@ const styles = StyleSheet.create({
     color: "#b4653d",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1,
   },
   confirmTitle: { color: "#1b1b19", fontSize: 23, fontWeight: "900" },
   confirmBody: {

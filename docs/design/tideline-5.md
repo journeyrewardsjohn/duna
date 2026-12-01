@@ -187,9 +187,24 @@ Skeleton timing is `LoadingState skeleton=...` from the state parts.
   draw a role with another role's colour; the Player sends `link`, `focus`,
   `selected`, `on-selected`, `selected-ring`, `info` and `info-wash` to its
   ink and Dune roles (`src/app/player-roles.ts`), so library parts follow.
+- **Pro has no tide blue either**, and no Tide band (P-LOOK): the same
+  seven aliases (`apps/pro/src/app/pro-roles.ts`), and one Night court band
+  (`apps/pro/src/app/Band.tsx`) under everything. `RootBand` is the top of a
+  tab root (the top bar on glass, the tab's Jost title, then what the tab
+  puts first on glass); `RouteHeader` is a pushed route's Back and title;
+  `WindowBand` is the top of a whole-window screen (Close, or Back to a step
+  with Close beside it). The band's lights stay off its top edge, and each
+  tab keeps a strip of the band's ground behind the status bar, so the bar
+  is light over every pane, scrolled or not.
+- **One back and close control for both apps**: `BackControl` (a chevron and
+  the name of the place it returns to), `CloseControl` (the close mark) and
+  `SheetTopRow`, from `@duna/ui/native`. 44 pt, one selection tick, named
+  for VoiceOver ("Back to Schedule", "Close"); `tone="surface"` on a band.
 - The system tab bar may carry the app's own glyphs: `ChromeTab.image` is a
   template image shown instead of the SF Symbol (the Player's four verbs and
-  the plus are in `apps/player/assets/tabs`).
+  the plus are in `apps/player/assets/tabs`; Pro's five tabs, drawn from the
+  `home`, `schedule`, `users`, `thread` and `wallet` glyphs, are in
+  `apps/pro/assets/tabs`).
 
 ## From the boards' class names
 

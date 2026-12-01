@@ -47,7 +47,7 @@ const STATUS_WORDS: Readonly<Record<Signal["status"], string>> = {
 
 const STATUS_TONE: Readonly<Record<Signal["status"], NativeColorRole>> = {
   arrived: "positive",
-  "on-time": "info",
+  "on-time": "text-2",
   "leave-now": "warning",
   "running-late": "danger",
 };

@@ -6,17 +6,21 @@
  * iPad); and on the Duo propped half-open, content on the top pane and
  * controls on the bottom pane.
  */
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import {
   AdaptiveScaffold,
+  BackControl,
+  DunaMark,
   FoldScaffold,
-  Text,
   Title,
   useTheme,
 } from "@duna/ui/native";
 import { useRegionLayout } from "@duna/ui/native/layout";
 import { useEffect, useState, type ReactNode } from "react";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { EarningsTabRoot } from "../features/earnings";
 import { PeopleTabRoot, usePersonName } from "../features/people";
 import { useProRuntime } from "../../runtime";
@@ -31,6 +35,7 @@ import {
   TodayTabletopBottom,
   TodayTabletopTop,
 } from "../features/today";
+import { Band, BandHead, GlassDoor, useBandGround } from "./Band";
 import { shellPlan } from "./layout-plan";
 import {
   ROUTES,
@@ -43,9 +48,12 @@ import { SCREENS } from "./screens";
 import { RouteEntryContext, useShell } from "./ShellContext";
 import { PreviewNotice, TopBar } from "./TopBar";
 import { visibleRoute, type RouteEntry, type ShellState } from "./shell-state";
-import { Row, SideBySideContext, usePaneEdges } from "./ui";
+import { SideBySideContext, usePaneEdges } from "./ui";
 
-/** The header over a route: Back (one pane at a time) and the route's title. */
+/**
+ * The header over a route: Back (one pane at a time) and the route's one
+ * Jost title, on the Night court band every Pro route opens with.
+ */
 export function RouteHeader({
   title,
   backLabel,
@@ -58,35 +66,30 @@ export function RouteHeader({
   const edges = usePaneEdges();
   const { colors, tokens } = useTheme();
   return (
-    <View
+    <Band
       style={{
-        paddingTop: edges.top + tokens.space["2"],
+        paddingTop: edges.top + tokens.space["1"],
         paddingLeft: edges.left + tokens.space["4"],
         paddingRight: edges.right + tokens.space["4"],
-        paddingBottom: tokens.space["2"],
-        backgroundColor: colors.ground,
-        borderBottomColor: colors.line,
-        borderBottomWidth: StyleSheet.hairlineWidth,
+        paddingBottom: tokens.space["4"],
         gap: tokens.space["1"],
       }}
+      testID="route-header"
     >
       {onBack ? (
-        <Pressable
-          accessibilityHint={`Returns to ${backLabel ?? "the list"}`}
-          accessibilityLabel={`Back to ${backLabel ?? "the list"}`}
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={onBack}
-          style={styles.back}
-          testID="route-back"
-        >
-          <Text tone="link" variant="phone-body" weight={600}>
-            {`‹ ${backLabel ?? "Back"}`}
-          </Text>
-        </Pressable>
+        <View style={styles.back}>
+          <BackControl
+            onPress={onBack}
+            testID="route-back"
+            to={backLabel ?? "the list"}
+            tone="surface"
+          />
+        </View>
       ) : null}
-      <Title size={24}>{title}</Title>
-    </View>
+      <Title size={24} style={{ color: colors["on-sf"] }}>
+        {title}
+      </Title>
+    </Band>
   );
 }
 
@@ -134,7 +137,11 @@ function RouteStack({
   );
 }
 
-/** A hub tab's root: the top bar, one Jost title, and its routes as rows. */
+/**
+ * A hub tab's root (Threads / Inbox): one Night court surface from top to
+ * bottom with the top bar, the tab's Jost title and its routes as glass
+ * doors, each with one live fact when there is one.
+ */
 function TabHub({
   tab,
   selected,
@@ -147,37 +154,58 @@ function TabHub({
   const { colors, tokens } = useTheme();
   const definition = tabDefinition(tab);
   return (
-    <ScrollView
-      contentContainerStyle={{
-        paddingTop: edges.top + tokens.space["2"],
-        paddingBottom: edges.bottom + tokens.space["8"],
-        paddingLeft: edges.left + tokens.space["4"],
-        paddingRight: edges.right + tokens.space["4"],
-        gap: tokens.space["2"],
-      }}
-      style={{ backgroundColor: colors.ground }}
-      testID={`hub-${tab}`}
-    >
-      <TopBar />
-      <View style={styles.hubHead}>
-        <Title>{tabTitle(tab, shell.audience)}</Title>
-        <Text tone="text-2" variant="phone-meta">
-          {definition.summary}
-        </Text>
-        <PreviewNotice />
-      </View>
-      {routesForTab(tab).map((key) => (
-        <Row
-          icon={ROUTES[key].icon}
-          key={key}
-          onPress={() => shell.open(key)}
-          selected={selected?.key === key}
-          summary={ROUTES[key].summary}
-          testID={`hub-row-${key}`}
-          title={ROUTES[key].title}
+    <Band style={styles.fill} testID={`hub-${tab}`}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: edges.top + tokens.space["2"],
+          paddingBottom: edges.bottom + tokens.space["8"],
+          paddingLeft: edges.left + tokens.space["4"],
+          paddingRight: edges.right + tokens.space["4"],
+          gap: tokens.space["4"],
+        }}
+      >
+        <TopBar />
+        <BandHead
+          line={definition.summary}
+          title={tabTitle(tab, shell.audience)}
         />
-      ))}
-    </ScrollView>
+        <PreviewNotice />
+        <View style={{ gap: tokens.space["3"] }}>
+          {routesForTab(tab).map((key, index) => (
+            <GlassDoor
+              delay={80 + index * 60}
+              fact={
+                key === "messages" && shell.unreadMessages > 0
+                  ? `${shell.unreadMessages} unread`
+                  : null
+              }
+              icon={key === "ai" ? undefined : ROUTES[key].icon}
+              key={key}
+              leading={
+                key === "ai" ? (
+                  <View
+                    style={[
+                      styles.crest,
+                      {
+                        backgroundColor: colors["glass-fill"],
+                        borderColor: colors["glass-edge"],
+                      },
+                    ]}
+                  >
+                    <DunaMark color={colors["on-sf"]} decorative size={20} />
+                  </View>
+                ) : undefined
+              }
+              line={ROUTES[key].summary}
+              onPress={() => shell.open(key)}
+              selected={selected?.key === key}
+              testID={`hub-row-${key}`}
+              title={ROUTES[key].title}
+            />
+          ))}
+        </View>
+      </ScrollView>
+    </Band>
   );
 }
 
@@ -193,6 +221,8 @@ export function TabRoot({
   const region = useRegionLayout();
   const plan = shellPlan(region.layout);
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const ground = useBandGround();
   const selected = state.stacks[tab];
   // A tab's default detail mounts only once the person has opened the tab,
   // so nothing behind an unvisited tab starts loading at launch.
@@ -208,7 +238,8 @@ export function TabRoot({
 
   let content: ReactNode;
   const day = tab === "today" || tab === "schedule";
-  if (day && plan.day === "tabletop" && !selected) {
+  const tabletop = day && plan.day === "tabletop" && !selected;
+  if (tabletop) {
     content = (
       <FoldScaffold
         layout={region.layout}
@@ -281,12 +312,32 @@ export function TabRoot({
       <SideBySideContext.Provider value={plan.sideBySide}>
         {content}
       </SideBySideContext.Provider>
+      {/* A strip of the band's ground stays behind the status bar, so the
+          bar reads light over every pane, scrolled or not. The half-open
+          Duo's day view has no band and keeps the theme's bar. */}
+      {tabletop ? null : (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.statusStrip,
+            { height: insets.top, backgroundColor: ground },
+          ]}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  back: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
-  hubHead: { gap: 4, paddingBottom: 12, paddingTop: 4 },
+  back: { alignSelf: "flex-start" },
+  statusStrip: { position: "absolute", top: 0, left: 0, right: 0 },
+  crest: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

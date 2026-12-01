@@ -28,13 +28,13 @@ import {
   EmptyState,
   Icon,
   Text,
-  Title,
   useHaptics,
   useTheme,
 } from "@duna/ui/native";
 import { RatingRing } from "@duna/ui/native/score";
 import type { ResolvedLayout } from "@duna/ui/native/layout";
 import { dunaApiBaseUrl } from "../../../mobile-api";
+import { GlassButton, RootBand } from "../../app/Band";
 import { useShell } from "../../app/ShellContext";
 import { PreviewNotice, TopBar } from "../../app/TopBar";
 import { tabTitle } from "../../app/router";
@@ -99,68 +99,48 @@ export function PeopleList({ selectedId }: { readonly selectedId?: string }) {
   const gutter = tokens.space["4"];
 
   const header = (
-    <View style={{ gap: tokens.space["3"], paddingBottom: tokens.space["2"] }}>
-      <TopBar />
-      <View style={styles.titleRow}>
-        <View style={styles.flex}>
-          <Title>{tabTitle("people", shell.audience)}</Title>
-          <Text tone="text-2" variant="phone-meta">
-            {`${roster.rows.length} ${roster.rows.length === 1 ? "person" : "people"} at your club`}
-          </Text>
-        </View>
-        <Pressable
-          accessibilityHint="Invites a player or a junior with their guardian"
-          accessibilityRole="button"
-          onPress={() => {
-            haptics.confirmed(0);
-            setAdding(true);
-          }}
-          style={({ pressed }) => [
-            styles.add,
-            {
-              backgroundColor: colors.action,
-              borderRadius: tokens.radius.pill,
-            },
-            pressed ? PRESSED : null,
-          ]}
-          testID="people-add"
-        >
-          <Icon name="user-plus" size="inline" tone="on-action" />
-          <Text
-            maxFontSizeMultiplier={1.4}
-            numberOfLines={1}
-            tone="on-action"
-            variant="phone-meta"
-            weight={600}
-          >
-            Add person
-          </Text>
-        </Pressable>
-      </View>
-      <PreviewNotice />
-      <View
-        style={[
-          styles.search,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.line,
-            borderRadius: tokens.radius.lg,
-          },
-        ]}
+    <View style={{ gap: tokens.space["4"], paddingBottom: tokens.space["2"] }}>
+      <RootBand
+        line={`${roster.rows.length} ${roster.rows.length === 1 ? "person" : "people"} at your club`}
+        notice={<PreviewNotice />}
+        testID="people-band"
+        title={tabTitle("people", shell.audience)}
+        top={<TopBar />}
+        trailing={
+          <GlassButton
+            accessibilityHint="Invites a player or a junior with their guardian"
+            icon="user-plus"
+            label="Add person"
+            onPress={() => setAdding(true)}
+            primary
+            testID="people-add"
+          />
+        }
       >
-        <Icon name="search" size="inline" tone="text-3" />
-        <DunaTextInput
-          accessibilityLabel="Search people"
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-          onChangeText={setQuery}
-          placeholder={`Search ${roster.rows.length} people`}
-          returnKeyType="search"
-          style={styles.searchInput}
-          testID="people-search"
-          value={query}
-        />
-      </View>
+        <View
+          style={[
+            styles.search,
+            {
+              backgroundColor: colors["glass-fill"],
+              borderColor: colors["glass-edge"],
+              borderRadius: tokens.radius.field,
+            },
+          ]}
+        >
+          <Icon color={colors["on-sf-muted"]} name="search" size="inline" />
+          <DunaTextInput
+            accessibilityLabel="Search people"
+            autoCorrect={false}
+            clearButtonMode="while-editing"
+            onChangeText={setQuery}
+            placeholder={`Search ${roster.rows.length} people`}
+            returnKeyType="search"
+            style={styles.searchInput}
+            testID="people-search"
+            value={query}
+          />
+        </View>
+      </RootBand>
       <ScrollView
         accessibilityRole="tablist"
         contentContainerStyle={{ gap: 8, paddingHorizontal: gutter }}
@@ -300,7 +280,7 @@ export function PeopleList({ selectedId }: { readonly selectedId?: string }) {
 
 const CHIP_TONES = {
   attention: { fill: "attention-wash", ink: "attention" },
-  info: { fill: "info-wash", ink: "info" },
+  info: { fill: "surface-sunken", ink: "text-2" },
   neutral: { fill: "surface-sunken", ink: "text-2" },
 } as const;
 
@@ -332,7 +312,7 @@ export function PersonListRow({
       style={({ pressed }) => [
         styles.row,
         {
-          backgroundColor: selected ? colors.selected : "transparent",
+          backgroundColor: selected ? colors["action-soft"] : "transparent",
           borderRadius: tokens.radius.lg,
         },
         pressed ? { backgroundColor: colors["surface-sunken"] } : null,
@@ -396,14 +376,6 @@ export function PersonListRow({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  titleRow: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
-  add: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: 16,
-  },
   search: {
     flexDirection: "row",
     alignItems: "center",

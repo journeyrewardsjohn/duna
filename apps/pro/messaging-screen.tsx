@@ -37,7 +37,16 @@ import {
   messagingNotificationsEnabled,
   registerMessagingNotifications,
 } from "./messaging-notifications";
+import {
+  BackControl,
+  CloseControl,
+  Icon,
+  Text as DunaText,
+  useTheme,
+} from "@duna/ui/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProRuntime } from "./runtime";
+import { Band, GlassIconButton, WindowBand } from "./src/app/Band";
 
 export interface ProMessagingPalette {
   readonly canvas: string;
@@ -69,6 +78,58 @@ type AudienceOption = {
   readonly context?: ConversationContext;
 };
 
+/** "resource card" → "Resource card". */
+function sentenceCase(value: string): string {
+  const lower = value.toLowerCase();
+  return lower.slice(0, 1).toUpperCase() + lower.slice(1);
+}
+
+/**
+ * A conversation's top: the Night court band with Back to Messages (one
+ * pane at a time), the conversation's name and who is in it.
+ */
+function ThreadBand({
+  title,
+  meta,
+  onBack,
+}: {
+  readonly title: string;
+  readonly meta: string;
+  readonly onBack?: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { colors, tokens } = useTheme();
+  return (
+    <Band
+      style={{
+        paddingTop: insets.top + tokens.space["1"],
+        paddingHorizontal: tokens.space["4"],
+        paddingBottom: tokens.space["3"],
+        gap: tokens.space["1"],
+      }}
+    >
+      {onBack ? (
+        <BackControl onPress={onBack} to="Messages" tone="surface" />
+      ) : null}
+      <DunaText
+        accessibilityRole="header"
+        numberOfLines={1}
+        style={{ color: colors["on-sf"] }}
+        variant="phone-heading"
+      >
+        {title}
+      </DunaText>
+      <DunaText
+        numberOfLines={1}
+        style={{ color: colors["on-sf-muted"] }}
+        variant="phone-meta"
+      >
+        {meta}
+      </DunaText>
+    </Band>
+  );
+}
+
 function timeLabel(value: string) {
   const date = new Date(value);
   if (date.toDateString() === new Date().toDateString()) {
@@ -89,7 +150,7 @@ function WidgetCard({
     return (
       <View style={styles.widget}>
         <Text style={styles.widgetEyebrow}>
-          {widget.resourceType.replace("-", " ").toUpperCase()}
+          {sentenceCase(widget.resourceType.replace("-", " "))}
         </Text>
         <Text style={styles.widgetTitle}>{widget.title}</Text>
         {widget.detail ? (
@@ -142,16 +203,16 @@ function WidgetCard({
   }
   const label =
     widget.kind === "schedule-change"
-      ? "SCHEDULE UPDATE"
+      ? "Schedule update"
       : widget.kind === "payment-request"
-        ? "PAYMENT REQUEST"
+        ? "Payment request"
         : widget.kind === "form-request"
-          ? "FORM REQUEST"
+          ? "Form request"
           : widget.kind === "score-update"
-            ? `MATCH · ${widget.status.toUpperCase()}`
+            ? `Match · ${widget.status.toLowerCase()}`
             : widget.kind === "event-update"
-              ? "EVENT UPDATE"
-              : "QUICK ACTIONS";
+              ? "Event update"
+              : "Quick actions";
   return (
     <View style={styles.widget}>
       <Text style={styles.widgetEyebrow}>{label}</Text>
@@ -238,7 +299,7 @@ function ConversationRow({
               `${conversation.participants.length} people`}
           </Text>
           {conversation.safety.minorPresent && (
-            <Text style={styles.safetyLabel}>GUARDIAN-COVERED</Text>
+            <Text style={styles.safetyLabel}>Guardian-covered</Text>
           )}
         </View>
       </View>
@@ -878,25 +939,20 @@ export function ProMessagingScreen({
 
   const inboxPane = (
     <View style={[styles.inboxPane, wide && styles.inboxPaneWide]}>
-      <View style={styles.topBar}>
-        <Pressable
-          accessibilityLabel="Close Messages"
-          onPress={onClose}
-          style={styles.closeButton}
-        >
-          <Text style={styles.closeButtonText}>‹</Text>
-        </Pressable>
-        <View style={styles.flex}>
-          <Text style={styles.eyebrow}>DUNA PRO · SERVICE MESSAGING</Text>
-          <Text style={styles.title}>Messages.</Text>
-        </View>
-        <Pressable
-          onPress={() => setComposeOpen(true)}
-          style={styles.newButton}
-        >
-          <Text style={styles.newButtonText}>＋</Text>
-        </Pressable>
-      </View>
+      <WindowBand
+        closeLabel="Close Messages"
+        closeTestID="messages-close"
+        onClose={onClose}
+        title="Messages"
+        trailing={
+          <GlassIconButton
+            icon="plus"
+            label="New conversation"
+            onPress={() => setComposeOpen(true)}
+            testID="messages-new"
+          />
+        }
+      />
       <Text style={styles.inboxLead}>
         Send operational updates to people connected to this organization.
         Marketing outreach is not allowed here.
@@ -983,33 +1039,17 @@ export function ProMessagingScreen({
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={styles.threadPane}
     >
-      <View style={styles.threadHeader}>
-        {!wide && (
-          <Pressable
-            onPress={() => setSelectedId(undefined)}
-            style={styles.threadBack}
-          >
-            <Text style={styles.threadBackText}>‹</Text>
-          </Pressable>
-        )}
-        <View style={styles.threadMark}>
-          <Text style={styles.threadMarkText}>
-            {detail.conversation.title.slice(0, 1)}
-          </Text>
-        </View>
-        <View style={styles.flex}>
-          <Text numberOfLines={1} style={styles.threadTitle}>
-            {detail.conversation.title}
-          </Text>
-          <Text numberOfLines={1} style={styles.threadMeta}>
-            {detail.conversation.context?.label ??
-              `${detail.participants.length} participants`}
-          </Text>
-        </View>
-      </View>
+      <ThreadBand
+        meta={
+          detail.conversation.context?.label ??
+          `${detail.participants.length} participants`
+        }
+        onBack={wide ? undefined : () => setSelectedId(undefined)}
+        title={detail.conversation.title}
+      />
       {detail.conversation.safety.minorPresent && (
         <View style={styles.safetyBanner}>
-          <Text style={styles.safetyIcon}>✓</Text>
+          <Icon color={palette.positive} name="check" size="chip" />
           <Text style={styles.safetyText}>
             Minor present · Every message is screened before delivery and copied
             to verified guardians.
@@ -1068,7 +1108,7 @@ export function ProMessagingScreen({
         <ActivityIndicator color={palette.accent} />
       ) : (
         <>
-          <Text style={styles.threadEmptyMark}>↗</Text>
+          <Icon color={palette.muted} name="thread" size="nav" />
           <Text style={styles.emptyTitle}>Choose a conversation.</Text>
           <Text style={styles.emptyBody}>
             Group history remains attached to the event, division, league,
@@ -1102,19 +1142,17 @@ export function ProMessagingScreen({
         <View style={styles.composeScreen}>
           <View style={styles.composeHeader}>
             <View style={styles.flex}>
-              <Text style={styles.eyebrow}>NEW SERVICE CONVERSATION</Text>
+              <Text style={styles.eyebrow}>New service conversation</Text>
               <Text style={styles.composeTitle}>Who needs the update?</Text>
             </View>
-            <Pressable
+            <CloseControl
               onPress={() => setComposeOpen(false)}
-              style={styles.composeClose}
-            >
-              <Text style={styles.composeCloseText}>×</Text>
-            </Pressable>
+              testID="messages-compose-close"
+            />
           </View>
           <ScrollView contentContainerStyle={styles.composeContent}>
             <View style={styles.policyCard}>
-              <Text style={styles.policyMark}>✓</Text>
+              <Icon color={palette.positive} name="check" size="inline" />
               <View style={styles.flex}>
                 <Text style={styles.policyTitle}>Relationship required</Text>
                 <Text style={styles.policyBody}>
@@ -1124,7 +1162,7 @@ export function ProMessagingScreen({
                 </Text>
               </View>
             </View>
-            <Text style={styles.fieldLabel}>AUDIENCE</Text>
+            <Text style={styles.fieldLabel}>Audience</Text>
             <View style={styles.audienceList}>
               {audiences.map((audience) => (
                 <Pressable
@@ -1150,7 +1188,7 @@ export function ProMessagingScreen({
             </View>
             {selectedAudience?.key === "specific" && (
               <>
-                <Text style={styles.fieldLabel}>PEOPLE</Text>
+                <Text style={styles.fieldLabel}>People</Text>
                 <View style={styles.peopleList}>
                   {relatedPeople.map((person) => {
                     const selected = selectedPeople.includes(person.personId);
@@ -1183,16 +1221,20 @@ export function ProMessagingScreen({
                             {person.isMinor ? " · Guardian required" : ""}
                           </Text>
                         </View>
-                        <Text style={styles.personCheck}>
-                          {selected ? "✓" : ""}
-                        </Text>
+                        {selected ? (
+                          <Icon
+                            color={palette.accent}
+                            name="check"
+                            size="control"
+                          />
+                        ) : null}
                       </Pressable>
                     );
                   })}
                 </View>
               </>
             )}
-            <Text style={styles.fieldLabel}>CONVERSATION NAME</Text>
+            <Text style={styles.fieldLabel}>Conversation name</Text>
             <TextInput
               onChangeText={setComposeTitle}
               placeholder="Saturday schedule update"
@@ -1200,7 +1242,7 @@ export function ProMessagingScreen({
               style={styles.fieldInput}
               value={composeTitle}
             />
-            <Text style={styles.fieldLabel}>FIRST MESSAGE</Text>
+            <Text style={styles.fieldLabel}>First message</Text>
             <TextInput
               multiline
               onChangeText={setComposeBody}
@@ -1212,7 +1254,7 @@ export function ProMessagingScreen({
             <View style={styles.pollComposer}>
               <View style={styles.rowBetween}>
                 <View style={styles.flex}>
-                  <Text style={styles.fieldLabel}>POLL WIDGET</Text>
+                  <Text style={styles.fieldLabel}>Poll widget</Text>
                   <Text style={styles.audienceMeta}>
                     Collect a decision inside the conversation.
                   </Text>
@@ -1258,9 +1300,7 @@ export function ProMessagingScreen({
                       }
                       style={styles.secondaryButton}
                     >
-                      <Text style={styles.secondaryButtonText}>
-                        ＋ Add option
-                      </Text>
+                      <Text style={styles.secondaryButtonText}>Add option</Text>
                     </Pressable>
                   ) : null}
                   <View style={styles.pollSetting}>
@@ -1337,45 +1377,11 @@ function createStyles(palette: ProMessagingPalette) {
       flex: 0,
       width: 380,
     },
-    topBar: {
-      alignItems: "center",
-      flexDirection: "row",
-      gap: 12,
-      paddingHorizontal: 18,
-      paddingTop: 14,
-    },
-    closeButton: {
-      alignItems: "center",
-      borderColor: palette.border,
-      borderRadius: 18,
-      borderWidth: 1,
-      height: 48,
-      justifyContent: "center",
-      width: 48,
-    },
-    closeButtonText: { color: palette.text, fontSize: 34, lineHeight: 36 },
     eyebrow: {
       color: palette.accent,
       fontSize: 12,
       fontWeight: "900",
-      letterSpacing: 1.1,
     },
-    title: {
-      color: palette.text,
-      fontSize: 30,
-      fontWeight: "900",
-      letterSpacing: -1.1,
-      lineHeight: 34,
-    },
-    newButton: {
-      alignItems: "center",
-      backgroundColor: palette.accent,
-      borderRadius: 18,
-      height: 48,
-      justifyContent: "center",
-      width: 48,
-    },
-    newButtonText: { color: palette.onAccent, fontSize: 24, fontWeight: "900" },
     inboxLead: {
       color: palette.muted,
       fontSize: 13,
@@ -1537,35 +1543,6 @@ function createStyles(palette: ProMessagingPalette) {
     },
     buttonDisabled: { opacity: 0.38 },
     threadPane: { backgroundColor: palette.surfaceAlt, flex: 1 },
-    threadHeader: {
-      alignItems: "center",
-      backgroundColor: palette.surface,
-      borderBottomColor: palette.border,
-      borderBottomWidth: 1,
-      flexDirection: "row",
-      gap: 10,
-      minHeight: 68,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-    },
-    threadBack: {
-      alignItems: "center",
-      height: 48,
-      justifyContent: "center",
-      width: 42,
-    },
-    threadBackText: { color: palette.text, fontSize: 34, lineHeight: 36 },
-    threadMark: {
-      alignItems: "center",
-      backgroundColor: palette.surfaceAlt,
-      borderRadius: 18,
-      height: 42,
-      justifyContent: "center",
-      width: 42,
-    },
-    threadMarkText: { color: palette.accent, fontSize: 15, fontWeight: "900" },
-    threadTitle: { color: palette.text, fontSize: 15, fontWeight: "900" },
-    threadMeta: { color: palette.muted, fontSize: 12, marginTop: 3 },
     safetyBanner: {
       alignItems: "center",
       backgroundColor: palette.surface,
@@ -1576,7 +1553,6 @@ function createStyles(palette: ProMessagingPalette) {
       paddingHorizontal: 16,
       paddingVertical: 10,
     },
-    safetyIcon: { color: palette.positive, fontSize: 13, fontWeight: "900" },
     safetyText: { color: palette.muted, flex: 1, fontSize: 12, lineHeight: 15 },
     messages: {
       flexGrow: 1,
@@ -1629,7 +1605,6 @@ function createStyles(palette: ProMessagingPalette) {
       color: palette.accent,
       fontSize: 12,
       fontWeight: "900",
-      letterSpacing: 0.7,
     },
     widgetTitle: {
       color: palette.text,
@@ -1705,7 +1680,6 @@ function createStyles(palette: ProMessagingPalette) {
       justifyContent: "center",
       padding: 30,
     },
-    threadEmptyMark: { color: palette.accent, fontSize: 34, fontWeight: "900" },
     composeScreen: {
       backgroundColor: palette.canvas,
       flex: 1,
@@ -1725,16 +1699,6 @@ function createStyles(palette: ProMessagingPalette) {
       fontWeight: "900",
       letterSpacing: -0.7,
     },
-    composeClose: {
-      alignItems: "center",
-      borderColor: palette.border,
-      borderRadius: 18,
-      borderWidth: 1,
-      height: 48,
-      justifyContent: "center",
-      width: 48,
-    },
-    composeCloseText: { color: palette.text, fontSize: 28, lineHeight: 30 },
     composeContent: { gap: 12, padding: 18, paddingBottom: 48 },
     policyCard: {
       backgroundColor: palette.surface,
@@ -1745,7 +1709,6 @@ function createStyles(palette: ProMessagingPalette) {
       gap: 11,
       padding: 14,
     },
-    policyMark: { color: palette.positive, fontSize: 15, fontWeight: "900" },
     policyTitle: { color: palette.text, fontSize: 13, fontWeight: "900" },
     policyBody: {
       color: palette.muted,
@@ -1757,7 +1720,6 @@ function createStyles(palette: ProMessagingPalette) {
       color: palette.accent,
       fontSize: 12,
       fontWeight: "900",
-      letterSpacing: 0.9,
       marginTop: 8,
     },
     audienceList: { gap: 7 },
@@ -1815,12 +1777,6 @@ function createStyles(palette: ProMessagingPalette) {
     personMarkText: { color: palette.accent, fontSize: 13, fontWeight: "900" },
     personName: { color: palette.text, fontSize: 12, fontWeight: "900" },
     personMeta: { color: palette.muted, fontSize: 12, marginTop: 3 },
-    personCheck: {
-      color: palette.positive,
-      fontSize: 15,
-      fontWeight: "900",
-      width: 20,
-    },
     fieldInput: {
       backgroundColor: palette.surface,
       borderColor: palette.border,

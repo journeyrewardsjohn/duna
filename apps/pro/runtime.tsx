@@ -247,7 +247,7 @@ function ReturningAccountState({
       <StatusBar style="dark" />
       <AccountContours />
       <View style={runtimeStyles.accountIdentity}>
-        <Text style={runtimeStyles.accountKicker}>LOG IN AS</Text>
+        <Text style={runtimeStyles.accountKicker}>Log in as</Text>
         {user?.profilePictureUrl ? (
           <Image
             source={{ uri: user.profilePictureUrl }}
@@ -288,7 +288,7 @@ function ReturningAccountState({
           style={runtimeStyles.accountDifferent}
         >
           <Text style={runtimeStyles.accountDifferentText}>
-            USE A DIFFERENT ACCOUNT
+            Use a different account
           </Text>
         </Pressable>
       </View>
@@ -349,7 +349,7 @@ function OrganizationOnboarding({
       style={runtimeStyles.auth}
     >
       <RuntimeMark />
-      <Text style={runtimeStyles.kicker}>CREATE YOUR WORKSPACE</Text>
+      <Text style={runtimeStyles.kicker}>Create your workspace</Text>
       <Text style={runtimeStyles.welcomeTitle}>What are you building?</Text>
       <Text style={runtimeStyles.welcomeBody}>
         Select the club you run today. You can change this in Settings later.
@@ -734,7 +734,6 @@ const runtimeStyles = StyleSheet.create({
     color: "#8B8984",
     fontSize: 12,
     fontWeight: "500",
-    letterSpacing: 0.8,
   },
   accountError: {
     color: "#A54332",
@@ -764,7 +763,6 @@ const runtimeStyles = StyleSheet.create({
     color: "#9A9791",
     fontSize: 12,
     fontWeight: "500",
-    letterSpacing: 3.5,
     marginBottom: 25,
   },
   accountName: {
@@ -858,7 +856,6 @@ const runtimeStyles = StyleSheet.create({
     color: "#3d6672",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1.7,
     marginTop: 14,
   },
   loadingScreen: {

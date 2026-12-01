@@ -104,7 +104,7 @@ function Activity(
             foregroundStyle(sky),
           ]}
         >
-          PLAYER ARRIVALS
+          Player arrivals
         </Text>
         <Spacer />
         <Text
@@ -113,7 +113,7 @@ function Activity(
             foregroundStyle(warning),
           ]}
         >
-          DUNA PRO
+          Duna Pro
         </Text>
       </HStack>
       <VStack alignment="leading" spacing={2}>
@@ -216,7 +216,7 @@ function Activity(
             foregroundStyle(white),
           ]}
         >
-          {props.playerOneName ?? "ARRIVALS"}
+          {props.playerOneName ?? "Arrivals"}
         </Text>
       </VStack>
     ),
@@ -236,7 +236,7 @@ function Activity(
             foregroundStyle(sky),
           ]}
         >
-          NEXT ARRIVAL
+          Next arrival
         </Text>
       </VStack>
     ),
@@ -252,7 +252,7 @@ function Activity(
             foregroundStyle(white),
           ]}
         >
-          DUNA PRO
+          Duna Pro
         </Text>
         <Text
           modifiers={[

@@ -1,15 +1,15 @@
 /**
  * Reach (M-LIVE): the card on Today when the club has an event live or
- * today. One tap to Courts. On a Tide surface, with the event's name and
- * whether it is live. It shows no money.
+ * today. One tap to Courts. A glass pane on Today's Night court band, with
+ * the event's name and whether it is live. It shows no money.
  */
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import {
+  Glass,
   Icon,
   Rise,
   StatusChip,
-  Surface,
   Text,
   useHaptics,
   useTheme,
@@ -62,10 +62,12 @@ export function TodayLiveCard() {
         style={({ pressed }) => (pressed ? PRESSED : null)}
         testID="today-live-card"
       >
-        <Surface
-          radius="card"
-          style={{ padding: tokens.space["4"], gap: tokens.space["2"] }}
-          variant="tide"
+        <Glass
+          style={{
+            paddingVertical: tokens.space["4"],
+            paddingHorizontal: tokens.space["4"],
+            gap: tokens.space["2"],
+          }}
         >
           <View style={[styles.row, { gap: tokens.space["2"] }]}>
             <StatusChip size="sm" tone={event.live ? "live" : "neutral"}>
@@ -97,7 +99,7 @@ export function TodayLiveCard() {
             </View>
             <Icon color={colors["on-sf"]} name="chevron-right" size="nav" />
           </View>
-        </Surface>
+        </Glass>
       </Pressable>
     </Rise>
   );

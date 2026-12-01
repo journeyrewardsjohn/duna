@@ -26,6 +26,7 @@ import {
 import { dayStrip, type StripDay } from "@duna/tideline-core";
 import { useState } from "react";
 import { AtRiskGroup, useOpenSession } from "../session";
+import { RootBand } from "../../app/Band";
 import { useShell } from "../../app/ShellContext";
 import { PreviewNotice, TopBar } from "../../app/TopBar";
 import { ROUTES, type RouteKey } from "../../app/router";
@@ -83,13 +84,18 @@ function useScheduleModel(): {
 function DayStrip({
   days,
   selected,
+  onBand = false,
 }: {
   readonly days: readonly StripDay[];
   readonly selected: string;
+  /** On the Night court band: glass tiles, the chosen day in Dune. */
+  readonly onBand?: boolean;
 }) {
   const shell = useShell();
   const haptics = useHaptics();
   const { colors, tokens } = useTheme();
+  const rest = onBand ? colors["glass-fill"] : colors.surface;
+  const edge = onBand ? colors["glass-edge"] : colors.line;
   return (
     <ScrollView
       accessibilityLabel="Day"
@@ -115,8 +121,8 @@ function DayStrip({
               styles.day,
               {
                 borderRadius: tokens.radius.lg,
-                backgroundColor: active ? colors.action : colors.surface,
-                borderColor: active ? colors.action : colors.line,
+                backgroundColor: active ? colors.action : rest,
+                borderColor: active ? colors.action : edge,
               },
             ]}
             testID={`day-${day.date}`}
@@ -294,7 +300,11 @@ function Tools() {
   );
 }
 
-function ScheduleHead({
+/**
+ * The Night court band at the top of Schedule: the top bar, the month and
+ * the week as glass day tiles.
+ */
+function ScheduleBand({
   days,
   selected,
 }: {
@@ -303,21 +313,19 @@ function ScheduleHead({
 }) {
   const day = useDay();
   return (
-    <View style={styles.head}>
-      <TopBar />
-      <View style={styles.titleBlock}>
-        <Title>Schedule</Title>
-        <Text tone="text-2" variant="phone-meta">
-          {new Intl.DateTimeFormat("en-US", {
-            month: "long",
-            year: "numeric",
-            timeZone: day.timeZone,
-          }).format(new Date(day.now))}
-        </Text>
-        <PreviewNotice />
-      </View>
-      <DayStrip days={days} selected={selected} />
-    </View>
+    <RootBand
+      line={new Intl.DateTimeFormat("en-US", {
+        month: "long",
+        year: "numeric",
+        timeZone: day.timeZone,
+      }).format(new Date(day.now))}
+      notice={<PreviewNotice />}
+      testID="schedule-band"
+      title="Schedule"
+      top={<TopBar />}
+    >
+      <DayStrip days={days} onBand selected={selected} />
+    </RootBand>
   );
 }
 
@@ -330,8 +338,11 @@ export function SchedulePrimary({
   const { model, days, loading } = useScheduleModel();
   const [view, setView] = useState<AgendaView>("agenda");
   return (
-    <DayScroll testID="schedule-primary" what="Your schedule">
-      <ScheduleHead days={days} selected={model.dateKey} />
+    <DayScroll
+      band={<ScheduleBand days={days} selected={model.dateKey} />}
+      testID="schedule-primary"
+      what="Your schedule"
+    >
       <AtRiskGroup testID="schedule-at-risk" />
       <ViewSwitch onChange={setView} view={view} />
       <LoadingState count={4} loading={loading} skeleton="row">
@@ -431,8 +442,6 @@ export function ScheduleTabletopBottom() {
 }
 
 const styles = StyleSheet.create({
-  head: { gap: 12 },
-  titleBlock: { gap: 4 },
   block: { gap: 8 },
   group: { gap: 2 },
   groupHead: {

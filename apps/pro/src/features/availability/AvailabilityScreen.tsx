@@ -33,12 +33,13 @@ import {
   Text,
   useHaptics,
   useTheme,
+  CloseControl,
 } from "@duna/ui/native";
 import { useRegionLayout } from "@duna/ui/native/layout";
 import { DayStrip } from "@duna/ui/native/time";
 import { localDateOf, scheduleInForce } from "@duna/scheduling";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Card, IconButton, SectionHead, usePaneEdges } from "../../app/ui";
+import { Card, SectionHead, usePaneEdges } from "../../app/ui";
 import { ConfirmSheet } from "../session/ConfirmSheet";
 import { DunaTextInput } from "../session/duna-text";
 import { ActionButton, Notice } from "../session/parts";
@@ -669,11 +670,7 @@ function AvailabilityReady({
           <Text style={styles.flex} tone="text-2" variant="phone-meta">
             Changes are saved when you review and save the week.
           </Text>
-          <IconButton
-            icon="close"
-            label="Done"
-            onPress={() => setDayOpen(false)}
-          />
+          <CloseControl label="Done" onPress={() => setDayOpen(false)} />
         </View>
         <ScrollView
           contentContainerStyle={{
@@ -1163,7 +1160,7 @@ function NewScheduleSheet({
         >
           New schedule from a date
         </Text>
-        <IconButton icon="close" label="Close" onPress={onClose} />
+        <CloseControl onPress={onClose} />
       </View>
       <ScrollView
         contentContainerStyle={{

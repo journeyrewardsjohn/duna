@@ -1,9 +1,11 @@
 import { useProRuntime } from "../../runtime";
 import { View, Pressable } from "react-native";
+import { Icon } from "@duna/ui/native";
 import { SatoshiText as Text } from "../../satoshi-text";
 import { previewOperatorMatches } from "./preview-operator-matches";
 import { calendarDateKey, formatCalendarTime } from "./calendar-time";
 import { styles } from "../legacy/styles";
+import { colors } from "./palette";
 import { Pill } from "./Pill";
 
 export function VenueMatchesSection({
@@ -36,7 +38,7 @@ export function VenueMatchesSection({
     <View style={styles.venueMatchesSection}>
       <View style={styles.venueMatchesHeading}>
         <View>
-          <Text style={styles.eyebrow}>VENUE MATCHES</Text>
+          <Text style={styles.eyebrow}>Venue matches</Text>
           <Text style={styles.venueMatchesTitle}>On your courts.</Text>
         </View>
         <Pill
@@ -66,10 +68,10 @@ export function VenueMatchesSection({
               </View>
               <Text style={styles.venueMatchTime}>
                 {match.status === "live"
-                  ? "LIVE NOW"
+                  ? "Live now"
                   : match.scheduledAt
                     ? formatCalendarTime(match.scheduledAt, timezone)
-                    : "TIME PENDING"}
+                    : "Time pending"}
               </Text>
             </View>
             <Text style={styles.venueMatchContext}>
@@ -124,7 +126,11 @@ export function VenueMatchesSection({
                   ? "Resume courtside scoring"
                   : "Open match + score"}
               </Text>
-              <Text style={styles.venueMatchActionText}>→</Text>
+              <Icon
+                color={colors.onAccent}
+                name="chevron-right"
+                size="inline"
+              />
             </Pressable>
           </View>
         ))}

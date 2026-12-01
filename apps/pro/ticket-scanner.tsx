@@ -20,7 +20,9 @@ import {
   SatoshiText as Text,
   SatoshiTextInput as TextInput,
 } from "./satoshi-text";
+import { Icon } from "@duna/ui/native";
 import { useProRuntime } from "./runtime";
+import { WindowBand } from "./src/app/Band";
 
 type ScannerMode = "player-check-in" | "fan-ticket";
 type ScanState = "accepted" | "rejected" | "pending";
@@ -389,25 +391,23 @@ export function TicketScannerScreen({
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityLabel="Close scanner"
-          onPress={onClose}
-          style={styles.close}
-        >
-          <Text style={styles.closeText}>×</Text>
-        </Pressable>
-        <View style={styles.flex}>
-          <Text style={styles.eyebrow}>DUNA PRO · CHECK-IN</Text>
-          <Text style={styles.title}>One scan. The right activity.</Text>
-        </View>
-        <Pressable
-          onPress={() => setTorch((current) => !current)}
-          style={styles.torch}
-        >
-          <Text style={styles.torchText}>{torch ? "Light on" : "Light"}</Text>
-        </Pressable>
-      </View>
+      <WindowBand
+        closeLabel="Close scanner"
+        closeTestID="scanner-close"
+        line="One scan. The right activity."
+        onClose={onClose}
+        title="Check in"
+        trailing={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: torch }}
+            onPress={() => setTorch((current) => !current)}
+            style={styles.torch}
+          >
+            <Text style={styles.torchText}>{torch ? "Light on" : "Light"}</Text>
+          </Pressable>
+        }
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.modeRow}>
@@ -505,13 +505,17 @@ export function TicketScannerScreen({
                     : styles.resultRejected,
               ]}
             >
-              <Text style={styles.resultMark}>
-                {result.state === "accepted"
-                  ? "✓"
-                  : result.state === "pending"
-                    ? "…"
-                    : "×"}
-              </Text>
+              <Icon
+                color={palette.onAccent}
+                name={
+                  result.state === "accepted"
+                    ? "check"
+                    : result.state === "pending"
+                      ? "clock"
+                      : "close"
+                }
+                size="nav"
+              />
               <View style={styles.flex}>
                 <Text style={styles.resultTitle}>{result.headline}</Text>
                 <Text style={styles.resultBody}>{result.detail}</Text>
@@ -531,7 +535,7 @@ export function TicketScannerScreen({
 
         {memberSelection && (
           <View style={styles.selection}>
-            <Text style={styles.sectionLabel}>CHOOSE TODAY’S ACTIVITY</Text>
+            <Text style={styles.sectionLabel}>Choose today’s activity</Text>
             <Text style={styles.selectionTitle}>
               Where is {memberSelection.playerName} checking in?
             </Text>
@@ -560,7 +564,11 @@ export function TicketScannerScreen({
                     · {candidate.venueName}
                   </Text>
                 </View>
-                <Text style={styles.selectionArrow}>›</Text>
+                <Icon
+                  color={palette.accent}
+                  name="chevron-right"
+                  size="control"
+                />
               </Pressable>
             ))}
             <Pressable
@@ -600,7 +608,7 @@ export function TicketScannerScreen({
 
         <View style={styles.ledgerHeader}>
           <View>
-            <Text style={styles.sectionLabel}>THIS DEVICE</Text>
+            <Text style={styles.sectionLabel}>This device</Text>
             <Text style={styles.ledgerTitle}>Admission activity</Text>
           </View>
           {totals.pending > 0 && (
@@ -632,22 +640,23 @@ export function TicketScannerScreen({
         <View style={styles.ledger}>
           {ledger.slice(0, 12).map((entry) => (
             <View key={entry.id} style={styles.ledgerRow}>
-              <Text
-                style={[
-                  styles.ledgerMark,
+              <Icon
+                color={
                   entry.state === "accepted"
-                    ? styles.positiveText
+                    ? palette.positive
                     : entry.state === "pending"
-                      ? styles.warningText
-                      : styles.dangerText,
-                ]}
-              >
-                {entry.state === "accepted"
-                  ? "✓"
-                  : entry.state === "pending"
-                    ? "…"
-                    : "×"}
-              </Text>
+                      ? palette.warning
+                      : palette.danger
+                }
+                name={
+                  entry.state === "accepted"
+                    ? "check"
+                    : entry.state === "pending"
+                      ? "clock"
+                      : "close"
+                }
+                size="control"
+              />
               <View style={styles.flex}>
                 <Text style={styles.ledgerRowTitle}>{entry.headline}</Text>
                 <Text style={styles.ledgerRowMeta}>
@@ -676,40 +685,14 @@ function createStyles(palette: ScannerPalette) {
   return StyleSheet.create({
     screen: { backgroundColor: palette.canvas, flex: 1 },
     flex: { flex: 1 },
-    header: {
-      alignItems: "center",
-      borderBottomColor: palette.border,
-      borderBottomWidth: 1,
-      flexDirection: "row",
-      gap: 10,
-      padding: 14,
-    },
-    close: {
-      alignItems: "center",
-      backgroundColor: palette.surfaceAlt,
-      borderRadius: 20,
-      height: 40,
-      justifyContent: "center",
-      width: 40,
-    },
-    closeText: { color: palette.text, fontSize: 25, lineHeight: 28 },
-    eyebrow: {
-      color: palette.muted,
-      fontSize: 12,
-      fontWeight: "900",
-      letterSpacing: 1,
-    },
-    title: {
-      color: palette.text,
-      fontSize: 20,
-      fontWeight: "900",
-      marginTop: 3,
-    },
     torch: {
+      alignItems: "center",
       borderColor: palette.border,
-      borderRadius: 12,
+      borderRadius: 22,
       borderWidth: 1,
-      padding: 10,
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: 14,
     },
     torchText: { color: palette.text, fontSize: 12, fontWeight: "800" },
     content: { gap: 14, padding: 14, paddingBottom: 40 },
@@ -787,7 +770,6 @@ function createStyles(palette: ScannerPalette) {
     resultAccepted: { backgroundColor: palette.positive },
     resultPending: { backgroundColor: palette.warning },
     resultRejected: { backgroundColor: palette.danger },
-    resultMark: { color: palette.onAccent, fontSize: 25, fontWeight: "900" },
     resultTitle: { color: palette.onAccent, fontSize: 15, fontWeight: "900" },
     resultBody: {
       color: palette.onAccent,
@@ -836,11 +818,6 @@ function createStyles(palette: ScannerPalette) {
       fontSize: 13,
       fontWeight: "900",
     },
-    selectionArrow: {
-      color: palette.accent,
-      fontSize: 24,
-      fontWeight: "900",
-    },
     manual: {
       backgroundColor: palette.surface,
       borderColor: palette.border,
@@ -853,7 +830,6 @@ function createStyles(palette: ScannerPalette) {
       color: palette.muted,
       fontSize: 12,
       fontWeight: "900",
-      letterSpacing: 1,
     },
     input: {
       backgroundColor: palette.surfaceAlt,
@@ -910,10 +886,6 @@ function createStyles(palette: ScannerPalette) {
       minHeight: 62,
       padding: 11,
     },
-    ledgerMark: { fontSize: 20, fontWeight: "900", width: 25 },
-    positiveText: { color: palette.positive },
-    warningText: { color: palette.warning },
-    dangerText: { color: palette.danger },
     ledgerRowTitle: { color: palette.text, fontSize: 13, fontWeight: "900" },
     ledgerRowMeta: { color: palette.muted, fontSize: 12, marginTop: 3 },
     empty: { color: palette.muted, fontSize: 12, lineHeight: 18, padding: 15 },
