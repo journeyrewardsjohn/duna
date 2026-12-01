@@ -6,9 +6,12 @@
  */
 import {
   createContext,
+  useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
+  type ComponentRef,
   type ReactNode,
 } from "react";
 import {
@@ -16,6 +19,7 @@ import {
   StyleSheet,
   View,
   type LayoutChangeEvent,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -130,6 +134,20 @@ export function SheetBand({
  * cards in the readable column. Pulling down shows more Night court, never
  * the page colour above the band.
  */
+export type ViewInstance = ComponentRef<typeof View>;
+
+const ScrollToContext = createContext<(target: ViewInstance | null) => void>(
+  () => undefined,
+);
+
+/**
+ * Brings a view of the enclosing `SheetScroll` into sight, a little below
+ * its top edge. Outside a `SheetScroll` it does nothing.
+ */
+export function useScrollToView(): (target: ViewInstance | null) => void {
+  return useContext(ScrollToContext);
+}
+
 export function SheetScroll({
   band,
   children,
@@ -142,9 +160,20 @@ export function SheetScroll({
   const { tokens } = useTheme();
   const inset = useSheetInset();
   const bandGround = useBandGround();
+  const scroll = useRef<ScrollViewInstance | null>(null);
+  const scrollTo = useCallback((target: ViewInstance | null) => {
+    const page = scroll.current;
+    const inner = page?.getInnerViewRef();
+    if (!target || !page || !inner) return;
+    target.measureLayout(inner, (_x: number, y: number) =>
+      page.scrollTo({ y: Math.max(0, y - 24), animated: true }),
+    );
+  }, []);
   return (
+    <ScrollToContext.Provider value={scrollTo}>
     <ScrollView
       keyboardShouldPersistTaps="handled"
+      ref={scroll}
       showsVerticalScrollIndicator={false}
       style={styles.fill}
       testID={testID}
@@ -162,6 +191,7 @@ export function SheetScroll({
         {children}
       </View>
     </ScrollView>
+    </ScrollToContext.Provider>
   );
 }
 

@@ -85,6 +85,7 @@ import {
   addScorePublicRouter,
 } from "./routers/add-score";
 import { invitesPlayerRouter } from "./routers/invites";
+import { lessonsPlayerRouter } from "./routers/lessons";
 import {
   liveOperatorRouter,
   livePlayerRouter,
@@ -8812,6 +8813,7 @@ const playerRouter = router({
   households: householdsPlayerRouter,
   legal: legalPlayerRouter,
   participation: participationPlayerRouter,
+  lessons: lessonsPlayerRouter,
   // SITE-3: claim an anonymous score draft after sign-in.
   addScore: addScorePlayerRouter,
   // INVITE-SMS: invitations by text message (preview, send, status).

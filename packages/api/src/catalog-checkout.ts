@@ -110,6 +110,8 @@ import { queueVirtualSessionDelivery } from "./virtual-session-service";
 import {
   generateBookableSessionOccurrences,
   parseSessionDeliveryConfiguration,
+  type SessionCoachAvailability,
+  type SessionDeliveryConfiguration,
 } from "./session-delivery";
 import { loadBookingAvailability } from "./services/team-availability";
 import {
@@ -118,16 +120,30 @@ import {
   resolveCatalogTaxCode,
 } from "./tax-policy";
 
-async function resolveAvailableOccurrenceCoaches(input: {
+/**
+ * The coaches who may deliver an offer, each with what decides whether they
+ * are free at a time: schedules, blackouts, time off and calendar busy
+ * blocks. Undefined when the offer has no session schedule.
+ */
+export async function loadSessionCoaches(input: {
   readonly organizationId: string;
   readonly itemConfiguration: Readonly<Record<string, unknown>>;
-  readonly startsAt: Date;
   readonly now: Date;
-}): Promise<readonly string[]> {
+}): Promise<
+  | {
+      readonly configuration: SessionDeliveryConfiguration & {
+        readonly sessionSchedule: NonNullable<
+          SessionDeliveryConfiguration["sessionSchedule"]
+        >;
+      };
+      readonly coaches: readonly SessionCoachAvailability[];
+    }
+  | undefined
+> {
   const configuration = parseSessionDeliveryConfiguration(
     input.itemConfiguration,
   );
-  if (!configuration?.sessionSchedule) return [];
+  if (!configuration?.sessionSchedule) return undefined;
   const database = getDatabase();
   const [staff, busy] = await Promise.all([
     database
@@ -181,8 +197,11 @@ async function resolveAvailableOccurrenceCoaches(input: {
       endsAt: new Date(input.now.getTime() + 731 * 86_400_000),
     },
   });
-  const occurrences = generateBookableSessionOccurrences({
-    configuration,
+  return {
+    configuration: {
+      ...configuration,
+      sessionSchedule: configuration.sessionSchedule,
+    },
     coaches: staff
       .filter((coach) => assignedCoachIds.includes(coach.personId))
       .map((coach) => ({
@@ -196,6 +215,21 @@ async function resolveAvailableOccurrenceCoaches(input: {
             endsAt: range.endsAt.toISOString(),
           })),
       })),
+  };
+}
+
+async function resolveAvailableOccurrenceCoaches(input: {
+  readonly organizationId: string;
+  readonly itemConfiguration: Readonly<Record<string, unknown>>;
+  readonly startsAt: Date;
+  readonly now: Date;
+}): Promise<readonly string[]> {
+  const loaded = await loadSessionCoaches(input);
+  if (!loaded) return [];
+  const { configuration } = loaded;
+  const occurrences = generateBookableSessionOccurrences({
+    configuration,
+    coaches: loaded.coaches,
     now: input.now,
     horizonDays: 730,
     limit: 2_000,

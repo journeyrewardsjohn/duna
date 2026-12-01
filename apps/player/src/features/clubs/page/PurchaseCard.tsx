@@ -11,6 +11,7 @@ import { Numerals, StatusChip, Text, useTheme } from "@duna/ui/native";
 import { Card } from "../../../app/ui";
 import { Button } from "../../messages/parts";
 import { DunaTextInput } from "../../score/duna-text";
+import { RequirementAnchor } from "../../payments/RequirementAnchor";
 import { requirementRowLabel } from "../../payments/requirements";
 import { productPayButton } from "./club-checkout";
 import {
@@ -49,21 +50,11 @@ export function PurchaseCard({
     const requirement = product.requirements.find((entry) => entry.id === id);
     const pointed = product.attention?.id === id && !requirement?.satisfied;
     return {
-      note: [
-        requirement ? requirementRowLabel(requirement) : undefined,
-        pointed ? "Needed before you can continue" : undefined,
-        note,
-      ]
+      note: [requirement ? requirementRowLabel(requirement) : undefined, note]
         .filter(Boolean)
         .join(" · "),
-      outline: pointed
-        ? {
-            borderColor: colors.danger,
-            borderRadius: tokens.radius.md,
-            borderWidth: 2,
-            padding: tokens.space["1"],
-          }
-        : undefined,
+      // The button pointed here: scroll to it, outline it, say what to do.
+      pointedAt: pointed ? product.attention?.nonce : undefined,
     };
   };
   const session = required("session");
@@ -160,7 +151,12 @@ export function PurchaseCard({
       ) : null}
 
       {facts.fixedSession ? (
-        <View accessibilityRole="radiogroup" style={[group, session.outline]}>
+        <RequirementAnchor
+          message={button.label}
+          pointedAt={session.pointedAt}
+          style={group}
+          testID="requirement-session"
+        >
           <GroupLabel>Choose your session</GroupLabel>
           <Text tone="text-2" variant="phone-meta">
             {session.note}
@@ -178,7 +174,7 @@ export function PurchaseCard({
               No coach-supported sessions are available right now.
             </Text>
           ) : null}
-        </View>
+        </RequirementAnchor>
       ) : null}
 
       {facts.paymentKinds.length > 1 ? (
@@ -196,7 +192,11 @@ export function PurchaseCard({
       ) : null}
 
       {facts.requiresMembership ? (
-        <View style={addMembership.outline}>
+        <RequirementAnchor
+          message={button.label}
+          pointedAt={addMembership.pointedAt}
+          testID="requirement-add-membership"
+        >
           <Choice
             amount={membershipOffer ? catalogPrice(membershipOffer) : undefined}
             checked={product.addMembership}
@@ -205,11 +205,15 @@ export function PurchaseCard({
             onPress={() => product.setAddMembership(!product.addMembership)}
             title={`Add ${membershipOffer?.title ?? "club membership"}`}
           />
-        </View>
+        </RequirementAnchor>
       ) : null}
 
       {facts.requiresRecordingConsent ? (
-        <View style={recording.outline}>
+        <RequirementAnchor
+          message={button.label}
+          pointedAt={recording.pointedAt}
+          testID="requirement-recording"
+        >
           <Choice
             checked={product.recordingConsentAccepted}
             kind="checkbox"
@@ -221,7 +225,7 @@ export function PurchaseCard({
             }
             title="Recording and transcript notice"
           />
-        </View>
+        </RequirementAnchor>
       ) : null}
 
       {paymentKind === "card" ? (
@@ -249,7 +253,11 @@ export function PurchaseCard({
       ) : null}
 
       {facts.isMembershipOffer || facts.requiresMembership ? (
-        <View style={terms.outline}>
+        <RequirementAnchor
+          message={button.label}
+          pointedAt={terms.pointedAt}
+          testID="requirement-membership-terms"
+        >
           <Choice
             checked={product.membershipTermsAccepted}
             kind="checkbox"
@@ -261,7 +269,7 @@ export function PurchaseCard({
             }
             title="I agree to the membership terms"
           />
-        </View>
+        </RequirementAnchor>
       ) : null}
 
       {button.remaining ? (

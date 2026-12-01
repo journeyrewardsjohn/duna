@@ -22,6 +22,7 @@ export * from "./contracts/fees";
 export * from "./contracts/households";
 export * from "./contracts/legal";
 export * from "./contracts/participation";
+export * from "./contracts/lessons";
 export * from "./contracts/add-score";
 export * from "./contracts/schedule";
 export * from "./contracts/invites";

@@ -22,6 +22,7 @@ import * as Crypto from "expo-crypto";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { dunaWebUrl } from "../../../mobile-api";
 import { useBillingAddressStep } from "../payments/BillingAddressStep";
+import { RequirementAnchor } from "../payments/RequirementAnchor";
 import { usePaymentRunner } from "../payments/use-payments";
 import { usePlayerRuntime } from "../../../runtime";
 import { ActionButton } from "../find/parts";
@@ -188,6 +189,7 @@ export function BookingSheet({
   const idempotency = useRef<{ attempt: number; key: string } | null>(null);
   const [slow, setSlow] = useState(false);
   const [creditsReturned, setCreditsReturned] = useState<number>();
+  const [ackPointedAt, setAckPointedAt] = useState<number>();
 
   useEffect(() => {
     if (!visible) return;
@@ -518,6 +520,9 @@ export function BookingSheet({
   } else {
     // confirm, submitting, paying, cancel-confirm: restate, then the verb.
     const cancelling = mode === "cancel";
+    const ackMissing =
+      cancelling &&
+      !canConfirmCancel({ free, lateAcknowledged: state.lateAcknowledged });
     const waitlisting = mode === "waitlist";
     const verb = cancelling
       ? "Cancel booking"
@@ -569,6 +574,15 @@ export function BookingSheet({
           </Text>
         ) : null}
         {cancelling && !free ? (
+          <RequirementAnchor
+            message="Tick “I understand” to cancel"
+            pointedAt={
+              ackPointedAt !== undefined && !state.lateAcknowledged
+                ? ackPointedAt
+                : undefined
+            }
+            testID="booking-late-ack"
+          >
           <Pressable
             accessibilityLabel="I understand"
             accessibilityRole="checkbox"
@@ -599,19 +613,28 @@ export function BookingSheet({
             </View>
             <Text variant="phone-body">I understand</Text>
           </Pressable>
+          </RequirementAnchor>
         ) : null}
         <ActionButton
           busy={busy}
-          disabled={
-            !runtime.client ||
-            (cancelling &&
-              !canConfirmCancel({
-                free,
-                lateAcknowledged: state.lateAcknowledged,
-              }))
+          disabled={!runtime.client}
+          label={
+            slow
+              ? "Still confirming…"
+              : ackMissing
+                ? "Tick “I understand” to cancel"
+                : verb
           }
-          label={slow ? "Still confirming…" : verb}
-          onPress={() => void submit()}
+          onPress={() => {
+            // Never silently off: while the late-cancel line is not
+            // acknowledged, the button points at it instead of cancelling.
+            if (ackMissing) {
+              haptics.selection();
+              setAckPointedAt(Date.now());
+              return;
+            }
+            void submit();
+          }}
           testID="booking-confirm"
         />
         {!cancelling && !waitlisting && !busy ? (
