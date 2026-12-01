@@ -1,0 +1,333 @@
+/**
+ * A second phone filming a match: scanning the code, joining as a camera,
+ * uploading into the reserved video, and what the club's removal does.
+ * Through the procedures, against every real migration in in-memory
+ * Postgres. Storage is stubbed: nothing leaves the process.
+ */
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+const state = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@duna/db", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getDatabase: () => state.db,
+  getReadOnlyDatabase: () => state.db,
+  getTransactionalDatabase: () =>
+    new Proxy(state.db as object, {
+      get(target, property, receiver) {
+        if (property === "transaction")
+          return (callback: (tx: unknown) => unknown) => callback(state.db);
+        return Reflect.get(target, property, receiver);
+      },
+    }),
+}));
+// The suite joins and uploads far faster than one person may; the limits
+// themselves are tested with the limiter.
+vi.mock("./rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  consumeRateLimit: async () => ({
+    allowed: true,
+    remaining: 1,
+    retryAfterSeconds: 0,
+  }),
+}));
+vi.mock("./video-providers", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isR2VideoConfigured: () => true,
+  createR2VideoUpload: async () => ({ uploadId: "upload-1" }),
+}));
+
+import * as schema from "@duna/db/schema";
+import { eq } from "drizzle-orm";
+import {
+  applyAllMigrations,
+  createCatalogTestDatabase,
+} from "./catalog-booking.test-support";
+import type { ApiActor } from "./context";
+import {
+  callerFor,
+  key,
+  kit,
+  personActor,
+  staffActor,
+} from "./services/live/live-event.test-support";
+import { live, seedTournament } from "./services/live/live.test-support";
+import { loadPublicVideos } from "./video-service";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+
+const { pg, db } = createCatalogTestDatabase();
+state.db = db;
+const { now } = live;
+const t = kit(pg);
+const later = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+const api = (actor: ApiActor, at = now) => callerFor(actor, at).player;
+
+const FRIEND = "b9000000-0000-4000-8000-000000000011";
+const player = personActor(live.player("women", 1, 0));
+const friend = personActor(FRIEND);
+const owner = staffActor(live.owner, "owner");
+
+const womenOne = async () =>
+  (await t.match(live.womenBracket, "women-w-r1-m1")).id;
+const womenTwo = async () =>
+  (await t.match(live.womenBracket, "women-w-r1-m2")).id;
+const juniorSemi = async () =>
+  (await t.match(live.juniorsBracket, "juniors-w-r1-m1")).id;
+
+async function code(actor: ApiActor, matchId: string, at = now) {
+  const minted = await api(actor, at).live.streams.mintJoinToken({
+    matchId,
+    confirmed: true,
+    idempotencyKey: key(),
+  });
+  if (!minted.minted || !minted.token) throw new Error("No code was minted");
+  return minted.token;
+}
+
+const join = (actor: ApiActor, matchId: string, joinToken?: string, at = now) =>
+  api(actor, at).joinMatchAsCamera({
+    matchId,
+    title: "Second camera",
+    joinToken,
+    deviceLabel: "Sideline",
+    idempotencyKey: key(),
+  });
+
+const upload = (
+  actor: ApiActor,
+  matchId: string,
+  videoId: string | undefined,
+  at = later(40),
+) =>
+  api(actor, at).beginVideoUpload({
+    title: "Second camera",
+    category: "match",
+    matchId,
+    recordingVisibility: "public",
+    publishedToProfile: false,
+    hasAudio: true,
+    visionLearningConsent: false,
+    originalFileName: "match.mov",
+    mimeType: "video/quicktime",
+    bytes: 2_000_000,
+    durationSeconds: 1_800,
+    videoId,
+    idempotencyKey: key(),
+  });
+
+const videoRow = async (id: string) =>
+  (await db.select().from(schema.videos).where(eq(schema.videos.id, id)))[0];
+const streamRow = async (videoId: string) =>
+  (
+    await db
+      .select()
+      .from(schema.liveMatchStreams)
+      .where(eq(schema.liveMatchStreams.captureRef, videoId))
+  )[0];
+const videosOf = async (personId: string) =>
+  db
+    .select({ id: schema.videos.id })
+    .from(schema.videos)
+    .where(eq(schema.videos.ownerPersonId, personId));
+
+beforeAll(async () => {
+  await applyAllMigrations(pg);
+});
+
+beforeEach(async () => {
+  await seedTournament(pg, db);
+  await db.insert(schema.people).values({
+    id: FRIEND,
+    displayName: "Fay Friend",
+    handle: "fay-friend",
+    ageBand: "adult",
+  });
+});
+
+afterAll(async () => {
+  await pg.close();
+});
+
+describe("joining a match as a camera", () => {
+  it("a friend with a player's code joins as that player's second camera", async () => {
+    const matchId = await womenOne();
+    const joined = await join(friend, matchId, await code(player, matchId));
+    if (!joined.joined) throw new Error(joined.message);
+    expect(joined.byline).toContain("invited by");
+
+    const video = await videoRow(joined.videoId);
+    expect(video).toMatchObject({
+      ownerPersonId: FRIEND,
+      matchId,
+      eventId: live.session,
+      source: "upload",
+      status: "draft",
+      recordingVisibility: "private",
+      liveVisibility: "link-only",
+    });
+    expect(await streamRow(joined.videoId)).toMatchObject({
+      id: joined.streamId,
+      status: "live",
+      addedByPersonId: FRIEND,
+      invitedByPersonId: player.personId,
+      invitedRelation: "participant",
+      deviceLabel: "Sideline",
+    });
+  });
+
+  it("a player films their own match with no code", async () => {
+    const matchId = await womenOne();
+    const joined = await join(player, matchId);
+    expect(joined.joined).toBe(true);
+  });
+
+  it("without a code, a bystander with no Premium is told why and nothing is left behind", async () => {
+    const joined = await join(friend, await womenOne());
+    expect(joined).toMatchObject({
+      joined: false,
+      refusal: "premium_required",
+    });
+    expect(await videosOf(FRIEND)).toEqual([]);
+  });
+
+  it("a made-up code, an expired one and one for another match are refused", async () => {
+    const matchId = await womenOne();
+    expect(
+      await join(friend, matchId, "not-a-real-code-not-a-real-code-0000"),
+    ).toMatchObject({ joined: false, refusal: "join_token_invalid" });
+    const token = await code(player, matchId);
+    expect(await join(friend, matchId, token, later(16))).toMatchObject({
+      joined: false,
+      refusal: "join_token_invalid",
+    });
+    expect(await join(friend, await womenTwo(), token)).toMatchObject({
+      joined: false,
+      refusal: "join_token_invalid",
+    });
+    expect(await videosOf(FRIEND)).toEqual([]);
+  });
+
+  it("on a junior match an invited camera must be an adult account", async () => {
+    const matchId = await juniorSemi();
+    const token = await code(owner, matchId);
+    expect(await join(personActor(FRIEND, true), matchId, token)).toMatchObject(
+      { joined: false, refusal: "adult_required" },
+    );
+    expect((await join(friend, matchId, token)).joined).toBe(true);
+  });
+});
+
+describe("uploading what the camera recorded", () => {
+  it("goes into the reserved video, long after the code has expired, and ends the angle", async () => {
+    const matchId = await womenOne();
+    const joined = await join(friend, matchId, await code(player, matchId));
+    if (!joined.joined) throw new Error(joined.message);
+
+    const session = await upload(friend, matchId, joined.videoId);
+    expect(session.videoId).toBe(joined.videoId);
+    expect(await videosOf(FRIEND)).toHaveLength(1);
+    expect(await videoRow(joined.videoId)).toMatchObject({
+      status: "uploading",
+      r2UploadId: "upload-1",
+      bytes: 2_000_000,
+      durationSeconds: 1_800,
+    });
+    expect((await streamRow(joined.videoId))?.status).toBe("ended");
+  });
+
+  it("an invited camera may make its video public; a bystander's own upload may not", async () => {
+    const matchId = await womenOne();
+    const joined = await join(friend, matchId, await code(player, matchId));
+    if (!joined.joined) throw new Error(joined.message);
+    await upload(friend, matchId, joined.videoId);
+    expect((await videoRow(joined.videoId))?.recordingVisibility).toBe(
+      "public",
+    );
+
+    // The same person, the same match, no invitation.
+    const plain = await upload(friend, matchId, undefined);
+    expect((await videoRow(plain.videoId))?.recordingVisibility).toBe(
+      "private",
+    );
+  });
+
+  it("is never refused over the reservation: a wrong or missing one makes a new video", async () => {
+    const matchId = await womenOne();
+    const joined = await join(friend, matchId, await code(player, matchId));
+    if (!joined.joined) throw new Error(joined.message);
+
+    // Reserved for one match, uploaded against another.
+    const other = await upload(friend, await womenTwo(), joined.videoId);
+    expect(other.videoId).not.toBe(joined.videoId);
+    // Someone else's reservation.
+    const stolen = await upload(player, matchId, joined.videoId);
+    expect(stolen.videoId).not.toBe(joined.videoId);
+    expect((await videoRow(joined.videoId))?.status).toBe("draft");
+  });
+});
+
+describe("taking a camera off the match", () => {
+  it("when the club removes it, its video is no longer public on the match", async () => {
+    const matchId = await womenOne();
+    const joined = await join(friend, matchId, await code(player, matchId));
+    if (!joined.joined) throw new Error(joined.message);
+    await upload(friend, matchId, joined.videoId);
+    await db
+      .update(schema.videos)
+      .set({ status: "ready" })
+      .where(eq(schema.videos.id, joined.videoId));
+    const listed = async () =>
+      (await loadPublicVideos({ matchId, now: later(60) })).map(
+        (video) => video.id,
+      );
+    expect(await listed()).toContain(joined.videoId);
+
+    await callerFor(owner, later(61)).player.live.streams.remove({
+      streamId: joined.streamId,
+      idempotencyKey: key(),
+    });
+    expect(await listed()).not.toContain(joined.videoId);
+
+    const summary = await api(friend, later(62)).updateVideoPrivacy({
+      videoId: joined.videoId,
+      liveVisibility: "public",
+      recordingVisibility: "public",
+      publishedToProfile: false,
+      idempotencyKey: key(),
+    });
+    expect(summary.recordingVisibility).toBe("private");
+  });
+
+  it("leaving before recording takes the angle off and drops the reserved video", async () => {
+    const matchId = await womenOne();
+    const joined = await join(friend, matchId, await code(player, matchId));
+    if (!joined.joined) throw new Error(joined.message);
+    expect(
+      await api(friend).leaveMatchCamera({ videoId: joined.videoId }),
+    ).toEqual({ left: true });
+    expect(await videoRow(joined.videoId)).toBeUndefined();
+    expect((await streamRow(joined.videoId))?.status).toBe("removed");
+  });
+
+  it("leaving does nothing to a video that is already uploading, or to someone else's", async () => {
+    const matchId = await womenOne();
+    const joined = await join(friend, matchId, await code(player, matchId));
+    if (!joined.joined) throw new Error(joined.message);
+    expect(
+      await api(player).leaveMatchCamera({ videoId: joined.videoId }),
+    ).toEqual({ left: false });
+    await upload(friend, matchId, joined.videoId);
+    expect(
+      await api(friend).leaveMatchCamera({ videoId: joined.videoId }),
+    ).toEqual({ left: false });
+    expect((await videoRow(joined.videoId))?.status).toBe("uploading");
+  });
+});
