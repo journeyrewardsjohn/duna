@@ -510,7 +510,6 @@ export function LogoStudio(props: LogoStudioProps) {
         <span className="setup-brand__tile-label">On a light ground</span>
         <ClubMark {...club} size="xl" />
         {shown.wide ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a club's own logo, any host, already sized
           <img
             alt={`${props.clubName} wordmark`}
             className="brand-surface__wide"
@@ -522,7 +521,6 @@ export function LogoStudio(props: LogoStudioProps) {
         <span className="setup-brand__tile-label">On a dark ground</span>
         <ClubMark {...club} size="xl" />
         {shown.wide ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a club's own logo, any host, already sized
           <img
             alt={`${props.clubName} wordmark`}
             className="brand-surface__wide"
@@ -620,12 +618,10 @@ export function LogoStudio(props: LogoStudioProps) {
               aria-label="Improved logo"
             >
               <figure className="brand-compare__side">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a local preview */}
                 <img alt="Your logo as uploaded" src={source.image.src} />
                 <figcaption>Before</figcaption>
               </figure>
               <figure className="brand-compare__side">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a local preview */}
                 <img alt="The improved logo" src={compare.image.src} />
                 <figcaption>After</figcaption>
               </figure>

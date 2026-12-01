@@ -477,10 +477,7 @@ export function CardStudio({
                       onClick={() => toggle(asset.id)}
                       type="button"
                     >
-                      {picture ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- the club's own upload
-                        <img alt="" src={picture} />
-                      ) : null}
+                      {picture ? <img alt="" src={picture} /> : null}
                       <span className="brand-media__state">
                         {on ? "Using" : "Use"}
                       </span>
