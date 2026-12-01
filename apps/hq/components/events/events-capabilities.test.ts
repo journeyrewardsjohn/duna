@@ -85,9 +85,7 @@ describe("events capability switches", () => {
           ...actionsSource().matchAll(
             /caller\.((?:operator|public)\.[\w.]+)\(/g,
           ),
-        ].map(
-          (match) => match[1]!,
-        ),
+        ].map((match) => match[1]!),
       ),
     ];
     expect(called.length).toBeGreaterThan(10);

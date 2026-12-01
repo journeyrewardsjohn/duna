@@ -191,7 +191,7 @@ function stageFacts(view: EventView, loaded: Loaded): StageFacts {
   };
 }
 
-function facts(view: EventView, loaded: Loaded) {
+function facts(view: EventView, loaded: Loaded, tab: EventTab) {
   const list: { label: string; value: string; numeric?: boolean }[] = [
     { label: "When", value: view.when },
     ...(view.venue ? [{ label: "Where", value: view.venue }] : []),
@@ -211,7 +211,8 @@ function facts(view: EventView, loaded: Loaded) {
       value: `${view.checkedIn} of ${view.entries}`,
     });
   }
-  if (view.money && loaded.context.permissions.money) {
+  // The event-day desk never shows money, to anyone.
+  if (view.money && loaded.context.permissions.money && tab !== "desk") {
     list.push({ label: "Net", value: view.money.net, numeric: true });
   }
   return list;
@@ -253,7 +254,8 @@ export function EventScreen({
             capabilities={context.capabilities}
             permissions={context.permissions}
             primary={
-              tab === "overview" && (view.stages?.action.kind ?? "none") === "none"
+              tab === "overview" &&
+              (view.stages?.action.kind ?? "none") === "none"
             }
             publicUrl={
               view.publicPath
@@ -288,7 +290,7 @@ export function EventScreen({
         ]
           .filter(Boolean)
           .join(" ")}
-        facts={facts(view, loaded)}
+        facts={facts(view, loaded, tab)}
         mark={
           <span className="ev-mark" data-live={view.live || undefined}>
             <Icon name={KIND_ICON[view.kind]} size="nav" />
@@ -306,12 +308,13 @@ export function EventScreen({
       />
       {view.stages ? (
         <EventStages
+          compact={tab === "desk"}
           facts={stageFacts(view, loaded)}
           primary={tab === "overview"}
           stages={view.stages}
         />
       ) : null}
-      {view.live ? (
+      {view.live && tab !== "desk" ? (
         <section aria-label="Live now" className="ev-live">
           <span className="ev-live__word">
             <span aria-hidden className="ev-live__dot" />
@@ -334,11 +337,9 @@ export function EventScreen({
               </span>
             ) : null}
           </p>
-          {tab !== "desk" &&
-          view.competition &&
-          view.stages?.current === "live" ? (
+          {view.competition && view.stages?.current === "live" ? (
             <Link href={eventTabHref(view.id, "desk")}>Event-day desk</Link>
-          ) : tab !== "schedule" && tab !== "desk" && view.competition ? (
+          ) : tab !== "schedule" && view.competition ? (
             <Link href={eventTabHref(view.id, "schedule")}>
               Courts and matches
             </Link>

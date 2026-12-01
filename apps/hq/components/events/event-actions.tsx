@@ -29,6 +29,17 @@ import type { EventPermissions, EventStatus, NextStep } from "./events-model";
 export const failed = (event: string) => (error: unknown) =>
   void report(error, { event });
 
+/** Short lines inside a confirmation's sentence (which is one paragraph). */
+export function Lines({ items }: { readonly items: readonly string[] }) {
+  return (
+    <span className="ev-lines">
+      {items.map((item) => (
+        <span key={item}>{item}</span>
+      ))}
+    </span>
+  );
+}
+
 interface HeaderView {
   readonly id: string;
   readonly title: string;

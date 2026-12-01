@@ -159,6 +159,7 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
     `/events/${clinic}/entries`,
     `/events/${liveEvent}/entries`,
   ],
+  [hqRoutes.eventDesk]: [`/events/${liveEvent}/desk`],
   [hqRoutes.eventSchedule]: [`/events/${liveEvent}/schedule`],
   [hqRoutes.eventBrackets]: [`/events/${liveEvent}/brackets`],
   [hqRoutes.eventMoney]: [`/events/${liveEvent}/money`],

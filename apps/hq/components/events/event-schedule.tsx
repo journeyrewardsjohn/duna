@@ -28,7 +28,7 @@ import {
 } from "@/app/(next)/(hq)/events/actions";
 import { unwrap } from "../money/money-action-result";
 import { PageSection } from "../shell/page-header";
-import { failed } from "./event-actions";
+import { failed, Lines } from "./event-actions";
 import { MatchCard } from "./event-match";
 import type { EventCapabilities } from "./events-capabilities";
 import {
@@ -457,17 +457,14 @@ export function RecordResult({
                     .run({
                       tier: "confirm",
                       title: `Record ${played.map(([a, b]) => `${a}–${b}`).join(", ")}?`,
-                      description: `${match.teamA} v ${match.teamB}. ${review.headline}`,
-                      consequence:
-                        review.downstream.length || review.notes.length ? (
-                          <ul className="ev-desk__lines">
-                            {[...review.downstream, ...review.notes].map(
-                              (line) => (
-                                <li key={line}>{line}</li>
-                              ),
-                            )}
-                          </ul>
-                        ) : undefined,
+                      description: (
+                        <>
+                          {match.teamA} v {match.teamB}. {review.headline}
+                          <Lines
+                            items={[...review.downstream, ...review.notes]}
+                          />
+                        </>
+                      ),
                       affected:
                         "Both teams are told the result and what is next. Everyone following the event sees it.",
                       verb: "Record result",

@@ -305,7 +305,10 @@ export interface PublishFacts {
   readonly title: string;
   readonly when: string;
   readonly venue?: string;
-  readonly divisions: readonly { readonly name: string; readonly fee?: string }[];
+  readonly divisions: readonly {
+    readonly name: string;
+    readonly fee?: string;
+  }[];
   readonly closesAt?: string;
 }
 

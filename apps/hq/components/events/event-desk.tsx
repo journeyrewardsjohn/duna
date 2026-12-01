@@ -53,7 +53,7 @@ import {
   setAutoAssignAction,
 } from "@/app/(next)/(hq)/events/live-actions";
 import { MoneyActionError, unwrap } from "../money/money-action-result";
-import { failed } from "./event-actions";
+import { failed, Lines } from "./event-actions";
 import {
   callAffected,
   callOpenedWords,
@@ -127,6 +127,7 @@ export function EventDesk({
   timeZone,
   initial,
   demo,
+  poll = true,
 }: {
   readonly eventId: string;
   readonly slug: string;
@@ -134,6 +135,8 @@ export function EventDesk({
   readonly timeZone: string;
   readonly initial: DeskLoad;
   readonly demo: boolean;
+  /** Off only in the component gallery, whose day is a fixture. */
+  readonly poll?: boolean;
 }) {
   const router = useRouter();
   const online = useOnline();
@@ -168,14 +171,15 @@ export function EventDesk({
   }, []);
 
   const reload = useCallback(async () => {
+    if (!poll) return;
     const answer = await deskAction({ sessionId: eventId });
     if (answer.ok) accept(answer.data);
     else setFailure({ message: answer.message, reference: answer.reference });
-  }, [accept, eventId]);
+  }, [accept, eventId, poll]);
 
   // The poll: one cheap question by version; the desk again only on change.
   useEffect(() => {
-    if (!online || initial.denied) return;
+    if (!online || initial.denied || !poll) return;
     let stopped = false;
     const tick = async () => {
       if (busy.current || document.visibilityState === "hidden") return;
@@ -220,7 +224,7 @@ export function EventDesk({
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [accept, eventId, initial.denied, online, reload, slug]);
+  }, [accept, eventId, initial.denied, online, poll, reload, slug]);
 
   const courts = useMemo(
     () => (desk?.courts ?? []).map((court) => courtView(court, timeZone)),
@@ -322,7 +326,9 @@ export function EventDesk({
       })
       .then((outcome) => {
         if (outcome.status === "done")
-          void done(`${match.label} is on ${court.name}. Both teams were told.`);
+          void done(
+            `${match.label} is on ${court.name}. Both teams were told.`,
+          );
       });
 
   const approve = () =>
@@ -334,11 +340,7 @@ export function EventDesk({
             ? "Approve this move?"
             : `Approve these ${proposals.length} moves?`,
         description: (
-          <ul className="ev-desk__lines">
-            {proposals.map((proposal) => (
-              <li key={proposal.matchId}>{proposal.words}</li>
-            ))}
-          </ul>
+          <Lines items={proposals.map((proposal) => proposal.words)} />
         ),
         affected: proposalsAffected(proposals),
         verb: "Approve",
@@ -514,9 +516,9 @@ export function EventDesk({
       >
         {demo ? (
           <Notice className="ev-desk__demo" tone="info">
-            The demo club's desk shows its demo day, {desk.event.title}.
-            Changes answer what they would do and are not saved; the demo club
-            never sends.
+            The demo club's desk shows its demo day, {desk.event.title}. Changes
+            answer what they would do and are not saved; the demo club never
+            sends.
           </Notice>
         ) : null}
         {said ? (
@@ -588,9 +590,7 @@ export function EventDesk({
                   variant="first-light"
                 >
                   <h2 className="ev-desk__h">
-                    <span>
-                      Ask Duna proposes
-                    </span>
+                    <span>Ask Duna proposes</span>
                   </h2>
                   <ul className="ev-desk__lines">
                     {proposals.map((proposal) => (
@@ -653,7 +653,7 @@ export function EventDesk({
                   checked={desk.autoAssignCourts}
                   className="ev-desk__auto"
                   description="Off: Duna proposes and you approve. On: after each result the next match goes to a free court by itself."
-                  label="Assign the next free court automatically"
+                  label="Auto-assign free courts"
                   onCheckedChange={(checked) => setAuto(Boolean(checked))}
                 />
               ) : null}
@@ -771,7 +771,10 @@ function CourtPanel({
   readonly onBack: () => void;
   readonly onAssign: (match: DeskMatch) => void;
   readonly onCall: (match: DeskMatch) => void;
-  readonly onReview: (match: DeskMatch, result: DeskResultInput) => Promise<void>;
+  readonly onReview: (
+    match: DeskMatch,
+    result: DeskResultInput,
+  ) => Promise<void>;
   readonly onSheet: (sheet: Sheet) => void;
 }) {
   const match = court.match;
@@ -781,7 +784,9 @@ function CourtPanel({
   const [index, setIndex] = useState(() => Math.max(0, sets.length - 1));
   const [checking, setChecking] = useState(false);
   const current = sets[index] ?? ([0, 0] as const);
-  const onCourt = match ? court.look === "live" || match.state !== "ready" : false;
+  const onCourt = match
+    ? court.look === "live" || match.state !== "ready"
+    : false;
   const scorable =
     Boolean(match?.sideA.team && match?.sideB.team) && !match?.heat;
   const setPoint = (side: 0 | 1, value: number) =>
@@ -878,11 +883,7 @@ function CourtPanel({
           {scorable && canResult ? (
             <>
               {sets.length > 1 ? (
-                <div
-                  aria-label="Set"
-                  className="ev-desk__sets"
-                  role="group"
-                >
+                <div aria-label="Set" className="ev-desk__sets" role="group">
                   {sets.map((set, i) => (
                     <Button
                       aria-pressed={i === index}
@@ -967,7 +968,8 @@ function CourtPanel({
                   Move to another court
                 </Button>
               ) : null}
-              {canDelay && (match.state === "ready" || match.state === "waiting") ? (
+              {canDelay &&
+              (match.state === "ready" || match.state === "waiting") ? (
                 <Button
                   onClick={() => onSheet({ kind: "delay", match })}
                   size="sm"
@@ -1027,7 +1029,10 @@ function DeskSheet({
   readonly timeZone: string;
   readonly onClose: () => void;
   readonly onDone: (words: string) => Promise<void>;
-  readonly onReview: (match: DeskMatch, result: DeskResultInput) => Promise<void>;
+  readonly onReview: (
+    match: DeskMatch,
+    result: DeskResultInput,
+  ) => Promise<void>;
 }) {
   const inline = useConfirm({ presentation: "inline" });
   const [courtId, setCourtId] = useState<string | null>(null);
@@ -1146,7 +1151,10 @@ function DeskSheet({
               label="Also move the later matches planned on this court"
               onCheckedChange={(checked) => setCascade(Boolean(checked))}
             />
-            <Field hint="Shown to the desk and kept in the history." label="Why">
+            <Field
+              hint="Shown to the desk and kept in the history."
+              label="Why"
+            >
               <Textarea
                 maxLength={500}
                 onChange={(event) => setReason(event.target.value)}
@@ -1305,14 +1313,12 @@ function DeskSheet({
                     .run({
                       tier: "confirm",
                       title: `Record ${scoreLine}?`,
-                      description: words.headline,
-                      consequence: words.downstream.length ? (
-                        <ul className="ev-desk__lines">
-                          {words.downstream.map((line) => (
-                            <li key={line}>{line}</li>
-                          ))}
-                        </ul>
-                      ) : undefined,
+                      description: (
+                        <>
+                          {words.headline}
+                          <Lines items={words.downstream} />
+                        </>
+                      ),
                       affected:
                         "Both teams are told the result and their next match, final place or wait. The public bracket updates.",
                       verb: "Record result",
@@ -1390,7 +1396,9 @@ function FindPlayer({
     debounceMs: 200,
     getKey: (player) => player.personId,
     search: async (query) =>
-      unwrap(await deskPlayersAction({ sessionId: eventId, query })) as DeskPlayer[],
+      unwrap(
+        await deskPlayersAction({ sessionId: eventId, query }),
+      ) as DeskPlayer[],
   });
   const matches = useMemo(() => {
     const map = new Map<string, DeskMatch>();

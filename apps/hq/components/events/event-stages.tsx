@@ -14,7 +14,7 @@ import {
   useConfirm,
 } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   closeRegistrationAction,
   publishEventAction,
@@ -22,7 +22,7 @@ import {
   updateDetailsAction,
 } from "@/app/(next)/(hq)/events/actions";
 import { unwrap } from "../money/money-action-result";
-import { failed } from "./event-actions";
+import { failed, Lines } from "./event-actions";
 import {
   goLiveNotifies,
   publishRestates,
@@ -55,17 +55,32 @@ export function EventStages({
   stages,
   facts,
   primary,
+  compact = false,
 }: {
   readonly stages: StagesView;
   readonly facts: StageFacts;
-  /** The next action is the view's one dark button (not on the desk). */
+  /** The next action is the view's one dark button. */
   readonly primary: boolean;
+  /** The rail alone (the event-day desk, where the day is the page). */
+  readonly compact?: boolean;
 }) {
   const current = stages.stages.find((stage) => stage.state === "current");
   const next = stages.stages.find((stage) => stage.state === "upcoming");
+  // On a phone the rail scrolls: open it on the stage the event is in.
+  const rail = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = rail.current;
+    const now = list?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (list && now)
+      list.scrollLeft = Math.max(0, now.offsetLeft - list.offsetLeft - 24);
+  }, [stages.current]);
   return (
-    <section aria-label="Event stage" className="ev-stage">
-      <ol className="ev-stage__rail">
+    <section
+      aria-label="Event stage"
+      className="ev-stage"
+      data-compact={compact || undefined}
+    >
+      <ol className="ev-stage__rail" ref={rail}>
         {stages.stages.map((stage, index) => (
           <li
             aria-current={stage.state === "current" ? "step" : undefined}
@@ -91,37 +106,45 @@ export function EventStages({
           </li>
         ))}
       </ol>
-      <div className="ev-stage__now">
-        <p className="ev-stage__words">
-          <strong>{stages.summary}</strong>
-          <span className="ev-quiet">
-            {current?.detail}
-            {next && stages.action.kind !== "none"
-              ? ` Next: ${next.label.toLowerCase()}.`
-              : ""}
-            {stages.action.kind === "none" && stages.action.why
-              ? ` ${stages.action.why}`
-              : ""}
-          </span>
+      {compact ? (
+        <p className="ev-sr">
+          {stages.summary} {current?.detail}
         </p>
-        <div className="ev-stage__acts">
-          {stages.undo.possible &&
-          stages.undo.action === "reopen-registration" ? (
-            <ReopenRegistration facts={facts} />
-          ) : null}
-          <StageActionButton
-            facts={facts}
-            primary={primary}
-            stages={stages}
-          />
-        </div>
-      </div>
-      <p className="ev-stage__undo">
-        <strong>
-          {stages.undo.possible ? "Can be undone. " : "Can't be undone. "}
-        </strong>
-        {stages.undo.words}
-      </p>
+      ) : (
+        <>
+          <div className="ev-stage__now">
+            <p className="ev-stage__words">
+              <strong>{stages.summary}</strong>
+              <span className="ev-quiet">
+                {current?.detail}
+                {next && stages.action.kind !== "none"
+                  ? ` Next: ${next.label.toLowerCase()}.`
+                  : ""}
+                {stages.action.kind === "none" && stages.action.why
+                  ? ` ${stages.action.why}`
+                  : ""}
+              </span>
+            </p>
+            <div className="ev-stage__acts">
+              {stages.undo.possible &&
+              stages.undo.action === "reopen-registration" ? (
+                <ReopenRegistration facts={facts} />
+              ) : null}
+              <StageActionButton
+                facts={facts}
+                primary={primary}
+                stages={stages}
+              />
+            </div>
+          </div>
+          <p className="ev-stage__undo">
+            <strong>
+              {stages.undo.possible ? "Can be undone. " : "Can't be undone. "}
+            </strong>
+            {stages.undo.words}
+          </p>
+        </>
+      )}
     </section>
   );
 }
@@ -201,17 +224,11 @@ function Publish({
               description: (
                 <>
                   This becomes public:
-                  <ul className="ev-stage__list">
-                    {lines.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
+                  <Lines items={lines} />
                 </>
               ),
               affected:
-                "Anyone can find the page and enter. Nobody is sent a message.",
-              consequence:
-                "Publishing can't be undone. To take the event down later, cancel it; entrants are refunded.",
+                "Anyone can find the page and enter. Nobody is sent a message. Publishing can't be undone: to take the event down later, cancel it; entrants are refunded.",
               verb: "Publish event",
               cancelLabel: "Not yet",
               agentConfirm: `Publishes ${facts.title} and opens registration`,
@@ -291,9 +308,7 @@ export function CloseRegistration({
                       title: `Close registration for ${title}?`,
                       description:
                         "Checkout stops and nobody can change a team after this.",
-                      affected: `${teams} ${teams === 1 ? "entry stays" : "entries stay"} in the field as they are. Nobody is sent a message.`,
-                      consequence:
-                        "You can reopen registration until a division's seeds are final.",
+                      affected: `${teams} ${teams === 1 ? "entry stays" : "entries stay"} in the field as they are. Nobody is sent a message. You can reopen registration until a division's seeds are final.`,
                       verb: "Close registration",
                       cancelLabel: "Keep it open",
                       agentConfirm: `Closes registration for ${title}`,
@@ -470,9 +485,7 @@ function GoLive({
                       tier: "confirm",
                       title: `Take ${facts.title} live?`,
                       description: words.description,
-                      affected: words.affected,
-                      consequence:
-                        "After this, courts and times change on the event-day desk and the teams affected are told each time.",
+                      affected: `${words.affected} After this, courts and times change on the event-day desk and the teams affected are told each time.`,
                       verb: "Go live",
                       cancelLabel: "Not yet",
                       agentConfirm: `Takes ${facts.title} live and tells every entrant their first court`,

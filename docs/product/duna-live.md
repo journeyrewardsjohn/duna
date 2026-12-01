@@ -243,13 +243,58 @@ spectators see courts, and the "up soon" distance.
   the new fee. **No money moves**: the answer says how many entrants paid
   more or less than the new fee, for a person to refund or collect.
 
-**For HQ Events.** The three capability switches in
-`apps/hq/components/events/events-capabilities.ts` name
-`operator.events.recordMatchResult`, `.messageEntrants` and
-`.changeDivisionFee`. `operator.events` is already a query, so those exact
-paths cannot exist; the procedures are `operator.live.recordMatchResult`,
-`operator.live.messageEntrants` and `operator.live.changeDivisionFee`. The
-next package points the three switches at those paths and wires its actions.
+**In HQ Events (H-LIVE).** The three capability switches in
+`apps/hq/components/events/events-capabilities.ts` point at
+`operator.live.recordMatchResult`, `operator.live.messageEntrants` and
+`operator.live.changeDivisionFee`, and the event workspace's actions call
+them: a result and a fee change are saved only with the `previewHash` of the
+review the person read; "Message entrants" creates the Send review and opens
+the Inbox.
+
+## HQ: from ready to live, and the event-day desk (H-LIVE)
+
+Code: `apps/hq/components/events/stage-model.ts` (the stages, pure),
+`event-stages.tsx`, `desk-model.ts` (the desk's words, pure),
+`event-desk.tsx`, actions `apps/hq/app/(next)/(hq)/events/live-actions.ts`,
+route `/events/<id>/desk`.
+
+**Stages.** Every event's header shows where it is and the one next action.
+A tournament or league has seven; a simple event has no seeding or
+scheduling stage.
+
+| Stage               | Reached when                                  | The action that gets there                                                    | Undo                                                                                            |
+| ------------------- | --------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Draft               | The event exists                              | The setup flow                                                                | Anything can change                                                                             |
+| Published           | It is not a draft                             | Publish (`publishSession`): restates what becomes public                      | Cannot be undone; cancelling the event (with refunds) takes it down                             |
+| Registration closed | Its closing time has passed                   | Close registration (`closeEventRegistration`)                                 | Reopen with a new closing time (`updateEventSession`) until any division's seeds are final      |
+| Seeded and drawn    | Every division's seeds and draw are final     | Per division, on its page (`finalizeDivisionSeeding`, `finalizeDivisionDraw`) | Redo until the event is live                                                                    |
+| Scheduled           | Every match has a court and a time            | Schedule and courts (`updateDivisionMatchSchedule`)                           | Move anything until the event is live; nobody has been told                                     |
+| Live                | Every division is live                        | Go live (`publishTournamentLive`): says who is told                           | Cannot be undone; courts and times change on the desk and the teams affected are told each time |
+| Finished            | The event is completed or its time has passed | None: it follows the event's own status                                       | Results are corrected from Brackets and results, with a reason                                  |
+
+A stage is reached only after the one before it, so one division behind
+holds the whole event back and is the one the action names. The schedule is
+published to players by Go live (one server step); there is no separate
+"publish the schedule" procedure.
+
+**The desk** is the approved board's three columns: waiting for a court
+(the queue, with why each match waits), the courts (live, up next, open,
+delayed), and the selected court (score steppers, move, delay, forfeit, end
+match). It asks `public.live.snapshot` whether the version changed every
+five seconds and reads `eventDesk` again only when it has. Offline it keeps
+the last answer with its time. Ending a match shows `recordMatchResultPreview`
+(what advances) before `recordMatchResult`. Court proposals are a card with
+Approve / Not now; automatic assignment is a switch, off by default. Find a
+player (`eventPlayers`) offers Call to court and check-in (the event's
+attendance record). On a phone it is the courts list, then the court.
+A scorer sees only their court; a role without `sessions:write` reads the
+desk and has no controls; the header leaves the event's money out on this
+tab. The steppers enter the final score: point-by-point scoring from HQ is
+not built (scores in play arrive from the scorer's phone or watch).
+
+In demo mode the demo club's live event opens the one demo day. A
+sixteen-court fixture is in the component gallery at `/tideline/event-desk`
+(development only).
 
 ## Demo mode
 
@@ -259,7 +304,8 @@ returns what it would have done and saves nothing; the demo club never sends.
 
 ## Not built
 
-- The screens (HQ desk, public pages, Player, Pro).
+- The screens for the public pages, Player and Pro (the HQ desk is built: see above).
+- A procedure to mark an event finished, to unpublish one, or to publish the schedule to players before going live.
 - A realtime channel. The snapshot is built for polling; the old 2-second
   `liveMatch` poll and 30-second desk refresh are untouched.
 - Refunding or charging the difference when a fee changes.

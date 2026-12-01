@@ -71,9 +71,10 @@ test.describe("Events", () => {
       page.getByRole("heading", { name: "Harbor Doubles Classic", level: 1 }),
     ).toBeVisible();
     await expect(page.getByRole("region", { name: "Live now" })).toBeVisible();
+    // Where it is from draft to finished, on every tab.
     await expect(
-      page.getByRole("heading", { name: "Getting to game day" }),
-    ).toBeVisible();
+      page.getByRole("region", { name: "Event stage" }),
+    ).toContainText("Stage 6 of 7: Live.");
     await noOverflow(page);
 
     await page.getByRole("link", { name: /Schedule and courts/ }).click();
@@ -200,6 +201,9 @@ test.describe("Events", () => {
     await expect(page.getByRole("heading", { name: "Pools" })).toBeVisible();
     await page.getByRole("button", { name: "Correct result" }).first().click();
     const dialog = page.getByRole("dialog");
+    // A correction is kept with its reason.
+    await expect(dialog.getByRole("button", { name: "Review" })).toBeDisabled();
+    await dialog.getByLabel("Why").fill("Scorer swapped the sets.");
     await dialog.getByRole("button", { name: "Review" }).click();
     await expect(dialog).toContainText(
       "The result updates the standings and the bracket.",

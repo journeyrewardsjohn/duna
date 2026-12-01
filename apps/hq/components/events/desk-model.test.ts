@@ -272,9 +272,7 @@ describe("ending a match", () => {
       },
     });
     const words = previewWords(preview, zone);
-    expect(words.headline).toBe(
-      `${live.sideA.team!.name} win ${live.label}.`,
-    );
+    expect(words.headline).toBe(`${live.sideA.team!.name} win ${live.label}.`);
     // The final gets its second team: the downstream change is named.
     expect(words.downstream).toHaveLength(1);
     expect(words.downstream[0]).toContain("Championship");
@@ -304,9 +302,7 @@ describe("ending a match", () => {
             after: { teamA: { id: "a", name: "Ortega / Lim" } },
           },
         ],
-        blocked: [
-          { match: { ...base, label: "Final" }, reason: "started" },
-        ],
+        blocked: [{ match: { ...base, label: "Final" }, reason: "started" }],
         ratingAlreadyApplied: true,
         canConfirm: false,
         previewHash: "h",

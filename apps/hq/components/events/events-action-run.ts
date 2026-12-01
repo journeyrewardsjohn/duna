@@ -55,7 +55,7 @@ export async function runEventAction<T>(
       if (sessionId) revalidatePath(`/events/${sessionId}`, "layout");
     }
     log.info(
-      options.read ? "hq.events.read_succeeded" : "hq.events.action_succeeded",
+      options.read ? "hq.events.readSucceeded" : "hq.events.actionSucceeded",
       { action },
     );
     return { ok: true, data };
@@ -69,7 +69,7 @@ export async function runEventAction<T>(
       };
     }
     if (isPermissionDenied(error)) {
-      log.info("hq.events.action_denied", { action });
+      log.info("hq.events.actionDenied", { action });
       return {
         ok: false,
         code: "denied",
@@ -88,7 +88,7 @@ export async function runEventAction<T>(
       };
     }
     const code = codeOf(error);
-    log.warn("hq.events.action_failed", { action, code: code ?? "unknown" });
+    log.warn("hq.events.actionFailed", { action, code: code ?? "unknown" });
     const said =
       code && plainCodes.has(code) && error instanceof Error && error.message
         ? error.message
@@ -110,7 +110,6 @@ const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const eventKey = (value: string) =>
   uuidPattern.test(value) ? value : crypto.randomUUID();
-
 
 export async function isDemoClub() {
   return (await getHqSession()).demo;

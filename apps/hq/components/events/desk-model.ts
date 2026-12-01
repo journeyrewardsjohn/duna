@@ -31,11 +31,14 @@ const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
 export function timeWords(instant: string, timeZone: string): string {
+  const date = new Date(instant);
+  // A time the server could not have sent is left out, never thrown on.
+  if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat("en-US", {
     timeZone,
     hour: "numeric",
     minute: "2-digit",
-  }).format(new Date(instant));
+  }).format(date);
 }
 
 /** "Court 7" is drawn as its number; any other name is kept whole. */
@@ -239,7 +242,9 @@ export interface ProposalView {
 
 /** The proposals Ask Duna shows: each names the match, the court and why. */
 export function proposalViews(desk: DeskData): readonly ProposalView[] {
-  const cards = new Map(desk.queue.map((entry) => [entry.match.id, entry.match]));
+  const cards = new Map(
+    desk.queue.map((entry) => [entry.match.id, entry.match]),
+  );
   for (const court of desk.courts) {
     if (court.next) cards.set(court.next.id, court.next);
   }
@@ -272,9 +277,7 @@ function teamCount(match: DeskMatch): number {
 }
 
 /** What approving the proposals changes, and who hears about it. */
-export function proposalsAffected(
-  proposals: readonly ProposalView[],
-): string {
+export function proposalsAffected(proposals: readonly ProposalView[]): string {
   const teams = proposals.reduce((sum, proposal) => sum + proposal.players, 0);
   return `${plural(proposals.length, "match", "matches")} ${proposals.length === 1 ? "moves" : "move"}. The players of ${plural(teams, "team")} are told their court, and the verified guardian of each junior with them.`;
 }
@@ -391,11 +394,20 @@ export function previewWords(
       const place = where(change.match);
       const at = place ? ` (${place})` : "";
       const pair = `${teamOr(change.after.teamA)} v ${teamOr(change.after.teamB)}`;
+      // A side that was still open and is now filled is the bracket
+      // advancing, not a change of teams.
+      const kept = (["teamA", "teamB"] as const).every(
+        (side) =>
+          !change.before[side] ||
+          change.before[side]?.id === change.after[side]?.id,
+      );
       switch (change.change) {
         case "teams-set":
           return `${change.match.label}${at} becomes ${pair}.`;
         case "teams-changed":
-          return `${change.match.label}${at} changes from ${teamOr(change.before.teamA)} v ${teamOr(change.before.teamB)} to ${pair}.`;
+          return kept
+            ? `${change.match.label}${at} becomes ${pair}.`
+            : `${change.match.label}${at} changes from ${teamOr(change.before.teamA)} v ${teamOr(change.before.teamB)} to ${pair}.`;
         case "teams-cleared":
           return `${change.match.label}${at} goes back to waiting for its teams.`;
       }
@@ -425,8 +437,7 @@ export function previewWords(
 
 /* ─────────────────────────── Staying current ─────────────────────────── */
 
-export type DeskSync =
-  "loading" | "ready" | "updating" | "offline" | "failed";
+export type DeskSync = "loading" | "ready" | "updating" | "offline" | "failed";
 
 /**
  * The desk's state in the board's six: offline wins (the last answer stays,
