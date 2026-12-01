@@ -1,24 +1,14 @@
 "use client";
-
-import type { AdminVisionOverview, VisionModelSummary } from "@duna/api";
-import { Badge, Numeric } from "@duna/ui";
 import {
-  ArrowRight,
-  BadgeCheck,
-  BrainCircuit,
-  Check,
-  CircleAlert,
-  CloudCog,
-  ExternalLink,
-  FileCheck2,
-  FlaskConical,
-  Gauge,
-  LockKeyhole,
-  Play,
-  RotateCcw,
-  ShieldCheck,
-  Video,
-} from "lucide-react";
+  Button,
+  Checkbox,
+  Chip,
+  Field,
+  Input,
+  Select,
+  Textarea,
+} from "@duna/ui/tideline";
+import type { AdminVisionOverview, VisionModelSummary } from "@duna/api";
 import Link from "next/link";
 import { useActionState } from "react";
 import {
@@ -27,27 +17,12 @@ import {
   requestVisionTrainingAction,
   reviewVisionModelAction,
   type VisionAdminActionState,
-} from "@/components/admin/tool-actions";
-
+} from "./tool-actions";
+import { FormNotice } from "./tool-parts";
 const initialState: VisionAdminActionState = { status: "idle", message: "" };
-
 function ActionNotice({ state }: { readonly state: VisionAdminActionState }) {
-  if (state.status === "idle") return null;
-  return (
-    <p
-      className={`operator-action-notice operator-action-notice--${state.status}`}
-      role={state.status === "error" ? "alert" : "status"}
-    >
-      {state.status === "success" ? (
-        <Check aria-hidden size={15} />
-      ) : (
-        <CircleAlert aria-hidden size={15} />
-      )}
-      {state.message}
-    </p>
-  );
+  return <FormNotice state={state} />;
 }
-
 function formatDate(value?: string): string {
   if (!value) return "Not yet";
   return new Intl.DateTimeFormat("en-US", {
@@ -55,7 +30,6 @@ function formatDate(value?: string): string {
     timeStyle: "short",
   }).format(new Date(value));
 }
-
 function statusTone(
   status: string,
 ): "positive" | "warning" | "danger" | "neutral" {
@@ -66,7 +40,6 @@ function statusTone(
   if (["failed", "rejected"].includes(status)) return "danger";
   return "neutral";
 }
-
 function RuntimeMetrics({
   overview,
 }: {
@@ -83,19 +56,16 @@ function RuntimeMetrics({
       label: "Uploaded videos",
       value: overview.uploadedVideos.length.toLocaleString(),
       detail: "Recent footage in the analysis queue",
-      icon: Video,
     },
     {
       label: "Rendered analyses",
       value: analyzed.toLocaleString(),
       detail: "Ready or waiting on human review",
-      icon: BadgeCheck,
     },
     {
       label: "Model evaluations",
       value: completedEvals.toLocaleString(),
       detail: "Held-out match validations completed",
-      icon: FlaskConical,
     },
     {
       label: "Serving model",
@@ -103,25 +73,22 @@ function RuntimeMetrics({
       detail: overview.runtime.configured
         ? "Modal L4 is connected"
         : "Modal runtime needs configuration",
-      icon: CloudCog,
     },
   ] as const;
   return (
-    <section className="vision-runtime-grid" aria-label="Vision runtime status">
-      {metrics.map(({ detail, icon: Icon, label, value }) => (
+    <section aria-label="Vision runtime status" className="adm-grid">
+      {metrics.map(({ detail, label, value }) => (
         <article key={label}>
           <span>
             <small>{label}</small>
-            <Icon aria-hidden size={18} />
           </span>
-          <Numeric>{value}</Numeric>
+          <span className="td-num">{value}</span>
           <p>{detail}</p>
         </article>
       ))}
     </section>
   );
 }
-
 function ModelLabGuide({
   overview,
 }: {
@@ -152,14 +119,14 @@ function ModelLabGuide({
             action: "Review model evidence",
           };
   return (
-    <section className="vision-operator-guide">
+    <section>
       <div>
-        <span className="hq-eyebrow">Recommended next action</span>
+        <span className="td-meta">Recommended next action</span>
         <h2>{nextAction.title}</h2>
         <p>{nextAction.detail}</p>
-        <Link className="hq-button hq-button--primary" href={nextAction.href}>
-          {nextAction.action} <ArrowRight aria-hidden size={15} />
-        </Link>
+        <Button href={nextAction.href} variant="primary">
+          {nextAction.action}
+        </Button>
       </div>
       <ol>
         <li>
@@ -194,32 +161,29 @@ function ModelLabGuide({
     </section>
   );
 }
-
 function UploadedVideoEvidence({
   overview,
 }: {
   readonly overview: AdminVisionOverview;
 }) {
   return (
-    <section className="hq-card vision-evidence-card" id="vision-evidence">
-      <header className="hq-card-heading">
+    <section id="vision-evidence" className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Uploaded footage</span>
+          <span className="td-meta">Uploaded footage</span>
           <h2>What the model is seeing</h2>
           <p>
             Recent uploads and the latest analysis attached to each one. Open a
             player view to inspect the same rendered result people receive.
           </p>
         </div>
-        <Badge>{overview.uploadedVideos.length}</Badge>
+        <Chip>{overview.uploadedVideos.length}</Chip>
       </header>
-      <div className="vision-evidence-list">
+      <div>
         {overview.uploadedVideos.map((video) => (
           <article key={video.id}>
-            <span className="vision-evidence-icon">
-              <Video aria-hidden size={18} />
-            </span>
-            <div className="vision-evidence-copy">
+            <span></span>
+            <div>
               <strong>{video.title}</strong>
               <small>
                 {video.ownerName} · {formatDate(video.createdAt)} ·{" "}
@@ -228,19 +192,17 @@ function UploadedVideoEvidence({
                   : "Duration processing"}
               </small>
               <span>
-                <Badge tone={video.learningConsent ? "positive" : "neutral"}>
+                <Chip tone={video.learningConsent ? "positive" : "neutral"}>
                   {video.learningConsent
                     ? "Training consent"
                     : "Private evidence"}
-                </Badge>
-                <Badge
-                  tone={statusTone(video.analysis?.status ?? video.status)}
-                >
+                </Chip>
+                <Chip tone={statusTone(video.analysis?.status ?? video.status)}>
                   {video.analysis?.status ?? video.status}
-                </Badge>
+                </Chip>
               </span>
             </div>
-            <div className="vision-output-summary">
+            <div>
               {video.analysis ? (
                 <>
                   <strong>{video.analysis.eventCount} observed events</strong>
@@ -259,18 +221,18 @@ function UploadedVideoEvidence({
                 <small>Analysis has not been requested yet.</small>
               )}
             </div>
-            <Link
-              className="hq-button hq-button--secondary"
+            <Button
               href={`https://duna.coach${video.playerViewPath}`}
               rel="noreferrer"
               target="_blank"
+              variant="secondary"
             >
-              Player view <ExternalLink aria-hidden size={14} />
-            </Link>
+              Player view
+            </Button>
           </article>
         ))}
         {overview.uploadedVideos.length === 0 && (
-          <p className="hq-empty">
+          <p className="adm-quiet adm-empty">
             Upload a match video to see its calibration, events, and
             player-facing output here.
           </p>
@@ -279,38 +241,36 @@ function UploadedVideoEvidence({
     </section>
   );
 }
-
 function EvaluationEvidence({
   overview,
 }: {
   readonly overview: AdminVisionOverview;
 }) {
   return (
-    <section className="hq-card vision-evaluation-card">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Held-out evaluation</span>
+          <span className="td-meta">Held-out evaluation</span>
           <h2>Does it pass real-match validation?</h2>
           <p>
             Each result is bound to an exact model and held-out match manifest;
             production still requires signed evidence and independent approval.
           </p>
         </div>
-        <FileCheck2 aria-hidden size={22} />
       </header>
-      <div className="vision-evaluation-list">
+      <div>
         {overview.benchmarkRuns.slice(0, 6).map((run) => (
           <article key={run.id}>
             <div>
               <span>
-                <Badge tone={statusTone(run.status)}>{run.status}</Badge>
+                <Chip tone={statusTone(run.status)}>{run.status}</Chip>
                 <strong>{run.modelVersion}</strong>
               </span>
               <small>
                 {run.benchmarkId} · {formatDate(run.updatedAt)}
               </small>
             </div>
-            <div className="vision-evaluation-metrics">
+            <div className="adm-grid">
               <span>
                 <small>Contact F1</small>
                 <strong>
@@ -339,7 +299,7 @@ function EvaluationEvidence({
           </article>
         ))}
         {overview.benchmarkRuns.length === 0 && (
-          <p className="hq-empty">
+          <p className="adm-quiet adm-empty">
             No held-out evaluation has run yet. Candidate weights cannot serve
             production traffic.
           </p>
@@ -348,7 +308,6 @@ function EvaluationEvidence({
     </section>
   );
 }
-
 function TrainingForm({
   overview,
 }: {
@@ -359,58 +318,55 @@ function TrainingForm({
     initialState,
   );
   return (
-    <section className="hq-card vision-operation-card">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Bounded L4 job</span>
+          <span className="td-meta">Bounded L4 job</span>
           <h2>Train a candidate</h2>
           <p>
             The dataset must include its consent ledger and immutable manifest.
             A completed run registers a candidate; it never changes traffic.
           </p>
         </div>
-        <BrainCircuit aria-hidden size={24} />
       </header>
-      <form action={action} className="operator-form">
-        <div className="operator-form-grid operator-form-grid--two">
-          <label>
-            <span>New model version</span>
-            <input
+      <form action={action}>
+        <div className="adm-fields">
+          <Field label="New model version">
+            <Input
               disabled={!overview.canManage}
               name="requestedModelVersion"
               placeholder="duna-vb-2026.08.1"
               required
             />
-          </label>
-          <label>
-            <span>Base model · optional</span>
-            <input
+          </Field>
+          <Field label="Base model · optional">
+            <Input
               disabled={!overview.canManage}
               name="baseModelVersion"
               placeholder="Current candidate or production version"
             />
-          </label>
-          <label className="operator-field--full">
-            <span>Approved dataset ZIP in private R2</span>
-            <input
+          </Field>
+          <Field
+            label="Approved dataset ZIP in private R2"
+            className="adm-wide"
+          >
+            <Input
               disabled={!overview.canManage}
               name="datasetR2Key"
               placeholder="vision-training/datasets/august-consented-v1.zip"
               required
             />
-          </label>
-          <label>
-            <span>Code commit SHA</span>
-            <input
+          </Field>
+          <Field label="Code commit SHA">
+            <Input
               disabled={!overview.canManage}
               name="codeCommitSha"
               pattern="[a-f0-9]{7,64}"
               required
             />
-          </label>
-          <label>
-            <span>Maximum GPU budget · USD</span>
-            <input
+          </Field>
+          <Field label="Maximum GPU budget · USD">
+            <Input
               defaultValue="25"
               disabled={!overview.canManage}
               max="1000"
@@ -420,51 +376,42 @@ function TrainingForm({
               step="1"
               type="number"
             />
-          </label>
-          <label className="operator-field--full">
-            <span>Audit reason</span>
-            <input
+          </Field>
+          <Field label="Audit reason" className="adm-wide">
+            <Input
               disabled={!overview.canManage}
               minLength={8}
               name="reason"
               placeholder="What this candidate is intended to improve"
               required
             />
-          </label>
+          </Field>
         </div>
-        <label className="operator-confirmation">
-          <input
-            disabled={!overview.canManage}
-            name="confirmed"
-            required
-            type="checkbox"
-            value="true"
-          />
-          <span>
-            <strong>
-              I verified dataset rights, consent, provenance, and budget.
-            </strong>
-            Modal may process only the named immutable dataset for this run.
-          </span>
-        </label>
-        <footer className="operator-form-footer">
+        <Checkbox
+          disabled={!overview.canManage}
+          name="confirmed"
+          required
+          value="true"
+          label="I verified dataset rights, consent, provenance, and budget."
+          description="Modal may process only the named immutable dataset for this run."
+        />
+        <footer className="adm-actions">
           <ActionNotice state={state} />
-          <button
-            className="hq-button hq-button--primary"
+          <Button
             disabled={
               !overview.canManage || !overview.runtime.configured || pending
             }
             type="submit"
+            variant="primary"
           >
-            <Play aria-hidden size={16} />{" "}
+            {" "}
             {pending ? "Starting…" : "Start L4 training"}
-          </button>
+          </Button>
         </footer>
       </form>
     </section>
   );
 }
-
 function BenchmarkForm({
   overview,
 }: {
@@ -475,79 +422,70 @@ function BenchmarkForm({
     initialState,
   );
   return (
-    <section className="hq-card vision-operation-card">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Signed match validation</span>
+          <span className="td-meta">Signed match validation</span>
           <h2>Run the production gate</h2>
           <p>
             Benchmarks court geometry, event precision and recall, coverage,
             latency, and malformed-output rate against held-out match truth.
           </p>
         </div>
-        <FlaskConical aria-hidden size={24} />
       </header>
-      <form action={action} className="operator-form">
-        <div className="operator-form-grid operator-form-grid--two">
-          <label>
-            <span>Exact registered model</span>
-            <select disabled={!overview.canManage} name="modelId" required>
-              <option value="">Choose a model</option>
-              {overview.models.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.version} · {model.status}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Benchmark ID</span>
-            <input
+      <form action={action}>
+        <div className="adm-fields">
+          <Field label="Exact registered model">
+            <Select
+              disabled={!overview.canManage}
+              name="modelId"
+              required
+              options={[
+                { value: "", label: "Choose a model" },
+                ...overview.models.map((model) => ({
+                  value: String(model.id),
+                  label: ` ${model.version} \u00B7 ${model.status} `,
+                })),
+              ]}
+            />
+          </Field>
+          <Field label="Benchmark ID">
+            <Input
               disabled={!overview.canManage}
               name="benchmarkId"
               placeholder="volleyball-heldout-v1"
               required
             />
-          </label>
-          <label className="operator-field--full">
-            <span>Held-out manifest in private R2</span>
-            <input
+          </Field>
+          <Field label="Held-out manifest in private R2" className="adm-wide">
+            <Input
               disabled={!overview.canManage}
               name="datasetManifestR2Key"
               placeholder="vision-benchmarks/volleyball-heldout-v1.json"
               required
             />
-          </label>
-          <label className="operator-field--full">
-            <span>Audit reason</span>
-            <input
+          </Field>
+          <Field label="Audit reason" className="adm-wide">
+            <Input
               disabled={!overview.canManage}
               minLength={8}
               name="reason"
               placeholder="Why this exact bundle is ready for validation"
               required
             />
-          </label>
+          </Field>
         </div>
-        <label className="operator-confirmation">
-          <input
-            disabled={!overview.canManage}
-            name="confirmed"
-            required
-            type="checkbox"
-            value="true"
-          />
-          <span>
-            <strong>
-              I verified this held-out set was not used for training.
-            </strong>
-            Passing results are signed and bound to the exact bundle SHA.
-          </span>
-        </label>
-        <footer className="operator-form-footer">
+        <Checkbox
+          disabled={!overview.canManage}
+          name="confirmed"
+          required
+          value="true"
+          label="I verified this held-out set was not used for training."
+          description="Passing results are signed and bound to the exact bundle SHA."
+        />
+        <footer className="adm-actions">
           <ActionNotice state={state} />
-          <button
-            className="hq-button hq-button--primary"
+          <Button
             disabled={
               !overview.canManage ||
               !overview.runtime.configured ||
@@ -555,16 +493,16 @@ function BenchmarkForm({
               pending
             }
             type="submit"
+            variant="primary"
           >
-            <Gauge aria-hidden size={16} />{" "}
+            {" "}
             {pending ? "Starting…" : "Run signed benchmark"}
-          </button>
+          </Button>
         </footer>
       </form>
     </section>
   );
 }
-
 function RegisterBundle({
   overview,
 }: {
@@ -575,10 +513,10 @@ function RegisterBundle({
     initialState,
   );
   return (
-    <details className="hq-card vision-register-card">
+    <details className="adm-card">
       <summary>
         <span>
-          <span className="hq-eyebrow">Advanced</span>
+          <span className="td-meta">Advanced</span>
           <strong>Register an immutable model bundle</strong>
           <small>
             For externally trained, licensed weights already stored in private
@@ -587,96 +525,81 @@ function RegisterBundle({
         </span>
         <span>Open</span>
       </summary>
-      <form action={action} className="operator-form">
-        <div className="operator-form-grid operator-form-grid--two">
-          <label>
-            <span>Version</span>
-            <input disabled={!overview.canManage} name="version" required />
-          </label>
-          <label>
-            <span>Detector family</span>
-            <input
+      <form action={action}>
+        <div className="adm-fields">
+          <Field label="Version">
+            <Input disabled={!overview.canManage} name="version" required />
+          </Field>
+          <Field label="Detector family">
+            <Input
               disabled={!overview.canManage}
               name="detectorFamily"
               required
             />
-          </label>
-          <label>
-            <span>Source license</span>
-            <input
+          </Field>
+          <Field label="Source license">
+            <Input
               disabled={!overview.canManage}
               name="sourceLicense"
               required
             />
-          </label>
-          <label>
-            <span>Bundle SHA-256</span>
-            <input
+          </Field>
+          <Field label="Bundle SHA-256">
+            <Input
               disabled={!overview.canManage}
               minLength={64}
               name="bundleSha256"
               required
             />
-          </label>
-          <label className="operator-field--full">
-            <span>Private R2 prefix</span>
-            <input
+          </Field>
+          <Field label="Private R2 prefix" className="adm-wide">
+            <Input
               disabled={!overview.canManage}
               name="bundleR2Prefix"
               placeholder="vision-models/version/hash/"
               required
             />
-          </label>
-          <label className="operator-field--full">
-            <span>Manifest JSON</span>
-            <textarea
+          </Field>
+          <Field label="Manifest JSON" className="adm-wide">
+            <Textarea
               defaultValue="{}"
               disabled={!overview.canManage}
               name="manifest"
               required
               rows={6}
             />
-          </label>
-          <label className="operator-field--full">
-            <span>Audit reason</span>
-            <input
+          </Field>
+          <Field label="Audit reason" className="adm-wide">
+            <Input
               disabled={!overview.canManage}
               minLength={8}
               name="reason"
               required
             />
-          </label>
+          </Field>
         </div>
-        <label className="operator-confirmation">
-          <input
-            disabled={!overview.canManage}
-            name="confirmed"
-            required
-            type="checkbox"
-            value="true"
-          />
-          <span>
-            <strong>
-              I verified license, provenance, hash, and private storage.
-            </strong>
-            This registers a candidate only.
-          </span>
-        </label>
-        <footer className="operator-form-footer">
+        <Checkbox
+          disabled={!overview.canManage}
+          name="confirmed"
+          required
+          value="true"
+          label="I verified license, provenance, hash, and private storage."
+          description="This registers a candidate only."
+        />
+        <footer className="adm-actions">
           <ActionNotice state={state} />
-          <button
-            className="hq-button hq-button--secondary"
+          <Button
             disabled={!overview.canManage || pending}
             type="submit"
+            variant="secondary"
           >
             {pending ? "Registering…" : "Register candidate"}
-          </button>
+          </Button>
         </footer>
       </form>
     </details>
   );
 }
-
 function ModelReview({
   canManage,
   model,
@@ -701,11 +624,11 @@ function ModelReview({
     model.promotionAttestationAvailable,
   );
   return (
-    <article className="vision-model-row">
+    <article>
       <header>
         <div>
-          <span className="vision-model-status">
-            <Badge tone={statusTone(model.status)}>{model.status}</Badge>
+          <span>
+            <Chip tone={statusTone(model.status)}>{model.status}</Chip>
             <code>{model.bundleSha256.slice(0, 12)}</code>
           </span>
           <h3>{model.version}</h3>
@@ -714,16 +637,12 @@ function ModelReview({
             {formatDate(model.createdAt)}
           </p>
         </div>
-        <div
-          className="vision-approval-count"
-          aria-label={`${productionApprovers} of 2 production approvals`}
-        >
-          <ShieldCheck aria-hidden size={20} />
-          <Numeric>{productionApprovers}/2</Numeric>
+        <div aria-label={`${productionApprovers} of 2 production approvals`}>
+          <span className="td-num">{productionApprovers}/2</span>
           <small>production approvals</small>
         </div>
       </header>
-      <div className="vision-gate-grid">
+      <div className="adm-grid">
         <span>
           <small>Signed benchmark</small>
           <strong>
@@ -755,67 +674,67 @@ function ModelReview({
           </strong>
         </span>
       </div>
-      <form action={action} className="vision-review-form">
+      <form action={action}>
         <input name="modelId" type="hidden" value={model.id} />
-        <label>
-          <span>Stage</span>
-          <select defaultValue="shadow" disabled={!canManage} name="stage">
-            <option value="shadow">Shadow traffic</option>
-            <option disabled={!productionUnlocked} value="production">
-              Production · two reviewers
-            </option>
-            <option value="rollback">Rollback to this verified bundle</option>
-          </select>
-        </label>
-        <label>
-          <span>Decision</span>
-          <select disabled={!canManage} name="decision">
-            <option value="approved">Approve</option>
-            <option value="rejected">Reject</option>
-          </select>
-        </label>
-        <label className="vision-review-notes">
-          <span>Review notes</span>
-          <input
+        <Field label="Stage">
+          <Select
+            defaultValue="shadow"
+            disabled={!canManage}
+            name="stage"
+            options={[
+              { value: "shadow", label: "Shadow traffic" },
+              {
+                value: "production",
+                label: "Production \u00B7 two reviewers",
+                disabled: !productionUnlocked,
+              },
+              { value: "rollback", label: "Rollback to this verified bundle" },
+            ]}
+          />
+        </Field>
+        <Field label="Decision">
+          <Select
+            disabled={!canManage}
+            name="decision"
+            options={[
+              { value: "approved", label: "Approve" },
+              { value: "rejected", label: "Reject" },
+            ]}
+          />
+        </Field>
+        <Field label="Review notes">
+          <Input
             disabled={!canManage}
             minLength={8}
             name="notes"
             placeholder="Evidence and reasoning for this decision"
             required
           />
-        </label>
-        <label className="operator-confirmation vision-review-confirmation">
-          <input
-            disabled={!canManage}
-            name="confirmed"
-            required
-            type="checkbox"
-            value="true"
-          />
-          <span>
-            <strong>I reviewed this exact bundle SHA.</strong>Production needs a
-            signed gate and two distinct Super Admins.
-          </span>
-        </label>
+        </Field>
+        <Checkbox
+          disabled={!canManage}
+          name="confirmed"
+          required
+          value="true"
+          label="I reviewed this exact bundle SHA."
+          description="Production needs a signed gate and two distinct Super Admins."
+        />
         <footer>
           {!productionUnlocked && (
-            <span className="vision-gate-lock">
-              <LockKeyhole aria-hidden size={14} /> Production locked pending
-              signed benchmark
-            </span>
+            <span>Production locked pending signed benchmark</span>
           )}
           <ActionNotice state={state} />
-          <button
-            className="hq-button hq-button--secondary"
+          <Button
             disabled={!canManage || pending}
             type="submit"
+            variant="secondary"
           >
             {pending ? "Recording…" : "Record review"}
-          </button>
+          </Button>
         </footer>
       </form>
       {model.approvals.length > 0 && (
-        <details className="vision-review-history">
+        <details>
           <summary>{model.approvals.length} recorded reviews</summary>
           {model.approvals.map((approval) => (
             <p key={approval.id}>
@@ -829,7 +748,6 @@ function ModelReview({
     </article>
   );
 }
-
 function Runs({ overview }: { readonly overview: AdminVisionOverview }) {
   const runs = [
     ...overview.trainingRuns.map((run) => ({
@@ -852,15 +770,15 @@ function Runs({ overview }: { readonly overview: AdminVisionOverview }) {
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     .slice(0, 12);
   return (
-    <section className="hq-card vision-runs-card">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Modal job ledger</span>
+          <span className="td-meta">Modal job ledger</span>
           <h2>Recent operations</h2>
         </div>
-        <Badge>{runs.length}</Badge>
+        <Chip>{runs.length}</Chip>
       </header>
-      <div className="vision-run-list">
+      <div>
         {runs.map((run) => (
           <article key={`${run.type}:${run.id}`}>
             <span>
@@ -871,11 +789,11 @@ function Runs({ overview }: { readonly overview: AdminVisionOverview }) {
               <small>{run.detail}</small>
               <time>{formatDate(run.at)}</time>
             </span>
-            <Badge tone={statusTone(run.status)}>{run.status}</Badge>
+            <Chip tone={statusTone(run.status)}>{run.status}</Chip>
           </article>
         ))}
         {runs.length === 0 && (
-          <p className="hq-empty">
+          <p className="adm-quiet adm-empty">
             No training or benchmark jobs have run yet.
           </p>
         )}
@@ -883,18 +801,16 @@ function Runs({ overview }: { readonly overview: AdminVisionOverview }) {
     </section>
   );
 }
-
 export function VisionModelAdmin({
   overview,
 }: {
   readonly overview: AdminVisionOverview;
 }) {
   return (
-    <div className="vision-model-admin">
+    <div>
       <ModelLabGuide overview={overview} />
       <RuntimeMetrics overview={overview} />
-      <section className="vision-safety-rail">
-        <ShieldCheck aria-hidden size={21} />
+      <section>
         <div>
           <strong>Human-controlled release path</strong>
           <span>
@@ -903,27 +819,27 @@ export function VisionModelAdmin({
             immutable and audited.
           </span>
         </div>
-        <Badge tone={overview.runtime.configured ? "positive" : "warning"}>
+        <Chip tone={overview.runtime.configured ? "positive" : "warning"}>
           {overview.runtime.configured
             ? "Modal L4 connected"
             : "Modal setup required"}
-        </Badge>
+        </Chip>
       </section>
       <UploadedVideoEvidence overview={overview} />
       <EvaluationEvidence overview={overview} />
-      <section className="hq-card vision-model-registry">
-        <header className="hq-card-heading">
+      <section className="adm-card">
+        <header className="adm-card__head">
           <div>
-            <span className="hq-eyebrow">Model decisions</span>
+            <span className="td-meta">Model decisions</span>
             <h2>Weights and approvals</h2>
             <p>
               Approve exact weights here only after you have reviewed their
               video evidence and held-out evaluation above.
             </p>
           </div>
-          <Badge>{overview.models.length}</Badge>
+          <Chip>{overview.models.length}</Chip>
         </header>
-        <div className="vision-model-list">
+        <div>
           {overview.models.map((model) => (
             <ModelReview
               canManage={overview.canManage}
@@ -932,8 +848,7 @@ export function VisionModelAdmin({
             />
           ))}
           {overview.models.length === 0 && (
-            <div className="hq-empty">
-              <RotateCcw aria-hidden size={20} />
+            <div className="adm-quiet adm-empty">
               <strong>No model bundles registered.</strong>
               <span>
                 Register the licensed bootstrap bundle or complete an L4
@@ -943,10 +858,10 @@ export function VisionModelAdmin({
           )}
         </div>
       </section>
-      <details className="hq-card vision-advanced-operations">
+      <details className="adm-card">
         <summary>
           <span>
-            <span className="hq-eyebrow">Advanced operations</span>
+            <span className="td-meta">Advanced operations</span>
             <strong>Train, benchmark, or register a bundle</strong>
             <small>
               Use immutable private R2 manifests only. Starting a job never
@@ -955,11 +870,11 @@ export function VisionModelAdmin({
           </span>
           <span>Open</span>
         </summary>
-        <div className="vision-operation-grid">
+        <div className="adm-grid">
           <TrainingForm overview={overview} />
           <BenchmarkForm overview={overview} />
         </div>
-        <div className="vision-lower-grid">
+        <div className="adm-grid">
           <Runs overview={overview} />
           <RegisterBundle overview={overview} />
         </div>

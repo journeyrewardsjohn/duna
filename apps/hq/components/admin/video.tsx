@@ -1,29 +1,18 @@
 "use client";
-
+import {
+  Button,
+  Checkbox,
+  Chip,
+  Field,
+  Input,
+  Select,
+  Textarea,
+} from "@duna/ui/tideline";
 import type {
   AdminVideoOverview,
   DunaPlusGrant,
   VisionCalibrationReviewSample,
 } from "@duna/api";
-import { Badge, Numeric } from "@duna/ui";
-import {
-  ArrowRight,
-  Check,
-  BrainCircuit,
-  CircleAlert,
-  Clock3,
-  Cloud,
-  Database,
-  Gift,
-  HardDrive,
-  ScanLine,
-  ThumbsDown,
-  ThumbsUp,
-  Radio,
-  ShieldCheck,
-  Trash2,
-  UsersRound,
-} from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
 import {
@@ -32,20 +21,18 @@ import {
   revokeComplimentaryDunaPlusAction,
   updateVideoQuotaPolicyAction,
   type VideoAdminActionState,
-} from "@/components/admin/tool-actions";
-
+} from "./tool-actions";
+import { FormNotice } from "./tool-parts";
 const initialState: VideoAdminActionState = {
   status: "idle",
   message: "",
 };
-
 function formatHours(seconds: number): string {
   const hours = seconds / 60 / 60;
   return hours >= 10 || Number.isInteger(hours)
     ? `${hours.toLocaleString("en-US", { maximumFractionDigits: 0 })}h`
     : `${hours.toLocaleString("en-US", { maximumFractionDigits: 1 })}h`;
 }
-
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 GB";
   const units = ["B", "KB", "MB", "GB", "TB"] as const;
@@ -57,41 +44,25 @@ function formatBytes(bytes: number): string {
     maximumFractionDigits: exponent > 2 ? 1 : 0,
   })} ${units[exponent]}`;
 }
-
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeZone: "UTC",
   }).format(new Date(value));
 }
-
 function ActionNotice({ state }: { readonly state: VideoAdminActionState }) {
-  if (state.status === "idle") return null;
-  return (
-    <p
-      className={`operator-action-notice operator-action-notice--${state.status}`}
-      role={state.status === "error" ? "alert" : "status"}
-    >
-      {state.status === "success" ? (
-        <Check aria-hidden size={15} />
-      ) : (
-        <CircleAlert aria-hidden size={15} />
-      )}
-      {state.message}
-    </p>
-  );
+  return <FormNotice state={state} />;
 }
-
 function QuotaPolicy({ overview }: { readonly overview: AdminVideoOverview }) {
   const [state, action, pending] = useActionState(
     updateVideoQuotaPolicyAction,
     initialState,
   );
   return (
-    <section className="hq-card video-policy-card">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Platform safety ceilings</span>
+          <span className="td-meta">Platform safety ceilings</span>
           <h2>Streaming + upload guardrails</h2>
           <p>
             Membership plans set each player&apos;s allowance. These ceilings
@@ -99,178 +70,148 @@ function QuotaPolicy({ overview }: { readonly overview: AdminVideoOverview }) {
             take precedence.
           </p>
         </div>
-        <Clock3 aria-hidden size={24} />
       </header>
-      <form action={action} className="operator-form">
-        <div className="operator-form-grid operator-form-grid--two">
-          <label>
-            <span>Live stream hours</span>
-            <input
-              defaultValue={overview.settings.monthlyLiveSeconds / 3600}
+      <form action={action}>
+        <div className="adm-fields">
+          <Field label="Live stream hours">
+            <Input
+              defaultValue={String(overview.settings.monthlyLiveSeconds / 3600)}
               disabled={!overview.canManage}
-              max={744}
-              min={0}
+              max="744"
+              min="0"
               name="liveHours"
               required
-              step={0.25}
+              step="0.25"
               type="number"
             />
-          </label>
-          <label>
-            <span>Uploaded video hours</span>
-            <input
-              defaultValue={overview.settings.monthlyUploadSeconds / 3600}
+          </Field>
+          <Field label="Uploaded video hours">
+            <Input
+              defaultValue={String(
+                overview.settings.monthlyUploadSeconds / 3600,
+              )}
               disabled={!overview.canManage}
-              max={744}
-              min={0}
+              max="744"
+              min="0"
               name="uploadHours"
               required
-              step={0.25}
+              step="0.25"
               type="number"
             />
-          </label>
+          </Field>
         </div>
-        <div className="video-policy-switches">
-          <label className="operator-switch">
-            <input
-              defaultChecked={overview.settings.enforceLiveLimit}
-              disabled={!overview.canManage}
-              name="enforceLiveLimit"
-              type="checkbox"
-              value="true"
-            />
-            <span>
-              <strong>Apply global live ceiling</strong>
-              Cap plan allowances at this live-broadcast maximum.
-            </span>
-          </label>
-          <label className="operator-switch">
-            <input
-              defaultChecked={overview.settings.enforceUploadLimit}
-              disabled={!overview.canManage}
-              name="enforceUploadLimit"
-              type="checkbox"
-              value="true"
-            />
-            <span>
-              <strong>Apply global upload ceiling</strong>
-              Cap plan allowances at this uploaded-video maximum.
-            </span>
-          </label>
+        <div>
+          <Checkbox
+            defaultChecked={overview.settings.enforceLiveLimit}
+            disabled={!overview.canManage}
+            name="enforceLiveLimit"
+            value="true"
+            label="Apply global live ceiling"
+            description="Cap plan allowances at this live-broadcast maximum."
+          />
+          <Checkbox
+            defaultChecked={overview.settings.enforceUploadLimit}
+            disabled={!overview.canManage}
+            name="enforceUploadLimit"
+            value="true"
+            label="Apply global upload ceiling"
+            description="Cap plan allowances at this uploaded-video maximum."
+          />
         </div>
-        <label>
-          <span>Audit reason</span>
-          <input
+        <Field label="Audit reason">
+          <Input
             disabled={!overview.canManage}
             minLength={8}
             name="reason"
             placeholder="Why the global video policy is changing"
             required
           />
-        </label>
-        <label className="operator-confirmation">
-          <input
-            disabled={!overview.canManage}
-            name="confirmed"
-            required
-            type="checkbox"
-            value="true"
-          />
-          <span>
-            <strong>I reviewed both allowances and enforcement states.</strong>
-            This changes the platform ceiling for every player without a
-            person-specific override; plan limits remain enforced.
-          </span>
-        </label>
-        <footer className="operator-form-footer">
+        </Field>
+        <Checkbox
+          disabled={!overview.canManage}
+          name="confirmed"
+          required
+          value="true"
+          label="I reviewed both allowances and enforcement states."
+          description="This changes the platform ceiling for every player without a person-specific override; plan limits remain enforced."
+        />
+        <footer className="adm-actions">
           <ActionNotice state={state} />
-          <button
-            className="hq-button hq-button--primary"
+          <Button
             disabled={!overview.canManage || pending}
             type="submit"
+            variant="primary"
           >
             {pending ? "Saving…" : "Save video policy"}
-          </button>
+          </Button>
         </footer>
       </form>
     </section>
   );
 }
-
 function GrantComplimentary({ canManage }: { readonly canManage: boolean }) {
   const [state, action, pending] = useActionState(
     grantComplimentaryDunaPlusAction,
     initialState,
   );
   return (
-    <section className="hq-card video-grant-card">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Super Admin entitlement</span>
+          <span className="td-meta">Super Admin entitlement</span>
           <h2>Grant Complimentary Premium+</h2>
           <p>
             Grant by email before or after the person creates an account. Leave
             the end date empty for an indefinite entitlement.
           </p>
         </div>
-        <Gift aria-hidden size={24} />
       </header>
-      <form action={action} className="operator-form">
-        <div className="operator-form-grid operator-form-grid--two">
-          <label>
-            <span>Player email</span>
-            <input
+      <form action={action}>
+        <div className="adm-fields">
+          <Field label="Player email">
+            <Input
               disabled={!canManage}
               name="email"
               placeholder="player@example.com"
               required
               type="email"
             />
-          </label>
-          <label>
-            <span>End date · optional</span>
+          </Field>
+          <Field label="End date · optional">
             <input disabled={!canManage} name="endDate" type="date" />
-          </label>
-          <label className="operator-field--full">
-            <span>Audit reason</span>
-            <input
+          </Field>
+          <Field label="Audit reason" className="adm-wide">
+            <Input
               disabled={!canManage}
               minLength={8}
               name="reason"
               placeholder="Why this person receives Complimentary Premium+"
               required
             />
-          </label>
+          </Field>
         </div>
-        <label className="operator-confirmation">
-          <input
-            disabled={!canManage}
-            name="confirmed"
-            required
-            type="checkbox"
-            value="true"
-          />
-          <span>
-            <strong>I reviewed the person, duration, and reason.</strong>
-            This creates a local Premium+ entitlement; it does not create or
-            alter a Stripe subscription.
-          </span>
-        </label>
-        <footer className="operator-form-footer">
+        <Checkbox
+          disabled={!canManage}
+          name="confirmed"
+          required
+          value="true"
+          label="I reviewed the person, duration, and reason."
+          description="This creates a local Premium+ entitlement; it does not create or alter a Stripe subscription."
+        />
+        <footer className="adm-actions">
           <ActionNotice state={state} />
-          <button
-            className="hq-button hq-button--primary"
+          <Button
             disabled={!canManage || pending}
             type="submit"
+            variant="primary"
           >
             {pending ? "Granting…" : "Grant Complimentary Premium+"}
-          </button>
+          </Button>
         </footer>
       </form>
     </section>
   );
 }
-
 function GrantRow({
   canManage,
   grant,
@@ -287,11 +228,9 @@ function GrantRow({
   );
   const active = grant.status === "active" && !expired;
   return (
-    <article className="video-grant-row">
-      <div className="video-grant-identity">
-        <span>
-          <Gift aria-hidden size={17} />
-        </span>
+    <article>
+      <div>
+        <span></span>
         <div>
           <strong>{grant.displayName ?? grant.email}</strong>
           {grant.displayName && <small>{grant.email}</small>}
@@ -303,52 +242,47 @@ function GrantRow({
           </small>
         </div>
       </div>
-      <Badge tone={active ? "positive" : "neutral"}>
+      <Chip tone={active ? "positive" : "neutral"}>
         {active ? "Complimentary Premium+" : expired ? "expired" : grant.status}
-      </Badge>
+      </Chip>
       {active && canManage ? (
-        <form action={action} className="video-grant-revoke">
+        <form action={action}>
           <input name="grantId" type="hidden" value={grant.id} />
-          <input
+          <Input
             aria-label={`Reason to revoke ${grant.email}`}
             minLength={8}
             name="reason"
             placeholder="Revocation reason"
             required
           />
-          <label>
-            <input name="confirmed" required type="checkbox" value="true" />
-            Confirm
-          </label>
-          <button
+          <Checkbox label="Confirm" name="confirmed" required value="true" />
+          <Button
             aria-label={`Revoke Complimentary Premium+ for ${grant.email}`}
-            className="hq-button hq-button--secondary"
             disabled={pending}
             type="submit"
+            variant="secondary"
           >
-            <Trash2 aria-hidden size={15} />
             {pending ? "Revoking…" : "Revoke"}
-          </button>
+          </Button>
           <ActionNotice state={state} />
         </form>
       ) : null}
     </article>
   );
 }
-
 function EntitlementList({
   overview,
 }: {
   readonly overview: AdminVideoOverview;
 }) {
   return (
-    <section className="hq-card video-entitlement-list">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Entitlement register</span>
+          <span className="td-meta">Entitlement register</span>
           <h2>Complimentary Premium+ grants</h2>
         </div>
-        <Badge>{overview.grants.length}</Badge>
+        <Chip>{overview.grants.length}</Chip>
       </header>
       <div>
         {overview.grants.map((grant) => (
@@ -359,7 +293,7 @@ function EntitlementList({
           />
         ))}
         {overview.grants.length === 0 && (
-          <div className="hq-empty">
+          <div className="adm-quiet adm-empty">
             <strong>No complimentary grants yet.</strong>
             <span>New grants will appear here with their audit reason.</span>
           </div>
@@ -368,7 +302,6 @@ function EntitlementList({
     </section>
   );
 }
-
 function calibrationStatusTone(
   status: VisionCalibrationReviewSample["status"],
 ): "neutral" | "positive" | "warning" | "danger" {
@@ -377,7 +310,6 @@ function calibrationStatusTone(
   if (status === "pending") return "warning";
   return "neutral";
 }
-
 function CalibrationSampleRow({
   canManage,
   sample,
@@ -408,14 +340,14 @@ function CalibrationSampleRow({
   const signal = (value: boolean | undefined) =>
     value === true ? "Yes" : value === false ? "No" : "Check preview";
   return (
-    <article className="video-calibration-sample">
+    <article>
       <div
         aria-label={
           sample.previewDataUrl
             ? `Court setup preview for ${sample.videoTitle}`
             : "Court setup preview unavailable"
         }
-        className={`video-calibration-preview${sample.previewDataUrl ? " video-calibration-preview--available" : ""}`}
+        className="adm-preview"
         role="img"
         style={
           sample.previewDataUrl
@@ -423,24 +355,23 @@ function CalibrationSampleRow({
             : undefined
         }
       >
-        <ScanLine aria-hidden size={28} />
         <span>{sample.qualityScore ?? "—"}/100</span>
       </div>
-      <div className="video-calibration-copy">
+      <div>
         <div>
           <span>
             <strong>{sample.videoTitle}</strong>
             <small>{sample.owner.displayName}</small>
           </span>
-          <Badge tone={calibrationStatusTone(sample.status)}>
+          <Chip tone={calibrationStatusTone(sample.status)}>
             {sample.status}
-          </Badge>
+          </Chip>
         </div>
         <small>
           {sample.sourceModelVersion ?? "Unversioned detector"} · queued{" "}
           {formatDate(sample.createdAt)}
         </small>
-        <dl className="video-calibration-signals">
+        <dl>
           <div>
             <dt>Court found</dt>
             <dd>{signal(courtDetected)}</dd>
@@ -471,42 +402,53 @@ function CalibrationSampleRow({
         )}
       </div>
       {sample.status === "pending" ? (
-        <form action={action} className="video-calibration-review">
+        <form action={action}>
           <input name="sampleId" type="hidden" value={sample.id} />
-          <fieldset className="video-calibration-labels">
+          <fieldset>
             <legend>Label what is correct</legend>
-            <label>
-              <span>Court lines</span>
-              <select disabled={!canManage} name="courtLabel" required>
-                <option value="">Choose</option>
-                <option value="accurate">Accurate</option>
-                <option value="inaccurate">Incorrect</option>
-                <option value="unclear">Cannot tell</option>
-              </select>
-            </label>
-            <label>
-              <span>Net position</span>
-              <select disabled={!canManage} name="netLabel" required>
-                <option value="">Choose</option>
-                <option value="accurate">Accurate</option>
-                <option value="inaccurate">Incorrect</option>
-                <option value="not-visible">Not visible</option>
-                <option value="unclear">Cannot tell</option>
-              </select>
-            </label>
-            <label>
-              <span>Camera framing</span>
-              <select disabled={!canManage} name="framingLabel" required>
-                <option value="">Choose</option>
-                <option value="usable">Usable</option>
-                <option value="unusable">Unusable</option>
-                <option value="unclear">Cannot tell</option>
-              </select>
-            </label>
+            <Field label="Court lines">
+              <Select
+                disabled={!canManage}
+                name="courtLabel"
+                required
+                options={[
+                  { value: "", label: "Choose" },
+                  { value: "accurate", label: "Accurate" },
+                  { value: "inaccurate", label: "Incorrect" },
+                  { value: "unclear", label: "Cannot tell" },
+                ]}
+              />
+            </Field>
+            <Field label="Net position">
+              <Select
+                disabled={!canManage}
+                name="netLabel"
+                required
+                options={[
+                  { value: "", label: "Choose" },
+                  { value: "accurate", label: "Accurate" },
+                  { value: "inaccurate", label: "Incorrect" },
+                  { value: "not-visible", label: "Not visible" },
+                  { value: "unclear", label: "Cannot tell" },
+                ]}
+              />
+            </Field>
+            <Field label="Camera framing">
+              <Select
+                disabled={!canManage}
+                name="framingLabel"
+                required
+                options={[
+                  { value: "", label: "Choose" },
+                  { value: "usable", label: "Usable" },
+                  { value: "unusable", label: "Unusable" },
+                  { value: "unclear", label: "Cannot tell" },
+                ]}
+              />
+            </Field>
           </fieldset>
-          <label>
-            <span>What should Vision learn from this example?</span>
-            <textarea
+          <Field label="What should Vision learn from this example?">
+            <Textarea
               disabled={!canManage}
               maxLength={800}
               minLength={8}
@@ -515,39 +457,36 @@ function CalibrationSampleRow({
               required
               rows={3}
             />
-          </label>
-          <label className="video-calibration-confirm">
-            <input
-              disabled={!canManage}
-              name="confirmed"
-              required
-              type="checkbox"
-              value="true"
-            />
-            <span>I reviewed the image and geometry.</span>
-          </label>
+          </Field>
+          <Checkbox
+            disabled={!canManage}
+            name="confirmed"
+            required
+            value="true"
+            label="I reviewed the image and geometry."
+          />
           <div>
-            <button
-              className="hq-button hq-button--secondary"
+            <Button
               disabled={!canManage || pending}
               name="decision"
               type="submit"
               value="rejected"
+              variant="secondary"
             >
               Reject
-            </button>
-            <button
-              className="hq-button hq-button--primary"
+            </Button>
+            <Button
               disabled={!canManage || !sample.previewDataUrl || pending}
               name="decision"
               type="submit"
               value="approved"
+              variant="primary"
             >
               Approve sample
-            </button>
+            </Button>
           </div>
           {!sample.previewDataUrl && (
-            <small className="video-calibration-warning">
+            <small>
               A preview is required before this sample can be approved. Reject
               it if the visual evidence cannot be recovered.
             </small>
@@ -558,7 +497,6 @@ function CalibrationSampleRow({
     </article>
   );
 }
-
 function VisionLearningReview({
   overview,
 }: {
@@ -566,10 +504,10 @@ function VisionLearningReview({
 }) {
   const learning = overview.visionLearning;
   return (
-    <section className="hq-card video-learning-review" id="vision-learning">
-      <header className="hq-card-heading">
+    <section id="vision-learning" className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Duna Vision learning lab</span>
+          <span className="td-meta">Duna Vision learning lab</span>
           <h2>Consent-based calibration review</h2>
           <p>
             Players explicitly opt in. Reviewers see only the setup preview and
@@ -577,12 +515,11 @@ function VisionLearningReview({
             training set and never starts training automatically.
           </p>
         </div>
-        <div className="video-learning-policy">
-          <BrainCircuit aria-hidden size={24} />
-          <Badge tone="positive">Human review required</Badge>
+        <div>
+          <Chip tone="positive">Human review required</Chip>
         </div>
       </header>
-      <div className="video-learning-guide">
+      <div>
         <article>
           <span>1</span>
           <div>
@@ -614,7 +551,7 @@ function VisionLearningReview({
           </div>
         </article>
       </div>
-      <div className="video-learning-summary">
+      <div>
         <article>
           <strong>{learning.counts.pending}</strong>
           <span>Awaiting review</span>
@@ -628,18 +565,12 @@ function VisionLearningReview({
           <span>Rejected samples</span>
         </article>
         <article>
-          <span>
-            <ThumbsUp aria-hidden size={16} />
-            {learning.insightFeedback.helpful}
-          </span>
-          <span>
-            <ThumbsDown aria-hidden size={16} />
-            {learning.insightFeedback.notHelpful}
-          </span>
+          <span>{learning.insightFeedback.helpful}</span>
+          <span>{learning.insightFeedback.notHelpful}</span>
           <small>Player insight feedback</small>
         </article>
       </div>
-      <div className="video-calibration-queue">
+      <div>
         {learning.calibrationSamples.map((sample) => (
           <CalibrationSampleRow
             canManage={overview.canManage}
@@ -648,7 +579,7 @@ function VisionLearningReview({
           />
         ))}
         {learning.calibrationSamples.length === 0 && (
-          <div className="hq-empty">
+          <div className="adm-quiet adm-empty">
             <strong>No consented calibration samples yet.</strong>
             <span>
               New samples appear only after a player opts in and attaches a Duna
@@ -657,7 +588,7 @@ function VisionLearningReview({
           </div>
         )}
       </div>
-      <footer className="video-learning-next-step">
+      <footer>
         <div>
           <strong>Finished reviewing today&apos;s shared examples?</strong>
           <span>
@@ -666,30 +597,28 @@ function VisionLearningReview({
             GPU training job themselves.
           </span>
         </div>
-        <Link className="hq-button hq-button--secondary" href="/admin/vision">
-          Open Model Lab <ArrowRight aria-hidden size={15} />
-        </Link>
+        <Button href="/admin/vision" variant="secondary">
+          Open Model Lab
+        </Button>
       </footer>
     </section>
   );
 }
-
 function UsageTables({ overview }: { readonly overview: AdminVideoOverview }) {
   return (
-    <div className="video-admin-lower">
-      <section className="hq-card video-live-list">
-        <header className="hq-card-heading">
+    <div>
+      <section className="adm-card">
+        <header className="adm-card__head">
           <div>
-            <span className="hq-eyebrow">Cloudflare Stream ingest</span>
+            <span className="td-meta">Cloudflare Stream ingest</span>
             <h2>Live now</h2>
           </div>
-          <Badge tone={overview.activeStreams.length ? "live" : "neutral"}>
+          <Chip tone={overview.activeStreams.length ? "live" : "neutral"}>
             {overview.activeStreams.length}
-          </Badge>
+          </Chip>
         </header>
         {overview.activeStreams.map((stream) => (
           <article key={stream.id}>
-            <Radio aria-hidden size={17} />
             <div>
               <strong>{stream.title}</strong>
               <small>
@@ -697,24 +626,23 @@ function UsageTables({ overview }: { readonly overview: AdminVideoOverview }) {
                 {stream.match?.label ?? stream.event?.title ?? stream.category}
               </small>
             </div>
-            <Badge tone="live">{stream.liveVisibility}</Badge>
+            <Chip tone="live">{stream.liveVisibility}</Chip>
           </article>
         ))}
         {overview.activeStreams.length === 0 && (
-          <div className="hq-empty">
+          <div className="adm-quiet adm-empty">
             <strong>No one is live right now.</strong>
             <span>Active live streams will appear here.</span>
           </div>
         )}
       </section>
 
-      <section className="hq-card video-usage-list">
-        <header className="hq-card-heading">
+      <section className="adm-card">
+        <header className="adm-card__head">
           <div>
-            <span className="hq-eyebrow">Current billing month</span>
+            <span className="td-meta">Current billing month</span>
             <h2>Highest video usage</h2>
           </div>
-          <UsersRound aria-hidden size={22} />
         </header>
         {overview.topUsage.map(({ person, usage, videoCount }) => (
           <article key={person.id}>
@@ -725,7 +653,7 @@ function UsageTables({ overview }: { readonly overview: AdminVideoOverview }) {
                 · {formatHours(usage.uploads.usedSeconds)} uploaded
               </small>
             </div>
-            <div className="video-usage-bars" aria-hidden>
+            <div aria-hidden>
               <i
                 style={{
                   width: `${Math.min(
@@ -752,7 +680,7 @@ function UsageTables({ overview }: { readonly overview: AdminVideoOverview }) {
           </article>
         ))}
         {overview.topUsage.length === 0 && (
-          <div className="hq-empty">
+          <div className="adm-quiet adm-empty">
             <strong>No monthly usage yet.</strong>
             <span>
               Player usage will appear after the first stream or upload.
@@ -763,37 +691,31 @@ function UsageTables({ overview }: { readonly overview: AdminVideoOverview }) {
     </div>
   );
 }
-
 export function VideoAdminControls({
   overview,
 }: {
   readonly overview: AdminVideoOverview;
 }) {
   const metrics = [
-    { label: "Videos", value: overview.totals.videos, icon: Database },
-    { label: "Live now", value: overview.totals.liveNow, icon: Radio },
+    { label: "Videos", value: overview.totals.videos },
+    { label: "Live now", value: overview.totals.liveNow },
     {
       label: "R2 storage",
       value: formatBytes(overview.totals.storageBytes),
-      icon: HardDrive,
     },
     {
       label: "Watched",
       value: formatHours(overview.totals.watchedSeconds),
-      icon: Clock3,
     },
     {
       label: "Complimentary",
       value: overview.totals.complimentarySubscribers,
-      icon: Gift,
     },
   ] as const;
-
   return (
-    <div className="video-admin-controls">
+    <div className="adm-stack">
       {!overview.canManage && (
-        <section className="hq-card feature-flag-readonly">
-          <ShieldCheck aria-hidden size={22} />
+        <section className="adm-card">
           <div>
             <strong>Read-only platform access</strong>
             <p>
@@ -804,44 +726,41 @@ export function VideoAdminControls({
         </section>
       )}
 
-      <section className="video-admin-metrics">
-        {metrics.map(({ label, value, icon: Icon }) => (
-          <article className="hq-card" key={label}>
+      <section className="adm-grid">
+        {metrics.map(({ label, value }) => (
+          <article key={label} className="adm-card">
             <span>
               <small>{label}</small>
-              <Icon aria-hidden size={17} />
             </span>
-            <Numeric>{value}</Numeric>
+            <span className="td-num">{value}</span>
           </article>
         ))}
       </section>
 
-      <section className="video-provider-grid">
-        <article className="hq-card">
-          <Cloud aria-hidden size={22} />
+      <section className="adm-grid">
+        <article className="adm-card">
           <div>
             <strong>Cloudflare Stream live + simulcast</strong>
             <small>
               SRT/RTMPS ingest, secure playback, replay, and YouTube
             </small>
           </div>
-          <Badge tone={overview.cloudflareConfigured ? "positive" : "warning"}>
+          <Chip tone={overview.cloudflareConfigured ? "positive" : "warning"}>
             {overview.cloudflareConfigured ? "configured" : "needs environment"}
-          </Badge>
+          </Chip>
         </article>
-        <article className="hq-card">
-          <HardDrive aria-hidden size={22} />
+        <article className="adm-card">
           <div>
             <strong>Cloudflare R2 uploads</strong>
             <small>Private multipart originals with signed playback</small>
           </div>
-          <Badge tone={overview.r2Configured ? "positive" : "warning"}>
+          <Chip tone={overview.r2Configured ? "positive" : "warning"}>
             {overview.r2Configured ? "configured" : "needs environment"}
-          </Badge>
+          </Chip>
         </article>
       </section>
 
-      <div className="video-admin-grid">
+      <div className="adm-grid">
         <QuotaPolicy overview={overview} />
         <GrantComplimentary canManage={overview.canManage} />
       </div>
