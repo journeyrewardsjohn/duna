@@ -1,5 +1,13 @@
 "use client";
 
+/**
+ * Event checkout in the Player app (`/app/checkout/[slug]`): what you are
+ * buying, who is playing, the team, the agreements, how you pay, then the
+ * summary and the one action that commits it. Every step, amount, fee line
+ * and agreement is what it was; `priceConsumerOrder` computes the lines, the
+ * server starts the payment and decides the result. A person presses the
+ * button for every payment.
+ */
 import type { TeammateSearchResult, WaiverRequirement } from "@duna/api";
 import type {
   EventDivisionSummary,
@@ -8,32 +16,28 @@ import type {
 } from "@duna/core";
 import { formatMoney } from "@duna/core";
 import { priceConsumerOrder } from "@duna/pricing";
-import { Badge, Numeric } from "@duna/ui";
+import { Icon } from "@duna/ui/icons";
 import {
-  Check,
-  ChevronRight,
-  Copy,
-  CreditCard,
-  Link2,
-  LockKeyhole,
-  Mail,
-  Minus,
-  Plus,
-  Search,
-  ShieldCheck,
-  Ticket,
-  UserPlus,
-  UsersRound,
-  WalletCards,
-} from "lucide-react";
-import Link from "next/link";
+  Avatar,
+  Button,
+  Checkbox,
+  Chip,
+  Field,
+  IconButton,
+  Input,
+  Notice,
+  Progress,
+  Rise,
+  useOnline,
+} from "@duna/ui/tideline";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   checkoutStatusAction,
   searchTeammatesAction,
   startEventCheckoutAction,
-} from "@/app/(legacy)/app/checkout/[slug]/actions";
-import { WaiverSignaturePanel } from "./waiver-signature-panel";
+} from "@/app/(next)/(app)/app/checkout/[slug]/actions";
+import { OfflineNotice } from "@/components/player/states";
+import { WaiverSignaturePanel } from "@/components/waiver/waiver-signature-panel";
 
 type PurchaseKind = "entry" | "ticket";
 type CompletionState =
@@ -273,6 +277,7 @@ export function CheckoutPanel({
     Boolean(initialCheckoutSessionId),
   );
   const [isPending, startTransition] = useTransition();
+  const online = useOnline();
   const idempotencyKey = useRef(crypto.randomUUID());
 
   const selectedDivision = event.divisions?.find(
@@ -551,180 +556,203 @@ export function CheckoutPanel({
     ? `/app/team/claim/${teamClaimToken}`
     : undefined;
 
+  const money = (amountMinor: number, currency: string) =>
+    formatMoney(amountMinor, currency);
+  const addedPlayers =
+    1 + teamSlots.filter((slot) => slot.personId || slot.inviteTarget).length;
+
   if (completion) {
     const ticketPurchase = purchaseKind === "ticket";
+    const waiting =
+      completion === "waitlisted" || completion === "pending-approval";
     return (
-      <section className="checkout-complete">
-        <span>
-          <Check aria-hidden size={29} />
-        </span>
-        <Badge
-          tone={
-            completion === "waitlisted" || completion === "pending-approval"
-              ? "warning"
-              : "positive"
-          }
-        >
-          {completion === "waitlisted"
-            ? "Waitlisted"
-            : completion === "pending-approval"
-              ? "Host approval pending"
-              : teamClaimToken
-                ? "Captain secured"
-                : "Confirmed"}
-        </Badge>
-        <h1>
-          {completion === "waitlisted"
-            ? "You’re on the list."
-            : completion === "pending-approval"
-              ? "Your request is with the host."
-              : completion === "already-registered"
-                ? "You were already in."
-                : ticketPurchase
-                  ? "Your tickets are ready."
-                  : teamClaimToken
-                    ? "Your team entry has started."
-                    : "You’re in."}
-        </h1>
-        <p>
-          {completion === "waitlisted"
-            ? `${event.title} is full. Your position is saved and Duna will surface a promotion when capacity opens.`
-            : completion === "pending-approval"
-              ? `Payment is complete and your ${selectedTicket?.name ?? "ticket"} is reserved. It becomes scannable as soon as the host approves it.`
-              : ticketPurchase
-                ? `${event.title} is in your Duna plans. Your issued tickets remain connected to your account.`
+      <Rise>
+        <section aria-live="polite" className="ck-panel ck-done">
+          <Chip kind="status" tone={waiting ? "warning" : "positive"}>
+            {completion === "waitlisted"
+              ? "Waitlisted"
+              : completion === "pending-approval"
+                ? "Host approval pending"
                 : teamClaimToken
-                  ? "Your payment and captain spot are secured. The team confirms when every invited player claims their place and completes required agreements."
-                  : `${event.title} is on your connected Duna calendar.`}
-        </p>
-        {inviteHref && (
-          <div className="checkout-team-invite">
-            <span>
-              <Link2 aria-hidden size={18} />
-              <strong>Team invite link</strong>
-            </span>
-            <code>{inviteHref}</code>
-            <button
-              onClick={() => {
-                void navigator.clipboard.writeText(
-                  `${window.location.origin}${inviteHref}`,
-                );
-                setCopiedInvite(true);
-              }}
-              type="button"
-            >
-              {copiedInvite ? (
-                <Check aria-hidden size={16} />
-              ) : (
-                <Copy aria-hidden size={16} />
-              )}
-              {copiedInvite ? "Copied" : "Copy invite"}
-            </button>
-          </div>
-        )}
-        {postPurchaseWaiverRequirements.some(
-          (requirement) => !requirement.complete,
-        ) &&
-          event.organizationId && (
-            <WaiverSignaturePanel
-              onSigned={() => window.location.reload()}
-              organizationId={event.organizationId}
-              requirements={postPurchaseWaiverRequirements}
-            />
+                  ? "Captain secured"
+                  : "Confirmed"}
+          </Chip>
+          <h2 className="ck-h2">
+            {completion === "waitlisted"
+              ? "You’re on the list."
+              : completion === "pending-approval"
+                ? "Your request is with the host."
+                : completion === "already-registered"
+                  ? "You were already in."
+                  : ticketPurchase
+                    ? "Your tickets are ready."
+                    : teamClaimToken
+                      ? "Your team entry has started."
+                      : "You’re in."}
+          </h2>
+          <p className="ck-copy">
+            {completion === "waitlisted"
+              ? `${event.title} is full. Your position is saved and Duna will surface a promotion when capacity opens.`
+              : completion === "pending-approval"
+                ? `Payment is complete and your ${selectedTicket?.name ?? "ticket"} is reserved. It becomes scannable as soon as the host approves it.`
+                : ticketPurchase
+                  ? `${event.title} is in your Duna plans. Your issued tickets remain connected to your account.`
+                  : teamClaimToken
+                    ? "Your payment and captain spot are secured. The team confirms when every invited player claims their place and completes required agreements."
+                    : `${event.title} is on your connected Duna calendar.`}
+          </p>
+          {inviteHref && (
+            <div className="ck-stack">
+              <p className="ck-fact">
+                <Icon name="connect" />
+                <strong>Team invite link</strong>
+              </p>
+              <code className="ck-code">{inviteHref}</code>
+              <div className="ck-actions">
+                <Button
+                  icon={<Icon name={copiedInvite ? "check" : "connect"} />}
+                  onClick={() => {
+                    void navigator.clipboard.writeText(
+                      `${window.location.origin}${inviteHref}`,
+                    );
+                    setCopiedInvite(true);
+                  }}
+                  size="sm"
+                  variant="secondary"
+                >
+                  {copiedInvite ? "Copied" : "Copy invite"}
+                </Button>
+                <span aria-live="polite" className="td-sr">
+                  {copiedInvite ? "Invite link copied" : ""}
+                </span>
+              </div>
+            </div>
           )}
-        <a className="primary-action" href="/app/play">
-          View your plans <ChevronRight aria-hidden size={17} />
-        </a>
-      </section>
+          {postPurchaseWaiverRequirements.some(
+            (requirement) => !requirement.complete,
+          ) &&
+            event.organizationId && (
+              <WaiverSignaturePanel
+                onSigned={() => window.location.reload()}
+                organizationId={event.organizationId}
+                requirements={postPurchaseWaiverRequirements}
+              />
+            )}
+          <div className="ck-actions">
+            <Button
+              href="/app/play"
+              iconEnd={<Icon name="chevron-right" />}
+              variant="primary"
+            >
+              View your plans
+            </Button>
+            <Button href={`/events/${event.slug}`} variant="secondary">
+              Back to the event
+            </Button>
+          </div>
+        </section>
+      </Rise>
     );
   }
 
   if (processingReturn) {
     return (
-      <section className="checkout-complete" aria-live="polite">
-        <Badge tone="warning">Confirming payment</Badge>
-        <h1>Checkout sent you back safely.</h1>
-        <p>
+      <section aria-live="polite" className="ck-panel ck-done">
+        <Chip kind="status" tone="warning">
+          Confirming payment
+        </Chip>
+        <h2 className="ck-h2">Checkout sent you back safely.</h2>
+        <p className="ck-copy">
           Duna is verifying the signed payment event and converting your hold
           into a confirmed purchase.
         </p>
+        <Progress aria-label="Confirming payment" value={null} />
       </section>
     );
   }
 
+  const stepNumber = {
+    agreements: organizingTeam ? 4 : purchaseKind === "entry" ? 3 : 2,
+    pay: applicablePolicies.length
+      ? organizingTeam
+        ? 5
+        : purchaseKind === "entry"
+          ? 4
+          : 3
+      : organizingTeam
+        ? 4
+        : purchaseKind === "entry"
+          ? 3
+          : 2,
+  };
+
   return (
-    <div className="checkout-layout checkout-layout--event">
-      <section className="checkout-main">
-        {initialNotice && (
-          <article className="checkout-section">
-            <p>{initialNotice}</p>
-          </article>
-        )}
-        <div className="checkout-intro">
-          <span className="page-eyebrow">Secure Duna checkout</span>
-          <h1>Join in a few clear steps.</h1>
-          <p>
-            Pick what you&apos;re buying, complete your people, review the
-            agreements, then pay through secure checkout.
-          </p>
-        </div>
+    <div className="ck-layout">
+      <div className="ck-main">
+        <OfflineNotice />
+        {initialNotice && <Notice tone="warning">{initialNotice}</Notice>}
 
         {event.divisions?.length && event.tickets?.length ? (
-          <div className="checkout-kind-switch" role="tablist">
+          <div
+            aria-label="What are you buying?"
+            className="ck-options ck-options--two"
+            role="radiogroup"
+          >
             <button
-              aria-selected={purchaseKind === "entry"}
-              className={purchaseKind === "entry" ? "active" : undefined}
+              aria-checked={purchaseKind === "entry"}
+              className="ck-option"
               onClick={() => changePurchaseKind("entry")}
-              role="tab"
+              role="radio"
               type="button"
             >
-              <UsersRound aria-hidden size={18} />
-              Play
-              <small>{event.divisions.length} divisions</small>
+              <Icon name="users" />
+              <span className="ck-option__text">
+                <strong>Play</strong>
+                <small>{event.divisions.length} divisions</small>
+              </span>
             </button>
             <button
-              aria-selected={purchaseKind === "ticket"}
-              className={purchaseKind === "ticket" ? "active" : undefined}
+              aria-checked={purchaseKind === "ticket"}
+              className="ck-option"
               onClick={() => changePurchaseKind("ticket")}
-              role="tab"
+              role="radio"
               type="button"
             >
-              <Ticket aria-hidden size={18} />
-              Attend
-              <small>{event.tickets.length} ticket types</small>
+              <Icon name="pass" />
+              <span className="ck-option__text">
+                <strong>Attend</strong>
+                <small>{event.tickets.length} ticket types</small>
+              </span>
             </button>
           </div>
         ) : null}
 
-        <article className="checkout-section">
-          <div className="checkout-section__heading">
-            <span>
-              <Numeric>1</Numeric>
+        <section aria-labelledby="ck-step-what" className="ck-step">
+          <div className="ck-step__head">
+            <span aria-hidden="true" className="ck-step__n">
+              1
             </span>
-            <h2>
+            <h2 id="ck-step-what">
               {purchaseKind === "ticket"
                 ? "Choose a ticket"
                 : selectedDivision && !showDivisionChoices
                   ? "Your division"
                   : "Choose a division"}
             </h2>
-            {isDunaPlus && <Badge tone="positive">Premium fee waiver</Badge>}
+            {isDunaPlus && (
+              <Chip kind="status" tone="positive">
+                Premium fee waiver
+              </Chip>
+            )}
           </div>
 
           {purchaseKind === "ticket" ? (
             <>
-              <div className="checkout-ticket-grid">
+              <div className="ck-options">
                 {event.tickets
                   ?.filter((ticketItem) => ticketItem.availableOnline)
                   .map((ticketItem) => (
-                    <label
-                      className={
-                        ticketItem.id === selectedTicketId
-                          ? "selected"
-                          : undefined
-                      }
-                      key={ticketItem.id}
-                    >
+                    <label className="ck-option" key={ticketItem.id}>
                       <input
                         checked={ticketItem.id === selectedTicketId}
                         name="ticket"
@@ -735,7 +763,7 @@ export function CheckoutPanel({
                         }}
                         type="radio"
                       />
-                      <span>
+                      <span className="ck-option__text">
                         <strong>{ticketItem.name}</strong>
                         <small>
                           {ticketItem.description ??
@@ -745,49 +773,51 @@ export function CheckoutPanel({
                             : ""}
                         </small>
                       </span>
-                      <Numeric>
+                      <span className="ck-money">
                         {ticketItem.price.amountMinor === 0
                           ? "Free"
-                          : formatMoney(
+                          : money(
                               ticketItem.price.amountMinor,
                               ticketItem.price.currency,
                             )}
-                      </Numeric>
+                      </span>
                     </label>
                   ))}
               </div>
-              <div className="checkout-quantity">
-                <span>
+              <div className="ck-between">
+                <span className="ck-option__text">
                   <strong>Quantity</strong>
                   <small>Up to 10 per order</small>
                 </span>
-                <div>
-                  <button
-                    aria-label="Decrease ticket quantity"
+                <div className="ck-stepper">
+                  <IconButton
                     disabled={ticketQuantity <= 1}
+                    label="Decrease ticket quantity"
                     onClick={() => {
                       setTicketQuantity((value) => Math.max(1, value - 1));
                       idempotencyKey.current = crypto.randomUUID();
                     }}
-                    type="button"
+                    variant="outline"
                   >
-                    <Minus aria-hidden size={15} />
-                  </button>
-                  <Numeric>{ticketQuantity}</Numeric>
-                  <button
-                    aria-label="Increase ticket quantity"
+                    <Icon name="minus" />
+                  </IconButton>
+                  <output aria-label="Tickets" aria-live="polite">
+                    {ticketQuantity}
+                  </output>
+                  <IconButton
                     disabled={
                       ticketQuantity >=
                       Math.min(10, selectedTicket?.remaining ?? 10)
                     }
+                    label="Increase ticket quantity"
                     onClick={() => {
                       setTicketQuantity((value) => Math.min(10, value + 1));
                       idempotencyKey.current = crypto.randomUUID();
                     }}
-                    type="button"
+                    variant="outline"
                   >
-                    <Plus aria-hidden size={15} />
-                  </button>
+                    <Icon name="plus" />
+                  </IconButton>
                 </div>
               </div>
             </>
@@ -795,55 +825,53 @@ export function CheckoutPanel({
             event.divisions.length > 0 &&
             selectedDivision &&
             !showDivisionChoices ? (
-            <div className="checkout-division-current">
-              <span>
-                <Check aria-hidden size={18} />
-              </span>
-              <div>
-                <strong>{selectedDivision.name}</strong>
-                <small>
-                  {divisionMeta(selectedDivision)} ·{" "}
-                  <Numeric>{selectedDivision.spotsRemaining}</Numeric> spots
-                </small>
+            <div className="ck-stack">
+              <div className="ck-between">
+                <span className="ck-option__text">
+                  <strong>{selectedDivision.name}</strong>
+                  <small>
+                    {divisionMeta(selectedDivision)} ·{" "}
+                    <span className="td-num">
+                      {selectedDivision.spotsRemaining}
+                    </span>{" "}
+                    spots
+                  </small>
+                </span>
+                {event.divisions.length > 1 && (
+                  <Button
+                    onClick={() => setShowDivisionChoices(true)}
+                    size="sm"
+                    variant="secondary"
+                  >
+                    Change
+                  </Button>
+                )}
               </div>
-              <div className="checkout-division-current__prices">
-                <span>
-                  <small>Team</small>
-                  <Numeric>
-                    {formatMoney(
+              <dl className="ck-lines">
+                <div>
+                  <dt>Team</dt>
+                  <dd>
+                    {money(
                       selectedDivision.teamPrice.amountMinor,
                       selectedDivision.teamPrice.currency,
                     )}
-                  </Numeric>
-                </span>
-                <span>
-                  <small>Player</small>
-                  <Numeric>
-                    {formatMoney(
+                  </dd>
+                </div>
+                <div>
+                  <dt>Player</dt>
+                  <dd>
+                    {money(
                       selectedDivision.playerPrice.amountMinor,
                       selectedDivision.playerPrice.currency,
                     )}
-                  </Numeric>
-                </span>
-              </div>
-              {event.divisions.length > 1 && (
-                <button
-                  onClick={() => setShowDivisionChoices(true)}
-                  type="button"
-                >
-                  Change
-                </button>
-              )}
+                  </dd>
+                </div>
+              </dl>
             </div>
           ) : event.divisions && event.divisions.length > 0 ? (
-            <div className="checkout-division-grid">
+            <div className="ck-options">
               {event.divisions.map((division) => (
-                <label
-                  className={
-                    division.id === selectedDivisionId ? "selected" : undefined
-                  }
-                  key={division.id}
-                >
+                <label className="ck-option" key={division.id}>
                   <input
                     checked={division.id === selectedDivisionId}
                     name="division"
@@ -852,27 +880,33 @@ export function CheckoutPanel({
                       setShowDivisionChoices(false);
                       idempotencyKey.current = crypto.randomUUID();
                     }}
+                    onClick={() => {
+                      // Choosing the division already chosen also closes the list.
+                      if (division.id === selectedDivisionId)
+                        setShowDivisionChoices(false);
+                    }}
                     type="radio"
                   />
-                  <span>
+                  <span className="ck-option__text">
                     <strong>{division.name}</strong>
                     <small>
                       {divisionMeta(division)} ·{" "}
-                      <Numeric>{division.spotsRemaining}</Numeric> spots
+                      <span className="td-num">{division.spotsRemaining}</span>{" "}
+                      spots
                     </small>
                   </span>
-                  <span>
-                    <Numeric>
+                  <span className="ck-option__end">
+                    <span className="ck-money">
                       {division.playerPrice.amountMinor === 0
                         ? "Free"
-                        : formatMoney(
+                        : money(
                             division.playerPrice.amountMinor,
                             division.playerPrice.currency,
                           )}
-                    </Numeric>
+                    </span>
                     <small>
                       per player ·{" "}
-                      {formatMoney(
+                      {money(
                         division.teamPrice.amountMinor,
                         division.teamPrice.currency,
                       )}{" "}
@@ -883,36 +917,35 @@ export function CheckoutPanel({
               ))}
             </div>
           ) : (
-            <div className="checkout-player">
-              <Check aria-hidden size={18} />
-              <span>
+            <div className="ck-between">
+              <span className="ck-option__text">
                 <strong>{event.kind.replaceAll("-", " ")}</strong>
                 <small>
-                  <Numeric>{event.spotsRemaining}</Numeric> of{" "}
-                  <Numeric>{event.capacity}</Numeric> spots remain
+                  <span className="td-num">{event.spotsRemaining}</span> of{" "}
+                  <span className="td-num">{event.capacity}</span> spots remain
                 </small>
               </span>
-              <Numeric>
+              <span className="ck-money">
                 {price.amountMinor === 0
                   ? "Free"
-                  : formatMoney(price.amountMinor, price.currency)}
-              </Numeric>
+                  : money(price.amountMinor, price.currency)}
+              </span>
             </div>
           )}
-        </article>
+        </section>
 
         {purchaseKind === "entry" && (
-          <article className="checkout-section">
-            <div className="checkout-section__heading">
-              <span>
-                <Numeric>2</Numeric>
+          <section aria-labelledby="ck-step-who" className="ck-step">
+            <div className="ck-step__head">
+              <span aria-hidden="true" className="ck-step__n">
+                2
               </span>
-              <h2>Who&apos;s playing</h2>
-              <Badge>Guardian rules enforced</Badge>
+              <h2 id="ck-step-who">Who&apos;s playing</h2>
+              <Chip kind="taxonomy">Guardian rules enforced</Chip>
             </div>
             <div
               aria-label="Choose the player registering"
-              className="checkout-participant-grid"
+              className="ck-options"
               role="radiogroup"
             >
               {participants.map((participant) => {
@@ -926,7 +959,7 @@ export function CheckoutPanel({
                 return (
                   <button
                     aria-checked={selected}
-                    className={`${selected ? "selected" : ""} ${eligibility.eligible ? "" : "ineligible"}`}
+                    className="ck-option"
                     disabled={!eligibility.eligible}
                     key={participant.person.id}
                     onClick={() => {
@@ -936,14 +969,14 @@ export function CheckoutPanel({
                     role="radio"
                     type="button"
                   >
-                    <span className="avatar">
-                      {participant.person.avatarUrl ? (
-                        <img alt="" src={participant.person.avatarUrl} />
-                      ) : (
-                        participant.person.initials
-                      )}
-                    </span>
-                    <span>
+                    <Avatar
+                      decorative
+                      name={participant.person.displayName}
+                      {...(participant.person.avatarUrl
+                        ? { src: participant.person.avatarUrl }
+                        : {})}
+                    />
+                    <span className="ck-option__text">
                       <strong>{participant.person.displayName}</strong>
                       <small>
                         {participant.label} ·{" "}
@@ -953,92 +986,109 @@ export function CheckoutPanel({
                           event.startsAt,
                         )}{" "}
                         ·{" "}
-                        <Numeric>
+                        <span className="td-num">
                           {participant.person.rating.display.toFixed(2)}
-                        </Numeric>
+                        </span>
                       </small>
                       <em>{eligibility.reason}</em>
                     </span>
-                    {selected && eligibility.eligible && (
-                      <Check aria-hidden size={17} />
+                    {selected && eligibility.eligible ? (
+                      <Icon name="check" />
+                    ) : (
+                      <span />
                     )}
                   </button>
                 );
               })}
             </div>
             {!selectedParticipantEligibility.eligible && (
-              <p className="checkout-inline-warning">
+              <Notice tone="warning">
                 {selectedParticipantEligibility.reason}. Choose another profile
                 or return to the event page for a matching division.
-              </p>
+                <div className="ck-actions">
+                  <Button
+                    href={`/events/${event.slug}`}
+                    size="sm"
+                    variant="secondary"
+                  >
+                    Back to the event
+                  </Button>
+                </div>
+              </Notice>
             )}
             {initialTeamClaimToken && (
-              <div className="checkout-invited-team-note">
-                <Link2 aria-hidden size={18} />
-                <span>
+              <p className="ck-fact">
+                <Icon name="connect" />
+                <span className="ck-option__text">
                   <strong>Your team spot is already claimed</strong>
                   <small>
                     This checkout covers only your player registration. The
                     captain&apos;s roster remains connected automatically.
                   </small>
                 </span>
-              </div>
+              </p>
             )}
-          </article>
+          </section>
         )}
 
         {organizingTeam && (
-          <article className="checkout-section checkout-team-section">
-            <div className="checkout-section__heading">
-              <span>
-                <Numeric>3</Numeric>
+          <section aria-labelledby="ck-step-team" className="ck-step">
+            <div className="ck-step__head">
+              <span aria-hidden="true" className="ck-step__n">
+                3
               </span>
-              <h2>Complete your team</h2>
-              <Badge>
+              <h2 id="ck-step-team">Complete your team</h2>
+              <Chip kind="taxonomy">
                 {selectedTeamSize}{" "}
                 {selectedTeamSize === 2 ? "players" : "people"}
-              </Badge>
+              </Chip>
             </div>
-            <p className="checkout-section-copy">
+            <p className="ck-copy">
               Search Duna or enter a phone or email. Invitations activate after
               your checkout starts; the team confirms when every player joins
               and completes required agreements.
             </p>
-            <div className="checkout-roster">
-              <article className="checkout-roster__captain">
-                <span className="avatar">
-                  {selectedParticipant?.person.initials ?? player.initials}
-                </span>
-                <span>
+            <ul className="ck-rows">
+              <li className="ck-row">
+                <Avatar
+                  decorative
+                  name={
+                    selectedParticipant?.person.displayName ??
+                    player.displayName
+                  }
+                />
+                <span className="ck-option__text">
                   <strong>
                     {selectedParticipant?.person.displayName ??
                       player.displayName}
                   </strong>
                   <small>Captain · ready</small>
                 </span>
-                <Check aria-hidden size={18} />
-              </article>
+                <Icon name="check" />
+              </li>
               {teamSlots.map((slot) => {
                 const selectedPerson =
                   slot.person ??
                   availableTeamPeopleById.get(slot.personId ?? "");
                 return (
-                  <article
-                    className={`checkout-roster__member ${selectedPerson || slot.inviteTarget ? "filled" : "open"}`}
-                    key={slot.index}
-                  >
-                    <span className="avatar">
-                      {selectedPerson?.avatarUrl ? (
-                        <img alt="" src={selectedPerson.avatarUrl} />
-                      ) : selectedPerson ? (
-                        selectedPerson.initials
-                      ) : slot.inviteTarget ? (
-                        <Mail aria-hidden size={18} />
-                      ) : (
-                        <UserPlus aria-hidden size={18} />
-                      )}
-                    </span>
-                    <span>
+                  <li className="ck-row" key={slot.index}>
+                    {selectedPerson ? (
+                      <Avatar
+                        decorative
+                        name={selectedPerson.displayName}
+                        {...(selectedPerson.avatarUrl
+                          ? { src: selectedPerson.avatarUrl }
+                          : {})}
+                      />
+                    ) : (
+                      <span aria-hidden="true" className="ck-slot">
+                        <Icon
+                          name={slot.inviteTarget ? "mail" : "user-plus"}
+                          size="inline"
+                        />
+                      </span>
+                    )}
+                    <span className="ck-option__text">
                       <strong>
                         {selectedPerson?.displayName ??
                           (slot.inviteTarget || `Player ${slot.index + 2}`)}
@@ -1051,9 +1101,9 @@ export function CheckoutPanel({
                             : "Open teammate spot"}
                       </small>
                     </span>
-                    {(selectedPerson || slot.inviteTarget) && (
-                      <button
-                        aria-label={`Remove player ${slot.index + 2}`}
+                    {selectedPerson || slot.inviteTarget ? (
+                      <IconButton
+                        label={`Remove player ${slot.index + 2}`}
                         onClick={() =>
                           updateTeamSlot(slot.index, {
                             mode: "duna",
@@ -1062,31 +1112,32 @@ export function CheckoutPanel({
                             inviteTarget: "",
                           })
                         }
-                        type="button"
                       >
-                        <Minus aria-hidden size={16} />
-                      </button>
+                        <Icon name="minus" />
+                      </IconButton>
+                    ) : (
+                      <span />
                     )}
-                  </article>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
 
             {teamSlots.some(
               (slot) => !slot.personId && slot.inviteTarget.trim().length === 0,
             ) && (
-              <div className="checkout-team-finder">
-                <label>
-                  <Search aria-hidden size={19} />
-                  <input
-                    aria-label="Search Duna players"
-                    onChange={(entry) => setTeamSearch(entry.target.value)}
-                    placeholder="Search by player, location, or rating"
-                    value={teamSearch}
-                  />
-                  {searchingTeammates && <small>Searching…</small>}
-                </label>
-                <div className="checkout-team-suggestions">
+              <div className="ck-stack">
+                <Input
+                  aria-label="Search Duna players"
+                  icon={<Icon name="search" />}
+                  onValueChange={(value) => setTeamSearch(String(value ?? ""))}
+                  placeholder="Search by player, location, or rating"
+                  value={teamSearch}
+                />
+                <p aria-live="polite" className="ck-copy">
+                  {searchingTeammates ? "Searching…" : ""}
+                </p>
+                <ul className="ck-rows">
                   {suggestedPlayers.map((candidate) => {
                     const metadata = searchMetadata.get(candidate.id);
                     const localEligibility = participantEligibility(
@@ -1106,167 +1157,157 @@ export function CheckoutPanel({
                         }
                       : localEligibility;
                     return (
-                      <article
-                        className={
-                          eligibility.eligible ? undefined : "ineligible"
-                        }
-                        key={candidate.id}
-                      >
-                        <span className="avatar">
-                          {candidate.avatarUrl ? (
-                            <img alt="" src={candidate.avatarUrl} />
-                          ) : (
-                            candidate.initials
-                          )}
-                        </span>
-                        <strong>{candidate.displayName}</strong>
-                        <small>
-                          {candidate.homeMarket}
-                          {metadata
-                            ? ` · ${metadata.gender.replaceAll("-", " ")}`
-                            : ""}
-                        </small>
-                        <span>
+                      <li className="ck-row" key={candidate.id}>
+                        <Avatar
+                          decorative
+                          name={candidate.displayName}
+                          {...(candidate.avatarUrl
+                            ? { src: candidate.avatarUrl }
+                            : {})}
+                        />
+                        <span className="ck-option__text">
+                          <strong>{candidate.displayName}</strong>
+                          <small>
+                            {candidate.homeMarket}
+                            {metadata
+                              ? ` · ${metadata.gender.replaceAll("-", " ")}`
+                              : ""}{" "}
+                            ·{" "}
+                            <span className="td-num">
+                              {candidate.rating.display.toFixed(2)}
+                            </span>
+                          </small>
                           <em>{eligibility.reason}</em>
-                          <Numeric>
-                            {candidate.rating.display.toFixed(2)}
-                          </Numeric>
                         </span>
-                        <button
+                        <Button
+                          aria-label={`Add ${candidate.displayName}`}
                           disabled={!eligibility.eligible}
+                          icon={<Icon name="plus" />}
                           onClick={() => addTeamPerson(candidate.id)}
-                          type="button"
+                          size="sm"
+                          variant="secondary"
                         >
-                          <Plus aria-hidden size={15} /> Add
-                        </button>
-                      </article>
+                          Add
+                        </Button>
+                      </li>
                     );
                   })}
-                </div>
-                <div className="checkout-team-invite-row">
-                  <Mail aria-hidden size={18} />
-                  <input
-                    onChange={(entry) => setInviteTarget(entry.target.value)}
-                    placeholder="Invite with email or mobile number"
-                    value={inviteTarget}
-                  />
-                  <button
+                </ul>
+                <div className="ck-inline">
+                  <Field label="Invite with email or mobile number">
+                    <Input
+                      icon={<Icon name="mail" />}
+                      onValueChange={(value) =>
+                        setInviteTarget(String(value ?? ""))
+                      }
+                      value={inviteTarget}
+                    />
+                  </Field>
+                  <Button
                     disabled={inviteTarget.trim().length < 3}
                     onClick={addTeamInvite}
-                    type="button"
+                    variant="secondary"
                   >
                     Send after payment
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
 
-            <div className="checkout-team-completion">
-              <span>
-                <strong>
-                  {1 +
-                    teamSlots.filter(
-                      (slot) => slot.personId || slot.inviteTarget,
-                    ).length}{" "}
-                  of {selectedTeamSize} players added
-                </strong>
-                <small>
-                  Registration becomes complete when at least {selectedTeamSize}{" "}
-                  players have claimed and paid their required share.
-                </small>
-              </span>
-              <div>
-                <i
-                  style={{
-                    width: `${((1 + teamSlots.filter((slot) => slot.personId || slot.inviteTarget).length) / selectedTeamSize) * 100}%`,
-                  }}
-                />
-              </div>
-            </div>
+            <Progress
+              label={`${addedPlayers} of ${selectedTeamSize} players added`}
+              max={selectedTeamSize}
+              value={addedPlayers}
+            />
+            <p className="ck-copy">
+              Registration becomes complete when at least {selectedTeamSize}{" "}
+              players have claimed and paid their required share.
+            </p>
 
-            <div className="checkout-team-payment">
+            <div aria-label="Who pays" className="ck-options" role="radiogroup">
               <button
-                className={teamPaymentMode === "self" ? "active" : undefined}
+                aria-checked={teamPaymentMode === "self"}
+                className="ck-option ck-option--plain"
                 onClick={() => {
                   setTeamPaymentMode("self");
                   idempotencyKey.current = crypto.randomUUID();
                 }}
+                role="radio"
                 type="button"
               >
-                <span>
+                <span className="ck-option__text">
                   <strong>Pay my registration</strong>
                   <small>Each teammate gets a link to claim and pay</small>
                 </span>
-                <Numeric>
-                  {formatMoney(
+                <span className="ck-money">
+                  {money(
                     selectedDivision?.playerPrice.amountMinor ??
                       price.amountMinor,
                     selectedDivision?.playerPrice.currency ?? price.currency,
                   )}
-                </Numeric>
+                </span>
               </button>
               <button
-                className={teamPaymentMode === "team" ? "active" : undefined}
+                aria-checked={teamPaymentMode === "team"}
+                className="ck-option ck-option--plain"
                 onClick={() => {
                   setTeamPaymentMode("team");
                   idempotencyKey.current = crypto.randomUUID();
                 }}
+                role="radio"
                 type="button"
               >
-                <span>
+                <span className="ck-option__text">
                   <strong>Pay for the whole team</strong>
                   <small>
                     You can edit invitations until registration closes
                   </small>
                 </span>
-                <Numeric>
-                  {formatMoney(
+                <span className="ck-money">
+                  {money(
                     selectedDivision?.teamPrice.amountMinor ??
                       price.amountMinor,
                     selectedDivision?.teamPrice.currency ?? price.currency,
                   )}
-                </Numeric>
+                </span>
               </button>
             </div>
-          </article>
+          </section>
         )}
 
         {applicablePolicies.length > 0 && (
-          <article className="checkout-section checkout-agreements">
-            <div className="checkout-section__heading">
-              <span>
-                <Numeric>
-                  {organizingTeam ? 4 : purchaseKind === "entry" ? 3 : 2}
-                </Numeric>
+          <section aria-labelledby="ck-step-agree" className="ck-step">
+            <div className="ck-step__head">
+              <span aria-hidden="true" className="ck-step__n">
+                {stepNumber.agreements}
               </span>
-              <h2>Policies + waivers</h2>
-              <Badge tone="warning">{requiredPolicies.length} required</Badge>
+              <h2 id="ck-step-agree">Policies + waivers</h2>
+              <Chip kind="status" tone="warning">
+                {requiredPolicies.length} required
+              </Chip>
             </div>
-            <p className="checkout-section-copy">
+            <p className="ck-copy">
               Required waivers unlock after you reach the end. Duna records the
               exact document and acceptance state with your order.
             </p>
-            <div className="checkout-agreement-list">
+            <div className="ck-stack">
               {applicablePolicies.map((policy) => {
                 const mustRead =
                   policy.kind === "waiver" || policy.requireFullScroll;
                 const read = !mustRead || readPolicyIds.includes(policy.id);
                 const accepted = acceptedPolicyIds.includes(policy.id);
                 return (
-                  <article key={policy.id}>
-                    <header>
-                      <span>
-                        <ShieldCheck aria-hidden size={17} />
+                  <article className="ck-doc" key={policy.id}>
+                    <header className="ck-between">
+                      <p className="ck-fact">
+                        <Icon name="policy" />
                         <strong>{policy.title}</strong>
-                      </span>
-                      <Badge
-                        tone={policy.kind === "waiver" ? "warning" : "neutral"}
-                      >
-                        {policy.kind}
-                      </Badge>
+                      </p>
+                      <Chip kind="taxonomy">{policy.kind}</Chip>
                     </header>
                     <div
-                      className="checkout-agreement-scroll"
+                      aria-label={`${policy.title}: full text`}
+                      className="ck-doc__scroll"
                       onScroll={(scrollArea) => {
                         const target = scrollArea.currentTarget;
                         if (
@@ -1280,131 +1321,129 @@ export function CheckoutPanel({
                           );
                         }
                       }}
+                      role="region"
                       tabIndex={0}
                     >
                       {policy.markdown}
                       {mustRead && (
-                        <span className="checkout-agreement-end">
+                        <span className="ck-doc__end">
                           End of {policy.kind}
                         </span>
                       )}
                     </div>
-                    <label>
-                      <input
-                        checked={accepted}
-                        disabled={!read}
-                        onChange={(acceptance) =>
-                          setAcceptedPolicyIds((current) =>
-                            acceptance.target.checked
-                              ? [...current, policy.id]
-                              : current.filter((id) => id !== policy.id),
-                          )
-                        }
-                        type="checkbox"
-                      />
-                      <span>
-                        <strong>
-                          {read
-                            ? `I agree to ${policy.title}`
-                            : "Scroll to the end to continue"}
-                        </strong>
-                        {policy.required
+                    <Checkbox
+                      checked={accepted}
+                      description={
+                        policy.required
                           ? "Required for this purchase"
-                          : "Optional acknowledgement"}
-                      </span>
-                    </label>
+                          : "Optional acknowledgement"
+                      }
+                      disabled={!read}
+                      label={
+                        read
+                          ? `I agree to ${policy.title}`
+                          : "Scroll to the end to continue"
+                      }
+                      onCheckedChange={(checked) =>
+                        setAcceptedPolicyIds((current) =>
+                          checked === true
+                            ? [
+                                ...current.filter((id) => id !== policy.id),
+                                policy.id,
+                              ]
+                            : current.filter((id) => id !== policy.id),
+                        )
+                      }
+                    />
                   </article>
                 );
               })}
             </div>
-          </article>
+          </section>
         )}
 
-        <article className="checkout-section">
-          <div className="checkout-section__heading">
-            <span>
-              <Numeric>
-                {applicablePolicies.length
-                  ? organizingTeam
-                    ? 5
-                    : purchaseKind === "entry"
-                      ? 4
-                      : 3
-                  : organizingTeam
-                    ? 4
-                    : purchaseKind === "entry"
-                      ? 3
-                      : 2}
-              </Numeric>
+        <section aria-labelledby="ck-step-pay" className="ck-step">
+          <div className="ck-step__head">
+            <span aria-hidden="true" className="ck-step__n">
+              {stepNumber.pay}
             </span>
-            <h2>Pay your way</h2>
+            <h2 id="ck-step-pay">Pay your way</h2>
           </div>
-          <label className="payment-choice">
-            <input checked={false} disabled readOnly type="checkbox" />
-            <WalletCards aria-hidden size={21} />
-            <span>
-              <strong>Use Duna Wallet</strong>
-              <small>
-                <Numeric>
-                  {formatMoney(walletAvailableMinor, price.currency)}
-                </Numeric>{" "}
-                available · split tender activates with production wallet rails
-              </small>
-            </span>
-            <Numeric>{formatMoney(0, price.currency)}</Numeric>
-          </label>
-          {pricing.totalMinor > 0 && (
-            <label className="payment-choice selected">
-              <input defaultChecked name="payment" type="radio" />
-              <CreditCard aria-hidden size={21} />
-              <span>
-                <strong>Secure checkout</strong>
-                <small>Choose a saved card or another supported method</small>
+          <div className="ck-options">
+            <div className="ck-option" data-off="">
+              <Icon name="wallet" />
+              <span className="ck-option__text">
+                <strong>Use Duna Wallet</strong>
+                <small>
+                  <span className="td-num">
+                    {money(walletAvailableMinor, price.currency)}
+                  </span>{" "}
+                  available · split tender activates with production wallet
+                  rails
+                </small>
               </span>
-              <Numeric>
-                {formatMoney(pricing.totalMinor, price.currency)}
-              </Numeric>
-            </label>
-          )}
-        </article>
+              <span className="ck-money">{money(0, price.currency)}</span>
+            </div>
+            {pricing.totalMinor > 0 && (
+              <label className="ck-option">
+                <input defaultChecked name="payment" type="radio" />
+                <span className="ck-option__text">
+                  <strong>Secure checkout</strong>
+                  <small>Choose a saved card or another supported method</small>
+                </span>
+                <span className="ck-money">
+                  {money(pricing.totalMinor, price.currency)}
+                </span>
+              </label>
+            )}
+          </div>
+        </section>
 
         {!isDunaPlus &&
           event.kind !== "tournament" &&
           event.kind !== "league" && (
-            <article className="checkout-plus">
-              <div>
-                <Badge tone="positive">Premium</Badge>
-                <h3>Make the Duna service fee disappear.</h3>
-                <p>
-                  Start at $9.99/month. Pause any time, up to four months each
-                  year.
-                </p>
+            <section aria-labelledby="ck-premium" className="ck-step">
+              <div className="ck-step__head">
+                <h2 id="ck-premium">Make the Duna service fee disappear.</h2>
+                <Chip kind="status" tone="positive">
+                  Premium
+                </Chip>
               </div>
-              <Link href="/app/settings">View Premium</Link>
-            </article>
+              <p className="ck-copy">
+                Start at $9.99/month. Pause any time, up to four months each
+                year.
+              </p>
+              <div className="ck-actions">
+                <Button href="/app/settings" size="sm" variant="secondary">
+                  View Premium
+                </Button>
+              </div>
+            </section>
           )}
-      </section>
+      </div>
 
-      <aside className="checkout-summary">
-        <div className="checkout-summary__art">
-          <Badge>
-            {purchaseKind === "ticket"
-              ? "Event ticket"
-              : event.kind.replaceAll("-", " ")}
-          </Badge>
-        </div>
-        <h2>{event.title}</h2>
-        <p>{event.venueName}</p>
-        <p className="checkout-summary__division">
+      <aside aria-labelledby="ck-summary" className="ck-summary">
+        <Chip kind="taxonomy">
           {purchaseKind === "ticket"
-            ? selectedTicket?.name
-            : selectedDivision
-              ? `${selectedDivision.name} · ${divisionMeta(selectedDivision)}`
-              : event.kind.replaceAll("-", " ")}
-        </p>
-        <div className="checkout-summary__math">
-          <span>
-            <small>
+            ? "Event ticket"
+            : event.kind.replaceAll("-", " ")}
+        </Chip>
+        <div className="ck-option__text">
+          <h2 className="ck-h2" id="ck-summary">
+            {event.title}
+          </h2>
+          <small>{event.venueName}</small>
+          <small>
+            {purchaseKind === "ticket"
+              ? selectedTicket?.name
+              : selectedDivision
+                ? `${selectedDivision.name} · ${divisionMeta(selectedDivision)}`
+                : event.kind.replaceAll("-", " ")}
+          </small>
+        </div>
+        <dl className="ck-lines">
+          <div>
+            <dt>
               {purchaseKind === "ticket"
                 ? `${ticketQuantity} ticket${ticketQuantity === 1 ? "" : "s"}`
                 : organizingTeam && teamPaymentMode === "team"
@@ -1412,48 +1451,43 @@ export function CheckoutPanel({
                   : organizingTeam
                     ? "Your player registration"
                     : "Registration"}
-            </small>
-            <Numeric>
-              {formatMoney(pricing.subtotalMinor, price.currency)}
-            </Numeric>
-          </span>
+            </dt>
+            <dd>{money(pricing.subtotalMinor, price.currency)}</dd>
+          </div>
           {pricing.fees.map((fee) => (
-            <span key={fee.id}>
-              <small>{fee.label}</small>
-              <Numeric>{formatMoney(fee.amountMinor, price.currency)}</Numeric>
-            </span>
+            <div key={fee.id}>
+              <dt>{fee.label}</dt>
+              <dd>{money(fee.amountMinor, price.currency)}</dd>
+            </div>
           ))}
           {isDunaPlus && (
-            <span className="positive">
-              <small>Premium service-fee waiver</small>
-              <span>Included</span>
-            </span>
+            <div>
+              <dt>Premium service-fee waiver</dt>
+              <dd>Included</dd>
+            </div>
           )}
-          <span className="checkout-summary__total">
-            <strong>Total</strong>
-            <Numeric>{formatMoney(pricing.totalMinor, price.currency)}</Numeric>
-          </span>
-        </div>
+          <div className="ck-lines__total">
+            <dt>Total</dt>
+            <dd>{money(pricing.totalMinor, price.currency)}</dd>
+          </div>
+        </dl>
         {purchaseKind === "ticket" && selectedTicket?.approvalRequired && (
-          <div className="checkout-summary__team">
-            <ShieldCheck aria-hidden size={17} />
-            <span>
+          <p className="ck-fact">
+            <Icon name="policy" />
+            <span className="ck-option__text">
               <strong>Host approval required</strong>
               <small>
                 Payment reserves the ticket; scanning unlocks after approval.
               </small>
             </span>
-          </div>
+          </p>
         )}
         {organizingTeam && (
-          <div className="checkout-summary__team">
-            <UsersRound aria-hidden size={17} />
-            <span>
+          <p className="ck-fact">
+            <Icon name="users" />
+            <span className="ck-option__text">
               <strong>
-                {1 +
-                  teamSlots.filter((slot) => slot.personId || slot.inviteTarget)
-                    .length}{" "}
-                of {selectedTeamSize} players added
+                {addedPlayers} of {selectedTeamSize} players added
               </strong>
               <small>
                 {rosterComplete
@@ -1463,12 +1497,12 @@ export function CheckoutPanel({
                   : "Complete every player slot"}
               </small>
             </span>
-          </div>
+          </p>
         )}
         {requiredPolicies.length > 0 && (
-          <div className="checkout-summary__team">
-            <ShieldCheck aria-hidden size={17} />
-            <span>
+          <p className="ck-fact">
+            <Icon name="policy" />
+            <span className="ck-option__text">
               <strong>
                 {
                   requiredPolicies.filter((policy) =>
@@ -1483,12 +1517,23 @@ export function CheckoutPanel({
                   : "Review required documents"}
               </small>
             </span>
-          </div>
+          </p>
         )}
-        {error && <p role="alert">{error}</p>}
-        <button
-          className="checkout-summary__pay"
-          disabled={isPending || !canCheckout}
+        {error && (
+          <Notice role="alert" title="Checkout didn’t start" tone="danger">
+            {error} Nothing was charged.
+          </Notice>
+        )}
+        <Button
+          block
+          className="ck-pay"
+          data-agent-confirm={
+            pricing.totalMinor > 0
+              ? `Continues to payment of ${money(pricing.totalMinor, price.currency)} for ${event.title}`
+              : `Confirms a free registration for ${event.title}`
+          }
+          disabled={!canCheckout || !online}
+          loading={isPending}
           onClick={() => {
             setError(undefined);
             startTransition(async () => {
@@ -1556,8 +1601,9 @@ export function CheckoutPanel({
               );
             });
           }}
+          size="lg"
+          variant="primary"
         >
-          <LockKeyhole aria-hidden size={17} />
           {isPending
             ? "Securing your purchase…"
             : !rosterComplete
@@ -1565,13 +1611,19 @@ export function CheckoutPanel({
               : !policiesAccepted
                 ? "Review required agreements"
                 : pricing.totalMinor > 0
-                  ? `Continue to payment · ${formatMoney(pricing.totalMinor, price.currency)}`
+                  ? `Continue to payment · ${money(pricing.totalMinor, price.currency)}`
                   : purchaseKind === "ticket"
                     ? "Confirm free tickets"
                     : "Confirm free registration"}
-        </button>
-        <p className="checkout-summary__trust">
-          <ShieldCheck aria-hidden size={16} />
+        </Button>
+        {!online ? (
+          <p className="ck-copy" role="status">
+            You are offline. Checkout starts with a connection; your choices
+            stay on this page.
+          </p>
+        ) : null}
+        <p className="ck-trust">
+          <Icon name="policy" size="inline" />
           Payments are processed securely. Card details never touch Duna.
         </p>
       </aside>
