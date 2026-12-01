@@ -359,18 +359,19 @@ for the clubs that ask. Nothing in the contract has to change to add it.
 
 ## Defaults chosen
 
-| Decision                       | Default                                                                           |
-| ------------------------------ | --------------------------------------------------------------------------------- |
-| Window                         | 60 minutes before the start to the end                                            |
-| Listed as too early / too late | Starts within 6 hours / ended within 2 hours                                      |
-| Auto-confirm                   | Off; 3-second countdown when a club turns it on                                   |
-| Self check-in                  | Off                                                                               |
-| Code refresh                   | 30-second windows; "fresh" for 90 seconds; stale codes still resolve              |
-| Scan time accepted             | Up to 24 hours old (a kept scan), 5 minutes ahead                                 |
-| Scanner speed                  | Every character within 50 ms of the last                                          |
-| Junior on a check-in surface   | First name and last initial, no photo, for every role                             |
-| A role with no payment scope   | Told to send the person to the desk, not that money is owed                       |
-| Open play on a membership      | Any active plan at the club (plans do not say which include open play)            |
-| Override                       | Staff who manage sessions, with a reason; never a coach                           |
-| Search by name                 | The desk only; a coach scans                                                      |
-| Demo mode                      | Eight fictional people with fixed codes; a confirm is not kept between page loads |
+| Decision                       | Default                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| Window                         | 60 minutes before the start to the end                                                 |
+| Listed as too early / too late | Starts within 6 hours / ended within 2 hours                                           |
+| Auto-confirm                   | Off; 3-second countdown when a club turns it on                                        |
+| Self check-in                  | Off                                                                                    |
+| Code refresh                   | 30-second windows; "fresh" for 90 seconds; stale codes still resolve                   |
+| Scan time accepted             | Up to 24 hours old (a kept scan), 5 minutes ahead                                      |
+| Scanner speed                  | Every character within 50 ms of the last                                               |
+| Junior on a check-in surface   | First name and last initial, no photo, for every role                                  |
+| A role with no payment scope   | Told to send the person to the desk, not that money is owed                            |
+| Open play on a membership      | Any active plan at the club (plans do not say which include open play)                 |
+| Override                       | Staff who manage sessions, with a reason; never a coach                                |
+| Search by name                 | The desk only; a coach scans                                                           |
+| The desk's place               | The station does not send `placeId` yet: a club with several places ranks by time only |
+| Demo mode                      | Eight fictional people with fixed codes; a confirm is not kept between page loads      |
