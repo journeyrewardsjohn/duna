@@ -257,9 +257,60 @@ Without a database every procedure answers from one demo event (a four-team
 bracket part-way through, two courts) through the same model. A change
 returns what it would have done and saves nothing; the demo club never sends.
 
+## The apps (M-LIVE)
+
+**Player** (`apps/player/src/features/event-day/`)
+
+- **Event day** (`duna://events/<slug>/my-day`, the card at the top of Play
+  and on a live event in Find): the court, the time and the opponent on a
+  Night court surface, "you're up in 2 matches" (counted from the matches
+  still to play on that court; said as nothing when it is not known), the
+  event's courts with the player's lit and the ones in play dotted, the day in
+  order, what happens next, the pool, "my path" and the bracket one round at a
+  time. A King / Queen of the Beach player also sees their rotation, points,
+  rank and next heat with its court. A guardian opens it for their junior;
+  someone not entered sees the event without "my" answer.
+- A court move turns the number over once, moves the lit court, floats one
+  notice and gives one haptic. The day is saved on the phone each time it
+  loads and shows without signal as "Offline. Showing 10:32 AM". The event is
+  polled by its version (5 s, paused in the background, backing off on
+  errors); "my day" is read again when the version moves.
+- **Find a player** and a player's or team's page (today, what happens next,
+  results, follow the team), and "Hide me from event search".
+- "Keep score" and "Add a result" open the existing scoring flows.
+
+**Pro** (`apps/pro/src/features/live/`)
+
+- **Courts** (it replaced the tournament desk): how the day stands (live,
+  delayed, minutes behind: the lateness of the most overdue match that has
+  not started), courts filtered to Needs me, Live, Up next and Open; assign
+  the ready match, call teams (the row then says how many opened it), move,
+  delay, forfeit; the "Next free court" card with Approve and Not now; King /
+  Queen of the Beach heats; a walk-in team; Find a player with Call to court
+  and check-in state ("Check in" opens the pass scanner).
+- **Assign the next free court automatically** is a setting on Courts for
+  people who may assign courts. It is off by default; turning it on or off
+  asks once and says what it does (`setAutoAssignCourts`).
+- **Score sheet**: two large targets and Undo, on the existing courtside
+  procedures and the same on-device queue. The point that would end the match
+  asks first and shows what advances (`recordMatchResultPreview`, for people
+  who may record results). A director can end a match by hand.
+- **Without signal** entries wait on the phone ("Waiting to send") and are
+  sent oldest first.
+- **Two devices, one match.** Only one device scores a match. If another
+  device is the match's scoring device, **the other device's score stands**
+  and this phone's unsent entries can only be put aside. If it is the same
+  device but the server's log moved on without this phone's entries, a person
+  chooses: "Keep the sent score", or **"Keep this phone's score"**, which
+  takes back what was sent since (one undo each) and then sends this phone's
+  entries, and is offered only while the server's log still begins with what
+  this phone had. A director can always record the result that stands.
+- A scorer sees only their court and only the score sheet. No money is read
+  or shown; the walk-in sheet takes the cash amount a person typed.
+
 ## Not built
 
-- The screens (HQ desk, public pages, Player, Pro).
+- The HQ desk and the public pages.
 - A realtime channel. The snapshot is built for polling; the old 2-second
   `liveMatch` poll and 30-second desk refresh are untouched.
 - Refunding or charging the difference when a fee changes.

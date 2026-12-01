@@ -121,6 +121,7 @@ export function parseDevShellUrl(url: string | null): DevShellLink | null {
       ...(entryId ? { entryId } : {}),
       ...(matchId ? { matchId } : {}),
       ...(personId ? { personId } : {}),
+      ...(query.get("intent") ? { intent: query.get("intent")! } : {}),
     });
   }
   const sheet = query.get("sheet");

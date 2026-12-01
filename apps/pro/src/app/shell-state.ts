@@ -31,10 +31,17 @@ export interface RouteParams {
   readonly conversationId?: string;
   /** Messages: a session or booking group ("event:…", "rental:…"). */
   readonly audienceKey?: string;
+  /** Score sheet: "end" opens on ending the match by hand. */
+  readonly intent?: string;
 }
 
 export interface RouteEntry extends RouteParams {
   readonly key: RouteKey;
+  /**
+   * The window this one was opened over (M-LIVE): closing returns to it
+   * instead of the tab (the score sheet over Courts).
+   */
+  readonly parent?: RouteEntry;
   /** Changes on every open, so re-opening the same route re-applies its params. */
   readonly nonce: number;
 }
@@ -53,6 +60,8 @@ export type ShellAction =
       readonly type: "open";
       readonly route: RouteKey;
       readonly nonce?: number;
+      /** Keep the window showing underneath; closing returns to it. */
+      readonly push?: boolean;
     } & RouteParams)
   | { readonly type: "back"; readonly tab: TabKey }
   | { readonly type: "close-window" }
@@ -83,6 +92,7 @@ const PARAM_KEYS = [
   "matchId",
   "conversationId",
   "audienceKey",
+  "intent",
 ] as const satisfies readonly (keyof RouteParams)[];
 
 function paramsOf(action: RouteParams): RouteParams {
@@ -127,11 +137,15 @@ export function shellReducer(
       const home = state.window?.from ?? state.tab;
       if (definition.presentation === "window") {
         // Over whatever is showing; closing returns there.
+        const under = action.push ? state.window?.entry : undefined;
         return {
           ...state,
           tab: home,
           sheet: null,
-          window: { entry, from: home },
+          window: {
+            entry: under ? { ...entry, parent: under } : entry,
+            from: home,
+          },
         };
       }
       const tab = definition.tab ?? home;
@@ -146,9 +160,13 @@ export function shellReducer(
     case "back":
       if (!state.stacks[action.tab]) return state;
       return { ...state, stacks: { ...state.stacks, [action.tab]: null } };
-    case "close-window":
+    case "close-window": {
       if (!state.window) return state;
+      const under = state.window.entry.parent;
+      if (under)
+        return { ...state, window: { entry: under, from: state.window.from } };
       return { ...state, tab: state.window.from, window: null };
+    }
     case "open-sheet":
       return { ...state, sheet: "new" };
     case "close-sheet":

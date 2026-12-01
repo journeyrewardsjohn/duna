@@ -29,6 +29,15 @@ export interface RouteEntry {
   readonly targetId?: string;
   /** Court times: the day, length and kind of booking to open on. */
   readonly court?: CourtRouteOptions;
+  /** Event day: the junior whose day it is (a verified guardian's view). */
+  readonly personId?: string;
+  /** A player's page in an event: "player:<key>" or "team:<id>", then the name. */
+  readonly subject?: string;
+  /**
+   * The route this one was pushed over (M-LIVE): Back returns to it instead
+   * of the tab's root (event day, then Find a player, then the player).
+   */
+  readonly parent?: RouteEntry;
   /** Changes on every open, so re-opening the same route re-applies its intent. */
   readonly nonce: number;
 }
@@ -57,6 +66,10 @@ export type ShellAction =
       readonly prompt?: string;
       readonly targetId?: string;
       readonly court?: CourtRouteOptions;
+      readonly personId?: string;
+      readonly subject?: string;
+      /** Keep the route showing in this tab underneath; Back returns to it. */
+      readonly push?: boolean;
       readonly nonce?: number;
     }
   | { readonly type: "back"; readonly tab: TabKey }
@@ -106,6 +119,8 @@ export function shellReducer(
         ...(action.prompt ? { prompt: action.prompt } : {}),
         ...(action.targetId ? { targetId: action.targetId } : {}),
         ...(action.court ? { court: action.court } : {}),
+        ...(action.personId ? { personId: action.personId } : {}),
+        ...(action.subject ? { subject: action.subject } : {}),
         nonce: action.nonce ?? nextNonce(),
       };
       if (definition.presentation === "window") {
@@ -115,17 +130,26 @@ export function shellReducer(
           window: { entry, from: state.window?.from ?? state.tab },
         };
       }
+      const under = action.push ? state.stacks[definition.tab] : null;
       return {
         ...state,
         tab: definition.tab,
         sheet: null,
         window: null,
-        stacks: { ...state.stacks, [definition.tab]: entry },
+        stacks: {
+          ...state.stacks,
+          [definition.tab]: under ? { ...entry, parent: under } : entry,
+        },
       };
     }
-    case "back":
-      if (!state.stacks[action.tab]) return state;
-      return { ...state, stacks: { ...state.stacks, [action.tab]: null } };
+    case "back": {
+      const shown = state.stacks[action.tab];
+      if (!shown) return state;
+      return {
+        ...state,
+        stacks: { ...state.stacks, [action.tab]: shown.parent ?? null },
+      };
+    }
     case "close-window":
       if (!state.window) return state;
       return { ...state, tab: state.window.from, window: null };
