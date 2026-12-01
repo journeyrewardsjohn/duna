@@ -167,8 +167,9 @@ export const providerRegistry = {
     features: ["invites.sms"],
   },
   imageGeneration: {
-    label: "Higgsfield (image generation)",
-    productionNote: "A Higgsfield workspace and API token.",
+    label: "Higgsfield (image and video generation)",
+    productionNote:
+      "A Higgsfield workspace and API token. Also makes club membership card backgrounds and logo improvements.",
     requires: [["HIGGSFIELD_API_TOKEN"], ["HIGGSFIELD_WORKSPACE_ID"]],
     features: [],
   },

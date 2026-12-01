@@ -9,6 +9,8 @@
 import { formatMoney } from "@duna/core";
 import {
   assignWalletArt,
+  withPublishedBackgrounds,
+  type PublishedCardBackground,
   clubSummaryCard,
   creditsFact,
   formatCardDate,
@@ -173,6 +175,8 @@ export interface WalletModelInput {
   readonly passOverride?: MembershipPassData;
   /** The credential read from this phone's secure store (offline). */
   readonly savedPass?: MembershipPassData | null;
+  /** Clubs' published card backgrounds; clubs without one keep Duna's art. */
+  readonly backgrounds?: readonly PublishedCardBackground[];
 }
 
 const date = (iso: string, timeZone: string, year = false) =>
@@ -429,7 +433,14 @@ export function buildWalletModel(input: WalletModelInput): WalletModel {
     };
   });
 
-  const ordered = orderWalletCards(cards);
+  // A junior's card is "<club>:<junior>": it wears its club's background too.
+  const ordered = orderWalletCards(
+    withPublishedBackgrounds(
+      cards,
+      input.backgrounds ?? [],
+      (card) => card.id.split(":")[0]!,
+    ),
+  );
   const money: WalletModel["money"] =
     input.money === null
       ? null

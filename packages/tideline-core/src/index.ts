@@ -17,6 +17,7 @@ export * from "./time-rail";
 export * from "./sun-arc";
 export * from "./conditions-view";
 export * from "./wallet";
+export * from "./card-background";
 export * from "./qr";
 export * from "./scorekeeper";
 export * from "./scorekeeper-memory";

@@ -86,6 +86,17 @@ module for module against the `qrcode` package).
   colour gets derived art and every other club a stable set piece by its id;
   `assignWalletArt` keeps neighbours different.
 
+### A club's generated background (BRAND, 1 December 2026)
+
+A club's owner or admin can have Duna make a looping background in HQ and
+publish it to members' cards: [`docs/product/club-brand.md`](../product/club-brand.md).
+It reaches the card as `art={{ source: "upload", poster, still, loop: { mp4, bytes } }}`
+with the stored scrim as `contrast` (`publishedCardArt` in
+`@duna/tideline-core`), and one rule decides when the loop plays on web and
+native (`cardLoopDecision`): the selected card only, the poster first, the
+still under reduced motion, nothing off screen, in low power or data saver,
+and on cellular only when the loop is 1.5 MB or smaller.
+
 ### Art registry: adding painted stills and loops
 
 Each Duna piece is a shader recipe (`packages/ui/src/tideline/identity/card-art.tsx`,

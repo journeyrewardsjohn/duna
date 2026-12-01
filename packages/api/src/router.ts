@@ -47,6 +47,7 @@ import { streamHostsAdminRouter } from "./routers/stream-hosts";
 import { premiumIapPlayerRouter } from "./routers/premium-iap";
 import { loadAppleEntitlementSafely } from "./services/premium-iap";
 import { setupOperatorRouter } from "./routers/setup";
+import { brandOperatorRouter, brandPlayerRouter } from "./routers/brand";
 import { payOperatorRouter } from "./routers/pay";
 import { teamAvailabilityOperatorRouter } from "./routers/team-availability";
 import { scheduleOperatorRouter } from "./routers/schedule";
@@ -8823,6 +8824,8 @@ const playerRouter = router({
   // W3-0 seams (schema steward): fees and Premium, households, terms.
   fees: feesPlayerRouter,
   households: householdsPlayerRouter,
+  // BRAND: published membership card backgrounds for a member's cards.
+  brand: brandPlayerRouter,
   legal: legalPlayerRouter,
   participation: participationPlayerRouter,
   lessons: lessonsPlayerRouter,
@@ -14413,6 +14416,8 @@ const operatorRouter = router({
     ),
   // R3 domain seams: code lives in ./routers/<domain>.ts (see ./routers/README.md).
   setup: setupOperatorRouter,
+  // BRAND: the club's logo and membership card backgrounds.
+  brand: brandOperatorRouter,
   pay: payOperatorRouter,
   teamAvailability: teamAvailabilityOperatorRouter,
   teamPay: teamPayOperatorRouter,

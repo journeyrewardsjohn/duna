@@ -108,6 +108,25 @@ export async function loadWallet(card?: string): Promise<WalletPageData> {
         : load(() => caller.player.predictionWallet(), "predictions"),
     ]);
 
+  // Published card backgrounds for the clubs on the cards. A failed read
+  // leaves every card on Duna's art; it never fails the wallet.
+  const clubIds = [
+    ...new Set([
+      ...(clubs.state === "ok" ? clubs.data : []).map((c) => c.organizationId),
+      ...(family?.state === "ok" ? family.data : []).map(
+        (row) => row.organizationId,
+      ),
+    ]),
+  ].slice(0, 40);
+  const backgrounds =
+    clubIds.length && !noDatabase
+      ? await load(
+          () =>
+            caller.player.brand.cardBackgrounds({ organizationIds: clubIds }),
+          "card-backgrounds",
+        )
+      : null;
+
   const demo = demoCount !== null && !acting;
   const sample = demo ? demoWallet(demoCount, new Date()) : null;
   const model = buildWalletModel({
@@ -130,6 +149,9 @@ export async function loadWallet(card?: string): Promise<WalletPageData> {
     money,
     predictions,
     timeZone,
+    ...(backgrounds?.state === "ok" && !sample
+      ? { backgrounds: backgrounds.data }
+      : {}),
     ...(card ? { card } : {}),
     ...(sample ? { passOverride: sample.pass } : {}),
   });

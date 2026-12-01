@@ -16,7 +16,11 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
-import type { CardArtSource, DunaArtKey } from "@duna/tideline-core";
+import {
+  cardLoopDecision,
+  type CardArtSource,
+  type DunaArtKey,
+} from "@duna/tideline-core";
 import {
   createContext,
   memo,
@@ -49,6 +53,12 @@ interface ArtContextValue {
   readonly renderLoop?: CardLoopRenderer;
   /** False stops every loop and the light's breath (Low Power Mode, a setting). */
   readonly motion: boolean;
+  /** The phone is on mobile data: a loop over the size cap shows its poster. */
+  readonly cellular: boolean;
+  /** Low Data Mode. */
+  readonly dataSaver: boolean;
+  /** The screen is in front and the app is active. */
+  readonly visible: boolean;
 }
 
 /**
@@ -62,6 +72,9 @@ export const NATIVE_CARD_ART_ASSETS: Partial<
 const ArtContext = createContext<ArtContextValue>({
   assets: NATIVE_CARD_ART_ASSETS,
   motion: true,
+  cellular: false,
+  dataSaver: false,
+  visible: true,
 });
 
 /** Art assets, the loop player and whether art may move, for everything inside. */
@@ -69,11 +82,17 @@ export function CardArtProvider({
   assets,
   renderLoop,
   motion,
+  cellular,
+  dataSaver,
+  visible,
   children,
 }: {
   readonly assets?: Partial<Record<DunaArtKey, NativeCardArtAssets>>;
   readonly renderLoop?: CardLoopRenderer;
   readonly motion?: boolean;
+  readonly cellular?: boolean;
+  readonly dataSaver?: boolean;
+  readonly visible?: boolean;
   readonly children: ReactNode;
 }) {
   const inherited = useContext(ArtContext);
@@ -82,8 +101,11 @@ export function CardArtProvider({
       assets: { ...inherited.assets, ...assets },
       renderLoop: renderLoop ?? inherited.renderLoop,
       motion: motion ?? inherited.motion,
+      cellular: cellular ?? inherited.cellular,
+      dataSaver: dataSaver ?? inherited.dataSaver,
+      visible: visible ?? inherited.visible,
     }),
-    [assets, inherited, motion, renderLoop],
+    [assets, cellular, dataSaver, inherited, motion, renderLoop, visible],
   );
   return <ArtContext.Provider value={value}>{children}</ArtContext.Provider>;
 }
@@ -338,14 +360,26 @@ export interface CardArtProps {
  * Neighbours, strips and lists are still.
  */
 export function CardArt({ art, width, height, animate, id }: CardArtProps) {
-  const { assets, renderLoop } = useContext(ArtContext);
+  const { assets, renderLoop, motion, cellular, dataSaver, visible } =
+    useContext(ArtContext);
+  const reduced = useReducedMotion();
   const moves = useArtMotion() && animate === true;
   const files =
     art.source === "upload"
-      ? { poster: art.poster, loop: art.loop?.mp4 }
+      ? { poster: art.poster, loop: art.loop?.mp4, still: art.still }
       : art.source === "set"
-        ? assets[art.key]
+        ? { ...assets[art.key], still: undefined }
         : undefined;
+  // One rule for a video loop, shared with the web card.
+  const loop = cardLoopDecision(Boolean(files?.loop && renderLoop), {
+    selected: animate === true,
+    visible,
+    reducedMotion: reduced,
+    lowPower: !motion,
+    dataSaver,
+    cellular,
+    loopBytes: art.source === "upload" ? art.loop?.bytes : 900_000,
+  });
   const prefix = `art-${id.replace(/[^a-zA-Z0-9-]/g, "")}`;
   return (
     <View
@@ -354,14 +388,22 @@ export function CardArt({ art, width, height, animate, id }: CardArtProps) {
       pointerEvents="none"
       style={StyleSheet.absoluteFill}
     >
-      {files ? (
+      {files?.poster ? (
         <>
           <Image
             resizeMode="cover"
-            source={{ uri: files.poster, width, height }}
+            source={{
+              uri:
+                loop.image === "still" && files.still
+                  ? files.still
+                  : files.poster,
+              width,
+              height,
+            }}
             style={StyleSheet.absoluteFill}
+            testID="card-art-poster"
           />
-          {files.loop && renderLoop && moves
+          {files.loop && renderLoop && loop.play
             ? renderLoop({ uri: files.loop, playing: true })
             : null}
         </>

@@ -30,8 +30,6 @@ interface BrandDraft {
   brandDisplayName: string;
   membershipProgramName: string;
   primary: string;
-  logoUrl: string;
-  markUrl: string;
   logoLightUrl: string;
   logoDarkUrl: string;
   heroMediaUrl: string;
@@ -46,8 +44,6 @@ function draftOf(theme: Theme, clubName: string): BrandDraft {
     brandDisplayName: theme.brandDisplayName ?? clubName,
     membershipProgramName: theme.membershipProgramName ?? "",
     primary: theme.palette.primary.toUpperCase(),
-    logoUrl: theme.logoUrl ?? "",
-    markUrl: theme.markUrl ?? "",
     logoLightUrl: theme.logoLightUrl ?? "",
     logoDarkUrl: theme.logoDarkUrl ?? "",
     heroMediaUrl: theme.heroMediaUrl ?? "",
@@ -62,12 +58,7 @@ function draftOf(theme: Theme, clubName: string): BrandDraft {
 }
 
 type MediaKey =
-  | "logoUrl"
-  | "markUrl"
-  | "logoLightUrl"
-  | "logoDarkUrl"
-  | "heroMediaUrl"
-  | "heroPosterUrl";
+  "logoLightUrl" | "logoDarkUrl" | "heroMediaUrl" | "heroPosterUrl";
 
 const isVideo = (url: string) => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url);
 
@@ -172,8 +163,8 @@ function MediaField({
 }
 
 /**
- * The club's brand: its mark (logo on its colour, an image tile or a
- * monogram), its colour with the contrast checked, and how it appears on a
+ * The club's brand: how its mark is drawn (the logo it saved under Logo, an
+ * image tile or a monogram), its colour with the contrast checked, and how it appears on a
  * membership card and the club page, in light and dark. Saving keeps a
  * draft; publishing to the club page is its own confirmed step.
  */
@@ -269,10 +260,10 @@ export function BrandEditor({
   const club = {
     name: draft.brandDisplayName || clubName,
     color: colour.valid ? colour.hex : null,
-    logo: form === "logo" ? draft.logoUrl || null : null,
+    logo: form === "logo" ? theme.logoUrl || null : null,
     logoLight: draft.logoLightUrl || null,
     logoDark: draft.logoDarkUrl || null,
-    tile: form === "tile" ? draft.markUrl || null : null,
+    tile: form === "tile" ? theme.markUrl || null : null,
     source: form,
   };
 
@@ -317,22 +308,6 @@ export function BrandEditor({
             />
           </span>
         </Field>
-        <MediaField
-          hint="Your logo mark, drawn on your colour. SVG or a PNG with a clear background."
-          id="brand-logo"
-          label="Logo"
-          onChange={media("logoUrl")}
-          organizationId={organizationId}
-          value={draft.logoUrl}
-        />
-        <MediaField
-          hint="A square image used edge to edge, if you'd rather show a photo or badge."
-          id="brand-tile"
-          label="Image tile"
-          onChange={media("markUrl")}
-          organizationId={organizationId}
-          value={draft.markUrl}
-        />
         <MediaField
           hint="A light version of your logo for dark grounds."
           id="brand-logo-light"
@@ -468,14 +443,14 @@ export function BrandEditor({
           color={draft.primary}
           form={form}
           idPrefix="brand"
-          logo={draft.logoUrl || null}
+          logo={theme.logoUrl || null}
           name={club.name}
           onFormChange={setForm}
-          tile={draft.markUrl || null}
+          tile={theme.markUrl || null}
         />
         <p className="setup-quiet">
           Preview each form here. Your club page shows your logo whenever you
-          have one.
+          have one; upload and crop it under Logo, below.
         </p>
         <div className="setup-brand__tiles">
           <Tideline
