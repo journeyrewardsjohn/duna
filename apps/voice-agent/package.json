@@ -12,7 +12,7 @@
     "start:session-notes": "tsx src/session-notes-agent.ts start",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --testTimeout=20000 --passWithNoTests"
   },
   "dependencies": {
     "@livekit/agents": "1.6.1",

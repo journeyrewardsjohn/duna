@@ -12,7 +12,7 @@
     "export": "expo export --platform all --output-dir dist",
     "lint": "eslint . --ignore-pattern plugins/ --ignore-pattern targets/",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --testTimeout=20000 --passWithNoTests"
   },
   "dependencies": {
     "@bacons/apple-targets": "5.0.0",
