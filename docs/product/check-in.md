@@ -18,7 +18,7 @@ built; what it would take is at the end.
 | Rules (pure)           | `packages/api/src/services/check-in/model.ts`                                                 |
 | What a scan can match  | `packages/api/src/services/check-in/candidates.ts`                                            |
 | Resolve, confirm, self | `packages/api/src/services/check-in/index.ts`, `routers/check-in.ts`, `contracts/check-in.ts` |
-| Tables                 | `packages/db/src/schema/check-in.ts` (migration `0132_check_in`)                              |
+| Tables                 | `packages/db/src/schema/check-in.ts` (migration `0134_check_in`)                              |
 | Scan station           | `apps/hq/app/(next)/(hq)/schedule/check-in`, `apps/hq/components/check-in`                    |
 | Pro scanner            | `apps/pro/src/features/checkin`                                                               |
 | Demo people            | `packages/core/src/demo/check-in.ts`                                                          |
