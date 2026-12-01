@@ -137,7 +137,13 @@ export function ArrivalSheet({
 
   const ask = useCallback(
     async (chosen?: CheckInTarget) => {
-      if (!client || !commitment) return;
+      if (!commitment) return;
+      if (!client) {
+        // The preview build: the sheet as it looks, with nothing sent.
+        setStep({ kind: "done", already: false });
+        haptics.confirmed(2);
+        return;
+      }
       setBusy(true);
       setFailure(null);
       setNote(null);

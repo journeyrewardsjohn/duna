@@ -20,12 +20,14 @@ import {
   useHaptics,
   useTheme,
 } from "@duna/ui/native";
+import { useContext, useEffect } from "react";
 import { ScreenBand } from "../../app/ScreenBand";
+import { RouteEntryContext } from "../../app/ShellContext";
 import { SectionHead, usePaneEdges } from "../../app/ui";
 import { Button, Chip } from "../messages/parts";
 import { openSystemSettings } from "./arrival-device";
 import { switchReach, type LocationPermission } from "./arrival-model";
-import { useArrival } from "./ArrivalContext";
+import { previewCommitment, useArrival } from "./ArrivalContext";
 
 const SWITCHES: readonly {
   readonly key: LocationSwitch;
@@ -155,7 +157,7 @@ function SwitchRows({
                     ? `${entry.title} for ${person.displayName}`
                     : entry.title
                 }
-                disabled={locked || !arrival.live || arrival.busyKey !== null}
+                disabled={locked || arrival.busyKey !== null}
                 onValueChange={(next) => {
                   haptics.selection();
                   void arrival.setSwitch(
@@ -184,6 +186,15 @@ export function LocationSettingsScreen() {
   const edges = usePaneEdges();
   const { colors, tokens } = useTheme();
   const words = permissionWords(arrival.permission);
+  // The preview build's screenshots: `step=intro` or `step=arrived` on the
+  // dev shell link opens that sheet without a touch. Never in a live build.
+  const step = useContext(RouteEntryContext)?.prompt;
+  const { live, openIntro, openCheckIn } = arrival;
+  useEffect(() => {
+    if (live) return;
+    if (step === "intro") openIntro({ keys: ["arrivalCheckIn", "shareEta"] });
+    if (step === "arrived") openCheckIn(previewCommitment(), true);
+  }, [live, openCheckIn, openIntro, step]);
   const preferences = arrival.preferences;
   return (
     <ScrollView
@@ -222,10 +233,18 @@ export function LocationSettingsScreen() {
           />
         ) : null}
         {!arrival.live ? (
-          <Text tone="text-2" variant="phone-body">
-            Location is not used in the preview build. Sign in on a phone to
-            turn these on.
-          </Text>
+          <View style={{ gap: tokens.space["2"] }}>
+            <Text tone="text-2" variant="phone-body">
+              Location is not used in the preview build: the switches move here
+              and nothing is asked or sent.
+            </Text>
+            <Button
+              kind="quiet"
+              label="Preview the arrival sheet"
+              onPress={() => arrival.openCheckIn(previewCommitment(), true)}
+              testID="location-preview-sheet"
+            />
+          </View>
         ) : null}
         <View style={{ gap: tokens.space["2"] }}>
           <SectionHead title="This phone" />

@@ -55,6 +55,70 @@ const UNKNOWN: LocationPermission = {
   always: "undetermined",
 };
 
+const previewId = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+/** The preview build: the screens with example people; nothing is read or sent. */
+const PREVIEW_PREFERENCES: LocationPreferences = {
+  me: {
+    personId: previewId(1),
+    displayName: "You",
+    isJunior: false,
+    under13: false,
+    switches: LOCATION_SWITCHES_OFF,
+    mayTurnOn: {
+      arrivalCheckIn: true,
+      shareEta: true,
+      nearbySuggestions: true,
+    },
+    notes: [],
+  },
+  juniors: [
+    {
+      personId: previewId(2),
+      displayName: "Mia L.",
+      isJunior: true,
+      under13: true,
+      switches: LOCATION_SWITCHES_OFF,
+      mayTurnOn: {
+        arrivalCheckIn: true,
+        shareEta: true,
+        nearbySuggestions: false,
+      },
+      notes: [
+        {
+          key: "nearbySuggestions",
+          text: "Not available for players under 13.",
+        },
+      ],
+    },
+  ],
+};
+
+export function previewCommitment(): ArrivalCommitment {
+  const start = Date.now() + 25 * 60_000;
+  return {
+    organizationId: previewId(3),
+    organizationName: "Pier Beach Club",
+    personId: previewId(1),
+    personName: "You",
+    forJunior: false,
+    target: { kind: "catalog-session", id: previewId(4) },
+    label: "class",
+    title: "Group training",
+    startsAt: new Date(start).toISOString(),
+    endsAt: new Date(start + 90 * 60_000).toISOString(),
+    opensAt: new Date(start - 60 * 60_000).toISOString(),
+    courtName: "Court 3",
+    state: "ready",
+    places: [],
+    radiusMeters: 150,
+    arrivalCheckIn: true,
+    tapCheckIn: true,
+    shareEta: false,
+  };
+}
+
 /** Which switches the person is turning on through the intro. */
 export interface LocationRequest {
   readonly keys: readonly LocationSwitch[];
@@ -79,7 +143,10 @@ export interface ArrivalValue {
   /** Duna's "why" screen, with these switches chosen. */
   readonly openIntro: (request?: LocationRequest) => void;
   /** The check-in sheet for one commitment (from a booking, or on arrival). */
-  readonly openCheckIn: (commitment: ArrivalCommitment) => void;
+  readonly openCheckIn: (
+    commitment: ArrivalCommitment,
+    arrived?: boolean,
+  ) => void;
   /** Today's commitment for a booked thing, when the app knows one. */
   readonly commitmentFor: (targetId: string) => ArrivalCommitment | undefined;
   readonly refresh: () => Promise<void>;
@@ -103,7 +170,7 @@ export function ArrivalProvider({
   const [permission, setPermission] = useState(UNKNOWN);
   const [asked, setAsked] = useState<LocationAsked>({});
   const [preferences, setPreferences] = useState<LocationPreferences | null>(
-    null,
+    live ? null : PREVIEW_PREFERENCES,
   );
   const [today, setToday] = useState<ArrivalToday | null>(null);
   const [ready, setReady] = useState(false);
@@ -300,9 +367,39 @@ export function ArrivalProvider({
     }
   }, []);
 
+  /** The preview build: the switch moves on the screen and nowhere else. */
+  const setPreview = useCallback(
+    (keys: readonly LocationSwitch[], value: boolean, personId?: string) =>
+      setPreferences((current) => {
+        if (!current) return current;
+        const change = (person: LocationPreferences["me"]) => ({
+          ...person,
+          switches: {
+            ...person.switches,
+            ...Object.fromEntries(keys.map((key) => [key, value])),
+          },
+        });
+        return personId
+          ? {
+              ...current,
+              juniors: current.juniors.map((junior) =>
+                junior.personId === personId ? change(junior) : junior,
+              ),
+            }
+          : { ...current, me: change(current.me) };
+      }),
+    [],
+  );
+
   const setSwitch = useCallback(
     (key: LocationSwitch, value: boolean, personId?: string) =>
       guard(`${personId ?? "me"}:${key}`, async () => {
+        if (!live) {
+          if (value && !personId) {
+            setIntro({ step: "intro", request: { keys: [key] } });
+          } else setPreview([key], value, personId);
+          return;
+        }
         if (value) {
           await advance({ keys: [key], personId });
           return;
@@ -321,7 +418,7 @@ export function ArrivalProvider({
           }
         }
       }),
-    [advance, guard, permission, save, today],
+    [advance, guard, live, permission, save, setPreview, today],
   );
 
   const value = useMemo<ArrivalValue>(
@@ -341,7 +438,8 @@ export function ArrivalProvider({
             keys: ["arrivalCheckIn", "shareEta", "nearbySuggestions"],
           },
         }),
-      openCheckIn: (commitment) => setCheckIn({ commitment, arrived: false }),
+      openCheckIn: (commitment, arrived = false) =>
+        setCheckIn({ commitment, arrived }),
       commitmentFor: (targetId) =>
         today?.commitments.find(
           (commitment) =>
@@ -406,6 +504,11 @@ export function ArrivalProvider({
         }}
         onContinue={(keys) => {
           if (!intro || intro.step === "settings") return Promise.resolve();
+          if (!live) {
+            setPreview(keys, true);
+            setIntro(null);
+            return Promise.resolve();
+          }
           const request = { ...intro.request, keys };
           const continued = intro.step;
           return guard("intro", () => advance(request, continued));

@@ -154,6 +154,7 @@ export function LocationIntroSheet({
   return (
     <AdaptiveSheet
       accessibilityLabel={copy.title}
+      contentStyle={{ backgroundColor: tokens.brand["night-court"] }}
       kind="dialog"
       onClose={() => onClose("not-now")}
       visible
