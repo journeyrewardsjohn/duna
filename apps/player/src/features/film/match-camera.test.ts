@@ -333,6 +333,31 @@ describe("telling the match this camera is still filming", () => {
     expect(time.running()).toBe(false);
   });
 
+  it("keeps checking in after the match noticed a quiet spell, so the camera comes back", async () => {
+    const time = clock();
+    const gone: string[] = [];
+    const answers = [
+      { touched: false, status: "lost-signal" },
+      { touched: true, status: "live" },
+      { touched: false, status: "removed" },
+    ];
+    let calls = 0;
+    startCameraCheckIn("video-1", {
+      touch: async () => answers[calls++]!,
+      every: time.every,
+      cancel: time.cancel,
+      onGone: (status) => gone.push(status),
+    });
+    await time.minute();
+    expect(time.running()).toBe(true);
+    await time.minute();
+    expect(time.running()).toBe(true);
+    await time.minute();
+    expect(calls).toBe(3);
+    expect(gone).toEqual(["removed"]);
+    expect(time.running()).toBe(false);
+  });
+
   it("keeps trying after a failed call, and never throws", async () => {
     const time = clock();
     let calls = 0;

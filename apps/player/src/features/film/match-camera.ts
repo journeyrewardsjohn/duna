@@ -223,17 +223,31 @@ export function createMatchCameraSession(
 /** How often a camera tells its match it is still filming. */
 export const CAMERA_CHECK_IN_MS = 60_000;
 
-export type CameraCheckInStatus = "live" | "ended" | "removed" | "none";
+/**
+ * What the match says about this camera. Anything other than the three
+ * final answers (a quiet spell the match noticed, for one) means "keep
+ * checking in": the next call that gets through brings the angle back.
+ */
+export type CameraCheckInStatus = string;
+
+/** The angle is over for good: finished, taken off, or never there. */
+const FINAL_CHECK_IN_STATUSES: ReadonlySet<string> = new Set([
+  "ended",
+  "removed",
+  "none",
+]);
 
 /**
  * Tells the match, once a minute, that this camera is still filming. A match
  * shows a camera that has gone quiet for five minutes as ended, so a phone
  * that dies or loses its signal does not stay "live" there.
  *
- * It stops by itself when the server says the angle is no longer live (the
- * broadcast was finished, the club took it off, or it was quiet too long).
- * A failed call is simply tried again at the next minute: nothing here can
- * affect the recording. Returns the stop.
+ * It stops by itself only when the match says the angle is over for good
+ * (the broadcast was finished, the club took it off). After a failed call,
+ * or an answer that the camera had gone quiet (no signal on the sand is
+ * common), it simply tries again at the next minute, and the first call
+ * that gets through shows the camera live again. Nothing here can affect
+ * the recording. Returns the stop.
  */
 export function startCameraCheckIn(
   videoId: string,
@@ -260,7 +274,12 @@ export function startCameraCheckIn(
     void deps
       .touch({ videoId })
       .then((answer) => {
-        if (stopped || answer.touched) return;
+        if (
+          stopped ||
+          answer.touched ||
+          !FINAL_CHECK_IN_STATUSES.has(answer.status)
+        )
+          return;
         stop();
         deps.onGone?.(answer.status);
       })
