@@ -3,24 +3,10 @@ import { AdminAccessDenied } from "@/components/admin-access-denied";
 import { AdminPanel } from "@/components/admin-panels";
 import { adminModules, type AdminModule } from "@/components/navigation";
 import { AdminShell } from "@/components/admin-shell";
-import type { ProfessionalTourTool } from "@/components/pro-tour-admin-controls";
 import { getServerCaller } from "@/lib/api";
-
-const professionalTourTools = new Set<ProfessionalTourTool>([
-  "overview",
-  "events",
-  "editorial",
-  "research",
-  "schedule",
-  "broadcasts",
-  "rosters",
-  "mappings",
-  "sources",
-]);
 
 /** The admin tools still on the older design (a separate package rebuilds them). */
 const legacyAdminTools = new Set<string>([
-  "pro-tour",
   "player-intelligence",
   "predictions",
   "video",
@@ -45,8 +31,6 @@ export default async function AdminModulePage({
   readonly params: Promise<{ module: string }>;
   readonly searchParams: Promise<{
     q?: string;
-    tool?: string;
-    event?: string;
     page?: string;
     gender?: string;
     status?: string;
@@ -57,13 +41,11 @@ export default async function AdminModulePage({
   if (module === "profile-merge")
     redirect("/admin/player-mapping#profile-merge");
   const {
-    event,
     gender: rawGender,
     page: rawPage,
     player: rawPlayer,
     q,
     status: rawStatus,
-    tool,
   } = await searchParams;
   const gender = ["men", "women"].includes(rawGender ?? "")
     ? (rawGender as "men" | "women")
@@ -84,20 +66,12 @@ export default async function AdminModulePage({
     )
       ? rawPlayer
       : undefined;
-  const proTourTool = professionalTourTools.has(tool as ProfessionalTourTool)
-    ? (tool as ProfessionalTourTool)
-    : undefined;
   const item = adminModules.find((entry) => entry.slug === module);
   // The rest of Duna Admin is on the new shell (app/(next)/admin).
   if (!item || !legacyAdminTools.has(module)) notFound();
   const caller = await getServerCaller();
-  const needsSandData = module === "pro-tour";
   const result = await Promise.all([
     caller.admin.overview(),
-    needsSandData ? caller.admin.sandData() : Promise.resolve(undefined),
-    module === "pro-tour"
-      ? caller.admin.players({ query: q, limit: 40 })
-      : Promise.resolve([]),
     module === "video"
       ? caller.admin.videoOverview()
       : Promise.resolve(undefined),
@@ -123,8 +97,6 @@ export default async function AdminModulePage({
     .then(
       ([
         overview,
-        sandData,
-        players,
         video,
         vision,
         playerIntelligence,
@@ -132,8 +104,6 @@ export default async function AdminModulePage({
         predictions,
       ]) => ({
         overview,
-        sandData,
-        players,
         video,
         vision,
         playerIntelligence,
@@ -161,11 +131,7 @@ export default async function AdminModulePage({
         overview={result.overview}
         video={result.video}
         vision={result.vision}
-        sandData={result.sandData}
-        playerDirectory={result.players}
         playerSearchQuery={q}
-        proEventId={event}
-        proTourTool={proTourTool}
         playerIntelligence={result.playerIntelligence}
         playerIntelligenceDetail={result.playerIntelligenceDetail}
         playerIntelligenceGender={gender}

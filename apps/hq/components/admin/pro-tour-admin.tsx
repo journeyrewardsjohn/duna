@@ -1,34 +1,17 @@
 "use client";
-
+import {
+  Button,
+  Checkbox,
+  Chip,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  Notice,
+} from "@duna/ui/tideline";
 import { upload } from "@vercel/blob/client";
 import type { SandDataOverview } from "@duna/api";
 import type { PersonSummary } from "@duna/core";
-import { Badge, Numeric } from "@duna/ui";
-import {
-  ArrowUpRight,
-  Bot,
-  CalendarDays,
-  CheckCircle2,
-  CircleAlert,
-  CloudUpload,
-  ExternalLink,
-  FileVideo2,
-  ImageIcon,
-  Link2,
-  LoaderCircle,
-  MapPin,
-  Radio,
-  RefreshCw,
-  ScanSearch,
-  Search,
-  ShieldCheck,
-  Trash2,
-  Trophy,
-  TicketCheck,
-  Tv,
-  UsersRound,
-  X,
-} from "lucide-react";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import {
   applyProfessionalEventResearchAction,
@@ -50,8 +33,8 @@ import {
   createProfessionalEventMediaPath,
   optimizeImageUpload,
 } from "@/lib/media-storage";
-import { AddressEntry, type AddressValue } from "./place-address-fields";
-import { PlayerCombobox, type PlayerComboboxOption } from "./admin/player-combobox";
+import { AddressEntry, type AddressValue } from "./address-fields";
+import { PlayerCombobox, type PlayerComboboxOption } from "./player-combobox";
 import {
   eventBroadcastCoverage,
   filterProfessionalEvents,
@@ -62,12 +45,11 @@ import {
   type ProfessionalTourFilter,
 } from "./pro-tour-admin-helpers";
 import { TimezoneSelect } from "./timezone-select";
-
+import { FormNotice } from "./tool-parts";
 const initialState: SandActionState = { status: "idle", message: "" };
 const webOrigin =
   process.env.NEXT_PUBLIC_DUNA_WEB_URL?.replace(/\/$/, "") ??
   "https://duna.coach";
-
 type AvpTeam = SandDataOverview["avpTeams"][number];
 type WatchOption = ProfessionalEvent["watchOptions"][number];
 export type ProfessionalTourTool =
@@ -80,7 +62,6 @@ export type ProfessionalTourTool =
   | "rosters"
   | "mappings"
   | "sources";
-
 function playerOptions(
   players: readonly PersonSummary[],
 ): readonly PlayerComboboxOption[] {
@@ -93,21 +74,9 @@ function playerOptions(
     rating: player.rating.display,
   }));
 }
-
 function ActionFeedback({ state }: { readonly state: SandActionState }) {
-  if (state.status === "idle") return null;
-  return (
-    <p className={`sand-action-feedback sand-action-feedback--${state.status}`}>
-      {state.status === "success" ? (
-        <CheckCircle2 aria-hidden size={15} />
-      ) : (
-        <CircleAlert aria-hidden size={15} />
-      )}
-      {state.message}
-    </p>
-  );
+  return <FormNotice state={state} />;
 }
-
 function Pagination({
   count,
   page,
@@ -122,23 +91,29 @@ function Pagination({
   const pageCount = Math.max(1, Math.ceil(count / pageSize));
   if (pageCount <= 1) return null;
   return (
-    <nav aria-label="Pagination" className="pro-admin-pagination">
-      <button disabled={page <= 0} onClick={() => setPage(page - 1)}>
+    <nav aria-label="Pagination">
+      <Button
+        type="submit"
+        disabled={page <= 0}
+        onClick={() => setPage(page - 1)}
+        variant="secondary"
+      >
         Previous
-      </button>
+      </Button>
       <span>
         Page {page + 1} of {pageCount}
       </span>
-      <button
+      <Button
+        type="submit"
         disabled={page >= pageCount - 1}
         onClick={() => setPage(page + 1)}
+        variant="secondary"
       >
         Next
-      </button>
+      </Button>
     </nav>
   );
 }
-
 function dateLabel(value?: string) {
   if (!value) return "Date pending";
   return new Intl.DateTimeFormat("en-US", {
@@ -148,7 +123,6 @@ function dateLabel(value?: string) {
     timeZone: "UTC",
   }).format(new Date(`${value}T12:00:00Z`));
 }
-
 function dateRange(event: ProfessionalEvent) {
   if (!event.startsOn) return "Date pending";
   if (!event.endsOn || event.endsOn === event.startsOn) {
@@ -156,14 +130,12 @@ function dateRange(event: ProfessionalEvent) {
   }
   return `${dateLabel(event.startsOn)} – ${dateLabel(event.endsOn)}`;
 }
-
 function syncedLabel(value: string) {
   return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
 }
-
 function eventTone(
   event: ProfessionalEvent,
 ): "neutral" | "positive" | "warning" {
@@ -171,87 +143,67 @@ function eventTone(
   if (event.status === "upcoming") return "warning";
   return "neutral";
 }
-
 function eventTourLabel(event: ProfessionalEvent) {
   return professionalEventTour(event) === "avp" ? "AVP" : "FIVB";
 }
-
 function FivbRefreshForm() {
   const [state, action, pending] = useActionState(
     refreshFivbIndexAction,
     initialState,
   );
   return (
-    <form action={action} className="pro-admin-sync-form">
-      <label>
-        <span>FIVB season</span>
-        <input
-          defaultValue={new Date().getUTCFullYear()}
+    <form action={action}>
+      <Field label="FIVB season">
+        <Input
+          defaultValue={String(new Date().getUTCFullYear())}
           name="season"
           type="number"
         />
-      </label>
-      <button className="hq-button hq-button--primary" disabled={pending}>
-        {pending ? (
-          <LoaderCircle className="spin" size={16} />
-        ) : (
-          <RefreshCw size={16} />
-        )}
+      </Field>
+      <Button type="submit" disabled={pending} variant="primary">
+        {pending ? null : null}
         Refresh schedule + event details
-      </button>
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 function AvpRefreshForm({ season }: { readonly season: number }) {
   const [state, action, pending] = useActionState(
     refreshAvpLeagueAction,
     initialState,
   );
   return (
-    <form action={action} className="pro-admin-sync-form">
-      <label>
-        <span>AVP League season</span>
-        <input defaultValue={season} name="season" type="number" />
-      </label>
-      <button className="hq-button hq-button--primary" disabled={pending}>
-        {pending ? (
-          <LoaderCircle className="spin" size={16} />
-        ) : (
-          <RefreshCw size={16} />
-        )}
+    <form action={action}>
+      <Field label="AVP League season">
+        <Input defaultValue={String(season)} name="season" type="number" />
+      </Field>
+      <Button type="submit" disabled={pending} variant="primary">
+        {pending ? null : null}
         Refresh teams, standings + matches
-      </button>
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 function AvpTournamentRefreshForm({ season }: { readonly season: number }) {
   const [state, action, pending] = useActionState(
     refreshAvpTournamentsAction,
     initialState,
   );
   return (
-    <form action={action} className="pro-admin-sync-form">
-      <label>
-        <span>AVP tournament season</span>
-        <input defaultValue={season} name="season" type="number" />
-      </label>
-      <button className="hq-button hq-button--primary" disabled={pending}>
-        {pending ? (
-          <LoaderCircle className="spin" size={16} />
-        ) : (
-          <RefreshCw size={16} />
-        )}
+    <form action={action}>
+      <Field label="AVP tournament season">
+        <Input defaultValue={String(season)} name="season" type="number" />
+      </Field>
+      <Button type="submit" disabled={pending} variant="primary">
+        {pending ? null : null}
         Refresh draws + live scores
-      </button>
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 function ProfessionalSyncControls({
   currentAvpSeason,
   data,
@@ -267,21 +219,20 @@ function ProfessionalSyncControls({
     (source) => source.slug === "avp-tournaments",
   );
   return (
-    <section className="hq-card pro-admin-sync" id="source-sync">
-      <header className="hq-card-heading">
+    <section id="source-sync" className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Source control</span>
+          <span className="td-meta">Source control</span>
           <h2>Refresh professional data</h2>
         </div>
-        <RefreshCw aria-hidden size={20} />
       </header>
       <p>
         Pull the official source first. Duna preserves reviewed player mappings,
         substitutions, and broadcast guidance across later syncs.
       </p>
-      <div className="pro-admin-sync__grid">
+      <div>
         <article>
-          <span className="pro-admin-source-mark">VW</span>
+          <span>VW</span>
           <div>
             <strong>Volleyball World Beach Pro Tour</strong>
             <small>
@@ -293,9 +244,7 @@ function ProfessionalSyncControls({
           <FivbRefreshForm />
         </article>
         <article>
-          <span className="pro-admin-source-mark pro-admin-source-mark--avp">
-            AVP
-          </span>
+          <span>AVP</span>
           <div>
             <strong>AVP League</strong>
             <small>
@@ -307,9 +256,7 @@ function ProfessionalSyncControls({
           <AvpRefreshForm season={currentAvpSeason} />
         </article>
         <article>
-          <span className="pro-admin-source-mark pro-admin-source-mark--avp">
-            AVP
-          </span>
+          <span>AVP</span>
           <div>
             <strong>AVP Tournaments</strong>
             <small>
@@ -324,7 +271,6 @@ function ProfessionalSyncControls({
     </section>
   );
 }
-
 function EventFilters({
   query,
   setQuery,
@@ -341,49 +287,45 @@ function EventFilters({
   readonly tour: ProfessionalTourFilter;
 }) {
   return (
-    <div className="pro-admin-event-filters">
-      <label className="pro-admin-event-search">
-        <Search aria-hidden size={16} />
-        <input
-          aria-label="Find a professional event"
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Find by event, location, tcode, or source…"
-          type="search"
-          value={query}
-        />
-      </label>
-      <label>
-        <span>Tour</span>
-        <select
-          onChange={(event) =>
-            setTour(event.target.value as ProfessionalTourFilter)
+    <div>
+      <Input
+        aria-label="Find a professional event"
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Find by event, location, tcode, or source…"
+        type="search"
+        value={String(query)}
+      />
+      <Field label="Tour">
+        <Select
+          onValueChange={(value) =>
+            setTour((value ?? "") as ProfessionalTourFilter)
           }
           value={tour}
-        >
-          <option value="all">All tours</option>
-          <option value="fivb">FIVB</option>
-          <option value="avp">AVP</option>
-        </select>
-      </label>
-      <label>
-        <span>Status</span>
-        <select
-          onChange={(event) =>
-            setStatus(event.target.value as ProfessionalStatusFilter)
+          options={[
+            { value: "all", label: "All tours" },
+            { value: "fivb", label: "FIVB" },
+            { value: "avp", label: "AVP" },
+          ]}
+        />
+      </Field>
+      <Field label="Status">
+        <Select
+          onValueChange={(value) =>
+            setStatus((value ?? "") as ProfessionalStatusFilter)
           }
           value={status}
-        >
-          <option value="active">Live + upcoming</option>
-          <option value="live">Live</option>
-          <option value="upcoming">Upcoming</option>
-          <option value="completed">Completed</option>
-          <option value="all">All statuses</option>
-        </select>
-      </label>
+          options={[
+            { value: "active", label: "Live + upcoming" },
+            { value: "live", label: "Live" },
+            { value: "upcoming", label: "Upcoming" },
+            { value: "completed", label: "Completed" },
+            { value: "all", label: "All statuses" },
+          ]}
+        />
+      </Field>
     </div>
   );
 }
-
 function SyncedEventCard({
   event,
   onManageBroadcast,
@@ -395,26 +337,21 @@ function SyncedEventCard({
 }) {
   const coverage = eventBroadcastCoverage(event);
   return (
-    <article className="pro-admin-event-card">
+    <article>
       <header>
         <span>
-          <Badge tone={eventTone(event)}>
+          <Chip tone={eventTone(event)}>
             {event.live ? "live" : event.status}
-          </Badge>
-          <Badge>{eventTourLabel(event)}</Badge>
+          </Chip>
+          <Chip>{eventTourLabel(event)}</Chip>
         </span>
         <small>{event.externalEventId}</small>
       </header>
-      <div className="pro-admin-event-card__body">
+      <div>
         <div>
           <h3>{event.name}</h3>
-          <p>
-            <CalendarDays aria-hidden size={14} /> {dateRange(event)}
-          </p>
-          <p>
-            <MapPin aria-hidden size={14} />{" "}
-            {event.location ?? "Location pending"}
-          </p>
+          <p>{dateRange(event)}</p>
+          <p> {event.location ?? "Location pending"}</p>
         </div>
         <dl>
           <div>
@@ -431,9 +368,8 @@ function SyncedEventCard({
           </div>
         </dl>
       </div>
-      <div className="pro-admin-event-card__coverage">
+      <div>
         <span>
-          <Tv aria-hidden size={15} />
           <strong>
             {coverage.defaults} event default
             {coverage.defaults === 1 ? "" : "s"}
@@ -446,36 +382,36 @@ function SyncedEventCard({
         <small>Synced {syncedLabel(event.lastSyncedAt)}</small>
       </div>
       <footer>
-        <button
-          className="hq-button hq-button--primary"
+        <Button
           onClick={() => onManageDetails(event.id)}
           type="button"
+          variant="primary"
         >
-          <ImageIcon aria-hidden size={15} /> Edit details + media
-        </button>
-        <button
-          className="hq-button hq-button--secondary"
+          Edit details + media
+        </Button>
+        <Button
           onClick={() => onManageBroadcast(event.id)}
           type="button"
+          variant="secondary"
         >
-          <Tv aria-hidden size={15} /> Manage How to Watch
-        </button>
-        <a
-          className="hq-button hq-button--secondary"
+          Manage How to Watch
+        </Button>
+        <Button
+          type="submit"
           href={`${webOrigin}${event.publicPath}`}
           rel="noreferrer"
           target="_blank"
+          variant="secondary"
         >
-          Public page <ArrowUpRight aria-hidden size={14} />
-        </a>
+          Public page
+        </Button>
         <a href={event.sourceUrl} rel="noreferrer" target="_blank">
-          Source <ExternalLink aria-hidden size={13} />
+          Source
         </a>
       </footer>
     </article>
   );
 }
-
 function SyncedEvents({
   events,
   onManageBroadcast,
@@ -496,13 +432,13 @@ function SyncedEvents({
   );
   useEffect(() => setPage(0), [query, status, tour]);
   return (
-    <section className="hq-card pro-admin-events" id="synced-events">
-      <header className="hq-card-heading">
+    <section id="synced-events" className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Published inventory</span>
+          <span className="td-meta">Published inventory</span>
           <h2>Synced professional events</h2>
         </div>
-        <Badge>{filtered.length}</Badge>
+        <Chip>{filtered.length}</Chip>
       </header>
       <p>
         Review what Duna received, open the public event, or jump directly into
@@ -516,7 +452,7 @@ function SyncedEvents({
         status={status}
         tour={tour}
       />
-      <div className="pro-admin-event-grid">
+      <div className="adm-grid">
         {filtered.slice(page * pageSize, (page + 1) * pageSize).map((event) => (
           <SyncedEventCard
             event={event}
@@ -527,7 +463,9 @@ function SyncedEvents({
         ))}
       </div>
       {filtered.length === 0 && (
-        <p className="hq-empty">No synced events match these filters.</p>
+        <p className="adm-quiet adm-empty">
+          No synced events match these filters.
+        </p>
       )}
       <Pagination
         count={filtered.length}
@@ -538,7 +476,6 @@ function SyncedEvents({
     </section>
   );
 }
-
 function ProfessionalMediaRow({
   eventId,
   media,
@@ -551,7 +488,7 @@ function ProfessionalMediaRow({
     initialState,
   );
   return (
-    <article className="pro-admin-media-row">
+    <article>
       {media.kind === "hero-video" ? (
         <video muted playsInline poster={media.posterUrl} src={media.url} />
       ) : (
@@ -559,8 +496,8 @@ function ProfessionalMediaRow({
       )}
       <div>
         <span>
-          <Badge>{media.kind.replace("-", " ")}</Badge>
-          {media.featured && <Badge tone="positive">Featured</Badge>}
+          <Chip>{media.kind.replace("-", " ")}</Chip>
+          {media.featured && <Chip tone="positive">Featured</Chip>}
         </span>
         <strong>{media.alt}</strong>
         {media.caption && <small>{media.caption}</small>}
@@ -568,21 +505,20 @@ function ProfessionalMediaRow({
       <form action={action}>
         <input name="professionalEventId" type="hidden" value={eventId} />
         <input name="mediaId" type="hidden" value={media.id} />
-        <input
+        <Input
           aria-label="Removal reason"
           name="reason"
           placeholder="Reason for removal"
           required
         />
-        <button disabled={pending} type="submit">
-          <Trash2 aria-hidden size={15} /> Remove
-        </button>
+        <Button disabled={pending} type="submit" variant="secondary">
+          Remove
+        </Button>
         <ActionFeedback state={state} />
       </form>
     </article>
   );
 }
-
 function ProfessionalMediaForm({
   event,
 }: {
@@ -610,7 +546,6 @@ function ProfessionalMediaForm({
     saveProfessionalEventMediaAction,
     initialState,
   );
-
   const clearMedia = () => {
     if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     setPreviewUrl("");
@@ -621,7 +556,6 @@ function ProfessionalMediaForm({
     setUploadState("idle");
     if (fileInput.current) fileInput.current.value = "";
   };
-
   const uploadMedia = async (file?: File) => {
     if (!file) return;
     if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
@@ -662,7 +596,7 @@ function ProfessionalMediaForm({
           }),
           contentType: prepared.type,
           handleUploadUrl: "/api/admin/pro-media/upload",
-          multipart: prepared.size > 100_000_000,
+          multipart: prepared.size > 100000000,
           onUploadProgress: ({ percentage }) => {
             setUploadProgress(Math.round(percentage));
             setUploadMessage(`Uploading… ${Math.round(percentage)}%`);
@@ -684,29 +618,29 @@ function ProfessionalMediaForm({
     }
   };
   return (
-    <form action={action} className="pro-admin-media-form">
+    <form action={action}>
       <input name="professionalEventId" type="hidden" value={event.id} />
       <header>
         <div>
-          <span className="hq-eyebrow">Event creative</span>
+          <span className="td-meta">Event creative</span>
           <h3>Build the event&apos;s visual story</h3>
           <p>
             Upload once, preview the final treatment, then choose where it
             belongs.
           </p>
         </div>
-        <Badge>{event.editorial.media.length} published</Badge>
+        <Chip>{event.editorial.media.length} published</Chip>
       </header>
       <input
         accept="image/avif,image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
-        className="pro-admin-media-file-input"
         disabled={uploadState === "uploading"}
         onChange={(input) => void uploadMedia(input.target.files?.[0])}
         ref={fileInput}
         type="file"
       />
       <div
-        className={`pro-admin-media-studio${dragActive ? " is-dragging" : ""}${previewUrl ? " has-preview" : ""}`}
+        className="adm-drop"
+        data-dragging={dragActive ? "" : undefined}
         onDragEnter={(drag) => {
           drag.preventDefault();
           setDragActive(true);
@@ -722,9 +656,7 @@ function ProfessionalMediaForm({
           void uploadMedia(drag.dataTransfer.files[0]);
         }}
       >
-        <div
-          className={`pro-admin-media-preview pro-admin-media-preview--${kind}`}
-        >
+        <div className="adm-preview" data-kind={kind}>
           {previewUrl ? (
             kind === "hero-video" ? (
               <video controls muted playsInline src={previewUrl} />
@@ -732,14 +664,13 @@ function ProfessionalMediaForm({
               <img alt="Selected event media preview" src={previewUrl} />
             )
           ) : (
-            <div className="pro-admin-media-preview__empty">
-              <CloudUpload aria-hidden size={30} />
+            <div>
               <strong>Drop a poster, photo, or video</strong>
               <span>or choose an original file from your computer</span>
             </div>
           )}
           {previewUrl && (
-            <span className="pro-admin-media-preview__placement">
+            <span>
               {kind === "poster"
                 ? "Poster preview"
                 : kind === "hero-video"
@@ -748,12 +679,12 @@ function ProfessionalMediaForm({
             </span>
           )}
         </div>
-        <div className="pro-admin-media-studio__controls">
-          <span className="hq-eyebrow">Original asset</span>
+        <div>
+          <span className="td-meta">Original asset</span>
           <h4>{fileSummary?.name ?? "Choose media to begin"}</h4>
           {fileSummary ? (
             <p>
-              {(fileSummary.size / 1_048_576).toFixed(1)} MB
+              {(fileSummary.size / 1048576).toFixed(1)} MB
               {fileSummary.width && fileSummary.height
                 ? ` · ${fileSummary.width} × ${fileSummary.height}px`
                 : ""}
@@ -761,19 +692,19 @@ function ProfessionalMediaForm({
           ) : (
             <p>JPG, PNG, WebP, AVIF, MP4, MOV, or WebM</p>
           )}
-          <div className="pro-admin-media-studio__actions">
-            <button
+          <div className="adm-actions">
+            <Button
               disabled={uploadState === "uploading"}
               onClick={() => fileInput.current?.click()}
               type="button"
+              variant="secondary"
             >
-              <CloudUpload aria-hidden size={16} />
               {previewUrl ? "Replace media" : "Browse files"}
-            </button>
+            </Button>
             {previewUrl && uploadState !== "uploading" && (
-              <button onClick={clearMedia} type="button">
-                <X aria-hidden size={16} /> Remove
-              </button>
+              <Button onClick={clearMedia} type="button" variant="secondary">
+                Remove
+              </Button>
             )}
           </div>
           <small>Images up to 15 MB · video up to 250 MB</small>
@@ -783,29 +714,28 @@ function ProfessionalMediaForm({
               aria-valuemax={100}
               aria-valuemin={0}
               aria-valuenow={uploadProgress}
-              className="pro-admin-media-progress"
               role="progressbar"
             >
               <span style={{ width: `${uploadProgress}%` }} />
             </div>
           )}
           {uploadMessage && (
-            <p
-              className={`pro-admin-media-status pro-admin-media-status--${uploadState}`}
+            <Notice
               role={uploadState === "error" ? "alert" : "status"}
+              tone={
+                uploadState === "error"
+                  ? "danger"
+                  : uploadState === "ready"
+                    ? "positive"
+                    : "info"
+              }
             >
-              {uploadState === "ready" && (
-                <CheckCircle2 aria-hidden size={15} />
-              )}
-              {uploadState === "uploading" && (
-                <LoaderCircle aria-hidden className="spin" size={15} />
-              )}
               {uploadMessage}
-            </p>
+            </Notice>
           )}
         </div>
       </div>
-      <fieldset className="pro-admin-media-placement">
+      <fieldset>
         <legend>Choose placement</legend>
         {(
           [
@@ -814,7 +744,7 @@ function ProfessionalMediaForm({
             ["hero-video", "Hero video", "Wide motion · muted autoplay"],
           ] as const
         ).map(([value, label, helper]) => (
-          <label className={kind === value ? "is-selected" : ""} key={value}>
+          <label key={value}>
             <input
               checked={kind === value}
               name="kind"
@@ -822,11 +752,6 @@ function ProfessionalMediaForm({
               type="radio"
               value={value}
             />
-            {value === "hero-video" ? (
-              <FileVideo2 aria-hidden size={18} />
-            ) : (
-              <ImageIcon aria-hidden size={18} />
-            )}
             <span>
               <strong>{label}</strong>
               <small>{helper}</small>
@@ -834,13 +759,10 @@ function ProfessionalMediaForm({
           </label>
         ))}
       </fieldset>
-      <details className="pro-admin-media-url">
-        <summary>
-          <Link2 aria-hidden size={15} /> Use a hosted media URL instead
-        </summary>
-        <label>
-          <span>Media URL</span>
-          <input
+      <details>
+        <summary>Use a hosted media URL instead</summary>
+        <Field label="Media URL">
+          <Input
             name="url"
             onChange={(input) => {
               setUrl(input.target.value);
@@ -849,61 +771,54 @@ function ProfessionalMediaForm({
             placeholder="https://…"
             required
             type="url"
-            value={url}
+            value={String(url)}
           />
-        </label>
+        </Field>
       </details>
-      <div className="pro-admin-media-form__grid">
-        <label>
-          <span>Video poster URL</span>
-          <input
+      <div>
+        <Field label="Video poster URL">
+          <Input
             disabled={kind !== "hero-video"}
             name="posterUrl"
             placeholder="Optional still image"
             type="url"
           />
-        </label>
-        <label>
-          <span>Accessible description</span>
-          <input
+        </Field>
+        <Field label="Accessible description">
+          <Input
             defaultValue={`${event.name} promotional artwork`}
             name="alt"
             required
           />
-        </label>
-        <label className="pro-admin-media-form__wide">
-          <span>Caption</span>
-          <input name="caption" placeholder="Optional public caption" />
-        </label>
-        <label className="pro-admin-toggle">
-          <input defaultChecked name="featured" type="checkbox" />
-          <span>Feature this in the event hero</span>
-        </label>
-        <label className="pro-admin-media-form__wide">
-          <span>Review note</span>
-          <input
+        </Field>
+        <Field label="Caption" className="adm-wide">
+          <Input name="caption" placeholder="Optional public caption" />
+        </Field>
+        <Checkbox
+          defaultChecked
+          name="featured"
+          label="Feature this in the event hero"
+        />
+        <Field label="Review note" className="adm-wide">
+          <Input
             name="reason"
             placeholder="Source, rights, and reason for publishing"
             required
           />
-        </label>
+        </Field>
       </div>
-      <button
-        className="hq-button hq-button--primary pro-admin-media-publish"
+      <Button
+        type="submit"
         disabled={pending || uploadState === "uploading" || !url}
+        variant="primary"
       >
-        {pending ? (
-          <LoaderCircle className="spin" size={16} />
-        ) : (
-          <CheckCircle2 size={16} />
-        )}
+        {pending ? null : null}
         Publish to event
-      </button>
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 function EventEditorialForm({ event }: { readonly event: ProfessionalEvent }) {
   const [state, action, pending] = useActionState(
     saveProfessionalEventEditorialAction,
@@ -918,9 +833,8 @@ function EventEditorialForm({ event }: { readonly event: ProfessionalEvent }) {
     formattedAddress: event.editorial.venueAddress,
     countryCode: event.countryCode,
   };
-
   return (
-    <form action={action} className="pro-admin-editorial-form">
+    <form action={action}>
       <input name="professionalEventId" type="hidden" value={event.id} />
       {(
         [
@@ -931,7 +845,7 @@ function EventEditorialForm({ event }: { readonly event: ProfessionalEvent }) {
           ["End date", "endsOn", "overrideEndsOn", "date"],
         ] as const
       ).map(([label, field, toggle, type]) => (
-        <label className="pro-admin-override-field" key={field}>
+        <label key={field}>
           <span>
             <input
               defaultChecked={Boolean(event.editorial.overrides[field])}
@@ -940,43 +854,44 @@ function EventEditorialForm({ event }: { readonly event: ProfessionalEvent }) {
             />
             Override {label.toLowerCase()}
           </span>
-          <input defaultValue={event[field] ?? ""} name={field} type={type} />
+          <Input
+            defaultValue={String(event[field] ?? "")}
+            name={field}
+            type={type}
+          />
           <small>Source: {event.scraped[field] ?? "Not provided"}</small>
         </label>
       ))}
-      <label className="pro-admin-editorial-form__wide">
-        <span>Event overview</span>
-        <textarea
+      <Field label="Event overview" className="adm-wide">
+        <Textarea
           defaultValue={event.editorial.summary ?? ""}
           name="summary"
           placeholder="A concise public introduction to this stop"
           rows={4}
         />
-      </label>
-      <label>
-        <span>Venue name</span>
-        <input
+      </Field>
+      <Field label="Venue name">
+        <Input
           name="venueName"
           onChange={(input) => setVenueName(input.target.value)}
           placeholder="e.g. Comerica Center"
-          value={venueName}
+          value={String(venueName)}
         />
-      </label>
+      </Field>
       <TimezoneSelect
         onChange={setTimeZone}
         recommended={recommendedTimeZone || undefined}
         value={timeZone}
       />
-      <label>
-        <span>Public ticket URL</span>
-        <input
-          defaultValue={event.editorial.ticketUrl ?? ""}
+      <Field label="Public ticket URL">
+        <Input
+          defaultValue={String(event.editorial.ticketUrl ?? "")}
           name="ticketUrl"
           placeholder="Official event or verified ticket page"
           type="url"
         />
-      </label>
-      <div className="pro-admin-editorial-form__wide">
+      </Field>
+      <div className="adm-wide">
         <AddressEntry
           initial={initialAddress}
           label="Search for the event venue"
@@ -988,30 +903,23 @@ function EventEditorialForm({ event }: { readonly event: ProfessionalEvent }) {
           onVenueName={(name) => {
             if (name) setVenueName(name);
           }}
-          required={false}
         />
       </div>
-      <label className="pro-admin-editorial-form__reason">
-        <span>Review note</span>
-        <input
+      <Field label="Review note">
+        <Input
           name="reason"
           placeholder="Source and reason for these Duna-managed details"
           required
         />
-      </label>
-      <button className="hq-button hq-button--primary" disabled={pending}>
-        {pending ? (
-          <LoaderCircle className="spin" size={16} />
-        ) : (
-          <ShieldCheck size={16} />
-        )}
+      </Field>
+      <Button type="submit" disabled={pending} variant="primary">
+        {pending ? null : null}
         Save editorial details
-      </button>
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 function EditorialWorkspace({
   events,
   selectedEventId,
@@ -1024,13 +932,12 @@ function EditorialWorkspace({
   const selectedEvent =
     events.find((event) => event.id === selectedEventId) ?? events[0];
   return (
-    <section className="hq-card pro-admin-editorial">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Duna editorial layer</span>
+          <span className="td-meta">Duna editorial layer</span>
           <h2>Event details + promotional media</h2>
         </div>
-        <ImageIcon aria-hidden size={20} />
       </header>
       <p>
         Scraped values remain visible below. Enable only the fields Duna should
@@ -1039,23 +946,21 @@ function EditorialWorkspace({
       </p>
       {selectedEvent ? (
         <>
-          <label className="pro-admin-event-picker">
-            <span>Professional event</span>
-            <select
-              onChange={(event) => setSelectedEventId(event.target.value)}
+          <Field label="Professional event">
+            <Select
+              onValueChange={(value) => setSelectedEventId(value ?? "")}
               value={selectedEvent.id}
-            >
-              {events.map((event) => (
-                <option key={event.id} value={event.id}>
-                  {event.name} · {professionalEventDivisionLabel(event)} ·{" "}
-                  {dateLabel(event.startsOn)}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={[
+                ...events.map((event) => ({
+                  value: String(event.id),
+                  label: ` ${event.name} \u00B7 ${professionalEventDivisionLabel(event)} \u00B7${" "} ${dateLabel(event.startsOn)} `,
+                })),
+              ]}
+            />
+          </Field>
           <EventEditorialForm event={selectedEvent} key={selectedEvent.id} />
           <ProfessionalMediaForm event={selectedEvent} key={selectedEvent.id} />
-          <div className="pro-admin-media-library">
+          <div>
             {selectedEvent.editorial.media.map((media) => (
               <ProfessionalMediaRow
                 eventId={selectedEvent.id}
@@ -1064,35 +969,32 @@ function EditorialWorkspace({
               />
             ))}
             {selectedEvent.editorial.media.length === 0 && (
-              <p className="hq-empty">No promotional media published yet.</p>
+              <p className="adm-quiet adm-empty">
+                No promotional media published yet.
+              </p>
             )}
           </div>
         </>
       ) : (
-        <p className="hq-empty">Sync a professional event first.</p>
+        <p className="adm-quiet adm-empty">Sync a professional event first.</p>
       )}
     </section>
   );
 }
-
 function ResearchRequestForm({ event }: { readonly event: ProfessionalEvent }) {
   const [state, action, pending] = useActionState(
     researchProfessionalEventAction,
     initialState,
   );
   return (
-    <form action={action} className="pro-admin-research-request">
+    <form action={action}>
       <input name="professionalEventId" type="hidden" value={event.id} />
-      <button className="hq-button hq-button--primary" disabled={pending}>
-        {pending ? (
-          <LoaderCircle aria-hidden className="spin" size={16} />
-        ) : (
-          <ScanSearch aria-hidden size={16} />
-        )}
+      <Button type="submit" disabled={pending} variant="primary">
+        {pending ? null : null}
         {event.research.latest
           ? "Refresh verified research"
           : "Research this event"}
-      </button>
+      </Button>
       <small>
         Firecrawl searches the current event year. The Vercel AI Gateway turns
         cited evidence into a proposal for human review.
@@ -1101,7 +1003,6 @@ function ResearchRequestForm({ event }: { readonly event: ProfessionalEvent }) {
     </form>
   );
 }
-
 function confidenceFor(
   proposal: NonNullable<ProfessionalEvent["research"]["latest"]>,
   fields: readonly string[],
@@ -1111,18 +1012,14 @@ function confidenceFor(
     .map((claim) => claim.confidence);
   return scores.length ? Math.max(...scores) : undefined;
 }
-
 function Confidence({ value }: { readonly value?: number }) {
-  if (value === undefined) return <Badge>Not verified</Badge>;
+  if (value === undefined) return <Chip>Not verified</Chip>;
   return (
-    <Badge
-      tone={value >= 85 ? "positive" : value >= 65 ? "warning" : "neutral"}
-    >
+    <Chip tone={value >= 85 ? "positive" : value >= 65 ? "warning" : "neutral"}>
       {value}% confidence
-    </Badge>
+    </Chip>
   );
 }
-
 function ResearchProposalReview({
   event,
 }: {
@@ -1135,8 +1032,7 @@ function ResearchProposalReview({
   );
   if (!proposal) {
     return (
-      <div className="pro-admin-research-empty">
-        <Bot aria-hidden size={26} />
+      <div>
         <div>
           <h3>No research proposal yet</h3>
           <p>
@@ -1155,22 +1051,22 @@ function ResearchProposalReview({
     "venueAddress",
   ]);
   return (
-    <article className="pro-admin-research-proposal">
+    <article>
       <header>
         <div>
-          <span className="hq-eyebrow">Evidence-backed proposal</span>
+          <span className="td-meta">Evidence-backed proposal</span>
           <h3>{event.name}</h3>
           <p>
             Generated {syncedLabel(proposal.generatedAt)} · {proposal.model}
           </p>
         </div>
-        <Badge tone={proposal.status === "applied" ? "positive" : "warning"}>
+        <Chip tone={proposal.status === "applied" ? "positive" : "warning"}>
           {proposal.status === "applied" ? "Applied" : "Needs review"}
-        </Badge>
+        </Chip>
       </header>
 
       {proposal.overview && (
-        <section className="pro-admin-research-summary">
+        <section>
           <span>
             <strong>Public overview</strong>
             <Confidence value={confidenceFor(proposal, ["overview"])} />
@@ -1179,11 +1075,9 @@ function ResearchProposalReview({
         </section>
       )}
 
-      <div className="pro-admin-research-facts">
+      <div>
         <section>
-          <span>
-            <CalendarDays aria-hidden size={17} /> Dates
-          </span>
+          <span>Dates</span>
           <strong>
             {proposal.startsOn
               ? `${dateLabel(proposal.startsOn)}${proposal.endsOn && proposal.endsOn !== proposal.startsOn ? ` – ${dateLabel(proposal.endsOn)}` : ""}`
@@ -1192,21 +1086,17 @@ function ResearchProposalReview({
           <Confidence value={dateConfidence} />
         </section>
         <section>
-          <span>
-            <MapPin aria-hidden size={17} /> Venue
-          </span>
+          <span>Venue</span>
           <strong>{proposal.venueName ?? "Not verified"}</strong>
           <small>{venueAddress ?? "No verified address"}</small>
           {proposal.venue?.timezone && <small>{proposal.venue.timezone}</small>}
           <Confidence value={venueConfidence} />
         </section>
         <section>
-          <span>
-            <TicketCheck aria-hidden size={17} /> Tickets
-          </span>
+          <span>Tickets</span>
           {proposal.ticketUrl ? (
             <a href={proposal.ticketUrl} rel="noreferrer" target="_blank">
-              Open verified ticket page <ExternalLink aria-hidden size={13} />
+              Open verified ticket page
             </a>
           ) : (
             <strong>Not verified</strong>
@@ -1215,19 +1105,18 @@ function ResearchProposalReview({
         </section>
       </div>
 
-      <section className="pro-admin-research-broadcasts">
+      <section>
         <header>
           <div>
             <strong>Proposed How to Watch</strong>
             <small>Only options supported by a cited source are shown.</small>
           </div>
-          <Badge>{proposal.watchOptions.length}</Badge>
+          <Chip>{proposal.watchOptions.length}</Chip>
         </header>
         {proposal.watchOptions.length ? (
           <div>
             {proposal.watchOptions.map((option, index) => (
               <article key={`${option.kind}-${option.url ?? index}`}>
-                <Tv aria-hidden size={16} />
                 <span>
                   <strong>{option.channelName ?? option.label}</strong>
                   <small>{option.label}</small>
@@ -1235,18 +1124,20 @@ function ResearchProposalReview({
                 <Confidence value={option.confidence} />
                 {option.url && (
                   <a href={option.url} rel="noreferrer" target="_blank">
-                    Open <ExternalLink aria-hidden size={12} />
+                    Open
                   </a>
                 )}
               </article>
             ))}
           </div>
         ) : (
-          <p className="hq-empty">No broadcast information was verified.</p>
+          <p className="adm-quiet adm-empty">
+            No broadcast information was verified.
+          </p>
         )}
       </section>
 
-      <section className="pro-admin-research-evidence">
+      <section>
         <header>
           <div>
             <strong>Sources to review</strong>
@@ -1255,7 +1146,7 @@ function ResearchProposalReview({
               are preferred.
             </small>
           </div>
-          <Badge>{proposal.evidence.length}</Badge>
+          <Chip>{proposal.evidence.length}</Chip>
         </header>
         <div>
           {proposal.evidence.map((source) => (
@@ -1271,33 +1162,27 @@ function ResearchProposalReview({
                   {new URL(source.url).hostname.replace(/^www\./, "")}
                 </small>
               </span>
-              <ExternalLink aria-hidden size={14} />
             </a>
           ))}
         </div>
       </section>
 
       {proposal.status === "review" ? (
-        <form action={action} className="pro-admin-research-approval">
+        <form action={action}>
           <input name="professionalEventId" type="hidden" value={event.id} />
           <input name="proposalId" type="hidden" value={proposal.id} />
-          <label>
-            <span>Approval note</span>
-            <input
+          <Field label="Approval note">
+            <Input
               minLength={10}
               name="reason"
               placeholder="What you reviewed and why these details are trusted"
               required
             />
-          </label>
-          <button className="hq-button hq-button--primary" disabled={pending}>
-            {pending ? (
-              <LoaderCircle aria-hidden className="spin" size={16} />
-            ) : (
-              <ShieldCheck aria-hidden size={16} />
-            )}
+          </Field>
+          <Button type="submit" disabled={pending} variant="primary">
+            {pending ? null : null}
             Approve and publish verified details
-          </button>
+          </Button>
           <small>
             This publishes supported details as Duna-managed editorial values.
             Existing staff edits remain visible in the Details + media tool.
@@ -1305,15 +1190,14 @@ function ResearchProposalReview({
           <ActionFeedback state={state} />
         </form>
       ) : (
-        <p className="pro-admin-research-applied">
-          <CheckCircle2 aria-hidden size={16} /> This proposal has been reviewed
-          and applied. Run a fresh search if the event changes.
+        <p>
+          This proposal has been reviewed and applied. Run a fresh search if the
+          event changes.
         </p>
       )}
     </article>
   );
 }
-
 function ResearchWorkspace({
   events,
   selectedEventId,
@@ -1335,15 +1219,13 @@ function ResearchWorkspace({
   useEffect(() => setPage(0), [query, status, tour]);
   const selectedEvent =
     filtered.find((event) => event.id === selectedEventId) ?? filtered[0];
-
   return (
-    <section className="hq-card pro-admin-research">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Verified event discovery</span>
+          <span className="td-meta">Verified event discovery</span>
           <h2>Research upcoming event details</h2>
         </div>
-        <ScanSearch aria-hidden size={21} />
       </header>
       <p>
         Search this year&apos;s public web for venue, dates, tickets, and
@@ -1359,28 +1241,26 @@ function ResearchWorkspace({
         tour={tour}
       />
       {selectedEvent ? (
-        <div className="pro-admin-research-workspace">
+        <div>
           <aside>
-            <div className="pro-admin-research-event-list">
+            <div>
               {filtered
                 .slice(page * pageSize, (page + 1) * pageSize)
                 .map((event) => (
                   <button
+                    className="adm-pick"
                     aria-pressed={selectedEvent.id === event.id}
-                    className={
-                      selectedEvent.id === event.id ? "active" : undefined
-                    }
                     key={event.id}
                     onClick={() => setSelectedEventId(event.id)}
                     type="button"
                   >
                     <span>
-                      <Badge tone={eventTone(event)}>
+                      <Chip tone={eventTone(event)}>
                         {event.live ? "live" : event.status}
-                      </Badge>
-                      <Badge>{professionalEventDivisionLabel(event)}</Badge>
+                      </Chip>
+                      <Chip>{professionalEventDivisionLabel(event)}</Chip>
                       {event.research.latest && (
-                        <Badge
+                        <Chip
                           tone={
                             event.research.latest.status === "applied"
                               ? "positive"
@@ -1390,7 +1270,7 @@ function ResearchWorkspace({
                           {event.research.latest.status === "applied"
                             ? "Applied"
                             : "Review"}
-                        </Badge>
+                        </Chip>
                       )}
                     </span>
                     <strong>{event.name}</strong>
@@ -1420,12 +1300,11 @@ function ResearchWorkspace({
           </main>
         </div>
       ) : (
-        <p className="hq-empty">No events match these filters.</p>
+        <p className="adm-quiet adm-empty">No events match these filters.</p>
       )}
     </section>
   );
 }
-
 function localDateTimeValue(value: string | undefined, timeZone: string) {
   if (!value) return "";
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -1441,7 +1320,6 @@ function localDateTimeValue(value: string | undefined, timeZone: string) {
     parts.find((item) => item.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
 }
-
 function AvpScheduleWorkspace({
   data,
   selectedEventId,
@@ -1504,13 +1382,12 @@ function AvpScheduleWorkspace({
     setCourt("");
   };
   return (
-    <section className="hq-card pro-admin-schedule">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">AVP League operations</span>
+          <span className="td-meta">AVP League operations</span>
           <h2>Match dates + schedules</h2>
         </div>
-        <CalendarDays aria-hidden size={20} />
       </header>
       <p>
         Add missing league matches or correct their local start time, venue
@@ -1518,11 +1395,10 @@ function AvpScheduleWorkspace({
       </p>
       {selectedEvent ? (
         <>
-          <label className="pro-admin-event-picker">
-            <span>AVP League event</span>
-            <select
-              onChange={(event) => {
-                const nextEventId = event.target.value;
+          <Field label="AVP League event">
+            <Select
+              onValueChange={(value) => {
+                const nextEventId = value ?? "";
                 setSelectedEventId(nextEventId);
                 resetMatch();
                 setScheduleTimeZone(
@@ -1532,16 +1408,16 @@ function AvpScheduleWorkspace({
                 setPage(0);
               }}
               value={selectedEvent.id}
-            >
-              {events.map((event) => (
-                <option key={event.id} value={event.id}>
-                  {event.name} · {dateLabel(event.startsOn)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="pro-admin-schedule__workspace">
-            <form action={action} className="pro-admin-schedule-form">
+              options={[
+                ...events.map((event) => ({
+                  value: String(event.id),
+                  label: ` ${event.name} \u00B7 ${dateLabel(event.startsOn)} `,
+                })),
+              ]}
+            />
+          </Field>
+          <div>
+            <form action={action}>
               <input
                 name="professionalEventId"
                 type="hidden"
@@ -1550,67 +1426,68 @@ function AvpScheduleWorkspace({
               <input name="importedMatchId" type="hidden" value={matchId} />
               <header>
                 <div>
-                  <span className="hq-eyebrow">
+                  <span className="td-meta">
                     {matchId ? "Editing scheduled match" : "New league match"}
                   </span>
                   <h3>{matchId ? "Update matchup" : "Add matchup"}</h3>
                 </div>
                 {matchId && (
-                  <button onClick={resetMatch} type="button">
+                  <Button
+                    onClick={resetMatch}
+                    type="button"
+                    variant="secondary"
+                  >
                     Add another
-                  </button>
+                  </Button>
                 )}
               </header>
-              <label>
-                <span>Division</span>
-                <select
+              <Field label="Division">
+                <Select
                   name="gender"
-                  onChange={(event) => {
-                    setGender(event.target.value as "men" | "women");
+                  onValueChange={(value) => {
+                    setGender((value ?? "") as "men" | "women");
                     setTeamAName("");
                     setTeamBName("");
                     setRoundLabel("");
                   }}
                   value={gender}
-                >
-                  <option value="women">Women</option>
-                  <option value="men">Men</option>
-                </select>
-              </label>
-              <label>
-                <span>Team A</span>
-                <select
+                  options={[
+                    { value: "women", label: "Women" },
+                    { value: "men", label: "Men" },
+                  ]}
+                />
+              </Field>
+              <Field label="Team A">
+                <Select
                   name="teamAName"
-                  onChange={(event) => setTeamAName(event.target.value)}
+                  onValueChange={(value) => setTeamAName(value ?? "")}
                   required
                   value={teamAName}
-                >
-                  <option value="">Choose team</option>
-                  {teams.map((team) => (
-                    <option key={team.key} value={team.teamName}>
-                      {team.teamName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Team B</span>
-                <select
+                  options={[
+                    { value: "", label: "Choose team" },
+                    ...teams.map((team) => ({
+                      value: String(team.teamName),
+                      label: ` ${team.teamName} `,
+                    })),
+                  ]}
+                />
+              </Field>
+              <Field label="Team B">
+                <Select
                   name="teamBName"
-                  onChange={(event) => setTeamBName(event.target.value)}
+                  onValueChange={(value) => setTeamBName(value ?? "")}
                   required
                   value={teamBName}
-                >
-                  <option value="">Choose team</option>
-                  {teams.map((team) => (
-                    <option key={team.key} value={team.teamName}>
-                      {team.teamName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Local start</span>
+                  options={[
+                    { value: "", label: "Choose team" },
+                    ...teams.map((team) => ({
+                      value: String(team.teamName),
+                      label: ` ${team.teamName} `,
+                    })),
+                  ]}
+                />
+              </Field>
+              <Field label="Local start">
                 <input
                   name="localStartsAt"
                   onChange={(event) => setLocalStartsAt(event.target.value)}
@@ -1618,58 +1495,48 @@ function AvpScheduleWorkspace({
                   type="datetime-local"
                   value={localStartsAt}
                 />
-              </label>
+              </Field>
               <TimezoneSelect
                 onChange={setScheduleTimeZone}
                 recommended={selectedEvent.editorial.timezone}
                 value={scheduleTimeZone}
               />
-              <label>
-                <span>Round or week label</span>
-                <input
+              <Field label="Round or week label">
+                <Input
                   name="roundLabel"
                   onChange={(event) => setRoundLabel(event.target.value)}
                   placeholder={`${gender === "women" ? "Women" : "Men"} · ${weekLabel}`}
-                  value={roundLabel}
+                  value={String(roundLabel)}
                 />
-              </label>
-              <label>
-                <span>Court or venue area</span>
-                <input
+              </Field>
+              <Field label="Court or venue area">
+                <Input
                   name="court"
                   onChange={(event) => setCourt(event.target.value)}
                   placeholder="e.g. Comerica Center"
-                  value={court}
+                  value={String(court)}
                 />
-              </label>
-              <label className="pro-admin-schedule-form__wide">
-                <span>Review note</span>
-                <input
+              </Field>
+              <Field label="Review note" className="adm-wide">
+                <Input
                   name="reason"
                   placeholder="Schedule source and reason for the change"
                   required
                 />
-              </label>
-              <button
-                className="hq-button hq-button--primary"
-                disabled={pending}
-              >
-                {pending ? (
-                  <LoaderCircle className="spin" size={16} />
-                ) : (
-                  <CalendarDays size={16} />
-                )}
+              </Field>
+              <Button type="submit" disabled={pending} variant="primary">
+                {pending ? null : null}
                 {matchId ? "Update schedule" : "Add match"}
-              </button>
+              </Button>
               <ActionFeedback state={state} />
             </form>
-            <div className="pro-admin-schedule-list">
+            <div>
               {selectedEvent.matches
                 .slice(page * 8, (page + 1) * 8)
                 .map((match) => (
                   <article key={match.id}>
                     <span>
-                      <Badge>{match.gender}</Badge>
+                      <Chip>{match.gender}</Chip>
                       <strong>
                         {match.teamAName} vs. {match.teamBName}
                       </strong>
@@ -1683,13 +1550,19 @@ function AvpScheduleWorkspace({
                           : "Time pending"}
                       </small>
                     </span>
-                    <button onClick={() => editMatch(match.id)} type="button">
+                    <Button
+                      onClick={() => editMatch(match.id)}
+                      type="button"
+                      variant="secondary"
+                    >
                       Edit
-                    </button>
+                    </Button>
                   </article>
                 ))}
               {selectedEvent.matches.length === 0 && (
-                <p className="hq-empty">No matches are scheduled yet.</p>
+                <p className="adm-quiet adm-empty">
+                  No matches are scheduled yet.
+                </p>
               )}
               <Pagination
                 count={selectedEvent.matches.length}
@@ -1701,12 +1574,11 @@ function AvpScheduleWorkspace({
           </div>
         </>
       ) : (
-        <p className="hq-empty">Sync an AVP League season first.</p>
+        <p className="adm-quiet adm-empty">Sync an AVP League season first.</p>
       )}
     </section>
   );
 }
-
 function WatchOptionRow({
   eventId,
   importedMatchId,
@@ -1721,23 +1593,19 @@ function WatchOptionRow({
     initialState,
   );
   return (
-    <article className="pro-admin-watch-option">
-      <span className="pro-admin-watch-option__icon">
-        <Tv aria-hidden size={16} />
-      </span>
+    <article>
+      <span></span>
       <span>
         <strong>{option.label}</strong>
         <small>{option.channelName ?? option.kind}</small>
       </span>
       {option.url && (
         <a href={option.url} rel="noreferrer" target="_blank">
-          Open <ExternalLink aria-hidden size={13} />
+          Open
         </a>
       )}
       <details>
-        <summary aria-label={`Remove ${option.label}`}>
-          <Trash2 aria-hidden size={14} />
-        </summary>
+        <summary aria-label={`Remove ${option.label}`}></summary>
         <form action={action}>
           <input name="professionalEventId" type="hidden" value={eventId} />
           {importedMatchId && (
@@ -1748,20 +1616,21 @@ function WatchOptionRow({
             />
           )}
           <input name="optionId" type="hidden" value={option.id} />
-          <input
+          <Input
             aria-label="Removal reason"
             name="reason"
             placeholder="Why is this being removed?"
             required
           />
-          <button disabled={pending}>Remove</button>
+          <Button type="submit" disabled={pending} variant="secondary">
+            Remove
+          </Button>
         </form>
       </details>
       <ActionFeedback state={state} />
     </article>
   );
 }
-
 function BroadcastWorkspace({
   events,
   selectedEventId,
@@ -1788,39 +1657,34 @@ function BroadcastWorkspace({
     [events],
   );
   return (
-    <section className="hq-card pro-admin-broadcast" id="broadcast-guide">
-      <header className="hq-card-heading">
+    <section id="broadcast-guide" className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Published broadcast guide</span>
+          <span className="td-meta">Published broadcast guide</span>
           <h2>How to Watch</h2>
         </div>
-        <Radio aria-hidden size={20} />
       </header>
       <p>
         Event defaults appear on every match. Choose a match only when that
         court has its own YouTube link or television channel.
       </p>
-      <label className="pro-admin-event-picker">
-        <span>Professional event</span>
-        <select
-          onChange={(event) => setSelectedEventId(event.target.value)}
+      <Field label="Professional event">
+        <Select
+          onValueChange={(value) => setSelectedEventId(value ?? "")}
           value={selectedEvent?.id ?? ""}
-        >
-          {orderedEvents.map((event) => (
-            <option key={event.id} value={event.id}>
-              {eventTourLabel(event)} · {event.name} ·{" "}
-              {dateLabel(event.startsOn)}
-            </option>
-          ))}
-        </select>
-      </label>
+          options={[
+            ...orderedEvents.map((event) => ({
+              value: String(event.id),
+              label: ` ${eventTourLabel(event)} \u00B7 ${event.name} \u00B7${" "} ${dateLabel(event.startsOn)} `,
+            })),
+          ]}
+        />
+      </Field>
       {selectedEvent ? (
-        <div className="pro-admin-broadcast__workspace">
+        <div>
           <aside>
-            <Badge tone={eventTone(selectedEvent)}>
-              {selectedEvent.status}
-            </Badge>
-            <span className="hq-eyebrow">Selected event</span>
+            <Chip tone={eventTone(selectedEvent)}>{selectedEvent.status}</Chip>
+            <span className="td-meta">Selected event</span>
             <h3>{selectedEvent.name}</h3>
             <p>{dateRange(selectedEvent)}</p>
             <p>{selectedEvent.location ?? "Location pending"}</p>
@@ -1842,42 +1706,40 @@ function BroadcastWorkspace({
             </dl>
           </aside>
           <div>
-            <form action={action} className="pro-admin-watch-form">
+            <form action={action}>
               <input
                 name="professionalEventId"
                 type="hidden"
                 value={selectedEvent.id}
               />
-              <label>
-                <span>Coverage applies to</span>
-                <select name="importedMatchId">
-                  <option value="">Entire event (default)</option>
-                  {selectedEvent.matches.map((match) => (
-                    <option key={match.id} value={match.id}>
-                      {match.roundLabel ?? match.label} · {match.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Destination</span>
-                <select
+              <Field label="Coverage applies to">
+                <Select
+                  name="importedMatchId"
+                  options={[
+                    { value: "", label: "Entire event (default)" },
+                    ...selectedEvent.matches.map((match) => ({
+                      value: String(match.id),
+                      label: ` ${match.roundLabel ?? match.label} \u00B7 ${match.label} `,
+                    })),
+                  ]}
+                />
+              </Field>
+              <Field label="Destination">
+                <Select
                   name="kind"
-                  onChange={(event) =>
-                    setKind(
-                      event.target.value as "live-tv" | "vbtv" | "youtube",
-                    )
+                  onValueChange={(value) =>
+                    setKind((value ?? "") as "live-tv" | "vbtv" | "youtube")
                   }
                   value={kind}
-                >
-                  <option value="vbtv">VBTV</option>
-                  <option value="youtube">YouTube</option>
-                  <option value="live-tv">Live TV</option>
-                </select>
-              </label>
-              <label>
-                <span>Display label</span>
-                <input
+                  options={[
+                    { value: "vbtv", label: "VBTV" },
+                    { value: "youtube", label: "YouTube" },
+                    { value: "live-tv", label: "Live TV" },
+                  ]}
+                />
+              </Field>
+              <Field label="Display label">
+                <Input
                   name="label"
                   placeholder={
                     kind === "live-tv"
@@ -1887,53 +1749,45 @@ function BroadcastWorkspace({
                         : "e.g. Watch live on VBTV"
                   }
                 />
-              </label>
-              <label>
-                <span>
-                  {kind === "youtube" ? "YouTube link" : "Watch link"}
-                </span>
-                <input
+              </Field>
+              <Field
+                label={
+                  <>{kind === "youtube" ? "YouTube link" : "Watch link"}</>
+                }
+              >
+                <Input
                   name="url"
                   placeholder="https://… (optional until a stream link is published)"
                   type="url"
                 />
-              </label>
-              <label>
-                <span>TV channel</span>
-                <input
+              </Field>
+              <Field label="TV channel">
+                <Input
                   disabled={kind !== "live-tv"}
                   name="channelName"
                   placeholder="e.g. ESPN2"
                   required={kind === "live-tv"}
                 />
-              </label>
-              <label className="pro-admin-watch-form__reason">
-                <span>Review note</span>
-                <input
+              </Field>
+              <Field label="Review note">
+                <Input
                   name="reason"
                   placeholder="Source and reason for this broadcast update"
                   required
                 />
-              </label>
-              <button
-                className="hq-button hq-button--primary"
-                disabled={pending}
-              >
-                {pending ? (
-                  <LoaderCircle className="spin" size={16} />
-                ) : (
-                  <Tv size={16} />
-                )}
+              </Field>
+              <Button type="submit" disabled={pending} variant="primary">
+                {pending ? null : null}
                 Publish watch option
-              </button>
+              </Button>
               <ActionFeedback state={state} />
             </form>
 
-            <div className="pro-admin-watch-list">
+            <div>
               <section>
                 <header>
                   <strong>Event defaults</strong>
-                  <Badge>{selectedEvent.watchOptions.length}</Badge>
+                  <Chip>{selectedEvent.watchOptions.length}</Chip>
                 </header>
                 {selectedEvent.watchOptions.map((option) => (
                   <WatchOptionRow
@@ -1943,7 +1797,7 @@ function BroadcastWorkspace({
                   />
                 ))}
                 {selectedEvent.watchOptions.length === 0 && (
-                  <p className="hq-empty">
+                  <p className="adm-quiet adm-empty">
                     No event-level destination configured.
                   </p>
                 )}
@@ -1957,7 +1811,7 @@ function BroadcastWorkspace({
                         <small>Match override</small>
                         <strong>{match.roundLabel ?? match.label}</strong>
                       </span>
-                      <Badge>{match.watchOptions.length}</Badge>
+                      <Chip>{match.watchOptions.length}</Chip>
                     </header>
                     {match.watchOptions.map((option) => (
                       <WatchOptionRow
@@ -1973,12 +1827,13 @@ function BroadcastWorkspace({
           </div>
         </div>
       ) : (
-        <p className="hq-empty">Sync a professional event to begin.</p>
+        <p className="adm-quiet adm-empty">
+          Sync a professional event to begin.
+        </p>
       )}
     </section>
   );
 }
-
 function AvpRosterEditor({
   players,
   team,
@@ -2012,23 +1867,22 @@ function AvpRosterEditor({
     setRole("starter");
   };
   return (
-    <section className="pro-admin-roster-editor">
+    <section>
       <header>
         <div>
-          <span className="hq-eyebrow">Roster identity editor</span>
+          <span className="td-meta">Roster identity editor</span>
           <h3>
             {team.teamName} · {team.gender}
           </h3>
         </div>
-        <Badge>{team.season}</Badge>
+        <Chip>{team.season}</Chip>
       </header>
-      <div className="pro-admin-roster-editor__players">
+      <div>
         {team.players.map((player) => (
           <button
-            className={
+            className="adm-pick"
+            aria-pressed={
               player.externalPersonId === selectedRosterPlayer?.externalPersonId
-                ? "active"
-                : undefined
             }
             key={player.externalPersonId}
             onClick={() => chooseRosterPlayer(player.externalPersonId)}
@@ -2042,11 +1896,7 @@ function AvpRosterEditor({
                   : "Needs a Duna player"}
               </small>
             </span>
-            {player.mappedPlayer ? (
-              <CheckCircle2 aria-label="Mapped" size={16} />
-            ) : (
-              <CircleAlert aria-label="Needs mapping" size={16} />
-            )}
+            {player.mappedPlayer ? null : null}
           </button>
         ))}
       </div>
@@ -2056,15 +1906,14 @@ function AvpRosterEditor({
           type="hidden"
           value={`${team.season}|${team.gender}|${team.teamName}`}
         />
-        <label>
-          <span>AVP source roster name</span>
-          <input
+        <Field label="AVP source roster name">
+          <Input
             name="displayName"
             onChange={(event) => setDisplayName(event.target.value)}
             required
-            value={displayName}
+            value={String(displayName)}
           />
-        </label>
+        </Field>
         <PlayerCombobox
           autoOpenOnSearchHint={false}
           currentOption={
@@ -2075,69 +1924,57 @@ function AvpRosterEditor({
           label="Canonical Duna player"
           searchHint={displayName}
         />
-        <label>
-          <span>Assignment</span>
-          <select
+        <Field label="Assignment">
+          <Select
             name="role"
-            onChange={(event) =>
-              setRole(event.target.value as "starter" | "substitute")
+            onValueChange={(value) =>
+              setRole((value ?? "") as "starter" | "substitute")
             }
             value={role}
-          >
-            <option value="starter">Season roster</option>
-            <option value="substitute">Date-bounded substitute</option>
-          </select>
-        </label>
-        <label>
-          <span>Replaces</span>
-          <select
+            options={[
+              { value: "starter", label: "Season roster" },
+              { value: "substitute", label: "Date-bounded substitute" },
+            ]}
+          />
+        </Field>
+        <Field label="Replaces">
+          <Select
             disabled={role !== "substitute"}
             name="replacesExternalPersonId"
             required={role === "substitute"}
-          >
-            <option value="">Choose roster slot</option>
-            {team.players.map((player) => (
-              <option
-                key={player.externalPersonId}
-                value={player.externalPersonId}
-              >
-                {player.displayName}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Starts</span>
+            options={[
+              { value: "", label: "Choose roster slot" },
+              ...team.players.map((player) => ({
+                value: String(player.externalPersonId),
+                label: ` ${player.displayName} `,
+              })),
+            ]}
+          />
+        </Field>
+        <Field label="Starts">
           <input name="effectiveFrom" type="date" />
-        </label>
-        <label>
-          <span>Ends</span>
+        </Field>
+        <Field label="Ends">
           <input name="effectiveTo" type="date" />
-        </label>
-        <label className="pro-admin-roster-editor__reason">
-          <span>Review note</span>
-          <input
+        </Field>
+        <Field label="Review note">
+          <Input
             name="reason"
             placeholder="Evidence for this season mapping or substitution"
             required
           />
-        </label>
-        <button className="hq-button hq-button--primary" disabled={pending}>
-          {pending ? (
-            <LoaderCircle className="spin" size={16} />
-          ) : (
-            <ShieldCheck size={16} />
-          )}
+        </Field>
+        <Button type="submit" disabled={pending} variant="primary">
+          {pending ? null : null}
           {selectedRosterPlayer?.mappedPlayer
             ? "Save mapping change"
             : "Save player mapping"}
-        </button>
+        </Button>
         <ActionFeedback state={state} />
       </form>
     </section>
   );
 }
-
 function AvpTeamCard({
   active,
   onSelect,
@@ -2150,14 +1987,15 @@ function AvpTeamCard({
   const mapped = team.players.filter((player) => player.mappedPlayer).length;
   return (
     <button
-      className={`pro-admin-team-card${active ? " active" : ""}`}
+      aria-pressed={active}
+      className="adm-pick"
       onClick={onSelect}
       type="button"
     >
       <header>
         <span>
-          <Badge>{team.gender}</Badge>
-          {team.standing.rank && <Badge>#{team.standing.rank}</Badge>}
+          <Chip>{team.gender}</Chip>
+          {team.standing.rank && <Chip>#{team.standing.rank}</Chip>}
         </span>
         <strong>
           {mapped}/{team.players.length} mapped
@@ -2188,7 +2026,6 @@ function AvpTeamCard({
     </button>
   );
 }
-
 function AvpLeagueWorkspace({
   data,
   players,
@@ -2220,13 +2057,12 @@ function AvpLeagueWorkspace({
     visibleTeams[0];
   useEffect(() => setPage(0), [season, gender]);
   return (
-    <section className="hq-card pro-admin-avp" id="avp-league">
-      <header className="hq-card-heading">
+    <section id="avp-league" className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Seasonal league control</span>
+          <span className="td-meta">Seasonal league control</span>
           <h2>AVP teams + player assignments</h2>
         </div>
-        <UsersRound aria-hidden size={20} />
       </header>
       <p>
         Choose a season and team, then map every AVP roster name to one Duna
@@ -2235,36 +2071,36 @@ function AvpLeagueWorkspace({
       </p>
       {seasons.length > 0 ? (
         <>
-          <div className="pro-admin-avp__filters">
-            <label>
-              <span>Season</span>
-              <select
-                onChange={(event) => setSeason(Number(event.target.value))}
-                value={season}
-              >
-                {seasons.map((year) => (
-                  <option key={year} value={year}>
-                    {year}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div>
+            <Field label="Season">
+              <Select
+                onValueChange={(value) => setSeason(Number(value ?? ""))}
+                value={String(season)}
+                options={[
+                  ...seasons.map((year) => ({
+                    value: String(year),
+                    label: ` ${year} `,
+                  })),
+                ]}
+              />
+            </Field>
             <div aria-label="Filter AVP teams by gender" role="group">
               {(["all", "women", "men"] as const).map((value) => (
-                <button
-                  className={gender === value ? "active" : undefined}
+                <Button
+                  aria-pressed={gender === value}
                   key={value}
                   onClick={() => setGender(value)}
                   type="button"
+                  variant={gender === value ? "primary" : "secondary"}
                 >
                   {value === "all" ? "All teams" : value}
-                </button>
+                </Button>
               ))}
             </div>
-            <Badge>{visibleTeams.length} team rosters</Badge>
+            <Chip>{visibleTeams.length} team rosters</Chip>
           </div>
-          <div className="pro-admin-avp__workspace">
-            <div className="pro-admin-team-grid">
+          <div>
+            <div className="adm-grid">
               {visibleTeams.slice(page * 8, (page + 1) * 8).map((team) => (
                 <AvpTeamCard
                   active={team.key === selectedTeam?.key}
@@ -2290,7 +2126,7 @@ function AvpLeagueWorkspace({
           </div>
         </>
       ) : (
-        <p className="hq-empty">
+        <p className="adm-quiet adm-empty">
           No AVP season has been synced. Use “Refresh teams, standings +
           matches” above first.
         </p>
@@ -2298,7 +2134,6 @@ function AvpLeagueWorkspace({
     </section>
   );
 }
-
 function AvpIdentityQueue({
   data,
   players,
@@ -2324,30 +2159,27 @@ function AvpIdentityQueue({
   );
   useEffect(() => setPage(0), [query]);
   return (
-    <section className="hq-card pro-admin-identity-queue" id="avp-identities">
-      <header className="hq-card-heading">
+    <section id="avp-identities" className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Substitutions + source names</span>
+          <span className="td-meta">Substitutions + source names</span>
           <h2>AVP identities needing review</h2>
         </div>
-        <Badge tone={mappings.length ? "warning" : "positive"}>
+        <Chip tone={mappings.length ? "warning" : "positive"}>
           {mappings.length}
-        </Badge>
+        </Chip>
       </header>
       <p>
         These AVP names could not be inferred safely from prior seasons. Map
         them here; high-confidence identities are linked automatically.
       </p>
-      <label className="pro-admin-event-search pro-admin-identity-search">
-        <Search aria-hidden size={16} />
-        <input
-          aria-label="Search AVP identity queue"
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Find a player, team, or division…"
-          type="search"
-          value={query}
-        />
-      </label>
+      <Input
+        aria-label="Search AVP identity queue"
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Find a player, team, or division…"
+        type="search"
+        value={String(query)}
+      />
       <div>
         {mappings.slice(page * 10, (page + 1) * 10).map((mapping) => (
           <AvpIdentityForm
@@ -2364,12 +2196,13 @@ function AvpIdentityQueue({
         setPage={setPage}
       />
       {mappings.length === 0 && (
-        <p className="hq-empty">Every AVP source identity is resolved.</p>
+        <p className="adm-quiet adm-empty">
+          Every AVP source identity is resolved.
+        </p>
       )}
     </section>
   );
 }
-
 function AvpIdentityForm({
   mapping,
   players,
@@ -2382,7 +2215,7 @@ function AvpIdentityForm({
     initialState,
   );
   return (
-    <article className="pro-admin-identity-row">
+    <article>
       <span>
         <strong>{mapping.displayName}</strong>
         <small>
@@ -2399,25 +2232,20 @@ function AvpIdentityForm({
           label="Duna player"
           searchHint={mapping.displayName}
         />
-        <input
+        <Input
           name="reason"
           placeholder="Evidence reviewed for this AVP identity"
           required
         />
-        <button className="hq-button hq-button--primary" disabled={pending}>
-          {pending ? (
-            <LoaderCircle className="spin" size={15} />
-          ) : (
-            <ShieldCheck size={15} />
-          )}
+        <Button type="submit" disabled={pending} variant="primary">
+          {pending ? null : null}
           Confirm mapping
-        </button>
+        </Button>
         <ActionFeedback state={state} />
       </form>
     </article>
   );
 }
-
 export function ProfessionalTourAdminPanel({
   data,
   initialEventId,
@@ -2458,7 +2286,6 @@ export function ProfessionalTourAdminPanel({
       team.players.map((player) => player.externalPersonId),
     ),
   ).size;
-
   const openTool = (nextTool: ProfessionalTourTool, eventId?: string) => {
     const query = new URLSearchParams({ tool: nextTool });
     if (eventId) query.set("event", eventId);
@@ -2467,24 +2294,21 @@ export function ProfessionalTourAdminPanel({
   const tools: readonly {
     readonly id: ProfessionalTourTool;
     readonly label: string;
-    readonly icon: typeof Trophy;
   }[] = [
-    { id: "overview", label: "Overview", icon: Trophy },
-    { id: "events", label: "Event library", icon: CalendarDays },
-    { id: "research", label: "Event research", icon: ScanSearch },
-    { id: "editorial", label: "Details + media", icon: ImageIcon },
-    { id: "schedule", label: "AVP schedules", icon: CalendarDays },
-    { id: "broadcasts", label: "How to Watch", icon: Tv },
-    { id: "rosters", label: "AVP rosters", icon: UsersRound },
-    { id: "mappings", label: "Player mappings", icon: ShieldCheck },
-    { id: "sources", label: "Source sync", icon: RefreshCw },
+    { id: "overview", label: "Overview" },
+    { id: "events", label: "Event library" },
+    { id: "research", label: "Event research" },
+    { id: "editorial", label: "Details + media" },
+    { id: "schedule", label: "AVP schedules" },
+    { id: "broadcasts", label: "How to Watch" },
+    { id: "rosters", label: "AVP rosters" },
+    { id: "mappings", label: "Player mappings" },
+    { id: "sources", label: "Source sync" },
   ];
-
   return (
-    <div className="pro-admin-layout">
-      <nav aria-label="Professional operations" className="pro-admin-jump-nav">
+    <div>
+      <nav aria-label="Professional operations">
         {tools.map((item) => {
-          const Icon = item.icon;
           return (
             <a
               aria-current={tool === item.id ? "page" : undefined}
@@ -2492,7 +2316,7 @@ export function ProfessionalTourAdminPanel({
               href={`/admin/pro-tour?tool=${item.id}`}
               key={item.id}
             >
-              <Icon aria-hidden size={16} /> {item.label}
+              {item.label}
             </a>
           );
         })}
@@ -2500,22 +2324,22 @@ export function ProfessionalTourAdminPanel({
 
       {tool === "overview" && (
         <>
-          <section className="pro-admin-metrics">
+          <section className="adm-grid">
             <article>
               <small>Synced events</small>
-              <Numeric>{data.events.length}</Numeric>
+              <span className="td-num">{data.events.length}</span>
               <span>
                 {data.events.filter((event) => event.live).length} live
               </span>
             </article>
             <article>
               <small>How to Watch</small>
-              <Numeric>{watchConfigured}</Numeric>
+              <span className="td-num">{watchConfigured}</span>
               <span>events configured</span>
             </article>
             <article>
               <small>AVP roster teams</small>
-              <Numeric>{data.avpTeams.length}</Numeric>
+              <span className="td-num">{data.avpTeams.length}</span>
               <span>
                 across {new Set(data.avpTeams.map((team) => team.season)).size}{" "}
                 seasons
@@ -2523,18 +2347,16 @@ export function ProfessionalTourAdminPanel({
             </article>
             <article>
               <small>AVP identities</small>
-              <Numeric>
+              <span className="td-num">
                 {mappedAvpPlayers}/{allAvpPlayers}
-              </Numeric>
+              </span>
               <span>mapped to Duna</span>
             </article>
           </section>
-          <section className="pro-admin-tool-grid">
+          <section className="adm-grid">
             {tools.slice(1).map((item) => {
-              const Icon = item.icon;
               return (
                 <a href={`/admin/pro-tour?tool=${item.id}`} key={item.id}>
-                  <Icon aria-hidden size={22} />
                   <strong>{item.label}</strong>
                   <span>Open focused workspace</span>
                 </a>

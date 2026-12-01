@@ -314,11 +314,85 @@
       }
     }
 
-    .adm-grid > article {
+    .adm-grid > :is(article, a) {
       padding: var(--td-space-4);
       border: 1px solid var(--td-line);
       border-radius: var(--td-radius-lg);
       background: var(--td-surface);
+    }
+
+    .adm-drop {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+      border: 1px dashed var(--td-line-strong);
+      border-radius: var(--td-radius-lg);
+
+      &[data-dragging] {
+        border-color: var(--td-text);
+        background: var(--td-surface-subtle);
+      }
+    }
+
+    .adm-preview {
+      display: grid;
+      place-items: center;
+      min-height: 8rem;
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-subtle);
+
+      :is(img, video) {
+        max-width: 100%;
+        max-height: 20rem;
+      }
+    }
+
+    .adm-tool :where(input[type="radio"], input[type="checkbox"]) {
+      accent-color: var(--td-text);
+    }
+
+    .adm-tool :where(fieldset) {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+    }
+
+    .adm-tool :where(label:has(> input)) {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--td-space-2);
+    }
+
+    .adm-tool article[aria-current="true"],
+    .adm-tool article[data-champion] {
+      border-color: var(--td-text);
+    }
+
+    .adm-pick {
+      display: grid;
+      gap: var(--td-space-2);
+      width: 100%;
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+      color: var(--td-text);
+      font: var(--td-type-body);
+      text-align: start;
+      cursor: pointer;
+
+      &[aria-pressed="true"] {
+        border-color: var(--td-text);
+        background: var(--td-surface-subtle);
+      }
+
+      &:focus-visible {
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
     }
 
     @media (max-width: 52rem) {

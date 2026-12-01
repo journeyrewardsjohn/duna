@@ -34,6 +34,7 @@ import {
   updateScraperControlAction,
   type SandActionState,
 } from "./sand-actions";
+import { FormNotice } from "./tool-parts";
 import { PlayerCombobox, type PlayerComboboxOption } from "./player-combobox";
 const initialState: SandActionState = { status: "idle", message: "" };
 const consumerOrigin =
@@ -66,13 +67,7 @@ function playerComboboxOptions(
   }));
 }
 function ActionFeedback({ state }: { readonly state: SandActionState }) {
-  if (state.status === "idle") return null;
-  return (
-    <p className={`sand-action-feedback sand-action-feedback--${state.status}`}>
-      {state.status === "success" ? null : null}
-      {state.message}
-    </p>
-  );
+  return <FormNotice state={state} />;
 }
 function SourceImportForm() {
   const [state, action, pending] = useActionState(
@@ -101,7 +96,7 @@ function SourceImportForm() {
           required
         />
       </Field>
-      <Button disabled={pending} variant="primary">
+      <Button type="submit" disabled={pending} variant="primary">
         {pending ? null : null}
         Run staged import
       </Button>
@@ -122,7 +117,7 @@ function RefreshFivbForm() {
         name="season"
         type="number"
       />
-      <Button disabled={pending} variant="secondary">
+      <Button type="submit" disabled={pending} variant="secondary">
         FIVB schedule + details
       </Button>
       <ActionFeedback state={state} />
@@ -136,7 +131,7 @@ function RefreshRankingsForm() {
   );
   return (
     <form action={action}>
-      <Button disabled={pending} variant="secondary">
+      <Button type="submit" disabled={pending} variant="secondary">
         World rankings
       </Button>
       <ActionFeedback state={state} />
@@ -399,7 +394,7 @@ function ScraperControlCard({
               </>
             }
           />
-          <Button disabled={saving} variant="primary">
+          <Button type="submit" disabled={saving} variant="primary">
             {saving ? null : null}
             Save source settings
           </Button>
@@ -408,7 +403,11 @@ function ScraperControlCard({
       </details>
       <form action={smoke}>
         <input name="source" type="hidden" value={control.source} />
-        <Button disabled={smoking || !control.enabled} variant="secondary">
+        <Button
+          type="submit"
+          disabled={smoking || !control.enabled}
+          variant="secondary"
+        >
           {smoking ? null : null}
           Check connection
         </Button>
@@ -494,7 +493,7 @@ function MatchReview({
           <form action={approve}>
             <input name="importedMatchId" type="hidden" value={match.id} />
             <Input name="reason" placeholder="Approval reason" required />
-            <Button disabled={approving} variant="secondary">
+            <Button type="submit" disabled={approving} variant="secondary">
               Approve + rate
             </Button>
           </form>
@@ -511,7 +510,7 @@ function MatchReview({
             ]}
           />
           <Input name="reason" placeholder="Review reason" required />
-          <Button disabled={deciding} variant="secondary">
+          <Button type="submit" disabled={deciding} variant="secondary">
             Save review
           </Button>
         </form>
@@ -565,7 +564,7 @@ function HistoryDisputeReview({
           placeholder="Evidence reviewed and why"
           required
         />
-        <Button disabled={pending} variant="secondary">
+        <Button type="submit" disabled={pending} variant="secondary">
           Resolve + rebuild ratings
         </Button>
       </form>
@@ -885,7 +884,7 @@ function MappingReview({
           placeholder="Review note, e.g. confirmed name and source history"
           required
         />
-        <Button disabled={pending} variant="secondary">
+        <Button type="submit" disabled={pending} variant="secondary">
           Confirm mapping
         </Button>
         <ActionFeedback state={state} />
@@ -1012,7 +1011,7 @@ function AvpRosterAssignment({
             required
           />
         </Field>
-        <Button disabled={pending} variant="primary">
+        <Button type="submit" disabled={pending} variant="primary">
           {pending ? null : null}
           Save season assignment
         </Button>
@@ -1069,7 +1068,7 @@ function LinkedMappingEditor({
           placeholder="Reason for changing this mapping"
           required
         />
-        <Button disabled={pending} variant="secondary">
+        <Button type="submit" disabled={pending} variant="secondary">
           {pending ? null : null}
           Save change
         </Button>
@@ -1213,8 +1212,11 @@ function ProfileClaimReview({
         </span>
       </div>
       <div>
-        <span className={claim.nameMatched ? "is-pass" : undefined}>
-          Exact legal name
+        <span>
+          Exact legal name{" "}
+          <Chip tone={claim.nameMatched ? "positive" : "warning"}>
+            {claim.nameMatched ? "Matched" : "Not matched"}
+          </Chip>
         </span>
         {claim.birthDateMatched ? (
           <span>Birth date matched</span>
@@ -1259,7 +1261,7 @@ function ProfileClaimReview({
           placeholder="Evidence reviewed and why this decision is safe"
           required
         />
-        <Button disabled={pending} variant="secondary">
+        <Button type="submit" disabled={pending} variant="secondary">
           {pending ? null : null}
           Save reviewed decision
         </Button>
@@ -1644,8 +1646,8 @@ export function PlayerMappingPanel({
           <div>
             {players.map((player) => (
               <article
-                className={
-                  player.id === selectedPlayer?.id ? "is-selected" : undefined
+                aria-current={
+                  player.id === selectedPlayer?.id ? "true" : undefined
                 }
                 key={player.id}
               >
@@ -1850,7 +1852,7 @@ function RatingEvaluationForm() {
   );
   return (
     <form action={action}>
-      <Button disabled={pending} variant="primary">
+      <Button type="submit" disabled={pending} variant="primary">
         Run walk-forward backtest
       </Button>
       <ActionFeedback state={state} />
@@ -1900,7 +1902,7 @@ function RatingConfigurationForm() {
         value="true"
         label="Activate after saving (super-admin only)"
       />
-      <Button disabled={pending} variant="primary">
+      <Button type="submit" disabled={pending} variant="primary">
         Save immutable version
       </Button>
       <ActionFeedback state={state} />
@@ -2038,9 +2040,9 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
             </header>
             {latestBacktest.modelSummaries.map((model) => (
               <article
-                className={
+                data-champion={
                   model.modelId === latestBacktest.championModelId
-                    ? "is-champion"
+                    ? ""
                     : undefined
                 }
                 key={model.modelId}

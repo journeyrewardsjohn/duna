@@ -40,10 +40,6 @@ import { OrganizationCommissionControls } from "./organization-commission-contro
 import { OrganizationPlanControls } from "./organization-plan-controls";
 import { OrganizationVideoAllowanceControls } from "./organization-video-allowance-controls";
 import { OrganizationAccessControls } from "./organization-access-controls";
-import {
-  ProfessionalTourAdminPanel,
-  type ProfessionalTourTool,
-} from "./pro-tour-admin-controls";
 import { VideoAdminControls } from "./video-admin-controls";
 import { VisionModelAdmin } from "./vision-model-admin";
 import { PlayerIntelligenceAdminPanel } from "./player-intelligence-admin";
@@ -506,11 +502,7 @@ export function AdminPanel({
   module,
   video,
   vision,
-  sandData,
-  playerDirectory,
   playerSearchQuery,
-  proEventId,
-  proTourTool,
   playerIntelligence,
   playerIntelligenceDetail,
   playerIntelligenceGender,
@@ -521,11 +513,7 @@ export function AdminPanel({
   readonly overview: AdminOverviewData;
   readonly video?: AdminVideoOverview;
   readonly vision?: AdminVisionOverview;
-  readonly sandData?: SandDataOverview;
-  readonly playerDirectory: readonly PersonSummary[];
   readonly playerSearchQuery?: string;
-  readonly proEventId?: string;
-  readonly proTourTool?: ProfessionalTourTool;
   readonly playerIntelligence?: PlayerIntelligenceAdmin;
   readonly playerIntelligenceDetail?: PlayerIntelligenceDetail;
   readonly playerIntelligenceGender?: "men" | "women";
@@ -587,14 +575,7 @@ export function AdminPanel({
         <Badge>{module}</Badge>
       </section>
 
-      {module === "pro-tour" && sandData ? (
-        <ProfessionalTourAdminPanel
-          data={sandData}
-          initialEventId={proEventId}
-          players={playerDirectory}
-          tool={proTourTool}
-        />
-      ) : module === "player-intelligence" && playerIntelligence ? (
+      {module === "player-intelligence" && playerIntelligence ? (
         <PlayerIntelligenceAdminPanel
           data={playerIntelligence}
           detail={playerIntelligenceDetail}
