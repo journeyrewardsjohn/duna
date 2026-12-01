@@ -202,7 +202,6 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.placeCourtCreate]: [`/setup/places/${venue}/courts/create`],
   [hqRoutes.placeCourt]: [`/setup/places/${venue}/courts/${court}`],
   [hqRoutes.adminOrganization]: [`/admin/organizations/${missing}`],
-  [hqRoutes.adminModule]: ["/admin/people"],
 };
 
 /**
@@ -327,6 +326,15 @@ test.describe("HQ route walk as Duna staff (demo mode)", () => {
     "/admin/audit",
     "/admin/health",
     "/admin/stream-services",
+    "/admin/people",
+    "/admin/sand-data",
+    "/admin/pro-tour",
+    "/admin/player-intelligence",
+    "/admin/player-mapping",
+    "/admin/ratings-lab",
+    "/admin/predictions",
+    "/admin/video",
+    "/admin/vision",
   ]) {
     test(`staff route ${path}`, async ({ page }) => {
       await page
