@@ -53,11 +53,18 @@ export default async function CheckInPage() {
   const caller = await getServerCaller();
   const now = new Date();
   // The page still opens when these cannot be read: scanning is the point.
-  const [settings, today] = await Promise.all([
+  const [settings, today, places] = await Promise.all([
     caller.operator.checkIn.settings().catch(() => DEFAULTS),
     caller.operator.checkIn
       .today({ at: now.toISOString(), limit: 60 })
       .catch((): CheckInToday => ({ localDate: "", entries: [] })),
+    // The club's places, for a desk at one of several.
+    caller.operator
+      .workspace()
+      .then((workspace) =>
+        workspace.venues.map((venue) => ({ id: venue.id, name: venue.name })),
+      )
+      .catch(() => []),
   ]);
   return (
     <>
@@ -77,6 +84,7 @@ export default async function CheckInPage() {
         }).format(now)}
         initialSettings={settings}
         initialToday={today.entries}
+        places={places}
         timeZone={timeZone}
       />
     </>

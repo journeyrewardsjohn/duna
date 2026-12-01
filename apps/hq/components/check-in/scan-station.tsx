@@ -9,9 +9,11 @@ import {
   Button,
   Chip,
   EmptyState,
+  Field,
   Notice,
   OfflineBanner,
   SearchField,
+  Select,
   Switch,
   toast,
   useAsyncSearch,
@@ -26,12 +28,15 @@ import { unwrap } from "../money/money-action-result";
 import { PageHeader } from "../shell/page-header";
 import { CameraScanner } from "./camera-scanner";
 import { CheckInCard } from "./check-in-card";
-import { timeOf, type Cue, type Method } from "./check-in-model";
+import { deskPlace, timeOf, type Cue, type Method } from "./check-in-model";
 import { playCue, readMuted, writeMuted } from "./check-in-sounds";
 import { useCheckIn, type CheckedIn } from "./use-check-in";
 import { useScanCapture } from "./use-scan-capture";
 
 type TodayEntry = CheckInToday["entries"][number];
+
+const PLACE_KEY = "duna.check-in.place";
+const ANY_PLACE = "any";
 
 /**
  * The front desk's scan station (CHECKIN). Open on a tablet or a laptop, it
@@ -48,6 +53,7 @@ export function ScanStation({
   canSearch,
   initialSettings,
   initialToday,
+  places,
 }: {
   readonly clubName: string;
   readonly timeZone: string;
@@ -58,13 +64,35 @@ export function ScanStation({
   readonly canSearch: boolean;
   readonly initialSettings: CheckInSettings;
   readonly initialToday: readonly TodayEntry[];
+  /** The club's places; the picker shows when there is more than one. */
+  readonly places: readonly { readonly id: string; readonly name: string }[];
 }) {
   const [muted, setMuted] = useState(false);
   const [autoConfirm, setAutoConfirm] = useState(initialSettings.autoConfirm);
   const [savingAuto, setSavingAuto] = useState(false);
   const [served, setServed] = useState(initialToday);
   const [mine, setMine] = useState<readonly CheckedIn[]>([]);
-  useEffect(() => setMuted(readMuted()), []);
+  // Which place this desk is at, remembered on this device. Its matches
+  // rank first; "any" ranks by time only.
+  const [placeId, setPlaceId] = useState<string>();
+  useEffect(() => {
+    setMuted(readMuted());
+    try {
+      setPlaceId(deskPlace(places, window.localStorage.getItem(PLACE_KEY)));
+    } catch {
+      // Nothing remembered: the desk chooses again.
+    }
+  }, [places]);
+  const choosePlace = (value: string | null) => {
+    const next = value && value !== ANY_PLACE ? value : undefined;
+    setPlaceId(next);
+    try {
+      if (next) window.localStorage.setItem(PLACE_KEY, next);
+      else window.localStorage.removeItem(PLACE_KEY);
+    } catch {
+      // Kept for this visit only.
+    }
+  };
 
   const onCue = useCallback((cue: Cue) => playCue(cue, readMuted()), []);
   const onCheckedIn = useCallback((entry: CheckedIn) => {
@@ -77,6 +105,7 @@ export function ScanStation({
       .catch(() => undefined);
   }, []);
   const { view, scan, confirm, retry, reset } = useCheckIn({
+    placeId: deskPlace(places, placeId),
     onCue,
     onCheckedIn,
   });
@@ -283,6 +312,24 @@ export function ScanStation({
           </div>
 
           <div className="ci-settings">
+            {places.length > 1 ? (
+              <Field
+                hint="Things at this place come first on the card. Remembered on this device."
+                label="This desk is at"
+              >
+                <Select
+                  onValueChange={choosePlace}
+                  options={[
+                    { value: ANY_PLACE, label: "Any place" },
+                    ...places.map((place) => ({
+                      value: place.id,
+                      label: place.name,
+                    })),
+                  ]}
+                  value={placeId ?? ANY_PLACE}
+                />
+              </Field>
+            ) : null}
             <Switch
               checked={!muted}
               description="A sound for checked in, needs attention and not found."

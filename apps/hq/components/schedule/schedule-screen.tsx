@@ -1440,7 +1440,11 @@ function ScheduleActions({
   readonly onClose: () => void;
   readonly onWho: () => void;
 }) {
-  if (!canChange && !hasCoaches) return null;
+  const checkIn = (
+    <Button href={hqHref("scheduleCheckIn")} variant="ghost">
+      Check-in
+    </Button>
+  );
   return (
     <>
       <div
@@ -1471,29 +1475,35 @@ function ScheduleActions({
             Who is free…
           </Button>
         ) : null}
-        <Button href={hqHref("scheduleCheckIn")} variant="ghost">
-          Check-in
-        </Button>
+        {checkIn}
       </div>
       <div className="sch-actions--phone">
-        <Menu
-          onAction={(value: unknown) => {
-            if (value === "new") onNew();
-            if (value === "block") onBlock();
-            if (value === "close") onClose();
-            if (value === "who") onWho();
-          }}
-        >
-          <MenuTrigger variant="secondary">Add or change</MenuTrigger>
-          <MenuContent>
-            {canChange && canBook ? (
-              <MenuItem value="new">New booking</MenuItem>
-            ) : null}
-            {canChange ? <MenuItem value="block">Block time</MenuItem> : null}
-            {canChange ? <MenuItem value="close">Close courts</MenuItem> : null}
-            {hasCoaches ? <MenuItem value="who">Who is free…</MenuItem> : null}
-          </MenuContent>
-        </Menu>
+        {/* Front desks use phones: the scan station is one tap away. */}
+        {checkIn}
+        {canChange || hasCoaches ? (
+          <Menu
+            onAction={(value: unknown) => {
+              if (value === "new") onNew();
+              if (value === "block") onBlock();
+              if (value === "close") onClose();
+              if (value === "who") onWho();
+            }}
+          >
+            <MenuTrigger variant="secondary">Add or change</MenuTrigger>
+            <MenuContent>
+              {canChange && canBook ? (
+                <MenuItem value="new">New booking</MenuItem>
+              ) : null}
+              {canChange ? <MenuItem value="block">Block time</MenuItem> : null}
+              {canChange ? (
+                <MenuItem value="close">Close courts</MenuItem>
+              ) : null}
+              {hasCoaches ? (
+                <MenuItem value="who">Who is free…</MenuItem>
+              ) : null}
+            </MenuContent>
+          </Menu>
+        ) : null}
       </div>
     </>
   );

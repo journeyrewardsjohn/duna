@@ -4,6 +4,7 @@ import {
   autoConfirmMatch,
   blockerLine,
   cueFor,
+  deskPlace,
   formatAmount,
   mayCheckIn,
   membershipWords,
@@ -224,5 +225,16 @@ describe("who may open the station", () => {
     expect(mayCheckIn(["sessions:read", "members:read"])).toBe(true);
     expect(mayCheckIn(["sessions:read", "matches:score"])).toBe(false);
     expect(mayCheckIn(["sessions:read", "payments:read"])).toBe(false);
+  });
+});
+
+describe("where the desk is", () => {
+  const places = [{ id: "a" }, { id: "b" }];
+  it("sends the remembered place only when the club has several and still has it", () => {
+    expect(deskPlace(places, "b")).toBe("b");
+    expect(deskPlace(places, "gone")).toBeUndefined();
+    expect(deskPlace(places, null)).toBeUndefined();
+    expect(deskPlace([{ id: "a" }], "a")).toBeUndefined();
+    expect(deskPlace([], "a")).toBeUndefined();
   });
 });

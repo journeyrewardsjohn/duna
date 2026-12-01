@@ -272,6 +272,36 @@ test.describe("scan station", () => {
   });
 });
 
+test.describe("getting there and where the desk is", () => {
+  test.beforeEach(async ({ page }) => {
+    await signIn(page);
+  });
+
+  test("Schedule links to the station at every width", async ({ page }) => {
+    await page.goto(hq("/schedule"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Schedule",
+    );
+    await waitForHydration(page);
+    const link = page.locator("a:visible", { hasText: "Check-in" }).first();
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Check-in",
+    );
+    await noOverflow(page);
+  });
+
+  test("a club with one place is not asked which place the desk is at", async ({
+    page,
+  }) => {
+    // The demo club has one place; the picker is for clubs with several
+    // (its rule is unit-tested in check-in-model.test.ts).
+    await openStation(page);
+    await expect(page.getByText("This desk is at")).toHaveCount(0);
+  });
+});
+
 test.describe("roles", () => {
   test("a coach sees that payment is owed, never the amount, and cannot override", async ({
     page,

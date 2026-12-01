@@ -232,3 +232,18 @@ export function mayCheckIn(scopes: readonly string[]): boolean {
   const has = (scope: string) => scopes.includes("*") || scopes.includes(scope);
   return has("sessions:write") || (has("sessions:read") && has("members:read"));
 }
+
+/**
+ * The place the station sends with a scan: the one this device remembers,
+ * when the club has more than one place and still has that one. A club with
+ * one place sends none (there is nothing to rank by).
+ */
+export function deskPlace(
+  places: readonly { readonly id: string }[],
+  remembered: string | null | undefined,
+): string | undefined {
+  if (places.length < 2 || !remembered) return undefined;
+  return places.some((place) => place.id === remembered)
+    ? remembered
+    : undefined;
+}
