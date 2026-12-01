@@ -81,7 +81,7 @@ test("Duna Pay setup says where the club stands, for every status", async ({
     await expect(steps).toContainText(/of 3 done/);
     // No payment keys in CI: the honest explanation, never a dead link.
     await expect(
-      page.getByText("Duna Pay can't connect in this environment yet"),
+      page.getByText("Duna Pay isn't switched on for your club yet"),
     ).toBeVisible();
   }
 });

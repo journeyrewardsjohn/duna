@@ -136,7 +136,7 @@ test.describe("CO-3 Connect payments (Duna Pay)", () => {
     await expect(card).toContainText("Action needed");
     await expect(card).toContainText("Bank account was declined");
     await expect(
-      page.getByText("Duna Pay can't connect in this environment yet"),
+      page.getByText("Duna Pay isn't switched on for your club yet"),
     ).toBeVisible();
     await page.goto(hq("/money/duna-pay/verify"));
     await expectPageReady(page, "Verify your identity");

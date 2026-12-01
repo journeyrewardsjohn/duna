@@ -94,12 +94,22 @@ describe("Messages grouped by day and channel", () => {
 
 describe("Channels the club hasn't set up are never shown as working", () => {
   it("says what each one needs, without naming a vendor", () => {
-    const statuses = channelStatuses({
+    const availability = {
       duna: "available",
       email: "provider-not-configured",
       imessage: "not-enabled",
       whatsapp: "available",
-    });
+    } as const;
+    // A coach or the front desk: one plain sentence, and who can fix it.
+    expect(
+      channelStatuses(availability).find(
+        (status) => status.channel === "email",
+      )!.detail,
+    ).toBe(
+      "Not available yet: an owner or admin of your club can get it set up. Until then people who chose it get the Duna app instead.",
+    );
+    // The owner or an admin: what it needs.
+    const statuses = channelStatuses(availability, true);
     expect(statuses.map((status) => [status.channel, status.state])).toEqual([
       ["duna", "on"],
       ["email", "not-set-up"],

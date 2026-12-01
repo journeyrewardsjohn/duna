@@ -1,5 +1,6 @@
 "use server";
 
+import { notSetUpMessage } from "@/lib/setup-message";
 import { hasDunaAiGatewayCredential } from "@duna/api";
 import {
   cancelWebsiteSubscription,
@@ -330,7 +331,11 @@ export async function askAction(
       return refuse(
         "ask",
         "not-configured",
-        "Asking Duna for changes isn't set up yet. You can still edit each section yourself.",
+        await notSetUpMessage({
+          feature: "Asking Duna for changes",
+          needs: "Duna's AI service",
+          nothing: "You can still edit each section yourself.",
+        }),
       );
     const revision = await requestWebsiteRevision(await actor(), {
       siteId: input.siteId,
@@ -438,7 +443,11 @@ export async function publishAction(input: {
       return refuse(
         "publish",
         "not-configured",
-        "Publishing isn't set up yet: it needs Duna Hosting. Your changes stay saved.",
+        await notSetUpMessage({
+          feature: "Publishing",
+          needs: "Duna Hosting",
+          nothing: "Your changes stay saved.",
+        }),
       );
     const who = await actor();
     await publishWebsiteRevision(
@@ -535,7 +544,11 @@ export async function checkoutAction(
       "not-configured",
       context.demo
         ? "The demo club can't buy a website plan."
-        : "The website plan isn't set up yet: it needs Duna Hosting. Nothing was charged.",
+        : await notSetUpMessage({
+            feature: "The website plan",
+            needs: "Duna Hosting",
+            nothing: "Nothing was charged.",
+          }),
     );
   try {
     const session = await startWebsiteCheckout({

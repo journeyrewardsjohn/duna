@@ -329,7 +329,7 @@ export function callSummary(calls: readonly DeskCall[]): string {
     parts.push(`${total.skipped} not sent (blocked the club or no guardian)`);
   if (total.notConfigured)
     parts.push(
-      `${total.notConfigured} recorded only: push notices aren't set up in this environment yet`,
+      `${total.notConfigured} recorded only: phone notifications aren't available for your club yet`,
     );
   return `${parts.join(". ")}.`;
 }

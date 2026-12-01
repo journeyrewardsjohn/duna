@@ -1,8 +1,8 @@
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import { hqHref } from "@duna/core/hq-routes";
 import {
   Button,
   ErrorState,
-  NotConfigured,
   Skeleton,
   SkeletonListRow,
 } from "@duna/ui/tideline";
@@ -45,12 +45,12 @@ export function BlockState({
       );
     case "not-configured":
       return (
-        <NotConfigured
+        <SetupNeeded
+          fixer="club"
           canSetUp={canSetUp}
           compact
           feature={feature ?? what.replace(/^\w/, (c) => c.toUpperCase())}
           needs={needs}
-          owner={`an owner of ${organization}`}
           setup={
             <Button href={hqHref("moneyDunaPay")} size="sm" variant="secondary">
               Open Duna Pay setup

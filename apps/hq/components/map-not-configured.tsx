@@ -1,6 +1,6 @@
 "use client";
 
-import { NotConfigured } from "@duna/ui/tideline";
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import { ThemedTideline } from "@/components/themed-tideline";
 
 /**
@@ -33,12 +33,7 @@ export function MapNotConfigured({
         className="map-not-configured"
         style={{ maxWidth: 420, pointerEvents: "auto" }}
       >
-        <NotConfigured
-          compact
-          feature={feature}
-          needs="a map key"
-          owner="the Duna team"
-        />
+        <SetupNeeded compact feature={feature} needs="the map service" />
       </ThemedTideline>
     </div>
   );
