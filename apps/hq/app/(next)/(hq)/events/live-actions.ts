@@ -296,7 +296,12 @@ export async function deskCheckInAction(input: {
           ...store,
           attendance: { ...store.attendance, [input.personId]: "attended" },
         }),
-        { path: "/", sameSite: "lax", httpOnly: true, maxAge: 60 * 60 * 24 * 7 },
+        {
+          path: "/",
+          sameSite: "lax",
+          httpOnly: true,
+          maxAge: 60 * 60 * 24 * 7,
+        },
       );
       return { id: input.personId };
     }

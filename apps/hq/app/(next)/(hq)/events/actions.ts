@@ -410,7 +410,9 @@ function finishedSets(sets: readonly (readonly [number, number])[]) {
       code: "BAD_REQUEST",
     });
   }
-  return played.slice(0, 5).map(([home, away]) => [home, away] as [number, number]);
+  return played
+    .slice(0, 5)
+    .map(([home, away]) => [home, away] as [number, number]);
 }
 
 export interface ResultReview {
