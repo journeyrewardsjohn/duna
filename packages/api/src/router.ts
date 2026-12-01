@@ -124,6 +124,7 @@ import {
   bracketSchema,
   bookingCancellationResultSchema,
   billingAddressSchema,
+  creditPacksSchema,
   paymentOutcomeSchema,
   catalogCheckoutResultSchema,
   catalogCheckoutStatusSchema,
@@ -862,6 +863,7 @@ import {
   createDunaPlusCheckout,
   isStripeConfigured,
 } from "./payments";
+import { loadCreditPacks } from "./credit-packs";
 import {
   cancelUnpaidCheckout,
   PaymentOutcomeError,
@@ -5609,6 +5611,19 @@ const playerRouter = router({
           }
         },
       }),
+    ),
+  // "Add credits": the club's credit packs and the caller's balance there.
+  creditPacks: protectedProcedure
+    .input(z.object({ organizationSlug: z.string().min(1).max(120) }))
+    .output(creditPacksSchema.nullable())
+    .query(async ({ ctx, input }) =>
+      ctx.actor!.isDemo && !process.env.DATABASE_URL
+        ? null
+        : ((await loadCreditPacks({
+            actor: ctx.actor!,
+            organizationSlug: input.organizationSlug,
+            now: ctx.now,
+          })) ?? null),
     ),
   // After a payment sheet closes: the buyer's own order outcome and
   // receipt, for any kind of order. Reads the payment processor directly

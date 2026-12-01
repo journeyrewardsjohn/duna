@@ -7246,6 +7246,39 @@ const catalogPaymentSheetSchema = z.object({
   customerSessionClientSecret: z.string().min(1),
 });
 
+/** A club's credit packs and the buyer's own balance there ("Add credits"). */
+export const creditPacksSchema = z.object({
+  organizationId: z.string().uuid(),
+  organizationSlug: z.string(),
+  organizationName: z.string(),
+  credits: z.number().int().nonnegative(),
+  isMember: z.boolean(),
+  packs: z
+    .array(
+      z.object({
+        catalogItemId: z.string().uuid(),
+        catalogVariantId: z.string().uuid(),
+        title: z.string(),
+        summary: z.string().optional(),
+        credits: z.number().int().positive(),
+        price: z.object({
+          id: z.string().uuid(),
+          amountMinor: z.number().int().nonnegative(),
+          currency: z.string().length(3),
+          audience: z.enum(["everyone", "member", "non-member"]),
+        }),
+        memberPrice: z
+          .object({
+            amountMinor: z.number().int().nonnegative(),
+            currency: z.string().length(3),
+          })
+          .optional(),
+        membershipRequired: z.boolean(),
+      }),
+    )
+    .readonly(),
+});
+
 /** The outcome of a buyer's own order, after a payment sheet closes. */
 export const paymentOutcomeSchema = z.object({
   orderId: z.string().uuid(),

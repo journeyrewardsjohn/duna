@@ -35,6 +35,7 @@ import {
   walletState,
 } from "./catalog-booking.test-support";
 import { startCatalogCheckout } from "./catalog-checkout";
+import { loadCreditPacks } from "./credit-packs";
 import {
   cancelUnpaidCheckout,
   expireAbandonedCheckouts,
@@ -563,6 +564,27 @@ describe("abandoned attempts", () => {
     ).toBe("canceled");
     expect((await order(paid.orderId)).status).toBe("paid");
     expect(await credits()).toBe(13);
+  });
+
+  it("offers the club's own credit packs with the server's balance", async () => {
+    const offered = await loadCreditPacks({
+      actor: actor(buyer),
+      organizationSlug: "beach-test",
+      now,
+    });
+    expect(offered).toMatchObject({
+      credits: 10,
+      isMember: false,
+      packs: [
+        {
+          catalogItemId: pack,
+          title: "3 credits",
+          credits: 3,
+          price: { amountMinor: 3000, currency: "USD", audience: "everyone" },
+          membershipRequired: false,
+        },
+      ],
+    });
   });
 
   it("a failed or cancelled credit top-up leaves the balance unchanged", async () => {
