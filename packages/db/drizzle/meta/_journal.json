@@ -946,6 +946,20 @@
       "when": 1796158492228,
       "tag": "0134_check_in",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1796162478694,
+      "tag": "0135_participation_solo_private_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1796162486139,
+      "tag": "0136_duna_connect",
+      "breakpoints": true
     }
   ]
 }

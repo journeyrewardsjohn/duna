@@ -93,6 +93,24 @@ async function assertOccurrences(
   if (rows.length !== unique.length) throw notFound();
 }
 
+/** A booking (a session fulfillment) named by id belongs to this club. */
+async function assertBooking(
+  bookingId: string,
+  organizationId: string,
+): Promise<void> {
+  const [row] = await getDatabase()
+    .select({ id: catalogFulfillments.id })
+    .from(catalogFulfillments)
+    .where(
+      and(
+        eq(catalogFulfillments.id, bookingId),
+        eq(catalogFulfillments.organizationId, organizationId),
+      ),
+    )
+    .limit(1);
+  if (!row) throw notFound();
+}
+
 function assertReturnUrls(urls: readonly string[], session: SiteSession): void {
   for (const url of urls) {
     if (!isUrlOnOrigin(url, session.origin)) {
@@ -248,17 +266,16 @@ export const SITE_PROCEDURE_POLICIES: Readonly<Record<string, SitePolicy>> = {
     type: "mutation",
     before: async ({ session, input }) => {
       const { bookingId } = parsed(z.object({ bookingId: uuid }), input);
-      const [row] = await getDatabase()
-        .select({ id: catalogFulfillments.id })
-        .from(catalogFulfillments)
-        .where(
-          and(
-            eq(catalogFulfillments.id, bookingId),
-            eq(catalogFulfillments.organizationId, session.organizationId),
-          ),
-        )
-        .limit(1);
-      if (!row) throw notFound();
+      await assertBooking(bookingId, session.organizationId);
+    },
+  },
+  // The solo private offer: the only booked player answers "run it as a
+  // private lesson?" for one of their bookings at this club.
+  "player.answerSoloPrivateOffer": {
+    type: "mutation",
+    before: async ({ session, input }) => {
+      const { bookingId } = parsed(z.object({ bookingId: uuid }), input);
+      await assertBooking(bookingId, session.organizationId);
     },
   },
   "player.transferFamilyCredits": {

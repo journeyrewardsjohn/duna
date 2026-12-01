@@ -515,6 +515,25 @@ describe("site tokens in the API", () => {
       refused += 1;
     }
     expect(refused).toBeGreaterThan(300);
+    // The whole list, so adding to it is always a deliberate change here.
+    expect(Object.keys(SITE_PROCEDURE_POLICIES).sort()).toEqual([
+      "player.answerSoloPrivateOffer",
+      "player.bookCatalogSessions",
+      "player.cancelCatalogSessionBooking",
+      "player.catalogCheckoutStatus",
+      "player.catalogOfferEligibility",
+      "player.catalogSessionBookings",
+      "player.familyWallets",
+      "player.organizationWallets",
+      "player.siteProfile",
+      "player.startCatalogCheckout",
+      "player.transferFamilyCredits",
+    ]);
+    for (const path of Object.keys(SITE_PROCEDURE_POLICIES)) {
+      expect(procedures[path]?._def.type, path).toBe(
+        SITE_PROCEDURE_POLICIES[path]!.type,
+      );
+    }
     for (const path of [
       "operator.connect.addOrigin",
       "admin.overview",
@@ -619,6 +638,16 @@ describe("site tokens in the API", () => {
       }),
     ).toEqual([undefined, "NOT_FOUND"]);
     expect(
+      await refusedFor("player.answerSoloPrivateOffer", {
+        bookingId: booking,
+      }),
+    ).toEqual([undefined, "NOT_FOUND"]);
+    expect(
+      await refusedFor("player.answerSoloPrivateOffer", {
+        bookingId: crypto.randomUUID(),
+      }),
+    ).toEqual(["NOT_FOUND", "NOT_FOUND"]);
+    expect(
       await refusedFor("player.catalogCheckoutStatus", {
         orderId: "60000000-0000-4000-8000-0000000000a1",
       }),
@@ -665,8 +694,19 @@ describe("site tokens in the API", () => {
         wallets[1],
       ]);
     }
+    // A kept row is returned whole: the solo private offer rides along.
     const bookings = [
-      { bookingId: "a", organization: { id: clubA } },
+      {
+        bookingId: "a",
+        organization: { id: clubA },
+        soloPrivateOffer: {
+          status: "open",
+          privateCredits: 6,
+          heldCredits: 2,
+          extraCredits: 4,
+          canAnswer: true,
+        },
+      },
       { bookingId: "b", organization: { id: clubB } },
     ];
     expect(
@@ -681,6 +721,15 @@ describe("site tokens in the API", () => {
       await code(
         siteCaller(actorB).player.cancelCatalogSessionBooking({
           bookingId: booking,
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      ),
+    ).toBe("NOT_FOUND");
+    expect(
+      await code(
+        siteCaller(actorB).player.answerSoloPrivateOffer({
+          bookingId: booking,
+          answer: "accept",
           idempotencyKey: crypto.randomUUID(),
         }),
       ),

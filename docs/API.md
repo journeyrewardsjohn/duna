@@ -576,6 +576,15 @@ no-store`, no CORS): `authorization_code` (60 s, single use, hashed) and
   `packages/api/src/auth.ts` refuses every procedure not listed in
   `packages/api/src/services/connect/site-gate.ts` and keeps listed ones to
   the token's club.
+- Listed for site tokens (besides `public.*` queries, which run without the
+  member): `player.siteProfile`, `player.organizationWallets`,
+  `player.familyWallets`, `player.catalogOfferEligibility`,
+  `player.startCatalogCheckout`, `player.catalogCheckoutStatus`,
+  `player.bookCatalogSessions`, `player.catalogSessionBookings` (rows keep
+  their `soloPrivateOffer`), `player.cancelCatalogSessionBooking`,
+  `player.answerSoloPrivateOffer` and `player.transferFamilyCredits`. A
+  booking, offering, session, order or wallet at another club answers
+  `NOT_FOUND`.
 - `operator.connect.origins` / `addOrigin` / `removeOrigin`
   (`members:write`, idempotent, audited): the club's allowed origins
   (`https` only, `http://localhost|127.0.0.1:<port>` for testing, never a
