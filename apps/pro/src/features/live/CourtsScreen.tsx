@@ -73,6 +73,7 @@ import {
   type CourtRow,
 } from "./desk-model";
 import { FindPlayer } from "./FindPlayer";
+import { EventControls } from "./event";
 import { KobHeats, useCompetition } from "./KobHeats";
 import { ChoiceChips, SurfaceTopRow } from "./parts";
 import { previewDeskEvent } from "./preview-desk";
@@ -845,6 +846,9 @@ export function CourtsScreen({
             onChanged={(note) => changed(note)}
           />
         ) : null}
+        {/* Correct a result, finish and confirm, prize awards, a non-member
+            (M-LIVE-2): only what this person's role may do. */}
+        <EventControls desk={desk} onChanged={(text) => changed(text)} />
         {director && desk.can.assignCourts && !preview ? (
           <ActionButton
             icon="user-plus"
@@ -866,6 +870,7 @@ export function CourtsScreen({
         desk={desk}
         note={notes[selectedRow.courtId]}
         onAction={setAction}
+        onChanged={(text) => changed(text, selectedRow.courtId)}
         onScore={openScore}
         row={selectedRow}
       />

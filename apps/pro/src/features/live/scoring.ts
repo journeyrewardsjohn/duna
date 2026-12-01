@@ -1,0 +1,111 @@
+/**
+ * Keeping score from Pro (M-LIVE-2): the engine, the API and the phone's
+ * storage handed to the shared score sheet (`useScorekeeper`,
+ * `@duna/ui/native`), on `player.live.scoring.*` with `surface: "pro"`. It
+ * replaced `operator.startMatchScoring` / `appendMatchEvents` for an event's
+ * matches, so Pro can say who holds a match and a turn the club ended.
+ */
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  createUndoEvent,
+  foldScore,
+  standardBeachFormat,
+  type MatchFormat,
+  type ScoreEvent,
+} from "@duna/league-engine";
+import type {
+  ScoreEngine,
+  ScorekeeperApi,
+  ScorekeeperStorage,
+  ScoringMatch,
+} from "@duna/tideline-core/scorekeeper";
+import {
+  createPreviewScoring,
+  type ScoringPreview,
+} from "@duna/tideline-core/scorekeeper-memory";
+import type { DunaApiClient } from "../../../mobile-api";
+
+export const scoreEngine: ScoreEngine<ScoreEvent, MatchFormat> = {
+  fold: (events, format) => foldScore(events, format),
+  point: (winner, id, occurredAt) => ({
+    id,
+    type: "rally-won",
+    winner,
+    occurredAt,
+  }),
+  undo: (events, id, occurredAt) => createUndoEvent(events, { id, occurredAt }),
+};
+
+export const scoringStorage: ScorekeeperStorage = {
+  get: (key) => AsyncStorage.getItem(key),
+  set: (key, value) => AsyncStorage.setItem(key, value),
+  remove: (key) => AsyncStorage.removeItem(key),
+};
+
+/** `player.live.scoring`, as the score sheet calls it. */
+export function scoringApi(
+  client: DunaApiClient,
+): ScorekeeperApi<ScoreEvent, MatchFormat> {
+  const scoring = client.player.live.scoring;
+  return {
+    state: (input) => scoring.state.query(input),
+    claim: (input) => scoring.claim.mutate(input),
+    release: (input) => scoring.release.mutate(input),
+    heartbeat: (input) => scoring.heartbeat.mutate(input),
+    recordPoint: (input) =>
+      scoring.recordPoint.mutate({ ...input, entries: [...input.entries] }),
+    endSet: (input) => scoring.endSet.mutate(input),
+    endMatchPreview: (input) => scoring.endMatchPreview.query(input),
+    endMatch: (input) => scoring.endMatch.mutate(input),
+  };
+}
+
+const START: ScoreEvent = {
+  id: "00000000-0000-4000-8000-000000000000",
+  type: "match-started",
+  initialServer: "A",
+  occurredAt: new Date(0).toISOString(),
+};
+
+/** Preview builds: the sheet in one of its states, staff keeping score. */
+export function previewScoring(scenario: ScoringPreview, match: ScoringMatch) {
+  return createPreviewScoring<ScoreEvent, MatchFormat>(scenario, {
+    match: { ...match, state: "live" },
+    format: standardBeachFormat,
+    engine: scoreEngine,
+    capacity: "staff",
+    start: START,
+    sets: [
+      [21, 17],
+      [18, 17],
+    ],
+    matchPoint: [
+      [21, 17],
+      [20, 17],
+    ],
+    finished: [
+      [21, 17],
+      [21, 17],
+    ],
+    make: {
+      endSet: (score, id, occurredAt) => {
+        const set = score.sets[score.setIndex];
+        return {
+          id,
+          type: "set-score-recorded",
+          setIndex: score.setIndex,
+          a: set?.a ?? 0,
+          b: set?.b ?? 0,
+          final: true,
+          occurredAt,
+        };
+      },
+      retire: (side, id, occurredAt) => ({
+        id,
+        type: "match-forfeited",
+        winner: side === "A" ? "B" : "A",
+        occurredAt,
+      }),
+    },
+  });
+}

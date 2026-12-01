@@ -84,6 +84,20 @@ export function previewDesk(
         [18, 17],
       ],
     },
+    // M-LIVE-2: the officiating team keeps this court's score from the
+    // Player app (staff see the surface and when they were last heard).
+    scorekeeper: {
+      displayName: "Mara Lewis",
+      capacity: "officiating_team",
+      surface: "player",
+      claimedAt: at(-28),
+      lastSeenAt: at(0),
+    },
+    activity: {
+      kind: "scorekeeper-started",
+      capacity: "officiating_team",
+      at: at(-28),
+    },
   });
   const next3 = match("pv-m3", {
     label: "Pool A, match 5",
@@ -104,6 +118,15 @@ export function previewDesk(
     court: court(4),
     scheduledAt: at(-20),
     score: { sets: [[15, 12]] },
+    // A scorekeeper hidden from event search: the capacity alone. The club
+    // locked this match to staff.
+    scorekeeper: {
+      capacity: "entrant",
+      surface: "player",
+      claimedAt: at(-19),
+      lastSeenAt: at(-1),
+    },
+    scoringLockedToStaff: role === "director",
   });
   const ready5 = match("pv-m5", {
     label: "Pool B, match 6",

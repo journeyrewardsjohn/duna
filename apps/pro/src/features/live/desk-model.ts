@@ -7,6 +7,7 @@
  * `score`. This model never adds to what the desk holds and offers an action
  * only where its flag is set. No shape here carries money.
  */
+import { keeperLine } from "./scorekeeper-model";
 import type { StatusTone } from "@duna/ui/native";
 import type {
   DeskCan,
@@ -128,9 +129,15 @@ function courtRow(desk: LiveDesk, entry: DeskCourt, nowMs: number): CourtRow {
       kind: "live",
       match: now,
       title: versus(now),
-      detail: stopped
-        ? `${matchWords(now)}, stopped`
-        : `${matchWords(now)}, set ${set}`,
+      detail: [
+        stopped
+          ? `${matchWords(now)}, stopped`
+          : `${matchWords(now)}, set ${set}`,
+        // Who is keeping score, and in what capacity (M-LIVE-2).
+        keeperLine(now, tz),
+      ]
+        .filter(Boolean)
+        .join(" · "),
       ...(score ? { score } : {}),
       ...(stopped ? { chip: { tone: "warn", text: "Stopped" } } : {}),
       needsMe: stopped && (can.recordResults || can.delay),
@@ -267,9 +274,25 @@ export function countChips(counts: DeskCounts): string[] {
 }
 
 /** What a person may do about a court's match. Only what `can` allows. */
-export function actionsFor(row: CourtRow, can: DeskCan): CourtAction[] {
+export function actionsFor(
+  row: CourtRow,
+  can: DeskCan,
+  phase?: string,
+): CourtAction[] {
   const actions: CourtAction[] = [];
   const match = row.match;
+  // A finished event: no score sheet and no call to court (M-LIVE-2). A
+  // late result is still recorded by the people who record results.
+  if (phase === "finished" || phase === "confirmed") {
+    if (
+      phase === "finished" &&
+      can.recordResults &&
+      match?.sideA.team &&
+      match.sideB.team
+    )
+      actions.push("result");
+    return actions;
+  }
   if (row.kind === "open") {
     if (can.assignCourts && row.ready) actions.push("assign");
     return actions;
