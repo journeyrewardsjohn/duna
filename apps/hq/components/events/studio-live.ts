@@ -10,8 +10,12 @@
  * never worked out here: they are shown from the server's answer once the
  * event is saved (docs/product/money-visibility.md).
  */
-import type { PrizeInput, ScoreAccess } from "./live-words";
-import { placeRangeWords, SCORE_ACCESS } from "./live-words";
+import type { PrizeInput, ScoreAccess, StreamSetting } from "./live-words";
+import {
+  placeRangeWords,
+  SCORE_ACCESS,
+  streamSettingWords,
+} from "./live-words";
 
 export interface StudioEntryRule {
   readonly access: "everyone" | "members_only";
@@ -44,6 +48,8 @@ export interface StudioLiveDivision {
 
 export interface StudioLive {
   readonly scoreAccess: ScoreAccess;
+  /** STREAMS. Absent in a draft made before streams: read as "on". */
+  readonly streams?: StreamSetting;
   readonly entry: StudioEntryRule;
   /** By the division's key in the draft. */
   readonly divisions: Readonly<Record<string, StudioLiveDivision>>;
@@ -70,6 +76,10 @@ export const DEFAULT_LIVE: StudioLive = {
 
 export const liveOf = (draft: { readonly live?: StudioLive }): StudioLive =>
   draft.live ?? DEFAULT_LIVE;
+
+/** Who may add streams, as the draft holds it (the server's default: on). */
+export const streamsOf = (live: StudioLive): StreamSetting =>
+  live.streams ?? "on";
 
 export const divisionLive = (
   live: StudioLive,
@@ -233,6 +243,7 @@ export function prizeFromServer(saved: {
  */
 export function liveFromServer(input: {
   readonly scoreAccess: ScoreAccess;
+  readonly streams?: StreamSetting;
   readonly entry: {
     readonly event: Omit<StudioEntryRule, "tierIds"> & {
       readonly tierIds: readonly string[];
@@ -255,6 +266,7 @@ export function liveFromServer(input: {
   });
   return {
     scoreAccess: input.scoreAccess,
+    streams: input.streams ?? "on",
     entry: rule(input.entry.event),
     divisions: Object.fromEntries(
       input.divisions.flatMap((division) => {
@@ -293,6 +305,7 @@ export const samePrize = (a: StudioPrize, b: StudioPrize) =>
 
 export interface LiveChanges {
   readonly scoreAccess?: ScoreAccess;
+  readonly streams?: StreamSetting;
   readonly entry?: StudioEntryRule;
   readonly divisions: readonly {
     readonly key: string;
@@ -327,6 +340,9 @@ export function liveChanges(input: {
     ...(live.scoreAccess !== saved.scoreAccess
       ? { scoreAccess: live.scoreAccess }
       : {}),
+    ...(streamsOf(live) !== streamsOf(saved)
+      ? { streams: streamsOf(live) }
+      : {}),
     ...(sameRule(live.entry, saved.entry) ? {} : { entry: live.entry }),
     divisions: input.divisions.flatMap((division) => {
       if (!division.id) return [];
@@ -354,6 +370,7 @@ export function liveChanges(input: {
 
 export const hasLiveChanges = (changes: LiveChanges) =>
   changes.scoreAccess !== undefined ||
+  changes.streams !== undefined ||
   changes.entry !== undefined ||
   changes.divisions.length > 0;
 
@@ -460,6 +477,13 @@ export function liveReview(input: {
     step: "registration",
     field: "live.scoreAccess",
     words: `Who may keep score: ${scoreAccessWords(live.scoreAccess)}.`,
+  });
+  lines.push({
+    id: "live.streams",
+    state: "ready",
+    step: "registration",
+    field: "live.streams",
+    words: `Streams on matches: ${streamSettingWords(streamsOf(live))}.`,
   });
   input.divisions.forEach((division, index) => {
     const prize = prizeOf(live, division.key);

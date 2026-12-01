@@ -23,9 +23,11 @@ import {
   prizeTableView,
   prizeTotalWords,
   SCORE_ACCESS,
+  STREAM_SETTINGS,
   type PrizeDivision,
   type Prizes,
   type ScoreAccess,
+  type StreamSetting,
 } from "./live-words";
 import {
   JUNIOR_PRIZE_WORDS,
@@ -214,6 +216,38 @@ export function ScoreAccessChoice({
       value={value}
     >
       {SCORE_ACCESS.map((option) => (
+        <RadioOption
+          description={option.sentence}
+          key={option.value}
+          label={option.label}
+          value={option.value}
+        />
+      ))}
+    </RadioGroup>
+  );
+}
+
+/** Streams on matches: on, club only or off. */
+export function StreamSettingChoice({
+  value,
+  onChange,
+  disabled,
+}: {
+  readonly value: StreamSetting;
+  readonly onChange: (next: StreamSetting) => void;
+  readonly disabled?: boolean;
+}) {
+  return (
+    <RadioGroup
+      aria-label="Streams on matches"
+      disabled={disabled}
+      onValueChange={(next) => {
+        const option = STREAM_SETTINGS.find((entry) => entry.value === next);
+        if (option) onChange(option.value);
+      }}
+      value={value}
+    >
+      {STREAM_SETTINGS.map((option) => (
         <RadioOption
           description={option.sentence}
           key={option.value}

@@ -523,6 +523,8 @@ function AddStreamDialog({
       return answer.stream;
     },
     {
+      // A refused link is answered, not failed: the next try must run.
+      repeatGuardMs: 0,
       messages: {
         success: (stream) =>
           stream ? "Stream added to this match" : "The stream was not added",

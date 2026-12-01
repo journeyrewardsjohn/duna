@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   setDivisionPrizesAction,
   setEntryAccessAction,
+  setCommunityStreamsAction,
   setScoreAccessAction,
   studioLiveAction,
 } from "@/app/(next)/(hq)/events/live-event-actions";
@@ -97,6 +98,7 @@ export function useStudioLive(input: {
       setPrizes(answer.data.prizes);
       saved.current = liveFromServer({
         scoreAccess: answer.data.scoreAccess,
+        ...(answer.data.streams ? { streams: answer.data.streams } : {}),
         entry: answer.data.entry,
         prizes: answer.data.prizes?.divisions ?? [],
         divisions: divisionsOf.current(),
@@ -154,6 +156,16 @@ export function useStudioLive(input: {
           setScoreAccessAction({
             sessionId: id,
             access,
+            idempotencyKey: key(),
+          }),
+        );
+      }
+      if (changes.streams) {
+        const setting = changes.streams;
+        await run("Streams on matches", () =>
+          setCommunityStreamsAction({
+            sessionId: id,
+            setting,
             idempotencyKey: key(),
           }),
         );
