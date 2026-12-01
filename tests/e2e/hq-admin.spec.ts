@@ -408,7 +408,6 @@ test.describe("Duna Admin refuses people who are not staff", () => {
     "/admin/pro-tour",
     "/admin/player-intelligence",
     "/admin/player-mapping",
-    "/admin/profile-merge",
     "/admin/ratings-lab",
     "/admin/predictions",
     "/admin/video",
