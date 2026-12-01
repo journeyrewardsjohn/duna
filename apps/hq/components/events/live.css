@@ -513,3 +513,34 @@
     }
   }
 }
+
+/* ---------- Streams on the desk (STREAMS) ---------- */
+@layer hq {
+  .ev-desk {
+    .ev-desk__streams,
+    .ev-desk__streamsdesk {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .ev-desk__streamcols {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      align-items: start;
+      gap: var(--td-space-3);
+    }
+
+    .ev-desk__streamlink {
+      max-width: 100%;
+      color: var(--td-text-2);
+      overflow-wrap: anywhere;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .ev-desk__streamform {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+  }
+}

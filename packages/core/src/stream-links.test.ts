@@ -5,10 +5,12 @@ import {
   acceptedStreamServicesMessage,
   defaultStreamHostRules,
   isAllowedStreamHost,
+  isFramableStreamEmbed,
   matchStreamHost,
   parseStreamEmbedTemplate,
   parseStreamHostPattern,
   parseStreamLink,
+  streamFrameSources,
   type StreamHostRule,
 } from "./stream-links";
 
@@ -571,5 +573,42 @@ describe("properties over hostile input", () => {
       expect(() => parseStreamHostPattern(input)).not.toThrow();
       expect(() => parseStreamEmbedTemplate(input)).not.toThrow();
     }
+  });
+});
+
+describe("frame sources for pages that embed streams", () => {
+  it("are derived from the list: each embed rule's player origin, no wildcard scheme", () => {
+    expect(streamFrameSources(defaultStreamHostRules)).toEqual([
+      "https://*.cloudflarestream.com",
+      "https://iframe.cloudflarestream.com",
+      "https://iframe.videodelivery.net",
+      "https://player.vimeo.com",
+      "https://www.youtube-nocookie.com",
+    ]);
+    // Services that only open outside, and rules turned off, add nothing.
+    expect(
+      streamFrameSources(
+        defaultStreamHostRules.map((rule) => ({ ...rule, active: false })),
+      ),
+    ).toEqual([]);
+    for (const source of streamFrameSources(defaultStreamHostRules)) {
+      expect(source).toMatch(/^https:\/\/(\*\.)?[a-z0-9.-]+$/);
+      expect(source).not.toBe("https://*");
+    }
+  });
+
+  it("an embed address is framable only under one of them", () => {
+    const sources = streamFrameSources(defaultStreamHostRules);
+    const ok = (url: string) => isFramableStreamEmbed(url, sources);
+    expect(ok("https://www.youtube-nocookie.com/embed/DunaDemo001")).toBe(true);
+    expect(ok("https://customer-abc.cloudflarestream.com/x/iframe")).toBe(true);
+    expect(ok("https://a.b.cloudflarestream.com/x/iframe")).toBe(false);
+    expect(ok("https://cloudflarestream.com/x")).toBe(false);
+    expect(ok("https://www.youtube.com/embed/DunaDemo001")).toBe(false);
+    expect(ok("http://www.youtube-nocookie.com/embed/DunaDemo001")).toBe(false);
+    expect(ok("https://www.youtube-nocookie.com.evil.example/embed/x")).toBe(
+      false,
+    );
+    expect(ok("not a url")).toBe(false);
   });
 });

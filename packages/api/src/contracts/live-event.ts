@@ -15,6 +15,7 @@ import {
   scoreEventSchema,
   scoreStateSchema,
 } from "../contracts";
+import { liveMatchStreamsSchema } from "./live-streams";
 import {
   liveMatchSchema,
   liveResultInputSchema,
@@ -278,6 +279,8 @@ export const liveMatchScoringSchema = z.discriminatedUnion("changed", [
     score: scoreStateSchema,
     /** The last points won, oldest first. Never who sent them. */
     points: z.array(z.object({ winner: z.enum(["A", "B"]), at: z.string() })),
+    /** STREAMS: the match's streams in display order. Moves the version. */
+    streams: liveMatchStreamsSchema,
   }),
 ]);
 

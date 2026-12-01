@@ -23,6 +23,7 @@ import { demoId } from "@duna/core/demo/ids";
 import type { LiveResultInput } from "../../contracts/live";
 import { previewCorrectionOf, type CorrectionChoice } from "./corrections";
 import { demoCard, demoEvents } from "./demo";
+import { liveStreamsDemo } from "./demo-streams";
 import { liveDemoClassicIds } from "./demo-classic";
 import { liveDemoDayIds } from "./demo-day";
 import {
@@ -749,10 +750,11 @@ export const liveEventDemo = {
       ...liveEventDemo.write(input.matchId),
     };
   },
-  matchScoring(input: { matchId: string; version?: string }) {
+  async matchScoring(input: { matchId: string; version?: string }) {
     if (input.version === VERSION)
       return { changed: false as const, version: VERSION };
     const found = demoCard(input.matchId, "public");
+    const streams = await liveStreamsDemo.matchStreams(input.matchId);
     const { events, score } = demoScore(input.matchId);
     return {
       changed: true as const,
@@ -766,6 +768,7 @@ export const liveEventDemo = {
             : [],
         )
         .slice(-40),
+      streams,
     };
   },
 };

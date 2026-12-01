@@ -197,6 +197,10 @@ export function LiveNowPanel({
     .find((division) => division.id === lead.divisionId)
     ?.matches.filter((match) => match.bracket !== "pool" && !matchIsOver(match))
     .at(-1);
+  // STREAMS: the lead match's stream, else another match in play with one.
+  const watchable = lead.streams
+    ? lead
+    : playing.find((match) => match.streams);
   return (
     <Surface
       aria-label="Live now"
@@ -217,6 +221,19 @@ export function LiveNowPanel({
           {playing.length > 1 ? ` ${playing.length} matches are in play.` : ""}
         </p>
         <p className="live-now__links">
+          {watchable ? (
+            <Link
+              className="live-now__link"
+              data-watch={watchable.id}
+              href={`${matchHref(slug, watchable.id)}#watch`}
+              prefetch={false}
+            >
+              <Icon name="media-play" size="inline" />
+              {watchable.id === lead.id
+                ? "Watch"
+                : `Watch ${watchable.court?.name ?? matchTeams(watchable)}`}
+            </Link>
+          ) : null}
           <Link
             className="live-now__link"
             href={matchHref(slug, lead.id)}
@@ -530,6 +547,19 @@ export function LiveCourts({
                         <span className="live-courts__line">
                           Next: {matchTeams(entry.next)}
                         </span>
+                      ) : null}
+                      {on.streams ? (
+                        <Link
+                          className="live-courts__line"
+                          data-watch={on.id}
+                          href={`${matchHref(slug, on.id)}#watch`}
+                          prefetch={false}
+                        >
+                          Watch
+                          <span className="td-sr">
+                            {`: ${matchTeams(on)}, ${entry.court.name}`}
+                          </span>
+                        </Link>
                       ) : null}
                       <Link
                         className="live-courts__line"

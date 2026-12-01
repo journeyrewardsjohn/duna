@@ -575,3 +575,64 @@ export const defaultStreamHostRules = [
     embedTemplate: null,
   })),
 ] as const satisfies readonly StreamHostRule[];
+
+/**
+ * The frame sources a page that embeds streams may allow, derived from the
+ * allow-list: the origin of each active embed rule's player. A rule whose
+ * player lives on the link's own host (`https://{host}/…`) contributes its
+ * host pattern, so `*.example.com` becomes `https://*.example.com`: one
+ * label under a listed name, the same reach as the rule itself. Never `*`,
+ * never a scheme alone. Sorted, each once.
+ */
+export function streamFrameSources(
+  allowList: readonly StreamHostRule[],
+): string[] {
+  const sources = new Set<string>();
+  for (const rule of allowList) {
+    if (rule.active === false || rule.mode !== "embed") continue;
+    const template = parseStreamEmbedTemplate(rule.embedTemplate);
+    const pattern = parseStreamHostPattern(rule.hostPattern);
+    if (!template.ok || !pattern.ok) continue;
+    if (template.template.startsWith(`https://${HOST}/`)) {
+      sources.add(
+        `https://${pattern.wildcard ? `*.${pattern.base}` : pattern.base}`,
+      );
+      continue;
+    }
+    try {
+      const origin = new URL(
+        template.template.replace(HOST, "host.invalid").replace(ID, "id"),
+      );
+      if (origin.protocol === "https:" && origin.hostname !== "host.invalid")
+        sources.add(`https://${origin.hostname}`);
+    } catch {
+      // A template that is not an address contributes nothing.
+    }
+  }
+  return [...sources].sort();
+}
+
+/** Whether an embed address falls under one of those frame sources. */
+export function isFramableStreamEmbed(
+  embedUrl: string,
+  frameSources: readonly string[],
+): boolean {
+  let host: string;
+  try {
+    const parsed = new URL(embedUrl);
+    if (parsed.protocol !== "https:" || parsed.port) return false;
+    host = parsed.hostname;
+  } catch {
+    return false;
+  }
+  return frameSources.some((source) => {
+    const pattern = source.replace(/^https:\/\//, "");
+    if (!pattern.startsWith("*.")) return host === pattern;
+    const suffix = pattern.slice(1);
+    return (
+      host.length > suffix.length &&
+      host.endsWith(suffix) &&
+      !host.slice(0, -suffix.length).includes(".")
+    );
+  });
+}

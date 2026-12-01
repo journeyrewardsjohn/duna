@@ -8,6 +8,7 @@ import Link from "@/components/site/site-link";
 import {
   activityWords,
   clock,
+  matchHref,
   matchNote,
   PENDING_WORDS,
   scorekeeperLine,
@@ -18,6 +19,13 @@ import {
 import type { LiveMatchWatch } from "./live-types";
 import { useLivePoll } from "./live-provider";
 import { CorrectedMark, LiveSyncNote } from "./live-views";
+import { MatchStreams } from "./match-streams";
+import type { streamOptionsAction } from "./stream-actions";
+
+type StreamOptions = Extract<
+  Awaited<ReturnType<typeof streamOptionsAction>>,
+  { ok: true }
+>["value"];
 import { BoardLine, PointTrail, trailOf } from "./points";
 
 /** The match's state as one chip: Solar only while it is in play. */
@@ -62,12 +70,17 @@ export function MatchWatch({
   initial,
   version,
   timeZone,
+  signedIn = false,
+  streamOptions,
   children,
 }: {
   readonly slug: string;
   readonly initial: LiveMatchWatch;
   readonly version: string;
   readonly timeZone: string;
+  readonly signedIn?: boolean;
+  /** STREAMS: what this signed-in person may do with the match's streams. */
+  readonly streamOptions?: StreamOptions | undefined;
   /** What a signed-in person may do here ("Keep score"), from the server. */
   readonly children?: ReactNode;
 }) {
@@ -138,6 +151,15 @@ export function MatchWatch({
         </ul>
         <LiveSyncNote sync={sync} what="this match" />
       </Surface>
+      <MatchStreams
+        initialOptions={streamOptions}
+        items={watch.streams.items}
+        matchId={match.id}
+        matchName={`${names[0]} against ${names[1]}`}
+        returnTo={`${matchHref(slug, match.id)}#watch`}
+        setting={watch.streams.setting}
+        signedIn={signedIn}
+      />
       <dl className="live-match__facts">
         <div>
           <dt>Division</dt>

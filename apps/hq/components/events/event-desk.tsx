@@ -55,6 +55,12 @@ import {
 import { MoneyActionError, unwrap } from "../money/money-action-result";
 import { NonMemberEntry } from "./desk-members";
 import { CourtScoring } from "./desk-scoring";
+import {
+  CourtStreams,
+  DeskStreams,
+  useDeskStreams,
+  type DeskStreamsState,
+} from "./desk-streams";
 import { failed, Lines } from "./event-actions";
 import { DeskResults } from "./event-correction";
 import { PHASE_WORDS, scorekeeperView } from "./live-words";
@@ -163,6 +169,12 @@ export function EventDesk({
   const busy = useRef(false);
   const findRef = useRef<HTMLDivElement>(null);
   const confirm = useConfirm();
+  // STREAMS: every stream of the event, read again when the desk moves.
+  const streams = useDeskStreams({
+    eventId,
+    version: desk?.version,
+    enabled: poll && !initial.denied,
+  });
 
   // The clock and "showing 3:12 PM" are the browser's, so they start after
   // hydration: the server and the first paint agree.
@@ -759,6 +771,7 @@ export function EventDesk({
                 onCall={(match) => callMatches([match])}
                 onReview={review}
                 onSheet={setSheet}
+                streams={streams}
                 waiting={desk.queue
                   .filter((entry) => entry.free)
                   .map((entry) => entry.match)}
@@ -770,6 +783,19 @@ export function EventDesk({
             )}
           </section>
         </div>
+
+        {desk.scope === "all" ? (
+          <DeskStreams
+            canManage={Boolean(controls?.assign)}
+            eventId={eventId}
+            onDone={done}
+            onOpenMatch={(matchId) => {
+              const court = courts.find((entry) => entry.match?.id === matchId);
+              return court ? () => setSelected(court.id) : undefined;
+            }}
+            state={streams}
+          />
+        ) : null}
 
         {desk.scope === "all" && poll ? (
           <DeskResults
@@ -802,6 +828,7 @@ export function EventDesk({
 function CourtPanel({
   court,
   waiting,
+  streams,
   canResult,
   canAssign,
   canCall,
@@ -822,6 +849,7 @@ function CourtPanel({
   readonly nowMs: number | null;
   readonly onDone: (words: string) => Promise<void>;
   readonly waiting: readonly DeskMatch[];
+  readonly streams: DeskStreamsState;
   readonly canResult: boolean;
   readonly canAssign: boolean;
   readonly canCall: boolean;
@@ -1057,6 +1085,14 @@ function CourtPanel({
               ) : null}
             </div>
           ) : null}
+
+          <CourtStreams
+            canManage={canAssign}
+            eventId={eventId}
+            matchId={match.id}
+            onDone={onDone}
+            state={streams}
+          />
 
           {canResult && scorable ? (
             <>
