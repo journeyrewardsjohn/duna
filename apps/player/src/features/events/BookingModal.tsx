@@ -29,6 +29,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { dunaWebUrl, type DunaApiClient } from "../../../mobile-api";
+import { MembersOnly } from "../event-day/MembersOnly";
 import { presentNativeEventPayment } from "../../../native-payments";
 import { usePlayerRuntime } from "../../../runtime";
 import { TournamentWalletConfirmation } from "../../../tournament-passes";
@@ -1249,6 +1250,30 @@ export function BookingModal({
                       </Pressable>
                     ))}
                 </ScrollView>
+              </View>
+            ) : null}
+            {/* Members-only entry (M-LIVE-2): who qualifies and where to
+                join, from the server; nothing when entry is open. */}
+            {purchaseKind === "entry" && selectedEvent.slug ? (
+              <View style={styles.checkoutSection}>
+                <MembersOnly
+                  divisionId={activeDivisionId}
+                  people={
+                    selectedParticipant
+                      ? [
+                          selectedParticipant.label === "You"
+                            ? { name: "You" }
+                            : {
+                                personId: selectedParticipant.person.id,
+                                name: selectedParticipant.person.displayName,
+                              },
+                        ]
+                      : []
+                  }
+                  sessionId={selectedEvent.id}
+                  slug={selectedEvent.slug}
+                  webUrl={dunaWebUrl}
+                />
               </View>
             ) : null}
             {purchaseKind === "entry" && (
