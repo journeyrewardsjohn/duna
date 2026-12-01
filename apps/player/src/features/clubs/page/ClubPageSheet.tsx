@@ -1,0 +1,105 @@
+/**
+ * A club's page in the app (M-TOUR, the Duna Live look): a page sheet with
+ * the club's own page, one product at a time with its checkout, and the
+ * waiver a purchase may require. What it loads, sells and confirms is in
+ * `use-club-page.ts`; this file decides which view shows.
+ */
+import type { DunaTheme } from "@duna/ui/tokens";
+import { Modal } from "react-native";
+import {
+  ErrorState,
+  LoadingState,
+  TitleRegion,
+  useTheme,
+} from "@duna/ui/native";
+import { SheetColumn, SheetScroll } from "../../pickup/sheet";
+import { ClubHome, clubDisplayName } from "./ClubHome";
+import type { Coach } from "./club-page-model";
+import { ClubBand } from "./parts";
+import { ProductDetail } from "./ProductDetail";
+import { useClubPage } from "./use-club-page";
+import { WaiverSheet } from "./WaiverSheet";
+
+export function OrganizationExperienceModal({
+  onClose,
+  onDismiss,
+  onOpenCoach,
+  onOpenEvent,
+  onOpenVenue,
+  slug,
+}: {
+  readonly onClose: () => void;
+  readonly onDismiss?: () => void;
+  readonly onOpenCoach: (coach: Coach) => void;
+  readonly onOpenEvent: (eventId: string, eventSlug: string) => void;
+  readonly onOpenVenue: (venueId: string) => void;
+  readonly slug?: string;
+  /** Not read: the page follows the app's theme. Kept for the caller. */
+  readonly theme?: DunaTheme;
+}) {
+  const { colors } = useTheme();
+  const page = useClubPage(slug);
+  const { storefront } = page;
+  const item = page.product.item;
+  const ready = !page.loading && !page.error && storefront;
+  return (
+    <Modal
+      animationType="slide"
+      onDismiss={onDismiss}
+      onRequestClose={item ? page.product.close : onClose}
+      presentationStyle="pageSheet"
+      statusBarTranslucent={false}
+      visible={Boolean(slug)}
+    >
+      <TitleRegion name="club-page">
+        <SheetColumn style={{ backgroundColor: colors.ground }}>
+          {!ready ? (
+            <SheetScroll
+              band={
+                <ClubBand
+                  closeLabel="Close club"
+                  onClose={onClose}
+                  title={page.loading ? "Club" : clubDisplayName(storefront)}
+                />
+              }
+              testID="club-page-state"
+            >
+              {page.loading ? (
+                <LoadingState
+                  count={3}
+                  label="Opening the club"
+                  loading
+                  skeleton="card"
+                />
+              ) : (
+                <ErrorState
+                  onRetry={page.retry}
+                  reference={page.errorReference}
+                  text={page.error}
+                  title="This club page is not ready."
+                />
+              )}
+            </SheetScroll>
+          ) : item ? (
+            <ProductDetail
+              item={item}
+              onClose={onClose}
+              page={page}
+              storefront={storefront}
+            />
+          ) : (
+            <ClubHome
+              onClose={onClose}
+              onOpenCoach={onOpenCoach}
+              onOpenEvent={onOpenEvent}
+              onOpenVenue={onOpenVenue}
+              page={page}
+              storefront={storefront}
+            />
+          )}
+        </SheetColumn>
+      </TitleRegion>
+      <WaiverSheet waiver={page.waiver} />
+    </Modal>
+  );
+}

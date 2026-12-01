@@ -2719,6 +2719,22 @@ const publicRouter = router({
         now: ctx.now,
       }),
     ),
+  /**
+   * Whether a pick is offered on a match of a Duna event: a competitive
+   * event (not a clinic, open play, lesson, rental or pickup game), outside
+   * a junior division and with no junior on either team. Yes or
+   * no only, the same for every reader, so it never says a player is a
+   * junior. `matchPredictionMarket` and `placeMatchPredictionOrder` apply
+   * the same rule.
+   */
+  matchPicks: publicProcedure
+    .input(z.object({ matchId: z.string().uuid() }))
+    .output(z.object({ allowed: z.boolean() }))
+    .query(async ({ input }) => ({
+      allowed: Boolean(
+        await loadPublicMatchPredictionDefinition(input.matchId),
+      ),
+    })),
   matchPredictionMarket: publicProcedure
     .input(z.object({ matchId: z.string().uuid() }))
     .output(predictionMarketSchema)

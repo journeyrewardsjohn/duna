@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicProCoverage, PublicProEvent } from "@duna/api";
-import {
-  proEventMediaUrl,
-  proEventSections,
-  searchProEvents,
-  sortProEvents,
-} from "./pro-tour";
+import { proEventMediaUrl, searchProEvents, sortProEvents } from "./pro-tour";
 
 type ProCoverageEvent = PublicProCoverage["events"][number];
 
@@ -73,25 +68,6 @@ describe("Pro Tour mobile presentation", () => {
     );
     expect(searchProEvents(events, "avp").map((event) => event.id)).toEqual([
       "avp",
-    ]);
-  });
-
-  it("only exposes detail sections backed by event data", () => {
-    const event = {
-      matches: [{ status: "live", watchOptions: [] }],
-      bracket: [{ key: "final", label: "Final", matches: [] }],
-      pools: [],
-      teamEntries: [],
-      liveStandings: [],
-      avpLeague: undefined,
-      watchOptions: [],
-    } as unknown as PublicProEvent;
-
-    expect(proEventSections(event)).toEqual([
-      "overview",
-      "live",
-      "schedule",
-      "draw",
     ]);
   });
 

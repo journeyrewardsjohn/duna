@@ -1,14 +1,3 @@
-import type { ProTourSection } from "../../../pro-tour";
-
-export const proTourSectionLabels: Record<ProTourSection, string> = {
-  overview: "Overview",
-  live: "Live",
-  schedule: "Schedule",
-  draw: "Draw",
-  teams: "Teams",
-  watch: "Watch",
-};
-
 function formatProEventDay(value?: string | null): string {
   if (!value) return "Date pending";
   return new Intl.DateTimeFormat("en-US", {

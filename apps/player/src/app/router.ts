@@ -118,6 +118,42 @@ export const ROUTES = {
     "Lessons, clinics and coaches to book",
     { legacy: false, ownTitle: true, band: "night-court" },
   ),
+  // Pro Tour (M-TOUR): tournaments Duna does not run, shown as Duna Live
+  // events. The list, an event (its tab in `subject`), finding a player in
+  // it, a team's path (`subject` is the team) and a match (`subject` is the
+  // match). Each draws its own Night court top.
+  proTour: route(
+    "find",
+    "Pro Tour",
+    "tournament",
+    "Pro tournaments, live scores and picks",
+    { legacy: false, listed: false, ownTitle: true, chrome: "screen" },
+  ),
+  proEvent: route("find", "Pro event", "tournament", "A pro tournament", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
+  proPlayers: route(
+    "find",
+    "Find a player",
+    "search",
+    "Any team in a pro event, and where it is",
+    { legacy: false, listed: false, ownTitle: true, chrome: "screen" },
+  ),
+  proTeam: route("find", "Team", "users", "A team's path in a pro event", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
+  proMatch: route("find", "Match", "score", "A match in a pro event", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
   // Play: Home is the tab's root; plans and results live here.
   plans: route(
     "play",
@@ -178,14 +214,14 @@ export const ROUTES = {
     "Your rating, recent matches and what counts",
     { legacy: false },
   ),
-  // The earlier performance analysis (form, partners, upsets), reached from
-  // the Sand Rating home until Improve rebuilds it.
+  // Performance in depth (M-TOUR): form, partners, upsets and every rated
+  // match, reached from the Sand Rating home.
   insights: route(
     "improve",
     "Performance in depth",
     "rating",
     "Form, partners, upsets and every rated match",
-    { listed: false },
+    { legacy: false, listed: false, ownTitle: true, band: "night-court" },
   ),
   video: route(
     "improve",
@@ -241,12 +277,14 @@ export const ROUTES = {
     "Passes, memberships and credits",
     { legacy: false, ownTitle: true },
   ),
+  // My picks (M-TOUR): open and settled picks, the record and the balance
+  // of free-play credits. Reached from the wallet, the profile and an event.
   predictions: route(
     "connect",
-    "Predictions",
+    "My picks",
     "podium",
-    "Your picks on pro events",
-    { listed: false },
+    "Your picks, your record and your free-play credits",
+    { legacy: false, listed: false, ownTitle: true, band: "night-court" },
   ),
   account: route(
     "connect",

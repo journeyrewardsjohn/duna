@@ -623,7 +623,6 @@ export function BookingModal({
         client={client}
         onClose={close}
         onUpdated={refresh}
-        palette={colors}
       />
     );
   }
