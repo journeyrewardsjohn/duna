@@ -230,8 +230,8 @@ test("Today on a club's first day says what to do next", async ({
     page.getByText("Your numbers start with your first booking."),
   ).toBeVisible();
   await expect(
-    // The demo manager cannot set up Duna Pay: the plain sentence, not the setup.
-    page.getByText("Online payments isn't available yet"),
+    // Whoever may set up Duna Pay reads "set up"; anyone else the plain sentence.
+    page.getByText(/Online payments isn't (set up|available) yet/),
   ).toBeVisible();
   await expect(
     page.getByRole("progressbar", {

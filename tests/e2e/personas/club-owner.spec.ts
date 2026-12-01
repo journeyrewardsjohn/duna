@@ -287,7 +287,9 @@ test.describe("CO-6 Invite a coach", () => {
     // Demo has no connected database or delivery provider: the honest state.
     await expect(
       page
-        .getByText(/isn't configured yet|Invitation sent|Invitation created/)
+        .getByText(
+          /isn't (available|set up) yet|Invitation sent|Invitation created/,
+        )
         .first(),
     ).toBeVisible();
   });

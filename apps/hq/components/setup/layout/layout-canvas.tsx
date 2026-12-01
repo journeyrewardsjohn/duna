@@ -290,7 +290,9 @@ export function LayoutCanvas({
       tabIndex={onPan ? 0 : undefined}
     >
       <svg
+        aria-label="Courts and spaces"
         className="lay-canvas__svg"
+        role="group"
         onPointerCancel={endDrag}
         onPointerDown={(event) => {
           if (event.target !== event.currentTarget && drag.current) return;
