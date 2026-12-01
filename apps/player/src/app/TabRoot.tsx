@@ -259,6 +259,19 @@ function FindTab({
 }
 
 /** The film studio: mounted for the session, shown over its tab when open. */
+/**
+ * Film is drawn over the Improve tab, so it needs a ground of its own:
+ * without one the hub underneath shows through every gap in the screen.
+ */
+function OpaqueGround({ children }: { readonly children: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.ground }]}>
+      {children}
+    </View>
+  );
+}
+
 function FilmLayer({ active }: { readonly active: boolean }) {
   const runtime = usePlayerRuntime();
   const shell = useShell();
@@ -277,17 +290,19 @@ function FilmLayer({ active }: { readonly active: boolean }) {
             />
           </ThemeOverride>
         ) : null}
-        <View style={styles.fill}>
-          <SafeAreaProvider style={styles.fill}>
-            <VideoStudioScreen
-              active={active}
-              onCreateMatch={shell.createMatch}
-              onTransferStatus={shell.onVideoTransfer}
-              runtime={runtime}
-              theme="light"
-            />
-          </SafeAreaProvider>
-        </View>
+        <ThemeOverride theme="light">
+          <OpaqueGround>
+            <SafeAreaProvider style={styles.fill}>
+              <VideoStudioScreen
+                active={active}
+                onCreateMatch={shell.createMatch}
+                onTransferStatus={shell.onVideoTransfer}
+                runtime={runtime}
+                theme="light"
+              />
+            </SafeAreaProvider>
+          </OpaqueGround>
+        </ThemeOverride>
       </EdgeSwipeBack>
     </View>
   );

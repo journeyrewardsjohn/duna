@@ -187,11 +187,14 @@ export const ROUTES = {
     "Record, review and share your games",
     { presentation: "tab" },
   ),
+  // Health (M-HEALTH): "How ready am I today?" on its own Night court
+  // surface; a signal's detail is this route pushed with a `subject`.
   health: route(
     "improve",
     "Health",
     "heart-rate",
-    "Readiness, sleep and match-day trends",
+    "How ready you are today, and why",
+    { legacy: false, ownTitle: true, chrome: "screen" },
   ),
   training: route(
     "improve",

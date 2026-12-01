@@ -257,6 +257,54 @@ Without a database every procedure answers from one demo event (a four-team
 bracket part-way through, two courts) through the same model. A change
 returns what it would have done and saves nothing; the demo club never sends.
 
+## On the web (SITE-LIVE)
+
+The public pages and the signed-in player's day, in `apps/web`
+(`components/live/**`, styles `components/live/live.css`, browser tests
+`tests/e2e/site-live.spec.ts`).
+
+| Address                               | What it shows                                                                                   |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `/events/[slug]`                      | The event: photograph and title, the section index, and on event day the match in play on glass |
+| `/events/[slug]/schedule`             | A division's matches in playing order, with court and result                                    |
+| `/events/[slug]/pools`                | Pool tables with who advances                                                                   |
+| `/events/[slug]/bracket`              | The bracket; a followed team's path first on a phone                                            |
+| `/events/[slug]/courts`               | Every court, now and next; the court map when the venue has a published layout                  |
+| `/events/[slug]/players`              | Find a player or a team (`?q=` is answered by the server too)                                   |
+| `/events/[slug]/players/[id]`         | A player's or a team's day: right now, today, what happens next, results                        |
+| `/app/events/[slug]`                  | My day: the court as the answer, the courts with mine lit, the day in order, paths, my pool     |
+| `/events/[slug]/my-day`, `/live/[id]` | Old and printed addresses: redirect to the pages above (a match outside an event keeps `/live`) |
+
+- **Complete without script.** Every page is rendered whole on the server
+  from one snapshot. These routes have no `loading.tsx`: a streamed page
+  needs script to show its content.
+- **Polling.** One request per poll with the version held
+  (`/api/live/[slug]/snapshot`, `/api/live/[slug]/day`), every 5 s on event
+  day and every 30 s otherwise; none while the tab is hidden, one at once
+  when it is shown again; the wait doubles after each failure up to a
+  minute. A change is applied in place (digits roll, rows warm). The page
+  says "Offline. Showing 10:32 AM" or "Could not load" with a reference and
+  keeps what it has (`components/live/poller.ts`).
+- **Following.** Signed out, a team is pinned in the browser's storage for
+  that event and no request is made; signed in, the follow is stored and the
+  button says it brings court, time and result notices.
+- **Privacy.** Names, photos and courts are shown exactly as the server
+  returns them; nothing is rebuilt in the browser. No player or team page is
+  indexable (`noindex`) or in the sitemap: the page cannot tell an adult
+  from a junior, so none is.
+- **Venue.** The snapshot's `event.venueId` (sent only when spectators see
+  courts) reads the venue's public layout for the court order.
+  `public.live.matchEvent({ matchId })` says which public event a match
+  belongs to, for the old match address.
+- **Demo.** A second demo event, `golden-hour-open`, is a whole day in play
+  today: sixteen courts, a pool division, a bracket division, a junior
+  division and a player hidden from search
+  (`packages/api/src/services/live/demo-day.ts`). It is reached by its
+  address and is not in the demo listings.
+- **Still on the old design:** `/matches/[matchId]`, the scorer at
+  `/app/score/live`, `/live/[matchId]` for a match outside an event, and the
+  predictions of a club event (`/events/[slug]/predictions`).
+
 ## The apps (M-LIVE)
 
 **Player** (`apps/player/src/features/event-day/`)
@@ -308,9 +356,43 @@ returns what it would have done and saves nothing; the demo club never sends.
 - A scorer sees only their court and only the score sheet. No money is read
   or shown; the walk-in sheet takes the cash amount a person typed.
 
+## Built: allowed services for pasted stream links (STREAM-ALLOW)
+
+The owner's decision (30 November 2026): a pasted live-stream link is accepted
+from "Youtube links, cloudflare stream URLs, Vimeo, volleyballworld.com,
+avp.com and add more to superadmin in HQ to whitelist as needed." The design
+notes are `docs/design/duna-live-streams.md` ("Pasted links: allowed
+services"). Only the list and the check are built; attaching a stream to a
+match, the players and capture are not.
+
+- **The list** is the table `stream_allowed_hosts` (migration `0128`), seeded
+  with YouTube, Cloudflare Stream, Vimeo, Volleyball World and AVP and their
+  video hosts. A row is never deleted: removing it records who and when.
+- **The check** is pure and in `@duna/core` (`stream-links.ts`):
+  `parseStreamLink(url)` and `isAllowedStreamHost(url, allowList)`, which
+  answers `{ allowed, service, mode, embedUrl? }` or a refusal with a `reason`
+  and a plain `message` naming the accepted services. https only; the host
+  must equal a listed host or sit exactly one label under a listed
+  `*.wildcard`; user names, ports, IP addresses, trailing dots and
+  international or `xn--` hosts are refused; nothing is fetched. An embed
+  address is built only from an id parsed out of the link.
+- **To use it** from a procedure: `loadStreamHostRules()` in
+  `packages/api/src/services/stream-hosts`, then `isAllowedStreamHost(link,
+rules)`. Check again when a stream is shown, not only when it is attached:
+  HQ tells staff that streams from a host they turn off or remove stop
+  showing.
+- **Procedures.** `admin.streamHosts.list / add / remove / setActive` (Super
+  Admin only on the server; each change is confirmed, carries a reason, is
+  idempotent and is written to `audit_log` as `stream_host.added`,
+  `.removed`, `.activated` or `.deactivated`). `public.live.streamServices`
+  returns the accepted services' display names and nothing else.
+- **HQ.** Duna Admin › Stream services (`/admin/stream-services`): the list,
+  Add a host, turn off / on, remove, and "Test a link", which runs the same
+  check in the browser.
+
 ## Not built
 
-- The HQ desk and the public pages.
+- The HQ desk.
 - A realtime channel. The snapshot is built for polling; the old 2-second
   `liveMatch` poll and 30-second desk refresh are untouched.
 - Refunding or charging the difference when a fee changes.

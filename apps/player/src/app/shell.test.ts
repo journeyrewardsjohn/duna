@@ -84,7 +84,7 @@ describe("route table", () => {
       ownTitle: true,
       band: "night-court",
     });
-    const legacy: RouteKey[] = ["insights", "video", "health", "predictions"];
+    const legacy: RouteKey[] = ["insights", "video", "predictions"];
     // A band route's header shows only Back on the band: the screen must
     // draw its own title, and only rebuilt screens draw on a band.
     for (const [key, route] of Object.entries(ROUTES)) {

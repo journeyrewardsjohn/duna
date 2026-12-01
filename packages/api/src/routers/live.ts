@@ -50,6 +50,8 @@ import {
   liveFollowsInputSchema,
   liveFollowsSchema,
   liveForfeitInputSchema,
+  liveMatchEventInputSchema,
+  liveMatchEventSchema,
   liveMessageEntrantsInputSchema,
   liveMessageEntrantsSchema,
   liveOpenCallInputSchema,
@@ -108,8 +110,10 @@ import {
   settleAfterResult,
   writeContext,
   type ScheduleChange,
+  loadMatchEvent,
 } from "../services/live";
 import { liveDemo } from "../services/live/demo";
+import { streamServicesPublicProcedure } from "./stream-hosts";
 
 const read = organizationProcedure("sessions:read");
 const manage = organizationProcedure("sessions:write").use(
@@ -715,6 +719,15 @@ export const livePublicRouter = router({
           : searchEventPlayers(input),
       ),
     ),
+  /** The public event a match belongs to; "not found" outside one. */
+  matchEvent: publicRead
+    .input(liveMatchEventInputSchema)
+    .output(liveMatchEventSchema)
+    .query(({ input }) =>
+      guardedLive(async () =>
+        usesDemoData() ? liveDemo.matchEvent(input) : loadMatchEvent(input),
+      ),
+    ),
   eventPlayerDay: publicRead
     .input(liveEventPlayerDayInputSchema)
     .output(liveEventDaySchema)
@@ -725,4 +738,6 @@ export const livePublicRouter = router({
           : loadEventPlayerDay(input),
       ),
     ),
+  /** STREAM-ALLOW: the services a pasted stream link may come from (names only). */
+  streamServices: streamServicesPublicProcedure,
 });

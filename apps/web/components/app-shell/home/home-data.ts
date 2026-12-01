@@ -3,6 +3,8 @@ import "server-only";
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import { log, report } from "@duna/observability";
 import { cookies, headers } from "next/headers";
+import type { EventSummary } from "@duna/api";
+import { clock, opponentOf, sideName } from "@/components/live/live-model";
 import { getServerCaller } from "@/lib/api";
 import { getAppSession, loadDashboard, loadSettings } from "../session";
 import type { AppSession } from "../session-types";
@@ -56,7 +58,77 @@ async function demoFirstDayRequested(
   return (await cookies()).get(DEMO_PLAYER_COOKIE)?.value === "first-day";
 }
 
+/** An event of the person's that is in play or today, with their court. */
+export interface HomeEventDay {
+  readonly slug: string;
+  readonly title: string;
+  readonly live: boolean;
+  /** "Court 7, 10:40 AM, against Haas / Brandt", or what is left of it. */
+  readonly answer: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The events the person plays in that are live or start today, each with
+ * the answer to "which court?" (`player.live.eventDay`). At most three are
+ * asked; an event they are not entered in, or one that fails, adds nothing.
+ */
+async function loadEventDays(
+  events: readonly EventSummary[],
+  actingFor: string | undefined,
+  now: number,
+): Promise<readonly HomeEventDay[]> {
+  const today = events
+    .filter(
+      (event) =>
+        event.kind === "tournament" &&
+        UUID.test(event.id) &&
+        event.lifecycleStatus !== "cancelled" &&
+        (event.live ||
+          (Date.parse(event.startsAt) > now &&
+            Date.parse(event.startsAt) - now < 18 * 3_600_000)),
+    )
+    .slice(0, 3);
+  if (today.length === 0) return [];
+  const caller = await getServerCaller();
+  const days = await Promise.all(
+    today.map(async (event) => {
+      const day = await caller.player.live
+        .eventDay({
+          sessionId: event.id,
+          ...(actingFor ? { personId: actingFor } : {}),
+        })
+        .catch(() => undefined);
+      if (!day || day.entries.length === 0) return undefined;
+      const next = day.next;
+      const entry = day.entries.find((candidate) =>
+        candidate.matches.some((match) => match.id === next?.id),
+      );
+      const against = next ? opponentOf(next, entry?.team?.id) : undefined;
+      const answer = next
+        ? [
+            next.court?.name,
+            clock(next.scheduledAt, day.event.timezone),
+            against ? `against ${sideName(against)}` : next.label,
+          ]
+            .filter(Boolean)
+            .join(", ")
+        : "No more matches to play today";
+      return {
+        slug: day.event.slug,
+        title: day.event.title,
+        live: Boolean(event.live),
+        answer,
+      } satisfies HomeEventDay;
+    }),
+  );
+  return days.filter((day): day is HomeEventDay => day !== undefined);
+}
+
 export interface HomeData {
+  /** Events of theirs in play or today (Duna Live). */
+  readonly eventDays: readonly HomeEventDay[];
   readonly session: AppSession;
   readonly model: HomeModel;
   readonly catalog: Loaded<readonly HomeCatalogBooking[]>;
@@ -117,9 +189,17 @@ export async function loadHome(): Promise<HomeData> {
     now: Date.now(),
     timeZone,
   });
+  const eventDays = empty
+    ? []
+    : await loadEventDays(
+        dashboard.events,
+        session.actingFor?.personId,
+        Date.now(),
+      );
   return {
     session,
     model,
+    eventDays,
     catalog: empty ? { state: "ok", data: [] } : catalog,
     wallets: empty ? { state: "ok", data: [] } : wallets,
     onboarding: empty

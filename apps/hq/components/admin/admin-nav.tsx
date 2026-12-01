@@ -27,6 +27,7 @@ export const adminAreas = [
   { slug: "ask-duna", label: "Ask Duna", group: "Platform" },
   { slug: "payments", label: "Payments", group: "Platform" },
   { slug: "video", label: "Video and Premium", group: "Platform" },
+  { slug: "stream-services", label: "Stream services", group: "Platform" },
   { slug: "vision", label: "Vision models", group: "Platform" },
   { slug: "audit", label: "Audit log", group: "Platform" },
   { slug: "flags", label: "Feature flags", group: "Platform" },
