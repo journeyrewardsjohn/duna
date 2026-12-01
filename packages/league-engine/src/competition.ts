@@ -58,6 +58,12 @@ export interface CompetitionMatch {
   readonly scheduledAt?: string;
   /** King / Queen of the Beach team heat. */
   readonly heat?: CompetitionHeat;
+  /**
+   * "Let it stand": the match was played (or is in play) with the teams
+   * written on it and a director kept that after an earlier result was
+   * corrected. Its teams are a fact; its sources are no longer read.
+   */
+  readonly standsAsPlayed?: boolean;
 }
 
 export interface PoolRule {
@@ -476,6 +482,57 @@ export function resolveCompetition(
   const isReal = (match: CompetitionMatch) => staticReal.get(match.id) === 2;
 
   // Dynamic resolution.
+  const standsAsPlayed = (match: CompetitionMatch) =>
+    match.standsAsPlayed === true &&
+    (match.state === "live" || match.state === "decided");
+  // A match that stood as played pins the flow of what fed it: the team
+  // that went on as "winner of M" keeps going on as that, whatever M's
+  // corrected result says, and M's other team keeps the loser's road. The
+  // correction is then a score correction only: nobody is seated twice and
+  // nobody is left without a seat. (M still shows its corrected result.)
+  const flowWinner = new Map<string, string>();
+  const flowLoser = new Map<string, string>();
+  const poolSeats = new Map<string, Map<number, string>>();
+  for (const match of matches) {
+    if (!standsAsPlayed(match)) continue;
+    for (const [side, teamId] of [
+      [match.sideA, match.teamAId],
+      [match.sideB, match.teamBId],
+    ] as const) {
+      if (!teamId) continue;
+      if (side.kind === "winner" || side.kind === "loser") {
+        const source = byId.get(side.matchId);
+        if (!source || (source.teamAId !== teamId && source.teamBId !== teamId))
+          continue;
+        const other =
+          source.teamAId === teamId ? source.teamBId : source.teamAId;
+        const [mine, theirs] =
+          side.kind === "winner"
+            ? [flowWinner, flowLoser]
+            : [flowLoser, flowWinner];
+        mine.set(source.id, teamId);
+        if (other) theirs.set(source.id, other);
+      } else if (side.kind === "pool-rank") {
+        const seats = poolSeats.get(side.pool) ?? new Map<number, string>();
+        seats.set(side.rank, teamId);
+        poolSeats.set(side.pool, seats);
+      }
+    }
+  }
+  /** A complete pool's finishing order as the bracket reads it. */
+  const flowOrders = new Map<string, readonly string[]>();
+  const flowOrderOf = (pool: ResolvedPool): readonly string[] => {
+    const cached = flowOrders.get(pool.key);
+    if (cached) return cached;
+    const order = pool.standings.map((row) => row.teamId);
+    for (const [rank, teamId] of poolSeats.get(pool.key) ?? []) {
+      const index = order.indexOf(teamId);
+      if (index < 0 || index === rank - 1 || rank > order.length) continue;
+      [order[index], order[rank - 1]] = [order[rank - 1]!, order[index]!];
+    }
+    flowOrders.set(pool.key, order);
+    return order;
+  };
   const outcomes = new Map<string, { winner: Tri; loser: Tri }>();
   const slots = new Map<string, { a: Slot; b: Slot }>();
   const pending: Tri = { kind: "pending" };
@@ -491,9 +548,11 @@ export function resolveCompetition(
       case "pool-rank": {
         const pool = poolByKey.get(side.pool);
         if (!pool || side.rank > pool.teamIds.length) return { kind: "bye" };
-        const row = pool.complete ? pool.standings[side.rank - 1] : undefined;
-        return row
-          ? { kind: "team", teamId: row.teamId }
+        const teamId = pool.complete
+          ? flowOrderOf(pool)[side.rank - 1]
+          : undefined;
+        return teamId
+          ? { kind: "team", teamId }
           : { kind: "pending", source: side };
       }
       case "winner":
@@ -509,10 +568,14 @@ export function resolveCompetition(
   function slotsOf(match: CompetitionMatch, seen: Set<string>) {
     const cached = slots.get(match.id);
     if (cached) return cached;
-    const value = {
-      a: slotOf(match.sideA, seen),
-      b: slotOf(match.sideB, seen),
-    };
+    const written = (teamId: string | undefined): Slot =>
+      teamId ? { kind: "team", teamId } : { kind: "bye" };
+    const value = standsAsPlayed(match)
+      ? { a: written(match.teamAId), b: written(match.teamBId) }
+      : {
+          a: slotOf(match.sideA, seen),
+          b: slotOf(match.sideB, seen),
+        };
     slots.set(match.id, value);
     return value;
   }
@@ -532,8 +595,9 @@ export function resolveCompetition(
       // What happened is a fact: the teams that played, not the slots.
       const teamA = match.teamAId ?? (a.kind === "team" ? a.teamId : undefined);
       const teamB = match.teamBId ?? (b.kind === "team" ? b.teamId : undefined);
-      const winner = match.result.winnerTeamId;
-      const loser = winner === teamA ? teamB : teamA;
+      const winner = flowWinner.get(match.id) ?? match.result.winnerTeamId;
+      const loser =
+        flowLoser.get(match.id) ?? (winner === teamA ? teamB : teamA);
       value = {
         winner: { kind: "team", teamId: winner },
         loser: loser ? { kind: "team", teamId: loser } : bye,
@@ -619,18 +683,18 @@ export function resolveCompetition(
     const expectedB =
       status === "not-needed" ? null : b.kind === "team" ? b.teamId : null;
     const pool = poolOfMatch(match);
-    const outcome = outcomeOf(match.id, new Set());
+    // The result as recorded, not the flow a standing match pinned.
+    const wonBy = status === "decided" ? match.result?.winnerTeamId : undefined;
+    const playedA = match.teamAId ?? (a.kind === "team" ? a.teamId : undefined);
+    const playedB = match.teamBId ?? (b.kind === "team" ? b.teamId : undefined);
+    const lostBy = wonBy ? (wonBy === playedA ? playedB : playedA) : undefined;
     resolved.push({
       ...base,
       slotA: status === "not-needed" ? { kind: "bye" } : a,
       slotB: status === "not-needed" ? { kind: "bye" } : b,
       status,
-      ...(status === "decided" && outcome.winner.kind === "team"
-        ? { winnerTeamId: outcome.winner.teamId }
-        : {}),
-      ...(status === "decided" && outcome.loser.kind === "team"
-        ? { loserTeamId: outcome.loser.teamId }
-        : {}),
+      ...(wonBy ? { winnerTeamId: wonBy } : {}),
+      ...(lostBy ? { loserTeamId: lostBy } : {}),
       ...(pool ? { pool } : {}),
     });
     const currentA = match.teamAId ?? null;
@@ -961,7 +1025,20 @@ export function resolveCompetition(
       const won = lastDecided.winnerTeamId === teamId;
       const side =
         match.teamAId === teamId ? "a" : match.teamBId === teamId ? "b" : "a";
-      const outcome = branch(match, side, won ? "win" : "lose");
+      let outcome = branch(match, side, won ? "win" : "lose");
+      if (won && outcome.kind === "match") {
+        // The next match stood as played without this team (a result
+        // corrected after play): the team finishes where a loss here ends.
+        const target = byId.get(outcome.matchId);
+        if (
+          target &&
+          standsAsPlayed(target) &&
+          target.teamAId !== teamId &&
+          target.teamBId !== teamId
+        ) {
+          outcome = branch(match, side, "lose");
+        }
+      }
       if (outcome.kind === "place") {
         status = won ? "finished" : "eliminated";
         place = outcome.place;

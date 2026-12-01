@@ -1,4 +1,4 @@
-# Duna Live (LIVE-API)
+# Duna Live (LIVE-API, LIVE-API-2)
 
 How Duna runs a tournament day: which court a player is on, what happens next,
 and what the director does about it. Plain words for the owner, support and the
@@ -10,6 +10,14 @@ Code: `packages/league-engine/src/competition.ts` (the engine, pure),
 (`operator.live.*`, `player.live.*`, `public.live.*`), contract
 `packages/api/src/contracts/live.ts`, fixtures `@duna/core/demo/live`, tables
 `packages/db/src/schema/live.ts` (migration 0127).
+
+The second package (LIVE-API-2, 30 November 2026) adds scorekeepers and
+point-by-point scoring, correcting a past match, members-only entry,
+finishing an event and confirming results, and prize money: each has a
+"Built" section below, then "For the surfaces" and "Open decisions
+defaulted". Its procedures are in `packages/api/src/routers/live-event.ts`
+(spread into the same three routers), its contract in
+`packages/api/src/contracts/live-event.ts`, its tables in migration 0129.
 
 ## The model in one page
 
@@ -71,7 +79,8 @@ the audit log with its reason.
 
 A result entered at the desk does not move Sand Rating. If Sand Rating
 already moved on the earlier result, the preview says so
-(`ratingAlreadyApplied`); it is not reversed.
+(`ratingAlreadyApplied`); correcting it with `correctMatchResult` reverses
+it and applies the new result (see "Correcting a past match").
 
 Only the latest draw advances. A match of an earlier draw version is refused.
 
@@ -302,6 +311,19 @@ Without a database every procedure answers from one demo event (a four-team
 bracket part-way through, two courts) through the same model. A change
 returns what it would have done and saves nothing; the demo club never sends.
 
+LIVE-API-2 adds every new state to the demo
+(`services/live/demo-event.ts`, tested in `routers/live-event.test.ts`):
+
+- On `golden-hour-open`: a scorekeeper on two courts (Court 4 by club staff
+  from Pro, Court 7 by a player in the match); a fourth division, **Men's
+  Open**, played out before the day's courts (it holds no court now), which
+  is members only and has prize money (60% of its entry fees); its first
+  semi-final carries a corrected mark, and correcting it again asks the
+  director to **replay the final or let it stand**.
+- A third demo event, `golden-hour-classic`: finished and confirmed, with
+  stored final placings and prize awards (the winners marked paid, "Cash at
+  the event"). It is reached by its address and is not in the demo listings.
+
 ## On the web (SITE-LIVE)
 
 The public pages and the signed-in player's day, in `apps/web`
@@ -401,6 +423,669 @@ The public pages and the signed-in player's day, in `apps/web`
 - A scorer sees only their court and only the score sheet. No money is read
   or shown; the walk-in sheet takes the cash amount a person typed.
 
+## Built: scorekeepers and point-by-point scoring (LIVE-API-2, item 1)
+
+Code: `packages/api/src/services/live/scorekeeper.ts` (who keeps score),
+`scoring.ts` (the entries), router `routers/live-event.ts`, contract
+`contracts/live-event.ts`, tables `live_scorekeepers` and `live_match_state`,
+column `live_event_state.score_access` (migration 0129).
+
+**One scorekeeper.** A match of an event's current draw has at most one
+scorekeeper at a time: a signed-in person, never an anonymous one. The row
+records who, when (`claimedAt`, `lastSeenAt`), the surface (`player`, `pro`,
+`hq`, `web`) and the capacity:
+
+| Capacity           | Who                                                                    |
+| ------------------ | ---------------------------------------------------------------------- |
+| `staff`            | Club staff with `matches:score` (in HQ or Pro, or signed in to Player) |
+| `officiating_team` | A player of the team assigned to officiate the match                   |
+| `entrant`          | A player in the match                                                  |
+| `member`           | Any other signed-in Duna person                                        |
+
+The officiating assignment did not exist: `operator.live.assignOfficiatingTeam`
+adds it (a team of the same event that is not playing the match).
+
+**Who may keep score** is the event's setting (`setScoreAccess`):
+
+| `scoreAccess`            | Staff | Officiating team | Entrant | Member |
+| ------------------------ | ----- | ---------------- | ------- | ------ |
+| `staff_only`             | yes   | no               | no      | no     |
+| `entrants_and_officials` | yes   | yes              | yes     | no     |
+| `anyone_signed_in`       | yes   | yes              | yes     | yes    |
+
+The default is `anyone_signed_in` (the owner's words). In a junior division
+(an age cap or a junior flag in its settings, or a junior entered in it) a
+`member` scorekeeper must be an adult account; a junior playing or officiating
+may keep score. A match the club locked (`lockScoringToStaff`) takes staff
+only, whatever the event says.
+
+**One point log, one device.** Every entry goes to the existing point log
+(`rally_events`) through the match service's `appendMatchEvents`, and the
+scorekeeper's device is the match's scoring device
+(`matches.authoritative_device_id`). There is no second scoring path:
+
+- `operator.startMatchScoring`, `operator.appendMatchEvents` and
+  `player.appendMatchEvents` now pass through the same gate for an event's
+  match: starting is a claim, and the first sender to a match nobody is
+  scoring becomes its scorekeeper if the event's rule allows it. Their
+  refusals keep their old error type (`DEVICE_MISMATCH` for "someone else is
+  scoring").
+- **Callers that must move** to `player.live.scoring.*`: the Pro score sheet
+  (`apps/pro/src/features/live`, today on `operator.startMatchScoring` /
+  `appendMatchEvents`), the Player "Keep score" flow and the web scorer at
+  `/app/score/live` (today on `player.appendMatchEvents`). Until they move
+  they work, but cannot say which surface they are (recorded as `pro` and
+  `player`), cannot show who holds a match, and cannot end a set on a time
+  cap.
+
+**Staleness.** A scorekeeper who has sent nothing (no entry, no heartbeat)
+for **3 minutes** (`LIVE_POLICY.scorekeeperStaleMinutes`) can be replaced by
+any eligible person. The apps send `heartbeat` every 30 seconds while the
+score sheet is open.
+
+**Whose final score stands.** A final score from `staff` or
+`officiating_team` stands at once and the bracket moves. One from an
+`entrant` or a `member` leaves the match "result pending": the other team
+confirms it, or the desk decides (`LIVE_POLICY.officialCapacities`).
+
+### Procedures: `player.live.scoring` (any signed-in person)
+
+| Procedure         | Input                                                                | Answer                                                                                             |
+| ----------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `state`           | `matchId`, `deviceId?`, `version?`                                   | The score sheet: card, format, point log, score, next numbers, `you`, `claim`. Pollable by version |
+| `claim`           | `matchId`, `deviceId`, `surface`, `initialServer?`, `idempotencyKey` | Capacity, whether it started the match, whether it replaced someone                                |
+| `release`         | `matchId`, `idempotencyKey`                                          | `released`; the match stays in play                                                                |
+| `heartbeat`       | `matchId`, `deviceId`                                                | `scorekeeper`, and `ended { reason, at }` once the turn is over                                    |
+| `recordPoint`     | `matchId`, `deviceId`, `surface`, `entries[]`, `idempotencyKey`      | The score after it. Entries are points, timeouts and undos from the device's queue, oldest first   |
+| `undo`            | `matchId`, `deviceId`, `surface`, `eventId`, `occurredAt`, key       | Takes back the last point, timeout or retirement                                                   |
+| `endSet`          | same                                                                 | Closes the set in play at its score for the team ahead (a time cap)                                |
+| `endMatchPreview` | `matchId`, `how` (`point` + winner, `set`, or `retirement` + side)   | Whether that ends the match, the final score, `standsAtOnce`, and what advances                    |
+| `endMatch`        | `matchId`, `deviceId`, `surface`, `eventId`, `how`, `confirmed`, key | A retirement, or closing the last set at its score. The winning point ends a match by itself       |
+
+`endMatchPreview` uses the existing result preview; ending a match uses the
+existing advancement (the hook after the last entry).
+
+The point log's entries are the shared score events (`rally-won`, `timeout`,
+`undo`, `set-score-recorded`, `match-forfeited`, …). Two things are new in
+the engine (`packages/league-engine/src/scoring.ts`): a `set-score-recorded`
+entry with `final: true` closes the set at that score for the team ahead
+(`endSet`), and one without it may set a level running score (the club's
+set-score override). A client that folds the log itself needs the engine of
+this package to show a time-capped set as closed; `state.score` and every
+write's `score` are the server's fold and are always right.
+
+### Procedures: `operator.live` (the club)
+
+Scope: `matches:score` **and** `sessions:write`, the pair that records
+results (Owner, Director, Manager). A coach, the front desk, a scorekeeper
+and an accountant are refused. `setScoreAccess` and `assignOfficiatingTeam`
+need `sessions:write` (the front desk too).
+
+| Procedure               | Input                                                         | What it does                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `takeOverScoring`       | `matchId`, `deviceId`, `surface`, `reason?`, `confirmed`, key | Staff become the scorekeeper, whoever was                                                                                                             |
+| `removeScorekeeper`     | `matchId`, `reason`, `confirmed`, key                         | Ends the scorekeeper's turn; nobody scores until someone claims                                                                                       |
+| `lockScoringToStaff`    | `matchId`, `locked`, `reason`, `confirmed`, key               | Staff only for this match; a scorekeeper who is not staff is removed                                                                                  |
+| `overrideScore`         | `matchId`, `target`, `reason`, `confirmed`, key               | `current-set { a, b }`: an entry in the point log in the staff member's name. `result { result, previewHash }`: the director's result, ends the match |
+| `setScoreAccess`        | `sessionId`, `access`, `confirmed`, key                       | Applies to claims from now on; a scorekeeper already keeping score stays until removed                                                                |
+| `assignOfficiatingTeam` | `matchId`, `teamId?`, key                                     | Sets or clears the officiating team                                                                                                                   |
+
+Every one is audited (`match.scoring_taken_over`, `match.scorekeeper_removed`,
+`match.scoring_locked_to_staff`, `match.score_overridden`,
+`event.score_access_changed`, `match.officiating_team_assigned`) and
+idempotent: the same key returns the same answer, and repeating the change
+with a new key writes nothing more.
+
+After a takeover, a removal or a lock the earlier scorekeeper's **unsent
+entries can only be put aside**: their device is refused with the words to
+show. After a `current-set` override the scorekeeper keeps their turn and
+their device reloads the log (its next entry carries the new `nextSequence`).
+
+### Refusals
+
+`state.claim.refusal` says it before a person tries; a refused write carries
+the same words.
+
+| Refusal                       | Error                 | Words                                                                                                 |
+| ----------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `taken`                       | `CONFLICT`            | "Mara Lewis is keeping score of this match." (hidden: "Someone else … (a player in the match).")      |
+| `locked_to_staff`             | `FORBIDDEN`           | "The club has locked this match: only club staff keep its score."                                     |
+| `staff_only`                  | `FORBIDDEN`           | "At this event only club staff keep score."                                                           |
+| `entrants_and_officials_only` | `FORBIDDEN`           | "At this event the score is kept by the players in the match, the officiating team or club staff."    |
+| `adult_required`              | `FORBIDDEN`           | "In a junior division, a scorekeeper who is not playing, officiating or club staff must be an adult." |
+| `match_not_playable`          | `CONFLICT`            | "This match cannot be scored now: it needs both teams and must not be decided yet."                   |
+| `event_finished`              | `PRECONDITION_FAILED` | "This event is finished, so scoring is closed."                                                       |
+| (a turn that ended)           | `CONFLICT`            | "The club took over scoring of this match. Entries not sent from this device can only be put aside."  |
+| (another of your devices)     | `CONFLICT`            | "This match is being scored from your other device. That device's score stands; …"                    |
+| (not signed in)               | `UNAUTHORIZED`        |                                                                                                       |
+
+### A scorekeeper's turn
+
+| From    | Event                                           | To       | `ended.reason`    |
+| ------- | ----------------------------------------------- | -------- | ----------------- |
+| nobody  | `claim` by an eligible person                   | keeping  |                   |
+| keeping | `claim` again, same device                      | keeping  | (heartbeat only)  |
+| keeping | `claim` by the same person on another device    | keeping  | (device moves)    |
+| keeping | `release`                                       | nobody   | `released`        |
+| keeping | silent 3 minutes, then another person's `claim` | replaced | `replaced_stale`  |
+| keeping | `takeOverScoring`                               | replaced | `taken_over`      |
+| keeping | `removeScorekeeper`                             | nobody   | `removed`         |
+| keeping | `lockScoringToStaff` (scorekeeper not staff)    | nobody   | `locked_to_staff` |
+| keeping | the final entry, or a result override           | nobody   | `match_ended`     |
+| keeping | `finishEvent`                                   | nobody   | `event_finished`  |
+
+### Readers
+
+- Every match card (`liveMatchSchema`: the public snapshot, the desk, a
+  player's day, search) now carries, all optional:
+  - `points { setIndex, serving, setsWon, entries }` while the match is in
+    play (`score.sets` already holds the points of every set, the last one
+    being the set in play);
+  - `scorekeeper { displayName?, capacity }`: a junior is "First L."; a
+    person hidden from event search has **no** `displayName` (show the
+    capacity alone). Staff answers add `surface`, `claimedAt`, `lastSeenAt`;
+  - `activity { kind, capacity?, at }`: the match's public activity line
+    (`scorekeeper-started`, `scorekeeper-changed`, `scoring-taken-over`,
+    `scorekeeper-removed`, `score-overridden`, `result-corrected`), never a
+    name;
+  - `scoringLockedToStaff` (staff answers only).
+- `public.live.matchScoring({ matchId, version? })`: one match point by
+  point: the card, the score and the last 40 points won. Never who sent a
+  point.
+- **Polling.** The contract is unchanged: 5 s on event day with the version
+  held. The event's version moves with every point (as before) and with
+  every scorekeeper change. `matchScoring` and `scoring.state` have their own
+  version: an unchanged poll is one query (`{ changed: false }`). No
+  realtime channel.
+
+### Notices
+
+A scorekeeper starting, changing or being taken over is **not** sent to the
+two teams: too noisy. The displaced scorekeeper alone gets one notice
+(`scorekeeper-displaced`, operational: not held by quiet hours), and their
+device learns it on its next heartbeat or entry (`ended`). Everyone else
+reads the change in the match's activity line.
+
+## Built: correcting a past match (LIVE-API-2, item 2)
+
+Code: `packages/api/src/services/live/corrections.ts`; the engine's "let it
+stand" in `packages/league-engine/src/competition.ts`; tables
+`live_result_corrections`, `live_match_state` (the marks) and the `void`
+result kind (migration 0129).
+
+Staff may correct the result of any decided match, a forfeit too, **until the
+event's results are confirmed**; after that the results are reopened first
+(`reopenResults`). A reason is required: plain text, at most 280 characters
+(control characters and line breaks become spaces).
+
+`operator.live.correctMatchResultPreview({ matchId, result, choices })` says
+exactly what changes:
+
+- `standings`: every team whose pool place or standing (advances / out /
+  open) changes, before and after;
+- `downstream`: every later match that changes teams, with `played`
+  (`not-started`, `in-play`, `played`);
+- `needsChoice`: later matches in play or played with a team that no longer
+  belongs there, and no choice yet;
+- `ratingWillBeRecomputed`, `resultsConfirmed`, `canApply`, `previewHash`.
+
+The rules, in this order:
+
+| Case                                                                             | What happens                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| (a) Nothing after it is affected                                                 | The correction is applied.                                                                                                                                                                                                     |
+| (b) Later matches have not started                                               | They are re-seated. Courts and times are kept.                                                                                                                                                                                 |
+| (c) A later match is in play or decided with a team that no longer belongs there | Never set aside silently. It is listed in `needsChoice` and the director chooses **per match**: `replay` or `stand`. Preview again with the choices until `needsChoice` is empty (a replay can put a still later match there). |
+
+- **`replay`** ("replay with the right teams"): the played match is kept but
+  set aside (status `cancelled`, a `void` result, `format.voided` names its
+  replay), and a **new match** takes its place in the draw: the right teams,
+  not started, no court and no time, so it is in the queue. A match in play
+  is stopped and its scorekeeper's turn ends. Whatever the set-aside result
+  had decided after it is undone.
+- **`stand`** ("let it stand"): the match keeps its teams and its result and
+  the bracket goes on from it. The correction is then a **score correction
+  only**: the team that went on keeps going on, the other team keeps the road
+  it was on (in double elimination nobody is seated twice and nobody loses
+  their seat), and the corrected match shows its corrected score. The
+  standing match is flagged `corrected.afterPlay` ("result corrected after
+  play").
+
+`operator.live.correctMatchResult({ matchId, result, choices, previewHash,
+reason, confirmed, idempotencyKey })` applies exactly what was reviewed.
+**The version check:** `previewHash` covers the division as it stood (every
+match's status, teams, result number and winner), the choices and what would
+be written. If anything in the division moved since the preview, nothing is
+written ("The division changed since you reviewed this correction. Review it
+again."). Scope: `matches:score` and `sessions:write`.
+
+| Refusal                                                                                           | Error                 |
+| ------------------------------------------------------------------------------------------------- | --------------------- |
+| The match has no result yet ("Record its result instead of correcting it.")                       | `BAD_REQUEST`         |
+| A later match still needs a choice ("… Choose for each such match: replay it … or let it stand.") | `CONFLICT`            |
+| A choice for a match the correction does not change                                               | `BAD_REQUEST`         |
+| The division moved since the preview                                                              | `CONFLICT`            |
+| Results are confirmed ("Reopen the results before correcting a match.")                           | `PRECONDITION_FAILED` |
+| A match of an earlier draw                                                                        | `CONFLICT`            |
+| A reason shorter than 3 or longer than 280 characters                                             | `BAD_REQUEST`         |
+
+**Sand Rating.** Where the corrected match had moved Sand Rating (both teams
+confirmed it), the old rated result is reversed and the new one applied: the
+match's rating evidence is rewritten to the corrected sets and the projection
+is replayed from the evidence (`reapplyCorrectedMatchRating`, the same replay
+a disputed match uses). A match corrected to a forfeit, or set aside for a
+replay, no longer counts. The projection is a function of the evidence, so
+correcting twice ends exactly where correcting once to the final value does,
+and repeating a correction changes no rating. A result entered at the desk
+never moved a rating, so there is nothing to reverse.
+
+**Predictions** (free-play credits). A settled market on the corrected match
+is settled again to the new winner: each position moves from what it was paid
+to what it is owed. A market on a match set aside for a replay is voided and
+returns what each position cost. A balance never goes below zero: credits
+already used are not chased, and the shortfall is written on the ledger row.
+Repeating a correction moves nothing.
+
+**Notices: one per person per correction, never a burst** (trigger
+`result-corrected`, operational: a correction can change where a team has to
+be).
+
+| Who                                                               | Says                                                                                                                                                                        |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The two teams of the corrected match                              | "Your result against X was corrected to 21-18, 21-19 by the club. Reason: …" and, if their own day changed, what changed                                                    |
+| Every team whose next match, opponent, seat or pool place changed | "A corrected result changed your day": "Now in Semi-final 1 against X (Court 3, 11:20 AM).", "Pool A: now 2nd (was 1st).", "… will be played again.", "… keeps its result." |
+| The verified guardian of a junior on any of those teams           | The same, starting with the junior's first name                                                                                                                             |
+| Signed-in followers of those teams                                | The same                                                                                                                                                                    |
+
+The words are built when the notice is sent, from the event as it stands
+(after any auto-assigned court). The notice row holds no text.
+
+**Readers.** A corrected match's card carries `corrected { at, afterPlay }`
+and its activity line says `result-corrected`: public pages show a small
+"corrected" mark with the time, **never the reason**. Staff read the reasons
+in `operator.live.corrections({ sessionId })` (the correction log: match,
+before, after, reason, choices, teams affected, whether Sand Rating was
+recomputed, predictions settled again, who, when); a scorer is refused.
+
+The older `recordMatchResult` still enters a first result (and still refuses
+a correction once a later match has started). Screens that correct a result
+should call `correctMatchResultPreview` / `correctMatchResult`.
+
+## Built: members-only entry (LIVE-API-2, item 3)
+
+Code: `packages/api/src/services/live/entry-access.ts`; tables
+`live_entry_access` and `live_entry_exceptions` (migration 0129).
+
+An event, and each division of it, has an entry rule:
+
+- `access`: `everyone` (the default) or `members_only`;
+- `tierIds`: optional, the membership plans that qualify. Empty means any of
+  the club's memberships;
+- `teamRule`: `every_player` (the default: every player on a team must
+  qualify) or `captain_only`.
+
+**A division's rule overrides the event's.** A division without a rule of
+its own follows the event (`inherited`).
+
+A person qualifies with a membership of **this club** that is `active` or
+`trialing`, whose period has not ended and that is not paused, in one of the
+chosen plans if the rule names any; or when staff let them in from the desk.
+
+**Where it is enforced** (on the server; a screen that hides the button is
+not the control):
+
+| Moment             | Where                                                                                               | What happens                                                                                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry              | `evaluateRegistrationForSession` (every checkout and registration passes through it)                | A non-member is refused (`INELIGIBLE`)                                                                                                                  |
+| Team completion    | The same check when a player claims a place on a team (`claimTeamEntry`, a teammate's own checkout) | Refused, unless the rule is `captain_only`                                                                                                              |
+| Team confirmation  | `reconcileDivisionSelection`                                                                        | A team is given a place only when every player on its roster qualifies (`captain_only`: its captain). Until then it waits, with the reason on the entry |
+| Waitlist promotion | `reconcileDivisionSelection`                                                                        | A waiting team is passed over while a player does not qualify; it keeps its place in the line                                                           |
+
+**After entry.** A team that is confirmed stays confirmed: a membership that
+lapses later does not remove it, and the rule is not re-checked for it.
+
+**The refusal** names the memberships that qualify and where to join, never
+a price: "This division is for members of Golden Hour Beach Club: every
+player needs a membership. A Founders membership qualifies. Join on the
+club's page." Its details carry `membersOnly { memberships, joinPath }`
+(`joinPath` is the club's public page, `/clubs/<slug>`).
+
+### Procedures
+
+| Procedure                           | Scope            | Input                                                                                                                          | Answer                                                                                                                   |
+| ----------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `public.live.entryAccess`           | none             | `slug`                                                                                                                         | The club (name, `joinPath`), the event's rule and every division's: "Members only" and which memberships qualify by name |
+| `player.live.entryAccess`           | signed in        | `sessionId`, `divisionId?`, `personId?` (a junior the caller is a verified guardian of)                                        | `allowed`, and when not: the words, the memberships, `joinPath`                                                          |
+| `operator.live.entryAccess`         | `sessions:read`  | `sessionId`                                                                                                                    | The rules with their plan ids, the club's memberships to choose from (names), the desk exceptions                        |
+| `operator.live.setEntryAccess`      | `sessions:write` | `sessionId`, `divisionId?`, `rule`: `{ access, tierIds, teamRule }` or `{ inherit: true }` (a division only), `confirmed`, key | The rules as they now stand                                                                                              |
+| `operator.live.allowNonMemberEntry` | `sessions:write` | `sessionId`, `personId`, `allowed`, `reason`, `confirmed`, key                                                                 | Lets a named non-member enter this event (or takes that back; a team already in stays in)                                |
+
+Refusals: a plan that is not one of this club's current memberships
+(`BAD_REQUEST`, "Choose from this club's current memberships."); `inherit`
+on the event (`BAD_REQUEST`); another club's event (`NOT_FOUND`). Each change
+is audited once (`event.entry_access_changed`, `event.non_member_allowed`,
+`event.non_member_allowance_removed`); repeating it writes nothing.
+
+No answer here carries money: a membership is named, never priced.
+
+## Built: finishing an event and confirming results (LIVE-API-2, item 4)
+
+Code: `packages/api/src/services/live/finish.ts`; table `live_final_results`
+and the columns `finished_at`, `results_confirmed_at`, `results_version` on
+`live_event_state` (migration 0129).
+
+### The state machine
+
+| From                   | Action                            | Who                                | To                      | What changes                                                                                                      |
+| ---------------------- | --------------------------------- | ---------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Published, no entries  | `unpublishEvent`                  | `sessions:write`                   | Draft                   | The session is a draft again and no longer public                                                                 |
+| Live (or weather hold) | `finishEvent`                     | `matches:score` + `sessions:write` | Finished                | The session is `completed`; scoring claims stop, court calls stop, any scorekeeper's turn ends (`event_finished`) |
+| Finished               | `confirmResults`                  | `matches:score` + `sessions:write` | Confirmed               | Results lock; final placings are stored under a new version; prize awards are recorded; each entrant hears once   |
+| Confirmed              | `reopenResults`                   | Owner                              | Finished (results open) | Results unlock for correction; the stored placings stay as history                                                |
+| Confirmed or Finished  | `reopenResults` with `resumePlay` | Owner                              | Live                    | As above, and scoring and court calls work again (to play a replay)                                               |
+
+Every reader that names the event carries `event.phase`: `upcoming`, `live`,
+`finished` or `confirmed` (the snapshot, the desk, a player's day).
+
+In **Finished**, results can still be recorded and corrected at the desk (a
+late score sheet). In **Confirmed**, `recordMatchResult`, `forfeitMatch`,
+`correctMatchResult` and `setDivisionPrizes` are refused until the results
+are reopened.
+
+### Procedures (`operator.live`)
+
+| Procedure               | Input                                                          | Answer                                                                                                             |
+| ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `finishEventPreview`    | `sessionId`                                                    | `phase`, `inPlay`, `undecided`, `needsDecision`, `flagged` (match cards), `canFinish`, `canConfirm`, `previewHash` |
+| `finishEvent`           | `sessionId`, `previewHash`, `leaveUndecided`, `confirmed`, key | `phase`, `finishedAt`, `leftUndecided`, `scorekeepersEnded`                                                        |
+| `confirmResultsPreview` | `sessionId`                                                    | The placings per division that would be fixed, `unplaced`, what blocks, `previewHash`                              |
+| `confirmResults`        | `sessionId`, `previewHash`, `confirmed`, key                   | `version`, `confirmedAt`, `teamsPlaced`, `prizeAwards`, `prizeAwardsToReview`, `notices`                           |
+| `reopenResults`         | `sessionId`, `reason`, `resumePlay`, `confirmed`, key          | `phase`, `version`                                                                                                 |
+| `unpublishEvent`        | `sessionId`, `reason`, `confirmed`, key                        | `status: "draft"`                                                                                                  |
+
+What `finishEventPreview` lists:
+
+| List            | What it is                                                             | Effect                                                                               |
+| --------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `inPlay`        | A match being played                                                   | **Blocks finishing**: end or stop it first                                           |
+| `undecided`     | A match never played (ready, called, or waiting for a team)            | A decision: `finishEvent` needs `leaveUndecided: true`; its teams get no final place |
+| `needsDecision` | A reported score nobody confirmed, a dispute, a match stopped part-way | **Blocks confirming**                                                                |
+| `flagged`       | A player flagged the result as wrong and nobody has ruled              | **Blocks confirming**                                                                |
+
+Refusals:
+
+| Refusal                                                                                 | Error                 |
+| --------------------------------------------------------------------------------------- | --------------------- |
+| "Semi-final 1 is still in play. End or stop it before finishing the event."             | `PRECONDITION_FAILED` |
+| "12 matches have not been played. Finish them, or confirm that they are left unplayed." | `PRECONDITION_FAILED` |
+| "Only an event that is live can be marked finished."                                    | `PRECONDITION_FAILED` |
+| "The event changed since you reviewed it. Review it again." (the version check)         | `CONFLICT`            |
+| "Mark the event finished before confirming its results."                                | `PRECONDITION_FAILED` |
+| "2 matches need a decision first: …"                                                    | `PRECONDITION_FAILED` |
+| "The results changed since you reviewed them. Review them again."                       | `CONFLICT`            |
+| "Only the club's owner can reopen confirmed results."                                   | `FORBIDDEN`           |
+| "This event's results are not confirmed, so there is nothing to reopen."                | `PRECONDITION_FAILED` |
+| "This event has entries, so it cannot be unpublished. Cancel it instead, …"             | `PRECONDITION_FAILED` |
+| "This event's draw is live, so it cannot be unpublished."                               | `PRECONDITION_FAILED` |
+| "Only an event that is published and has not started can be unpublished."               | `PRECONDITION_FAILED` |
+
+Each write is audited (`event.finished`, `event.results_confirmed`,
+`event.results_reopened`, `session.unpublished`) and safe to repeat:
+finishing a finished event, confirming a confirmed one, reopening an open one
+and unpublishing a draft answer as before and write nothing.
+
+### Final placings
+
+`confirmResults` fixes the placings per division, from the same engine that
+runs the day (`finalPlacings`):
+
+- A bracket: the champion, the runner-up, then each round's losers **sharing
+  a place** (both losing semi-finalists are 3rd) unless a placement match
+  separated them.
+- Pool play into a bracket: a team that went out in pool play comes after
+  every team that advanced; teams with the same pool rank in different pools
+  share a place.
+- A round robin: the table's order.
+- A team whose place is not settled (a match of theirs was never played) has
+  **no** final place and is not stored (`unplaced` in the preview).
+
+`public.live.finalResults({ slug, version? })` is the stored, versioned read
+the web, the apps and prize money use: `phase`, `resultsVersion`,
+`confirmedAt` and, per division, `placings [{ place, tied, team }]`, named by
+the event's rules (a junior team is "First L. / First L."). Before
+confirmation and while results are reopened, `divisions` is empty and `phase`
+says why. Send back the `version` held: unchanged costs one query. Each
+confirmation writes a new `resultsVersion`; earlier versions are kept.
+
+**Notice.** One `final-placing` notice per entrant with a place, per
+division: "Results are confirmed. You finished 3rd (shared) in Open." A
+junior is reached only with a verified guardian, who gets the same notice
+starting with the junior's first name. Held by quiet hours and a muted club,
+like a result notice.
+
+## Built: prize money (LIVE-API-2, item 5)
+
+Advanced, and for **adult divisions only**. Code:
+`packages/api/src/services/live/prizes.ts`, the arithmetic in
+`packages/league-engine/src/prizes.ts`; tables `live_prize_configs` and
+`live_prize_awards` (migration 0129).
+
+**Duna moves no prize money.** Awards are records of what a team is owed,
+which a person marks paid by hand. The prize service imports no payment,
+payout, transfer or ledger code (a test holds it to that). Sending prize
+money through Duna Pay is a later, separately approved package: the seam is
+`PRIZE_PAYOUT_SEAM` in `prizes.ts`, and `operator.live.prizes` answers
+`payout { available: false }` until then.
+
+### The rule a club sets, per division
+
+| `mode`            | What the club enters                                                                                                      | The pool                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `none`            | Nothing                                                                                                                   | None                             |
+| `fixed`           | An amount per place: `{ from, to, amountMinor }`, for example 1st, 2nd, 3rd-4th (each team in the row gets the amount)    | The sum of every place           |
+| `percent_of_fees` | `poolShareBps` (the share of the division's collected entry fees) and `{ from, to, shareBps }` per row, adding up to 100% | That share of the fees collected |
+
+Places start at 1st and follow on without a gap or an overlap.
+
+**Refused, on the server** (`FORBIDDEN`), for:
+
+- a division with an age cap (`ageMaximum`) or a junior flag in its settings:
+  "Prize money is for adult divisions only: this division has an age cap or
+  is a junior division.";
+- a division a junior is entered in: "… a junior is entered in this
+  division.";
+- any division of an event flagged as a juniors event
+  (`registrationSettings.juniors`): "Prize money is not available at a
+  juniors event."
+
+And at confirmation no award is written for a division with a junior in it,
+whatever table is stored. Predictions follow the same rule: no pick is
+offered on a junior division or on a match or team a junior plays in.
+
+### Money arithmetic
+
+Integer cents throughout. One rounding rule: **largest remainder**
+(`allocateLargestRemainder`). Each share is rounded down, then the cents left
+over go one at a time to the shares with the largest remainders (the earlier
+share first on a tie). The parts always add up to the whole, to the cent:
+the rows of a percentage table add up to the pool, the teams in a row to the
+row, and the players' shares to the award.
+
+**The fee basis** of `percent_of_fees`: the division's collected entry fees,
+meaning each paid order's subtotal: **the entry fee itself, excluding Duna's
+service fee and tax**. Succeeded refunds reduce it; an order refunded in full
+is no longer an entry. An order is counted once, whether it is the captain's
+or a teammate's. The pool is that basis times `poolShareBps`, rounded down.
+
+**Projected, then fixed.** Until registration closes the public number is a
+projection: `basis: "projected"` with `entries: N` ("projected at N
+entries"), worked out from the fees collected so far. Registration closes at
+the event's `registrationClosesAt` setting, else at the event's start, and in
+any case once the event is live. The first read after that stores the pool
+(`fixedPoolMinor`, `fixedEntries`, `fixedAt`): `basis: "fixed"`, and it no
+longer moves, whatever is refunded afterwards. Changing the rule works it out
+afresh. Confirming results fixes any pool still open.
+
+### Who sees what (docs/product/money-visibility.md)
+
+| Number                                                      | Public | Staff without `payments:read` (coach, front desk, scorekeeper) | `payments:read` (owner, director, manager, accountant) |
+| ----------------------------------------------------------- | ------ | -------------------------------------------------------------- | ------------------------------------------------------ |
+| The division's prize table and pool, the event's total pool | yes    | yes                                                            | yes                                                    |
+| "Projected at N entries" (a count)                          | yes    | yes                                                            | yes                                                    |
+| The club's fee totals behind a percentage pool (`fees`)     | no     | absent                                                         | yes                                                    |
+| What each team is owed, the split, who was paid (`awards`)  | no     | absent                                                         | yes                                                    |
+
+The prize pool is a number the club chose to publish, so it is not the club's
+money under the money-visibility rule. The fee totals and the awards are: for
+anyone without `payments:read` those fields are absent, never zero.
+
+### Procedures
+
+| Procedure                         | Scope            | Input                                       | Answer                                                                                        |
+| --------------------------------- | ---------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `public.live.prizes`              | none             | `slug`                                      | Each prize division's table and pool, and `total { poolMinor, currency, projected }`          |
+| `operator.live.prizes`            | `sessions:read`  | `sessionId`                                 | Every division: table, pool, `allowed` (and why not); `fees` and `awards` for `payments:read` |
+| `operator.live.setDivisionPrizes` | `payments:write` | `divisionId`, `prize`, `confirmed`, key     | The division's table and pool                                                                 |
+| `operator.live.markPrizeAward`    | `payments:write` | `awardId`, `paid`, `how?`, `confirmed`, key | `status`, `moneyMoved: false`                                                                 |
+| `operator.live.editPrizeSplit`    | `payments:write` | `awardId`, `split[]`, `confirmed`, key      | The split, which must add up to the award exactly, between the team's own players             |
+
+`total` is present only when every prize division shares one currency.
+Refusals: a table with a gap, an overlap, a missing amount or percentages
+that do not add up to 100% (`BAD_REQUEST`, in words); a junior division or
+event (`FORBIDDEN`); results confirmed (`PRECONDITION_FAILED`: "Reopen the
+results before changing prize money."); an award that no longer stands, or a
+split edit on a paid award (`CONFLICT`). Each change is audited
+(`division.prize_money_changed`, `prize_award.marked_paid`,
+`prize_award.marked_owed`, `prize_award.split_changed`) and repeating it
+writes nothing.
+
+### Awards
+
+`confirmResults` writes one award per placing that wins money, from the
+stored final placings:
+
+- Teams that share a place take the places it spans together and split them
+  equally: two teams tied 3rd take 3rd and 4th.
+- A place nobody finished in is not paid; a team with no final place gets
+  nothing.
+- The award is split equally between the team's players (the odd cent to the
+  first) unless the club edits the split.
+
+| Status        | Meaning                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| `owed`        | Recorded, not paid                                                                              |
+| `marked_paid` | A person recorded that it was paid: who, when, and how in their own words ("Cash at the event") |
+| `void`        | It no longer stands: the results were confirmed again                                           |
+
+**A correction after confirmation** (through `reopenResults`): the next
+confirmation works the awards out again under the new results version and
+voids the earlier ones. An award carries over unchanged (with its paid mark
+and any edited split) when the team, the place and the amount are the same.
+One that was **already marked paid** and now differs, or is owed nothing, is
+flagged `paidBeforeCorrection` for a person to settle; the confirmation says
+how many (`prizeAwardsToReview`). Nothing is collected back by Duna.
+
+## For the surfaces
+
+What each surface must show from this package. Every list below is a server
+answer: nothing is to be rebuilt or guessed on the client.
+
+**HQ** (`operator.live.*`)
+
+- Event settings: "Who may keep score" (`setScoreAccess`); entry access for
+  the event and each division, with the memberships to narrow to and
+  "every player / captain only" (`entryAccess`, `setEntryAccess`); the desk
+  list of non-members let in (`allowNonMemberEntry`).
+- The desk: on each court the scorekeeper (name, capacity, surface, last
+  heard), the staff lock, and the actions Take over, Remove, Lock to staff,
+  Override score (`takeOverScoring`, `removeScorekeeper`,
+  `lockScoringToStaff`, `overrideScore`); the officiating team per match
+  (`assignOfficiatingTeam`).
+- Correct a result: the preview with pool tables, who advances, later
+  matches, and a **replay / let it stand** choice per match in
+  `needsChoice`; preview again until `canApply`; a required reason
+  (`correctMatchResultPreview`, `correctMatchResult`). The correction log
+  (`corrections`).
+- Finish event: the four lists of `finishEventPreview`, the "leave unplayed"
+  confirmation, then Confirm results with the placings preview
+  (`confirmResultsPreview`, `confirmResults`); Reopen results for the owner
+  with a reason and the "resume play" option (`reopenResults`); Unpublish for
+  a published event with no entries (`unpublishEvent`).
+- Prize money (advanced, hidden for a division where `allowed` is false, with
+  the reason): the mode, the table, the pool and "projected at N entries" or
+  "fixed"; for money roles the fee totals and the awards with Mark paid and
+  Edit split (`prizes`, `setDivisionPrizes`, `markPrizeAward`,
+  `editPrizeSplit`). Say that Duna does not pay prize money.
+
+**Pro** (`player.live.scoring.*` for the score sheet, `operator.live.*` for
+the club's actions)
+
+- Move the score sheet from `operator.startMatchScoring` /
+  `appendMatchEvents` to `scoring.claim`, `recordPoint`, `undo`, `endSet`,
+  `endMatchPreview`, `endMatch`, with `surface: "pro"` and a `heartbeat`
+  every 30 seconds.
+- Show who holds a match and why this person cannot (`state.claim`); when a
+  turn ended (`state.you.ended`, or a refused entry) say so in the server's
+  words and offer only "put these entries aside".
+- Courts: Take over, Remove, Lock to staff, Override, for the roles that
+  record results; the event phase (`event.phase`): no Call to court and no
+  score sheet once finished.
+
+**Player** (`player.live.*`)
+
+- "Keep score" on an event match: `scoring.state` first (may I, who holds
+  it), then `claim` with `surface: "player"`, the same entries and heartbeat
+  as Pro. A member's or a player's final score shows as "waiting for the
+  other team"; staff's and the officiating team's stands at once
+  (`endMatchPreview.standsAtOnce`).
+- On every match card: the points, `scorekeeper` (name or capacity alone),
+  the activity line, and the "corrected" mark with its time.
+- Entry: `entryAccess` before checkout: "Members only", the memberships that
+  qualify and a link to the club's page. The checkout refusal carries the
+  same words.
+- After the event: the final placings (`public.live.finalResults`) and, for
+  a prize division, the prize table (`public.live.prizes`).
+
+**Web** (`public.live.*`)
+
+- A match page that follows one match point by point
+  (`matchScoring`, polled with its version).
+- "Members only" on the event and its divisions, with the memberships by
+  name and where to join (`entryAccess`). No price is in that answer.
+- The prize table per division and the event's total prize pool, with
+  "projected at N entries" until it is fixed (`prizes`).
+- The "corrected" mark (and "result corrected after play") on a match, never
+  the reason; "Finished" and "Results confirmed" from `event.phase`; the
+  final placings (`finalResults`).
+
+## Open decisions defaulted
+
+Each is one constant or one small function; the owner can change any of them.
+
+| Decision                                                | Default                                                                                       |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| How long a scorekeeper may be silent                    | 3 minutes (`LIVE_POLICY.scorekeeperStaleMinutes`); the apps heartbeat every 30 seconds        |
+| Whose final score stands at once                        | Staff and the officiating team; a player's or a member's waits for the other team or the desk |
+| Who may take over, remove, lock and override            | `matches:score` and `sessions:write` together: Owner, Director, Manager                       |
+| Tightening "Who may keep score" mid-match               | Applies to new claims; a scorekeeper already keeping score stays until removed                |
+| A junior division                                       | An age cap (`ageMaximum`), a junior flag, or a junior entered in it                           |
+| The reason length                                       | 280 characters, plain text                                                                    |
+| "Let it stand"                                          | A score correction only: the bracket's flow behind the standing match is pinned               |
+| A replay's court and time                               | None: it goes back in the queue                                                               |
+| The correction's version check                          | The division (every match's status, teams and result), not the whole event                    |
+| Sand Rating on a corrected forfeit or a set-aside match | The match no longer counts                                                                    |
+| Prediction credits already spent                        | Not chased: a balance never goes below zero                                                   |
+| A correction notice and quiet hours                     | Operational: sent in quiet hours                                                              |
+| Which membership counts                                 | Active or trialing, in period, not paused                                                     |
+| A team with a non-member (every-player rule)            | Waits unconfirmed (with the reason) rather than being refused                                 |
+| Who reopens confirmed results                           | The Owner                                                                                     |
+| Finishing with matches never played                     | Allowed when a person says so; their teams get no final place                                 |
+| Who sets prize money and marks awards                   | `payments:write`: Owner, Director                                                             |
+| When a percentage pool is fixed                         | At registration close (the setting, else the event's start), or when the event goes live      |
+| The fee basis                                           | Paid order subtotals (entry fee before the service fee and tax) less succeeded refunds        |
+| Teams sharing a prize place                             | Split the places they span equally                                                            |
+| Who unpublishes                                         | `sessions:write`, as for publishing                                                           |
+
 ## Built: allowed services for pasted stream links (STREAM-ALLOW)
 
 The owner's decision (30 November 2026): a pasted live-stream link is accepted
@@ -437,13 +1122,23 @@ rules)`. Check again when a stream is shown, not only when it is attached:
 
 ## Not built
 
-- A procedure to mark an event finished, to unpublish one, or to publish the
-  schedule to players before going live.
-- A realtime channel. The snapshot is built for polling; the old 2-second
+- A procedure to publish the schedule to players before going live.
+  (Marking an event finished and unpublishing one are built: see "Finishing
+  an event and confirming results".)
+- A realtime channel. Every read is built for polling; the old 2-second
   `liveMatch` poll and 30-second desk refresh are untouched.
 - Refunding or charging the difference when a fee changes.
-- Reversing Sand Rating after a corrected result; rating a desk-entered
-  result.
+- **Sending prize money through Duna Pay.** Awards are records; the seam is
+  `PRIZE_PAYOUT_SEAM`.
+- Rating a desk-entered result (a correction of a rated result is built).
+- Moving the Pro, Player and web score sheets to `player.live.scoring.*`
+  (they work through the older procedures, which pass the same gate).
+- The members-only check on waitlist promotion of an entry with **no
+  division** (an individual registration): that promotion is the database's
+  own function. Entry itself is checked; division (team) promotion is.
+- Final placings for individual King / Queen of the Beach rotations.
+- Telling a displaced scorekeeper through the Pro app (the notice goes to
+  the Player app; the score sheet itself says it on any surface).
 - Paths for individual King / Queen of the Beach rotations (a player's
   matches are listed; stage advancement stays the existing director action).
   Team heats have paths.

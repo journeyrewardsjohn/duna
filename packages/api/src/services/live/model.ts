@@ -41,6 +41,7 @@ import {
   type LiveMatch,
   type LivePerson,
   type LiveScheduleChange,
+  type LiveScorekeeper,
   type LiveTeam,
 } from "./types";
 
@@ -114,6 +115,7 @@ export function competitionInput(division: LiveDivision): CompetitionInput {
         ...(match.courtId ? { courtId: match.courtId } : {}),
         ...(match.scheduledAt ? { scheduledAt: match.scheduledAt } : {}),
         ...(match.heat ? { heat: match.heat } : {}),
+        ...(match.correctedAfterPlay ? { standsAsPlayed: true } : {}),
       };
     }),
   };
@@ -183,6 +185,46 @@ function teamRef(
       ? members.map((person) => personName(person, "public")).join(" / ")
       : team.name;
   return { id: team.id, name, seed: team.seed };
+}
+
+/** A team as this audience may read it (a junior team by its short names). */
+export const teamRefOf = teamRef;
+
+/** Where the event stands: used by every reader that names the event. */
+export function eventPhase(
+  event: LiveEvent,
+): "upcoming" | "live" | "finished" | "confirmed" {
+  if (event.resultsConfirmedAt) return "confirmed";
+  if (event.finishedAt || event.session.status === "completed")
+    return "finished";
+  return event.session.status === "live" ||
+    event.session.status === "weather-hold"
+    ? "live"
+    : "upcoming";
+}
+
+/**
+ * The scorekeeper as this audience may see them. A junior is "First L.";
+ * a person hidden from event search is never named: capacity only.
+ */
+export function scorekeeperRef(
+  event: LiveEvent,
+  scorekeeper: LiveScorekeeper,
+  audience: LiveAudience,
+): LiveMatchCard["scorekeeper"] & object {
+  const person = event.people[scorekeeper.personId];
+  const named = person && (audience === "staff" || !person.hidden);
+  return {
+    ...(named ? { displayName: personName(person, audience) } : {}),
+    capacity: scorekeeper.capacity,
+    ...(audience === "staff"
+      ? {
+          surface: scorekeeper.surface,
+          claimedAt: scorekeeper.claimedAt,
+          lastSeenAt: scorekeeper.lastSeenAt,
+        }
+      : {}),
+  };
 }
 
 const ORDINALS = ["1st", "2nd", "3rd"];
@@ -364,6 +406,32 @@ export function matchCard(
             ...(result && match.status === "pending-verification"
               ? { provisional: true }
               : {}),
+          },
+        }
+      : {}),
+    ...(match.points && kind === "live"
+      ? {
+          points: {
+            ...match.points,
+            setsWon: [match.points.setsWon[0], match.points.setsWon[1]] as [
+              number,
+              number,
+            ],
+          },
+        }
+      : {}),
+    ...(match.scorekeeper && (kind === "live" || kind === "stopped")
+      ? { scorekeeper: scorekeeperRef(event, match.scorekeeper, audience) }
+      : {}),
+    ...(audience === "staff" && match.scoringLockedToStaff
+      ? { scoringLockedToStaff: true }
+      : {}),
+    ...(match.activity ? { activity: match.activity } : {}),
+    ...(match.correctedAt
+      ? {
+          corrected: {
+            at: match.correctedAt,
+            afterPlay: match.correctedAfterPlay === true,
           },
         }
       : {}),
@@ -977,6 +1045,7 @@ export function buildDesk(
     title: event.session.title,
     status: event.session.status,
     timezone: event.session.timezone,
+    phase: eventPhase(event),
   };
   const countable = index.matches.filter(
     (match) => index.cardOf.get(match.id)!.state !== "walkover",
@@ -1114,6 +1183,7 @@ export function buildSnapshot(
       title: event.session.title,
       status: event.session.status,
       timezone: event.session.timezone,
+      phase: eventPhase(event),
       // The venue's public layout orders the court map; only when
       // spectators see courts at all.
       ...(context.showCourts && event.session.venueId

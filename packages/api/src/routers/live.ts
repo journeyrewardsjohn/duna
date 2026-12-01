@@ -113,6 +113,16 @@ import {
   loadMatchEvent,
 } from "../services/live";
 import { liveDemo } from "../services/live/demo";
+import {
+  liveCorrectionProcedures,
+  liveEntryAccessProcedures,
+  liveEventPlayerProcedures,
+  liveFinishProcedures,
+  livePrizeProcedures,
+  liveEventOperatorProcedures,
+  liveEventPublicProcedures,
+  liveScoringRouter,
+} from "./live-event";
 import { streamServicesPublicProcedure } from "./stream-hosts";
 
 const read = organizationProcedure("sessions:read");
@@ -234,6 +244,13 @@ async function record(
 }
 
 export const liveOperatorRouter = router({
+  // LIVE-API-2 (./live-event.ts): scorekeepers, corrections, members-only
+  // entry, finishing an event, prize money.
+  ...liveEventOperatorProcedures,
+  ...liveCorrectionProcedures,
+  ...liveEntryAccessProcedures,
+  ...liveFinishProcedures,
+  ...livePrizeProcedures,
   /** The event-day desk. A scorer gets only their own court. No money. */
   eventDesk: read
     .input(liveDeskInputSchema)
@@ -596,6 +613,9 @@ export const liveOperatorRouter = router({
 });
 
 export const livePlayerRouter = router({
+  /** LIVE-API-2: keep score of a match, by the event's rule. */
+  scoring: liveScoringRouter,
+  ...liveEventPlayerProcedures,
   /** My matches in order with court, time, results and what happens next. */
   eventDay: protectedProcedure
     .input(liveEventDayInputSchema)
@@ -691,6 +711,7 @@ export const livePlayerRouter = router({
 });
 
 export const livePublicRouter = router({
+  ...liveEventPublicProcedures,
   /** Poll with the version you hold: unchanged costs one query. */
   snapshot: publicRead
     .input(liveSnapshotInputSchema)

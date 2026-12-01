@@ -24,6 +24,8 @@ import type {
   LiveEvent,
   LiveMatch,
   LivePerson,
+  LiveScorekeeperCapacity,
+  LiveScorekeeperSurface,
   LiveTeam,
 } from "./types";
 
@@ -35,11 +37,15 @@ export const liveDemoDayIds = {
   coed: id(1002),
   women: id(1003),
   juniors: id(1004),
+  /** LIVE-API-2: members only, with prize money; played out this morning. */
+  men: id(1005),
   court: (n: number) => id(1100 + n),
   team: (division: number, seed: number) => id(1200 + division * 20 + seed),
   person: (division: number, seed: number, member: 0 | 1) =>
     id(1400 + division * 40 + seed * 2 + member),
   match: (division: number, n: number) => id(1700 + division * 40 + n),
+  /** LIVE-API-2: the club's scorer on Court 4. */
+  staff: id(1990),
 } as const;
 
 const TEN_MINUTES = 600_000;
@@ -115,6 +121,25 @@ const WOMEN: readonly Pair[] = [
     ["Cora", "Stein"],
   ],
 ];
+const MEN: readonly Pair[] = [
+  [
+    ["Rafa", "Moreno"],
+    ["Jonah", "Whitfield"],
+  ],
+  [
+    ["Caleb", "Ito"],
+    ["Marcus", "Dane"],
+  ],
+  [
+    ["Owen", "Farrell"],
+    ["Luca", "Brandt"],
+  ],
+  [
+    ["Emeka", "Obi"],
+    ["Tobias", "Lind"],
+  ],
+];
+
 const JUNIORS: readonly Pair[] = [
   [
     ["Juno", "Reyes"],
@@ -185,6 +210,15 @@ interface Plan {
   readonly court?: number;
   /** Minutes from the anchor ("now", to ten minutes). */
   readonly at?: number;
+  /** LIVE-API-2: who is keeping score of a match in play. */
+  readonly keeper?: {
+    /** Omit for a player in the match: team A's first player. */
+    readonly personId?: string;
+    readonly capacity: LiveScorekeeperCapacity;
+    readonly surface: LiveScorekeeperSurface;
+  };
+  /** The result was corrected this many minutes from the anchor. */
+  readonly correctedAt?: number;
 }
 
 function liveMatch(
@@ -224,11 +258,41 @@ function liveMatch(
   }
   const at = plan.at ?? 0;
   if (plan.play.kind === "live") {
+    const sets = plan.play.sets;
+    const current = sets.at(-1) ?? [0, 0];
     return {
       ...base,
       status: "live",
       startedAt: time(at + 2),
-      scoredSets: plan.play.sets,
+      scoredSets: sets,
+      points: {
+        setIndex: Math.max(0, sets.length - 1),
+        serving: current[0] >= current[1] ? "A" : "B",
+        setsWon: [
+          sets.slice(0, -1).filter(([a, b]) => a > b).length,
+          sets.slice(0, -1).filter(([a, b]) => b > a).length,
+        ],
+        entries: 1 + sets.reduce((total, [a, b]) => total + a + b, 0),
+      },
+      ...(plan.keeper
+        ? {
+            scorekeeper: {
+              personId:
+                plan.keeper.personId ??
+                teams.find((team) => team.id === teamAId)!.memberIds[0]!,
+              capacity: plan.keeper.capacity,
+              surface: plan.keeper.surface,
+              deviceId: "demo-device",
+              claimedAt: time(at + 2),
+              lastSeenAt: time(0),
+            },
+            activity: {
+              kind: "scorekeeper-started" as const,
+              capacity: plan.keeper.capacity,
+              at: time(at + 2),
+            },
+          }
+        : {}),
     };
   }
   const wonA =
@@ -242,12 +306,21 @@ function liveMatch(
     startedAt: time(at + 2),
     completedAt: time(at + 38),
     official: {
-      revision: 1,
-      kind: "scorer",
+      revision: plan.correctedAt === undefined ? 1 : 2,
+      kind: plan.correctedAt === undefined ? "scorer" : "score",
       winnerTeamId,
       sets: plan.play.sets,
-      recordedAt: time(at + 38),
+      recordedAt: time(plan.correctedAt ?? at + 38),
     },
+    ...(plan.correctedAt === undefined
+      ? {}
+      : {
+          correctedAt: time(plan.correctedAt),
+          activity: {
+            kind: "result-corrected" as const,
+            at: time(plan.correctedAt),
+          },
+        }),
   };
 }
 
@@ -359,6 +432,7 @@ function coedDivision(teams: readonly LiveTeam[], anchor: number) {
     teams: [...teams],
     pools: pools.pools,
     matches: [...poolMatches, ...playoffMatches],
+    junior: false,
   } satisfies LiveDivision;
 }
 
@@ -371,6 +445,7 @@ function bracketDivision(input: {
   readonly teams: readonly LiveTeam[];
   readonly plans: Readonly<Record<string, Plan>>;
   readonly anchor: number;
+  readonly junior?: boolean;
 }) {
   const bracket = generateSingleElimination({
     id: input.key,
@@ -387,6 +462,7 @@ function bracketDivision(input: {
     version: 1,
     format: "single-elimination",
     advancePerPool: 0,
+    junior: input.junior === true,
     teams: [...input.teams],
     pools: {},
     matches: bracket.matches.map((match, index) =>
@@ -402,12 +478,80 @@ function bracketDivision(input: {
   } satisfies LiveDivision;
 }
 
+function menDivision(teams: readonly LiveTeam[], anchor: number) {
+  const division = bracketDivision({
+    division: 3,
+    divisionId: liveDemoDayIds.men,
+    bracketId: id(1015),
+    key: "men",
+    name: "Men's Open",
+    teams,
+    anchor,
+    plans: {
+      "1.1": {
+        play: decided([21, 18], [21, 19]),
+        at: -330,
+        correctedAt: -280,
+      },
+      "1.2": { play: decided([17, 21], [21, 19], [15, 12]), at: -330 },
+      "2.1": { play: decided([21, 19], [18, 21], [15, 13]), at: -270 },
+    },
+  });
+  // A played bracket: each later match holds the teams that reached it.
+  const winnerOf = new Map<string, string>();
+  return {
+    ...division,
+    matches: division.matches.map((match): LiveMatch => {
+      const seat = (
+        side: LiveMatch["sideA"],
+        written: string | undefined,
+      ): string | undefined =>
+        side.kind === "winner" ? winnerOf.get(side.matchId) : written;
+      const teamAId = seat(match.sideA, match.teamAId);
+      const teamBId = seat(match.sideB, match.teamBId);
+      const sets = match.official?.sets ?? MEN_FINAL;
+      const wonA =
+        sets.filter(([a, b]) => a > b).length >
+        sets.filter(([a, b]) => b > a).length;
+      const winnerTeamId = (wonA ? teamAId : teamBId)!;
+      winnerOf.set(match.logicalId, winnerTeamId);
+      const at = match.scheduledAt!;
+      const done = new Date(Date.parse(at) + 40 * 60_000).toISOString();
+      return {
+        ...match,
+        ...(teamAId ? { teamAId } : {}),
+        ...(teamBId ? { teamBId } : {}),
+        status: "complete",
+        winnerTeamId,
+        startedAt: match.startedAt ?? at,
+        completedAt: match.completedAt ?? done,
+        official: match.official
+          ? { ...match.official, winnerTeamId }
+          : {
+              revision: 1,
+              kind: "scorer",
+              winnerTeamId,
+              sets,
+              recordedAt: done,
+            },
+      };
+    }),
+  } satisfies LiveDivision;
+}
+
+const MEN_FINAL: Sets = [
+  [21, 19],
+  [18, 21],
+  [15, 13],
+];
+
 /** The demo tournament day, with its times set around `now`. */
 export function liveDemoDay(now: number = Date.now()): LiveEvent {
   const anchor = Math.floor(now / TEN_MINUTES) * TEN_MINUTES;
   const coed = roster(0, COED, false);
   const women = roster(1, WOMEN, false);
   const juniors = roster(2, JUNIORS, true);
+  const men = roster(3, MEN, false);
   return {
     session: {
       id: liveDemoDayIds.session,
@@ -419,6 +563,8 @@ export function liveDemoDay(now: number = Date.now()): LiveEvent {
       organizationId: demoOrganization.id,
     },
     autoAssignCourts: false,
+    scoreAccess: "anyone_signed_in",
+    resultsVersion: 0,
     courts: Array.from({ length: 16 }, (_, index) => ({
       id: liveDemoDayIds.court(index + 1),
       name: `Court ${index + 1}`,
@@ -435,8 +581,24 @@ export function liveDemoDay(now: number = Date.now()): LiveEvent {
         anchor,
         plans: {
           "1.1": { play: decided([21, 15], [21, 18]), court: 4, at: -60 },
-          "1.2": { play: inPlay([21, 19], [12, 14]), court: 4, at: -10 },
-          "1.3": { play: inPlay([17, 21], [6, 4]), court: 7, at: -30 },
+          // LIVE-API-2: a scorekeeper on two courts. Court 4 is scored by
+          // club staff from Pro; Court 7 by a player in the match.
+          "1.2": {
+            play: inPlay([21, 19], [12, 14]),
+            court: 4,
+            at: -10,
+            keeper: {
+              personId: liveDemoDayIds.staff,
+              capacity: "staff",
+              surface: "pro",
+            },
+          },
+          "1.3": {
+            play: inPlay([17, 21], [6, 4]),
+            court: 7,
+            at: -30,
+            keeper: { capacity: "entrant", surface: "player" },
+          },
           "1.4": { play: later, court: 7, at: 10 },
           "2.1": { play: later, court: 4, at: 90 },
           "2.2": { play: later, court: 7, at: 90 },
@@ -451,14 +613,33 @@ export function liveDemoDay(now: number = Date.now()): LiveEvent {
         name: "Juniors",
         teams: juniors.teams,
         anchor,
+        junior: true,
         plans: {
           "1.1": { play: inPlay([14, 11]), court: 12, at: -15 },
           "1.2": { play: later, court: 12, at: 30 },
           "2.1": { play: later, court: 12, at: 110 },
         },
       }),
+      // LIVE-API-2. A members-only division with prize money, played out
+      // before the other courts started (so it holds no court now). Its
+      // first semi-final was corrected once: correcting it again would
+      // change who played the final, which is the replay-or-stand choice.
+      menDivision(men.teams, anchor),
     ],
-    people: { ...coed.people, ...women.people, ...juniors.people },
+    people: {
+      ...coed.people,
+      ...women.people,
+      ...juniors.people,
+      ...men.people,
+      [liveDemoDayIds.staff]: {
+        id: liveDemoDayIds.staff,
+        givenName: "Dana",
+        familyName: "Okafor",
+        displayName: "Dana Okafor",
+        isMinor: false,
+        hidden: false,
+      },
+    },
     changes: [],
     calls: [],
   };
@@ -501,6 +682,7 @@ export function liveDemoDaySummary(now: number = Date.now()): EventSummary {
       division(liveDemoDayIds.coed, "Coed AA", 8),
       division(liveDemoDayIds.women, "Women's Open", 8),
       division(liveDemoDayIds.juniors, "Juniors", 4),
+      division(liveDemoDayIds.men, "Men's Open", 4),
     ],
     features: [],
     attendees: [],

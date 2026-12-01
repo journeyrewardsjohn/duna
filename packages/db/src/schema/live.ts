@@ -22,15 +22,23 @@ import {
 } from "drizzle-orm/pg-core";
 import {
   courts,
+  divisions,
   matches,
   organizations,
   people,
   sessions,
   teams,
 } from "../schema";
-import { at, createdAtColumn, oneOf, updatedAtColumn } from "./_columns";
+import {
+  at,
+  createdAtColumn,
+  oneOf,
+  updatedAtColumn,
+  upperCurrency,
+} from "./_columns";
 
-export const liveResultKinds = ["score", "forfeit", "scorer"] as const;
+/** `void`: the result was set aside so the match is played again. */
+export const liveResultKinds = ["score", "forfeit", "scorer", "void"] as const;
 export const liveScheduleChangeKinds = ["court", "time", "delay"] as const;
 export const liveScheduleChangeSources = ["director", "auto-assign"] as const;
 export const liveNotificationTriggers = [
@@ -40,6 +48,10 @@ export const liveNotificationTriggers = [
   "time-changed",
   "called-to-court",
   "result-next",
+  // LIVE-API-2
+  "result-corrected",
+  "final-placing",
+  "scorekeeper-displaced",
 ] as const;
 export const liveNotificationStatuses = [
   "queued",
@@ -59,19 +71,78 @@ export const liveNotificationSkipReasons = [
   "expired",
 ] as const;
 
+export const liveScoreAccessLevels = [
+  "staff_only",
+  "entrants_and_officials",
+  "anyone_signed_in",
+] as const;
+export const liveScorekeeperCapacities = [
+  "staff",
+  "officiating_team",
+  "entrant",
+  "member",
+] as const;
+export const liveScorekeeperSurfaces = ["player", "pro", "hq", "web"] as const;
+export const liveScorekeeperEndReasons = [
+  "released",
+  "taken_over",
+  "removed",
+  "replaced_stale",
+  "locked_to_staff",
+  "match_ended",
+  "event_finished",
+] as const;
+export const liveMatchActivityKinds = [
+  "scorekeeper-started",
+  "scorekeeper-changed",
+  "scoring-taken-over",
+  "scorekeeper-removed",
+  "score-overridden",
+  "result-corrected",
+] as const;
+export const liveEntryAccessLevels = ["everyone", "members_only"] as const;
+export const liveEntryTeamRules = ["every_player", "captain_only"] as const;
+export const livePrizeModes = ["none", "fixed", "percent_of_fees"] as const;
+export const livePrizeAwardStatuses = ["owed", "marked_paid", "void"] as const;
+
 /** One row per event: the auto-assign switch and a change counter for polling. */
-export const liveEventState = pgTable("live_event_state", {
-  sessionId: uuid("session_id")
-    .primaryKey()
-    .references(() => sessions.id, { onDelete: "cascade" }),
-  /** Off: the next free court is proposed and a person applies it. */
-  autoAssignCourts: boolean("auto_assign_courts").notNull().default(false),
-  /** Raised by every live change so a poll can tell nothing moved. */
-  revision: integer("revision").notNull().default(0),
-  updatedByPersonId: uuid("updated_by_person_id").references(() => people.id),
-  createdAt: createdAtColumn(),
-  updatedAt: updatedAtColumn(),
-});
+export const liveEventState = pgTable(
+  "live_event_state",
+  {
+    sessionId: uuid("session_id")
+      .primaryKey()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    /** Off: the next free court is proposed and a person applies it. */
+    autoAssignCourts: boolean("auto_assign_courts").notNull().default(false),
+    /** Raised by every live change so a poll can tell nothing moved. */
+    revision: integer("revision").notNull().default(0),
+    /** LIVE-API-2. Who may keep score: the club can tighten the default. */
+    scoreAccess: varchar("score_access", { length: 24 })
+      .notNull()
+      .default("anyone_signed_in"),
+    /** Set by `finishEvent`: no more scoring claims, no more court calls. */
+    finishedAt: at("finished_at"),
+    finishedByPersonId: uuid("finished_by_person_id").references(
+      () => people.id,
+    ),
+    /** Set by `confirmResults`, cleared by `reopenResults`. */
+    resultsConfirmedAt: at("results_confirmed_at"),
+    resultsConfirmedByPersonId: uuid(
+      "results_confirmed_by_person_id",
+    ).references(() => people.id),
+    /** Raised by every confirmation: the version of the stored final placings. */
+    resultsVersion: integer("results_version").notNull().default(0),
+    updatedByPersonId: uuid("updated_by_person_id").references(() => people.id),
+    createdAt: createdAtColumn(),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [
+    check(
+      "live_event_state_score_access_valid",
+      oneOf(table.scoreAccess, liveScoreAccessLevels),
+    ),
+  ],
+);
 
 /**
  * A result a director entered or corrected, a forfeit, or the final score an
@@ -90,9 +161,8 @@ export const liveMatchResults = pgTable(
       .references(() => matches.id, { onDelete: "cascade" }),
     revision: integer("revision").notNull(),
     kind: varchar("kind", { length: 16 }).notNull(),
-    winnerTeamId: uuid("winner_team_id")
-      .notNull()
-      .references(() => teams.id),
+    /** Absent only for `void`. */
+    winnerTeamId: uuid("winner_team_id").references(() => teams.id),
     forfeitTeamId: uuid("forfeit_team_id").references(() => teams.id),
     sets: jsonb("sets")
       .notNull()
@@ -111,6 +181,10 @@ export const liveMatchResults = pgTable(
     ),
     check("live_match_result_kind_valid", oneOf(table.kind, liveResultKinds)),
     check("live_match_result_revision_positive", sql`${table.revision} > 0`),
+    check(
+      "live_match_result_winner_present",
+      sql`${table.kind} = 'void' OR ${table.winnerTeamId} IS NOT NULL`,
+    ),
   ],
 );
 
@@ -301,5 +375,372 @@ export const liveNotifications = pgTable(
       "live_notification_skip_reason_valid",
       sql`${table.skipReason} IS NULL OR ${oneOf(table.skipReason, liveNotificationSkipReasons)}`,
     ),
+  ],
+);
+
+// --- LIVE-API-2 --------------------------------------------------------------
+
+/**
+ * Who keeps score of a match. At most one row per match has no `endedAt`:
+ * that person is the scorekeeper. Ended rows are the history (who, when,
+ * from which surface, in what capacity, and how it ended).
+ */
+export const liveScorekeepers = pgTable(
+  "live_scorekeepers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    capacity: varchar("capacity", { length: 24 }).notNull(),
+    surface: varchar("surface", { length: 16 }).notNull(),
+    deviceId: varchar("device_id", { length: 128 }).notNull(),
+    claimedAt: at("claimed_at").notNull(),
+    /** Moved by every heartbeat and every entry sent. */
+    lastSeenAt: at("last_seen_at").notNull(),
+    endedAt: at("ended_at"),
+    endedReason: varchar("ended_reason", { length: 24 }),
+    endedByPersonId: uuid("ended_by_person_id").references(() => people.id),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    uniqueIndex("live_scorekeeper_active_unique")
+      .on(table.matchId)
+      .where(sql`${table.endedAt} IS NULL`),
+    index("live_scorekeeper_match_idx").on(table.matchId, table.claimedAt),
+    index("live_scorekeeper_person_idx").on(table.personId, table.endedAt),
+    check(
+      "live_scorekeeper_capacity_valid",
+      oneOf(table.capacity, liveScorekeeperCapacities),
+    ),
+    check(
+      "live_scorekeeper_surface_valid",
+      oneOf(table.surface, liveScorekeeperSurfaces),
+    ),
+    check(
+      "live_scorekeeper_end_valid",
+      sql`(${table.endedAt} IS NULL AND ${table.endedReason} IS NULL) OR (${table.endedAt} IS NOT NULL AND ${oneOf(table.endedReason, liveScorekeeperEndReasons)})`,
+    ),
+  ],
+);
+
+/**
+ * What Duna Live adds to one match: the staff-only scoring lock, the team
+ * the schedule assigns to officiate it, the public activity line, and the
+ * marks a correction leaves.
+ */
+export const liveMatchState = pgTable(
+  "live_match_state",
+  {
+    matchId: uuid("match_id")
+      .primaryKey()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    scoringLockedToStaff: boolean("scoring_locked_to_staff")
+      .notNull()
+      .default(false),
+    officiatingTeamId: uuid("officiating_team_id").references(() => teams.id, {
+      onDelete: "set null",
+    }),
+    /** The latest public activity (no names: a kind, a capacity, a time). */
+    activityKind: varchar("activity_kind", { length: 24 }),
+    activityCapacity: varchar("activity_capacity", { length: 24 }),
+    activityAt: at("activity_at"),
+    /** The result was corrected: public pages show a mark and this time. */
+    correctedAt: at("corrected_at"),
+    /**
+     * "Let it stand": this match was played with teams an earlier
+     * correction would have changed, and the director kept its result.
+     */
+    correctedAfterPlay: boolean("corrected_after_play")
+      .notNull()
+      .default(false),
+    /** A replay: the match whose result was set aside. */
+    replayOfMatchId: uuid("replay_of_match_id").references(() => matches.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [
+    index("live_match_state_session_idx").on(table.sessionId),
+    check(
+      "live_match_state_activity_valid",
+      sql`${table.activityKind} IS NULL OR ${oneOf(table.activityKind, liveMatchActivityKinds)}`,
+    ),
+  ],
+);
+
+/** The correction log: one row per corrected result, with what it changed. */
+export const liveResultCorrections = pgTable(
+  "live_result_corrections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    divisionId: uuid("division_id")
+      .notNull()
+      .references(() => divisions.id, { onDelete: "cascade" }),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    fromRevision: integer("from_revision").notNull(),
+    toRevision: integer("to_revision").notNull(),
+    /** Staff-written plain text; shown to the two teams, never publicly. */
+    reason: text("reason").notNull(),
+    before: jsonb("before").notNull().$type<Record<string, unknown>>(),
+    after: jsonb("after").notNull().$type<Record<string, unknown>>(),
+    /** Per later match already played or in play: `replay` or `stand`. */
+    choices: jsonb("choices")
+      .notNull()
+      .$type<readonly { matchId: string; choice: "replay" | "stand" }[]>()
+      .default([]),
+    /** Per team: what changed for it (the notice is built from this). */
+    effects: jsonb("effects")
+      .notNull()
+      .$type<readonly Record<string, unknown>[]>()
+      .default([]),
+    ratingRecomputed: boolean("rating_recomputed").notNull().default(false),
+    predictionsResettled: integer("predictions_resettled").notNull().default(0),
+    createdByPersonId: uuid("created_by_person_id").references(() => people.id),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    index("live_result_correction_session_idx").on(
+      table.sessionId,
+      table.createdAt,
+    ),
+    index("live_result_correction_match_idx").on(table.matchId),
+  ],
+);
+
+/**
+ * Members-only entry. `divisionId` null is the event's rule; a division's
+ * row overrides it. `tierIds` empty means any of the club's memberships.
+ */
+export const liveEntryAccess = pgTable(
+  "live_entry_access",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    divisionId: uuid("division_id").references(() => divisions.id, {
+      onDelete: "cascade",
+    }),
+    access: varchar("access", { length: 16 }).notNull().default("everyone"),
+    tierIds: jsonb("tier_ids").notNull().$type<readonly string[]>().default([]),
+    teamRule: varchar("team_rule", { length: 16 })
+      .notNull()
+      .default("every_player"),
+    updatedByPersonId: uuid("updated_by_person_id").references(() => people.id),
+    createdAt: createdAtColumn(),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [
+    uniqueIndex("live_entry_access_event_unique")
+      .on(table.sessionId)
+      .where(sql`${table.divisionId} IS NULL`),
+    uniqueIndex("live_entry_access_division_unique")
+      .on(table.divisionId)
+      .where(sql`${table.divisionId} IS NOT NULL`),
+    check(
+      "live_entry_access_valid",
+      oneOf(table.access, liveEntryAccessLevels),
+    ),
+    check(
+      "live_entry_access_team_rule_valid",
+      oneOf(table.teamRule, liveEntryTeamRules),
+    ),
+  ],
+);
+
+/** A non-member staff let into a members-only event from the desk. */
+export const liveEntryExceptions = pgTable(
+  "live_entry_exceptions",
+  {
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull(),
+    addedByPersonId: uuid("added_by_person_id").references(() => people.id),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [primaryKey({ columns: [table.sessionId, table.personId] })],
+);
+
+/**
+ * Final placings, written by `confirmResults`. Each confirmation writes a
+ * new `version`; the event's `resultsVersion` names the one that stands.
+ */
+export const liveFinalResults = pgTable(
+  "live_final_results",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    divisionId: uuid("division_id")
+      .notNull()
+      .references(() => divisions.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    place: integer("place").notNull(),
+    /** Shared with other teams (both losing semi-finalists, for example). */
+    tied: boolean("tied").notNull().default(false),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    uniqueIndex("live_final_result_team_unique").on(
+      table.divisionId,
+      table.version,
+      table.teamId,
+    ),
+    index("live_final_result_session_idx").on(table.sessionId, table.version),
+    check("live_final_result_place_positive", sql`${table.place} > 0`),
+  ],
+);
+
+/**
+ * Prize money a club set for a division (adults only). `places` holds
+ * `{ from, to, amountMinor }` for `fixed` and `{ from, to, shareBps }` for
+ * `percent_of_fees`. Records only: Duna moves no prize money.
+ */
+export const livePrizeConfigs = pgTable(
+  "live_prize_configs",
+  {
+    divisionId: uuid("division_id")
+      .primaryKey()
+      .references(() => divisions.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    mode: varchar("mode", { length: 16 }).notNull().default("none"),
+    currency: varchar("currency", { length: 3 }).notNull(),
+    /** `percent_of_fees`: the share of collected entry fees, in basis points. */
+    poolShareBps: integer("pool_share_bps"),
+    places: jsonb("places")
+      .notNull()
+      .$type<
+        readonly {
+          from: number;
+          to: number;
+          amountMinor?: number;
+          shareBps?: number;
+        }[]
+      >()
+      .default([]),
+    /** Set once registration closes: the pool no longer moves with entries. */
+    fixedPoolMinor: integer("fixed_pool_minor"),
+    fixedEntries: integer("fixed_entries"),
+    fixedAt: at("fixed_at"),
+    version: integer("version").notNull().default(1),
+    updatedByPersonId: uuid("updated_by_person_id").references(() => people.id),
+    createdAt: createdAtColumn(),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [
+    index("live_prize_config_session_idx").on(table.sessionId),
+    check("live_prize_config_mode_valid", oneOf(table.mode, livePrizeModes)),
+    check("live_prize_config_currency_valid", upperCurrency(table.currency)),
+    check(
+      "live_prize_config_share_valid",
+      sql`${table.poolShareBps} IS NULL OR ${table.poolShareBps} BETWEEN 1 AND 10000`,
+    ),
+  ],
+);
+
+/**
+ * What a team is owed after results are confirmed. A record a person keeps
+ * ("cash at the event"): no payment is made from it.
+ */
+export const livePrizeAwards = pgTable(
+  "live_prize_awards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    divisionId: uuid("division_id")
+      .notNull()
+      .references(() => divisions.id, { onDelete: "cascade" }),
+    /** The confirmation these awards were computed from. */
+    resultsVersion: integer("results_version").notNull(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    place: integer("place").notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: varchar("currency", { length: 3 }).notNull(),
+    /** Per player; sums to `amountMinor`. */
+    split: jsonb("split")
+      .notNull()
+      .$type<readonly { personId: string; amountMinor: number }[]>()
+      .default([]),
+    splitEdited: boolean("split_edited").notNull().default(false),
+    status: varchar("status", { length: 16 }).notNull().default("owed"),
+    markedPaidByPersonId: uuid("marked_paid_by_person_id").references(
+      () => people.id,
+    ),
+    markedPaidAt: at("marked_paid_at"),
+    /** Free text a person typed: "cash at the event". */
+    paidHow: text("paid_how"),
+    /** Marked paid, then a correction changed or removed this award. */
+    paidBeforeCorrection: boolean("paid_before_correction")
+      .notNull()
+      .default(false),
+    createdAt: createdAtColumn(),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [
+    uniqueIndex("live_prize_award_team_unique").on(
+      table.divisionId,
+      table.resultsVersion,
+      table.teamId,
+    ),
+    index("live_prize_award_session_idx").on(table.sessionId, table.status),
+    check(
+      "live_prize_award_status_valid",
+      oneOf(table.status, livePrizeAwardStatuses),
+    ),
+    check("live_prize_award_amount_valid", sql`${table.amountMinor} >= 0`),
+    check("live_prize_award_currency_valid", upperCurrency(table.currency)),
   ],
 );

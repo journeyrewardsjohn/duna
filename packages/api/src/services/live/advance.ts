@@ -33,9 +33,11 @@ import {
   matchLabel,
   resolveDivision,
   standingResult,
+  type LiveAudience,
   type ResolvedDivision,
 } from "./model";
 import { matchRowFormat, playoffMatchesFor } from "./playoff";
+import { endScorekeeper } from "./scorekeeper";
 import {
   audit,
   bumpRevision,
@@ -69,7 +71,7 @@ export interface AdvanceResult {
   }[];
 }
 
-function downstreamOf(rd: ResolvedDivision): {
+export function downstreamOf(rd: ResolvedDivision): {
   writes: DownstreamWrite[];
   blocked: { matchId: string; reason: "started" | "decided" }[];
 } {
@@ -161,7 +163,7 @@ async function ensurePlayoff(
 }
 
 /** Writes what the engine resolved. The caller holds the transaction. */
-async function writeResolution(
+export async function writeResolution(
   transaction: LiveTx,
   context: LiveWriteContext,
   sessionId: string,
@@ -198,7 +200,7 @@ async function writeResolution(
   return { written: applied, blocked };
 }
 
-async function lockDivision(transaction: LiveTx, divisionId: string) {
+export async function lockDivision(transaction: LiveTx, divisionId: string) {
   await transaction.execute(
     sql`select id from divisions where id = ${divisionId}::uuid for update`,
   );
@@ -255,14 +257,14 @@ export async function advanceDivision(
 
 // --- A director's result ----------------------------------------------------
 
-interface NormalizedResult {
+export interface NormalizedResult {
   readonly kind: "score" | "forfeit";
   readonly winnerTeamId: string;
   readonly forfeitTeamId?: string;
   readonly sets: readonly (readonly [number, number])[];
 }
 
-function normalizeResult(
+export function normalizeResult(
   match: LiveMatch,
   input: LiveResultInput,
 ): NormalizedResult {
@@ -418,8 +420,8 @@ function simulate(
   };
 }
 
-function describe(simulation: Simulation) {
-  const staff = cardContext(simulation.afterEvent, "staff");
+function describe(simulation: Simulation, audience: LiveAudience = "staff") {
+  const staff = cardContext(simulation.afterEvent, audience);
   const afterDivision = simulation.afterEvent.divisions.find(
     (division) => division.id === simulation.after.division.id,
   )!;
@@ -466,10 +468,11 @@ export function previewResultOf(
   matchId: string,
   result: LiveResultInput,
   now: Date,
+  audience: LiveAudience = "staff",
 ) {
   const simulation = simulate(event, matchId, result, now);
   const current = standingResult(simulation.match);
-  const described = describe(simulation);
+  const described = describe(simulation, audience);
   return {
     ...described,
     ...(current
@@ -544,6 +547,12 @@ export async function recordMatchResult(
       reader(transaction),
     );
     if (!event) throw new LiveError("NOT_FOUND", "This event was not found.");
+    if (event.resultsConfirmedAt) {
+      throw new LiveError(
+        "PRECONDITION_FAILED",
+        "This event's results are confirmed. Reopen the results before changing a match.",
+      );
+    }
     // A pool draw made before the bracket existed gets it with its first result.
     const drawn = event.divisions.find(
       (division) => division.id === divisionId,
@@ -613,6 +622,13 @@ export async function recordMatchResult(
         updatedAt: input.now,
       })
       .where(eq(matches.id, match.id));
+    // A result entered at the desk ends the turn of whoever kept score.
+    await endScorekeeper(transaction, {
+      matchId: match.id,
+      reason: "match_ended",
+      ...(input.actorPersonId ? { endedByPersonId: input.actorPersonId } : {}),
+      now: input.now,
+    });
     const current = standingResult(match);
     await audit(transaction, input, {
       action: current ? "match.result_corrected" : "match.result_recorded",

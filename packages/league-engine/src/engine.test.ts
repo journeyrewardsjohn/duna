@@ -42,6 +42,77 @@ describe("score fold", () => {
     expect(state.serving).toBe("B");
   });
 
+  it("sets the running score of a set in play, level or not, and closes a set on a time cap", () => {
+    const start: ScoreEvent = {
+      id: "start",
+      type: "match-started",
+      initialServer: "A",
+      occurredAt: at,
+    };
+    // The club sets the score to 10 all: the set stays open and goes on.
+    const level = foldScore([
+      start,
+      { id: "1", type: "rally-won", winner: "A", occurredAt: at },
+      {
+        id: "set",
+        type: "set-score-recorded",
+        setIndex: 0,
+        a: 10,
+        b: 10,
+        occurredAt: at,
+      },
+      { id: "2", type: "rally-won", winner: "B", occurredAt: at },
+    ]);
+    expect(level).toMatchObject({ status: "live", setIndex: 0 });
+    expect(level.sets).toEqual([{ a: 10, b: 11 }]);
+    // A time cap: 14-11 ends the set for the team ahead, short of 21.
+    const capped = foldScore([
+      start,
+      {
+        id: "cap",
+        type: "set-score-recorded",
+        setIndex: 0,
+        a: 14,
+        b: 11,
+        final: true,
+        occurredAt: at,
+      },
+    ]);
+    expect(capped.sets).toEqual([
+      { a: 14, b: 11, winner: "A" },
+      { a: 0, b: 0 },
+    ]);
+    expect(capped.setsWon).toEqual({ A: 1, B: 0 });
+    // A level score can never end a set, and a recorded match ignores one.
+    expect(
+      foldScore([
+        start,
+        {
+          id: "cap",
+          type: "set-score-recorded",
+          setIndex: 0,
+          a: 9,
+          b: 9,
+          final: true,
+          occurredAt: at,
+        },
+      ]).sets,
+    ).toEqual([{ a: 0, b: 0 }]);
+    expect(
+      foldScore([
+        { id: "rec", type: "match-recorded", occurredAt: at },
+        {
+          id: "tie",
+          type: "set-score-recorded",
+          setIndex: 0,
+          a: 9,
+          b: 9,
+          occurredAt: at,
+        },
+      ]).sets,
+    ).toEqual([{ a: 0, b: 0 }]);
+  });
+
   it("supports unlimited event-sourced undo", () => {
     const events: ScoreEvent[] = [
       {

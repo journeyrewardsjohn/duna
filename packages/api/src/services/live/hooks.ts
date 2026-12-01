@@ -18,6 +18,7 @@ import {
   divisions,
   eventTypes,
   getDatabase,
+  liveScorekeepers,
   matches,
   programs,
   sessions,
@@ -25,7 +26,7 @@ import {
   venues,
 } from "@duna/db";
 import { report } from "@duna/observability";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { ApiActor } from "../../context";
 import { advanceDivision, recordScorerResult } from "./advance";
 import { applyCourtProposals, type ScheduleChange } from "./courts";
@@ -38,6 +39,7 @@ import {
   type NoticeSummary,
 } from "./notify";
 import { latestBracket, type LiveWriteContext } from "./store";
+import { LIVE_POLICY } from "./types";
 
 /** Queue the notices of court and time changes (not for a first court). */
 export async function queueScheduleNotices(
@@ -144,6 +146,8 @@ export async function onMatchScoreSubmitted(input: {
   readonly matchId: string;
   readonly requestId: string;
   readonly now: Date;
+  /** Club staff set the score themselves (`overrideScore`). */
+  readonly official?: boolean;
 }): Promise<void> {
   try {
     const found = await bracketMatch(input.matchId);
@@ -163,12 +167,31 @@ export async function onMatchScoreSubmitted(input: {
     const playing = players.some(
       (player) => player.personId === input.actor.personId,
     );
+    // LIVE-API-2: the scorekeeper's capacity decides. A final score from
+    // club staff or the officiating team stands at once; one from a player
+    // in the match or another member waits for the other team or the desk.
+    const [keeper] = await getDatabase()
+      .select({ capacity: liveScorekeepers.capacity })
+      .from(liveScorekeepers)
+      .where(
+        and(
+          eq(liveScorekeepers.matchId, match.id),
+          eq(liveScorekeepers.personId, input.actor.personId),
+          isNull(liveScorekeepers.endedAt),
+        ),
+      )
+      .limit(1);
     const official =
-      !playing &&
-      (match.assignedScorekeeperPersonId === input.actor.personId ||
-        (input.actor.organizationId === found.organizationId &&
-          (input.actor.scopes.includes("*") ||
-            input.actor.scopes.includes("matches:score"))));
+      input.official === true ||
+      (keeper
+        ? (LIVE_POLICY.officialCapacities as readonly string[]).includes(
+            keeper.capacity,
+          )
+        : !playing &&
+          (match.assignedScorekeeperPersonId === input.actor.personId ||
+            (input.actor.organizationId === found.organizationId &&
+              (input.actor.scopes.includes("*") ||
+                input.actor.scopes.includes("matches:score")))));
     if (!official) return;
     const event = await loadLiveEvent(
       { sessionId: found.sessionId },

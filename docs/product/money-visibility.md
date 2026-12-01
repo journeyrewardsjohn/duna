@@ -29,6 +29,14 @@ Paid **state** has a second tier: whether someone has paid, a team's
 `payments:collect` roles, because the person taking a payment has to know who
 still owes.
 
+**Prize money (Duna Live).** A division's prize table and the event's total
+prize pool are numbers the club chose to publish: public, and not club money
+under this rule. The club's entry-fee totals behind a percentage pool, and
+the prize awards (what each team is owed, the split, who was paid), are club
+money: `operator.live.prizes` returns `fees` and `awards` to `payments:read`
+only, and leaves them out for everyone else (docs/product/duna-live.md,
+"Prize money").
+
 **Still visible to everyone who can read the record:**
 
 - public list prices: session price, division entry fee, rate plans, catalog

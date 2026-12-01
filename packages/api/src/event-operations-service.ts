@@ -59,6 +59,7 @@ import { canonicalPublicWebUrl } from "./public-web-url";
 import { sendTransactionalEmail } from "./resend";
 import { sendTemplateSms } from "./sent";
 import { onTournamentPublished } from "./services/live/hooks";
+import { teamsHeldByEntryAccess } from "./services/live/entry-access";
 import { playoffMatchesFor } from "./services/live/playoff";
 
 interface MutationContext {
@@ -2200,6 +2201,12 @@ export interface DivisionSelectionCandidate {
   readonly selectionStatus: SelectionStatus;
   readonly selectionLocked: boolean;
   readonly seed?: number;
+  /**
+   * False: the team may wait but is not given a place now (members-only
+   * entry: a player does not qualify). A team a person confirmed by hand
+   * keeps its place.
+   */
+  readonly promotable?: boolean;
 }
 
 export interface DivisionSelectionDecision {
@@ -2267,7 +2274,9 @@ export function planDivisionSelection(input: {
     0,
     input.maximumTeams - lockedConfirmed.length,
   );
-  const promoted = rankedUnlocked.slice(0, remainingSpots);
+  const promoted = rankedUnlocked
+    .filter((team) => team.promotable !== false)
+    .slice(0, remainingSpots);
   const promotedIds = new Set(promoted.map((team) => team.id));
   const confirmedOrder = [...lockedConfirmed, ...promoted];
   const waitlistOrder = [
@@ -2341,10 +2350,33 @@ export async function reconcileDivisionSelection(
       1,
       Math.floor(record.division.capacity / record.division.teamSize),
     );
+  // Members-only entry (Duna Live): a team that is not confirmed yet is not
+  // given a place while a player on it does not qualify. A team already
+  // confirmed stays: a membership that lapses later does not remove it.
+  const entryAccess = await teamsHeldByEntryAccess({
+    organizationId,
+    sessionId: record.division.sessionId,
+    divisionId: input.divisionId,
+    teams: record.teams
+      .filter(
+        (team) =>
+          team.selectionStatus !== "confirmed" &&
+          team.selectionStatus !== "withdrawn",
+      )
+      .map((team) => ({
+        id: team.id,
+        personIds: team.roster.flatMap((member) =>
+          member.personId ? [member.personId] : [],
+        ),
+      })),
+    now: input.now,
+  });
   const plan = planDivisionSelection({
     method,
     maximumTeams,
-    teams: record.teams,
+    teams: record.teams.map((team) =>
+      entryAccess.held.has(team.id) ? { ...team, promotable: false } : team,
+    ),
   });
   const decisionById = new Map(plan.map((decision) => [decision.id, decision]));
   const database = getTransactionalDatabase();
@@ -2415,9 +2447,13 @@ export async function reconcileDivisionSelection(
           selectionStatus,
           selectionReason: summary.selectionLocked
             ? summary.selectionReason
-            : method === "first-come"
-              ? "Fully paid order"
-              : `Provisional ${method} ranking`,
+            : entryAccess.held.has(summary.id)
+              ? entryAccess.rule.teamRule === "captain_only"
+                ? "Members only: the captain needs a qualifying membership"
+                : "Members only: every player needs a qualifying membership"
+              : method === "first-come"
+                ? "Fully paid order"
+                : `Provisional ${method} ranking`,
           qualificationScore,
           qualificationSnapshot: {
             method,
