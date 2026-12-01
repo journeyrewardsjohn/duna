@@ -166,7 +166,7 @@ export const checkInResolveInputSchema = z
     path: ["code"],
   });
 
-export const checkInResolveSchema = z.object({
+const checkInResolveShape = z.object({
   /**
    * `matched`: `person` and `matches` are set (matches may be empty: "not
    * booked on anything"). The others carry no person.
@@ -221,7 +221,7 @@ export const checkInRefusalCodeSchema = z.enum([
   "TARGET_NOT_AVAILABLE",
 ]);
 
-export const checkInConfirmSchema = z.object({
+const checkInConfirmShape = z.object({
   status: z.enum(["checked-in", "already-checked-in", "refused"]),
   target: checkInTargetSchema,
   checkedInAt: z.iso.datetime().optional(),
@@ -249,7 +249,7 @@ export const checkInTodayEntrySchema = z.object({
   role: z.enum(["player", "coach"]),
 });
 
-export const checkInTodaySchema = z.object({
+const checkInTodayShape = z.object({
   localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   entries: z.array(checkInTodayEntrySchema).readonly(),
 });
@@ -342,7 +342,7 @@ export const checkInSelfTodoSchema = z.object({
   opensAt: z.iso.datetime().optional(),
 });
 
-export const checkInSelfSchema = z.object({
+const checkInSelfShape = z.object({
   /**
    * `checked-in` / `already-checked-in`: done. `choose`: more than one thing
    * is ready; call again with a `target` from `matches`. `refused`: see
@@ -366,11 +366,29 @@ export type CheckInMatch = z.infer<typeof checkInMatchSchema>;
 export type CheckInPerson = z.infer<typeof checkInPersonSchema>;
 export type CheckInMembership = z.infer<typeof checkInMembershipSchema>;
 export type CheckInSettings = z.infer<typeof checkInSettingsSchema>;
-export type CheckInResolve = z.infer<typeof checkInResolveSchema>;
-export type CheckInConfirm = z.infer<typeof checkInConfirmSchema>;
-export type CheckInToday = z.infer<typeof checkInTodaySchema>;
-export type CheckInSelf = z.infer<typeof checkInSelfSchema>;
 export type CheckInSelfTodo = z.infer<typeof checkInSelfTodoSchema>;
 export type CheckInArrivalEvidence = z.infer<
   typeof checkInArrivalEvidenceSchema
 >;
+
+/*
+ * The large outputs are named interfaces, and their schemas are typed by
+ * them, so the app router's declaration refers to each by name instead of
+ * writing its whole shape out (the router's declaration is close to the
+ * compiler's size limit, TS7056).
+ */
+/* eslint-disable @typescript-eslint/no-empty-object-type */
+
+export interface CheckInResolve extends z.infer<typeof checkInResolveShape> {}
+export const checkInResolveSchema: z.ZodType<CheckInResolve> =
+  checkInResolveShape;
+
+export interface CheckInSelf extends z.infer<typeof checkInSelfShape> {}
+export const checkInSelfSchema: z.ZodType<CheckInSelf> = checkInSelfShape;
+
+export interface CheckInToday extends z.infer<typeof checkInTodayShape> {}
+export const checkInTodaySchema: z.ZodType<CheckInToday> = checkInTodayShape;
+
+export interface CheckInConfirm extends z.infer<typeof checkInConfirmShape> {}
+export const checkInConfirmSchema: z.ZodType<CheckInConfirm> =
+  checkInConfirmShape;

@@ -59,7 +59,7 @@ export const locationPreferenceSchema = z.object({
   notes: z.array(z.object({ key: locationSwitchSchema, text: z.string() })),
 });
 
-export const locationPreferencesSchema = z.object({
+const locationPreferencesShape = z.object({
   me: locationPreferenceSchema,
   /** The juniors this person is a verified guardian of. */
   juniors: z.array(locationPreferenceSchema),
@@ -122,7 +122,7 @@ export const arrivalCommitmentSchema = z.object({
 });
 
 export const arrivalTodayInputSchema = z.object({ at: dateTime });
-export const arrivalTodaySchema = z.object({
+const arrivalTodayShape = z.object({
   commitments: z.array(arrivalCommitmentSchema),
   /** How far before a start the phone starts saying it is on the way. */
   etaHorizonMinutes: z.number().int(),
@@ -185,7 +185,7 @@ export const whoIsComingInputSchema = z.object({
   at: dateTime,
 });
 
-export const whoIsComingSchema = z.object({
+const whoIsComingShape = z.object({
   target: whoIsComingInputSchema.shape.target,
   title: z.string(),
   startsAt: dateTime,
@@ -220,7 +220,7 @@ export const eventDeskArrivalsInputSchema = z.object({
   at: dateTime,
 });
 
-export const eventDeskArrivalsSchema = z.object({
+const eventDeskArrivalsShape = z.object({
   sessionId: id,
   divisions: z.array(
     z.object({
@@ -263,7 +263,7 @@ export const nearbyAreaInputSchema = z.object({
   timezone: z.string().min(1).max(64),
 });
 
-export const nearbySuggestionsSchema = z.object({
+const nearbySuggestionsShape = z.object({
   /** `off`: nearby suggestions are not on for this person. */
   status: z.enum(["ok", "off"]),
   /** A town from the clubs near there; absent when none is known. */
@@ -287,11 +287,37 @@ export const nearbySuggestionsSchema = z.object({
   notice: z.object({ title: z.string(), body: z.string() }).optional(),
 });
 
+/*
+ * The large outputs are named interfaces, and their schemas are typed by
+ * them, so the app router's declaration refers to each by name instead of
+ * writing its whole shape out (the router's type is near the compiler's
+ * limit for a declaration).
+ */
 export type ArrivalTarget = z.infer<typeof arrivalTargetSchema>;
 export type ArrivalCommitment = z.infer<typeof arrivalCommitmentSchema>;
-export type ArrivalToday = z.infer<typeof arrivalTodaySchema>;
 export type LocationPreference = z.infer<typeof locationPreferenceSchema>;
-export type LocationPreferences = z.infer<typeof locationPreferencesSchema>;
-export type WhoIsComing = z.infer<typeof whoIsComingSchema>;
-export type EventDeskArrivals = z.infer<typeof eventDeskArrivalsSchema>;
-export type NearbySuggestions = z.infer<typeof nearbySuggestionsSchema>;
+
+/* eslint-disable @typescript-eslint/no-empty-object-type */
+export interface LocationPreferences extends z.infer<
+  typeof locationPreferencesShape
+> {}
+export const locationPreferencesSchema: z.ZodType<LocationPreferences> =
+  locationPreferencesShape;
+
+export interface ArrivalToday extends z.infer<typeof arrivalTodayShape> {}
+export const arrivalTodaySchema: z.ZodType<ArrivalToday> = arrivalTodayShape;
+
+export interface WhoIsComing extends z.infer<typeof whoIsComingShape> {}
+export const whoIsComingSchema: z.ZodType<WhoIsComing> = whoIsComingShape;
+
+export interface EventDeskArrivals extends z.infer<
+  typeof eventDeskArrivalsShape
+> {}
+export const eventDeskArrivalsSchema: z.ZodType<EventDeskArrivals> =
+  eventDeskArrivalsShape;
+
+export interface NearbySuggestions extends z.infer<
+  typeof nearbySuggestionsShape
+> {}
+export const nearbySuggestionsSchema: z.ZodType<NearbySuggestions> =
+  nearbySuggestionsShape;
