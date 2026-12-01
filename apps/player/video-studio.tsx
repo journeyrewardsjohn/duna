@@ -48,6 +48,25 @@ import VideoCapture, {
   type PreparedVideo,
   type VideoFrameSample,
 } from "./modules/duna-video-capture";
+import type { CourtObservation } from "./modules/duna-capture";
+import {
+  calibrationFromRecording,
+  courtDimensions,
+  courtHeadline,
+  courtSizeForLength,
+  guidanceFromCourt,
+  healthFromStatus,
+  preparedFromRecording,
+  type CourtGuidance,
+  type RecordedCourtCalibration,
+} from "./src/features/film/court-guidance";
+import {
+  Recorder,
+  RecorderView,
+  openRecorder,
+  recordingsLeftOnDevice,
+  subscribeToRecorder,
+} from "./src/features/film/recorder";
 import { dunaWebUrl, type DunaApiClient } from "./mobile-api";
 import type { PlayerRuntime } from "./runtime";
 import {
@@ -327,16 +346,18 @@ function storedDefaults(form: CaptureForm): StoredCaptureDefaults {
   };
 }
 
+// Brand grounds: Night Court, Salt and Dune. Solar is for live states only.
 const palette = {
-  canvas: "#f6f5f1",
+  canvas: "#f4f2ec",
   depth: "#ffffff",
   ink: "#1b1b19",
   muted: "#766f61",
-  navy: "#22343b",
+  navy: "#0e1a22",
   aqua: "#3d6672",
   aquaSoft: "#dfe5e4",
-  sand: "#c9a96a",
-  flare: "#e8683a",
+  sand: "#d9c3a0",
+  hardwood: "#b5814f",
+  live: "#f2542d",
   positive: "#2f6b3a",
   warning: "#8a6a2f",
   danger: "#9a4a2e",
@@ -354,7 +375,7 @@ const importedPlayerPalette: MobileSocialPalette = {
   aqua: palette.aqua,
   aquaDeep: "#274f5b",
   sand: palette.sand,
-  flare: palette.flare,
+  flare: palette.hardwood,
   positive: palette.positive,
   warning: palette.warning,
   danger: palette.danger,
@@ -365,7 +386,7 @@ const importedPlayerPalette: MobileSocialPalette = {
   warningRgb: "138,106,47",
   positiveRgb: "47,107,58",
   dangerRgb: "154,74,46",
-  flareRgb: "232,104,58",
+  flareRgb: "181,129,79",
   inkRgb: "27,27,25",
   depthRgb: "255,255,255",
   navyRgb: "34,52,59",
@@ -909,9 +930,9 @@ function CaptureSetupForm({
     form.title.trim().length >= 2 &&
     (!associationRequired || Boolean(form.association));
   const courtValue =
-    form.courtLengthMeters === 16 && form.courtWidthMeters === 8
-      ? "Full · 16×8m"
-      : "Short · 12×6m";
+    courtSizeForLength(form.courtLengthMeters) === "full"
+      ? "Full · 18×9m"
+      : "Short · 16×8m";
   const netValue =
     form.netHeightMeters === 2.43
       ? "Men · 2.43m"
@@ -1062,29 +1083,28 @@ function CaptureSetupForm({
       case "court":
         return {
           description:
-            "Use the court dimensions being played. You can still refine the visible lines in the camera guide.",
+            "Duna works this out from the net or a LiDAR height reading when it can. Your choice is used when it cannot.",
           onSelect: (value: string) =>
             onChange({
               ...form,
-              courtLengthMeters: value === "full" ? 16 : 12,
-              courtWidthMeters: value === "full" ? 8 : 6,
+              ...courtDimensions(value === "full" ? "full" : "short"),
             }),
           options: [
             {
-              detail: "Regulation beach court",
+              detail: "The usual court on sand",
               icon: "court" as const,
-              label: "Full · 16×8m",
-              value: "full",
+              label: "Short · 16×8m",
+              value: "short",
             },
             {
-              detail: "Junior or adapted play",
+              detail: "Indoor size, sometimes marked out on sand",
               icon: "court" as const,
-              label: "Short · 12×6m",
-              value: "short",
+              label: "Full · 18×9m",
+              value: "full",
             },
           ],
           title: "Court",
-          value: form.courtLengthMeters === 16 ? "full" : "short",
+          value: courtSizeForLength(form.courtLengthMeters),
         };
       case "privacy":
         return {
@@ -3467,14 +3487,14 @@ function CourtOverlay({
             geometry.antennaPoints && (
               <>
                 <CourtLine
-                  color={palette.flare}
+                  color={palette.sand}
                   end={geometry.antennaPoints[0]}
                   size={size}
                   start={geometry.netTopLine[0]}
                   thickness={4}
                 />
                 <CourtLine
-                  color={palette.flare}
+                  color={palette.sand}
                   end={geometry.antennaPoints[1]}
                   size={size}
                   start={geometry.netTopLine[1]}
@@ -3793,6 +3813,12 @@ interface CaptureNotice {
   readonly tone: CaptureNoticeTone;
 }
 
+/** Closes whichever camera is open: the recorder or the live broadcaster. */
+function releaseCamera(): void {
+  VideoCapture?.releasePreview();
+  Recorder?.release();
+}
+
 function CaptureExperience({
   client,
   form,
@@ -3827,6 +3853,22 @@ function CaptureExperience({
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const isLandscapeViewport = width > height;
+  // The recorder's picture is 16:9. It is shown whole, centred, with the
+  // court outline and the corner editor laid over exactly that rectangle,
+  // so a point on the outline is the same point in the saved video.
+  const frameBox = useMemo(() => {
+    const aspect = form.orientation === "landscape" ? 16 / 9 : 9 / 16;
+    const boxWidth = Math.min(width, height * aspect);
+    const boxHeight = boxWidth / aspect;
+    return {
+      height: boxHeight,
+      left: (width - boxWidth) / 2,
+      overflow: "hidden",
+      position: "absolute",
+      top: (height - boxHeight) / 2,
+      width: boxWidth,
+    } as const;
+  }, [form.orientation, height, width]);
   const labels = useMemo(() => teamLabels(form), [form]);
   const matchId =
     form.association?.type === "match" ? form.association.id : undefined;
@@ -3839,7 +3881,7 @@ function CaptureExperience({
     [],
   );
   const [permissionsReady, setPermissionsReady] = useState(false);
-  const [guidance, setGuidance] = useState<CaptureGuidance>();
+  const [guidance, setGuidance] = useState<CourtGuidance>();
   const [automaticGeometry, setAutomaticGeometry] = useState<CourtGeometry>(
     geometryFromGuidance(undefined),
   );
@@ -3889,6 +3931,7 @@ function CaptureExperience({
   const [previewHidden, setPreviewHidden] = useState(false);
   const [captureHealth, setCaptureHealth] = useState<CaptureHealth>();
   const [replayBusy, setReplayBusy] = useState(false);
+  const [measuringHeight, setMeasuringHeight] = useState(false);
   const activeRef = useRef(false);
   const expectedStreamStopRef = useRef(false);
   const finalizingInterruptedStreamRef = useRef(false);
@@ -3899,6 +3942,12 @@ function CaptureExperience({
   const settingsRef = useRef(visionSettings);
   const geometryRef = useRef(courtGeometry);
   const guidanceRef = useRef<CaptureGuidance | undefined>(undefined);
+  /** What the recording engine's court finder last reported. */
+  const courtRef = useRef<CourtObservation | undefined>(undefined);
+  const recorderStatusRef = useRef<
+    Parameters<typeof healthFromStatus>[0] | undefined
+  >(undefined);
+  const lastHealthMessageRef = useRef<string | undefined>(undefined);
   const manualCalibrationRef = useRef(false);
   const scoreRef = useRef<VisionScore>(initialScore);
   const scoreUpdatedAtRef = useRef<string | undefined>(undefined);
@@ -4069,7 +4118,10 @@ function CaptureExperience({
   }, []);
 
   useEffect(() => {
-    if (!VideoCapture) return;
+    // A recording is a clean camera original: the score is laid over it at
+    // playback from the timeline, never burned in. Only a live broadcast
+    // has graphics mixed into the picture.
+    if (!VideoCapture || mode !== "live") return;
     const score =
       activeRef.current || !matchScoring
         ? visionScore
@@ -4101,7 +4153,7 @@ function CaptureExperience({
         "warning",
       );
     });
-  }, [matchScoring, showCaptureNotice, visionScore, visionSettings]);
+  }, [matchScoring, mode, showCaptureNotice, visionScore, visionSettings]);
 
   useEffect(() => {
     const current = sessionRef.current;
@@ -4166,10 +4218,26 @@ function CaptureExperience({
   }, [client, matchId, showCaptureNotice, updateSessionState]);
 
   useEffect(() => {
+    if (mode === "record") {
+      let active = true;
+      void openRecorder({
+        audioEnabled: form.hasAudio,
+        orientation: form.orientation,
+      })
+        .then(() => {
+          if (!active) return;
+          setCaptureError(undefined);
+          setPermissionsReady(true);
+        })
+        .catch((error) => {
+          if (active) reportCaptureError(displayError(error));
+        });
+      return () => {
+        active = false;
+      };
+    }
     if (!VideoCapture) {
-      reportCaptureError(
-        "The iOS capture engine is unavailable in this build.",
-      );
+      reportCaptureError("Live video is unavailable in this build.");
       return;
     }
     const capture = VideoCapture;
@@ -4196,7 +4264,7 @@ function CaptureExperience({
     return () => {
       active = false;
     };
-  }, [form.hasAudio, reportCaptureError]);
+  }, [form.hasAudio, form.orientation, mode, reportCaptureError]);
 
   useEffect(() => {
     if (streamState !== "live" && !recording) return;
@@ -4235,8 +4303,9 @@ function CaptureExperience({
     };
   }, [client, matchId]);
 
-  const calibration = (): DunaCourtCalibration => {
-    const locked = VideoCapture?.lockCalibration();
+  const calibration = (): RecordedCourtCalibration => {
+    const locked =
+      mode === "live" ? VideoCapture?.lockCalibration() : undefined;
     const settings = settingsRef.current;
     const geometry = geometryRef.current;
     const base = locked ?? {
@@ -4270,11 +4339,33 @@ function CaptureExperience({
       guidance?.netDetected ||
       geometry.mode !== "automatic",
     );
+    // The court's size comes from evidence when there is any (a LiDAR
+    // height or a clearly read net); otherwise from what the player chose.
+    const found = mode === "record" ? courtRef.current : undefined;
+    const size = found?.sizeCertain
+      ? courtDimensions(found.size)
+      : courtDimensions(courtSizeForLength(settings.courtLengthMeters));
+    const recorded: Partial<RecordedCourtCalibration> =
+      mode === "record"
+        ? {
+            ...size,
+            netHeightMeters: found?.netHeightSeen
+              ? found.netHeightMeters
+              : settings.netHeightMeters,
+            courtSize: courtSizeForLength(size.courtLengthMeters),
+            courtSizeCertain: found?.sizeCertain ?? false,
+            netHeightSeen: found?.netHeightSeen ?? false,
+            needsConfirmation: found?.needsConfirmation,
+            gravity: found?.gravity,
+            focalLengthOverWidth: found?.focalLengthOverWidth,
+          }
+        : {};
     return {
       ...base,
       courtWidthMeters: settings.courtWidthMeters,
       courtLengthMeters: settings.courtLengthMeters,
       netHeightMeters: settings.netHeightMeters,
+      ...recorded,
       preferredOrientation: form.orientation,
       corners: hasCourtEvidence ? geometry.corners : undefined,
       netLine: hasCourtEvidence ? geometry.netLine : undefined,
@@ -4340,6 +4431,35 @@ function CaptureExperience({
     };
     settingsRef.current = nextSettings;
     setVisionSettings(nextSettings);
+    if (mode === "record" && Recorder) {
+      if (nextGeometry.mode === "automatic") {
+        // Back to letting Duna find it.
+        Recorder.setCourtDetection(true);
+      } else {
+        // The engine works out the camera's height and position from the
+        // marked corners, so analysis gets the same data either way.
+        const solved = await Recorder.setCourtCorners(
+          nextGeometry.corners,
+          courtSizeForLength(nextSettings.courtLengthMeters),
+        ).catch(() => null);
+        if (solved) {
+          courtRef.current = solved;
+          const marked = guidanceFromCourt({
+            court: solved,
+            status: recorderStatusRef.current,
+            orientation: form.orientation,
+            now: new Date(),
+          });
+          guidanceRef.current = marked;
+          setGuidance(marked);
+        } else {
+          showCaptureNotice(
+            "Those corners do not make a court from here. Check each one sits on a corner of the lines.",
+            "warning",
+          );
+        }
+      }
+    }
     try {
       if (!sessionRef.current) await visionCreation.current;
       const current = sessionRef.current;
@@ -4393,8 +4513,17 @@ function CaptureExperience({
     }
   };
 
+  const dimPreview = (dimmed: boolean) => {
+    if (mode === "record") {
+      void Recorder?.setPreviewDimmed(dimmed).catch(() => undefined);
+    } else {
+      VideoCapture?.setPreviewDimmed(dimmed);
+    }
+  };
+
   const start = async () => {
-    if (!VideoCapture || busyRef.current || activeRef.current) return;
+    if (busyRef.current || activeRef.current) return;
+    if (mode === "record" ? !Recorder : !VideoCapture) return;
     if (guidanceRef.current?.orientationMatches === false) {
       const required = form.orientation;
       const actual = guidanceRef.current.deviceOrientation;
@@ -4415,8 +4544,11 @@ function CaptureExperience({
       setElapsedSeconds(0);
       let startedAt: Date;
       if (mode === "record") {
-        await VideoCapture.startRecording(form.hasAudio);
-        startedAt = new Date();
+        if (!Recorder) throw new Error("Recording is unavailable.");
+        // Resolves once the first frame is in the file, so the clock below
+        // is the video's own start time.
+        const begun = await Recorder.startRecording();
+        startedAt = begun.startedAt ? new Date(begun.startedAt) : new Date();
         activeRef.current = true;
         setRecording(true);
         void Haptics.notificationAsync(
@@ -4474,6 +4606,7 @@ function CaptureExperience({
         // The native encoder falls back to RTMPS if SRT cannot connect or
         // drops; adaptive bitrate remains independent of this choice.
         const useSrt = Boolean(srt) && preferSrt;
+        if (!VideoCapture) throw new Error("Live video is unavailable.");
         await VideoCapture.startStream(
           useSrt ? srt!.url : rtmps.url,
           useSrt ? srt!.streamId : rtmps.streamKey,
@@ -4511,16 +4644,21 @@ function CaptureExperience({
   };
 
   const stop = async () => {
-    if (!VideoCapture || busyRef.current || !activeRef.current) return;
+    if (busyRef.current || !activeRef.current) return;
+    if (mode === "record" ? !Recorder : !VideoCapture) return;
     busyRef.current = true;
     setBusy(true);
-    VideoCapture.setPreviewDimmed(false);
+    dimPreview(false);
     setPreviewHidden(false);
     const stoppedAt = new Date();
     try {
       if (mode === "record") {
         const lockedCalibration = calibration();
-        const video = await VideoCapture.stopRecording();
+        if (!Recorder) throw new Error("Recording is unavailable.");
+        const video = preparedFromRecording(await Recorder.stopRecording());
+        void Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Success,
+        );
         activeRef.current = false;
         setRecording(false);
         await appendPhoneEvent(
@@ -4533,6 +4671,7 @@ function CaptureExperience({
         return;
       }
       expectedStreamStopRef.current = true;
+      if (!VideoCapture) throw new Error("Live video is unavailable.");
       await VideoCapture.stopStream();
       activeRef.current = false;
       const currentLiveSession = liveSessionRef.current;
@@ -4714,9 +4853,15 @@ function CaptureExperience({
         activeRef.current
       ) {
         remoteReplayCommand.current = replayRequest.id;
-        const result = await VideoCapture?.insertReplay(
-          replayRequest.durationSeconds,
-        );
+        // Only a live broadcast has a picture to play a replay into. In a
+        // recording the request marks the moment for review instead.
+        const result =
+          mode === "live"
+            ? await VideoCapture?.insertReplay(replayRequest.durationSeconds)
+            : {
+                accepted: true,
+                durationSeconds: replayRequest.durationSeconds,
+              };
         await appendRemoteProgramEvent({
           id: replayRequest.id,
           type: "review-marker",
@@ -4976,8 +5121,173 @@ function CaptureExperience({
     }
   };
 
+  const handleCaptureHealth = (next: CaptureHealth) => {
+    setCaptureHealth(next);
+    if (!next.message) {
+      lastHealthMessageRef.current = undefined;
+      return;
+    }
+    // Say each thing once, not on every status update.
+    if (next.message === lastHealthMessageRef.current) return;
+    lastHealthMessageRef.current = next.message;
+    const criticalBattery =
+      next.batteryPercent >= 0 &&
+      next.batteryPercent <= 3 &&
+      !next.batteryCharging;
+    showCaptureNotice(
+      next.message,
+      next.state === "failed"
+        ? "error"
+        : criticalBattery ||
+            next.state === "interrupted" ||
+            next.state === "obscured"
+          ? "warning"
+          : "info",
+    );
+  };
+
+  const handleGuidance = (next: CourtGuidance) => {
+    const detected = geometryFromGuidance(next);
+    guidanceRef.current = next;
+    setGuidance(next);
+    setAutomaticGeometry(detected);
+    if (!manualCalibrationRef.current && !calibrationDraft) {
+      geometryRef.current = detected;
+      setCourtGeometry(detected);
+    }
+  };
+
+  /** iOS, not the player, ended the recording; the file is already safe. */
+  const handleRecordingFinalized = (video: PreparedVideo) => {
+    if (mode !== "record" || !activeRef.current) return;
+    const stoppedAt = new Date();
+    const lockedCalibration = calibration();
+    activeRef.current = false;
+    setRecording(false);
+    showCaptureNotice(
+      "Your recording was safely finalized after iOS interrupted capture.",
+      "success",
+    );
+    void appendPhoneEvent(
+      "recording-stopped",
+      "Duna Vision recording safely finalized after an iOS interruption",
+      stoppedAt,
+    );
+    void updateVisionStatus("ended");
+    onRecorded(video, lockedCalibration, sessionRef.current?.id);
+  };
+
+  const recorderHandlers = useRef({
+    handleCaptureHealth,
+    handleGuidance,
+    handleRecordingFinalized,
+    uploadPreview,
+  });
+  recorderHandlers.current = {
+    handleCaptureHealth,
+    handleGuidance,
+    handleRecordingFinalized,
+    uploadPreview,
+  };
+
+  useEffect(() => {
+    if (mode !== "record") return;
+    const publishCourt = () =>
+      recorderHandlers.current.handleGuidance(
+        guidanceFromCourt({
+          court: courtRef.current,
+          status: recorderStatusRef.current,
+          orientation: form.orientation,
+          now: new Date(),
+        }),
+      );
+    return subscribeToRecorder({
+      onStatus: (status) => {
+        const previous = recorderStatusRef.current;
+        recorderStatusRef.current = status;
+        recorderHandlers.current.handleCaptureHealth(healthFromStatus(status));
+        if (
+          previous?.orientationMatches !== status.orientationMatches ||
+          previous?.deviceOrientation !== status.deviceOrientation
+        ) {
+          publishCourt();
+        }
+      },
+      onCourt: (court) => {
+        courtRef.current = court;
+        publishCourt();
+      },
+      onPreview: (frame) =>
+        recorderHandlers.current.uploadPreview(
+          frame.jpegBase64,
+          frame.capturedAt,
+        ),
+      onFinalized: (finished) => {
+        // A stop the player asked for is handled where they asked for it.
+        if (finished.endReason === "user-stopped") return;
+        recorderHandlers.current.handleRecordingFinalized(
+          preparedFromRecording(finished),
+        );
+      },
+    });
+  }, [form.orientation, mode]);
+
+  const measureCameraHeight = async () => {
+    if (!Recorder || measuringHeight || activeRef.current) return;
+    setMeasuringHeight(true);
+    void Haptics.selectionAsync();
+    try {
+      const metres = await Recorder.measureCameraHeight();
+      if (metres == null) {
+        showCaptureNotice(
+          "The height could not be measured. It needs an iPhone with LiDAR and sand within about five metres.",
+          "warning",
+        );
+      } else {
+        void Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Success,
+        );
+        showCaptureNotice(
+          `Camera is ${metres.toFixed(2)} m above the sand. Court size is now measured, not assumed.`,
+          "success",
+        );
+      }
+    } catch (error) {
+      showCaptureNotice(displayError(error), "warning");
+    } finally {
+      setMeasuringHeight(false);
+    }
+  };
+
   const insertInstantReplay = async (durationSeconds = 10) => {
-    if (!VideoCapture || replayBusy) return;
+    if (replayBusy) return;
+    if (mode === "record") {
+      // A recording has no broadcast to cut a replay into: mark the moment
+      // so it is one tap away when the film is reviewed.
+      setReplayBusy(true);
+      try {
+        await appendPhoneEvent(
+          "review-marker",
+          `Last ${durationSeconds} seconds marked for review`,
+          new Date(),
+          { command: "camera-replay", accepted: true, durationSeconds },
+        );
+        void Haptics.selectionAsync();
+        showCaptureNotice(
+          `Marked the last ${durationSeconds} seconds for review.`,
+          "success",
+        );
+      } catch (error) {
+        showCaptureNotice(
+          `That moment was not saved: ${displayError(error)}`,
+          "warning",
+        );
+      } finally {
+        setReplayBusy(false);
+      }
+      return;
+    }
+    if (!VideoCapture) return;
     setReplayBusy(true);
     try {
       const result = await VideoCapture.insertReplay(durationSeconds);
@@ -5010,7 +5320,7 @@ function CaptureExperience({
   };
 
   const closeCapture = async () => {
-    VideoCapture?.setPreviewDimmed(false);
+    dimPreview(false);
     const current = sessionRef.current;
     if (current && current.status !== "ended" && current.status !== "expired") {
       try {
@@ -5139,6 +5449,11 @@ function CaptureExperience({
             Opening {form.orientation} recorder…
           </Text>
         </View>
+      ) : mode === "record" ? (
+        <View style={frameBox}>
+          <RecorderView fill style={StyleSheet.absoluteFill} />
+          <CourtOverlay geometry={courtGeometry} guidance={guidance} />
+        </View>
       ) : (
         <DunaVideoCaptureView
           audioEnabled={form.hasAudio}
@@ -5149,37 +5464,8 @@ function CaptureExperience({
           onCaptureError={(event) =>
             reportCaptureError(event.nativeEvent.message)
           }
-          onCaptureHealth={(event) => {
-            const next = event.nativeEvent;
-            setCaptureHealth(next);
-            if (next.message) {
-              const criticalBattery =
-                next.batteryPercent >= 0 &&
-                next.batteryPercent <= 3 &&
-                !next.batteryCharging;
-              showCaptureNotice(
-                next.message,
-                next.state === "failed"
-                  ? "error"
-                  : criticalBattery ||
-                      next.state === "interrupted" ||
-                      next.state === "obscured"
-                    ? "warning"
-                    : "info",
-              );
-            }
-          }}
-          onGuidance={(event) => {
-            const next = event.nativeEvent;
-            const detected = geometryFromGuidance(next);
-            guidanceRef.current = next;
-            setGuidance(next);
-            setAutomaticGeometry(detected);
-            if (!manualCalibrationRef.current && !calibrationDraft) {
-              geometryRef.current = detected;
-              setCourtGeometry(detected);
-            }
-          }}
+          onCaptureHealth={(event) => handleCaptureHealth(event.nativeEvent)}
+          onGuidance={(event) => handleGuidance(event.nativeEvent)}
           onPreview={(event) =>
             uploadPreview(
               event.nativeEvent.jpegBase64,
@@ -5205,32 +5491,12 @@ function CaptureExperience({
               }
             }
           }}
-          onRecordingFinalized={(event) => {
-            if (mode !== "record") return;
-            const stoppedAt = new Date();
-            const lockedCalibration = calibration();
-            activeRef.current = false;
-            setRecording(false);
-            showCaptureNotice(
-              "Your recording was safely finalized after iOS interrupted capture.",
-              "success",
-            );
-            void appendPhoneEvent(
-              "recording-stopped",
-              "Duna Vision recording safely finalized after an iOS interruption",
-              stoppedAt,
-            );
-            void updateVisionStatus("ended");
-            onRecorded(
-              event.nativeEvent,
-              lockedCalibration,
-              sessionRef.current?.id,
-            );
-          }}
           style={StyleSheet.absoluteFill}
         />
       )}
-      <CourtOverlay geometry={courtGeometry} guidance={guidance} />
+      {mode === "live" && (
+        <CourtOverlay geometry={courtGeometry} guidance={guidance} />
+      )}
       {!!captureNotice && (
         <Animated.View
           accessibilityLiveRegion="polite"
@@ -5317,7 +5583,12 @@ function CaptureExperience({
           <View style={styles.captureStatus}>
             {isActive &&
               (captureHealth?.cameraActive ? (
-                <View style={styles.liveDot} />
+                <View
+                  style={[
+                    styles.liveDot,
+                    mode === "record" && { backgroundColor: palette.sand },
+                  ]}
+                />
               ) : (
                 <ActivityIndicator color={palette.sand} size="small" />
               ))}
@@ -5382,17 +5653,19 @@ function CaptureExperience({
                       guidance?.acceptable && { color: palette.positive },
                     ]}
                   >
-                    {guidance?.orientationMatches === false
-                      ? `Rotate to ${form.orientation}`
-                      : guidance?.foregroundObstructionLikely
-                        ? "View may be obstructed"
-                        : guidance?.courtDetected
-                          ? "Court locked"
-                          : guidance?.netDetected
-                            ? "Net found · widen the frame"
-                            : guidance?.groundPlaneDetected
-                              ? "Ground mapped · find the net"
-                              : "Map the court"}
+                    {mode === "record"
+                      ? courtHeadline(guidance, form.orientation)
+                      : guidance?.orientationMatches === false
+                        ? `Rotate to ${form.orientation}`
+                        : guidance?.foregroundObstructionLikely
+                          ? "View may be obstructed"
+                          : guidance?.courtDetected
+                            ? "Court locked"
+                            : guidance?.netDetected
+                              ? "Net found · widen the frame"
+                              : guidance?.groundPlaneDetected
+                                ? "Ground mapped · find the net"
+                                : "Map the court"}
                   </Text>
                   <Text numberOfLines={2} style={styles.guidanceWarning}>
                     {guidance?.orientationMatches === false
@@ -5439,8 +5712,27 @@ function CaptureExperience({
                       : "○ Court"}
                   </Text>
                 </View>
+                {mode === "record" && (
+                  <Pressable
+                    accessibilityLabel="Measure the camera's height with LiDAR"
+                    disabled={measuringHeight}
+                    onPress={() => void measureCameraHeight()}
+                    style={styles.guidanceAdjustCompact}
+                  >
+                    <Text style={styles.guidanceAdjustCompactText}>
+                      {measuringHeight
+                        ? "Measuring…"
+                        : guidance?.projectionSource === "lidar"
+                          ? `${guidance.cameraHeightMeters?.toFixed(1) ?? "–"} m`
+                          : "Height"}
+                    </Text>
+                  </Pressable>
+                )}
                 <Pressable
-                  onPress={() => setCalibrationDraft(courtGeometry)}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setCalibrationDraft(courtGeometry);
+                  }}
                   style={styles.guidanceAdjustCompact}
                 >
                   <Text style={styles.guidanceAdjustCompactText}>Adjust</Text>
@@ -5500,7 +5792,7 @@ function CaptureExperience({
                 }
                 onPress={() =>
                   setPreviewHidden((current) => {
-                    VideoCapture?.setPreviewDimmed(!current);
+                    dimPreview(!current);
                     return !current;
                   })
                 }
@@ -5570,7 +5862,7 @@ function CaptureExperience({
           </Pressable>
         </View>
       </SafeAreaView>
-      {calibrationDraft && !isActive && (
+      {calibrationDraft && !isActive && mode === "live" && (
         <CourtCalibrationEditor
           automaticGeometry={automaticGeometry}
           geometry={calibrationDraft}
@@ -5579,6 +5871,22 @@ function CaptureExperience({
           onChange={setCalibrationDraft}
           onSave={() => void saveCalibration()}
         />
+      )}
+      {calibrationDraft && !isActive && mode === "record" && (
+        // Covers the controls underneath, and keeps the handles on the
+        // picture's own rectangle.
+        <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]}>
+          <View style={frameBox}>
+            <CourtCalibrationEditor
+              automaticGeometry={automaticGeometry}
+              geometry={calibrationDraft}
+              guidance={guidance}
+              onCancel={() => setCalibrationDraft(undefined)}
+              onChange={setCalibrationDraft}
+              onSave={() => void saveCalibration()}
+            />
+          </View>
+        </View>
       )}
       {showRemote && (
         <View accessibilityViewIsModal style={StyleSheet.absoluteFill}>
@@ -6897,6 +7205,19 @@ export function VideoStudioScreen({
   const [savedCaptureDefaults, setSavedCaptureDefaults] =
     useState<StoredCaptureDefaults>();
   const [preparedVideo, setPreparedVideo] = useState<PreparedVideo>();
+  /** A recording found on this iPhone that never reached the upload queue. */
+  const [leftRecording, setLeftOnDevice] = useState<{
+    readonly recordingId: string;
+    readonly recovered: boolean;
+    readonly durationSeconds: number;
+  }>();
+  const leftOnDevice =
+    leftRecording &&
+    preparedVideo &&
+    "recordingId" in preparedVideo &&
+    preparedVideo.recordingId === leftRecording.recordingId
+      ? leftRecording
+      : undefined;
   const [visionSessionId, setVisionSessionId] = useState<string>();
   const [preparedCalibration, setPreparedCalibration] =
     useState<DunaCourtCalibration>();
@@ -7024,6 +7345,52 @@ export function VideoStudioScreen({
   useEffect(() => {
     void refreshOfflineDrafts();
   }, [refreshOfflineDrafts]);
+
+  // A recording that never reached the upload queue is still on this
+  // iPhone: one a crash or a dead battery cut short (the recorder repairs
+  // it), or one that finished just as the app was closed. Offer it back.
+  useEffect(() => {
+    let current = true;
+    void recordingsLeftOnDevice().then((left) => {
+      const oldest = left[0];
+      if (!current || !oldest) return;
+      setLeftOnDevice({
+        recordingId: oldest.recordingId,
+        recovered: oldest.state === "recovered",
+        durationSeconds: oldest.durationSeconds,
+      });
+      setPreparedVideo((existing) => existing ?? preparedFromRecording(oldest));
+      setPreparedCalibration(
+        (existing) => existing ?? calibrationFromRecording(oldest, new Date()),
+      );
+    });
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  const discardLeftRecording = () => {
+    const video = preparedVideo;
+    if (!video || !("recordingId" in video)) return;
+    const recordingId = String(video.recordingId);
+    Alert.alert(
+      "Delete this recording?",
+      "It has not been uploaded. Deleting it removes it from this iPhone for good.",
+      [
+        { style: "cancel", text: "Keep it" },
+        {
+          style: "destructive",
+          text: "Delete",
+          onPress: () => {
+            void Recorder?.discardRecording(recordingId).catch(() => undefined);
+            setPreparedVideo(undefined);
+            setPreparedCalibration(undefined);
+            setLeftOnDevice(undefined);
+          },
+        },
+      ],
+    );
+  };
 
   const rememberCaptureDefaults = (nextForm: CaptureForm) => {
     const defaults = storedDefaults(nextForm);
@@ -7199,10 +7566,17 @@ export function VideoStudioScreen({
       readonly importedVision?: ImportedVisionPayload;
     }) => {
       const id = Crypto.randomUUID();
+      // A recording made by Duna is moved into the upload queue, not copied.
+      const recordingId =
+        "recordingId" in input.video &&
+        typeof input.video.recordingId === "string"
+          ? input.video.recordingId
+          : undefined;
       const fileUri = await retainVideoForOfflineUpload({
         id,
         fileUri: input.video.fileUri,
         extension: input.video.fileName.split(".").at(-1),
+        move: recordingId !== undefined,
       });
       const draft: OfflineVideoDraft = {
         id,
@@ -7226,6 +7600,12 @@ export function VideoStudioScreen({
         },
       };
       await enqueueOfflineVideoDraft(draft);
+      if (recordingId) {
+        // The video now lives in the upload queue; clear the recorder's own
+        // record of it so it is not offered again as "left on this iPhone".
+        void Recorder?.discardRecording(recordingId).catch(() => undefined);
+        setLeftOnDevice(undefined);
+      }
       setOfflineDrafts((current) => [
         ...current.filter((item) => item.id !== draft.id),
         draft,
@@ -7762,7 +8142,7 @@ export function VideoStudioScreen({
         );
         return;
       }
-      VideoCapture?.releasePreview();
+      releaseCamera();
       setCaptureMode(undefined);
       return;
     }
@@ -7902,19 +8282,41 @@ export function VideoStudioScreen({
               <Text style={styles.readyImportIconText}>✓</Text>
             </View>
             <View style={styles.flex}>
-              <Text style={styles.readyImportTitle}>Video ready to review</Text>
+              <Text style={styles.readyImportTitle}>
+                {leftOnDevice
+                  ? leftOnDevice.recovered
+                    ? "Recording recovered"
+                    : "Recording waiting to upload"
+                  : "Video ready to review"}
+              </Text>
               <Text style={styles.readyImportBody}>
-                Add optional court and player hints, then{" "}
-                {isIos
-                  ? "Duna uploads in the background."
-                  : "keep Duna open while its foreground upload runs."}
+                {leftOnDevice
+                  ? leftOnDevice.recovered
+                    ? `Duna closed while you were recording. ${formatClock(leftOnDevice.durationSeconds)} of video was saved on this iPhone. Add its details to upload it.`
+                    : `${formatClock(leftOnDevice.durationSeconds)} of video is on this iPhone and has not been uploaded. Add its details to upload it.`
+                  : `Add optional court and player hints, then ${
+                      isIos
+                        ? "Duna uploads in the background."
+                        : "keep Duna open while its foreground upload runs."
+                    }`}
               </Text>
             </View>
+            {leftOnDevice && (
+              <Pressable
+                accessibilityLabel="Delete this recording"
+                onPress={discardLeftRecording}
+                style={styles.readyImportAction}
+              >
+                <Text style={styles.readyImportActionText}>Delete</Text>
+              </Pressable>
+            )}
             <Pressable
               onPress={() => setDetailsMode("upload")}
               style={styles.readyImportAction}
             >
-              <Text style={styles.readyImportActionText}>Review</Text>
+              <Text style={styles.readyImportActionText}>
+                {leftOnDevice ? "Upload" : "Review"}
+              </Text>
             </Pressable>
           </View>
         )}
@@ -8110,16 +8512,16 @@ export function VideoStudioScreen({
             onActiveChange={setCaptureActive}
             onClose={() => {
               if (captureActive) return;
-              VideoCapture?.releasePreview();
+              releaseCamera();
               setCaptureMode(undefined);
             }}
             onFallbackToRecord={() => {
-              VideoCapture?.releasePreview();
+              releaseCamera();
               setCaptureMode("record");
             }}
             onFinished={load}
             onRecorded={(video, calibration, nextVisionSessionId) => {
-              VideoCapture?.releasePreview();
+              releaseCamera();
               setPreparedVideo(video);
               setPreparedCalibration(calibration);
               setVisionSessionId(nextVisionSessionId);
@@ -8297,7 +8699,7 @@ const styles = StyleSheet.create({
     width: 48,
   },
   liveMarkCore: {
-    backgroundColor: "#ff7a59",
+    backgroundColor: palette.live,
     borderRadius: 7,
     height: 14,
     width: 14,
@@ -8341,7 +8743,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(61,102,114,0.45)",
     borderWidth: 1,
   },
-  captureChoiceCardLive: { backgroundColor: palette.flare },
+  captureChoiceCardLive: { backgroundColor: palette.live },
   captureChoiceIcon: {
     alignItems: "center",
     backgroundColor: palette.aquaSoft,
@@ -8629,7 +9031,7 @@ const styles = StyleSheet.create({
   videoPlayText: { color: "#ffffff", fontSize: 14, marginLeft: 2 },
   liveBadge: {
     alignItems: "center",
-    backgroundColor: palette.flare,
+    backgroundColor: palette.live,
     borderRadius: 8,
     flexDirection: "row",
     gap: 4,
@@ -9388,7 +9790,7 @@ const styles = StyleSheet.create({
   },
   calibrationAnchorAntenna: {
     backgroundColor: "rgba(232,104,58,0.25)",
-    borderColor: palette.flare,
+    borderColor: palette.sand,
   },
   calibrationAnchorOffscreen: { borderStyle: "dashed" },
   calibrationAnchorCore: {
@@ -9518,7 +9920,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   liveDot: {
-    backgroundColor: "#e8683a",
+    backgroundColor: palette.live,
     borderRadius: 4,
     height: 8,
     width: 8,
