@@ -4106,6 +4106,12 @@ const playerRouter = router({
         youtubeConnectionIds: z.array(z.string().uuid()).max(8).default([]),
         visionLearningConsent: visionLearningConsentInputSchema,
         courtCalibration: courtCalibrationSchema.optional(),
+        /** Put this broadcast on its match as a camera angle. */
+        matchCamera: z
+          .object({
+            joinToken: z.string().trim().min(16).max(128).optional(),
+          })
+          .optional(),
         idempotencyKey: z.string().uuid(),
       }),
     )

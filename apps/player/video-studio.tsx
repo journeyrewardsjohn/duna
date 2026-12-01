@@ -4752,6 +4752,8 @@ function CaptureExperience({
           youtubeConnectionIds: [...form.youtubeConnectionIds],
           visionLearningConsent: form.contributeCalibration,
           courtCalibration: calibration(),
+          // A broadcast of an event's match joins it as a camera angle.
+          matchCamera: cameraMatch ? {} : undefined,
           idempotencyKey: idempotencyKey(),
         });
         createdSession = created;
@@ -4763,6 +4765,12 @@ function CaptureExperience({
         if (failedDestinations.length > 0) {
           showCaptureNotice(
             `Duna is ready. ${failedDestinations.map((destination) => destination.channelTitle).join(", ")} could not connect to YouTube.`,
+            "warning",
+          );
+        }
+        if (created.matchCamera?.joined === false) {
+          showCaptureNotice(
+            `You are live, but not on the match page. ${created.matchCamera.message}`,
             "warning",
           );
         }
