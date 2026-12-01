@@ -9,10 +9,10 @@ import {
   sessions,
   venues,
 } from "@duna/db";
-import { encodeDunaMemberCredential } from "@duna/core";
 import { SignJWT, jwtVerify } from "jose";
 import { and, asc, eq, gte, inArray } from "drizzle-orm";
 import type { ApiActor } from "./context";
+import { issuePassCode } from "./services/check-in/pass";
 
 export type PlayerMemberCard = {
   readonly memberId: string;
@@ -205,6 +205,8 @@ async function upcomingActivities(personId: string, now: Date) {
 export async function loadMemberWalletPassRecord(input: {
   readonly personId: string;
   readonly now?: Date;
+  /** `wallet-file`: an Apple or Google Wallet pass. Default: the app's card. */
+  readonly surface?: "app" | "wallet-file";
 }): Promise<MemberWalletPassRecord | undefined> {
   const database = getDatabase();
   const person = await database.query.people.findFirst({
@@ -214,11 +216,19 @@ export async function loadMemberWalletPassRecord(input: {
   const now = input.now ?? new Date();
   const upcoming = await upcomingActivities(person.id, now);
   const walletPassPath = await memberWalletPassPath(person.id);
+  // The Duna pass code (docs/product/check-in.md): the same pass everywhere.
+  // A wallet file cannot redraw itself, so it carries the code that never
+  // changes; the app's card is drawn fresh each time it is loaded.
+  const pass = await issuePassCode({
+    personId: person.id,
+    now,
+    mode: input.surface === "wallet-file" ? "static" : "rotating",
+  });
   return {
     personId: person.id,
     memberId: person.dunaMemberId,
     holderName: person.displayName,
-    credentialPayload: encodeDunaMemberCredential(person.membershipQrToken),
+    credentialPayload: pass.code,
     walletStatus: walletPassPath ? "available" : "configuration-required",
     walletPassPath,
     upcoming,

@@ -27,6 +27,8 @@ export * from "./trust";
 export * from "./wallet";
 export * from "./wallet-pass";
 export * from "./member-credential";
+export * from "./pass-code";
+export * from "./scan-capture";
 export * from "./markdown";
 export * from "./audiences";
 export * from "./participation";

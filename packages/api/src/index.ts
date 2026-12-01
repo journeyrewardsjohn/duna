@@ -26,6 +26,7 @@ export * from "./contracts/lessons";
 export * from "./contracts/add-score";
 export * from "./contracts/schedule";
 export * from "./contracts/invites";
+export * from "./contracts/check-in";
 export * from "./contracts/live";
 export * from "./contracts/people";
 export * from "./contracts/reports";

@@ -13327,3 +13327,6 @@ export * from "./schema/invites";
 export * from "./schema/live";
 // STREAM-ALLOW: the services a pasted live-stream link may come from.
 export * from "./schema/stream-hosts";
+// CHECKIN: the pass behind the wallet code, check-in settings, the arrival
+// ledger and staff arrivals.
+export * from "./schema/check-in";

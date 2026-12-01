@@ -1278,6 +1278,12 @@ export async function recordParticipationAttendance(input: {
   readonly idempotencyKey: string;
   readonly requestId: string;
   readonly now: Date;
+  /**
+   * Smart check-in only: an arrival may be recorded from the club's
+   * check-in window (before the start). Everyone else marks attendance
+   * from the start.
+   */
+  readonly opensAt?: Date;
 }): Promise<{
   readonly recorded: number;
   readonly ignored: readonly {
@@ -1301,7 +1307,11 @@ export async function recordParticipationAttendance(input: {
       "Only the session's coach or staff who manage sessions can mark attendance.",
     );
   }
-  if (input.now < occurrence.startsAt) {
+  const opensAt =
+    input.opensAt && input.opensAt < occurrence.startsAt
+      ? input.opensAt
+      : occurrence.startsAt;
+  if (input.now < opensAt) {
     throw new ParticipationError(
       "NOT_ALLOWED",
       "Attendance opens when the session starts.",

@@ -76,6 +76,8 @@ export async function GET(
   }
   const record = await loadMemberWalletPassRecord({
     personId: claim.personId,
+    // A wallet file cannot redraw its code: it carries the static one.
+    surface: "wallet-file",
   });
   if (!record) {
     return Response.json(
