@@ -4,7 +4,18 @@ import { cache } from "react";
 import { load, type Loaded } from "@/components/club/load";
 import { pageViewer } from "@/components/club/viewer";
 import { getServerCaller } from "@/lib/api";
-import type { LiveDay, LivePlayerDay, LiveSnapshot } from "./live-model";
+import {
+  liveMatches,
+  type LiveDay,
+  type LivePlayerDay,
+  type LiveSnapshot,
+} from "./live-model";
+import type {
+  LiveEntryAccess,
+  LiveFinalResults,
+  LivePrizes,
+} from "./live-types";
+import type { TrailData } from "./points";
 
 /**
  * The event's live answer (`public.live.snapshot`): there, missing (no draw
@@ -89,3 +100,65 @@ export async function loadSubjectDay(
     { slug, kind: subject.kind },
   );
 }
+
+/**
+ * The run of play of the match the event page leads with, read with the
+ * page so the trail is there before any script. A failed read leaves the
+ * trail out: the score itself is in the snapshot.
+ */
+export async function loadLeadTrail(
+  snapshot: LiveSnapshot,
+): Promise<{ matchId: string; trail: TrailData } | undefined> {
+  const lead = liveMatches(snapshot)[0];
+  if (!lead?.points) return undefined;
+  const caller = await getServerCaller();
+  const watch = await caller.public.live
+    .matchScoring({ matchId: lead.id })
+    .catch(() => undefined);
+  if (!watch?.changed) return undefined;
+  return {
+    matchId: lead.id,
+    trail: {
+      points: watch.points.map((point) => ({ winner: point.winner })),
+      set: watch.score.sets[watch.score.setIndex] ?? watch.score.sets.at(-1),
+    },
+  };
+}
+
+export interface EventExtrasData {
+  readonly access?: LiveEntryAccess;
+  readonly prizes?: LivePrizes;
+  readonly results?: LiveFinalResults;
+}
+
+/**
+ * Entry access, prize money and final placings of an event, read together.
+ * Each is optional on the page: a read that fails shows nothing rather than
+ * a guess (no "open to everyone", no prize, no placing is ever assumed).
+ */
+export const loadEventExtras = cache(
+  async (slug: string): Promise<EventExtrasData> => {
+    const caller = await getServerCaller();
+    const [access, prizes, results] = await Promise.all([
+      caller.public.live.entryAccess({ slug }).catch(() => undefined),
+      caller.public.live.prizes({ slug }).catch(() => undefined),
+      caller.public.live.finalResults({ slug }).catch(() => undefined),
+    ]);
+    return {
+      ...(access ? { access } : {}),
+      ...(prizes ? { prizes } : {}),
+      ...(results?.changed
+        ? {
+            results: {
+              phase: results.phase,
+              resultsVersion: results.resultsVersion,
+              ...(results.confirmedAt
+                ? { confirmedAt: results.confirmedAt }
+                : {}),
+              divisions: results.divisions,
+            },
+          }
+        : {}),
+    };
+  },
+);

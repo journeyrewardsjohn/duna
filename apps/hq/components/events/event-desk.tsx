@@ -53,7 +53,11 @@ import {
   setAutoAssignAction,
 } from "@/app/(next)/(hq)/events/live-actions";
 import { MoneyActionError, unwrap } from "../money/money-action-result";
+import { NonMemberEntry } from "./desk-members";
+import { CourtScoring } from "./desk-scoring";
 import { failed, Lines } from "./event-actions";
+import { DeskResults } from "./event-correction";
+import { PHASE_WORDS, scorekeeperView } from "./live-words";
 import {
   callAffected,
   callOpenedWords,
@@ -119,6 +123,12 @@ const mod = (event: KeyboardEvent) => event.metaKey || event.ctrlKey;
  * redraws only when it has; offline it keeps the last answer on screen with
  * its time. Every change is confirmed and says who is told. No money is on
  * this screen for any role, and a scorer sees only their own court.
+ *
+ * H-LIVE-2: every court says who is keeping score and in what capacity; the
+ * court's panel has the point-by-point log and the club's actions (take
+ * over, remove, lock to staff, override); decided matches are listed with
+ * "Correct result" and the corrections log; a non-member can be let in by
+ * hand.
  */
 export function EventDesk({
   eventId,
@@ -488,6 +498,9 @@ export function EventDesk({
               />
             </div>
           ) : null}
+          {controls?.assign && poll ? (
+            <NonMemberEntry eventId={eventId} onDone={done} />
+          ) : null}
           {controls?.call ? (
             <Button
               disabled={toCall.length === 0}
@@ -530,6 +543,12 @@ export function EventDesk({
           <Notice tone="info">
             You see the {courts.length === 1 ? "court" : "courts"} of the
             matches you score. The director sees every court.
+          </Notice>
+        ) : null}
+
+        {desk.event.phase === "finished" || desk.event.phase === "confirmed" ? (
+          <Notice title={PHASE_WORDS[desk.event.phase].label} tone="info">
+            {PHASE_WORDS[desk.event.phase].detail}
           </Notice>
         ) : null}
 
@@ -689,7 +708,23 @@ export function EventDesk({
                             ? "delayed"
                             : "default"
                       }
-                      note={court.note}
+                      note={
+                        court.match?.scorekeeper ? (
+                          <>
+                            {court.note}
+                            <span className="ev-desk__keeper">
+                              {
+                                scorekeeperView(
+                                  court.match.scorekeeper,
+                                  timeZone,
+                                ).short
+                              }
+                            </span>
+                          </>
+                        ) : (
+                          court.note
+                        )
+                      }
                       onSelect={() => setSelected(court.id)}
                       selected={court.id === selected}
                       status={court.status}
@@ -712,7 +747,11 @@ export function EventDesk({
                 canDelay={Boolean(controls?.delay)}
                 canResult={Boolean(controls?.result)}
                 court={picked}
+                eventId={eventId}
                 key={`${picked.id}:${picked.match?.id ?? "open"}`}
+                nowMs={now}
+                onDone={done}
+                timeZone={timeZone}
                 onAssign={(match) =>
                   assign(match, { id: picked.id, name: picked.name })
                 }
@@ -731,6 +770,17 @@ export function EventDesk({
             )}
           </section>
         </div>
+
+        {desk.scope === "all" && poll ? (
+          <DeskResults
+            canCorrect={Boolean(controls?.result)}
+            eventId={eventId}
+            onDone={done}
+            slug={slug}
+            timeZone={timeZone}
+            version={desk.version}
+          />
+        ) : null}
       </LiveFrame>
 
       <DeskSheet
@@ -761,8 +811,16 @@ function CourtPanel({
   onCall,
   onReview,
   onSheet,
+  eventId,
+  timeZone,
+  nowMs,
+  onDone,
 }: {
   readonly court: CourtView;
+  readonly eventId: string;
+  readonly timeZone: string;
+  readonly nowMs: number | null;
+  readonly onDone: (words: string) => Promise<void>;
   readonly waiting: readonly DeskMatch[];
   readonly canResult: boolean;
   readonly canAssign: boolean;
@@ -945,10 +1003,20 @@ function CourtPanel({
             <p>{versusWords(match)}</p>
           )}
 
+          <CourtScoring
+            canAssign={canAssign}
+            canScore={canResult}
+            eventId={eventId}
+            match={match}
+            nowMs={nowMs}
+            onDone={onDone}
+            timeZone={timeZone}
+          />
+
           {!canResult ? (
             <p className="ev-desk__quiet">
-              Scores come from the scorer's phone or watch. Your role can't
-              enter a result or move a match from here.
+              Your role can&apos;t enter a result, take over scoring or move a
+              match from here.
             </p>
           ) : null}
 

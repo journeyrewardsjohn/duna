@@ -183,7 +183,9 @@ test.describe("an event's live pages", () => {
     await expect(courts.getByRole("listitem")).toHaveCount(16);
     const seven = courts.getByRole("listitem").nth(6);
     await expect(seven.getByText(/Live, set \d/)).toBeVisible();
-    await expect(seven.getByText("Greta Lang / Nora Price")).toBeVisible();
+    await expect(
+      seven.getByText("Greta Lang / Nora Price", { exact: true }),
+    ).toBeVisible();
     await expect(seven.getByText(/Next: Aiko Abe/)).toBeVisible();
   });
 
@@ -263,7 +265,9 @@ test.describe("complete without script", () => {
     await expect(
       panel.getByText("Tess Fox / Ines Bauer", { exact: true }),
     ).toBeVisible();
-    await expect(panel.locator(".live-now__sets").first()).toContainText(/\d/);
+    await expect(panel.locator(".live-board__sets").first()).toContainText(
+      /\d/,
+    );
     await expect(
       page.getByRole("heading", { name: "Find your division" }),
     ).toBeVisible();
@@ -596,7 +600,9 @@ test.describe("live updates", () => {
     const top = await panel.evaluate(
       (node) => node.getBoundingClientRect().top,
     );
-    await expect(panel.locator(".live-now__sets").first()).toContainText("20");
+    await expect(panel.locator(".live-board__sets").first()).toContainText(
+      "20",
+    );
     expect(
       await page.evaluate(
         () => (window as unknown as { __mark?: number }).__mark,

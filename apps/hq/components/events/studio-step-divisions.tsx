@@ -39,11 +39,41 @@ import {
   type Surface,
   type TeamFormat,
 } from "./studio-model";
-import { KobRounds, options, type StepProps } from "./studio-parts";
+import {
+  divisionLive,
+  entryRuleOf,
+  entryRuleWords,
+  isJuniorDivision,
+  liveOf,
+  prizeOf,
+  prizeProblem,
+  withDivisionLive,
+  type StudioLive,
+  type StudioLiveDivision,
+} from "./studio-live";
+import {
+  EntryRuleEditor,
+  LiveInfoNotice,
+  PrizeEditor,
+  PrizePoolTotal,
+} from "./studio-live-parts";
+import {
+  KobRounds,
+  options,
+  type StepProps,
+  type StudioLiveInfo,
+} from "./studio-parts";
 import { FormatSettings } from "./studio-step-kind";
 
 /** Fields that live under a row's "More": a fix-it for one of them opens it. */
-const MORE_FIELDS = new Set(["rating", "age", "pools", "kob"]);
+const MORE_FIELDS = new Set([
+  "rating",
+  "age",
+  "pools",
+  "kob",
+  "entry",
+  "prize",
+]);
 
 /** A division nobody touched yet: the first template takes its place. */
 const untouched = (division: StudioDivision) =>
@@ -65,9 +95,19 @@ export function DivisionsStep({
   update,
   context,
   errorOf,
+  liveInfo,
   target,
 }: StepProps & { readonly target?: string }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const live = liveOf(draft);
+  const setLive = (
+    key: string,
+    change: (current: StudioLiveDivision) => StudioLiveDivision,
+  ) =>
+    update((current) => ({
+      ...current,
+      live: withDivisionLive(liveOf(current), key, change),
+    }));
   const divisions = useRef(draft.divisions);
   divisions.current = draft.divisions;
   // A fix-it for a field under "More" opens that row first.
@@ -196,7 +236,11 @@ export function DivisionsStep({
           {draft.divisions.map((division, index) => (
             <DivisionRow
               canRemove={draft.divisions.length > 1 && !division.removalLocked}
+              canSetPrizes={context.permissions.refund}
               currency={context.currency}
+              info={liveInfo}
+              live={live}
+              onLive={(change) => setLive(division.key, change)}
               division={division}
               errorOf={(field) => errorOf(`divisions.${index}.${field}`)}
               index={index}
@@ -224,6 +268,8 @@ export function DivisionsStep({
           ))}
         </table>
       ) : null}
+      <PrizePoolTotal prizes={liveInfo.prizes} />
+      <LiveInfoNotice info={liveInfo} />
     </div>
   );
 }
@@ -239,8 +285,18 @@ function DivisionRow({
   onChange,
   onRemove,
   errorOf,
+  live,
+  onLive,
+  info,
+  canSetPrizes,
 }: {
   readonly division: StudioDivision;
+  readonly live: StudioLive;
+  readonly onLive: (
+    change: (current: StudioLiveDivision) => StudioLiveDivision,
+  ) => void;
+  readonly info: StudioLiveInfo;
+  readonly canSetPrizes: boolean;
   readonly index: number;
   readonly league: boolean;
   readonly currency: string;
@@ -259,6 +315,16 @@ function DivisionRow({
   const entries = entryWord(division);
   const kob = division.format === "kob-qob";
   const moreId = `ev-division-more-${division.key}`;
+  const own = divisionLive(live, division.key);
+  const rule = entryRuleOf(live, division.key);
+  const prize = prizeOf(live, division.key);
+  const junior = isJuniorDivision(division);
+  const saved = division.id
+    ? info.prizes?.divisions.find((entry) => entry.divisionId === division.id)
+    : undefined;
+  const prizeError =
+    prize.mode !== "none" && !junior ? prizeProblem(prize) : undefined;
+  const [prizeOpen, setPrizeOpen] = useState(prize.mode !== "none");
   const moreError =
     errorOf("rating") ?? errorOf("age") ?? errorOf("pools") ?? errorOf("kob");
   return (
@@ -381,6 +447,9 @@ function DivisionRow({
               .filter(Boolean)
               .join(" · ")}
           </span>
+          {rule.access === "members_only" ? (
+            <span className="ev-quiet">Members only</span>
+          ) : null}
         </td>
         <td className="ev-setup__row-actions">
           <Button
@@ -592,6 +661,61 @@ function DivisionRow({
                 </div>
               ) : null}
             </div>
+
+            <div
+              className="ev-studio__sub"
+              data-field={`divisions.${index}.entry`}
+            >
+              <span className="ev-label">Members and non-members</span>
+              <EntryRuleEditor
+                follow={{
+                  following: !own.entry,
+                  eventWords: entryRuleWords(live.entry, info.memberships),
+                  onChange: (following) =>
+                    onLive((current) => {
+                      const rest = current.prize
+                        ? { prize: current.prize }
+                        : {};
+                      return following
+                        ? rest
+                        : { ...rest, entry: { ...live.entry } };
+                    }),
+                }}
+                info={info}
+                name={label}
+                onChange={(entry) =>
+                  onLive((current) => ({ ...current, entry }))
+                }
+                rule={rule}
+              />
+            </div>
+
+            {junior && prize.mode === "none" ? null : (
+              <details
+                className="ev-prize__advanced"
+                data-field={`divisions.${index}.prize`}
+                onToggle={(event) => setPrizeOpen(event.currentTarget.open)}
+                open={prizeOpen}
+              >
+                <summary>
+                  <span>Prize money</span>
+                  <span className="ev-quiet">Advanced, adult divisions</span>
+                </summary>
+                <PrizeEditor
+                  canSet={canSetPrizes}
+                  currency={currency}
+                  error={prizeError}
+                  info={info}
+                  junior={junior}
+                  name={label}
+                  onChange={(next) =>
+                    onLive((current) => ({ ...current, prize: next }))
+                  }
+                  prize={prize}
+                  saved={saved}
+                />
+              </details>
+            )}
           </td>
         </tr>
       ) : null}

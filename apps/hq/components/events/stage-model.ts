@@ -7,9 +7,14 @@
  * Each stage is reached by a person's confirmed action that an existing
  * procedure performs (`publishSession`, `closeEventRegistration`,
  * `finalizeDivisionSeeding` / `finalizeDivisionDraw`,
- * `updateDivisionMatchSchedule`, `publishTournamentLive`). A stage can be
- * undone only while the next one does not depend on it; the words say when
- * it cannot and why.
+ * `updateDivisionMatchSchedule`, `publishTournamentLive`,
+ * `operator.live.finishEvent`, `confirmResults`). A stage can be undone
+ * only while the next one does not depend on it; the words say when it
+ * cannot and why.
+ *
+ * Finished has two halves, which the server names (`phase`): results open
+ * (they can still be recorded and corrected) and results confirmed (locked,
+ * final placings stored; the owner can reopen them).
  */
 
 export type StageId =
@@ -64,8 +69,21 @@ export interface StageInput {
   /** People entered and not cancelled or refunded. */
   readonly players: number;
   readonly entries: number;
+  /** Teams entered in any state but withdrawn (a pending team is an entry). */
+  readonly teams?: number;
   readonly canChange: boolean;
+  /** Where Duna Live says the event is (`public.live.finalResults`). */
+  readonly phase?: StagePhase;
+  /** May record results, so may finish the event and confirm results. */
+  readonly canResults?: boolean;
+  /** The club's owner: may reopen confirmed results. */
+  readonly canReopen?: boolean;
 }
+
+export type StagePhase = "upcoming" | "live" | "finished" | "confirmed";
+
+/** Actions a stage offers beside its one next action. */
+export type StageMore = "finish" | "reopen" | "unpublish";
 
 export type StageAction =
   | { readonly kind: "publish" }
@@ -78,6 +96,7 @@ export type StageAction =
   | { readonly kind: "schedule"; readonly label: string }
   | { readonly kind: "go-live" }
   | { readonly kind: "desk" }
+  | { readonly kind: "confirm-results" }
   | { readonly kind: "none"; readonly why?: string };
 
 export type StageUndo =
@@ -107,6 +126,9 @@ export interface StagesView {
   readonly action: StageAction;
   /** Whether the stage the event is in can still be undone. */
   readonly undo: StageUndo;
+  /** Finish event, Reopen results, Unpublish: beside the next action. */
+  readonly more: readonly StageMore[];
+  readonly phase?: StagePhase;
 }
 
 const plural = (count: number, one: string, many = `${one}s`) =>
@@ -126,6 +148,19 @@ export function stageIds(competition: boolean): readonly StageId[] {
 
 /** The furthest stage reached; a stage is reached only after the one before. */
 export function currentStage(input: StageInput): StageId {
+  if (input.phase === "finished" || input.phase === "confirmed")
+    return "finished";
+  // Still live in Duna Live after its planned end: it is finished only
+  // when a person marks it finished.
+  if (
+    input.phase === "live" &&
+    input.competition &&
+    input.status !== "draft" &&
+    input.status !== "completed" &&
+    input.divisions.length > 0 &&
+    input.divisions.every((division) => division.live)
+  )
+    return "live";
   if (input.status === "completed" || (input.past && input.status !== "draft"))
     return "finished";
   if (input.status === "draft") return "draft";
@@ -170,12 +205,24 @@ function detailOf(id: StageId, input: StageInput): string {
         ? "Pools, the draw, courts and times are public. The desk is on."
         : "Play is in progress.";
     case "finished":
-      return "Results are final.";
+      return input.phase === "confirmed"
+        ? "Results are confirmed and final placings are stored."
+        : input.phase === "finished"
+          ? "Play is over. Results are open until you confirm them."
+          : "Results are final.";
   }
 }
 
 function actionOf(current: StageId, input: StageInput): StageAction {
-  if (current === "finished") return { kind: "none" };
+  if (current === "finished") {
+    if (input.phase !== "finished") return { kind: "none" };
+    return input.canResults
+      ? { kind: "confirm-results" }
+      : {
+          kind: "none",
+          why: "Your role can't confirm results. The club's owner, a director or a manager can.",
+        };
+  }
   // Reading the desk needs no right to change the event.
   if (current === "live")
     return input.competition ? { kind: "desk" } : { kind: "none" };
@@ -225,10 +272,16 @@ function undoOf(current: StageId, input: StageInput): StageUndo {
         words: "Nothing is public yet. Change anything in the event's setup.",
       };
     case "published":
+      if (unpublishable(input))
+        return {
+          possible: true,
+          words:
+            "Nobody has entered yet, so the event can be unpublished: it goes back to a private draft and leaves the public page.",
+        };
       return {
         possible: false,
         words:
-          "Publishing can't be undone: the public page is up and people may have entered. To take the event down, cancel it in Settings; entrants are refunded.",
+          "Publishing can't be undone once people have entered: the public page is up. To take the event down, cancel it in Settings; entrants are refunded.",
       };
     case "registration-closed": {
       const final = input.divisions.filter((division) => division.seedsFinal);
@@ -264,12 +317,52 @@ function undoOf(current: StageId, input: StageInput): StageUndo {
         words: `Going live can't be undone: ${plural(input.players, "player")} ${input.players === 1 ? "was" : "were"} told. Courts and times now change on the desk, and the teams affected are told each time.`,
       };
     case "finished":
+      if (input.phase === "finished")
+        return {
+          possible: true,
+          words:
+            "Results are open: record a late score or correct a result, with a reason, until you confirm them.",
+        };
+      if (input.phase === "confirmed")
+        return input.canReopen
+          ? {
+              possible: true,
+              words:
+                "You can reopen confirmed results, with a reason, to correct a match. Confirming again stores new placings and works the prize awards out again.",
+            }
+          : {
+              possible: false,
+              words:
+                "Results are confirmed and locked. Only the club's owner can reopen them, with a reason.",
+            };
       return {
         possible: false,
         words:
           "Results are final. A correction is made from Brackets and results, with a reason.",
       };
   }
+}
+
+/** Published, nobody entered, nothing drawn: the server lets it go back to a draft. */
+function unpublishable(input: StageInput): boolean {
+  return (
+    input.canChange &&
+    input.status !== "draft" &&
+    input.entries === 0 &&
+    input.players === 0 &&
+    (input.teams ?? 0) === 0 &&
+    !input.divisions.some((division) => division.live || division.confirmed > 0)
+  );
+}
+
+function moreOf(current: StageId, input: StageInput): readonly StageMore[] {
+  if (current === "live")
+    return input.competition && input.canResults ? ["finish"] : [];
+  if (current === "finished")
+    return input.phase === "confirmed" && input.canReopen ? ["reopen"] : [];
+  if (current === "published" || current === "registration-closed")
+    return unpublishable(input) ? ["unpublish"] : [];
+  return [];
 }
 
 /** Where the event is, the one next action, and whether it can be undone. */
@@ -296,6 +389,8 @@ export function eventStages(input: StageInput): StagesView {
     summary: `Stage ${index + 1} of ${ids.length}: ${STAGE_LABEL[current]}.`,
     action: actionOf(current, input),
     undo: undoOf(current, input),
+    more: moreOf(current, input),
+    ...(input.phase ? { phase: input.phase } : {}),
   };
 }
 

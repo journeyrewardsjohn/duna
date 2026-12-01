@@ -279,7 +279,7 @@ scheduling stage.
 | Seeded and drawn    | Every division's seeds and draw are final     | Per division, on its page (`finalizeDivisionSeeding`, `finalizeDivisionDraw`) | Redo until the event is live                                                                    |
 | Scheduled           | Every match has a court and a time            | Schedule and courts (`updateDivisionMatchSchedule`)                           | Move anything until the event is live; nobody has been told                                     |
 | Live                | Every division is live                        | Go live (`publishTournamentLive`): says who is told                           | Cannot be undone; courts and times change on the desk and the teams affected are told each time |
-| Finished            | The event is completed or its time has passed | None: it follows the event's own status                                       | Results are corrected from Brackets and results, with a reason                                  |
+| Finished            | A person finishes it (or its time has passed) | Finish event (`operator.live.finishEvent`), then Confirm results              | Results stay open until confirmed; the owner can reopen confirmed results (see H-LIVE-2 below)  |
 
 A stage is reached only after the one before it, so one division behind
 holds the whole event back and is the one the action names. The schedule is
@@ -298,12 +298,64 @@ player (`eventPlayers`) offers Call to court and check-in (the event's
 attendance record). On a phone it is the courts list, then the court.
 A scorer sees only their court; a role without `sessions:write` reads the
 desk and has no controls; the header leaves the event's money out on this
-tab. The steppers enter the final score: point-by-point scoring from HQ is
-not built (scores in play arrive from the scorer's phone or watch).
+tab. The steppers enter the final score; point by point is in H-LIVE-2
+below.
 
-In demo mode the demo club's live event opens the one demo day. A
+In demo mode the demo club's live event opens the Duna Live demo day
+("Golden Hour Open") and its finished event the confirmed one ("Golden Hour
+Classic"); `apps/hq/components/events/live-demo-map.ts` holds the mapping. A
 sixteen-court fixture is in the component gallery at `/tideline/event-desk`
 (development only).
+
+## HQ: scorekeepers, corrections, entry, finishing and prize money (H-LIVE-2)
+
+Code, all under `apps/hq/components/events/`: `live-words.ts` (pure: every
+sentence, and the refusal mapping), `studio-live.ts` (pure: the setup's
+draft), `desk-scoring.tsx`, `desk-members.tsx`, `event-correction.tsx`,
+`event-finish.tsx`, `event-prizes.tsx`, `event-results.tsx`; actions
+`apps/hq/app/(next)/(hq)/events/live-event-actions.ts`. Each screen below is
+one of the "For the surfaces: HQ" items.
+
+| Where                                               | What it shows                                                                                                                                                                                                                                                                                                                                               | Procedures                                                                                                                                                  |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setup, step 2 Divisions, "More"                     | Who can enter this division: same as the event, or its own rule (everyone / members only, chosen plans, every player / captain only). Prize money (advanced, not offered for a division with an age cap): none / fixed per place / a percentage of entry fees with a live sum to 100%. The saved table, pool and "projected at N entries" are the server's. | `entryAccess`, `setEntryAccess`, `prizes`, `setDivisionPrizes`                                                                                              |
+| Setup, step 5 Registration                          | The event's entry rule, and "Who may keep score" with one sentence each                                                                                                                                                                                                                                                                                     | `setEntryAccess`, `scoreAccess`, `setScoreAccess`                                                                                                           |
+| Setup, step 6 Review                                | Both, with a fix row when a prize division got an age cap or a table does not add up (publishing waits)                                                                                                                                                                                                                                                     |                                                                                                                                                             |
+| Desk, each court and the court's panel              | Who keeps score, the capacity, the surface, last heard; the staff lock; the activity line; the point-by-point log; the officiating team. Take over scoring, Remove scorekeeper, Lock to staff, Override score: each confirmed in words that quote what the other person's score sheet will say. After a takeover HQ enters points itself.                   | `takeOverScoring`, `removeScorekeeper`, `lockScoringToStaff`, `overrideScore`, `assignOfficiatingTeam`, `public.live.matchScoring`, `player.live.scoring.*` |
+| Desk, "Let a non-member enter"                      | A person search, a reason, and the people already let in (Take back)                                                                                                                                                                                                                                                                                        | `allowNonMemberEntry`, `entryAccess`                                                                                                                        |
+| Desk "Decided matches", Schedule, a division's page | Correct result: the corrected score, then the server's preview (standings, later matches, a Replay / Let it stand choice per match already played), who is told and what, a reason. Refused because the division moved: the preview is read again.                                                                                                          | `correctMatchResultPreview`, `correctMatchResult`                                                                                                           |
+| Desk and Brackets and results                       | The corrections log (with reasons, staff only). A corrected match carries a small mark wherever HQ lists it.                                                                                                                                                                                                                                                | `corrections`                                                                                                                                               |
+| The stage header                                    | Finish event (what blocks it, what is left unplayed); Confirm results (placings per division, what an entrant is told, what blocks it); Reopen results (owner, reason, "also go back to live"); Unpublish (published, nobody entered)                                                                                                                       | `finishEventPreview`, `finishEvent`, `confirmResultsPreview`, `confirmResults`, `reopenResults`, `unpublishEvent`, `public.live.finalResults`               |
+| Overview                                            | Where the results stand, the final placings, the published prize tables and the event's total pool; for `payments:read` the fee totals behind a percentage pool and the prize awards (mark paid with "how", mark owed again, edit the split). It says the club pays winners itself.                                                                         | `prizes`, `markPrizeAward`, `editPrizeSplit`                                                                                                                |
+
+**How the setup saves.** Entry rules, who may keep score and prize money are
+kept in the draft and sent after each save of the draft, only for what
+changed (`liveChanges`). A setting the server refuses does not fail the
+draft: the step says which one was not stored, in the server's words, with
+the reference. An event not saved yet has no prize table to show; plans can
+be chosen once it is saved.
+
+**Money.** HQ formats amounts the server returned and nothing else: the pool,
+each place of a percentage table, the total and the awards are never added
+up, split or projected in the browser. The fee totals and the awards are
+absent from the answer for a role without `payments:read`, so a coach, the
+front desk and a scorer see the prize table alone
+(`live-words.test.ts` asks the server as each role).
+
+**Refusals** (`refusalWords`): a role refusal says who can do it; Duna
+Live's own sentences are shown as written; a validator's answer or a fault
+becomes a plain sentence for the code. Each carries the request's reference.
+
+**Two reads added for HQ:** `operator.live.scoreAccess({ sessionId })`
+(`sessions:read`) answers the event's "Who may keep score", and a staff match
+card carries `officiatingTeam`.
+
+**Not built in HQ.** Voiding an award by hand (the server voids an award
+only when results are confirmed again). A result override of the whole match
+from the Override dialog (the desk's End match records a whole result;
+Override sets the set in play). In demo mode the Schedule and Brackets tabs
+are HQ fixtures that Duna Live does not know, so "Correct result" there keeps
+the simple form; the desk uses the server's preview.
 
 ## Demo mode
 
@@ -369,8 +421,74 @@ The public pages and the signed-in player's day, in `apps/web`
   (`packages/api/src/services/live/demo-day.ts`). It is reached by its
   address and is not in the demo listings.
 - **Still on the old design:** `/matches/[matchId]`, the scorer at
-  `/app/score/live`, `/live/[matchId]` for a match outside an event, and the
-  predictions of a club event (`/events/[slug]/predictions`).
+  `/app/score/live` (matches outside an event only), `/live/[matchId]` for a
+  match outside an event, and the predictions of a club event
+  (`/events/[slug]/predictions`).
+
+### After LIVE-API-2 (SITE-LIVE-2)
+
+Browser tests: `tests/e2e/site-live-2.spec.ts`. Pure rules and their tests:
+`components/live/live-model.ts`, `event-extras-model.ts`,
+`score-sheet-model.ts`.
+
+| Address                              | What it shows                                                                                   |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `/events/[slug]/matches/[matchId]`   | One match point by point: sets, the points of the set in play, who serves, the run of play      |
+| `/events/[slug]/results`             | Final placings per division once results are confirmed, with the published prize beside a place |
+| `/app/events/[slug]/score/[matchId]` | The score sheet: keep score of an event match from a browser                                    |
+
+- **Point by point.** The live panel, court cards, bracket and schedule
+  rows show the set in play from the match card's `points` (digits roll, the
+  serving side is said in words). The run of play is drawn from
+  `public.live.matchScoring`; on the event page it is read with the page and
+  asked for again only when the snapshot says the match's point log moved,
+  so there is no second timer. The match page polls
+  `/api/live/match/[matchId]` by its own version (5 s in play). No match
+  page is indexable, for the reason no player page is.
+- **Who keeps score** is one line from `scorekeeper`: "Scored by the
+  officiating team", "Scored by staff", "Scored by Mara L." (a named staff
+  member or official reads "Scored by Dana Okafor (staff)"). A person with
+  no `displayName` is shown by capacity alone. A `result-pending` match says
+  "Result waiting for confirmation".
+- **Keep score from the web.** The public match page and "my day" offer
+  "Keep score" only when `player.live.scoring.state` says this person may
+  claim, and say why not in the server's words otherwise. The sheet uses
+  `claim`, `heartbeat`, `recordPoint`, `endSet`, `endMatchPreview`,
+  `endMatch` and `release` with `surface: "web"`; `/app/score/live?match=`
+  redirects an event's match to it, so the web no longer sends an event
+  match through `player.appendMatchEvents`. Every entry is written to the
+  browser's storage before it is sent, sent oldest first and kept until the
+  server holds it; the page always says how many are waiting, says
+  "Offline" in words, and asks before the tab closes with entries unsent.
+  The point that would end the match asks first and shows who advances.
+  When the server ends the turn (taken over, removed, replaced after three
+  silent minutes, locked to staff) the sheet says why and unsent entries
+  can only be put aside. A reload resumes when the server still names this
+  person and this browser held the turn; on another browser it asks before
+  moving the turn.
+- **Corrections.** A corrected match carries "Corrected 4:50 PM" on the
+  schedule, the bracket, a day and its own page; one kept after a correction
+  reads "Result corrected after play". A team's day says in one sentence
+  what the correction changed for them, built from the team's own matches.
+  The reason is never requested or shown. A replay is simply the new match
+  the server returns.
+- **Members only.** `public.live.entryAccess`: the chip, the memberships by
+  name, who on the team needs one and a link to the club's page, on the
+  event and on each division. A signed-in person sees the server's own
+  refusal (`player.live.entryAccess`) and no Register link; a signed-out
+  one is asked to sign in. No price comes from these answers.
+- **Finished and confirmed.** `event.phase` changes the hero chip
+  ("Finished", "Results confirmed"), removes the live panel and the floating
+  action, and puts "Results" / "Final results" second in the section index.
+  A player's day ends with their placing.
+- **Prize money.** `public.live.prizes`: the total prize pool at a glance,
+  the pool on each prize division and a table per division, with "Projected
+  at N entries" while `basis` is `projected`. Beside a final placing the page
+  shows the amount of the table row the place falls in; when teams sharing a
+  place span rows that pay differently, the split is not a published number
+  and none is shown. The sharing description leads with the pool. The
+  event's JSON-LD is unchanged: schema.org has no prize property for an
+  event.
 
 ## The apps (M-LIVE)
 
@@ -1180,8 +1298,11 @@ rules)`. Check again when a stream is shown, not only when it is attached:
 - **Sending prize money through Duna Pay.** Awards are records; the seam is
   `PRIZE_PAYOUT_SEAM`.
 - Rating a desk-entered result (a correction of a rated result is built).
-- Moving the Pro, Player and web score sheets to `player.live.scoring.*`
-  (they work through the older procedures, which pass the same gate).
+- Moving the Pro and Player score sheets to `player.live.scoring.*` (they
+  work through the older procedures, which pass the same gate). The web
+  score sheet has moved (SITE-LIVE-2).
+- On the web: a timeout from the score sheet, and the Markdown companion of
+  an event does not yet list prize money, entry access or final results.
 - The members-only check on waitlist promotion of an entry with **no
   division** (an individual registration): that promotion is the database's
   own function. Entry itself is checked; division (team) promotion is.

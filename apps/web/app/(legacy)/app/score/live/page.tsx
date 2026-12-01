@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { LiveScoreboard } from "@/components/live-scoreboard";
 import { getServerCaller } from "@/lib/api";
 
@@ -46,6 +47,14 @@ export default async function ScorePage({
   const query = await searchParams;
   const initialWatchScores = parseWatchScores(query.watch);
   const caller = await getServerCaller();
+  // An event's match is scored on Duna Live's score sheet
+  // (`player.live.scoring.*`): this page keeps matches outside an event.
+  if (query.match) {
+    const place = await caller.public.live
+      .matchEvent({ matchId: query.match })
+      .catch(() => undefined);
+    if (place) redirect(`/app/events/${place.slug}/score/${query.match}`);
+  }
   const [dashboard, publicPlayers, venues, initialMatch] = await Promise.all([
     caller.player.dashboard(),
     caller.public.players({ limit: 50 }),

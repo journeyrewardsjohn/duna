@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import { EventBrackets } from "@/components/events/event-brackets";
+import { EventCorrections } from "@/components/events/event-results";
 import { EventScreen, eventPage } from "@/components/events/event-screen";
 
-/** An event › Brackets and results: pools, standings and the bracket. */
+/** An event › Brackets and results: pools, standings, the bracket, final placings and the corrections log. */
 export default async function EventBracketsPage({
   params,
 }: {
@@ -23,6 +24,9 @@ export default async function EventBracketsPage({
         permissions={loaded.context.permissions}
         view={loaded.view}
       />
+      {loaded.live ? (
+        <EventCorrections live={loaded.live} timeZone={loaded.view.timeZone} />
+      ) : null}
     </EventScreen>
   );
 }

@@ -156,6 +156,8 @@ const liveMatchShape = z.object({
   scorekeeper: liveScorekeeperSchema.optional(),
   /** Only club staff may keep score of this match (staff answers only). */
   scoringLockedToStaff: z.boolean().optional(),
+  /** The team assigned to officiate this match (staff answers only). */
+  officiatingTeam: liveTeamSchema.optional(),
   /** The match's public activity line: the latest change, without names. */
   activity: liveMatchActivitySchema.optional(),
   /**

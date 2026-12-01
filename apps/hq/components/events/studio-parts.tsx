@@ -17,6 +17,7 @@ import { upload } from "@vercel/blob/client";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createEventMediaPath, optimizeImageUpload } from "@/lib/media-storage";
 import type { StudioContext } from "./events-data";
+import type { Prizes } from "./live-words";
 import {
   addKobStage,
   fitKobToField,
@@ -36,6 +37,28 @@ export interface StepProps {
   readonly context: StudioContext;
   /** The error for a field, once the person tried to move on. */
   readonly errorOf: (field: string) => string | undefined;
+  /** What Duna Live holds for this event (memberships, saved prize tables). */
+  readonly liveInfo: StudioLiveInfo;
+}
+
+/**
+ * What the setup knows from Duna Live. `unsaved`: the event is not saved
+ * to Duna yet, so there is nothing to read; what the person sets is kept
+ * with the draft and sent when it is saved.
+ */
+export interface StudioLiveInfo {
+  readonly state: "unsaved" | "loading" | "ready" | "failed";
+  readonly memberships: readonly {
+    readonly id: string;
+    readonly name: string;
+  }[];
+  /** The saved event's prize tables and total, as the server answers them. */
+  readonly prizes?: Prizes;
+  readonly message?: string;
+  readonly reference?: string;
+  /** What the last save could not store, in words. */
+  readonly unsaved: readonly string[];
+  readonly retry: () => void;
 }
 
 export const options = <Value extends string>(

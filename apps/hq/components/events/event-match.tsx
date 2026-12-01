@@ -1,6 +1,7 @@
 import { NetScore } from "@duna/ui/tideline";
 import type { ReactNode } from "react";
 import { timeWords, type MatchView } from "./events-model";
+import { MatchCorrectedMark } from "./live-event-context";
 
 /** A match's state as one of the score card's designed states. */
 export function scoreStatus(match: MatchView): string {
@@ -35,7 +36,8 @@ export function MatchCard({
     >
       <div className="ev-match__head">
         <span>
-          {match.divisionName} · {match.label}
+          {match.divisionName} · {match.label}{" "}
+          <MatchCorrectedMark matchId={match.id} />
         </span>
         <span>
           {[

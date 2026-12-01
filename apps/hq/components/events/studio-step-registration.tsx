@@ -19,23 +19,37 @@ import {
   type StudioPolicy,
   type StudioStep,
 } from "./studio-model";
+import {
+  divisionLive,
+  entryRuleOf,
+  entryRuleWords,
+  liveOf,
+} from "./studio-live";
+import {
+  EntryRuleEditor,
+  LiveInfoNotice,
+  ScoreAccessChoice,
+} from "./studio-live-parts";
 import { Group, Spot, type StepProps } from "./studio-parts";
 
 /**
  * Step 5: registration. When entries open and close, the waitlist, your
  * approval, the refund rule, the low-attendance rule, the waivers and
- * policies entrants accept, and who can enter (set per division).
+ * policies entrants accept, who can enter (everyone or the club's members;
+ * a division can have its own rule) and who may keep score.
  */
 export function RegistrationStep({
   draft,
   update,
   context,
   errorOf,
+  liveInfo,
   onGo,
 }: StepProps & {
   readonly onGo: (step: StudioStep, field?: string) => void;
 }) {
   const rules = draft.rules;
+  const live = liveOf(draft);
   const setRules = (change: Partial<StudioDraft["rules"]>) =>
     update((current) => ({
       ...current,
@@ -326,29 +340,75 @@ export function RegistrationStep({
         </div>
       </Group>
 
-      <Group description="Limits are set per division." title="Who can enter">
+      <Group
+        description="The event's rule. A division can have its own, under More in Divisions."
+        title="Who can enter"
+      >
+        <Spot field="live.entry">
+          <EntryRuleEditor
+            info={liveInfo}
+            name="this event"
+            onChange={(entry) =>
+              update((current) => ({
+                ...current,
+                live: { ...liveOf(current), entry },
+              }))
+            }
+            rule={live.entry}
+          />
+        </Spot>
         <ul className="ev-setup__who">
           {draft.divisions.map((division, index) => (
             <li key={division.key}>
               <strong>{division.name.trim() || `Division ${index + 1}`}</strong>
               <span className="ev-quiet">
-                {[GENDER_WORDS[division.gender], limitsWords(division)]
+                {[
+                  GENDER_WORDS[division.gender],
+                  limitsWords(division),
+                  entryRuleWords(
+                    entryRuleOf(live, division.key),
+                    liveInfo.memberships,
+                  ),
+                ]
                   .filter((word) => word !== "Anyone")
                   .join(" · ")}
+                {divisionLive(live, division.key).entry
+                  ? " (its own rule)"
+                  : ""}
               </span>
             </li>
           ))}
         </ul>
-        <p className="ev-quiet">
-          Anyone who fits a division can enter. Entry can&apos;t be limited to
-          the club&apos;s members yet.
-        </p>
         <div className="ev-actions">
           <Button onClick={() => onGo("divisions")} size="sm" variant="ghost">
-            Change limits in Divisions
+            Change a division in Divisions
           </Button>
         </div>
       </Group>
+
+      <Group
+        description="Applies to every match of the event. On the event-day desk the club can take over, remove a scorekeeper or lock a match to staff."
+        title="Who may keep score"
+      >
+        <Spot field="live.scoreAccess">
+          <ScoreAccessChoice
+            onChange={(scoreAccess) =>
+              update((current) => ({
+                ...current,
+                live: { ...liveOf(current), scoreAccess },
+              }))
+            }
+            value={live.scoreAccess}
+          />
+        </Spot>
+        <p className="ev-quiet">
+          A final score from club staff or the officiating team stands at once.
+          One from a player or a member waits for the other team or the desk.
+          The team that officiates a match is assigned on the event-day desk,
+          once the draw is made.
+        </p>
+      </Group>
+      <LiveInfoNotice info={liveInfo} />
     </div>
   );
 }

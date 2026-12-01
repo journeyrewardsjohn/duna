@@ -132,6 +132,7 @@ import {
 } from "../services/live/entry-access";
 import {
   assignOfficiatingTeam,
+  loadScoreAccess,
   setScoreAccess,
 } from "../services/live/scorekeeper";
 import {
@@ -465,6 +466,18 @@ export const liveEventOperatorProcedures = {
           }),
       );
     }),
+  /** The event's "Who may keep score" as it stands. */
+  scoreAccess: organizationProcedure("sessions:read")
+    .input(liveOperatorEntryAccessInputSchema)
+    .output(liveScoreAccessAnswerSchema)
+    .query(({ input, ctx }) =>
+      guardedLive(async () => {
+        if (usesDemoData())
+          return liveEventDemo.scoreAccess({ sessionId: input.sessionId });
+        await ownedEvent(ctx.organizationId, input.sessionId);
+        return loadScoreAccess({ sessionId: input.sessionId });
+      }),
+    ),
   /** The event's "Who may keep score". */
   setScoreAccess: manage
     .input(liveSetScoreAccessInputSchema)
