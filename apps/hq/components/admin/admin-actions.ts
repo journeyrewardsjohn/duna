@@ -181,3 +181,117 @@ export async function changeStreamHostAction(input: {
     streamHostRefusals,
   );
 }
+
+/** A flag's settings as typed: a JSON object, or nothing if it is not one. */
+function flagConfiguration(
+  source: string,
+): Readonly<Record<string, unknown>> | undefined {
+  try {
+    const parsed: unknown = JSON.parse(source.trim() || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Readonly<Record<string, unknown>>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const flagInputProblem = (reason: string, configuration: unknown) =>
+  reason.trim().length < 10
+    ? "Give a reason of at least 10 characters: it is written to the audit log."
+    : configuration === undefined
+      ? 'The settings must be a JSON object, like {} or {"limit": 5}.'
+      : undefined;
+
+const invalid = (message: string) =>
+  ({ ok: false, code: "invalid", message }) as const;
+
+/** Creates a feature flag for a scope (Super Admin; audited with its reason). */
+export async function createFeatureFlagAction(input: {
+  readonly key: string;
+  readonly organizationId?: string;
+  readonly market?: string;
+  readonly enabled: boolean;
+  readonly configuration: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<SetupResult<{ readonly key: string; readonly enabled: boolean }>> {
+  const configuration = flagConfiguration(input.configuration);
+  const problem = !input.key.trim()
+    ? "Choose the flag's key."
+    : flagInputProblem(input.reason, configuration);
+  if (problem || !configuration) return invalid(problem ?? "");
+  return run(
+    "createFeatureFlag",
+    "/admin/flags",
+    async (caller) => {
+      const result = await caller.admin.createFeatureFlag({
+        key: input.key.trim(),
+        organizationId: input.organizationId || undefined,
+        market: input.market?.trim() || undefined,
+        enabled: input.enabled,
+        configuration,
+        reason: input.reason.trim(),
+        confirmed: true,
+        idempotencyKey: input.idempotencyKey,
+      });
+      return { key: result.key, enabled: result.enabled };
+    },
+    ["CONFLICT", "PRECONDITION_FAILED"],
+  );
+}
+
+/** Turns a flag on or off, or changes its settings (Super Admin; audited). */
+export async function updateFeatureFlagAction(input: {
+  readonly flagId: string;
+  readonly enabled: boolean;
+  readonly configuration: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<SetupResult<{ readonly key: string; readonly enabled: boolean }>> {
+  const configuration = flagConfiguration(input.configuration);
+  const problem = flagInputProblem(input.reason, configuration);
+  if (problem || !configuration) return invalid(problem ?? "");
+  return run(
+    "updateFeatureFlag",
+    "/admin/flags",
+    async (caller) => {
+      const result = await caller.admin.updateFeatureFlag({
+        flagId: input.flagId,
+        enabled: input.enabled,
+        configuration,
+        reason: input.reason.trim(),
+        confirmed: true,
+        idempotencyKey: input.idempotencyKey,
+      });
+      return { key: result.key, enabled: result.enabled };
+    },
+    ["CONFLICT", "PRECONDITION_FAILED"],
+  );
+}
+
+/** Puts the demo dataset into the QA club, or takes it out (Super Admin; audited). */
+export async function setDemoDataAction(input: {
+  readonly enabled: boolean;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<SetupResult<{ readonly enabled: boolean }>> {
+  if (input.reason.trim().length < 10)
+    return invalid(
+      "Give a reason of at least 10 characters: it is written to the audit log.",
+    );
+  return run(
+    "setDemoData",
+    "/admin/flags",
+    async (caller) => {
+      const result = await caller.admin.setDemoData({
+        enabled: input.enabled,
+        reason: input.reason.trim(),
+        confirmed: true,
+        idempotencyKey: input.idempotencyKey,
+      });
+      return { enabled: result.enabled };
+    },
+    ["CONFLICT", "PRECONDITION_FAILED"],
+  );
+}

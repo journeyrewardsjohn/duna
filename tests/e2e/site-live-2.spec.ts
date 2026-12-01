@@ -287,7 +287,7 @@ test.describe("keeping score from the web", () => {
     await page.evaluate(() => localStorage.clear());
   });
 
-  test("the old scorer hands an event match to the new sheet", async ({
+  test("the casual scorer hands an event match to the event sheet", async ({
     page,
   }) => {
     await page.goto(`/app/score/live?match=${COURT_6}`, {

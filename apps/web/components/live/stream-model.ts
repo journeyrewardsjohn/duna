@@ -28,15 +28,16 @@ export type StreamView =
   | { readonly kind: "embed"; readonly embedUrl: string; readonly url: string }
   /** The service does not play inside another page: a labelled new tab. */
   | { readonly kind: "outside"; readonly url: string }
-  /** A camera in the Duna app: listed here, played in the app. */
-  | { readonly kind: "duna" };
+  /** A camera in the Duna app: its recording plays here, when it may. */
+  | { readonly kind: "duna"; readonly videoId: string };
 
 export function streamView(
   stream: LiveStream,
   frameSources: readonly string[] = STREAM_FRAME_SOURCES,
 ): StreamView {
   const play = stream.play;
-  if (play.mode === "duna_capture") return { kind: "duna" };
+  if (play.mode === "duna_capture")
+    return { kind: "duna", videoId: play.videoId };
   if (
     play.mode === "embed" &&
     isFramableStreamEmbed(play.embedUrl, frameSources)
@@ -52,6 +53,18 @@ export function streamName(stream: LiveStream): string {
   if (stream.deviceLabel) return stream.deviceLabel;
   if (stream.source === "duna_capture") return "Duna camera";
   return stream.service ? `${stream.service} stream` : "Stream";
+}
+
+/**
+ * The chip beside a stream that is not live: a recording, or a Duna camera
+ * that stopped answering (it shows as live again if it comes back).
+ */
+export function streamStatusWords(
+  status: LiveStream["status"],
+): string | undefined {
+  if (status === "ended") return "Ended";
+  if (status === "lost") return "Camera lost signal";
+  return undefined;
 }
 
 /** "From the club · YouTube": who added it and where it plays. */
@@ -71,7 +84,7 @@ export function settingWords(setting: StreamSetting): string {
     case "off":
       return "Streams are off for this event.";
     default:
-      return "Streams are added by the club, players in this match, their families and Duna Premium members. The club can remove any stream.";
+      return "Streams are added by the club and its staff, players in this match, their families and Duna Premium members. The club can remove any stream.";
   }
 }
 
@@ -81,7 +94,7 @@ export function addingAsWords(
 ): string {
   switch (relation) {
     case "club":
-      return "You're adding this as the club. It shows as “From the club”.";
+      return "You're adding this as the club's staff. It shows as “From the club”.";
     case "participant":
       return "You're adding this as a player in this match. It shows with your first name and last initial.";
     case "guardian_of_participant":
@@ -147,4 +160,67 @@ export function selectedStream(
   chosenId: string | undefined,
 ): LiveStream | undefined {
   return streams.find((stream) => stream.id === chosenId) ?? streams[0];
+}
+
+/**
+ * What the server said when a Duna camera's recording was asked for, after
+ * the visitor pressed play (`/api/video/playback`).
+ */
+export type CaptureAnswer =
+  | { readonly kind: "ready"; readonly playable: boolean }
+  /** It may be watched but has nothing to play yet. */
+  | { readonly kind: "not_ready" }
+  /** Private, removed or unknown: the server does not say which. */
+  | { readonly kind: "refused" }
+  /** The request itself did not get through. */
+  | { readonly kind: "failed" };
+
+export type CaptureState = "play" | "on-its-way" | "private" | "failed";
+
+/**
+ * What a Duna camera shows once play was pressed. A camera that is still
+ * filming keeps its recording on the phone until it is uploaded, so a
+ * refusal while it is live reads "on its way"; after it ended, a refusal
+ * means its owner kept it private.
+ */
+export function captureState(
+  status: LiveStream["status"],
+  answer: CaptureAnswer,
+): CaptureState {
+  switch (answer.kind) {
+    case "ready":
+      return answer.playable ? "play" : "on-its-way";
+    case "not_ready":
+      return "on-its-way";
+    case "refused":
+      return status === "live" ? "on-its-way" : "private";
+    case "failed":
+      return "failed";
+  }
+}
+
+export function captureWords(
+  state: Exclude<CaptureState, "play">,
+  status: LiveStream["status"],
+): { readonly title: string; readonly note: string } {
+  switch (state) {
+    case "private":
+      return {
+        title: "Recording kept private",
+        note: "The person who filmed this angle kept the recording to themselves.",
+      };
+    case "failed":
+      return {
+        title: "This camera could not be opened",
+        note: "Check your connection and try again.",
+      };
+    default:
+      return {
+        title: "Recording on its way",
+        note:
+          status === "live"
+            ? "This camera is filming now. Its recording shows here after the match, if the person filming makes it public."
+            : "The recording is still being prepared. Look again in a few minutes.",
+      };
+  }
 }

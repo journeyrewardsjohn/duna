@@ -1,5 +1,6 @@
 "use server";
 
+import { notSetUpMessage } from "@/lib/setup-message";
 import { scheduleDemoBlock, scheduleDemoIds } from "@duna/core/demo/schedule";
 import { log } from "@duna/observability";
 import { localDateOf, localMinuteOf, weekdayOfDate } from "@duna/scheduling";
@@ -115,8 +116,7 @@ async function run<T>(
       return {
         ok: false,
         code: "not-configured",
-        message:
-          "This isn't set up in this environment yet. Nothing was changed.",
+        message: await notSetUpMessage(),
         reference: requestId,
       };
     }

@@ -91,7 +91,9 @@ test("inviting someone goes through a review, and a double click sends once", as
   // Demo has no connected database: the honest answer, nothing sent twice.
   await expect(
     page
-      .getByText(/isn't configured yet|Invitation sent|Invitation created/)
+      .getByText(
+        /isn't (available|set up) yet|Invitation sent|Invitation created/,
+      )
       .first(),
   ).toBeVisible();
   expect(actions).toHaveLength(1);

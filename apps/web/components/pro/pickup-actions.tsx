@@ -22,7 +22,7 @@ import { type ReactNode, useState, useTransition } from "react";
 import {
   searchTeammatesAction,
   startEventCheckoutAction,
-} from "@/app/(legacy)/app/checkout/[slug]/actions";
+} from "@/app/(next)/(app)/app/checkout/[slug]/actions";
 import {
   cancelPickupAction,
   createPlayerEventNoteAction,

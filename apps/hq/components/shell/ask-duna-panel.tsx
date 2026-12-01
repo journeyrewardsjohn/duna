@@ -1,5 +1,6 @@
 "use client";
 
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import type { AskDunaEffort } from "@duna/api/ask-duna-contracts";
 import { hqHref } from "@duna/core/hq-routes";
 import { DunaMark } from "@duna/ui";
@@ -73,16 +74,21 @@ function AskUnavailable({ session }: { readonly session: ShellSession }) {
       );
     case "not-configured":
       return (
-        <NotConfigured
-          canSetUp={session.roles.includes("super-admin")}
+        <SetupNeeded
           compact
           feature="Ask Duna"
           needs="the Duna AI service"
-          owner="Duna support"
           setup={
-            <Button href={hqHref("adminAskDuna")} size="sm" variant="secondary">
-              Open Ask Duna settings
-            </Button>
+            // Duna staff switch it on; a club's owner reads who does.
+            session.roles.includes("super-admin") ? (
+              <Button
+                href={hqHref("adminAskDuna")}
+                size="sm"
+                variant="secondary"
+              >
+                Open Ask Duna settings
+              </Button>
+            ) : undefined
           }
         />
       );

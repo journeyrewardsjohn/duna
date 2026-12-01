@@ -1,14 +1,9 @@
 "use client";
 
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import type { TrainingDrillsInterpretation } from "@duna/api";
 import { Icon } from "@duna/ui/icons";
-import {
-  Button,
-  FeatureOff,
-  NotConfigured,
-  ProposalCard,
-  useAction,
-} from "@duna/ui/tideline";
+import { Button, FeatureOff, ProposalCard, useAction } from "@duna/ui/tideline";
 import { useState } from "react";
 import { interpretDrillAction } from "@/app/(next)/(hq)/training/actions";
 import { unwrap } from "../money/money-action-result";
@@ -104,11 +99,10 @@ export function DrillInterpret({
   }
   if (state === "not-configured") {
     return (
-      <NotConfigured
+      <SetupNeeded
         compact
         feature="Duna writing the coaching notes"
         needs="Duna's AI service"
-        owner="Duna support"
       />
     );
   }

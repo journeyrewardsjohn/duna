@@ -1,0 +1,182 @@
+/*
+ * The Duna Vision remote (`vr-*`, WEB-LAST), on the link-landing frame
+ * (`jn-*`): the camera preview with the court drawn over it and the anchors
+ * a person drags, and the recording setup. Tokens only, in the `app` layer.
+ * Marks drawn over the camera image use the on-surface ink so they read on
+ * any footage.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .vr-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+    }
+
+    .vr-layout {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-5);
+
+      @media (min-width: 1024px) {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        align-items: start;
+      }
+    }
+
+    .vr-card {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-4);
+      padding: var(--td-space-5);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+
+      @media (max-width: 767px) {
+        padding: var(--td-space-4);
+      }
+    }
+
+    .vr-h2 {
+      margin: 0;
+      font: var(--td-type-heading-20);
+    }
+
+    .vr-stage {
+      position: relative;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--td-radius-field);
+      background: var(--td-brand-night-court);
+      touch-action: none;
+
+      & img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+    }
+
+    .vr-waiting {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: var(--td-space-2);
+      padding: var(--td-space-4);
+      color: var(--td-on-sf);
+      text-align: center;
+
+      & span {
+        color: var(--td-on-sf-muted);
+        font: var(--td-type-meta);
+      }
+    }
+
+    .vr-court {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+
+      & polygon {
+        fill: var(--td-glass-fill);
+        stroke: var(--td-on-sf);
+        stroke-width: 0.6;
+        vector-effect: non-scaling-stroke;
+      }
+
+      & line {
+        stroke: var(--td-on-sf);
+        stroke-width: 0.5;
+        vector-effect: non-scaling-stroke;
+      }
+    }
+
+    .vr-court__ground {
+      stroke-dasharray: 2 2;
+    }
+
+    .vr-court__top,
+    .vr-court__antenna {
+      stroke: var(--td-brand-dune);
+    }
+
+    .vr-anchor {
+      position: absolute;
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      padding: 0;
+      border: 2px solid var(--td-brand-night-court);
+      border-radius: var(--td-radius-pill);
+      background: var(--td-brand-salt);
+      color: var(--td-brand-night-court);
+      font: var(--td-type-label);
+      font-variant-numeric: tabular-nums;
+      translate: -50% -50%;
+      cursor: grab;
+      touch-action: none;
+
+      &[data-kind] {
+        background: var(--td-brand-dune);
+      }
+
+      &[data-offscreen] {
+        border-style: dashed;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--td-on-sf);
+        outline-offset: 2px;
+      }
+    }
+
+    .vr-set {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      border: 0;
+
+      & legend {
+        padding: 0;
+        margin-block-end: var(--td-space-2);
+        font: var(--td-type-label);
+      }
+
+      & .td-meta {
+        margin: 0;
+      }
+    }
+
+    .vr-choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .vr-range {
+      display: grid;
+      gap: var(--td-space-2);
+      font: var(--td-type-label);
+
+      & input {
+        width: 100%;
+        min-height: 44px;
+        accent-color: var(--td-action);
+      }
+    }
+  }
+}

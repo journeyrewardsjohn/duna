@@ -115,6 +115,29 @@
       inset-inline-end: var(--td-space-4);
     }
 
+    /* The question a refused dismissal asks while input is unsaved. */
+    .td-dialog__discard {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-3);
+      align-items: center;
+      justify-content: space-between;
+      background: var(--td-attention-wash);
+      padding: var(--td-space-3) var(--td-space-4);
+      border-radius: var(--td-radius-md);
+    }
+
+    .td-dialog__discard-words {
+      margin: 0;
+      font: var(--td-type-body);
+    }
+
+    .td-dialog__discard-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
     .td-dialog__actions {
       display: flex;
       flex-wrap: wrap;

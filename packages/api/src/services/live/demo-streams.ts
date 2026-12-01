@@ -43,7 +43,7 @@ import {
 } from "./stream-rules";
 import { LiveError } from "./types";
 
-const VERSION = "demo.streams.1";
+const VERSION = "demo.streams.2";
 
 /**
  * The demo reads the owner's list as shipped, not the list a Super Admin
@@ -72,6 +72,10 @@ export const liveDemoStreamIds = {
   fan: demoId("live", 4002),
   reported: demoId("live", 4003),
   classic: demoId("live", 4004),
+  /** Court 4: a second camera a player in the match invited. */
+  camera: demoId("live", 4005),
+  /** The made-up video that camera records into: nothing plays from it. */
+  cameraVideo: demoId("live", 4801),
   /** Court 4: the club's stream. */
   court4Match: liveDemoDayIds.match(1, 2),
   /** Court 6: a Fan video. */
@@ -79,6 +83,13 @@ export const liveDemoStreamIds = {
   /** Court 7: a Fan video three viewers reported. */
   court7Match: liveDemoDayIds.match(1, 3),
 } as const;
+
+/**
+ * The player who invited the second camera on Court 4: the first player of
+ * the first team in that match (seed 4, checked by the demo's test). A constant, because the match cards count
+ * these streams and so cannot be read while seeding them.
+ */
+const COURT_4_INVITER = liveDemoDayIds.person(1, 4, 0);
 
 const settingOfDemo = (sessionId: string): StreamSetting =>
   sessionId === liveDemoClassicIds.session ? "club_only" : "on";
@@ -112,7 +123,29 @@ function seed(): StreamRow[] {
     ...values,
   });
   const final = liveDemoClassic().divisions[0]?.matches.at(-1);
+  const inviter = COURT_4_INVITER;
   return [
+    ...(inviter
+      ? [
+          row({
+            id: liveDemoStreamIds.camera,
+            sessionId: liveDemoDayIds.session,
+            matchId: liveDemoStreamIds.court4Match,
+            addedByPersonId: FAN,
+            relation: "fan",
+            sourceKind: "duna_capture",
+            linkUrl: null,
+            linkHost: null,
+            captureRef: liveDemoStreamIds.cameraVideo,
+            invitedByPersonId: inviter,
+            invitedRelation: "participant",
+            video: "",
+            ago: 6,
+            // Still filming: the recorder touched it a moment ago.
+            captureTouchedAt: at(0.5),
+          }),
+        ]
+      : []),
     row({
       id: liveDemoStreamIds.club,
       sessionId: liveDemoDayIds.session,
@@ -237,6 +270,7 @@ function standing(actor: ApiActor, matchId: string) {
       (row) => row.addedByPersonId === actor.personId,
     ).length,
     source: "link",
+    uncapped: facts.relation === "club",
   });
   return { ...facts, ...(refusal ? { refusal } : {}) };
 }
@@ -393,15 +427,26 @@ export const liveStreamsDemo = {
       return {
         id: row.id,
         matchId: row.matchId,
-        source: "link",
+        source: row.sourceKind as "link" | "duna_capture",
         relation,
         fan: relation === "fan",
-        invited: false,
+        invited: Boolean(row.invitedByPersonId),
         byline: bylineOf(row, people, "staff"),
         addedBy: {
           personId: row.addedByPersonId,
           name: people.get(row.addedByPersonId)?.displayName ?? "A member",
         },
+        ...(row.invitedByPersonId
+          ? {
+              invitedBy: {
+                personId: row.invitedByPersonId,
+                name:
+                  people.get(row.invitedByPersonId)?.displayName ?? "A member",
+              },
+            }
+          : {}),
+        ...(row.captureRef ? { videoId: row.captureRef } : {}),
+        ...(row.deviceLabel ? { deviceLabel: row.deviceLabel } : {}),
         ...(playing?.service ? { service: playing.service } : {}),
         ...(row.linkUrl ? { link: row.linkUrl } : {}),
         ...(row.label ? { label: row.label } : {}),

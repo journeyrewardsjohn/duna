@@ -1,5 +1,6 @@
 "use server";
 
+import { notSetUpMessage } from "@/lib/setup-message";
 import { hqHref } from "@duna/core/hq-routes";
 import { log } from "@duna/observability";
 import { revalidatePath } from "next/cache";
@@ -77,8 +78,7 @@ async function run<T>(
       return {
         ok: false,
         code: "not-configured",
-        message:
-          "This isn't set up in this environment yet. Nothing was changed.",
+        message: await notSetUpMessage(),
         reference: requestId,
       };
     }

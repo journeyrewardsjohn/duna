@@ -1,6 +1,7 @@
 /** Dialog and Sheet. */
 export {
   Dialog,
+  HoldUnsavedInput,
   DialogActions,
   DialogClose,
   DialogContent,

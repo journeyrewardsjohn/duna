@@ -1,5 +1,6 @@
 "use server";
 
+import { notSetUpMessage } from "@/lib/setup-message";
 import { log } from "@duna/observability";
 import { revalidatePath } from "next/cache";
 import { getServerCaller, getServerContext } from "@/lib/api";
@@ -55,8 +56,7 @@ async function run<T>(
       return {
         ok: false,
         code: "not-configured",
-        message:
-          "This needs Duna Pay connected in this environment, which isn't set up yet. Nothing was changed.",
+        message: await notSetUpMessage({ needs: "Duna Pay", fixer: "club" }),
         reference: requestId,
       };
     }

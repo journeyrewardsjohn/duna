@@ -52,6 +52,9 @@ export const liveNotificationTriggers = [
   "result-corrected",
   "final-placing",
   "scorekeeper-displaced",
+  // STREAMS-2: to the event's desk staff
+  "stream-reported",
+  "stream-hidden",
 ] as const;
 export const liveNotificationStatuses = [
   "queued",
@@ -827,6 +830,12 @@ export const liveMatchStreams = pgTable(
     endedAt: at("ended_at"),
     removedAt: at("removed_at"),
     removedByPersonId: uuid("removed_by_person_id").references(() => people.id),
+    /**
+     * `duna_capture`: when the recorder last said it is still filming. A
+     * live camera not heard from for STREAM_POLICY.captureStaleMinutes
+     * reads as ended. Does not move `updatedAt`.
+     */
+    captureTouchedAt: at("capture_touched_at"),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
   },

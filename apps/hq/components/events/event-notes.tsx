@@ -1,12 +1,12 @@
 "use client";
 
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
   Chip,
   Field,
   Input,
-  NotConfigured,
   RadioGroup,
   RadioOption,
   Textarea,
@@ -281,12 +281,7 @@ function VoiceNote({
 
   if (!configured) {
     return (
-      <NotConfigured
-        compact
-        feature="Voice notes"
-        needs="voice transcription for this environment"
-        owner="the club's owner"
-      />
+      <SetupNeeded compact feature="Voice notes" needs="voice transcription" />
     );
   }
 

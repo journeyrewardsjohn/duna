@@ -42,8 +42,8 @@ export function SignInSection({
   if (!authConfigured) {
     return (
       <p className="st-quiet">
-        Sign-in isn&apos;t set up on this server, so there is nothing to sign in
-        or out of. Duna support sets it up for production.
+        This is a preview without sign-in, so there is nothing to sign in or out
+        of.
       </p>
     );
   }

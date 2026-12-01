@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   NO_LOCAL_CHANGES,
   STREAM_FRAME_SOURCES,
+  streamStatusWords,
+  captureState,
+  captureWords,
   selectedStream,
   settingWords,
   streamCredit,
@@ -116,5 +119,39 @@ describe("this browser's own changes", () => {
     expect(selectedStream([club, fan], "b")).toBe(fan);
     expect(selectedStream([club, fan], "gone")).toBe(club);
     expect(selectedStream([], "b")).toBeUndefined();
+  });
+});
+
+describe("a Duna camera's recording", () => {
+  it("plays when the server lets this visitor watch it, and otherwise says why not", () => {
+    expect(captureState("ended", { kind: "ready", playable: true })).toBe(
+      "play",
+    );
+    expect(captureState("ended", { kind: "ready", playable: false })).toBe(
+      "on-its-way",
+    );
+    expect(captureState("ended", { kind: "not_ready" })).toBe("on-its-way");
+    // Still filming: the recording is on the phone until it is uploaded.
+    expect(captureState("live", { kind: "refused" })).toBe("on-its-way");
+    expect(captureState("ended", { kind: "refused" })).toBe("private");
+    expect(captureState("live", { kind: "failed" })).toBe("failed");
+    expect(captureWords("private", "ended").title).toBe(
+      "Recording kept private",
+    );
+    expect(captureWords("on-its-way", "live")).toMatchObject({
+      title: "Recording on its way",
+    });
+    expect(captureWords("on-its-way", "live").note).toContain("filming now");
+    expect(captureWords("on-its-way", "ended").note).toContain(
+      "still being prepared",
+    );
+  });
+});
+
+describe("a Duna camera that lost its signal", () => {
+  it("is labelled so, apart from a recording", () => {
+    expect(streamStatusWords("lost")).toBe("Camera lost signal");
+    expect(streamStatusWords("ended")).toBe("Ended");
+    expect(streamStatusWords("live")).toBeUndefined();
   });
 });

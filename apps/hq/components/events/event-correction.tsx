@@ -521,7 +521,7 @@ export function CorrectResult({
                         : "",
                       `${notices.sent} ${notices.sent === 1 ? "notice" : "notices"} sent.`,
                       notices.notConfigured
-                        ? `${notices.notConfigured} recorded only: push notices aren't set up in this environment yet.`
+                        ? `${notices.notConfigured} recorded only: phone notifications aren't available for your club yet.`
                         : "",
                     ]
                       .filter(Boolean)

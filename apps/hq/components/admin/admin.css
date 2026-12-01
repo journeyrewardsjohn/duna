@@ -205,6 +205,12 @@
 
     /* ---------- Cases: held messages, guardians ---------- */
 
+    .adm-form {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
     .adm-cases {
       display: grid;
       gap: var(--td-space-4);

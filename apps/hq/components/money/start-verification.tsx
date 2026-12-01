@@ -39,9 +39,9 @@ export function StartVerificationButton({ label }: { readonly label: string }) {
         {label}
       </Button>
       {answer === "not-configured" ? (
-        <Notice role="status" title="Not switched on here yet" tone="info">
-          Duna Pay isn't connected in this environment yet, so verification
-          can't open. Nothing was changed.
+        <Notice role="status" title="Not switched on yet" tone="info">
+          Duna Pay isn't switched on for your club yet, so verification can't
+          open. Nothing was changed.
         </Notice>
       ) : answer === "not-enabled" ? (
         <Notice

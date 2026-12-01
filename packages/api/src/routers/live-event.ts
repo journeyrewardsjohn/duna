@@ -951,11 +951,11 @@ export const liveEventPublicProcedures = {
   matchScoring: publicProcedure
     .input(liveMatchScoringInputSchema)
     .output(liveMatchScoringSchema)
-    .query(({ input }) =>
+    .query(({ input, ctx }) =>
       guardedLive(async () =>
         usesDemoData()
           ? liveEventDemo.matchScoring(input)
-          : loadPublicMatchScoring(input),
+          : loadPublicMatchScoring({ ...input, now: ctx.now }),
       ),
     ),
 };

@@ -41,6 +41,8 @@ export const hq: SurfaceContract = {
     "apps/hq/components/settings/",
     "apps/hq/app/(next)/(hq)/marketing/",
     "apps/hq/components/marketing/",
+    "apps/hq/app/(next)/(hq)/setup/places/[venueId]/layout/",
+    "apps/hq/components/setup/layout/",
     "apps/hq/app/(next)/admin/",
     "apps/hq/components/admin/",
   ],

@@ -56,11 +56,14 @@ test("Ask Duna on a page still on the old design keeps its context, and secondar
   page,
 }) => {
   const { writes } = await installAskDunaFixture(page);
-  // The place layout studio is the one page left on the old operator
-  // shell. It is immersive (the old header, sidebar and "Ask Duna about
-  // this page" are hidden), so Ctrl or Cmd + J opens Ask Duna there.
-  const legacyPath =
-    "/setup/places/10000000-0000-4000-8000-000000000101/layout";
+  // Duna Admin's tool consoles are the pages left on the old design (and
+  // need Duna staff): Ctrl or Cmd + J opens the floating Ask Duna there.
+  await page
+    .context()
+    .addCookies([
+      { name: "duna-demo-persona", value: "duna-staff", url: hqBaseUrl },
+    ]);
+  const legacyPath = "/admin/predictions";
   await page.goto(`${hqBaseUrl}${legacyPath}`);
   const floating = page.getByRole("region", { name: "Floating Ask Duna" });
   // The shortcut listens once the page has hydrated.

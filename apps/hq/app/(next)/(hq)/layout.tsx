@@ -1,3 +1,4 @@
+import { HoldUnsavedInput } from "@duna/ui/tideline";
 import type { ReactNode } from "react";
 import { HqShell } from "@/components/shell/hq-shell";
 
@@ -8,5 +9,11 @@ export const dynamic = "force-dynamic";
 export default function HqShellLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  return <HqShell>{children}</HqShell>;
+  // No sheet or dialog that holds unsaved input closes by swipe, outside
+  // press or Escape: the shared rule, on for all of HQ.
+  return (
+    <HoldUnsavedInput>
+      <HqShell>{children}</HqShell>
+    </HoldUnsavedInput>
+  );
 }

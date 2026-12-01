@@ -1,0 +1,137 @@
+/*
+ * The participation waiver (`wv-*`, WEB-LAST): the document in a reader the
+ * person scrolls to the end, the key sections they verify, their typed legal
+ * name and the signature. Used after a purchase and at `/waivers/complete`.
+ * Tokens only, in the `app` layer. The document's words are the club's.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .wv {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-4);
+      padding: var(--td-space-5);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      color: var(--td-text);
+      text-align: start;
+
+      @media (max-width: 767px) {
+        padding: var(--td-space-4);
+      }
+    }
+
+    .wv__head {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--td-space-3);
+
+      & h2,
+      & h3 {
+        margin: 0;
+        font: var(--td-type-heading-20);
+      }
+
+      & p {
+        margin: var(--td-space-1) 0 0;
+        color: var(--td-text-2);
+        font: var(--td-type-meta);
+      }
+    }
+
+    .wv__tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .wv__reader {
+      max-height: min(26rem, 60vh);
+      padding: var(--td-space-4);
+      overflow-y: auto;
+      border: 1px solid var(--td-line-strong);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface-subtle);
+      overflow-wrap: anywhere;
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: 2px;
+      }
+    }
+
+    .wv-doc {
+      display: grid;
+      gap: var(--td-space-3);
+      color: var(--td-text);
+      font: var(--td-type-body);
+
+      & h2,
+      & h3 {
+        margin: var(--td-space-2) 0 0;
+        font: var(--td-type-label);
+      }
+
+      & p,
+      & ul,
+      & ol,
+      & blockquote {
+        margin: 0;
+      }
+
+      & ul,
+      & ol {
+        padding-inline-start: var(--td-space-5);
+      }
+
+      & a {
+        color: var(--td-text);
+        text-decoration: underline;
+      }
+
+      & hr {
+        width: 100%;
+        border: 0;
+        border-block-start: 1px solid var(--td-line);
+      }
+    }
+
+    .wv__status {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--td-space-2);
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .wv__actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3);
+
+      & .td-btn__label {
+        white-space: normal;
+        text-align: start;
+      }
+    }
+
+    .wv__share {
+      display: grid;
+      gap: var(--td-space-2);
+      padding: var(--td-space-4);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface-subtle);
+
+      & p {
+        margin: 0;
+        color: var(--td-text-2);
+        font: var(--td-type-meta);
+      }
+    }
+  }
+}

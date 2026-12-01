@@ -18,6 +18,15 @@ export const STREAM_POLICY = {
   joinTokenMinutes: 15,
   /** Join tokens one person may hold open on one match. */
   maximumJoinTokensPerPersonPerMatch: 3,
+  /**
+   * A live Duna camera (`duna_capture`, recording or broadcasting) not
+   * touched by its recorder for this long reads as "lost signal": not live,
+   * but it comes back with the next touch. The recorder touches every 60
+   * seconds (`touchStream`). Nothing is written for it.
+   */
+  captureStaleMinutes: 5,
+  /** Quiet for this long, a camera is ended for good: a touch no longer revives it. */
+  captureDeadHours: 6,
   /** This many different viewers reporting a stream hides it for review. */
   reportsToHide: 3,
   labelMaximum: 40,
@@ -29,7 +38,8 @@ export type StreamSetting = "on" | "club_only" | "off";
 export type StreamRelation =
   "club" | "participant" | "guardian_of_participant" | "fan";
 export type StreamSourceKind = "link" | "duna_capture";
-export type StreamStatus = "live" | "ended" | "removed";
+/** `lost` is never stored: a live camera that went quiet reads so. */
+export type StreamStatus = "live" | "lost" | "ended" | "removed";
 export type StreamReportReason =
   "not_this_match" | "inappropriate" | "not_working" | "other";
 
@@ -55,6 +65,8 @@ export interface StreamRow {
   readonly endedAt: Date | null;
   readonly removedAt: Date | null;
   readonly removedByPersonId: string | null;
+  /** `duna_capture`: the recorder's last touch. Absent on older rows and demos. */
+  readonly captureTouchedAt?: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -68,9 +80,60 @@ export interface StreamPerson {
   readonly hidden?: boolean;
 }
 
+const lastHeard = (row: StreamRow) =>
+  (row.captureTouchedAt ?? row.createdAt).getTime();
+
 /**
- * The relation the server records. The club comes first: an admin of the
- * club who also plays adds the club's stream.
+ * When a live Duna camera stops counting as live: its last touch (or the
+ * moment it joined) plus STREAM_POLICY.captureStaleMinutes. Undefined for a
+ * link and for a camera that is not live.
+ */
+export function captureStaleAt(row: StreamRow): Date | undefined {
+  if (row.sourceKind !== "duna_capture" || row.status !== "live")
+    return undefined;
+  return new Date(lastHeard(row) + STREAM_POLICY.captureStaleMinutes * 60_000);
+}
+
+/**
+ * A live Duna camera nobody has heard from for five minutes: it reads as
+ * "lost signal" until its recorder touches it again.
+ */
+export function isStaleCapture(row: StreamRow, now: Date): boolean {
+  const at = captureStaleAt(row);
+  return at !== undefined && at.getTime() <= now.getTime();
+}
+
+/** Quiet for STREAM_POLICY.captureDeadHours: ended for good. */
+export function isDeadCapture(row: StreamRow, now: Date): boolean {
+  return (
+    captureStaleAt(row) !== undefined &&
+    lastHeard(row) + STREAM_POLICY.captureDeadHours * 3_600_000 <= now.getTime()
+  );
+}
+
+/**
+ * The rows as they read at `now`. A camera that went quiet reads `lost`
+ * (stored as live: the next touch brings it back); one quiet for six hours
+ * reads `ended` at the moment it went quiet. Every reader goes through
+ * this, so the answer never depends on what was written.
+ */
+export function settleStaleCaptures<T extends StreamRow>(
+  rows: readonly T[],
+  now: Date,
+): T[] {
+  return rows.map((row) =>
+    isDeadCapture(row, now)
+      ? { ...row, status: "ended", endedAt: captureStaleAt(row)! }
+      : isStaleCapture(row, now)
+        ? { ...row, status: "lost" }
+        : row,
+  );
+}
+
+/**
+ * The relation the server records. The club comes first: a staff member of
+ * the club who also plays adds the club's stream. `club` is any active
+ * staff member of the event's club (a coach and a scorer included).
  */
 export function relationOf(facts: {
   readonly club: boolean;
@@ -106,7 +169,7 @@ export const STREAM_REFUSALS: Readonly<
   club_only:
     "Community streams are off for this event: only the club adds streams.",
   premium_required:
-    "Players in this match, their guardians and the club can add a stream. Anyone else needs Duna Premium, so the club knows who added it.",
+    "Players in this match, their guardians and the club's staff can add a stream. Anyone else needs Duna Premium, so the club knows who added it.",
   event_not_open: "Streams can't be added to this event now.",
   match_limit: `This match already has ${STREAM_POLICY.maximumPerMatch} streams, which is the limit.`,
   person_limit: `You already have ${STREAM_POLICY.maximumLinksPerPersonPerMatch} streams on this match, which is the limit. Remove one to add another.`,
@@ -135,6 +198,11 @@ export function attachRefusal(input: {
   readonly ownOfKind: number;
   readonly source: StreamSourceKind;
   /**
+   * Club staff who run the event (`sessions:write`) are not capped per
+   * person. Other staff add as the club and keep the per-person cap.
+   */
+  readonly uncapped: boolean;
+  /**
    * A second camera joined with a token: the relation of the person who
    * minted it. That person vouches, so Premium is not asked for.
    */
@@ -153,7 +221,7 @@ export function attachRefusal(input: {
   if (input.setting === "club_only" && standing !== "club") return "club_only";
   if (standing === "fan" && !input.premium) return "premium_required";
   if (input.onMatch >= STREAM_POLICY.maximumPerMatch) return "match_limit";
-  if (input.relation !== "club") {
+  if (!(input.relation === "club" && input.uncapped)) {
     const cap =
       input.source === "duna_capture"
         ? STREAM_POLICY.maximumCapturesPerPersonPerMatch
@@ -245,7 +313,9 @@ const GROUP: Readonly<Record<StreamRelation, number>> = {
  * players and guardians, then Fan videos; newest first within a group.
  */
 export function orderStreams<T extends StreamRow>(rows: readonly T[]): T[] {
-  const live = (row: StreamRow) => (row.status === "live" ? 0 : 1);
+  // Live first, then a camera that lost its signal, then recordings.
+  const live = (row: StreamRow) =>
+    row.status === "live" ? 0 : row.status === "lost" ? 1 : 2;
   return [...rows].sort(
     (a, b) =>
       live(a) - live(b) ||
@@ -331,7 +401,8 @@ export interface PublicStream {
   readonly service?: string;
   readonly label?: string;
   readonly deviceLabel?: string;
-  readonly status: "live" | "ended";
+  /** `lost`: a Duna camera that stopped answering; it may come back. */
+  readonly status: "live" | "lost" | "ended";
   readonly addedAt: string;
   readonly endedAt?: string;
   readonly play: StreamPlay;
@@ -340,7 +411,8 @@ export interface PublicStream {
 /** Whether a viewer who is not the club is shown this stream at all. */
 export function streamShows(row: StreamRow, setting: StreamSetting): boolean {
   if (setting === "off") return false;
-  if (setting === "club_only" && row.relation !== "club") return false;
+  // An invited camera has its inviter's standing, as when it was attached.
+  if (setting === "club_only" && standingRelation(row) !== "club") return false;
   return row.status !== "removed" && !row.hiddenAt;
 }
 
@@ -369,7 +441,12 @@ export function publicStreams(input: {
         ...(playing.service ? { service: playing.service } : {}),
         ...(row.label ? { label: row.label } : {}),
         ...(row.deviceLabel ? { deviceLabel: row.deviceLabel } : {}),
-        status: row.status === "ended" ? ("ended" as const) : ("live" as const),
+        status:
+          row.status === "ended"
+            ? ("ended" as const)
+            : row.status === "lost"
+              ? ("lost" as const)
+              : ("live" as const),
         addedAt: row.createdAt.toISOString(),
         ...(row.endedAt ? { endedAt: row.endedAt.toISOString() } : {}),
         play: playing.play,

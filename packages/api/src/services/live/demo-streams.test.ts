@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDemoActor } from "../../context";
-import { liveDemo } from "./demo";
+import { demoCard, liveDemo } from "./demo";
 import { liveDemoDayIds } from "./demo-day";
 import { liveDemoStreamIds, liveStreamsDemo } from "./demo-streams";
 import { liveEventDemo } from "./demo-event";
@@ -10,7 +10,7 @@ describe("streams in the demo day", () => {
     const club = await liveStreamsDemo.matchStreams(
       liveDemoStreamIds.court4Match,
     );
-    expect(club.items).toMatchObject([
+    expect(club.items.slice(0, 1)).toMatchObject([
       {
         relation: "club",
         byline: "From the club",
@@ -44,8 +44,44 @@ describe("streams in the demo day", () => {
       matchId: liveDemoStreamIds.court4Match,
     });
     if (!read.changed) throw new Error("unreachable");
-    expect(read.streams.items).toHaveLength(1);
-    expect(read.match.streams).toBe(1);
+    // The club's link, then the second camera a player in the match invited.
+    expect(read.streams.items).toMatchObject([
+      { source: "link", byline: "From the club", status: "live" },
+      {
+        id: liveDemoStreamIds.camera,
+        source: "duna_capture",
+        invited: true,
+        fan: false,
+        relation: "participant",
+        byline: "Second camera, invited by Tess F.",
+        status: "live",
+        play: {
+          mode: "duna_capture",
+          videoId: liveDemoStreamIds.cameraVideo,
+        },
+      },
+    ]);
+    expect(read.match.streams).toBe(2);
+    const card = demoCard(liveDemoStreamIds.court4Match, "public");
+    expect(
+      card.rd.division.teams
+        .find((team) => team.id === card.match.teamAId)
+        ?.memberIds.includes(liveDemoDayIds.person(1, 4, 0)),
+    ).toBe(true);
+    const desk = await liveStreamsDemo.operatorStreams({
+      sessionId: liveDemoDayIds.session,
+    });
+    expect(
+      desk.matches
+        .flatMap((entry) => entry.streams)
+        .find((stream) => stream.id === liveDemoStreamIds.camera),
+    ).toMatchObject({
+      source: "duna_capture",
+      invited: true,
+      byline: "Second camera, invited by Tess Fox",
+      addedBy: { name: "Rosa Ibarra" },
+      invitedBy: { name: "Tess Fox" },
+    });
     const snapshot = liveDemo.snapshot({ slug: "golden-hour-open" });
     if (!snapshot.changed) throw new Error("unreachable");
     expect(

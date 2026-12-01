@@ -32,7 +32,6 @@ const legacyAdminTools = new Set<string>([
   "predictions",
   "video",
   "vision",
-  "flags",
 ]);
 
 export async function generateMetadata({
@@ -118,17 +117,6 @@ export default async function AdminModulePage({
   ].includes(module);
   const result = await Promise.all([
     caller.admin.overview(),
-    caller.admin.organizations(),
-    module === "flags"
-      ? caller.admin.featureFlags()
-      : Promise.resolve({ flags: [], canManage: false }),
-    module === "flags"
-      ? caller.admin.demoData()
-      : Promise.resolve({
-          enabled: false,
-          recordCount: 0,
-          canManage: false,
-        }),
     needsSandData ? caller.admin.sandData() : Promise.resolve(undefined),
     module === "player-mapping" || module === "pro-tour"
       ? caller.admin.players({ query: q, limit: 40 })
@@ -164,9 +152,6 @@ export default async function AdminModulePage({
     .then(
       ([
         overview,
-        organizations,
-        featureFlags,
-        demoData,
         sandData,
         players,
         video,
@@ -178,9 +163,6 @@ export default async function AdminModulePage({
         predictions,
       ]) => ({
         overview,
-        organizations,
-        featureFlags,
-        demoData,
         sandData,
         players,
         video,
@@ -209,10 +191,7 @@ export default async function AdminModulePage({
     <AdminShell active={module as AdminModule}>
       <AdminPanel
         module={module as AdminModule}
-        organizations={result.organizations}
         overview={result.overview}
-        featureFlags={result.featureFlags}
-        demoData={result.demoData}
         video={result.video}
         vision={result.vision}
         people={result.people}

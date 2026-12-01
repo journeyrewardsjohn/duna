@@ -20,6 +20,7 @@ import { stableHash } from "./canonical";
 import { summarizeMatchJournalFeedback } from "./duna-ai";
 import { screenPublicCommunityComment } from "./duna-ai-support";
 import { getDunaPlusEntitlement } from "./membership";
+import { videoLinksBarredFromPublic } from "./video-link-gate";
 
 export type CommunitySubject = {
   readonly type: "match" | "live-stream" | "pro-event" | "prediction-market";
@@ -628,7 +629,39 @@ export async function revokeMatchNoteShare(input: {
   return { revoked: true as const };
 }
 
-async function requireCommunitySubject(subject: CommunitySubject) {
+/**
+ * A live stream has a public comment thread only while the stream itself may
+ * be shown publicly: stored as public AND passed by the video visibility gate
+ * (video-link-gate). A stream linked to a match or event by someone with no
+ * standing to show it there is barred, so it has no public thread either.
+ */
+async function publicLiveStreamExists(
+  videoId: string,
+  now: Date,
+): Promise<boolean> {
+  const video = await getDatabase().query.videos.findFirst({
+    columns: { id: true, ownerPersonId: true, matchId: true, eventId: true },
+    where: and(eq(videos.id, videoId), eq(videos.liveVisibility, "public")),
+  });
+  if (!video) return false;
+  const barred = await videoLinksBarredFromPublic(
+    [
+      {
+        key: video.id,
+        ownerPersonId: video.ownerPersonId,
+        matchId: video.matchId,
+        eventId: video.eventId,
+      },
+    ],
+    now,
+  );
+  return !barred.has(video.id);
+}
+
+async function requireCommunitySubject(
+  subject: CommunitySubject,
+  now: Date = new Date(),
+) {
   const database = getDatabase();
   const found =
     subject.type === "match"
@@ -641,13 +674,7 @@ async function requireCommunitySubject(subject: CommunitySubject) {
           where: eq(importedMatches.id, subject.id),
         })))
       : subject.type === "live-stream"
-        ? await database.query.videos.findFirst({
-            columns: { id: true },
-            where: and(
-              eq(videos.id, subject.id),
-              eq(videos.liveVisibility, "public"),
-            ),
-          })
+        ? await publicLiveStreamExists(subject.id, now)
         : subject.type === "pro-event"
           ? await database.query.professionalEvents.findFirst({
               columns: { id: true },
@@ -746,7 +773,7 @@ export async function createCommunityComment(input: {
 }) {
   await Promise.all([
     requirePaidPremium(input.actor, input.now),
-    requireCommunitySubject(input.subject),
+    requireCommunitySubject(input.subject, input.now),
   ]);
   const moderation = await screenPublicCommunityComment(input.body);
   const id = crypto.randomUUID();

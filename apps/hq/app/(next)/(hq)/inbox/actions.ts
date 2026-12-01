@@ -1,5 +1,6 @@
 "use server";
 
+import { notSetUpMessage } from "@/lib/setup-message";
 import type { ConciergeDelivery, ConciergeSendProposal } from "@duna/api";
 import { messageWidgetSchema } from "@duna/messaging-client";
 import { log } from "@duna/observability";
@@ -67,7 +68,7 @@ async function run<T>(
       return {
         ok: false,
         code: "not-configured",
-        message: `This needs Duna Database connected in this environment, which isn't set up yet. ${nothing}`,
+        message: await notSetUpMessage({ needs: "Duna Database", nothing }),
         reference: requestId,
       };
     }

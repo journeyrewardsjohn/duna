@@ -140,6 +140,8 @@ function StreamLine({
         {stream.fan ? <StatusChip tone="neutral">Fan video</StatusChip> : null}
         {stream.status === "ended" ? (
           <StatusChip tone="neutral">Ended</StatusChip>
+        ) : stream.status === "lost" ? (
+          <StatusChip tone="warn">Camera lost signal</StatusChip>
         ) : null}
         {hidden ? <StatusChip tone="warn">{hidden}</StatusChip> : null}
       </span>

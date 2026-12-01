@@ -16,7 +16,6 @@ import {
 
 const appDirectory = join(__dirname, "..", "app");
 const trees = [
-  { root: join(appDirectory, "(legacy)", "app"), rebuilt: false },
   { root: join(appDirectory, "(next)", "(app)", "app"), rebuilt: true },
 ];
 
@@ -105,7 +104,8 @@ describe("the Player web route table", () => {
     expect(verbForPath("/app/video/abc")).toBe("improve");
     expect(isShellRoute("/app")).toBe(true);
     expect(isShellRoute("/app/wallet")).toBe(true);
-    expect(isShellRoute("/app/wallet/predictions")).toBe(false);
+    expect(isShellRoute("/app/wallet/predictions")).toBe(true);
+    expect(isShellRoute("/app/nowhere")).toBe(false);
   });
 
   it("keeps the person's place when asking them to sign in", () => {

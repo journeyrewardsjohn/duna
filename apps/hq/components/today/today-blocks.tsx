@@ -1,3 +1,4 @@
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import { formatMoney, formatVenueTime } from "@duna/core";
 import { hqHref } from "@duna/core/hq-routes";
 import { Icon } from "@duna/ui/icons";
@@ -6,7 +7,6 @@ import {
   Button,
   Chip,
   EmptyFirstUse,
-  NotConfigured,
   Progress,
 } from "@duna/ui/tideline";
 import Link from "next/link";
@@ -374,12 +374,12 @@ export async function MoneyBlock({
     );
   }
   return (
-    <NotConfigured
+    <SetupNeeded
+      fixer="club"
       canSetUp={canSetUp}
       compact
       feature="Online payments"
       needs="Duna Pay"
-      owner={`an owner of ${session.organization?.name ?? "your club"}`}
       setup={
         <Button href={hqHref("moneySetup")} size="sm" variant="primary">
           {status === "restricted" ? "Review Duna Pay" : "Set up Duna Pay"}
