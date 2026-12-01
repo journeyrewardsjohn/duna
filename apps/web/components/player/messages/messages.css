@@ -1,0 +1,714 @@
+/*
+ * Messages (`ms-*`): the inbox beside the open conversation from 1,024 px,
+ * one pane at a time below that; the composer; starting a conversation;
+ * writing to a club; connecting a phone. Imported by `/app/messages` and
+ * `/app/messages/connect` only, after the shell's sheet and `player.css`.
+ * Tokens only (`--td-*`), in the `app` layer; motion is the kit's.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .ms {
+      max-width: 80rem;
+    }
+
+    .ms-link {
+      color: var(--td-text);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .ms-trustline {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--td-space-2);
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .ms-reference {
+      display: block;
+      font: var(--td-type-code);
+      overflow-wrap: anywhere;
+    }
+
+    .ms-error {
+      margin: 0;
+      color: var(--td-danger);
+      font: var(--td-type-meta);
+    }
+
+    .ms-label {
+      margin: 0;
+      padding: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    /* ---------- The two panes ---------- */
+
+    .ms-panes {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-4);
+
+      @media (min-width: 1024px) {
+        grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
+        align-items: start;
+      }
+    }
+
+    .ms-list,
+    .ms-open {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+
+      @media (max-width: 767px) {
+        padding: var(--td-space-3);
+      }
+    }
+
+    @media (max-width: 1023px) {
+      .ms[data-pane="list"] .ms-open,
+      .ms[data-pane="thread"] .ms-list,
+      .ms[data-pane="thread"] .ms-head .td-lead,
+      .ms[data-pane="thread"] .ms-trustline {
+        display: none;
+      }
+    }
+
+    .ms-list__head {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
+    .ms-threads {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      @media (min-width: 1024px) {
+        max-height: min(60vh, 40rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+    }
+
+    .ms-thread {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--td-space-3);
+      min-height: 64px;
+      padding: var(--td-space-2);
+      border-radius: var(--td-radius-lg);
+      color: var(--td-text);
+      text-decoration: none;
+
+      &:hover {
+        background: var(--td-surface-subtle);
+      }
+
+      &[aria-current="page"] {
+        background: var(--td-surface-sunken);
+        box-shadow: inset 0 0 0 1px var(--td-line-strong);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: 2px;
+      }
+    }
+
+    .ms-thread__text {
+      display: grid;
+      min-width: 0;
+      gap: 2px;
+
+      & > b,
+      & > .td-meta {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      & > b {
+        font: var(--td-type-label);
+      }
+    }
+
+    .ms-thread__side {
+      display: grid;
+      justify-items: end;
+      gap: var(--td-space-1);
+    }
+
+    .ms-mark {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface-sunken);
+      color: var(--td-text-2);
+    }
+
+    .ms-list__foot {
+      padding-block-start: var(--td-space-2);
+      border-block-start: 1px solid var(--td-line);
+    }
+
+    /* ---------- The open conversation ---------- */
+
+    .ms-open__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .ms-open__title {
+      display: grid;
+      min-width: 0;
+      flex: 1 1 12rem;
+      gap: 2px;
+
+      & > * {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .ms-back {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      min-height: 44px;
+      padding-inline-end: var(--td-space-2);
+      color: var(--td-text);
+      font: var(--td-type-label);
+      text-decoration: none;
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: 2px;
+      }
+
+      @media (min-width: 1024px) {
+        display: none;
+      }
+    }
+
+    /* The one way back on Connect your phone: ink, underlined. */
+    .ms-backlink {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      min-height: 44px;
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: 2px;
+      }
+    }
+
+    .ms-about {
+      border-block: 1px solid var(--td-line);
+
+      & > summary {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        color: var(--td-text-2);
+        font: var(--td-type-label);
+        cursor: pointer;
+
+        &:focus-visible {
+          outline: 2px solid var(--td-focus);
+          outline-offset: 2px;
+        }
+      }
+    }
+
+    .ms-about__body {
+      display: grid;
+      gap: var(--td-space-3);
+      padding-block-end: var(--td-space-3);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+
+      & > p {
+        margin: 0;
+      }
+    }
+
+    .ms-facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-4) var(--td-space-6);
+      margin: 0;
+
+      & dt {
+        color: var(--td-text-3);
+        font: var(--td-type-meta);
+      }
+
+      & dd {
+        margin: 0;
+        color: var(--td-text);
+        font: var(--td-type-label);
+      }
+    }
+
+    .ms-messages {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 10rem;
+      max-height: min(56vh, 36rem);
+      gap: var(--td-space-3);
+      padding: var(--td-space-1);
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: 2px;
+      }
+
+      @media (max-width: 1023px) {
+        max-height: 52dvh;
+      }
+    }
+
+    .ms-messages__empty {
+      margin: auto;
+      text-align: center;
+    }
+
+    .ms-message {
+      display: flex;
+      align-items: flex-end;
+      min-width: 0;
+      max-width: min(36rem, 92%);
+      gap: var(--td-space-2);
+
+      &[data-mine] {
+        align-self: flex-end;
+      }
+    }
+
+    .ms-message__body {
+      display: grid;
+      min-width: 0;
+      gap: 2px;
+
+      .ms-message[data-mine] & {
+        justify-items: end;
+      }
+    }
+
+    .ms-message__from {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .ms-message__time {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+      margin: 0;
+    }
+
+    .ms-bubble {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-2);
+      padding: var(--td-space-3);
+      border-radius: var(--td-radius-xl);
+      background: var(--td-surface-sunken);
+      color: var(--td-text);
+
+      .ms-message[data-mine] & {
+        border: 1px solid var(--td-line-strong);
+        background: var(--td-surface-subtle);
+      }
+    }
+
+    .ms-bubble__text {
+      margin: 0;
+      font: var(--td-type-body);
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    /* A card inside a message: a schedule change, a request, a poll. */
+    .ms-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      min-width: 0;
+      gap: var(--td-space-3);
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+    }
+
+    .ms-card--stack {
+      display: grid;
+      align-items: start;
+    }
+
+    .ms-card__head {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .ms-card__icon {
+      flex: none;
+      color: var(--td-text-2);
+    }
+
+    .ms-card__text {
+      display: grid;
+      min-width: 0;
+      flex: 1 1 10rem;
+      gap: 2px;
+      overflow-wrap: anywhere;
+
+      & > b {
+        font: var(--td-type-label);
+      }
+    }
+
+    .ms-card__choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .ms-score {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--td-space-2);
+      font: var(--td-type-label);
+    }
+
+    .ms-poll {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ms-poll__count {
+      margin: var(--td-space-1) 0 0;
+      overflow-wrap: anywhere;
+    }
+
+    .ms-attachment {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      min-height: 44px;
+      gap: var(--td-space-3);
+      color: var(--td-text);
+      text-decoration: none;
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: 2px;
+      }
+    }
+
+    .ms-attachment--image {
+      display: grid;
+      gap: var(--td-space-1);
+
+      & img {
+        display: block;
+        max-width: 100%;
+        max-height: 20rem;
+        border-radius: var(--td-radius-lg);
+      }
+    }
+
+    .ms-readonly {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding-block-start: var(--td-space-3);
+      border-block-start: 1px solid var(--td-line);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    /* ---------- The composer ---------- */
+
+    .ms-composer {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-2);
+      padding-block-start: var(--td-space-3);
+      border-block-start: 1px solid var(--td-line);
+      background: var(--td-surface);
+
+      /* On a phone it stays reachable above the bottom bar. */
+      @media (max-width: 1023px) {
+        position: sticky;
+        inset-block-end: calc(
+          var(--aps-dock, 64px) + env(safe-area-inset-bottom, 0px)
+        );
+        z-index: 1;
+        padding-block-end: var(--td-space-2);
+      }
+    }
+
+    .ms-composer__row {
+      display: flex;
+      align-items: flex-end;
+      gap: var(--td-space-2);
+      min-width: 0;
+    }
+
+    .ms-composer__field {
+      min-width: 0;
+      flex: 1 1 auto;
+      max-height: 12rem;
+    }
+
+    .ms-composer__send {
+      flex: none;
+    }
+
+    .ms-composer__hint,
+    .ms-composer__offline {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    /* ---------- Forms: a new conversation, a club, a phone ---------- */
+
+    .ms-form {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-4);
+    }
+
+    .ms-form__actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--td-space-3);
+    }
+
+    .ms-form__actions--start {
+      justify-content: flex-start;
+    }
+
+    .ms-trust {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--td-space-3);
+      padding: var(--td-space-3);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface-subtle);
+      color: var(--td-text-2);
+    }
+
+    .ms-trust__title {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+      overflow-wrap: anywhere;
+    }
+
+    .ms-trust__text {
+      margin: var(--td-space-1) 0 0;
+      font: var(--td-type-meta);
+    }
+
+    .ms-people {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      border: 0;
+
+      &:disabled {
+        color: var(--td-text-3);
+      }
+    }
+
+    .ms-people__list {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ms-choice {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      min-height: 48px;
+      gap: var(--td-space-3);
+      padding: var(--td-space-1) var(--td-space-2);
+      border-radius: var(--td-radius-lg);
+      cursor: pointer;
+
+      &:hover {
+        background: var(--td-surface-subtle);
+      }
+    }
+
+    .ms-choice__text {
+      display: grid;
+      min-width: 0;
+      gap: 2px;
+      overflow-wrap: anywhere;
+
+      & > b {
+        font: var(--td-type-label);
+      }
+    }
+
+    .ms-check {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      accent-color: var(--td-action);
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: 2px;
+      }
+    }
+
+    .ms-nativefield {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .ms-select {
+      width: 100%;
+      min-width: 0;
+      min-height: 48px;
+      padding: 0 var(--td-space-3);
+      border: 1px solid var(--td-line-strong);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface);
+      color: var(--td-text);
+      font: var(--td-type-body);
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: 2px;
+      }
+    }
+
+    /* ---------- Connect your phone ---------- */
+
+    .ms-connect__card {
+      display: grid;
+      gap: var(--td-space-4);
+
+      & > p {
+        margin: 0;
+      }
+    }
+
+    .ms-connected {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .ms-connected__row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .ms-instructions {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface-subtle);
+
+      & > p {
+        margin: 0;
+      }
+    }
+
+    .ms-instructions__title {
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .ms-code {
+      display: block;
+      padding: var(--td-space-3);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-sunken);
+      color: var(--td-text);
+      font: var(--td-type-code);
+      overflow-wrap: anywhere;
+      user-select: all;
+    }
+
+    /* ---------- Loading ---------- */
+
+    .ms-messages--loading {
+      overflow: hidden;
+    }
+
+    .ms-skel-bubble {
+      width: min(18rem, 70%);
+      height: 48px;
+      border-radius: var(--td-radius-xl);
+    }
+
+    .ms-skel-bubble--mine {
+      align-self: flex-end;
+    }
+
+    .ms-skel-composer {
+      height: 48px;
+      border-radius: var(--td-radius-field);
+    }
+  }
+}

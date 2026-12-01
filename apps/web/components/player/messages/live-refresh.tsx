@@ -1,5 +1,11 @@
 "use client";
 
+/**
+ * Keeps Messages current: the cursor sync wakes the page when something new
+ * arrives (and every 15 s as a fallback), and the page re-reads the inbox
+ * and the open conversation from the server. Nothing runs while the tab is
+ * hidden; coming back to it syncs at once.
+ */
 import { createCursorSyncEngine } from "@duna/messaging-client/delivery";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect } from "react";
