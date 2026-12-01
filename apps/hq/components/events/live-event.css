@@ -1,0 +1,609 @@
+/*
+ * Scorekeepers, corrections, who can enter, finishing an event and prize
+ * money (H-LIVE-2), on the Duna Design System. Imported by
+ * app/(next)/(hq)/events/layout.tsx only. Tokens only, in the hq layer,
+ * container queries on the shell's hqs-main. HQ density: white, hairlines,
+ * nothing floats. Nothing here imports a legacy sheet.
+ */
+@layer hq {
+  .td {
+    /* ---------- who can enter ---------- */
+    .ev-entry,
+    .ev-entry__more,
+    .ev-entry__plans {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .ev-entry__more {
+      padding: var(--td-space-3);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface-subtle);
+    }
+
+    .ev-entry__plans {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      gap: var(--td-space-2);
+    }
+
+    .ev-entry__plans legend {
+      padding: 0;
+      margin-block-end: var(--td-space-2);
+    }
+
+    /* ---------- prize money ---------- */
+    .ev-prize__advanced {
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface);
+    }
+
+    .ev-prize__advanced > summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--td-space-1) var(--td-space-3);
+      min-height: var(--td-size-target);
+      padding: var(--td-space-3);
+      border-radius: var(--td-radius-field);
+      font: var(--td-type-label);
+      cursor: pointer;
+      align-content: center;
+    }
+
+    .ev-prize__advanced > summary:focus-visible {
+      outline: none;
+      box-shadow: var(--td-focus-ring);
+    }
+
+    .ev-prize__advanced[open] > summary {
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+      border-block-end: 1px solid var(--td-line);
+    }
+
+    .ev-prize {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .ev-prize__advanced > .ev-prize {
+      padding: var(--td-space-3);
+    }
+
+    .ev-prize__rows {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ev-prize__row {
+      display: grid;
+      grid-template-columns:
+        minmax(72px, auto) minmax(0, 1fr) minmax(0, 1fr)
+        auto;
+      align-items: start;
+      gap: var(--td-space-3);
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-field);
+    }
+
+    .ev-prize__row > .td-iconbtn {
+      margin-block-start: 26px;
+    }
+
+    .ev-prize > .td-field {
+      max-inline-size: 320px;
+    }
+
+    .ev-prize__place {
+      padding-block-start: 34px;
+      font: var(--td-type-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ev-prize__foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2) var(--td-space-4);
+    }
+
+    .ev-prize__sum {
+      margin: 0;
+      color: var(--td-warning);
+      font: var(--td-type-meta);
+      font-weight: 600;
+    }
+
+    .ev-prize__sum[data-ok] {
+      color: var(--td-text-2);
+      font-weight: 500;
+    }
+
+    .ev-prize__saved {
+      display: grid;
+      gap: var(--td-space-2);
+      min-width: 0;
+    }
+
+    .ev-prize__table {
+      width: 100%;
+      border-collapse: collapse;
+      font: var(--td-type-body);
+    }
+
+    .ev-prize__table caption {
+      padding-block-end: var(--td-space-2);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      text-align: start;
+    }
+
+    .ev-prize__table th,
+    .ev-prize__table td {
+      padding: var(--td-space-2) var(--td-space-3) var(--td-space-2) 0;
+      border-block-start: 1px solid var(--td-line);
+      text-align: start;
+    }
+
+    .ev-prize__table thead th {
+      border-block-start: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      font-weight: 500;
+    }
+
+    .ev-prize__table tbody th {
+      font-weight: 600;
+    }
+
+    .ev-prize__table td:last-child,
+    .ev-prize__table th:last-child {
+      padding-inline-end: 0;
+      text-align: end;
+    }
+
+    .ev-prize__pool,
+    .ev-prize__total {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--td-space-1) var(--td-space-3);
+      margin: 0;
+      font: var(--td-type-body);
+    }
+
+    .ev-prize__total {
+      justify-content: space-between;
+      padding: var(--td-space-3) var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+    }
+
+    .ev-prize__total strong {
+      font-size: 18px;
+    }
+
+    @container hqs-main (max-width: 620px) {
+      .ev-prize__row {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .ev-prize__row > .td-field {
+        grid-column: 1 / -1;
+      }
+
+      .ev-prize__row > .ev-prize__place {
+        grid-column: 1;
+      }
+
+      .ev-prize__row > .td-iconbtn {
+        grid-row: 1;
+        grid-column: 2;
+        margin-block-start: 0;
+      }
+
+      .ev-prize__place {
+        padding-block-start: 0;
+        align-self: center;
+      }
+    }
+
+    /* ---------- the corrected mark ---------- */
+    .ev-corrected {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      padding: 2px var(--td-space-2);
+      border: 1px solid var(--td-line-strong);
+      border-radius: var(--td-radius-pill, 999px);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    .ev-scoring > .ev-corrected {
+      justify-self: start;
+    }
+
+    .ev-prize__total-figure {
+      display: grid;
+      justify-items: end;
+      gap: 2px;
+      text-align: end;
+    }
+
+    .ev-linkish {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--td-text);
+      font: inherit;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    .ev-linkish:focus-visible {
+      outline: none;
+      border-radius: 4px;
+      box-shadow: var(--td-focus-ring);
+    }
+
+    /* ---------- scoring on a court ---------- */
+    .ev-desk__keeper {
+      display: block;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .ev-scoring {
+      display: grid;
+      gap: var(--td-space-2);
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-field);
+      min-width: 0;
+    }
+
+    .ev-scoring > .ev-desk__h {
+      align-items: center;
+      margin: 0;
+    }
+
+    .ev-scoring__who .ev-desk__quiet {
+      display: block;
+    }
+
+    .ev-scoring__who {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+      gap: var(--td-space-2);
+      margin: 0;
+      font: var(--td-type-body);
+    }
+
+    .ev-scoring__who[data-quiet] .ev-desk__quiet {
+      color: var(--td-warning);
+    }
+
+    .ev-scoring__acts {
+      padding-block-start: var(--td-space-1);
+    }
+
+    .ev-scoring__log {
+      border-block-start: 1px solid var(--td-line);
+    }
+
+    .ev-scoring__log > summary,
+    .ev-awards__void > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+      min-height: var(--td-size-target);
+      font: var(--td-type-label);
+      cursor: pointer;
+    }
+
+    .ev-scoring__log > summary:focus-visible,
+    .ev-awards__void > summary:focus-visible {
+      outline: none;
+      border-radius: var(--td-radius-field);
+      box-shadow: var(--td-focus-ring);
+    }
+
+    .ev-scoring__points {
+      display: grid;
+      gap: 2px;
+      max-height: 200px;
+      margin: var(--td-space-2) 0 0;
+      padding-inline-start: var(--td-space-5);
+      overflow-y: auto;
+      font: var(--td-type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ev-scoring__sheet {
+      display: grid;
+      gap: var(--td-space-2);
+      padding: var(--td-space-3);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface-subtle);
+    }
+
+    .ev-scoring__points-in {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--td-space-2);
+    }
+
+    .ev-scoring__points-in .td-btn {
+      min-height: 56px;
+      white-space: normal;
+    }
+
+    /* ---------- decided matches and the corrections log ---------- */
+    .ev-desk__results {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+      min-width: 0;
+    }
+
+    .ev-desk__results > .ev-desk__h {
+      margin: 0;
+    }
+
+    .ev-desk__decided,
+    .ev-correct__log,
+    .ev-awards__list {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ev-desk__decided > li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2) var(--td-space-3);
+      padding-block: var(--td-space-2);
+      border-block-start: 1px solid var(--td-line);
+      font: var(--td-type-meta);
+    }
+
+    .ev-desk__decided > li:first-child {
+      border-block-start: 0;
+    }
+
+    .ev-desk__decided .ev-desk__who {
+      flex: 1 1 220px;
+    }
+
+    .ev-correct__log > li {
+      display: grid;
+      gap: 2px;
+      padding-block: var(--td-space-3);
+      border-block-start: 1px solid var(--td-line);
+      font: var(--td-type-body);
+    }
+
+    .ev-correct__log > li:first-child {
+      border-block-start: 0;
+    }
+
+    .ev-correct,
+    .ev-finish,
+    .ev-members {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .ev-correct .ev-desk__h,
+    .ev-finish .ev-desk__h,
+    .ev-members .ev-desk__h,
+    .ev-outcome .ev-desk__h {
+      margin-block-end: var(--td-space-1);
+    }
+
+    .ev-correct__choices {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .ev-correct__choice {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line-strong);
+      border-radius: var(--td-radius-field);
+      min-width: 0;
+    }
+
+    .ev-correct__choice legend {
+      padding-inline: var(--td-space-1);
+      font: var(--td-type-label);
+    }
+
+    /* ---------- finishing and confirming ---------- */
+    .ev-finish__effect {
+      margin: 0 0 var(--td-space-2);
+    }
+
+    .ev-finish__placings {
+      display: grid;
+      gap: 2px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font: var(--td-type-body);
+    }
+
+    .ev-finish__placings > li {
+      display: grid;
+      grid-template-columns: minmax(96px, auto) minmax(0, 1fr);
+      gap: var(--td-space-3);
+      padding-block: var(--td-space-1);
+    }
+
+    .ev-finish__done {
+      flex-basis: 100%;
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    /* ---------- results and prize awards ---------- */
+    .ev-outcome {
+      margin-block-end: var(--td-space-4);
+    }
+
+    .ev-outcome,
+    .ev-outcome__card,
+    .ev-desk__results,
+    .ev-awards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ev-awards__list,
+    .ev-awards__item,
+    .ev-desk__decided,
+    .ev-correct__log,
+    .ev-outcome__divisions > * {
+      min-width: 0;
+    }
+
+    .ev-outcome__card {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+      min-width: 0;
+    }
+
+    .ev-outcome__head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+    }
+
+    .ev-outcome__head h2 {
+      margin: 0;
+      font: var(--td-type-heading-18);
+    }
+
+    .ev-outcome__divisions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+      gap: var(--td-space-4);
+    }
+
+    .ev-awards {
+      display: grid;
+      gap: var(--td-space-2);
+      padding-block-start: var(--td-space-3);
+      border-block-start: 1px solid var(--td-line);
+    }
+
+    .ev-awards__item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--td-space-2);
+      padding-block: var(--td-space-3);
+      border-block-start: 1px solid var(--td-line);
+    }
+
+    .ev-awards__item:first-child {
+      border-block-start: 0;
+    }
+
+    .ev-awards__main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2) var(--td-space-3);
+    }
+
+    .ev-awards__main .ev-desk__who {
+      flex: 1 1 200px;
+    }
+
+    .ev-awards__amount {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .ev-awards__split {
+      display: grid;
+      gap: 2px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .ev-awards__split > li {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+    }
+
+    @container hqs-main (max-width: 620px) {
+      .ev-scoring__acts .td-btn,
+      .ev-desk__decided .td-btn,
+      .ev-awards__item .td-btn {
+        min-height: var(--td-size-target);
+      }
+
+      .ev-scoring__acts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .ev-scoring__points-in {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    /* ---------- the component gallery's specimens (development only) ---------- */
+    .ev-live-specimen__grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+      align-items: start;
+      gap: var(--td-space-5);
+      padding: var(--td-space-5) var(--td-space-4);
+    }
+
+    .ev-live-specimen__one {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+  }
+}

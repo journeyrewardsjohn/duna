@@ -1,6 +1,5 @@
 "use server";
 
-import { liveDemoIds } from "@duna/core/demo/live";
 import { cookies } from "next/headers";
 import {
   eventKey,
@@ -11,7 +10,6 @@ import {
 } from "@/components/events/events-action-run";
 import {
   DEMO_EVENTS_COOKIE,
-  demoEventIds,
   parseDemoEvents,
   serializeDemoEvents,
 } from "@/components/events/events-demo";
@@ -23,6 +21,7 @@ import type {
   DeskResult,
   DeskResultInput,
 } from "@/components/events/desk-model";
+import { demoLiveEvent } from "@/components/events/live-demo-map";
 import { getServerCaller } from "@/lib/api";
 
 /**
@@ -37,11 +36,11 @@ import { getServerCaller } from "@/lib/api";
 
 type Result<T> = EventActionResult<T>;
 
-/** The demo club's live event opens the demo day. */
+/** The demo club's events open their Duna Live demo day. */
 async function liveSession(sessionId: string): Promise<string> {
-  return (await isDemoClub()) && sessionId === demoEventIds.live
-    ? liveDemoIds.session
-    : sessionId;
+  return (
+    ((await isDemoClub()) && demoLiveEvent(sessionId)?.sessionId) || sessionId
+  );
 }
 
 const reasonOf = (value: string, fallback: string) => {
@@ -80,7 +79,12 @@ export async function deskPollAction(input: {
     async () => {
       const caller = await getServerCaller();
       const current = await caller.public.live
-        .snapshot({ slug: input.slug, version: input.version })
+        .snapshot({
+          slug:
+            ((await isDemoClub()) && demoLiveEvent(input.sessionId)?.slug) ||
+            input.slug,
+          version: input.version,
+        })
         .catch(() => undefined);
       if (current && !current.changed) return { changed: false as const };
       const desk = await caller.operator.live.eventDesk({

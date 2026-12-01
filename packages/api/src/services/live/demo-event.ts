@@ -646,6 +646,9 @@ export const liveEventDemo = {
       })),
     };
   },
+  scoreAccess(input: { sessionId: string }) {
+    return { scoreAccess: demoEvent(input).scoreAccess };
+  },
   scoringState(input: { matchId: string; version?: string }) {
     if (input.version === VERSION)
       return { changed: false as const, version: VERSION };

@@ -1084,6 +1084,22 @@ export async function lockScoringToStaff(
   });
 }
 
+/** The event's "Who may keep score" as it stands (the default until set). */
+export async function loadScoreAccess(input: {
+  readonly sessionId: string;
+}): Promise<{ readonly scoreAccess: LiveScoreAccess }> {
+  const [current] = await getDatabase()
+    .select({ scoreAccess: liveEventState.scoreAccess })
+    .from(liveEventState)
+    .where(eq(liveEventState.sessionId, input.sessionId))
+    .limit(1);
+  return {
+    scoreAccess:
+      (current?.scoreAccess as LiveScoreAccess | undefined) ??
+      LIVE_POLICY.defaultScoreAccess,
+  };
+}
+
 /** The event's "Who may keep score". Applies to claims from now on. */
 export async function setScoreAccess(
   input: WriteMeta & {
