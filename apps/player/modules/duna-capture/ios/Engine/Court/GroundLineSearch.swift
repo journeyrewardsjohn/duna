@@ -22,6 +22,18 @@ struct SidelinePair {
   var score: Double
 }
 
+/// One line on the sand, with how much of it was seen.
+struct GroundLine {
+  /// Unit direction on the sand (x right, z ahead), from `near` to `far`.
+  var direction: SIMD2<Double>
+  /// The two ends of the stretch that was seen, in camera heights. `near`
+  /// is the end that comes first along the line in the frame.
+  var near: SIMD2<Double>
+  var far: SIMD2<Double>
+  var line: ImageLine
+  var strength: Double
+}
+
 /// Finds pairs of parallel lines on the sand.
 ///
 /// Looking for each sideline separately in the picture does not survive
@@ -123,12 +135,13 @@ enum GroundLineSearch {
     }
   }
 
-  private static func rank(
+  /// The strongest lines for every direction, one list per direction from
+  /// `-limit` degrees upward in steps of `yawStep`.
+  private static func peaksByDirection(
     pixels: [Pixel],
-    spacing: ClosedRange<Double>,
-    limit: Int
-  ) -> [Candidate] {
-    let yawBins = Int(2 * yawLimit / yawStep) + 1
+    limit yawLimit: Double,
+    count yawBins: Int
+  ) -> [[Peak]] {
     let lateralBins = Int(2 * lateralLimit / lateralStep)
     var votes = [Float](repeating: 0, count: lateralBins)
     var prefix = [Float](repeating: 0, count: lateralBins + 1)
@@ -188,6 +201,61 @@ enum GroundLineSearch {
       }
       peaksByYaw.append(kept)
     }
+    return peaksByYaw
+  }
+
+  /// Single lines on the sand running in any direction, strongest first.
+  /// From a corner of the court the two lines that meet there run off to
+  /// either side rather than away from the camera, so the sideline search
+  /// above (which looks for a pair running roughly away) cannot see them.
+  static func lines(
+    straps: StrapMap,
+    camera: GroundCamera,
+    limit: Int = 14
+  ) -> [GroundLine] {
+    let pixels = groundPixels(straps: straps, camera: camera)
+    guard pixels.count > 200 else { return [] }
+    // Half a turn covers every direction a line can run.
+    let yawBins = Int(180 / yawStep)
+    let all = peaksByDirection(pixels: pixels, limit: 90, count: yawBins)
+      .flatMap { $0 }
+      .sorted { $0.value > $1.value }
+    var chosen: [Peak] = []
+    for peak in all where chosen.count < limit {
+      let repeated = chosen.contains { other in
+        // The same line seen at a neighbouring direction, including across
+        // the wrap from one end of the half turn to the other.
+        var turn = abs(other.yaw - peak.yaw)
+        var lateral = other.lateral
+        if turn > .pi / 2 {
+          turn = .pi - turn
+          lateral = -lateral
+        }
+        return turn < 5 * .pi / 180 && abs(lateral - peak.lateral) < 0.6
+      }
+      if !repeated { chosen.append(peak) }
+    }
+    return chosen.compactMap { peak in
+      guard let found = imageLine(
+        pixels: pixels, camera: camera, line: refine(pixels: pixels, peak: peak)
+      ) else { return nil }
+      return GroundLine(
+        direction: simd_normalize(found.ends.1 - found.ends.0),
+        near: found.ends.0,
+        far: found.ends.1,
+        line: found.line,
+        strength: Double(peak.value)
+      )
+    }
+  }
+
+  private static func rank(
+    pixels: [Pixel],
+    spacing: ClosedRange<Double>,
+    limit: Int
+  ) -> [Candidate] {
+    let yawBins = Int(2 * yawLimit / yawStep) + 1
+    let peaksByYaw = peaksByDirection(pixels: pixels, limit: yawLimit, count: yawBins)
 
     // Real straps are never perfectly straight or perfectly parallel, and
     // the tilt reading is never perfect either, so two lines may differ in
