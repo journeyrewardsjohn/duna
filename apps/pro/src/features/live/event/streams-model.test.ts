@@ -22,6 +22,7 @@ import {
   reportWords,
   settingChangeWords,
   settingWords,
+  addRoute,
   streamActions,
   streamChips,
   streamCredit,
@@ -45,17 +46,28 @@ describe("who changes streams, role by role", () => {
     ["scorekeeper", false],
     ["accountant", false],
   ];
-  it.each(roles)("%s: reads, manages %s", (role, manage) => {
-    expect(streamActions(viewerForRole(role, "live"))).toEqual({
-      view: true,
-      manage,
-    });
+  it.each(roles)("%s: reads, adds by link, moderates %s", (role, manage) => {
+    const actions = streamActions(viewerForRole(role, "live"));
+    // Every active staff member of the club adds as the club (the server's
+    // `isStreamStaff`); only `sessions:write` moderates.
+    expect(actions).toEqual({ view: true, add: true, manage });
+    // A moderator adds through the desk; the rest through the add every
+    // signed-in person has, where the server names them club staff.
+    expect(addRoute(actions)).toBe(manage ? "desk" : "staff");
   });
 
-  it("a coach or a scorekeeper changes nothing even if an answer said they could", () => {
+  it("a person offered nothing has no way to add", () => {
+    expect(addRoute({ view: true, add: false, manage: false })).toBeNull();
+  });
+
+  it("a coach or a scorekeeper moderates nothing even if an answer said they could", () => {
     const can = viewerForRole("director", "live").can;
-    expect(streamActions({ can, role: "coach" }).manage).toBe(false);
-    expect(streamActions({ can, role: "Scorer" }).manage).toBe(false);
+    for (const role of ["coach", "Scorer"]) {
+      const actions = streamActions({ can, role });
+      expect(actions.manage).toBe(false);
+      expect(actions.add).toBe(true);
+      expect(addRoute(actions)).toBe("staff");
+    }
   });
 
   it("an unknown role follows what the server answered", () => {

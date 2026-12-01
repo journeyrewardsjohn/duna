@@ -2,10 +2,11 @@
  * Streams on the event's matches (docs/design/duna-live-streams.md): every
  * match's streams with who added each, the reported ones waiting for the
  * desk, who may add streams at this event, the club's own stream by link
- * and a camera code that puts a second phone on a match. A person who
- * cannot change the event reads the same list with no controls. Every
- * change is confirmed by a person, and the server refuses what a role may
- * not do in its own words.
+ * and a camera code that puts a second phone on a match. Staff who do not
+ * moderate (a coach, a scorekeeper, an accountant) read the same list and
+ * add a stream by link as the club, with no other control. Every change is
+ * confirmed by a person, and the server refuses what a role may not do in
+ * its own words.
  */
 import * as Crypto from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
@@ -105,14 +106,17 @@ export function StreamsSheet({
   onClose,
   onChanged,
   manage,
+  add = manage,
   focusMatchId,
 }: {
   readonly desk: LiveDesk;
   readonly visible: boolean;
   readonly onClose: () => void;
   readonly onChanged: (note: string) => void;
-  /** Whether this person changes streams (`streamActions`). */
+  /** Whether this person moderates streams (`streamActions().manage`). */
   readonly manage: boolean;
+  /** Whether this person adds a stream by link (`streamActions().add`). */
+  readonly add?: boolean;
   /** Opened from one court: only that match, and no match to choose. */
   readonly focusMatchId?: string;
 }) {
@@ -141,7 +145,7 @@ export function StreamsSheet({
     const asked = preview ? peekDevParam("streams") : undefined;
     const matchId = focusMatchId ?? peekDevParam("match") ?? "pv-m1";
     setView(
-      manage && asked === "add"
+      (manage || add) && asked === "add"
         ? { kind: "add", matchId }
         : manage && asked === "code"
           ? { kind: "code", matchId }
@@ -234,6 +238,7 @@ export function StreamsSheet({
           <AddByLink
             desk={desk}
             matchId={view.matchId}
+            moderates={manage}
             onAdded={(input) => {
               if (preview && read.data)
                 read.set(previewAdd(read.data, input, Date.now()));
@@ -244,7 +249,7 @@ export function StreamsSheet({
             services={read.data?.services ?? []}
             labelMaximum={read.data?.limits.labelMaximum ?? 40}
           />
-        ) : view.kind === "code" ? (
+        ) : view.kind === "code" && manage ? (
           <CameraCode
             desk={desk}
             made={made?.token.matchId === view.matchId ? made : undefined}
@@ -263,6 +268,7 @@ export function StreamsSheet({
           >
             {(answer) => (
               <Home
+                add={add}
                 answer={answer}
                 desk={desk}
                 focusMatchId={focusMatchId}
@@ -516,6 +522,7 @@ function Home({
   answer,
   desk,
   manage,
+  add,
   focusMatchId,
   note,
   refused,
@@ -525,6 +532,7 @@ function Home({
   readonly answer: StreamsAnswer;
   readonly desk: LiveDesk;
   readonly manage: boolean;
+  readonly add: boolean;
   readonly focusMatchId: string | undefined;
   readonly note: string | undefined;
   readonly refused: string | undefined;
@@ -549,8 +557,8 @@ function Home({
       ) : null}
       {manage ? null : (
         <Notice
-          testID="streams-read-only"
-          title={STREAM_COPY.readOnly}
+          testID={add ? "streams-add-only" : "streams-read-only"}
+          title={add ? STREAM_COPY.addOnly : STREAM_COPY.readOnly}
           tone="info"
         />
       )}
@@ -613,7 +621,9 @@ function Home({
                 ? settingWords("off")
                 : manage
                   ? STREAM_COPY.emptyManage
-                  : STREAM_COPY.emptyRead
+                  : add
+                    ? STREAM_COPY.emptyAdd
+                    : STREAM_COPY.emptyRead
             }
             title={
               focusMatchId
@@ -653,20 +663,22 @@ function Home({
         })}
       </View>
 
-      {manage && !off ? (
+      {(manage || add) && !off ? (
         <View style={{ gap: tokens.space["2"] }}>
           <ActionButton
             icon="plus"
-            label={STREAM_COPY.addByLink}
+            label={manage ? STREAM_COPY.addByLink : STREAM_COPY.addStream}
             onPress={() => onStart("add")}
             testID="streams-add"
           />
-          <ActionButton
-            icon="film"
-            label={STREAM_COPY.cameraCode}
-            onPress={() => onStart("code")}
-            testID="streams-code"
-          />
+          {manage ? (
+            <ActionButton
+              icon="film"
+              label={STREAM_COPY.cameraCode}
+              onPress={() => onStart("code")}
+              testID="streams-code"
+            />
+          ) : null}
         </View>
       ) : null}
 
@@ -699,10 +711,17 @@ function AddByLink({
   matchId,
   services,
   labelMaximum,
+  moderates,
   onAdded,
 }: {
   readonly desk: LiveDesk;
   readonly matchId: string;
+  /**
+   * A moderator adds through the desk (`operator.live.addClubStream`);
+   * other staff through `player.live.streams.add`, where the server finds
+   * them in the club's staff and adds "From the club" (`addRoute`).
+   */
+  readonly moderates: boolean;
   readonly services: readonly string[];
   readonly labelMaximum: number;
   readonly onAdded: (input: {
@@ -784,11 +803,19 @@ function AddByLink({
     setBusy(true);
     setRefusal(undefined);
     try {
-      const answer = await client.operator.live.addClubStream.mutate({
-        ...input,
-        confirmed: true,
-        idempotencyKey: key.current,
-      });
+      const answer = moderates
+        ? await client.operator.live.addClubStream.mutate({
+            ...input,
+            confirmed: true,
+            idempotencyKey: key.current,
+          })
+        : await client.player.live.streams.add.mutate({
+            matchId,
+            source: { kind: "link", url: typed },
+            ...(input.label ? { label: input.label } : {}),
+            confirmed: true,
+            idempotencyKey: key.current,
+          });
       key.current = null;
       if (!answer.added) {
         haptics.refused();
@@ -877,7 +904,7 @@ function AddByLink({
         value={label}
       />
       <Text tone="text-2" variant="phone-meta">
-        {STREAM_COPY.addingAs}
+        {moderates ? STREAM_COPY.addingAs : STREAM_COPY.addingAsStaff}
       </Text>
       <ActionButton
         busy={busy}

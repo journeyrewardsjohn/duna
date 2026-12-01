@@ -220,7 +220,11 @@ export function EventControls({
             onPress={() => setOpen("streams")}
             testID="event-control-streams"
             text={
-              streams.manage ? STREAM_COPY.row.manage : STREAM_COPY.row.read
+              streams.manage
+                ? STREAM_COPY.row.manage
+                : streams.add
+                  ? STREAM_COPY.row.add
+                  : STREAM_COPY.row.read
             }
             title={STREAM_COPY.row.title}
           />
@@ -228,6 +232,7 @@ export function EventControls({
       </View>
       {streams.view ? (
         <StreamsSheet
+          add={streams.add}
           desk={desk}
           manage={streams.manage}
           onChanged={changed}
