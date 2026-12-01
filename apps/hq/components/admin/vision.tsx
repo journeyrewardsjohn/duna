@@ -9,7 +9,6 @@ import {
   Textarea,
 } from "@duna/ui/tideline";
 import type { AdminVisionOverview, VisionModelSummary } from "@duna/api";
-import Link from "next/link";
 import { useActionState } from "react";
 import {
   registerVisionModelAction,

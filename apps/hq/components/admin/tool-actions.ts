@@ -524,7 +524,7 @@ export async function updateOrganizationCommissionAction(
     revalidatePath("/admin/organizations");
     return {
       status: "success",
-      message: `Organization fee is now ${policy.rateBps / 100}% (${policy.source.replace("-", " ")}). Stripe metadata is ${policy.stripeSyncStatus}.`,
+      message: `Organization fee is now ${policy.rateBps / 100}% (${policy.source.replace("-", " ")}). Billing metadata is ${policy.stripeSyncStatus}.`,
     };
   } catch (error) {
     return {
@@ -584,7 +584,7 @@ export async function updateOrganizationPlanPolicyAction(
     return {
       status: "error",
       message:
-        "Choose a valid access plan and Stripe option, add a reason of at least 10 characters, and confirm the change. Free can be assigned locally but not synchronized to a paid Stripe subscription.",
+        "Choose a valid access plan and billing option, add a reason of at least 10 characters, and confirm the change. Free can be assigned locally but not synchronized to a paid billing subscription.",
     };
   }
   try {
@@ -621,7 +621,7 @@ export async function updateOrganizationPlanPolicyAction(
           : "Duna HQ Scale";
     return {
       status: "success",
-      message: `${planLabel} is now effective via ${policy.source.replaceAll("-", " ")}. Stripe billing was ${synchronizeStripe ? "updated" : "left unchanged"}.`,
+      message: `${planLabel} is now effective via ${policy.source.replaceAll("-", " ")}. Billing was ${synchronizeStripe ? "updated" : "left unchanged"}.`,
     };
   } catch (error) {
     return {

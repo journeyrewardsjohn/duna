@@ -248,7 +248,7 @@ export function AskDunaOps() {
             </div>
             <div>
               <dt>Action cards</dt>
-              <dd>Vercel Chat SDK</dd>
+              <dd>Duna chat cards</dd>
             </div>
           </dl>
           <small>Configuration status does not confirm a live request.</small>

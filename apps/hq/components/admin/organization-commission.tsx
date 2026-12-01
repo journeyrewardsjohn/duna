@@ -146,7 +146,7 @@ export function OrganizationCommissionControls({
           <Checkbox
             name="confirmed"
             value="true"
-            label="I reviewed the effective rate and understand it will apply to new Stripe Connect payments."
+            label="I reviewed the effective rate and understand it will apply to new Duna Pay card payments."
           />
           <footer>
             <FormNotice state={state} />

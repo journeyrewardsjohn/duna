@@ -90,7 +90,7 @@ export function OrganizationPlanControls({
           <strong>{planName(policy.effectivePlan)}</strong>
         </div>
         <div>
-          <small>Stripe plan</small>
+          <small>Billing plan</small>
           <strong>{planName(policy.configuredPlan)}</strong>
         </div>
         <div>
@@ -151,7 +151,7 @@ export function OrganizationPlanControls({
                 value="billing-managed"
               />
               <span>
-                <strong>Follow Stripe billing</strong>
+                <strong>Follow card billing</strong>
                 <small>
                   Clears the Super Admin override; paid access requires an
                   active or trialing subscription.
@@ -207,11 +207,11 @@ export function OrganizationPlanControls({
             <header>
               <div>
                 <span>
-                  <strong>Stripe subscription</strong>
+                  <strong>Billing subscription</strong>
                   <small>
                     {policy.hasStripeSubscription
                       ? `${policy.interval ?? "Current"} billing · ${policy.stripeSyncStatus.replaceAll("-", " ")}`
-                      : "No Stripe subscription is connected"}
+                      : "No billing subscription is connected"}
                   </small>
                 </span>
               </div>
@@ -225,7 +225,7 @@ export function OrganizationPlanControls({
                   if (!checked) setDiscountMode("preserve");
                 }}
                 value="true"
-                label="Update Stripe"
+                label="Update billing"
                 description="Plan change takes effect without a mid-cycle proration."
               />
             </header>
@@ -255,10 +255,10 @@ export function OrganizationPlanControls({
                     options={[
                       {
                         value: "preserve",
-                        label: "Keep current Stripe discount",
+                        label: "Keep current billing discount",
                       },
                       { value: "apply", label: "Apply a new discount" },
-                      { value: "clear", label: "Remove Stripe discounts" },
+                      { value: "clear", label: "Remove billing discounts" },
                     ]}
                   />
                 </Field>
@@ -356,10 +356,10 @@ export function OrganizationPlanControls({
               {pending
                 ? "Applying…"
                 : synchronizeStripe
-                  ? "Apply access + Stripe change"
+                  ? "Apply access + billing change"
                   : accessMode === "admin-assigned"
                     ? "Assign plan access"
-                    : "Follow Stripe billing"}
+                    : "Follow card billing"}
             </Button>
           </footer>
         </form>

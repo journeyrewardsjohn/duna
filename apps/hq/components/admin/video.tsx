@@ -13,7 +13,6 @@ import type {
   DunaPlusGrant,
   VisionCalibrationReviewSample,
 } from "@duna/api";
-import Link from "next/link";
 import { useActionState } from "react";
 import {
   grantComplimentaryDunaPlusAction,
@@ -196,7 +195,7 @@ function GrantComplimentary({ canManage }: { readonly canManage: boolean }) {
           required
           value="true"
           label="I reviewed the person, duration, and reason."
-          description="This creates a local Premium+ entitlement; it does not create or alter a Stripe subscription."
+          description="This creates a local Premium+ entitlement; it does not create or alter a billing subscription."
         />
         <footer className="adm-actions">
           <ActionNotice state={state} />
@@ -610,7 +609,7 @@ function UsageTables({ overview }: { readonly overview: AdminVideoOverview }) {
       <section className="adm-card">
         <header className="adm-card__head">
           <div>
-            <span className="td-meta">Cloudflare Stream ingest</span>
+            <span className="td-meta">Duna Hosting live ingest</span>
             <h2>Live now</h2>
           </div>
           <Chip tone={overview.activeStreams.length ? "live" : "neutral"}>
@@ -740,7 +739,7 @@ export function VideoAdminControls({
       <section className="adm-grid">
         <article className="adm-card">
           <div>
-            <strong>Cloudflare Stream live + simulcast</strong>
+            <strong>Duna Hosting live + simulcast</strong>
             <small>
               SRT/RTMPS ingest, secure playback, replay, and YouTube
             </small>
@@ -751,7 +750,7 @@ export function VideoAdminControls({
         </article>
         <article className="adm-card">
           <div>
-            <strong>Cloudflare R2 uploads</strong>
+            <strong>Duna Hosting uploads</strong>
             <small>Private multipart originals with signed playback</small>
           </div>
           <Chip tone={overview.r2Configured ? "positive" : "warning"}>

@@ -6,7 +6,7 @@ export const metadata = { title: "Video and Premium" };
 export default function VideoAdminPage() {
   return (
     <ToolPage
-      description="Cloudflare live streams, R2 uploads, player usage, complimentary entitlements, and global allowances."
+      description="Live streams, uploads, player usage, complimentary entitlements, and global allowances."
       load={(caller) => caller.admin.videoOverview()}
       path="/admin/video"
       title="Video and Premium"
