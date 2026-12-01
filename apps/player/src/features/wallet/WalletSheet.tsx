@@ -50,10 +50,10 @@ const BANNER: Record<
   { readonly wash: NativeColorRole; readonly icon: GlyphName }
 > = {
   paused: { wash: "warning-wash", icon: "timeout" },
-  pending: { wash: "info-wash", icon: "clock" },
+  pending: { wash: "surface-sunken", icon: "clock" },
   expired: { wash: "danger-wash", icon: "alert" },
   ending: { wash: "attention-wash", icon: "info" },
-  held: { wash: "info-wash", icon: "junior-guardian" },
+  held: { wash: "surface-sunken", icon: "junior-guardian" },
 };
 
 function Label({ children }: { readonly children: string }) {
@@ -394,15 +394,25 @@ export function WalletSheet({
         <View style={styles.section}>
           <Label>Credits here</Label>
           <View style={styles.credits}>
-            <Numerals variant="figure-sm">
+            <Numerals testID="wallet-credit-balance" variant="figure-xl">
               {String(sheet.credits.count)}
             </Numerals>
-            <Text style={styles.flex} tone="text-2" variant="phone-meta">
-              {`credit${sheet.credits.count === 1 ? "" : "s"}${
-                sheet.credits.expiry ? ` · ${sheet.credits.expiry}` : ""
-              }`}
+            <Text style={styles.flex} tone="text-2" variant="phone-body">
+              {`credit${sheet.credits.count === 1 ? "" : "s"}`}
             </Text>
           </View>
+          {sheet.credits.expiry ? (
+            <Text tone="text-2" variant="phone-meta">
+              {sheet.credits.expiry}
+            </Text>
+          ) : null}
+          <SheetButton
+            kind="primary"
+            label="Add credits"
+            onPress={() =>
+              shell.openOrganization(sheet.clubSlug, "add-credits")
+            }
+          />
         </View>
       ) : null}
       <View style={styles.section}>
@@ -424,7 +434,7 @@ export function WalletSheet({
           onPress={() => shell.openOrganization(sheet.clubSlug)}
           style={styles.link}
         >
-          <Text tone="link" variant="phone-meta" weight={600}>
+          <Text tone="action" variant="phone-meta" weight={600}>
             See benefits
           </Text>
         </Pressable>
@@ -519,7 +529,7 @@ export function WalletBalance({ model }: { readonly model: WalletModel }) {
       ) : null}
       {model.predictions ? (
         <Card
-          accessibilityHint="Opens your picks and markets"
+          accessibilityHint="Opens My picks"
           onPress={
             model.predictions.state === "ok"
               ? () => shell.open("predictions")
@@ -528,12 +538,12 @@ export function WalletBalance({ model }: { readonly model: WalletModel }) {
         >
           {model.predictions.state === "ok" ? (
             <>
-              <Label>Prediction credits</Label>
+              <Label>Free-play credits</Label>
               <Numerals family="ui" variant="figure-sm">
                 {model.predictions.data.credits}
               </Numerals>
-              <Text tone="link" variant="phone-meta" weight={600}>
-                Open your picks and markets
+              <Text tone="action" variant="phone-meta" weight={600}>
+                Open My picks
               </Text>
             </>
           ) : model.predictions.state === "error" ? (
@@ -544,7 +554,7 @@ export function WalletBalance({ model }: { readonly model: WalletModel }) {
               title="Predictions didn't load"
             />
           ) : (
-            <NotConfiguredState compact feature="Prediction credits" />
+            <NotConfiguredState compact feature="Free-play credits" />
           )}
         </Card>
       ) : null}

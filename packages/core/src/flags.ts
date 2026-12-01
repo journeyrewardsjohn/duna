@@ -36,6 +36,13 @@ export interface FeatureFlagDefinition {
 }
 
 export const featureFlagRegistry = {
+  "pay.nativeCheckout": {
+    description:
+      "The Player app pays for every purchase in the native payment sheet (tax, memberships, payment plans included). Off, globally or for one organization: the server answers the app as it did before, with the hosted checkout page wherever tax, a membership, a promo code or a payment plan is involved. A purchase bought with its required membership is still held first and completed when the membership is paid.",
+    owner: "PAY-NATIVE",
+    defaultEnabled: true,
+    clientVisible: true,
+  },
   "concierge.channel.email": {
     description:
       "Concierge may deliver Send-card messages by email (Resend). Off: the email adapter returns not-enabled and makes no provider call.",
@@ -75,6 +82,13 @@ export const featureFlagRegistry = {
     description:
       "List reviewed drills publicly for sale in the drill storefront.",
     owner: "B5",
+    defaultEnabled: true,
+    clientVisible: true,
+  },
+  "training.describeDrill": {
+    description:
+      "Coaches may describe a drill in words and get Duna's proposed drawing to review. Off: the box says it is switched off and no model call is made. Nothing is saved until the coach saves the drill.",
+    owner: "H-DRILL",
     defaultEnabled: true,
     clientVisible: true,
   },
@@ -119,6 +133,13 @@ export const featureFlagRegistry = {
     owner: "B2",
     defaultEnabled: true,
     clientVisible: true,
+  },
+  "live.notices": {
+    description:
+      "Duna Live sends tournament-day push notices (event live, up soon, court or time changed, called to court, result and next match). Off: each notice is recorded as skipped and no provider call is made.",
+    owner: "LIVE-API",
+    defaultEnabled: true,
+    clientVisible: false,
   },
 } as const satisfies Readonly<Record<string, FeatureFlagDefinition>>;
 

@@ -6,11 +6,10 @@
  * and iPad (with a third column on a full iPad), and on the Duo propped
  * half-open, content on the top pane and controls on the bottom pane.
  */
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   AdaptiveScaffold,
   FoldScaffold,
-  Text,
   ThemeOverride,
   Title,
   useTheme,
@@ -18,6 +17,7 @@ import {
 import { useRegionLayout } from "@duna/ui/native/layout";
 import { useContext, useEffect, useState, type ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { usePlayerRuntime } from "../../runtime";
 import { VideoStudioScreen } from "../../video-studio";
 import {
@@ -32,13 +32,28 @@ import { FindList, FindMapPane } from "../features/find/FindScreen";
 import { ConnectScreen } from "../features/connect/ConnectScreen";
 import { ImproveHub } from "../features/improve/ImproveHub";
 import { shellPlan } from "./layout-plan";
-import { ROUTES, tabDefinition, type TabKey } from "./router";
+import {
+  ROUTES,
+  tabDefinition,
+  type RouteDefinition,
+  type TabKey,
+} from "./router";
 import { SCREENS } from "./screens";
-import { RouteEntryContext, ShellContext, useShell } from "./ShellContext";
-import { BandStatusBarContext } from "./BrandBand";
+import {
+  RootShellContext,
+  RouteChromeContext,
+  RouteEntryContext,
+  RouteFocusContext,
+  ShellContext,
+  useShell,
+} from "./ShellContext";
+import { BackControl } from "../shared/BackControl";
+import { BandStatusBarContext, useBandGround } from "./BrandBand";
 import { EdgeSwipeBack } from "./EdgeSwipeBack";
 import {
+  backPlace,
   isRouteActive,
+  stackOf,
   visibleRoute,
   type RouteEntry,
   type ShellState,
@@ -50,17 +65,25 @@ export function RouteHeader({
   title,
   backLabel,
   onBack,
+  ground,
 }: {
   /** Absent when the screen draws its own title: only Back shows. */
   readonly title?: string;
   readonly backLabel?: string;
   readonly onBack?: () => void;
+  /**
+   * The screen's band ground (M-P8): Back is drawn on it, with no rule, so
+   * the band runs from the top of the pane.
+   */
+  readonly ground?: string;
 }) {
   const edges = usePaneEdges();
   const { colors, tokens } = useTheme();
   if (!title && !onBack) {
     return (
-      <View style={{ height: edges.top, backgroundColor: colors.ground }} />
+      <View
+        style={{ height: edges.top, backgroundColor: ground ?? colors.ground }}
+      />
     );
   }
   return (
@@ -69,61 +92,98 @@ export function RouteHeader({
         paddingTop: edges.top + tokens.space["1"],
         paddingLeft: edges.left + tokens.space["4"],
         paddingRight: edges.right + tokens.space["4"],
-        paddingBottom: tokens.space["2"],
-        backgroundColor: colors.ground,
+        paddingBottom: ground ? 0 : tokens.space["2"],
+        backgroundColor: ground ?? colors.ground,
         borderBottomColor: colors.line,
-        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomWidth: ground ? 0 : StyleSheet.hairlineWidth,
         gap: tokens.space["1"],
       }}
     >
       {onBack ? (
-        <Pressable
-          accessibilityHint={`Returns to ${backLabel ?? "the list"}`}
-          accessibilityLabel={`Back to ${backLabel ?? "the list"}`}
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={onBack}
-          style={styles.back}
-        >
-          <Text tone="link" variant="phone-body" weight={600}>
-            {`‹ ${backLabel ?? "Back"}`}
-          </Text>
-        </Pressable>
+        <View style={styles.backRow}>
+          <BackControl
+            onPress={onBack}
+            to={backLabel ?? "the list"}
+            tone={ground ? "surface" : "ground"}
+          />
+        </View>
       ) : null}
       {title ? <Title size={24}>{title}</Title> : null}
     </View>
   );
 }
 
-/** A route inside its tab: the new header over the route's screen. */
-function RouteStack({
+/** The Back row on a band route's ground, and its light status bar. */
+function BandHeader({
+  band,
+  backLabel,
+  onBack,
+  ownsStatusBar,
+}: {
+  readonly band: NonNullable<RouteDefinition["band"]>;
+  readonly backLabel: string;
+  readonly onBack?: () => void;
+  readonly ownsStatusBar: boolean;
+}) {
+  const ground = useBandGround(band);
+  return (
+    <>
+      {ownsStatusBar ? <StatusBar style="light" /> : null}
+      <RouteHeader backLabel={backLabel} ground={ground} onBack={onBack} />
+    </>
+  );
+}
+
+/** One route of a tab's stack: the shell's header over the route's screen. */
+function RouteLayer({
   entry,
   tab,
-  showBack,
+  backLabel,
+  canBack,
+  band,
+  ownsStatusBar,
 }: {
   readonly entry: RouteEntry;
   readonly tab: TabKey;
-  readonly showBack: boolean;
+  readonly backLabel: string;
+  readonly canBack: boolean;
+  readonly band: RouteDefinition["band"];
+  readonly ownsStatusBar: boolean;
 }) {
   const shell = useShell();
   const definition = ROUTES[entry.key];
   const body = (
-    <EdgeSwipeBack enabled={showBack} onBack={() => shell.back(tab)}>
-      <View style={styles.fill}>
+    <View style={styles.fill}>
+      {definition.chrome === "screen" ? null : band ? (
+        <BandHeader
+          backLabel={backLabel}
+          band={band}
+          onBack={() => shell.back(tab)}
+          ownsStatusBar={ownsStatusBar}
+        />
+      ) : (
         <RouteHeader
-          backLabel={tabDefinition(tab).title}
-          onBack={showBack ? () => shell.back(tab) : undefined}
+          backLabel={backLabel}
+          onBack={canBack ? () => shell.back(tab) : undefined}
           title={definition.ownTitle ? undefined : definition.title}
         />
-        {/* A nested provider: the legacy screen's own safe-area views measure
+      )}
+      {/* A nested provider: the legacy screen's own safe-area views measure
             from below the header, so nothing is padded twice. */}
-        <SafeAreaProvider style={styles.fill}>
-          <RouteEntryContext.Provider value={entry}>
+      <SafeAreaProvider style={styles.fill}>
+        <RouteEntryContext.Provider value={entry}>
+          <RouteChromeContext.Provider
+            value={{
+              backLabel,
+              ownsStatusBar,
+              ...(canBack ? { onBack: () => shell.back(tab) } : {}),
+            }}
+          >
             {SCREENS[entry.key](entry, shell)}
-          </RouteEntryContext.Provider>
-        </SafeAreaProvider>
-      </View>
-    </EdgeSwipeBack>
+          </RouteChromeContext.Provider>
+        </RouteEntryContext.Provider>
+      </SafeAreaProvider>
+    </View>
   );
   // Legacy screens are drawn for the light palette only; they stay light
   // inside the shell until their package rebuilds them.
@@ -132,6 +192,96 @@ function RouteStack({
   ) : (
     body
   );
+}
+
+/**
+ * A tab's stack (M-NAV). Every route in it stays mounted, so the screen Back
+ * returns to is exactly as the person left it: its scroll position, its
+ * chosen filter and its typed search. Only the top route shows and takes
+ * touches; the one under it shows while the top is dragged from the edge.
+ */
+function RouteStack({
+  entry,
+  tab,
+  showBack,
+  ownsStatusBar,
+  backLabel,
+}: {
+  readonly entry: RouteEntry;
+  readonly tab: TabKey;
+  readonly showBack: boolean;
+  /** This tab's route is what the status bar sits over (one pane, on top). */
+  readonly ownsStatusBar: boolean;
+  /** Where Back returns to from the top route. */
+  readonly backLabel: string;
+}) {
+  const shell = useShell();
+  const { colors } = useTheme();
+  const [peeking, setPeeking] = useState(false);
+  const stack = stackOf(entry);
+  const top = stack.length - 1;
+  return (
+    <View style={styles.fill}>
+      {stack.map((layer, index) => {
+        const definition = ROUTES[layer.key];
+        // The film studio is drawn over the whole tab by `FilmLayer`; the
+        // routes under it stay mounted here.
+        if (definition.presentation !== "pane") return null;
+        const isTop = index === top;
+        const shown = isTop || (peeking && index === top - 1);
+        // A pushed route keeps its Back even side by side (the pane has a
+        // stack); the first route of a pane beside its root has none.
+        const canBack =
+          showBack || index > 0 || (isTop && Boolean(layer.returnTo));
+        const label = isTop
+          ? backLabel
+          : index > 0
+            ? ROUTES[stack[index - 1]!.key].title
+            : tabDefinition(tab).title;
+        return (
+          <View
+            accessibilityElementsHidden={!isTop}
+            importantForAccessibility={isTop ? "auto" : "no-hide-descendants"}
+            key={layer.nonce}
+            pointerEvents={isTop ? "auto" : "none"}
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: colors.ground },
+              shown ? null : styles.gone,
+            ]}
+            testID={isTop ? "route-top" : undefined}
+          >
+            <RouteFocusContext.Provider value={isTop}>
+              <EdgeSwipeBack
+                enabled={isTop && canBack}
+                onBack={() => shell.back(tab)}
+                onDragChange={isTop ? setPeeking : undefined}
+              >
+                <RouteLayer
+                  backLabel={label}
+                  // A band route opens on its brand ground when it has the
+                  // pane to itself; side by side the status bar spans two
+                  // grounds, so the header stays on Salt.
+                  band={showBack ? definition.band : null}
+                  canBack={canBack}
+                  entry={layer}
+                  ownsStatusBar={isTop && ownsStatusBar && showBack}
+                  tab={tab}
+                />
+              </EdgeSwipeBack>
+            </RouteFocusContext.Provider>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A tab's root pane: what it opens starts the tab's stack again. */
+function AsRoot({ children }: { readonly children: ReactNode }) {
+  const root = useContext(RootShellContext);
+  if (!root) return <>{children}</>;
+  return <ShellContext.Provider value={root}>{children}</ShellContext.Provider>;
 }
 
 /**
@@ -157,9 +307,16 @@ function FindTab({
   readonly tabletop: boolean;
 }) {
   const list = (arrangement: "phone" | "side" | "tabletop") => (
-    <RouteEntryContext.Provider value={entry}>
-      <FindList arrangement={arrangement} />
-    </RouteEntryContext.Provider>
+    <AsRoot>
+      <RouteEntryContext.Provider value={entry}>
+        <FindList arrangement={arrangement} />
+      </RouteEntryContext.Provider>
+    </AsRoot>
+  );
+  const map = (
+    <AsRoot>
+      <FindMapPane />
+    </AsRoot>
   );
   return (
     <FindProvider>
@@ -167,13 +324,13 @@ function FindTab({
         <FoldScaffold
           layout={layout}
           onTabletopChange={onTabletopChange}
-          primary={detail ?? <FindMapPane />}
+          primary={detail ?? map}
           secondary={list("tabletop")}
         />
       ) : (
         <AdaptiveScaffold
           detail={detail}
-          emptyDetail={sideBySide ? <FindMapPane /> : null}
+          emptyDetail={sideBySide ? map : null}
           layout={layout}
           primary={list(sideBySide ? "side" : "phone")}
         />
@@ -182,8 +339,27 @@ function FindTab({
   );
 }
 
+/**
+ * Film is drawn over the Improve tab, so it needs a ground of its own:
+ * without one the hub underneath shows through every gap in the screen.
+ */
+function OpaqueGround({ children }: { readonly children: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.ground }]}>
+      {children}
+    </View>
+  );
+}
+
 /** The film studio: mounted for the session, shown over its tab when open. */
-function FilmLayer({ active }: { readonly active: boolean }) {
+function FilmLayer({
+  active,
+  backLabel,
+}: {
+  readonly active: boolean;
+  readonly backLabel: string;
+}) {
   const runtime = usePlayerRuntime();
   const shell = useShell();
   return (
@@ -195,23 +371,25 @@ function FilmLayer({ active }: { readonly active: boolean }) {
         {active ? (
           <ThemeOverride theme="light">
             <RouteHeader
-              backLabel="Improve"
+              backLabel={backLabel}
               onBack={() => shell.back("improve")}
               title={ROUTES.video.title}
             />
           </ThemeOverride>
         ) : null}
-        <View style={styles.fill}>
-          <SafeAreaProvider style={styles.fill}>
-            <VideoStudioScreen
-              active={active}
-              onCreateMatch={shell.createMatch}
-              onTransferStatus={shell.onVideoTransfer}
-              runtime={runtime}
-              theme="light"
-            />
-          </SafeAreaProvider>
-        </View>
+        <ThemeOverride theme="light">
+          <OpaqueGround>
+            <SafeAreaProvider style={styles.fill}>
+              <VideoStudioScreen
+                active={active}
+                onCreateMatch={shell.createMatch}
+                onTransferStatus={shell.onVideoTransfer}
+                runtime={runtime}
+                theme="light"
+              />
+            </SafeAreaProvider>
+          </OpaqueGround>
+        </ThemeOverride>
       </EdgeSwipeBack>
     </View>
   );
@@ -245,8 +423,17 @@ export function TabRoot({
   const bandOwnsStatusBar =
     state.tab === tab && !state.window && !plan.sideBySide && !selected;
   const detail: ReactNode =
-    shown && ROUTES[shown.key].presentation === "pane" ? (
-      <RouteStack entry={shown} showBack={plan.showBack} tab={tab} />
+    shown &&
+    stackOf(shown).some(
+      (entry) => ROUTES[entry.key].presentation === "pane",
+    ) ? (
+      <RouteStack
+        backLabel={backPlace(state, tab)}
+        entry={shown}
+        ownsStatusBar={state.tab === tab && !state.window && !plan.sideBySide}
+        showBack={plan.showBack}
+        tab={tab}
+      />
     ) : null;
 
   let content: ReactNode;
@@ -266,8 +453,16 @@ export function TabRoot({
       <FoldScaffold
         layout={region.layout}
         onTabletopChange={onTabletopChange}
-        primary={<HomeTabletopTop />}
-        secondary={<HomeTabletopBottom />}
+        primary={
+          <AsRoot>
+            <HomeTabletopTop />
+          </AsRoot>
+        }
+        secondary={
+          <AsRoot>
+            <HomeTabletopBottom />
+          </AsRoot>
+        }
       />
     );
   } else if (tab === "play") {
@@ -276,12 +471,24 @@ export function TabRoot({
         detail={detail}
         emptyDetail={
           plan.sideBySide ? (
-            <HomeSecondary withGame={!plan.gameInInspector} />
+            <AsRoot>
+              <HomeSecondary withGame={!plan.gameInInspector} />
+            </AsRoot>
           ) : null
         }
-        inspector={plan.gameInInspector ? <HomeInspector /> : undefined}
+        inspector={
+          plan.gameInInspector ? (
+            <AsRoot>
+              <HomeInspector />
+            </AsRoot>
+          ) : undefined
+        }
         layout={region.layout}
-        primary={<HomePrimary arrangement={plan.home} />}
+        primary={
+          <AsRoot>
+            <HomePrimary arrangement={plan.home} />
+          </AsRoot>
+        }
       />
     );
   } else {
@@ -292,11 +499,13 @@ export function TabRoot({
         detail={detail}
         layout={region.layout}
         primary={
-          tab === "connect" ? (
-            <ConnectScreen selected={shown} />
-          ) : (
-            <ImproveHub selected={shown} />
-          )
+          <AsRoot>
+            {tab === "connect" ? (
+              <ConnectScreen selected={shown} />
+            ) : (
+              <ImproveHub selected={shown} />
+            )}
+          </AsRoot>
         }
       />
     );
@@ -315,7 +524,10 @@ export function TabRoot({
         </BandStatusBarContext.Provider>
       </SideBySideContext.Provider>
       {tab === "improve" && shell ? (
-        <FilmLayer active={isRouteActive(state, "video")} />
+        <FilmLayer
+          active={isRouteActive(state, "video")}
+          backLabel={backPlace(state, "improve")}
+        />
       ) : null}
     </View>
   );
@@ -324,5 +536,6 @@ export function TabRoot({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   hidden: { opacity: 0 },
-  back: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
+  gone: { display: "none" },
+  backRow: { flexDirection: "row" },
 });

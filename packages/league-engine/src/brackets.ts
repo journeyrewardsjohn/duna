@@ -10,6 +10,22 @@ export type BracketSource =
   | { readonly kind: "loser"; readonly matchId: string }
   | { readonly kind: "bye" };
 
+/** The team that finishes `rank` (1 = first) in pool `pool`. */
+export interface PoolRankSource {
+  readonly kind: "pool-rank";
+  readonly pool: string;
+  readonly rank: number;
+}
+
+/** A bracket side once a draw has a bracket after its pools. */
+export type CompetitionSource = BracketSource | PoolRankSource;
+
+/** A bracket match whose sides may wait on a pool's finishing order. */
+export interface PlayoffMatch extends Omit<BracketMatch, "sideA" | "sideB"> {
+  readonly sideA: CompetitionSource;
+  readonly sideB: CompetitionSource;
+}
+
 export interface BracketMatch {
   readonly id: string;
   readonly bracket: "winners" | "losers" | "final" | "pool" | "consolation";
@@ -171,56 +187,57 @@ export function generateDoubleElimination(input: {
   const matches: BracketMatch[] = [...winnerMatches];
   let losersRound = 1;
   let previousLosers: BracketMatch[] = [];
-  for (let winnerRound = 1; winnerRound < winners.rounds; winnerRound += 1) {
-    const dropped = winnerMatches.filter(
-      (match) => match.round === winnerRound,
-    );
-    const sources: BracketSource[] = [
-      ...previousLosers.map((match): BracketSource => ({
-        kind: "winner",
-        matchId: match.id,
-      })),
-      ...dropped.map((match): BracketSource => ({
-        kind: "loser",
-        matchId: match.id,
-      })),
-    ];
-    const current: BracketMatch[] = [];
+  const losersRoundOf = (sources: readonly BracketSource[][]) => {
+    const current: BracketMatch[] = sources.map(([sideA, sideB], index) => ({
+      id: `${input.id}-l-r${losersRound}-m${index + 1}`,
+      bracket: "losers",
+      round: losersRound,
+      position: index + 1,
+      sideA: sideA ?? { kind: "bye" },
+      sideB: sideB ?? { kind: "bye" },
+    }));
+    matches.push(...current);
+    previousLosers = current;
+    losersRound += 1;
+  };
+  const survivors = (): BracketSource[] =>
+    previousLosers.map((match) => ({ kind: "winner", matchId: match.id }));
+  const pairs = (sources: readonly BracketSource[]): BracketSource[][] => {
+    const result: BracketSource[][] = [];
     for (let index = 0; index < sources.length; index += 2) {
-      const sideA = sources[index];
-      if (!sideA) continue;
-      current.push({
-        id: `${input.id}-l-r${losersRound}-m${index / 2 + 1}`,
-        bracket: "losers",
-        round: losersRound,
-        position: index / 2 + 1,
-        sideA,
-        sideB: sources[index + 1] ?? { kind: "bye" },
-      });
+      result.push(sources.slice(index, index + 2));
     }
-    matches.push(...current);
-    previousLosers = current;
-    losersRound += 1;
-  }
-  while (previousLosers.length > 1) {
-    const current: BracketMatch[] = [];
-    for (let index = 0; index < previousLosers.length; index += 2) {
-      const left = previousLosers[index];
-      if (!left) continue;
-      const right = previousLosers[index + 1];
-      current.push({
-        id: `${input.id}-l-r${losersRound}-m${index / 2 + 1}`,
-        bracket: "losers",
-        round: losersRound,
-        position: index / 2 + 1,
-        sideA: { kind: "winner", matchId: left.id },
-        sideB: right ? { kind: "winner", matchId: right.id } : { kind: "bye" },
-      });
+    return result;
+  };
+  // Every winners' round drops its losers to the contenders' side, the
+  // winners' final included: a team is out only after two losses. Survivors
+  // first play down to the number of teams dropping in, then meet them.
+  for (let winnerRound = 1; winnerRound <= winners.rounds; winnerRound += 1) {
+    const dropped: BracketSource[] = winnerMatches
+      .filter((match) => match.round === winnerRound)
+      .map((match) => ({ kind: "loser", matchId: match.id }));
+    if (winnerRound === 1) {
+      if (dropped.length > 1) losersRoundOf(pairs(dropped));
+      else if (dropped.length === 1) losersRoundOf([[dropped[0]!]]);
+      continue;
     }
-    matches.push(...current);
-    previousLosers = current;
-    losersRound += 1;
+    while (previousLosers.length > dropped.length) {
+      losersRoundOf(pairs(survivors()));
+    }
+    const alive = survivors();
+    // Reversed, so a team does not immediately meet the side it lost to.
+    const incoming = winnerRound % 2 === 0 ? [...dropped].reverse() : dropped;
+    losersRoundOf(
+      Array.from(
+        { length: Math.max(alive.length, incoming.length) },
+        (_, index) =>
+          [alive[index], incoming[index]].filter(
+            (side): side is BracketSource => Boolean(side),
+          ),
+      ),
+    );
   }
+  while (previousLosers.length > 1) losersRoundOf(pairs(survivors()));
   const winnersFinal = winnerMatches.find(
     (match) => match.round === winners.rounds,
   );
@@ -350,5 +367,100 @@ export function generatePoolPlay(input: {
         value.map((team) => team.id),
       ]),
     ),
+  };
+}
+
+export type PlayoffFormat =
+  | "single-elimination"
+  | "double-elimination-true-reset"
+  | "double-elimination-modified"
+  | "double-elimination-crossover";
+
+/**
+ * The bracket the top `advancePerPool` teams of every pool play after pool
+ * play. Each first-round side is a `pool-rank` source, resolved once that
+ * pool is complete. Pool winners take the top seeds in pool order; the next
+ * rank is placed so a pool winner opens against another pool's qualifier and
+ * two teams from one pool sit in opposite halves (pools are paired A/B, C/D;
+ * with an odd number of pools the next pool along is used).
+ */
+export function generatePoolPlayoff(input: {
+  readonly id: string;
+  readonly poolKeys: readonly string[];
+  readonly advancePerPool: number;
+  readonly format: PlayoffFormat;
+  readonly thirdPlace?: boolean;
+}): {
+  readonly matches: readonly PlayoffMatch[];
+  readonly rounds: number;
+  readonly qualifiers: readonly {
+    readonly seed: number;
+    readonly pool: string;
+    readonly rank: number;
+  }[];
+} {
+  const pools = [...input.poolKeys];
+  const perPool = Math.max(0, Math.trunc(input.advancePerPool));
+  const count = pools.length * perPool;
+  if (count < 2) return { matches: [], rounds: 0, qualifiers: [] };
+  const partner = (index: number) =>
+    pools.length === 1
+      ? 0
+      : pools.length % 2 === 0
+        ? index ^ 1
+        : (index + 1) % pools.length;
+  const qualifiers: { seed: number; pool: string; rank: number }[] = [];
+  for (let rank = 1; rank <= perPool; rank += 1) {
+    for (let index = 0; index < pools.length; index += 1) {
+      const straight = rank % 2 === 1;
+      qualifiers.push({
+        seed: straight
+          ? (rank - 1) * pools.length + index + 1
+          : rank * pools.length - index,
+        pool: pools[straight ? index : partner(index)] as string,
+        rank,
+      });
+    }
+  }
+  qualifiers.sort((left, right) => left.seed - right.seed);
+  const virtual: SeededTeam[] = qualifiers.map((qualifier) => ({
+    id: `${input.id}-q${qualifier.seed}`,
+    seed: qualifier.seed,
+    name: `${qualifier.pool}${qualifier.rank}`,
+  }));
+  const playoffId = `${input.id}-playoff`;
+  const generated =
+    input.format === "single-elimination" || count < 3
+      ? generateSingleElimination({
+          id: playoffId,
+          teams: virtual,
+          thirdPlace: input.thirdPlace,
+        })
+      : generateDoubleElimination({
+          id: playoffId,
+          teams: virtual,
+          variant:
+            input.format === "double-elimination-true-reset"
+              ? "true-reset"
+              : input.format === "double-elimination-modified"
+                ? "modified"
+                : "crossover",
+        });
+  const bySeed = new Map(qualifiers.map((q) => [q.seed, q]));
+  const source = (side: BracketSource): CompetitionSource => {
+    if (side.kind !== "seed") return side;
+    const qualifier = bySeed.get(side.seed);
+    return qualifier
+      ? { kind: "pool-rank", pool: qualifier.pool, rank: qualifier.rank }
+      : { kind: "bye" };
+  };
+  return {
+    matches: generated.matches.map((match) => ({
+      ...match,
+      sideA: source(match.sideA),
+      sideB: source(match.sideB),
+    })),
+    rounds: generated.rounds,
+    qualifiers,
   };
 }

@@ -1,0 +1,141 @@
+/*
+ * The link landings a person opens from an invitation or a text (`jn-*`,
+ * WEB-LAST): guardian, match, club and staff invitations, the waiver to
+ * finish and the Duna Vision remote. A Night court surface carries the
+ * headline and the facts in glass; what the person does sits on white under
+ * it. Tokens only, in the `app` layer.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .jn-page {
+      display: grid;
+      width: 100%;
+      max-width: 46rem;
+      min-width: 0;
+      gap: var(--td-space-6);
+      margin-inline: auto;
+      padding: var(--td-space-6) var(--td-space-4) var(--td-space-12);
+    }
+
+    .jn-page--wide {
+      max-width: 64rem;
+    }
+
+    .jn-hero {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-5);
+      padding: var(--td-space-8) var(--td-space-6);
+
+      @media (max-width: 767px) {
+        padding: var(--td-space-6) var(--td-space-4);
+      }
+
+      & .td-section-headline {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .jn-from {
+      margin: 0;
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-meta);
+      overflow-wrap: anywhere;
+    }
+
+    .jn-lead {
+      max-width: 38rem;
+      margin: 0;
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-body);
+    }
+
+    .jn-facts {
+      display: grid;
+      gap: var(--td-space-4);
+      margin: 0;
+      padding: var(--td-space-4) var(--td-space-5);
+      list-style: none;
+    }
+
+    .jn-fact {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+      gap: var(--td-space-3);
+      color: var(--td-on-sf);
+
+      & > .td-icon {
+        margin-block-start: 2px;
+      }
+    }
+
+    .jn-fact__title {
+      display: block;
+      font: var(--td-type-label);
+      overflow-wrap: anywhere;
+    }
+
+    .jn-fact__text {
+      display: block;
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-meta);
+      overflow-wrap: anywhere;
+    }
+
+    .jn-fact__figure {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .jn-act {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-4);
+    }
+
+    .jn-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3);
+    }
+
+    .jn-fields {
+      display: grid;
+      gap: var(--td-space-4);
+    }
+
+    .jn-select {
+      width: 100%;
+      min-height: 48px;
+      padding: 0 var(--td-space-3);
+      border: 1px solid var(--td-line-strong);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface);
+      color: var(--td-text);
+      font: var(--td-type-body);
+    }
+
+    .jn-consent {
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface);
+    }
+
+    .jn-split {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-6);
+
+      @media (min-width: 1024px) {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        align-items: start;
+      }
+    }
+  }
+}

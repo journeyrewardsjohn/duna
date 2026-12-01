@@ -55,7 +55,8 @@ test.describe("VI-1 Arrive and choose an audience", () => {
 test.describe("VI-2 Look around without an account", () => {
   test("VI-2.1 Discover play without signing in", async ({ page }) => {
     await page.goto("/discover");
-    await expectPageReady(page, "Find a game");
+    // The headline states what was found, in words from real counts.
+    await expectPageReady(page, /\bon Duna\b|\bnear\b/);
     await expect(page.getByRole("button", { name: /^Where:/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /^When:/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /^What:/ })).toBeVisible();
@@ -83,10 +84,10 @@ test.describe("VI-2 Look around without an account", () => {
       .click();
     await expectPageReady(page, "Manhattan Beach Pier");
     await expect(
-      page.getByRole("heading", { level: 2, name: "Book a court" }),
+      page.getByRole("heading", { level: 2, name: "Games here this week" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { level: 2, name: "On this week" }),
+      page.getByRole("heading", { level: 2, name: "Getting there" }),
     ).toBeVisible();
   });
   test("VI-2.8 Booking from a club's offering asks the visitor to sign in and returns them to its checkout", async ({
@@ -127,7 +128,9 @@ test.describe("VI-2 Look around without an account", () => {
     await expect(page.getByText("Junior Private")).toHaveCount(0);
     await expect(entries.getByText("Seed 2")).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Bracket and results" }),
+      page
+        .getByRole("navigation", { name: "Event sections" })
+        .getByRole("link", { name: "Bracket" }),
     ).toHaveAttribute("href", "/events/sunset-open-qualifier/bracket");
   });
   test("VI-2.6 A club's membership is shown as its card, and Join leads to the offer", async ({

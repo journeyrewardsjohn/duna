@@ -28,6 +28,14 @@ export type TabKey = "find" | "play" | "improve" | "connect";
  */
 export type RoutePresentation = "pane" | "tab" | "window";
 
+/**
+ * The brand ground a rebuilt screen opens on (M-P8, M-LOOK): Night court,
+ * the one dark ground of the app. The shell draws the route's Back row on it
+ * and gives the status bar light text while the route is what the bar sits
+ * over; the screen's own band continues below.
+ */
+export type RouteBand = "night-court";
+
 export interface RouteDefinition {
   readonly tab: TabKey;
   readonly title: string;
@@ -44,6 +52,14 @@ export interface RouteDefinition {
    * header shows only Back.
    */
   readonly ownTitle: boolean;
+  /** The screen opens on this brand ground (its band); none on Salt. */
+  readonly band: RouteBand | null;
+  /**
+   * `screen`: the screen draws its own top (its surface runs up under the
+   * status bar, with Back on it) from `RouteChromeContext`; the shell draws
+   * no header. `shell` (the default): the shell's header.
+   */
+  readonly chrome: "shell" | "screen";
 }
 
 function route(
@@ -52,7 +68,10 @@ function route(
   icon: GlyphName,
   summary: string,
   options: Partial<
-    Pick<RouteDefinition, "presentation" | "legacy" | "listed" | "ownTitle">
+    Pick<
+      RouteDefinition,
+      "presentation" | "legacy" | "listed" | "ownTitle" | "band" | "chrome"
+    >
   > = {},
 ): RouteDefinition {
   return {
@@ -64,6 +83,8 @@ function route(
     legacy: options.legacy ?? true,
     listed: options.listed ?? true,
     ownTitle: options.ownTitle ?? false,
+    band: options.band ?? null,
+    chrome: options.chrome ?? "shell",
   };
 }
 
@@ -95,20 +116,113 @@ export const ROUTES = {
     "Coaches",
     "coach",
     "Lessons, clinics and coaches to book",
+    { legacy: false, ownTitle: true, band: "night-court" },
   ),
+  // Pro Tour (M-TOUR): tournaments Duna does not run, shown as Duna Live
+  // events. The list, an event (its tab in `subject`), finding a player in
+  // it, a team's path (`subject` is the team) and a match (`subject` is the
+  // match). Each draws its own Night court top.
+  proTour: route(
+    "find",
+    "Pro Tour",
+    "tournament",
+    "Pro tournaments, live scores and picks",
+    { legacy: false, listed: false, ownTitle: true, chrome: "screen" },
+  ),
+  proEvent: route("find", "Pro event", "tournament", "A pro tournament", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
+  proPlayers: route(
+    "find",
+    "Find a player",
+    "search",
+    "Any team in a pro event, and where it is",
+    { legacy: false, listed: false, ownTitle: true, chrome: "screen" },
+  ),
+  proTeam: route("find", "Team", "users", "A team's path in a pro event", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
+  proMatch: route("find", "Match", "score", "A match in a pro event", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
   // Play: Home is the tab's root; plans and results live here.
   plans: route(
     "play",
     "Plans",
     "schedule",
     "Your bookings, matches and calendar",
+    { legacy: false, ownTitle: true, band: "night-court" },
+  ),
+  // Duna Live (M-LIVE): the event day ("which court am I on?"), finding a
+  // player in the event, and a player's or a team's day. Opened from the
+  // Play card, Find, and a notice's link; never listed.
+  eventDay: route("play", "Event day", "tournament", "Your court and day", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
+  eventPlayers: route(
+    "play",
+    "Find a player",
+    "search",
+    "Anyone in the event, and their court",
+    { legacy: false, listed: false, ownTitle: true, chrome: "screen" },
+  ),
+  eventPlayer: route("play", "Player", "player", "A player's day", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
+  // A match of an event (M-NAV): what every schedule, bracket and day row
+  // opens. Its teams, court and event link onward.
+  eventMatch: route("play", "Match", "score", "A match in an event", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+  }),
+  // Filming an event match as another camera: where a second phone lands
+  // after scanning the code on the phone already filming. `subject` is the
+  // match.
+  filmMatch: route("play", "Film this match", "film", "Add a camera", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
+  // Keeping score of an event match (M-LIVE-2): the shared score sheet on
+  // its own Night court ground. `subject` is the match.
+  eventScore: route("play", "Keep score", "score", "Score an event match", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
+  // An event's final results (M-LIVE-2): placings per division and, where
+  // the club publishes it, prize money.
+  eventResults: route(
+    "play",
+    "Final results",
+    "podium",
+    "Placings and prize money",
+    { legacy: false, listed: false, ownTitle: true, chrome: "screen" },
   ),
   // Scoring and results (M-P4a): add a result, a result and its states,
   // and the scorekeeper (whole window, the live zone).
   score: route("play", "Add a result", "trophy", "Your opponents confirm it", {
     legacy: false,
   }),
-  result: route("play", "Result", "score", "A match, its state and rating", {
+  result: route("play", "Match", "score", "A match, its state and rating", {
     legacy: false,
     listed: false,
     ownTitle: true,
@@ -126,14 +240,14 @@ export const ROUTES = {
     "Your rating, recent matches and what counts",
     { legacy: false },
   ),
-  // The earlier performance analysis (form, partners, upsets), reached from
-  // the Sand Rating home until Improve rebuilds it.
+  // Performance in depth (M-TOUR): form, partners, upsets and every rated
+  // match, reached from the Sand Rating home.
   insights: route(
     "improve",
     "Performance in depth",
     "rating",
     "Form, partners, upsets and every rated match",
-    { listed: false },
+    { legacy: false, listed: false, ownTitle: true, band: "night-court" },
   ),
   video: route(
     "improve",
@@ -142,17 +256,21 @@ export const ROUTES = {
     "Record, review and share your games",
     { presentation: "tab" },
   ),
+  // Health (M-HEALTH): "How ready am I today?" on its own Night court
+  // surface; a signal's detail is this route pushed with a `subject`.
   health: route(
     "improve",
     "Health",
     "heart-rate",
-    "Readiness, sleep and match-day trends",
+    "How ready you are today, and why",
+    { legacy: false, ownTitle: true, chrome: "screen" },
   ),
   training: route(
     "improve",
     "Training",
     "whistle",
     "Programs, practice and coaching notes",
+    { legacy: false, ownTitle: true, band: "night-court" },
   ),
   // The profile (M-P5): the person first, then four named sections.
   you: route(
@@ -185,19 +303,21 @@ export const ROUTES = {
     "Passes, memberships and credits",
     { legacy: false, ownTitle: true },
   ),
+  // My picks (M-TOUR): open and settled picks, the record and the balance
+  // of free-play credits. Reached from the wallet, the profile and an event.
   predictions: route(
     "connect",
-    "Predictions",
+    "My picks",
     "podium",
-    "Your picks on pro events",
-    { listed: false },
+    "Your picks, your record and your free-play credits",
+    { legacy: false, listed: false, ownTitle: true, band: "night-court" },
   ),
   account: route(
     "connect",
     "Account",
     "you",
     "Organisations, sign-in and appearance",
-    { legacy: false },
+    { legacy: false, ownTitle: true, band: "night-court" },
   ),
 } as const satisfies Record<string, RouteDefinition>;
 

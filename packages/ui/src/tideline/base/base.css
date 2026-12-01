@@ -53,6 +53,12 @@
       background: var(--td-ground);
     }
 
+    /* Tideline 5: the white site ground. Apps keep the default ground. */
+
+    &.td--ground-site {
+      background: var(--td-ground-site);
+    }
+
     :where(*, *::before, *::after) {
       box-sizing: border-box;
     }

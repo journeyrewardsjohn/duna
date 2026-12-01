@@ -4366,6 +4366,12 @@ export const videos = pgTable(
       };
       readonly lens?: string;
       readonly zoomFactor?: number;
+      readonly courtSize?: "short" | "full";
+      readonly courtSizeCertain?: boolean;
+      readonly netHeightSeen?: boolean;
+      readonly needsConfirmation?: boolean;
+      readonly gravity?: readonly number[];
+      readonly focalLengthOverWidth?: number;
       readonly warnings: readonly string[];
       readonly calibratedAt: string;
     }>(),
@@ -13317,3 +13323,7 @@ export * from "./schema/add-score";
 export * from "./schema/people";
 // INVITE-SMS: invitations by text message and the SMS suppression list.
 export * from "./schema/invites";
+// LIVE-API: tournament day (results, court changes, calls, follows, notices).
+export * from "./schema/live";
+// STREAM-ALLOW: the services a pasted live-stream link may come from.
+export * from "./schema/stream-hosts";

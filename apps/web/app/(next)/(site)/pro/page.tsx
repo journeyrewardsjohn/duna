@@ -1,4 +1,6 @@
 import "../pages.css";
+import "@/components/public/public.css";
+import "@/components/pro/pro.css";
 
 import { log } from "@duna/observability";
 import { NetScore } from "@duna/ui/tideline";
@@ -6,6 +8,7 @@ import type { Metadata } from "next";
 import { GlassCard } from "@/components/site/glass-card";
 import { LinkButton } from "@/components/site/link-button";
 import { siteLinks } from "@/components/site/links";
+import { SiteFab } from "@/components/site/site-fab";
 import { sitePhotos } from "@/components/site/media";
 import { PageHero, SectionHead } from "@/components/site/page-parts";
 import {
@@ -19,12 +22,9 @@ import {
   tourFilters,
   visibleMatches,
 } from "@/components/site/pro/pro-data";
-import {
-  EventShelf,
-  MatchList,
-  TourNav,
-  WorldRankings,
-} from "@/components/site/pro/pro-parts";
+import { TourNav, WorldRankings } from "@/components/site/pro/pro-parts";
+import { coverageMatchRow, EventShelf } from "@/components/pro/pro-event-card";
+import { MatchRows } from "@/components/pro/pro-parts";
 import type { ProFinderPlayer } from "@/components/site/pro/player-finder";
 import { ConceptStage } from "@/components/site/stage";
 import { getServerCaller } from "@/lib/api";
@@ -189,7 +189,12 @@ export default async function ProTourPage({
       <PageHero
         actions={
           <>
-            <LinkButton arrow href="#latest-match-updates" variant="primary">
+            <LinkButton
+              arrow
+              className="site-wide-only"
+              href="#latest-match-updates"
+              variant="primary"
+            >
               Today’s matches
             </LinkButton>
             <LinkButton href={siteLinks.rankings} variant="secondary">
@@ -198,20 +203,10 @@ export default async function ProTourPage({
           </>
         }
         id="pro-title"
-        label={
-          liveCount > 0 ? (
-            <span className="site-live-chip">
-              <i aria-hidden="true" />
-              <span className="td-num">{liveCount}</span> live now
-            </span>
-          ) : (
-            "Pro Tour"
-          )
-        }
         lead="FIVB Elite, Challenger and Futures events, AVP tournaments and the AVP League. Every event, match and team linked to player profiles, match history and Sand Rating predictions."
         note={
           coverage
-            ? `${coverage.events.length} events tracked.`
+            ? `${liveCount > 0 ? `${liveCount} live now. ` : ""}${coverage.events.length} events tracked.`
             : "The tour feed is not available right now. Try again shortly."
         }
         stage={
@@ -224,7 +219,7 @@ export default async function ProTourPage({
           >
             {featured ? (
               <GlassCard
-                className="site-pro-feature"
+                className="pro-feature"
                 label={featured.status === "live" ? "Live now" : "Next match"}
               >
                 <p className="site-meta">{featured.title}</p>
@@ -261,12 +256,11 @@ export default async function ProTourPage({
 
       <section
         aria-labelledby="events-title"
-        className="site-wrap site-section"
+        className="site-wrap site-section pro-tour"
         id="events"
       >
         <SectionHead
           id="events-title"
-          label={date ? tourLabel : "This week"}
           title={date ? "Events on the day you chose." : "Follow the tour."}
         />
         <TourNav date={date} days={shelves.week.days} tour={tour} />
@@ -274,7 +268,7 @@ export default async function ProTourPage({
           <EventShelf
             events={shelves.visible}
             id="shelf-day"
-            label={tourLabel}
+            note={tourLabel}
             title={`Events on ${dayLabel(date)}`}
           />
         ) : (
@@ -282,25 +276,24 @@ export default async function ProTourPage({
             <EventShelf
               events={shelves.live}
               id="shelf-live"
-              label="Updating as it happens"
+              note="Updating as it happens"
               title="Live now"
             />
             <EventShelf
               events={shelves.thisWeek}
               id="shelf-week"
-              label={`${shelves.week.start} – ${shelves.week.end}`}
+              note={`${dayLabel(shelves.week.start, "short")} to ${dayLabel(shelves.week.end, "short")}`}
               title="Events this week"
             />
             <EventShelf
               events={shelves.coming}
               id="shelf-coming"
-              label="On the calendar"
               title="Coming up"
             />
           </>
         )}
         {shelves.visible.length === 0 ? (
-          <p className="site-empty">
+          <p className="pro-quiet">
             {date
               ? `No ${tour === "all" ? "professional" : tourLabel} events on that day.`
               : tour === "all"
@@ -315,12 +308,15 @@ export default async function ProTourPage({
         className="site-wrap site-section"
         id="latest-match-updates"
       >
-        <SectionHead
-          id="updates-title"
-          label="Live reporting"
-          title="Latest match updates"
-        />
-        <MatchList matches={matches} />
+        <SectionHead id="updates-title" title="Latest match updates" />
+        {matches.length > 0 ? (
+          <MatchRows
+            label="Latest match updates"
+            matches={matches.map(coverageMatchRow)}
+          />
+        ) : (
+          <p className="pro-quiet">No match updates for this tour yet.</p>
+        )}
       </section>
 
       {players.length > 0 ? (
@@ -329,11 +325,7 @@ export default async function ProTourPage({
           className="site-wrap site-section"
           id="players"
         >
-          <SectionHead
-            id="players-title"
-            label="Player directory"
-            title="Know who to watch."
-          />
+          <SectionHead id="players-title" title="Know who to watch." />
           <LaterPlayerFinder players={players} />
         </section>
       ) : null}
@@ -352,7 +344,6 @@ export default async function ProTourPage({
             </span>
           }
           id="world-title"
-          label="Official ranking snapshot"
           title="Volleyball World"
         />
         <WorldRankings
@@ -360,6 +351,7 @@ export default async function ProTourPage({
           rankings={coverage?.rankings ?? []}
         />
       </section>
+      <SiteFab href="#latest-match-updates" label="Today’s matches" />
     </main>
   );
 }

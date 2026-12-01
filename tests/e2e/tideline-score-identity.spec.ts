@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { waitForHydration } from "./gallery-hydration";
 
 /**
  * Visual checks of the NetScore / RatingRing and club identity gallery
@@ -29,6 +30,7 @@ async function open(page: Page, theme: (typeof themes)[number]) {
   // Wait for hydration: the live demo's buttons respond once React is in.
   await expect(page.locator("#identity .td-clubmark").first()).toBeVisible();
   await page.waitForLoadState("load");
+  await waitForHydration(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
 }
 

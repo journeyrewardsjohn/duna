@@ -19,6 +19,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   changeFeeAction,
+  reviewFeeAction,
+  type FeeReview,
   refundEntryAction,
 } from "@/app/(next)/(hq)/events/actions";
 import { unwrap } from "../money/money-action-result";
@@ -28,7 +30,6 @@ import type { EventCapabilities } from "./events-capabilities";
 import type { TicketApprovalRow } from "./events-data";
 import { TicketApprovals } from "./events-list";
 import {
-  feeChangePreview,
   type DivisionView,
   type EventPermissions,
   type EventView,
@@ -272,7 +273,11 @@ function RefundOrder({
   );
 }
 
-/** Change a division's fee after people entered: each entrant's difference, shown before it happens. */
+/**
+ * Change a division's fee after people entered. The server lists what each
+ * entrant paid against the new fee; no money moves with the change, and the
+ * confirmation says so.
+ */
 function ChangeFee({
   division,
   currency,
@@ -287,17 +292,19 @@ function ChangeFee({
   const router = useRouter();
   const inline = useConfirm({ presentation: "inline" });
   const [fee, setFee] = useState<number | null>(null);
+  const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState<string>();
   const [seeded, setSeeded] = useState<string | null>(null);
   if (division && seeded !== division.id) {
     setSeeded(division.id);
     setFee(division.entryFeeMinor);
+    setReason("");
+    setProblem(undefined);
   }
   const close = () => {
     setSeeded(null);
     onClose();
   };
-  const preview =
-    division && fee !== null ? feeChangePreview(division, fee) : undefined;
   const money = (minor: number) => formatMoney(minor, currency);
   return (
     <Dialog
@@ -307,7 +314,7 @@ function ChangeFee({
     >
       {division ? (
         <DialogContent
-          description={`Now ${money(division.entryFeeMinor)} per team.`}
+          description={`Now ${money(division.entryFeeMinor)} per team. The new fee applies to entries from now on.`}
           title={`Change the ${division.name} fee`}
         >
           <ConfirmSlot confirm={inline}>
@@ -319,55 +326,79 @@ function ChangeFee({
                   value={fee}
                 />
               </Field>
-              {preview && preview.rows.length ? (
-                <ul aria-label="Who gets what" className="ev-list">
-                  {preview.rows.map((row) => (
-                    <li className="ev-item" key={row.team}>
-                      <span className="ev-item__title">{row.team}</span>
-                      <span className="ev-item__side ev-num">
-                        {row.deltaMinor < 0
-                          ? `${money(-row.deltaMinor)} back`
-                          : row.deltaMinor > 0
-                            ? `owes ${money(row.deltaMinor)}`
-                            : "No change"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="ev-quiet">
-                  Nobody has paid in this division yet: only new entries pay the
-                  new fee.
-                </p>
-              )}
+              <Field hint="Kept in the audit log." label="Why">
+                <Textarea
+                  maxLength={500}
+                  onChange={(event) => setReason(event.target.value)}
+                  rows={2}
+                  value={reason}
+                />
+              </Field>
+              <p className="ev-quiet">
+                Changing the fee never charges or refunds anyone. The review
+                shows who paid more or less than the new fee, for you to refund
+                or collect.
+              </p>
+              {problem ? <Notice tone="warning">{problem}</Notice> : null}
             </div>
             <DialogActions>
               <DialogClose>Cancel</DialogClose>
               <Button
-                disabled={fee === null || fee === division.entryFeeMinor}
-                onClick={() =>
+                disabled={
+                  fee === null ||
+                  fee === division.entryFeeMinor ||
+                  reason.trim().length < 3
+                }
+                onClick={async () => {
+                  let review: FeeReview;
+                  try {
+                    review = unwrap(
+                      await reviewFeeAction({
+                        sessionId: eventId,
+                        divisionId: division.id,
+                        feeMinor: fee ?? 0,
+                      }),
+                    );
+                    setProblem(undefined);
+                  } catch (error) {
+                    setProblem(
+                      error instanceof Error
+                        ? error.message
+                        : "The fee couldn't be checked. Nothing was changed.",
+                    );
+                    return;
+                  }
+                  const over = review.entrants.filter(
+                    (entry) => entry.differenceMinor > 0,
+                  );
+                  const under = review.entrants.filter(
+                    (entry) => entry.differenceMinor < 0,
+                  );
                   void inline
                     .run({
                       tier: "strong",
                       title: `Change the fee to ${money(fee ?? 0)}?`,
-                      description: `New entries to ${division.name} pay ${money(fee ?? 0)}.`,
-                      amount: preview
-                        ? [
-                            preview.refundMinor
-                              ? `${money(preview.refundMinor)} back to ${preview.refunded} ${preview.refunded === 1 ? "team" : "teams"}`
-                              : undefined,
-                            preview.owedMinor
-                              ? `${money(preview.owedMinor)} owed by ${preview.owing} ${preview.owing === 1 ? "team" : "teams"}`
-                              : undefined,
-                          ]
-                            .filter(Boolean)
-                            .join("; ") || "No money moves"
-                        : "No money moves",
-                      recipients: preview?.rows.length
-                        ? preview.rows.map((row) => row.team).join(", ")
-                        : "Nobody yet",
+                      description: `New entries to ${division.name} pay ${money(fee ?? 0)}. Nobody is charged or refunded by this change.`,
+                      amount:
+                        [
+                          over.length
+                            ? `${over.length} paid ${money(review.overpaidMinor)} more than the new fee`
+                            : undefined,
+                          under.length
+                            ? `${under.length} paid ${money(review.underpaidMinor)} less`
+                            : undefined,
+                        ]
+                          .filter(Boolean)
+                          .join("; ") || "Nobody paid a different amount",
+                      recipients:
+                        [...over, ...under]
+                          .map(
+                            (entry) =>
+                              `${entry.team} (${entry.differenceMinor > 0 ? `${money(entry.differenceMinor)} over` : `${money(-entry.differenceMinor)} under`})`,
+                          )
+                          .join(", ") || "Nobody yet",
                       consequence:
-                        "Refunds can't be undone. Teams who owe more are asked to pay in Duna.",
+                        "To settle a difference, refund the entry or collect it from Money. Nothing is sent to entrants.",
                       verb: "Change fee",
                       cancelLabel: "Keep the fee",
                       agentConfirm: `Changes the ${division.name} fee to ${money(fee ?? 0)}`,
@@ -377,10 +408,12 @@ function ChangeFee({
                             sessionId: eventId,
                             divisionId: division.id,
                             feeMinor: fee ?? 0,
+                            previewHash: review.previewHash,
+                            reason,
                             idempotencyKey,
                           }),
                         ),
-                      success: "Fee changed",
+                      success: "Fee changed. No money moved.",
                       report: failed("hq.events.change_fee_failed"),
                     })
                     .then((outcome) => {
@@ -388,8 +421,8 @@ function ChangeFee({
                         close();
                         router.refresh();
                       }
-                    })
-                }
+                    });
+                }}
                 variant="primary"
               >
                 Review

@@ -122,6 +122,140 @@
       color: var(--td-ink);
     }
 
+    /* ---------- Tideline 5 feature surfaces (docs/design/tideline-5.md) ---------- */
+
+    .td-surface--r-card {
+      border-radius: var(--td-radius-card);
+    }
+
+    .td-surface--r-panel {
+      border-radius: var(--td-radius-panel);
+    }
+
+    .td-sf {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      color: var(--td-ink);
+
+      & > * {
+        position: relative;
+        z-index: 1;
+      }
+    }
+
+    /* The three dark surfaces carry white ink and a film grain. */
+
+    .td-sf--mesh {
+      --td-ink: var(--td-on-sf);
+      --td-ink-2: var(--td-on-sf-muted);
+      --td-ink-3: var(--td-on-sf-muted);
+      --td-focus-color: var(--td-on-sf);
+
+      &::after {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        content: "";
+        mix-blend-mode: overlay;
+        opacity: 0.1;
+        pointer-events: none;
+      }
+    }
+
+    .td-sf--golden-hour {
+      background:
+        radial-gradient(
+          58% 70% at 92% 4%,
+          var(--td-sf-golden-hour-a),
+          transparent 68%
+        ),
+        radial-gradient(
+          46% 60% at 62% 100%,
+          var(--td-sf-golden-hour-b),
+          transparent 70%
+        ),
+        radial-gradient(
+          60% 80% at 0% 100%,
+          var(--td-sf-golden-hour-c),
+          transparent 70%
+        ),
+        radial-gradient(
+          50% 60% at 20% 0%,
+          var(--td-sf-golden-hour-d),
+          transparent 72%
+        ),
+        var(--td-sf-golden-hour-base);
+    }
+
+    .td-sf--night-court {
+      background:
+        radial-gradient(
+          52% 64% at 92% 0%,
+          var(--td-sf-night-court-a),
+          transparent 70%
+        ),
+        radial-gradient(
+          54% 70% at 0% 100%,
+          var(--td-sf-night-court-b),
+          transparent 70%
+        ),
+        radial-gradient(
+          34% 44% at 76% 104%,
+          var(--td-sf-night-court-c),
+          transparent 70%
+        ),
+        radial-gradient(
+          40% 50% at 30% 10%,
+          var(--td-sf-night-court-d),
+          transparent 70%
+        ),
+        var(--td-sf-night-court-base);
+    }
+
+    .td-sf--tide {
+      background:
+        radial-gradient(
+          56% 70% at 96% 6%,
+          var(--td-sf-tide-a),
+          transparent 68%
+        ),
+        radial-gradient(50% 64% at 0% 0%, var(--td-sf-tide-b), transparent 70%),
+        radial-gradient(
+          44% 56% at 16% 104%,
+          var(--td-sf-tide-c),
+          transparent 70%
+        ),
+        radial-gradient(
+          36% 46% at 88% 100%,
+          var(--td-sf-tide-d),
+          transparent 72%
+        ),
+        var(--td-sf-tide-base);
+    }
+
+    /* The light surface keeps the theme's text. */
+
+    .td-sf--first-light {
+      --td-ink: var(--td-text);
+      --td-ink-2: var(--td-text-2);
+      --td-ink-3: var(--td-text-3);
+      --td-focus-color: var(--td-focus);
+      background:
+        radial-gradient(
+          60% 70% at 100% 0%,
+          var(--td-sf-first-light-a),
+          transparent 66%
+        ),
+        radial-gradient(
+          56% 70% at 0% 100%,
+          var(--td-sf-first-light-b),
+          transparent 66%
+        ),
+        var(--td-sf-first-light-base);
+    }
+
     /* ---------- Card ---------- */
 
     .td-card {

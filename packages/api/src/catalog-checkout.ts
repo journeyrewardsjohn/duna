@@ -45,6 +45,7 @@ import {
   type ParticipationRules,
   validateMembershipSubscriptionPolicy,
   type LedgerPosting,
+  type PaymentCharge,
 } from "@duna/core";
 import {
   quoteCheckoutFees,
@@ -72,8 +73,10 @@ import {
 import {
   ensureLedgerAccount,
   issueOrganizationCredits,
+  refundOrganizationOrder,
 } from "./catalog-service";
 import type { ApiActor } from "./context";
+import { isFeatureEnabled } from "./feature-flag-evaluator";
 import { hasActiveDunaPlusMembership } from "./membership";
 import {
   createInstallmentPaymentSchedule,
@@ -81,12 +84,20 @@ import {
 } from "./payment-schedules";
 import { resolveOrganizationCommissionPolicy } from "./organization-billing";
 import {
+  BillingAddressRequiredError,
+  calculateNativePaymentTax,
+  captureAuthorizedPaymentIntent,
   createCatalogCheckoutSession,
   createCatalogNativePayment,
   createMobilePaymentCustomerSession,
   automaticTaxEnabledInCurrentStripeMode,
+  ensureCustomerTaxLocation,
   getOrCreatePlayerStripeCustomer,
   getStripePublishableKey,
+  stripePriceTaxBehavior,
+  voidUnpaidPaymentIntent,
+  type NativeBillingAddress,
+  type NativeTaxCalculation,
 } from "./payments";
 import {
   createPromoCheckoutCoupon,
@@ -99,23 +110,40 @@ import { queueVirtualSessionDelivery } from "./virtual-session-service";
 import {
   generateBookableSessionOccurrences,
   parseSessionDeliveryConfiguration,
+  type SessionCoachAvailability,
+  type SessionDeliveryConfiguration,
 } from "./session-delivery";
 import { loadBookingAvailability } from "./services/team-availability";
 import {
   MARKETPLACE_TAX_POLICY_VERSION,
+  STRIPE_TAX_CODES,
   resolveCatalogTaxCode,
 } from "./tax-policy";
 
-async function resolveAvailableOccurrenceCoaches(input: {
+/**
+ * The coaches who may deliver an offer, each with what decides whether they
+ * are free at a time: schedules, blackouts, time off and calendar busy
+ * blocks. Undefined when the offer has no session schedule.
+ */
+export async function loadSessionCoaches(input: {
   readonly organizationId: string;
   readonly itemConfiguration: Readonly<Record<string, unknown>>;
-  readonly startsAt: Date;
   readonly now: Date;
-}): Promise<readonly string[]> {
+}): Promise<
+  | {
+      readonly configuration: SessionDeliveryConfiguration & {
+        readonly sessionSchedule: NonNullable<
+          SessionDeliveryConfiguration["sessionSchedule"]
+        >;
+      };
+      readonly coaches: readonly SessionCoachAvailability[];
+    }
+  | undefined
+> {
   const configuration = parseSessionDeliveryConfiguration(
     input.itemConfiguration,
   );
-  if (!configuration?.sessionSchedule) return [];
+  if (!configuration?.sessionSchedule) return undefined;
   const database = getDatabase();
   const [staff, busy] = await Promise.all([
     database
@@ -169,8 +197,11 @@ async function resolveAvailableOccurrenceCoaches(input: {
       endsAt: new Date(input.now.getTime() + 731 * 86_400_000),
     },
   });
-  const occurrences = generateBookableSessionOccurrences({
-    configuration,
+  return {
+    configuration: {
+      ...configuration,
+      sessionSchedule: configuration.sessionSchedule,
+    },
     coaches: staff
       .filter((coach) => assignedCoachIds.includes(coach.personId))
       .map((coach) => ({
@@ -184,6 +215,21 @@ async function resolveAvailableOccurrenceCoaches(input: {
             endsAt: range.endsAt.toISOString(),
           })),
       })),
+  };
+}
+
+async function resolveAvailableOccurrenceCoaches(input: {
+  readonly organizationId: string;
+  readonly itemConfiguration: Readonly<Record<string, unknown>>;
+  readonly startsAt: Date;
+  readonly now: Date;
+}): Promise<readonly string[]> {
+  const loaded = await loadSessionCoaches(input);
+  if (!loaded) return [];
+  const { configuration } = loaded;
+  const occurrences = generateBookableSessionOccurrences({
+    configuration,
+    coaches: loaded.coaches,
     now: input.now,
     horizonDays: 730,
     limit: 2_000,
@@ -215,23 +261,45 @@ export class CatalogCheckoutError extends Error {
   }
 }
 
+export interface CatalogPaymentSheet {
+  readonly publishableKey: string;
+  /** Absent only when a free trial starts: nothing is charged now. */
+  readonly paymentIntentId?: string;
+  readonly paymentIntentClientSecret?: string;
+  /** A free trial: the sheet saves a payment method and takes nothing. */
+  readonly setupIntentClientSecret?: string;
+  readonly customerId: string;
+  readonly customerSessionClientSecret: string;
+}
+
 export interface CatalogCheckoutResult {
   readonly mode:
     | "stripe"
     | "organization-credit"
     | "cash-reservation"
     | "free"
+    | "awaiting-membership"
     | "unavailable";
   readonly orderId: string;
   readonly orderStatus: "pending" | "paid";
   readonly checkoutSessionId?: string;
   readonly checkoutUrl?: string;
-  readonly paymentSheet?: {
-    readonly publishableKey: string;
-    readonly paymentIntentId: string;
-    readonly paymentIntentClientSecret: string;
-    readonly customerId: string;
-    readonly customerSessionClientSecret: string;
+  readonly paymentSheet?: CatalogPaymentSheet;
+  /** What the sheet takes, line by line. The app shows exactly this. */
+  readonly charge?: PaymentCharge;
+  /**
+   * Present when a required membership is bought with this purchase. The
+   * purchase is held; it completes by itself when the membership is paid, and
+   * is released, with nothing taken, when it is not.
+   */
+  readonly requiredMembership?: {
+    readonly orderId: string;
+    readonly title: string;
+    readonly orderStatus: "pending" | "paid";
+    readonly paymentSheet?: CatalogPaymentSheet;
+    /** Native checkout switched off: the membership is paid on this page. */
+    readonly checkoutUrl?: string;
+    readonly charge?: PaymentCharge;
   };
   readonly expiresAt?: string;
   readonly paymentMethod: "card" | "credit" | "cash";
@@ -259,6 +327,12 @@ export interface CatalogCheckoutStatus {
   readonly paymentSchedule?: Awaited<
     ReturnType<typeof loadCustomerPaymentSchedule>
   >;
+  /** The session this purchase booked, so a confirmation ends on it. */
+  readonly session?: {
+    readonly startsAt: string;
+    readonly endsAt: string;
+    readonly timezone: string;
+  };
 }
 
 function currency(value: string): CurrencyCode {
@@ -674,6 +748,101 @@ async function versionForCatalogCheckout(input: {
   return id;
 }
 
+/**
+ * Takes a catalog order's credits from the payer's club wallet and posts the
+ * ledger journals, atomically (one database function). Throws when the
+ * wallet cannot cover it; nothing is taken then.
+ */
+async function redeemCreditsForCatalogOrder(input: {
+  readonly organizationId: string;
+  readonly itemType: string;
+  readonly payerPersonId: string;
+  readonly orderId: string;
+  readonly creditsApplied: number;
+  readonly orderCurrency: CurrencyCode;
+  readonly requestId: string;
+  readonly now: Date;
+}): Promise<void> {
+  const database = getDatabase();
+  const unit = `${input.organizationId}:CREDIT`;
+  const revenueCode =
+    input.itemType === "event"
+      ? "EVENT_REVENUE"
+      : input.itemType === "service"
+        ? "SERVICE_REVENUE"
+        : input.itemType === "good"
+          ? "GOODS_REVENUE"
+          : "MEMBERSHIP_REVENUE";
+  const [
+    controlAccountId,
+    walletAccountId,
+    deferredRevenueAccountId,
+    earnedRevenueAccountId,
+  ] = await Promise.all([
+    ensureLedgerAccount({
+      organizationId: input.organizationId,
+      code: "CREDIT_REDEMPTION_CONTROL",
+      name: "Credit redemption control",
+      accountType: "memo",
+      normalSide: "credit",
+      unitKind: "organization-credit",
+      unit,
+    }),
+    ensureLedgerAccount({
+      organizationId: input.organizationId,
+      ownerPersonId: input.payerPersonId,
+      code: `MEMBER_CREDITS_${input.payerPersonId}`,
+      name: "Member credit wallet",
+      accountType: "liability",
+      normalSide: "credit",
+      unitKind: "organization-credit",
+      unit,
+    }),
+    ensureLedgerAccount({
+      organizationId: input.organizationId,
+      code: "DEFERRED_CREDIT_REVENUE",
+      name: "Deferred organization-credit revenue",
+      accountType: "liability",
+      normalSide: "credit",
+      unitKind: "money",
+      unit: input.orderCurrency,
+      currency: input.orderCurrency,
+    }),
+    ensureLedgerAccount({
+      organizationId: input.organizationId,
+      code: revenueCode,
+      name: revenueCode
+        .toLowerCase()
+        .replaceAll("_", " ")
+        .replace(/^\w/, (value) => value.toUpperCase()),
+      accountType: "revenue",
+      normalSide: "credit",
+      unitKind: "money",
+      unit: input.orderCurrency,
+      currency: input.orderCurrency,
+    }),
+  ]);
+  const journalId = crypto.randomUUID();
+  const moneyJournalId = crypto.randomUUID();
+  await database.execute(sql`
+    SELECT duna_redeem_organization_credits(
+      ${input.organizationId}::uuid,
+      ${input.payerPersonId}::uuid,
+      ${input.orderId}::uuid,
+      ${input.creditsApplied}::integer,
+      ${walletAccountId}::uuid,
+      ${controlAccountId}::uuid,
+      ${journalId}::uuid,
+      ${deferredRevenueAccountId}::uuid,
+      ${earnedRevenueAccountId}::uuid,
+      ${moneyJournalId}::uuid,
+      ${input.orderCurrency}::text,
+      ${input.requestId}::text,
+      ${input.now}::timestamptz
+    )
+  `);
+}
+
 export async function startCatalogCheckout(input: {
   readonly actor: ApiActor;
   readonly catalogItemId: string;
@@ -697,6 +866,23 @@ export async function startCatalogCheckout(input: {
   readonly cancelUrl: string;
   readonly idempotencyKey: string;
   readonly membershipPolicyAccepted?: boolean;
+  /** The buyer's billing location, when the native sheet needs it for tax. */
+  readonly billingAddress?: NativeBillingAddress;
+  /**
+   * Buy the membership this purchase requires in the same confirmation. The
+   * purchase is held first, then the membership is charged; the server
+   * completes the purchase when the membership is paid.
+   */
+  readonly requiredMembership?: {
+    readonly catalogItemId: string;
+    readonly catalogVariantId: string;
+    readonly catalogPriceId?: string;
+    readonly membershipPolicyAccepted: boolean;
+  };
+  /** Internal: this purchase is held for the membership order named here. */
+  readonly awaitingMembershipOrderId?: string;
+  /** Internal: the order id to create (a bundle links its two orders). */
+  readonly presetOrderId?: string;
   readonly requestId: string;
   readonly ipAddress?: string;
   readonly userAgent?: string;
@@ -708,6 +894,13 @@ export async function startCatalogCheckout(input: {
       "Catalog checkout requires the connected Duna database.",
     );
   }
+  if (input.requiredMembership) {
+    return startMembershipBundleCheckout({
+      ...input,
+      requiredMembership: input.requiredMembership,
+    });
+  }
+  const heldForMembership = Boolean(input.awaitingMembershipOrderId);
   const database = getDatabase();
   const row = await database
     .select({
@@ -989,18 +1182,18 @@ export async function startCatalogCheckout(input: {
   // Participation waivers are intentionally collected after a successful
   // purchase. They protect participation, never the ability to pay.
   // Membership access and member pricing follow the person who attends.
-  const isMember = await hasOrganizationMembership(
-    participantPersonId,
-    row.organization.id,
-  );
-  const membershipInclusion = isMember
-    ? await membershipIncludedOffer({
-        personId: participantPersonId,
-        organizationId: row.organization.id,
-        targetCatalogItemId: row.item.id,
-        now: input.now,
-      })
-    : undefined;
+  const isMember =
+    heldForMembership ||
+    (await hasOrganizationMembership(participantPersonId, row.organization.id));
+  const membershipInclusion =
+    isMember && !heldForMembership
+      ? await membershipIncludedOffer({
+          personId: participantPersonId,
+          organizationId: row.organization.id,
+          targetCatalogItemId: row.item.id,
+          now: input.now,
+        })
+      : undefined;
   if (
     (row.item.membershipRequired || row.item.visibility === "members") &&
     !isMember
@@ -1250,7 +1443,7 @@ export async function startCatalogCheckout(input: {
   const organizationCommissionFee = feeQuote.organizationFee;
   const applicationFeeMinor = feeQuote.applicationFeeMinor;
 
-  const orderId = crypto.randomUUID();
+  const orderId = input.presetOrderId ?? crypto.randomUUID();
   const orderItemId = crypto.randomUUID();
   const fulfillmentId = crypto.randomUUID();
   const checkoutExpiresAt = new Date(input.now.getTime() + 30 * 60_000);
@@ -1348,6 +1541,8 @@ export async function startCatalogCheckout(input: {
           paymentMethod: input.paymentMethod,
           creditsApplied,
           quantity: input.quantity,
+          // Held until the required membership bought with it is paid.
+          awaitingMembershipOrderId: input.awaitingMembershipOrderId,
           // Present only when someone books for a dependent.
           bookedByPersonId: bookingForDependent
             ? input.actor.personId
@@ -1481,6 +1676,56 @@ export async function startCatalogCheckout(input: {
           }),
         ),
     ]);
+  const automaticTaxEnabled =
+    row.item.taxable &&
+    automaticTaxEnabledInCurrentStripeMode(row.organization.stripeTaxEnabled);
+  // Physical goods stay on the hosted page: it collects the delivery address
+  // their tax and fulfilment need. Everything else is paid in the app, unless
+  // the kill switch is off: then only what was native before it is.
+  const nativeCheckoutOn = await isFeatureEnabled("pay.nativeCheckout", {
+    organizationId: row.organization.id,
+  });
+  const nativePaymentEligible =
+    input.paymentSurface === "native" &&
+    row.item.type !== "good" &&
+    (nativeCheckoutOn ||
+      (!promoQuote &&
+        !installmentsRequested &&
+        !isMembershipPlan &&
+        !automaticTaxEnabled));
+  const cardChargeDue =
+    input.paymentMethod === "card" && amountMinor > 0 && priced.totalMinor > 0;
+  let nativeCustomerId: string | undefined;
+  if (
+    cardChargeDue &&
+    nativePaymentEligible &&
+    row.organization.stripeAccountId &&
+    row.organization.stripeChargesEnabled
+  ) {
+    // Before anything is written or held: the buyer's payment customer, and
+    // (when tax applies) a billing location the tax engine accepts.
+    const nativeBuyer = await database.query.people.findFirst({
+      where: eq(people.id, input.actor.personId),
+    });
+    nativeCustomerId = await getOrCreatePlayerStripeCustomer({
+      personId: input.actor.personId,
+      existingCustomerId: nativeBuyer?.stripeCustomerId ?? undefined,
+      email: nativeBuyer?.email ?? undefined,
+      displayName: nativeBuyer?.displayName,
+    });
+    if (nativeBuyer?.stripeCustomerId !== nativeCustomerId) {
+      await database
+        .update(people)
+        .set({ stripeCustomerId: nativeCustomerId, updatedAt: input.now })
+        .where(eq(people.id, input.actor.personId));
+    }
+    if (automaticTaxEnabled) {
+      await ensureCustomerTaxLocation({
+        customerId: nativeCustomerId,
+        billingAddress: input.billingAddress,
+      });
+    }
+  }
   try {
     await insertCheckout();
   } catch (error) {
@@ -1628,84 +1873,23 @@ export async function startCatalogCheckout(input: {
         `You need ${creditsApplied} ${row.organization.name} credits for this purchase.`,
       );
     }
-    const unit = `${row.organization.id}:CREDIT`;
-    const revenueCode =
-      row.item.type === "event"
-        ? "EVENT_REVENUE"
-        : row.item.type === "service"
-          ? "SERVICE_REVENUE"
-          : row.item.type === "good"
-            ? "GOODS_REVENUE"
-            : "MEMBERSHIP_REVENUE";
-    const [
-      controlAccountId,
-      walletAccountId,
-      deferredRevenueAccountId,
-      earnedRevenueAccountId,
-    ] = await Promise.all([
-      ensureLedgerAccount({
-        organizationId: row.organization.id,
-        code: "CREDIT_REDEMPTION_CONTROL",
-        name: "Credit redemption control",
-        accountType: "memo",
-        normalSide: "credit",
-        unitKind: "organization-credit",
-        unit,
-      }),
-      ensureLedgerAccount({
-        organizationId: row.organization.id,
-        ownerPersonId: payerPersonId,
-        code: `MEMBER_CREDITS_${payerPersonId}`,
-        name: "Member credit wallet",
-        accountType: "liability",
-        normalSide: "credit",
-        unitKind: "organization-credit",
-        unit,
-      }),
-      ensureLedgerAccount({
-        organizationId: row.organization.id,
-        code: "DEFERRED_CREDIT_REVENUE",
-        name: "Deferred organization-credit revenue",
-        accountType: "liability",
-        normalSide: "credit",
-        unitKind: "money",
-        unit: orderCurrency,
-        currency: orderCurrency,
-      }),
-      ensureLedgerAccount({
-        organizationId: row.organization.id,
-        code: revenueCode,
-        name: revenueCode
-          .toLowerCase()
-          .replaceAll("_", " ")
-          .replace(/^\w/, (value) => value.toUpperCase()),
-        accountType: "revenue",
-        normalSide: "credit",
-        unitKind: "money",
-        unit: orderCurrency,
-        currency: orderCurrency,
-      }),
-    ]);
-    const journalId = crypto.randomUUID();
-    const moneyJournalId = crypto.randomUUID();
     try {
-      await database.execute(sql`
-        SELECT duna_redeem_organization_credits(
-          ${row.organization.id}::uuid,
-          ${payerPersonId}::uuid,
-          ${orderId}::uuid,
-          ${creditsApplied}::integer,
-          ${walletAccountId}::uuid,
-          ${controlAccountId}::uuid,
-          ${journalId}::uuid,
-          ${deferredRevenueAccountId}::uuid,
-          ${earnedRevenueAccountId}::uuid,
-          ${moneyJournalId}::uuid,
-          ${orderCurrency}::text,
-          ${input.requestId}::text,
-          ${input.now}::timestamptz
-        )
-      `);
+      if (heldForMembership) {
+        await database
+          .update(orders)
+          .set({ expiresAt: checkoutExpiresAt, updatedAt: input.now })
+          .where(eq(orders.id, orderId));
+      }
+      await redeemCreditsForCatalogOrder({
+        organizationId: row.organization.id,
+        itemType: row.item.type,
+        payerPersonId,
+        orderId,
+        creditsApplied,
+        orderCurrency,
+        requestId: heldForMembership ? `held:${orderId}` : input.requestId,
+        now: input.now,
+      });
     } catch (error) {
       await releaseCatalogOrderInventory(
         row.organization.id,
@@ -1726,6 +1910,23 @@ export async function startCatalogCheckout(input: {
           ? error.message
           : "Organization credits could not be applied.",
       );
+    }
+    if (heldForMembership) {
+      // The credits are reserved in this order now, so nothing else can
+      // spend them before the membership is paid. The purchase itself is not
+      // fulfilled yet. Membership paid: it is fulfilled. Not paid: the
+      // credits go back to the wallet (`releaseHeldCatalogOrder`).
+      return {
+        mode: "awaiting-membership",
+        orderId,
+        orderStatus: "pending",
+        expiresAt: checkoutExpiresAt.toISOString(),
+        paymentMethod: "credit",
+        quantity: input.quantity,
+        amountMinor: 0,
+        creditsApplied,
+        currency: orderCurrency,
+      };
     }
     await fulfillPaidCatalogOrder(orderId, input.now);
     if (occurrence) {
@@ -1761,6 +1962,23 @@ export async function startCatalogCheckout(input: {
     };
   }
 
+  if (heldForMembership && (amountMinor === 0 || priced.totalMinor === 0)) {
+    await database
+      .update(orders)
+      .set({ expiresAt: checkoutExpiresAt, updatedAt: input.now })
+      .where(eq(orders.id, orderId));
+    return {
+      mode: "awaiting-membership",
+      orderId,
+      orderStatus: "pending",
+      expiresAt: checkoutExpiresAt.toISOString(),
+      paymentMethod: input.paymentMethod,
+      quantity: input.quantity,
+      amountMinor: 0,
+      creditsApplied: 0,
+      currency: orderCurrency,
+    };
+  }
   if (amountMinor === 0) {
     await database
       .update(orders)
@@ -1822,31 +2040,77 @@ export async function startCatalogCheckout(input: {
     where: eq(people.id, input.actor.personId),
   });
   try {
-    const automaticTaxEnabled =
-      row.item.taxable &&
-      automaticTaxEnabledInCurrentStripeMode(row.organization.stripeTaxEnabled);
-    const nativePaymentEligible =
-      input.paymentSurface === "native" &&
-      !promoQuote &&
-      !installmentsRequested &&
-      !isMembershipPlan &&
-      row.item.type !== "good" &&
-      !automaticTaxEnabled;
-    if (nativePaymentEligible) {
+    const recurringInterval =
+      price.recurringInterval === "week" ||
+      price.recurringInterval === "month" ||
+      price.recurringInterval === "year"
+        ? price.recurringInterval
+        : undefined;
+    const stripeTaxCode = resolveCatalogTaxCode({
+      type: row.item.type,
+      subtype: row.item.subtype,
+      taxable: row.item.taxable,
+      explicitTaxCode: row.item.stripeTaxCode ?? undefined,
+    });
+    if (nativePaymentEligible && nativeCustomerId) {
       const publishableKey = getStripePublishableKey();
-      const customerId = await getOrCreatePlayerStripeCustomer({
-        personId: input.actor.personId,
-        existingCustomerId: buyer?.stripeCustomerId ?? undefined,
-        email: buyer?.email ?? undefined,
-        displayName: buyer?.displayName,
-      });
-      if (buyer?.stripeCustomerId !== customerId) {
-        await database
-          .update(people)
-          .set({ stripeCustomerId: customerId, updatedAt: input.now })
-          .where(eq(people.id, input.actor.personId));
+      const customerId = nativeCustomerId;
+      const subscription = Boolean(recurringInterval || installmentsRequested);
+      if (subscription && heldForMembership) {
+        throw new Error(
+          "Add the membership first, then choose this plan on its own.",
+        );
       }
-      const [paymentIntent, customerSessionClientSecret] = await Promise.all([
+      // One-off payments: tax from the tax engine for the same lines hosted
+      // checkout bills. Subscriptions: tax on each invoice, as hosted.
+      let tax: NativeTaxCalculation | undefined;
+      if (!subscription && automaticTaxEnabled) {
+        tax = await calculateNativePaymentTax({
+          customerId,
+          currency: orderCurrency,
+          lines: [
+            {
+              reference: orderItemId,
+              amountMinor: priced.subtotalMinor,
+              stripeTaxCode,
+              taxBehavior: await stripePriceTaxBehavior(price.stripePriceId!),
+            },
+            {
+              reference: `${orderId}:service-fee`,
+              amountMinor: serviceFeeMinor,
+              stripeTaxCode: STRIPE_TAX_CODES.generalServices,
+            },
+          ],
+        });
+        await database
+          .update(orderTaxContexts)
+          .set({
+            stripeTaxCalculationId: tax.calculationId,
+            taxAmountMinor: tax.taxMinor,
+          })
+          .where(eq(orderTaxContexts.orderId, orderId));
+      }
+      if (subscription && promoQuote && !row.variant.stripeProductId) {
+        throw new Error("The payment product for this offer is not ready.");
+      }
+      const promoCouponId =
+        subscription && promoQuote
+          ? await createPromoCheckoutCoupon({
+              promoCodeId: promoQuote.promoCodeId,
+              orderId,
+              discountMinor: promoQuote.discountMinor,
+              currency: orderCurrency,
+              stripeProductId: row.variant.stripeProductId!,
+            })
+          : undefined;
+      const installmentPlan = installmentsRequested
+        ? {
+            count: installmentCount,
+            installmentAmountMinor,
+            totalMinor: priced.totalMinor,
+          }
+        : undefined;
+      const [nativePayment, customerSessionClientSecret] = await Promise.all([
         createCatalogNativePayment({
           orderId,
           personId: input.actor.personId,
@@ -1866,43 +2130,130 @@ export async function startCatalogCheckout(input: {
             organizationCommissionFee?.amountMinor ?? 0,
           organizationCommissionRateBps: commissionPolicy.rateBps,
           connectedAccountId: row.organization.stripeAccountId,
-          recurringInterval:
-            price.recurringInterval === "week" ||
-            price.recurringInterval === "month" ||
-            price.recurringInterval === "year"
-              ? price.recurringInterval
-              : undefined,
+          recurringInterval,
           recurringIntervalCount: price.recurringIntervalCount ?? undefined,
+          subscriptionPolicy,
           idempotencyKey: input.idempotencyKey,
+          charge: subscription
+            ? undefined
+            : { tax, captureLater: heldForMembership },
+          automaticTaxEnabled,
+          stripeTaxCode,
+          discountCouponId: promoCouponId,
+          promoCode: promoQuote?.code,
+          installmentPlan,
         }),
         createMobilePaymentCustomerSession(customerId),
       ]);
-      await database
-        .update(orders)
-        .set({
-          stripePaymentIntentId: paymentIntent.id,
-          expiresAt: checkoutExpiresAt,
-          updatedAt: input.now,
-        })
-        .where(eq(orders.id, orderId));
+      await database.batch([
+        database
+          .update(orders)
+          .set({
+            stripePaymentIntentId: nativePayment.paymentIntentId,
+            expiresAt: checkoutExpiresAt,
+            updatedAt: input.now,
+          })
+          .where(eq(orders.id, orderId)),
+        ...(nativePayment.subscriptionId
+          ? [
+              database
+                .update(catalogFulfillments)
+                .set({
+                  details: sql`${catalogFulfillments.details} || ${JSON.stringify(
+                    {
+                      nativeSubscriptionId: nativePayment.subscriptionId,
+                      nativeTrial: Boolean(
+                        nativePayment.setupIntentClientSecret,
+                      ),
+                    },
+                  )}::jsonb`,
+                  updatedAt: input.now,
+                })
+                .where(eq(catalogFulfillments.id, fulfillmentId)),
+            ]
+          : []),
+      ]);
+      if (installmentsRequested) {
+        await createInstallmentPaymentSchedule({
+          orderId,
+          organizationId: row.organization.id,
+          buyerPersonId: input.actor.personId,
+          installmentCount,
+          installmentAmountMinor,
+          firstInvoiceMinor: installmentAmountMinor + serviceFeeMinor,
+          totalMinor: priced.totalMinor,
+          currency: orderCurrency,
+          now: input.now,
+        });
+      }
+      const firstLineMinor = installmentsRequested
+        ? installmentAmountMinor
+        : priced.subtotalMinor;
+      const charge: PaymentCharge = {
+        lines: [
+          {
+            label: installmentsRequested
+              ? `${row.item.title} · payment 1 of ${installmentCount}`
+              : row.item.title,
+            amountMinor: firstLineMinor,
+          },
+          ...(serviceFeeMinor > 0
+            ? [{ label: "Service fee", amountMinor: serviceFeeMinor }]
+            : []),
+        ],
+        taxMinor: nativePayment.taxMinor,
+        totalMinor: nativePayment.amountDueMinor,
+        currency: orderCurrency,
+        ...(subscription
+          ? {
+              recurring: {
+                interval: installmentsRequested
+                  ? ("month" as const)
+                  : recurringInterval!,
+                intervalCount: installmentsRequested
+                  ? 1
+                  : (price.recurringIntervalCount ?? 1),
+                paymentCount: installmentsRequested
+                  ? installmentCount
+                  : undefined,
+              },
+            }
+          : {}),
+      };
+      if (
+        nativePayment.amountDueMinor > 0 &&
+        charge.lines.reduce((total, line) => total + line.amountMinor, 0) +
+          charge.taxMinor !==
+          charge.totalMinor
+      ) {
+        throw new Error("The payment total does not match its quote.");
+      }
       return {
-        mode: "stripe",
+        mode: heldForMembership ? "awaiting-membership" : "stripe",
         orderId,
         orderStatus: "pending",
         paymentSheet: {
           publishableKey,
-          paymentIntentId: paymentIntent.id,
-          paymentIntentClientSecret: paymentIntent.clientSecret,
+          paymentIntentId: nativePayment.paymentIntentId,
+          paymentIntentClientSecret: nativePayment.paymentIntentClientSecret,
+          setupIntentClientSecret: nativePayment.setupIntentClientSecret,
           customerId,
           customerSessionClientSecret,
         },
+        charge,
         expiresAt: checkoutExpiresAt.toISOString(),
         paymentMethod: "card",
+        paymentOption: installmentsRequested ? "installments" : "upfront",
         quantity: input.quantity,
-        amountMinor: priced.totalMinor,
+        amountMinor: nativePayment.amountDueMinor,
         creditsApplied: 0,
         currency: orderCurrency,
       };
+    }
+    if (heldForMembership) {
+      throw new Error(
+        "Add the membership first, then buy this product on its own.",
+      );
     }
     if (promoQuote && !row.variant.stripeProductId) {
       throw new Error("The Stripe product for this offer is not ready.");
@@ -1933,21 +2284,11 @@ export async function startCatalogCheckout(input: {
       organizationCommissionMinor: organizationCommissionFee?.amountMinor ?? 0,
       organizationCommissionRateBps: commissionPolicy.rateBps,
       connectedAccountId: row.organization.stripeAccountId,
-      recurringInterval:
-        price.recurringInterval === "week" ||
-        price.recurringInterval === "month" ||
-        price.recurringInterval === "year"
-          ? price.recurringInterval
-          : undefined,
+      recurringInterval,
       recurringIntervalCount: price.recurringIntervalCount ?? undefined,
       subscriptionPolicy,
       automaticTaxEnabled,
-      stripeTaxCode: resolveCatalogTaxCode({
-        type: row.item.type,
-        subtype: row.item.subtype,
-        taxable: row.item.taxable,
-        explicitTaxCode: row.item.stripeTaxCode ?? undefined,
-      }),
+      stripeTaxCode,
       collectShippingAddress: row.item.type === "good",
       successUrl: input.successUrl,
       cancelUrl: input.cancelUrl,
@@ -2005,14 +2346,384 @@ export async function startCatalogCheckout(input: {
   } catch (error) {
     await releaseCatalogOrderInventory(row.organization.id, orderId, input.now);
     await releasePromoCodeForOrder(orderId, input.now);
-    await database
-      .update(orders)
-      .set({ status: "cancelled", updatedAt: input.now })
-      .where(eq(orders.id, orderId));
+    await database.batch([
+      database
+        .update(orders)
+        .set({ status: "cancelled", updatedAt: input.now })
+        .where(eq(orders.id, orderId)),
+      // An order that never reached payment must not keep its place.
+      database
+        .update(catalogFulfillments)
+        .set({ status: "cancelled", updatedAt: input.now })
+        .where(eq(catalogFulfillments.id, fulfillmentId)),
+    ]);
+    if (error instanceof BillingAddressRequiredError) throw error;
     throw new CatalogCheckoutError(
       "CHECKOUT_UNAVAILABLE",
       error instanceof Error ? error.message : "Checkout could not start.",
     );
+  }
+}
+
+type StartCatalogCheckoutInput = Parameters<typeof startCatalogCheckout>[0];
+
+/**
+ * A purchase that needs a membership the buyer does not have yet, bought in
+ * one confirmation.
+ *
+ * Order of events, so that the buyer ends with both or with neither:
+ * 1. The purchase is checked and held as if the buyer were a member: its
+ *    price, its place, and enough credits in the wallet (or, for a card
+ *    purchase, an authorisation the sheet confirms but nothing takes yet).
+ *    Any reason it could not be bought stops everything here, before a
+ *    charge exists.
+ * 2. The membership payment is created. Only this is charged by the sheet.
+ * 3. When the membership is paid, the server completes the held purchase
+ *    (`settleMembershipFollowOnOrders`). When it is not, the hold is released
+ *    (`releaseMembershipFollowOnOrders`) and nothing was taken.
+ */
+async function startMembershipBundleCheckout(
+  input: StartCatalogCheckoutInput & {
+    readonly requiredMembership: NonNullable<
+      StartCatalogCheckoutInput["requiredMembership"]
+    >;
+  },
+): Promise<CatalogCheckoutResult> {
+  const database = getDatabase();
+  const { requiredMembership, ...purchase } = input;
+  const [item, membershipItem] = await Promise.all([
+    database.query.catalogItems.findFirst({
+      where: eq(catalogItems.id, input.catalogItemId),
+    }),
+    database.query.catalogItems.findFirst({
+      where: eq(catalogItems.id, requiredMembership.catalogItemId),
+    }),
+  ]);
+  if (!item || !membershipItem) {
+    throw new CatalogCheckoutError(
+      "CATALOG_ITEM_NOT_FOUND",
+      "This product was not found.",
+    );
+  }
+  if (
+    membershipItem.organizationId !== item.organizationId ||
+    membershipItem.type !== "plan" ||
+    membershipItem.subtype !== "membership"
+  ) {
+    throw new CatalogCheckoutError(
+      "CATALOG_ITEM_UNAVAILABLE",
+      "That membership does not belong to this club.",
+    );
+  }
+  const participantPersonId = input.participantPersonId ?? input.actor.personId;
+  if (participantPersonId !== input.actor.personId) {
+    throw new CatalogCheckoutError(
+      "PARTICIPANT_NOT_ALLOWED",
+      "Add the membership for yourself first, then book for a family member.",
+    );
+  }
+  if (
+    await hasOrganizationMembership(participantPersonId, item.organizationId)
+  ) {
+    // Already a member: there is nothing to bundle.
+    return startCatalogCheckout(purchase);
+  }
+  if (item.type === "plan" && item.subtype === "membership") {
+    throw new CatalogCheckoutError(
+      "CATALOG_ITEM_UNAVAILABLE",
+      "Choose one membership.",
+    );
+  }
+  const included = await database.query.catalogEntitlements.findFirst({
+    where: and(
+      eq(catalogEntitlements.planCatalogItemId, membershipItem.id),
+      eq(catalogEntitlements.kind, "included-item"),
+      eq(catalogEntitlements.targetCatalogItemId, item.id),
+    ),
+  });
+  if (included) {
+    throw new CatalogCheckoutError(
+      "CATALOG_ITEM_UNAVAILABLE",
+      `${membershipItem.title} includes ${item.title}. Add the membership first, then book it at no extra cost.`,
+    );
+  }
+  if (input.paymentSurface !== "native") {
+    throw new CatalogCheckoutError(
+      "MEMBERSHIP_REQUIRED",
+      "An active organization membership is required.",
+    );
+  }
+  const membershipOrderId = crypto.randomUUID();
+  // Step 1: hold the purchase. Every failure here leaves nothing behind.
+  const held = await startCatalogCheckout({
+    ...purchase,
+    awaitingMembershipOrderId: membershipOrderId,
+    idempotencyKey: `${input.idempotencyKey}:purchase`,
+  });
+  // Step 2: the membership payment.
+  let membership: CatalogCheckoutResult;
+  try {
+    membership = await startCatalogCheckout({
+      actor: input.actor,
+      catalogItemId: requiredMembership.catalogItemId,
+      catalogVariantId: requiredMembership.catalogVariantId,
+      catalogPriceId: requiredMembership.catalogPriceId,
+      paymentMethod: "card",
+      paymentOption: "upfront",
+      paymentSurface: "native",
+      quantity: 1,
+      successUrl: input.successUrl,
+      cancelUrl: input.cancelUrl,
+      idempotencyKey: input.idempotencyKey,
+      membershipPolicyAccepted: requiredMembership.membershipPolicyAccepted,
+      billingAddress: input.billingAddress,
+      presetOrderId: membershipOrderId,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+      now: input.now,
+    });
+  } catch (error) {
+    await releaseHeldCatalogOrder({
+      orderId: held.orderId,
+      reason: "The required membership could not be started.",
+      now: input.now,
+    });
+    throw error;
+  }
+  if (membership.orderStatus === "paid") {
+    // A membership with nothing to pay: complete the purchase now.
+    await settleMembershipFollowOnOrders({
+      membershipOrderId,
+      requestId: input.requestId,
+      now: input.now,
+    });
+  }
+  const heldFulfillment = await database.query.catalogFulfillments.findFirst({
+    where: eq(catalogFulfillments.orderId, held.orderId),
+  });
+  return {
+    ...held,
+    orderStatus: heldFulfillment?.details.followOnSettledAt
+      ? "paid"
+      : "pending",
+    requiredMembership: {
+      orderId: membership.orderId,
+      title: membershipItem.title,
+      orderStatus: membership.orderStatus,
+      paymentSheet: membership.paymentSheet,
+      // With native checkout switched off the membership is paid on the
+      // hosted page; the held purchase completes the same way when it is.
+      checkoutUrl: membership.checkoutUrl,
+      charge: membership.charge,
+    },
+  };
+}
+
+/** Orders held for a membership order, whatever their state. */
+async function followOnFulfillments(membershipOrderId: string) {
+  return getDatabase()
+    .select()
+    .from(catalogFulfillments)
+    .where(
+      sql`${catalogFulfillments.details}->>'awaitingMembershipOrderId' = ${membershipOrderId}`,
+    );
+}
+
+/**
+ * Whether a purchase is still held for its membership: made, not yet
+ * completed, not released. Its order may already read `paid` when credits
+ * were reserved in it.
+ */
+export function isHeldForMembership(
+  details: Readonly<Record<string, unknown>> | undefined,
+): boolean {
+  return (
+    typeof details?.awaitingMembershipOrderId === "string" &&
+    !details.followOnSettledAt &&
+    !details.followOnReleasedAt
+  );
+}
+
+/**
+ * Ends a held purchase whose membership was not paid: an authorisation is
+ * voided, reserved credits go back to the wallet they came from, and the
+ * place, stock and promo code are given back. Never touches a purchase that
+ * was completed, or one whose membership was in fact paid.
+ */
+async function releaseHeldCatalogOrder(input: {
+  readonly orderId: string;
+  readonly reason: string;
+  readonly now: Date;
+}): Promise<void> {
+  const database = getDatabase();
+  const order = await database.query.orders.findFirst({
+    where: eq(orders.id, input.orderId),
+  });
+  const fulfillment = await database.query.catalogFulfillments.findFirst({
+    where: eq(catalogFulfillments.orderId, input.orderId),
+  });
+  if (!order?.organizationId) return;
+  const held = isHeldForMembership(fulfillment?.details);
+  const membershipOrderId = fulfillment?.details.awaitingMembershipOrderId;
+  if (held && typeof membershipOrderId === "string") {
+    const membershipOrder = await database.query.orders.findFirst({
+      where: eq(orders.id, membershipOrderId),
+    });
+    if (membershipOrder?.status === "paid") return;
+  }
+  const reservedCredits =
+    held &&
+    order.status === "paid" &&
+    fulfillment?.details.paymentMethod === "credit" &&
+    Number(fulfillment.details.creditsApplied ?? 0) > 0;
+  if (!reservedCredits && order.status !== "pending") return;
+  if (order.stripePaymentIntentId) {
+    if (!(await voidUnpaidPaymentIntent(order.stripePaymentIntentId))) return;
+  }
+  await releaseCatalogOrderInventory(order.organizationId, order.id, input.now);
+  await releasePromoCodeForOrder(order.id, input.now);
+  if (reservedCredits) {
+    // The credits reserved in this order return through the order refund
+    // path, the one a cancelled booking uses.
+    const buyer = await database.query.people.findFirst({
+      where: eq(people.id, order.buyerPersonId),
+    });
+    await refundOrganizationOrder({
+      actor: {
+        personId: order.buyerPersonId,
+        displayName: buyer?.displayName ?? "Duna member",
+        roles: ["player"],
+        organizationId: order.organizationId,
+        scopes: [],
+        ageBand: "adult",
+        isDemo: false,
+      },
+      orderId: order.id,
+      amountMinor: order.totalMinor,
+      disposition: "original-payment",
+      reason: input.reason,
+      requestId: `held-release:${order.id}`,
+      now: input.now,
+    });
+  }
+  await database.batch([
+    database
+      .update(orders)
+      .set({ status: "cancelled", updatedAt: input.now })
+      .where(and(eq(orders.id, order.id), eq(orders.status, "pending"))),
+    database
+      .update(catalogFulfillments)
+      .set({
+        status: "cancelled",
+        details: sql`${catalogFulfillments.details} || ${JSON.stringify({
+          followOnReleasedAt: input.now.toISOString(),
+        })}::jsonb`,
+        updatedAt: input.now,
+      })
+      .where(eq(catalogFulfillments.orderId, order.id)),
+    database.insert(auditLog).values({
+      organizationId: order.organizationId,
+      actorType: "system",
+      action: "catalog.held_order_released",
+      entityType: "order",
+      entityId: order.id,
+      reason: input.reason,
+      traceId: order.id,
+      createdAt: input.now,
+    }),
+  ]);
+}
+
+/**
+ * A membership was not paid (cancelled, declined for good, or expired): every
+ * purchase held for it is released. Nothing was taken for them.
+ */
+export async function releaseMembershipFollowOnOrders(input: {
+  readonly membershipOrderId: string;
+  readonly now: Date;
+}): Promise<void> {
+  for (const fulfillment of await followOnFulfillments(
+    input.membershipOrderId,
+  )) {
+    await releaseHeldCatalogOrder({
+      orderId: fulfillment.orderId,
+      reason: "The required membership was not paid.",
+      now: input.now,
+    });
+  }
+}
+
+/**
+ * A membership was paid: completes every purchase held for it. Nothing here
+ * can refuse: the price, the place and the credits were all secured when the
+ * hold was made (credits are already reserved in the held order), and this
+ * does not ask again whether the buyer is a member, because the paid
+ * membership order it runs for is the proof. A card purchase's
+ * authorisation, which the buyer confirmed in the sheet, is captured and its
+ * own payment webhook marks it paid. Safe to run more than once.
+ */
+export async function settleMembershipFollowOnOrders(input: {
+  readonly membershipOrderId: string;
+  readonly requestId: string;
+  readonly now: Date;
+}): Promise<void> {
+  const database = getDatabase();
+  const membershipOrder = await database.query.orders.findFirst({
+    where: eq(orders.id, input.membershipOrderId),
+  });
+  if (membershipOrder?.status !== "paid") return;
+  for (const fulfillment of await followOnFulfillments(
+    input.membershipOrderId,
+  )) {
+    if (!isHeldForMembership(fulfillment.details)) continue;
+    const order = await database.query.orders.findFirst({
+      where: eq(orders.id, fulfillment.orderId),
+    });
+    if (!order?.organizationId) continue;
+    const settled = database
+      .update(catalogFulfillments)
+      .set({
+        details: sql`${catalogFulfillments.details} || ${JSON.stringify({
+          followOnSettledAt: input.now.toISOString(),
+        })}::jsonb`,
+        updatedAt: input.now,
+      })
+      .where(eq(catalogFulfillments.id, fulfillment.id));
+    if (fulfillment.details.paymentMethod === "cash") {
+      await settled;
+      continue;
+    }
+    if (order.stripePaymentIntentId) {
+      if (order.status === "pending") {
+        await captureAuthorizedPaymentIntent({
+          paymentIntentId: order.stripePaymentIntentId,
+          orderId: order.id,
+        });
+      }
+      // Its own payment webhook (or the direct read) marks it paid and
+      // fulfils it.
+      await settled;
+      continue;
+    }
+    if (order.status === "pending") {
+      // Nothing to pay and no credits: a free purchase.
+      await database
+        .update(orders)
+        .set({ status: "paid", updatedAt: input.now })
+        .where(and(eq(orders.id, order.id), eq(orders.status, "pending")));
+    } else if (order.status !== "paid") {
+      continue;
+    }
+    await settled;
+    await fulfillPaidCatalogOrder(order.id, input.now);
+    if (fulfillment.catalogSessionOccurrenceId) {
+      await afterCatalogBookingConfirmed({
+        occurrenceId: fulfillment.catalogSessionOccurrenceId,
+        fulfillmentId: fulfillment.id,
+        now: input.now,
+      });
+    }
   }
 }
 
@@ -2580,8 +3291,25 @@ export async function getCatalogCheckoutStatus(
     orderId: order.id,
     buyerPersonId: personId,
   });
+  const session = fulfillment?.catalogSessionOccurrenceId
+    ? await database.query.catalogSessionOccurrences.findFirst({
+        where: eq(
+          catalogSessionOccurrences.id,
+          fulfillment.catalogSessionOccurrenceId,
+        ),
+      })
+    : undefined;
   return {
     orderId: order.id,
+    ...(session
+      ? {
+          session: {
+            startsAt: session.startsAt.toISOString(),
+            endsAt: session.endsAt.toISOString(),
+            timezone: session.timezone,
+          },
+        }
+      : {}),
     orderStatus: order.status,
     fulfillmentStatus:
       fulfillment?.status === "held" ||

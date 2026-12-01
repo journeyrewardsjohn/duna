@@ -41,25 +41,28 @@ export const hq: SurfaceContract = {
     "apps/hq/components/settings/",
     "apps/hq/app/(next)/(hq)/marketing/",
     "apps/hq/components/marketing/",
+    "apps/hq/app/(next)/(hq)/setup/places/[venueId]/layout/",
+    "apps/hq/components/setup/layout/",
     "apps/hq/app/(next)/admin/",
     "apps/hq/components/admin/",
   ],
   checks: [
     { kind: "noFontPackages", app: "hq" },
-    // HQ has two root layouts (docs/design/hq-shell.md): app/(next) for the
-    // screens on the design system, app/(legacy) for pages not yet rebuilt.
-    // Both load the brand fonts through the one font module.
-    ...["apps/hq/app/(next)/layout.tsx", "apps/hq/app/(legacy)/layout.tsx"].map(
-      (file) => ({
-        kind: "includes" as const,
-        file,
-        values: [
-          'import { dunaFontClassName } from "../fonts"',
-          "dunaFontClassName",
-        ],
-        message: `${file} must load Jost, Geist and Geist Mono through the brand font module (app/fonts.ts)`,
-      }),
-    ),
+    // HQ has one root layout, app/(next) (docs/design/hq-shell.md): every
+    // page is on the design system. The (legacy) group and its sheets were
+    // deleted by H-ADMIN (1 December 2026) and must not come back. The
+    // layout loads the brand fonts through the one font module.
+    { kind: "absent", path: "apps/hq/app/(legacy)" },
+    {
+      kind: "includes",
+      file: "apps/hq/app/(next)/layout.tsx",
+      values: [
+        'import { dunaFontClassName } from "../fonts"',
+        "dunaFontClassName",
+      ],
+      message:
+        "apps/hq/app/(next)/layout.tsx must load Jost, Geist and Geist Mono through the brand font module (app/fonts.ts)",
+    },
     {
       kind: "includes",
       file: "apps/hq/app/(next)/layout.tsx",

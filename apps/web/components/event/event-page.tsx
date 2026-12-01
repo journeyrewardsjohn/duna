@@ -1,20 +1,49 @@
-import type {
-  EventSummary,
-  PublicProEvent,
-  TournamentCompetitionSnapshot,
-} from "@duna/api";
+import type { EventSummary, PublicProEvent } from "@duna/api";
 import {
   Chip,
-  ClubMark,
-  ConditionsLine,
   Icon,
-  OfflineBanner,
+  PhotoWash,
   Rally,
+  SectionHeadline,
+  Surface,
 } from "@duna/ui/tideline";
+import Image from "next/image";
+import {
+  LaterClubMark as ClubMark,
+  LaterConditionsLine as ConditionsLine,
+  LaterOfflineBanner as OfflineBanner,
+} from "@/components/site/kit/later";
 import Link from "next/link";
+import {
+  EventSectionIndex,
+  EventStateChip,
+} from "@/components/live/event-frame";
+import {
+  LaterEventFloatingAction as EventFloatingAction,
+  LaterEventSyncNote as EventSyncNote,
+  LaterLiveNowPanel as LiveNowPanel,
+  LaterLiveProvider as LiveProvider,
+} from "@/components/live/deferred";
+import {
+  MembersOnlyChip,
+  MembersOnlyNote,
+  PrizeTable,
+} from "@/components/live/event-extras";
+import {
+  divisionRule,
+  finishedLead,
+  isMembersOnly,
+  prizeDivisions,
+  prizeMoney,
+  prizeOf,
+  projectedWords,
+  totalPoolWords,
+} from "@/components/live/event-extras-model";
+import type { LiveEntryAccess, LivePrizes } from "@/components/live/live-types";
+import type { LiveSnapshot } from "@/components/live/live-model";
+import type { TrailData } from "@/components/live/points";
 import { ArrowLink, LinkButton } from "@/components/site/link-button";
-import { ActionBar, type PageAction } from "../club/action-bar";
-import { ClubMedia } from "../club/club-media";
+import type { PageAction } from "../club/action-bar";
 import { allInNote, allInPrice, priceWords } from "../club/offers";
 import { ClubWords, PlaceMap, Section } from "../club/parts";
 import { actionHref } from "../club/viewer";
@@ -24,9 +53,6 @@ import {
   eventPhase,
   eventWhen,
   lowestEntry,
-  PHASE_WORDS,
-  scheduleRows,
-  type EventPhase,
   type StartConditions,
 } from "./event-model";
 
@@ -37,25 +63,24 @@ export interface EventExtras {
     readonly title: string;
     readonly live: boolean;
   }[];
-  /** How many prediction markets the event has (they live on the desk). */
+  /** How many prediction markets the event has (they have their own page). */
   readonly predictionCount?: number;
-  /** A draw or results exist: the full desk is worth a link. */
-  readonly hasDraw?: boolean;
   /** Conditions at the first serve, when a forecast covers it. */
   readonly conditions?: StartConditions;
   /** `/discover` around the event's place. */
   readonly nearbyHref?: string;
+  /** Who may enter (`public.live.entryAccess`): "Members only", by name. */
+  readonly access?: LiveEntryAccess;
+  /** The published prize tables and total pool (`public.live.prizes`). */
+  readonly prizes?: LivePrizes;
+  /** Members-only divisions this signed-in person may enter. */
+  readonly entryAllowed?: readonly string[];
+  /** The server's own words where it refused this signed-in person. */
+  readonly entryRefusals?: {
+    readonly event?: string;
+    readonly divisions: Readonly<Record<string, string>>;
+  };
 }
-
-const PHASE_TONE: Readonly<
-  Record<EventPhase, "live" | "warning" | "positive" | "danger" | "neutral">
-> = {
-  open: "positive",
-  waitlist: "warning",
-  live: "live",
-  final: "neutral",
-  cancelled: "danger",
-};
 
 const KIND_WORDS: Readonly<Record<string, string>> = {
   tournament: "Tournament",
@@ -74,28 +99,50 @@ function plain(markdown: string): string {
     .trim();
 }
 
+/** What the event page knows about the live day, when a draw is public. */
+export interface EventLive {
+  readonly snapshot: LiveSnapshot;
+  readonly version: string;
+  /** The run of play of the match the live panel leads with. */
+  readonly leadTrail?: { readonly matchId: string; readonly trail: TrailData };
+  readonly viewer: {
+    readonly signedIn: boolean;
+    readonly entrant: boolean;
+    readonly ownTeamIds: readonly string[];
+    readonly followedTeamIds: readonly string[];
+  };
+}
+
 /**
- * The public face of a tournament or event: name, dates in the venue's time
- * zone, the place, divisions with spots left and waitlists in the shared
- * words, fees all-in, the schedule when published, the live state (the one
- * use of Solar), results when final, registration into the existing flow,
- * the organiser and the organiser's own policies. Nobody who registered is
- * named.
+ * The public face of a tournament or event: the photograph with the title on
+ * it under a wash, the section index (each section has its own address),
+ * and on event day one Night court panel with the match in play on glass
+ * (that panel and the state chip are the only Solar). Then divisions with
+ * spots left and waitlists in the shared words, fees all-in, the field,
+ * tickets, the organiser and the organiser's own policies. Nobody who
+ * registered is named unless they have a public adult profile.
  */
 export function EventPage({
   event,
-  competition,
+  live,
   viewer,
   organiserColor = null,
   extras = {},
 }: {
   readonly event: EventSummary;
-  readonly competition?: TournamentCompetitionSnapshot;
+  /** The live answer, when the event has a public draw. */
+  readonly live?: EventLive;
   readonly viewer: { readonly signedIn: boolean };
   /** The organiser's published colour, for its mark. */
   readonly organiserColor?: string | null;
   readonly extras?: EventExtras;
 }) {
+  const access = extras.access;
+  const prizeList = prizeDivisions(extras.prizes);
+  const totalPool = totalPoolWords(extras.prizes);
+  const livePhase = live?.snapshot.event.phase;
+  const over = livePhase === "finished" || livePhase === "confirmed";
+  const overLead = finishedLead(livePhase);
   const entries = entryDivisions(event);
   const guests = (event.features ?? []).filter(
     (feature) => feature.kind === "guest",
@@ -103,14 +150,10 @@ export function EventPage({
   const highlights = (event.features ?? []).filter(
     (feature) => feature.kind !== "guest",
   );
-  const desk = `/events/${event.slug}/bracket`;
   const phase = eventPhase(event);
   const when = eventWhen(event);
   const divisions = divisionRows(event);
-  const schedule = scheduleRows(competition);
-  const live = schedule.filter((row) => row.status === "live");
-  const results = schedule.filter((row) => row.status === "final");
-  const upcomingRows = schedule.filter((row) => row.status === "scheduled");
+  const snapshot = live?.snapshot;
   const entry = lowestEntry(event);
   const organiser = event.organizationName.replace(/^Hosted by\s+/i, "");
   const location = event.location;
@@ -118,11 +161,19 @@ export function EventPage({
   const cover =
     event.media?.find((media) => media.kind === "image") ??
     event.media?.find((media) => media.kind === "video");
-  const coverUrl = cover?.url ?? event.imageUrl;
+  const coverUrl =
+    (cover?.kind === "video" ? cover.posterUrl : cover?.url) ?? event.imageUrl;
   const tickets = (event.tickets ?? []).filter(
     (ticket) => ticket.availableOnline,
   );
   const pickup = event.kind === "pickup";
+
+  // On a phone the floating action is the page's one dark button, so the
+  // in-page one steps back there (the stylesheet hides it below 760 px).
+  const floats =
+    phase === "open" ||
+    phase === "waitlist" ||
+    (phase === "live" && Boolean(snapshot) && !over);
 
   let action: PageAction | undefined;
   if (phase === "cancelled") action = undefined;
@@ -136,11 +187,21 @@ export function EventPage({
         organization: organiser,
       }),
     };
-  } else if (phase === "live") {
-    action = { label: "Follow live", href: "#schedule" };
+  } else if (phase === "live" && !over) {
+    action = snapshot
+      ? live?.viewer.entrant
+        ? { label: "My court", href: `/app/events/${event.slug}` }
+        : { label: "Follow live", href: `/events/${event.slug}/schedule` }
+      : undefined;
+  } else if (over && snapshot) {
+    // The club marked it finished: the results page leads.
+    action = {
+      label: livePhase === "confirmed" ? "Final results" : "Results",
+      href: `/events/${event.slug}/results`,
+    };
   } else if (phase === "final") {
-    action = results.length
-      ? { label: "See results", href: "#results" }
+    action = snapshot
+      ? { label: "See results", href: `/events/${event.slug}/schedule` }
       : undefined;
   } else if (divisions.length === 1) {
     action = {
@@ -158,27 +219,122 @@ export function EventPage({
 
   return (
     <main
-      className="club-page event-page"
+      className="club-page event-page live-ground"
       data-phase={phase}
       data-zone={phase === "live" ? "live" : "editorial"}
       id="main"
       tabIndex={-1}
     >
       <OfflineBanner className="site-wrap club-offline" writes="refused" />
-      <section
-        aria-labelledby="event-title"
-        className="site-wrap club-hero event-hero"
-      >
-        <Rally className="club-hero__copy">
+      <section aria-labelledby="event-title" className="site-wrap live-hero">
+        {coverUrl ? (
+          <PhotoWash
+            className="live-hero__photo"
+            image={
+              coverUrl.startsWith("/") ? (
+                // A photograph from Duna's own library: sized for the
+                // screen, loaded first.
+                <Image
+                  alt={cover?.alt ?? `${event.title}, from the organiser`}
+                  className="td-photowash__img"
+                  fetchPriority="high"
+                  fill
+                  loading="eager"
+                  preload
+                  sizes="(min-width: 1424px) 1296px, 100vw"
+                  src={coverUrl}
+                />
+              ) : (
+                // The organiser's own upload: a plain image, loaded first
+                // (the frame fixes the ratio, so nothing moves).
+                <img
+                  alt={cover?.alt ?? `${event.title}, from the organiser`}
+                  className="td-photowash__img"
+                  decoding="async"
+                  fetchPriority="high"
+                  loading="eager"
+                  src={coverUrl}
+                />
+              )
+            }
+            radius="panel"
+          >
+            <EventStateChip livePhase={livePhase} phase={phase} />
+            <SectionHeadline id="event-title" level={1}>
+              {event.title}
+            </SectionHeadline>
+            <p className="live-hero__meta">
+              {when.day}, {location?.mode === "online" ? "online" : venueName}
+            </p>
+            {overLead ? (
+              <p className="live-hero__meta" data-event-over={livePhase}>
+                {overLead}
+              </p>
+            ) : null}
+          </PhotoWash>
+        ) : (
+          <Surface
+            className="live-hero__photo live-hero__photo--plain"
+            variant="golden-hour"
+          >
+            <div className="live-hero__caption">
+              <EventStateChip livePhase={livePhase} phase={phase} />
+              <SectionHeadline id="event-title" level={1}>
+                {event.title}
+              </SectionHeadline>
+              <p className="live-hero__meta">
+                {when.day}, {location?.mode === "online" ? "online" : venueName}
+              </p>
+              {overLead ? (
+                <p className="live-hero__meta" data-event-over={livePhase}>
+                  {overLead}
+                </p>
+              ) : null}
+            </div>
+          </Surface>
+        )}
+      </section>
+
+      {live ? (
+        <LiveProvider
+          initial={live.snapshot}
+          live={phase === "live" && !over}
+          slug={event.slug}
+          version={live.version}
+          viewer={live.viewer}
+        >
+          {phase === "live" && !over ? (
+            <div className="site-wrap live-now-wrap">
+              <LiveNowPanel initialTrail={live.leadTrail} />
+              <EventSyncNote />
+            </div>
+          ) : null}
+        </LiveProvider>
+      ) : null}
+
+      <div className="site-wrap live-host">
+        <ClubMark
+          color={organiserColor}
+          decorative
+          name={organiser}
+          size="sm"
+        />
+        <p>
+          Hosted by{" "}
+          {event.organizationSlug ? (
+            <Link href={`/clubs/${event.organizationSlug}`}>{organiser}</Link>
+          ) : (
+            organiser
+          )}
+        </p>
+      </div>
+      <EventSectionIndex active="overview" event={event} snapshot={snapshot} />
+
+      <section aria-label="At a glance" className="site-wrap live-glance">
+        <Rally className="live-glance__copy">
           <p className="site-label event-hero__label">
-            <Chip kind="status" tone={PHASE_TONE[phase]}>
-              {PHASE_WORDS[phase]}
-            </Chip>
             <span>{KIND_WORDS[event.kind] ?? "Event"}</span>
           </p>
-          <h1 className="club-display" id="event-title">
-            {event.title}
-          </h1>
           <dl className="club-facts">
             <div>
               <dt>When</dt>
@@ -206,19 +362,27 @@ export function EventPage({
                   : ""}
               </dd>
             </div>
-            <div>
-              <dt>Organiser</dt>
-              <dd>
-                {event.organizationSlug ? (
-                  <Link href={`/clubs/${event.organizationSlug}`}>
-                    {organiser}
-                  </Link>
-                ) : (
-                  organiser
-                )}
-              </dd>
-            </div>
+            {totalPool ? (
+              <div data-total-prize-pool>
+                <dt>
+                  {totalPool.projected
+                    ? "Total prize pool, projected"
+                    : "Total prize pool"}
+                </dt>
+                <dd className="club-num">{totalPool.amount}</dd>
+              </div>
+            ) : null}
           </dl>
+          {access && isMembersOnly(access.event) ? (
+            <div className="live-members-event">
+              <MembersOnlyChip />
+              <MembersOnlyNote
+                club={access.club}
+                refusal={extras.entryRefusals?.event}
+                rule={access.event}
+              />
+            </div>
+          ) : null}
           {allInNote(entry.price) ? (
             <p className="site-meta">{allInNote(entry.price)}</p>
           ) : null}
@@ -236,15 +400,27 @@ export function EventPage({
               ) : null}
             </div>
           ) : null}
-          {action ? (
+          {action || tickets.length ? (
             <div className="site-actions">
-              <LinkButton href={action.href} size="lg" variant="primary">
-                {action.label}
-              </LinkButton>
+              {action ? (
+                <LinkButton
+                  className={floats ? "live-inpage-action" : undefined}
+                  href={action.href}
+                  size="lg"
+                  variant="primary"
+                >
+                  {action.label}
+                </LinkButton>
+              ) : null}
               {tickets.length ? (
                 <LinkButton href="#tickets" size="lg" variant="secondary">
                   Spectator tickets
                 </LinkButton>
+              ) : null}
+              {extras.predictionCount ? (
+                <ArrowLink href={`/events/${event.slug}/predictions`}>
+                  {`Predictions (${extras.predictionCount})`}
+                </ArrowLink>
               ) : null}
             </div>
           ) : null}
@@ -255,53 +431,7 @@ export function EventPage({
             </p>
           ) : null}
         </Rally>
-        <div className="club-hero__stage td-rise">
-          {coverUrl ? (
-            <ClubMedia
-              alt={cover?.alt ?? `${event.title}, from the organiser`}
-              kind={cover?.kind === "video" ? "video" : "image"}
-              poster={cover?.posterUrl}
-              priority
-              url={coverUrl}
-            />
-          ) : (
-            <div aria-hidden="true" className="club-hero__placeholder">
-              <ClubMark
-                color={organiserColor}
-                decorative
-                name={organiser}
-                size="hero"
-              />
-            </div>
-          )}
-        </div>
       </section>
-
-      {live.length > 0 ? (
-        <Section id="live" label="Live" title="On court now">
-          <ul className="event-matches" aria-label="Matches live now">
-            {live.map((row) => (
-              <li key={row.id}>
-                <Link className="event-match" href={row.href!}>
-                  <Chip kind="status" tone="live">
-                    Live
-                  </Chip>
-                  <span>
-                    <strong>{row.label}</strong>
-                    <span className="site-meta">
-                      {[row.division, row.court].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  <span className="club-num event-match__score">
-                    {row.sets.map(([a, b]) => `${a}–${b}`).join("  ")}
-                  </span>
-                  <Icon name="chevron-right" size="inline" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
 
       {divisions.length > 0 ? (
         <Section
@@ -315,12 +445,17 @@ export function EventPage({
               <article className="club-card event-division" key={division.id}>
                 <span className="club-offering__top">
                   <h3 className="club-card__title">{division.name}</h3>
-                  <Chip
-                    kind="status"
-                    tone={division.full ? "warning" : "neutral"}
-                  >
-                    {division.spots}
-                  </Chip>
+                  <span className="live-division__chips">
+                    {isMembersOnly(divisionRule(access, division.id)) ? (
+                      <MembersOnlyChip />
+                    ) : null}
+                    <Chip
+                      kind="status"
+                      tone={division.full ? "warning" : "neutral"}
+                    >
+                      {division.spots}
+                    </Chip>
+                  </span>
                 </span>
                 {division.facts.length ? (
                   <p className="site-meta">{division.facts.join(" · ")}</p>
@@ -342,10 +477,45 @@ export function EventPage({
                     </div>
                   ) : null}
                 </dl>
+                {prizeOf(extras.prizes, division.id) ? (
+                  <p className="live-division__prize" data-division-prize>
+                    <span>Prize pool</span>{" "}
+                    <strong className="club-num">
+                      {prizeMoney(
+                        prizeOf(extras.prizes, division.id)!.poolMinor,
+                        prizeOf(extras.prizes, division.id)!.currency,
+                      )}
+                    </strong>
+                    {projectedWords(prizeOf(extras.prizes, division.id)!) ? (
+                      <span className="site-meta">
+                        {" "}
+                        {projectedWords(prizeOf(extras.prizes, division.id)!)}
+                      </span>
+                    ) : null}
+                  </p>
+                ) : null}
+                {access && isMembersOnly(divisionRule(access, division.id)) ? (
+                  <MembersOnlyNote
+                    club={access.club}
+                    refusal={extras.entryRefusals?.divisions[division.id]}
+                    rule={divisionRule(access, division.id)!}
+                  />
+                ) : null}
                 {phase === "open" || phase === "waitlist" ? (
-                  <ArrowLink href={division.registerHref}>
-                    {division.full ? "Join the waitlist" : "Register"}
-                  </ArrowLink>
+                  access &&
+                  isMembersOnly(divisionRule(access, division.id)) &&
+                  !extras.entryAllowed?.includes(division.id) ? (
+                    viewer.signedIn ? null : (
+                      <ArrowLink href={division.registerHref}>
+                        Members: sign in to{" "}
+                        {division.full ? "join the waitlist" : "register"}
+                      </ArrowLink>
+                    )
+                  ) : (
+                    <ArrowLink href={division.registerHref}>
+                      {division.full ? "Join the waitlist" : "Register"}
+                    </ArrowLink>
+                  )
                 ) : null}
               </article>
             ))}
@@ -353,17 +523,23 @@ export function EventPage({
         </Section>
       ) : null}
 
-      {extras.hasDraw || extras.predictionCount ? (
-        <nav aria-label="Tournament desk" className="site-wrap event-desk">
-          {extras.hasDraw ? (
-            <ArrowLink href={desk}>Bracket and results</ArrowLink>
-          ) : null}
-          {extras.predictionCount ? (
-            <ArrowLink href={`${desk}#predictions`}>
-              {`Predictions (${extras.predictionCount})`}
-            </ArrowLink>
-          ) : null}
-        </nav>
+      {prizeList.length > 0 ? (
+        <Section
+          id="prizes"
+          label="Prize money"
+          lead={
+            totalPool
+              ? `Total prize pool ${totalPool.amount}${totalPool.projected ? ", projected: it moves with entries until registration closes" : ""}. Each amount is what one team finishing there takes.`
+              : "Each amount is what one team finishing there takes."
+          }
+          title="Prize money"
+        >
+          <div className="live-prizes">
+            {prizeList.map((prize) => (
+              <PrizeTable key={prize.divisionId} prize={prize} />
+            ))}
+          </div>
+        </Section>
       ) : null}
 
       {entries.length > 0 ? (
@@ -425,63 +601,6 @@ export function EventPage({
               </section>
             ))}
           </div>
-        </Section>
-      ) : null}
-
-      {upcomingRows.length > 0 ? (
-        <Section id="schedule" label="Schedule" title="Match schedule">
-          <ul className="event-matches" aria-label="Scheduled matches">
-            {upcomingRows.slice(0, 24).map((row) => (
-              <li className="event-match" key={row.id}>
-                <span className="club-num event-match__time">
-                  {row.time ?? "Time to be set"}
-                </span>
-                <span>
-                  <strong>{row.label}</strong>
-                  <span className="site-meta">
-                    {[row.division, row.court].filter(Boolean).join(" · ")}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="site-meta">
-            Team names show in Duna for the players in the event.
-          </p>
-        </Section>
-      ) : phase === "live" ? (
-        <section
-          className="site-wrap club-section"
-          id="schedule"
-          aria-label="Schedule"
-        >
-          <p className="site-body">
-            Play is under way. Scores appear here as each match goes live.
-          </p>
-        </section>
-      ) : null}
-
-      {results.length > 0 ? (
-        <Section id="results" label="Results" title="Results">
-          <ul className="event-matches" aria-label="Completed matches">
-            {results.slice(0, 24).map((row) => (
-              <li key={row.id}>
-                <Link className="event-match" href={row.href!}>
-                  <Chip kind="status" tone="neutral">
-                    Final
-                  </Chip>
-                  <span>
-                    <strong>{row.label}</strong>
-                    <span className="site-meta">{row.division}</span>
-                  </span>
-                  <span className="club-num event-match__score">
-                    {row.sets.map(([a, b]) => `${a}–${b}`).join("  ")}
-                  </span>
-                  <Icon name="chevron-right" size="inline" />
-                </Link>
-              </li>
-            ))}
-          </ul>
         </Section>
       ) : null}
 
@@ -693,7 +812,17 @@ export function EventPage({
         </Section>
       ) : null}
 
-      {action ? <ActionBar label={`${event.title}`} primary={action} /> : null}
+      <EventFloatingAction
+        entrant={Boolean(live?.viewer.entrant)}
+        event={{ slug: event.slug, title: event.title }}
+        phase={(snapshot || phase !== "live") && !over ? phase : "final"}
+        register={
+          action && (phase === "open" || phase === "waitlist")
+            ? { label: action.label, href: action.href }
+            : undefined
+        }
+        section="overview"
+      />
     </main>
   );
 }

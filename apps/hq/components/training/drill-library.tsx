@@ -68,8 +68,11 @@ export function DrillLibrary({
   store,
   purchases,
   canBuyForClub,
+  archived = false,
 }: {
   readonly tab: LibraryTab;
+  /** Archived drills only (H-DRILL). */
+  readonly archived?: boolean;
   readonly initial: readonly TrainingDrillsSummary[];
   readonly store?: {
     readonly enabled: boolean;
@@ -103,6 +106,7 @@ export function DrillLibrary({
         unwrap(
           await searchLibraryAction({
             scope: tab,
+            ...(archived ? { archived: true } : {}),
             ...(debounced.trim() ? { query: debounced.trim() } : {}),
             ...(level ? { level } : {}),
             ...(players ? { players: Number(players) } : {}),
@@ -184,7 +188,11 @@ export function DrillLibrary({
             return (
               <li className="tr-row" key={purchase.id}>
                 <div className="tr-row__main">
-                  <span className="tr-row__name">{`A store drill, ${moneyWords(purchase.price)}`}</span>
+                  <span className="tr-row__name">
+                    {purchase.price
+                      ? `A store drill, ${moneyWords(purchase.price)}`
+                      : "A store drill"}
+                  </span>
                   <span className="tr-quiet">{words.detail}</span>
                 </div>
                 <Chip tone={words.tone}>{words.label}</Chip>

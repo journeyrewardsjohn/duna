@@ -1,7 +1,7 @@
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import {
   Button,
   ErrorState,
-  NotConfigured,
   Skeleton,
   SkeletonListRow,
 } from "@duna/ui/tideline";
@@ -36,11 +36,10 @@ export function SetupBlockState({
       );
     case "not-configured":
       return (
-        <NotConfigured
+        <SetupNeeded
           compact
           feature={what.replace(/^\w/, (c) => c.toUpperCase())}
           needs="Duna Database"
-          owner="Duna support"
         />
       );
     case "not-found":

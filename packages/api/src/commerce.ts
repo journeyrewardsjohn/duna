@@ -31,6 +31,7 @@ import {
 import { and, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 import type { ApiActor } from "./context";
 import { evaluateDivisionCriteria } from "./division-eligibility";
+import { entryRefusalFor } from "./services/live/entry-access";
 
 export type CommerceErrorCode =
   | "DATABASE_REQUIRED"
@@ -205,6 +206,11 @@ export async function evaluateRegistrationForSession(input: {
   readonly divisionId?: string;
   readonly subjectPersonId: string;
   readonly inviteCodes: readonly string[];
+  /**
+   * Members-only entry (Duna Live): a teammate joining a team is not
+   * checked when the club chose "captain only". Default: the captain.
+   */
+  readonly entryRole?: "captain" | "teammate";
   readonly now: Date;
 }): Promise<{
   readonly decision: EligibilityResult;
@@ -247,6 +253,24 @@ export async function evaluateRegistrationForSession(input: {
       "DIVISION_NOT_FOUND",
       "Division was not found for this session.",
     );
+  }
+  // Members-only entry: decided here, on the server, for every way in.
+  const membersOnly = await entryRefusalFor({
+    sessionId: session.id,
+    ...(division ? { divisionId: division.id } : {}),
+    personId: authority.person.id,
+    role: input.entryRole ?? "captain",
+    now: input.now,
+  });
+  if (membersOnly) {
+    throw new CommerceError("INELIGIBLE", membersOnly.message, {
+      reasons: [membersOnly.message],
+      ruleVersion: 0,
+      membersOnly: {
+        memberships: membersOnly.memberships,
+        joinPath: membersOnly.joinPath,
+      },
+    });
   }
   const eventType = session.eventTypeId
     ? await database.query.eventTypes.findFirst({
@@ -351,6 +375,7 @@ export async function registerForSession(input: {
   readonly divisionId?: string;
   readonly subjectPersonId?: string;
   readonly inviteCodes?: readonly string[];
+  readonly entryRole?: "captain" | "teammate";
   readonly requestId: string;
   readonly ipAddress?: string;
   readonly now: Date;
@@ -363,6 +388,7 @@ export async function registerForSession(input: {
     divisionId: input.divisionId,
     subjectPersonId,
     inviteCodes: input.inviteCodes ?? [],
+    ...(input.entryRole ? { entryRole: input.entryRole } : {}),
     now: input.now,
   });
   const sessionPrice = (

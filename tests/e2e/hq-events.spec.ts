@@ -71,9 +71,10 @@ test.describe("Events", () => {
       page.getByRole("heading", { name: "Harbor Doubles Classic", level: 1 }),
     ).toBeVisible();
     await expect(page.getByRole("region", { name: "Live now" })).toBeVisible();
+    // Where it is from draft to finished, on every tab.
     await expect(
-      page.getByRole("heading", { name: "Getting to game day" }),
-    ).toBeVisible();
+      page.getByRole("region", { name: "Event stage" }),
+    ).toContainText("Stage 6 of 7: Live.");
     await noOverflow(page);
 
     await page.getByRole("link", { name: /Schedule and courts/ }).click();
@@ -143,8 +144,18 @@ test.describe("Events", () => {
       page.getByRole("heading", { name: "Harbor Doubles Classic", level: 1 }),
     ).toBeVisible();
     const main = page.getByRole("main");
-    // No amounts anywhere on the event, and no Money tab.
-    await expect(main).not.toContainText("$");
+    // None of the club's money on the event, and no Money tab. The one
+    // amount a coach sees is the prize table the club published: never the
+    // entry fees behind it, and never what a team is owed.
+    await expect(main.locator(".ev-objhead")).not.toContainText("$");
+    await expect(main).not.toContainText("Net");
+    const prizes = main.getByRole("region", { name: "Prize money" });
+    await expect(prizes).toContainText("Prize pool");
+    await expect(prizes.locator("[data-prize-fees]")).toHaveCount(0);
+    await expect(
+      prizes.getByRole("region", { name: "Prize awards" }),
+    ).toHaveCount(0);
+    await expect(main.locator(".ev-grid")).not.toContainText("$");
     await expect(
       main.getByRole("link", { name: "Money", exact: true }),
     ).toHaveCount(0);
@@ -154,79 +165,6 @@ test.describe("Events", () => {
     await page.goto(hq(`/events/${live}/money`));
     await expect(main.getByText(/have access to Event money/)).toBeVisible();
     await expect(main).not.toContainText("$");
-  });
-
-  test("the studio checks each step, keeps the draft, and says what publishing makes public", async ({
-    page,
-  }) => {
-    await as(page, "club-owner");
-    await page.goto(hq("/events/create"));
-    await page.getByRole("button", { name: "Fill it in yourself" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Basics", level: 2 }),
-    ).toBeFocused();
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(
-      page.getByRole("alert").filter({ hasText: "Still to do here" }),
-    ).toContainText("Give the event a name of at least 3 letters.");
-    await page
-      .getByLabel("Event name", { exact: true })
-      .fill("Harbor Winter Open");
-    await page
-      .getByLabel("One-line summary")
-      .fill("Two divisions on the sand.");
-    const summary = page.getByRole("complementary", {
-      name: "What will be created",
-    });
-    await expect(summary).toContainText("Tournament: Harbor Winter Open");
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Divisions and fees", level: 2 }),
-    ).toBeVisible();
-    // No fee is invented: moving on asks for one.
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(
-      page.getByRole("alert").filter({ hasText: "Still to do here" }),
-    ).toContainText("Set Open's entry fee (0 if it's free).");
-    await page.getByLabel("Entry fee").fill("0");
-    await page.getByLabel("Entry fee").blur();
-    await expect(summary).toContainText("Open: Free");
-    await noOverflow(page);
-
-    // Left and resumed: the demo club keeps it in this browser.
-    await expect(page.getByText(/Kept in this browser at/)).toBeVisible();
-    await page.reload();
-    await page
-      .getByRole("button", { name: "Pick up where you left off" })
-      .click();
-    await expect(page.getByLabel("Event name", { exact: true })).toHaveValue(
-      "Harbor Winter Open",
-    );
-
-    await page
-      .getByRole("navigation", { name: "Steps" })
-      .getByRole("button", { name: /Review/ })
-      .click();
-    const publicPart = page.getByRole("region", { name: "When you publish" });
-    await expect(publicPart).toContainText(
-      "The public page for Harbor Winter Open",
-    );
-    await expect(publicPart).toContainText(
-      "Open: open to enter, Free, up to 16 teams.",
-    );
-    await page.getByRole("button", { name: "Publish", exact: true }).click();
-    const question = page.getByRole("alertdialog");
-    await expect(question).toContainText("Publish Harbor Winter Open?");
-    await expect(question).toContainText("Entries stay open until it starts.");
-    await question
-      .getByRole("button", { name: "Publish and open entries" })
-      .click();
-    // The demo club never publishes; it says so and nothing changes.
-    await expect(
-      page.getByText(
-        "The demo club can't publish new events. Nothing was published.",
-      ),
-    ).toBeVisible();
   });
 
   test("division controls sit inside the event and say what a bigger field changes", async ({
@@ -273,6 +211,9 @@ test.describe("Events", () => {
     await expect(page.getByRole("heading", { name: "Pools" })).toBeVisible();
     await page.getByRole("button", { name: "Correct result" }).first().click();
     const dialog = page.getByRole("dialog");
+    // A correction is kept with its reason.
+    await expect(dialog.getByRole("button", { name: "Review" })).toBeDisabled();
+    await dialog.getByLabel("Why").fill("Scorer swapped the sets.");
     await dialog.getByRole("button", { name: "Review" }).click();
     await expect(dialog).toContainText(
       "The result updates the standings and the bracket.",

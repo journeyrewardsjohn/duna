@@ -1,5 +1,6 @@
 import { MEMBERSHIP_PLAN_IDS, PARTICIPATION_STATES } from "@duna/core";
 import { z } from "zod";
+import { liveStreamRefusalSchema } from "./contracts/live-streams";
 
 export const currencySchema = z.enum(["USD", "CAD", "AUD", "BRL", "EUR"]);
 export const moneySchema = z.object({
@@ -1670,6 +1671,24 @@ export const courtCalibrationSchema = z.object({
     .optional(),
   lens: z.string().max(80).optional(),
   zoomFactor: z.number().positive().max(30).optional(),
+  // From the recorder's court finder. "short" is 16 × 8 m, "full" 18 × 9 m.
+  courtSize: z.enum(["short", "full"]).optional(),
+  // False when nothing with a real-world size (a LiDAR camera height, a
+  // clearly read net) settled short versus full and the player's choice or
+  // the short-court default was used.
+  courtSizeCertain: z.boolean().optional(),
+  // False when the net height is an assumption rather than a reading.
+  netHeightSeen: z.boolean().optional(),
+  // The finder offered this outline as a suggestion, not a detection.
+  needsConfirmation: z.boolean().optional(),
+  // Which way is down in the camera frame, and the lens, so analysis can
+  // re-project the court later without the phone.
+  gravity: z
+    .array(z.number().min(-1.01).max(1.01))
+    .length(3)
+    .readonly()
+    .optional(),
+  focalLengthOverWidth: z.number().positive().max(10).optional(),
   warnings: z.array(z.string().max(240)).max(12).readonly(),
   calibratedAt: z.iso.datetime(),
 });
@@ -2938,6 +2957,9 @@ export const videoAssociationOptionSchema = z.object({
   type: z.enum(["event", "match"]),
   id: z.string().uuid(),
   eventId: z.string().uuid().optional(),
+  // A match's event as it appears in links (`/events/<slug>/matches/<id>`),
+  // so a phone filming the match can invite a second camera to it.
+  eventSlug: z.string().optional(),
   title: z.string(),
   subtitle: z.string(),
   associated: z.boolean(),
@@ -2983,8 +3005,44 @@ export const videoPlaybackSchema = z.object({
   liveScore: visionScoreSnapshotSchema.optional(),
   healthOverlay: healthVideoOverlaySchema.optional(),
 });
+/**
+ * Joining a match as a camera ("Film this match"). The server reserves the
+ * video this phone will record into and attaches it to the match, with the
+ * second-camera code when one was scanned. A refusal never stops the
+ * recording: the video is then saved to the person's own Film only.
+ */
+export const matchCameraJoinInputSchema = z.object({
+  matchId: z.string().uuid(),
+  title: z.string().trim().min(2).max(180),
+  /** The code scanned from the phone already filming, when there was one. */
+  joinToken: z.string().trim().min(16).max(128).optional(),
+  deviceLabel: z.string().trim().max(40).optional(),
+  idempotencyKey: z.string().uuid(),
+});
+export const matchCameraJoinSchema = z.discriminatedUnion("joined", [
+  z.object({
+    joined: z.literal(true),
+    /** Pass it to `beginVideoUpload` when the recording is uploaded. */
+    videoId: z.string().uuid(),
+    streamId: z.string().uuid(),
+    /** "Second camera, invited by Mara L." */
+    byline: z.string(),
+  }),
+  z.object({
+    joined: z.literal(false),
+    refusal: liveStreamRefusalSchema,
+    message: z.string(),
+  }),
+]);
+export type MatchCameraJoin = z.infer<typeof matchCameraJoinSchema>;
+
 export const liveVideoSessionSchema = z.object({
   video: videoSummarySchema,
+  /**
+   * When the broadcast asked to be on its match as a camera: whether it is.
+   * A refusal never stops the broadcast.
+   */
+  matchCamera: matchCameraJoinSchema.optional(),
   provider: z.enum(["cloudflare"]),
   streamUrl: z.url(),
   streamKey: z.string().min(8),
@@ -7214,6 +7272,94 @@ export const courtBookingMatchSchema = z.object({
   title: z.string(),
 });
 
+/** A buyer's billing location for tax on a native (in-app sheet) payment. */
+export const billingAddressSchema = z.object({
+  country: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z]{2}$/, "Use a two-letter country code."),
+  postalCode: z.string().trim().min(2).max(16),
+  state: z.string().trim().max(64).optional(),
+  city: z.string().trim().max(120).optional(),
+  line1: z.string().trim().max(200).optional(),
+  line2: z.string().trim().max(200).optional(),
+});
+
+/** What a payment sheet takes, line by line, exactly as the server quoted. */
+export const paymentChargeSchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        label: z.string(),
+        amountMinor: z.number().int().nonnegative(),
+      }),
+    )
+    .readonly(),
+  taxMinor: z.number().int().nonnegative(),
+  totalMinor: z.number().int().nonnegative(),
+  currency: z.string().length(3),
+  recurring: z
+    .object({
+      interval: z.enum(["week", "month", "year"]),
+      intervalCount: z.number().int().positive(),
+      paymentCount: z.number().int().positive().optional(),
+    })
+    .optional(),
+});
+
+const catalogPaymentSheetSchema = z.object({
+  publishableKey: z.string().startsWith("pk_"),
+  paymentIntentId: z.string().startsWith("pi_").optional(),
+  paymentIntentClientSecret: z.string().min(1).optional(),
+  setupIntentClientSecret: z.string().min(1).optional(),
+  customerId: z.string().startsWith("cus_"),
+  customerSessionClientSecret: z.string().min(1),
+});
+
+/** A club's credit packs and the buyer's own balance there ("Add credits"). */
+export const creditPacksSchema = z.object({
+  organizationId: z.string().uuid(),
+  organizationSlug: z.string(),
+  organizationName: z.string(),
+  credits: z.number().int().nonnegative(),
+  isMember: z.boolean(),
+  packs: z
+    .array(
+      z.object({
+        catalogItemId: z.string().uuid(),
+        catalogVariantId: z.string().uuid(),
+        title: z.string(),
+        summary: z.string().optional(),
+        credits: z.number().int().positive(),
+        price: z.object({
+          id: z.string().uuid(),
+          amountMinor: z.number().int().nonnegative(),
+          currency: z.string().length(3),
+          audience: z.enum(["everyone", "member", "non-member"]),
+        }),
+        memberPrice: z
+          .object({
+            amountMinor: z.number().int().nonnegative(),
+            currency: z.string().length(3),
+          })
+          .optional(),
+        membershipRequired: z.boolean(),
+      }),
+    )
+    .readonly(),
+});
+
+/** The outcome of a buyer's own order, after a payment sheet closes. */
+export const paymentOutcomeSchema = z.object({
+  orderId: z.string().uuid(),
+  outcome: z.enum(["paid", "pending", "cancelled", "failed"]),
+  receipt: paymentChargeSchema.extend({
+    creditsApplied: z.number().int().nonnegative(),
+  }),
+  followOn: z.enum(["waiting"]).optional(),
+  heldUntil: z.iso.datetime().optional(),
+});
+
 export const courtCheckoutResultSchema = z.object({
   mode: z.enum(["free", "stripe", "unavailable"]),
   bookingId: z.string().uuid().optional(),
@@ -7230,6 +7376,7 @@ export const courtCheckoutResultSchema = z.object({
       customerSessionClientSecret: z.string().min(1),
     })
     .optional(),
+  charge: paymentChargeSchema.optional(),
   expiresAt: z.iso.datetime().optional(),
   startsAt: z.iso.datetime(),
   endsAt: z.iso.datetime(),
@@ -7304,19 +7451,23 @@ export const catalogCheckoutResultSchema = z.object({
     "organization-credit",
     "cash-reservation",
     "free",
+    "awaiting-membership",
     "unavailable",
   ]),
   orderId: z.string().uuid(),
   orderStatus: z.enum(["pending", "paid"]),
   checkoutSessionId: z.string().optional(),
   checkoutUrl: z.url().optional(),
-  paymentSheet: z
+  paymentSheet: catalogPaymentSheetSchema.optional(),
+  charge: paymentChargeSchema.optional(),
+  requiredMembership: z
     .object({
-      publishableKey: z.string().startsWith("pk_"),
-      paymentIntentId: z.string().startsWith("pi_"),
-      paymentIntentClientSecret: z.string().min(1),
-      customerId: z.string().startsWith("cus_"),
-      customerSessionClientSecret: z.string().min(1),
+      orderId: z.string().uuid(),
+      title: z.string(),
+      orderStatus: z.enum(["pending", "paid"]),
+      paymentSheet: catalogPaymentSheetSchema.optional(),
+      checkoutUrl: z.url().optional(),
+      charge: paymentChargeSchema.optional(),
     })
     .optional(),
   expiresAt: z.iso.datetime().optional(),
@@ -7384,6 +7535,14 @@ export const catalogCheckoutStatusSchema = z.object({
     .optional(),
   complete: z.boolean(),
   paymentSchedule: customerPaymentScheduleSchema.optional(),
+  /** The session this purchase booked, so a confirmation ends on it. */
+  session: z
+    .object({
+      startsAt: z.iso.datetime(),
+      endsAt: z.iso.datetime(),
+      timezone: z.string(),
+    })
+    .optional(),
 });
 
 export const catalogOfferEligibilitySchema = z.object({
@@ -7581,6 +7740,7 @@ export const eventCheckoutResultSchema = z.object({
       customerSessionClientSecret: z.string().min(1),
     })
     .optional(),
+  charge: paymentChargeSchema.optional(),
   expiresAt: z.iso.datetime().optional(),
   pricing: z.object({
     subtotalMinor: z.number().int().nonnegative(),

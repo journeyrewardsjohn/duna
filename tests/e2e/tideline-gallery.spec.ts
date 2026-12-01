@@ -260,7 +260,8 @@ test.describe("Tideline gallery, keyboard", () => {
     const tab = (name: string | RegExp) => tabs.getByRole("tab", { name });
     const panel = page
       .getByRole("tabpanel")
-      .and(page.locator(":not(.td-walletv__sheet)"));
+      // Not the wallet's sheet or the bracket's round list (their own specs).
+      .and(page.locator(":not(.td-walletv__sheet):not(.td-bracket *)"));
 
     await expect(tab("Upcoming")).toHaveAttribute("aria-selected", "true");
     await expect(panel).toHaveText("Two matches this week.");

@@ -63,7 +63,9 @@ import {
 } from "react";
 import { buildBookingShareMessage } from "../../../../booking-share-message";
 import { dunaWebUrl } from "../../../../mobile-api";
-import { presentNativePayment } from "../../../../native-payments";
+import { useBillingAddressStep } from "../../payments/BillingAddressStep";
+import { payButton } from "../../payments/requirements";
+import { usePaymentRunner } from "../../payments/use-payments";
 import { usePlayerRuntime } from "../../../../runtime";
 import { PersonAvatar } from "../../../shared/PersonAvatar";
 import { ActionButton } from "../../find/parts";
@@ -121,6 +123,7 @@ import {
 } from "./use-court-data";
 import { VenueMap } from "./VenueMap";
 import type { CourtFlowPreview } from "./preview-fixtures";
+import { BackControl, CloseControl } from "../../../shared/BackControl";
 
 type Client = NonNullable<ReturnType<typeof usePlayerRuntime>["client"]>;
 type CheckoutStatus = Awaited<
@@ -334,6 +337,8 @@ function Flow({
       )}, ${timeRange(slot.startsAt, slot.endsAt, venue?.timezone)}`
     : "";
 
+  const payments = usePaymentRunner();
+  const billing = useBillingAddressStep();
   const keyFor = (attempt: number) => {
     if (idempotency.current?.attempt !== attempt)
       idempotency.current = { attempt, key: Crypto.randomUUID() };
@@ -348,25 +353,29 @@ function Flow({
     let charged = false;
     let lastStatus: CheckoutStatusLike | undefined;
     try {
-      const result = await live.player.startCourtCheckout.mutate({
-        courtId: slot.courtId,
-        localStartsAt: state.selection.localStartsAt.slice(0, 16),
-        durationMinutes: state.selection.durationMinutes,
-        paymentMode: state.paymentMode,
-        paymentSurface: Platform.OS === "web" ? "hosted" : "native",
-        createMatch: intent === "host",
-        // The booker sends each invitation from their own phone (owner, 28 Nov).
-        inviteDelivery: "self",
-        participants: [...checkoutParticipants(state.guests)],
-        expectedPayNowMinor: quote.payNowMinor,
-        expectedTotalMinor: quote.totalMinor,
-        policyAccepted: state.policyAccepted,
-        policyFullScrollConfirmed:
-          state.policyRead || !policy?.requireFullScroll,
-        successUrl: `${dunaWebUrl}/app?court_checkout=success`,
-        cancelUrl: `${dunaWebUrl}/app?court_checkout=cancelled`,
-        idempotencyKey: keyFor(attempt),
-      });
+      const localStartsAt = state.selection.localStartsAt.slice(0, 16);
+      const result = await billing.run((billingAddress) =>
+        live.player.startCourtCheckout.mutate({
+          billingAddress,
+          courtId: slot.courtId,
+          localStartsAt,
+          durationMinutes: state.selection.durationMinutes,
+          paymentMode: state.paymentMode,
+          paymentSurface: Platform.OS === "web" ? "hosted" : "native",
+          createMatch: intent === "host",
+          // The booker sends each invitation from their own phone (owner, 28 Nov).
+          inviteDelivery: "self",
+          participants: [...checkoutParticipants(state.guests)],
+          expectedPayNowMinor: quote.payNowMinor,
+          expectedTotalMinor: quote.totalMinor,
+          policyAccepted: state.policyAccepted,
+          policyFullScrollConfirmed:
+            state.policyRead || !policy?.requireFullScroll,
+          successUrl: `${dunaWebUrl}/app?court_checkout=success`,
+          cancelUrl: `${dunaWebUrl}/app?court_checkout=cancelled`,
+          idempotencyKey: keyFor(attempt),
+        }),
+      );
       if (result.mode === "unavailable" || !result.bookingId)
         throw new FlowError(
           "That court was taken a moment ago. Pick another time.",
@@ -385,11 +394,16 @@ function Flow({
 
       let status: CheckoutStatus | undefined;
       if (result.paymentSheet) {
-        const outcome = await presentNativePayment({
-          paymentSheet: result.paymentSheet,
+        // The sheet opens only for the server's total; closing it tells the
+        // server, which releases the court at once.
+        const paid = await payments.pay({
+          title: "Court reservation",
+          sheet: result.paymentSheet,
+          quote: result.charge,
+          confirmTax: true,
           ...(player?.displayName ? { customerName: player.displayName } : {}),
         });
-        if (outcome === "cancelled") {
+        if (paid.kind === "not-charged") {
           dispatch({ type: "payment-cancelled" });
           return;
         }
@@ -573,6 +587,25 @@ function Flow({
       policyRequired,
       requireFullScroll: policy?.requireFullScroll ?? false,
     });
+    const policyButton = payButton({
+      requirements: policy
+        ? [
+            {
+              id: "policy",
+              name: `the ${policy.title.toLowerCase()}`,
+              kind: "agreement",
+              mustRead: policy.requireFullScroll ?? false,
+              read: state.policyRead,
+              satisfied: ready,
+            },
+          ]
+        : [],
+      readyLabel: !lines
+        ? "Confirming your price…"
+        : free
+          ? "Reserve, no charge"
+          : `Pay ${formatMoney(lines.payNowMinor, quote!.currency)}`,
+    });
     const footer =
       step === "time" ? (
         <ActionButton
@@ -602,22 +635,34 @@ function Flow({
             <Text tone="warning" variant="phone-meta">
               {`${venue.organizationName} hasn't finished setting up Duna Pay, so this court can't be paid for in the app yet.`}
             </Text>
-          ) : policyRequired && !state.policyAccepted ? (
+          ) : policyButton.remaining ? (
             <Text tone="text-2" variant="phone-meta">
-              Read and accept the cancellation policy to pay.
+              {`${policyButton.remaining} · ${
+                policyButton.openTarget
+                  ? "Open to read, then agree"
+                  : "Required · to agree"
+              }`}
             </Text>
           ) : null}
           <ActionButton
             busy={quoteState.kind === "loading" && !preview}
-            disabled={!ready || !quote || !paymentsReady || (!live && !preview)}
-            label={
-              !lines
-                ? "Confirming your price…"
-                : free
-                  ? "Reserve, no charge"
-                  : `Pay ${formatMoney(lines.payNowMinor, quote!.currency)}`
+            // Never off because of the policy: the button says what is
+            // missing and a tap opens the policy.
+            disabled={
+              !canContinue({ ...state, step: "players" }) ||
+              !quote ||
+              !paymentsReady ||
+              (!live && !preview)
             }
-            onPress={() => void pay()}
+            label={!lines ? "Confirming your price…" : policyButton.label}
+            onPress={() => {
+              if (!ready || !policyButton.ready) {
+                haptics.selection();
+                setPolicyOpen(true);
+                return;
+              }
+              void pay();
+            }}
             testID="flow-pay"
           />
         </View>
@@ -628,6 +673,7 @@ function Flow({
           onBack={
             step === "time" ? undefined : () => dispatch({ type: "back" })
           }
+          backTo={`Step ${stepNumber - 1}`}
           onClose={onClose}
           stepLabel={`Step ${stepNumber} of 3`}
         />
@@ -813,6 +859,7 @@ function Flow({
           visible={policyOpen}
         />
       ) : null}
+      {billing.element}
     </AdaptiveSheet>
   );
 }
@@ -855,10 +902,13 @@ function dayOf(iso: string, timeZone?: string): string {
 
 function FlowHeader({
   stepLabel,
+  backTo,
   onBack,
   onClose,
 }: {
   readonly stepLabel: string;
+  /** The step Back returns to ("Step 1"). */
+  readonly backTo?: string;
   readonly onBack?: () => void;
   readonly onClose: () => void;
 }) {
@@ -874,7 +924,11 @@ function FlowHeader({
         },
       ]}
     >
-      <HeaderButton icon="chevron-left" label="Back" onPress={onBack} />
+      {onBack && backTo ? (
+        <BackControl onPress={onBack} testID="flow-back" to={backTo} />
+      ) : (
+        <View style={styles.headerButton} />
+      )}
       <Text
         family="mono"
         maxFontSizeMultiplier={1.4}
@@ -885,36 +939,8 @@ function FlowHeader({
       >
         {stepLabel.toUpperCase()}
       </Text>
-      <HeaderButton icon="close" label="Close" onPress={onClose} />
+      <CloseControl onPress={onClose} />
     </View>
-  );
-}
-
-function HeaderButton({
-  icon,
-  label,
-  onPress,
-}: {
-  readonly icon: GlyphName;
-  readonly label: string;
-  readonly onPress?: () => void;
-}) {
-  const { colors } = useTheme();
-  if (!onPress) return <View style={styles.headerButton} />;
-  return (
-    <Pressable
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      hitSlop={6}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.headerButton,
-        { opacity: pressed ? 0.55 : 1 },
-      ]}
-      testID={`flow-${label.toLowerCase()}`}
-    >
-      <Icon color={colors.text} name={icon} size="control" />
-    </Pressable>
   );
 }
 

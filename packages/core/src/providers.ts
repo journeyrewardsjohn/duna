@@ -102,7 +102,7 @@ export const providerRegistry = {
     requires: [
       ["AI_GATEWAY_API_KEY", "VERCEL_AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN"],
     ],
-    features: ["website.workspace"],
+    features: ["website.workspace", "training.describeDrill"],
   },
   videoCloudflareStream: {
     label: "Cloudflare Stream (live video)",

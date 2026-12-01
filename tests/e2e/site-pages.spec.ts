@@ -15,8 +15,8 @@ import { ORGANIZATION_PLANS } from "../../packages/core/src/organization-plans";
 import { expectAccessible } from "./personas/support/a11y";
 
 /**
- * The marketing pages on the Duna Design System (SITE-2,
- * docs/design/website.md §2.6–2.8, §3.4–3.7): clubs, coaches, pricing, the
+ * The marketing pages in Tideline 5 (SITE-V2, the approved site board;
+ * docs/design/tideline-5.md): clubs, coaches, pricing, the
  * apps, Sand Rating and the Pro Tour. Each renders with one h1 at desktop and
  * 375 px with no sideways scroll and no legacy stylesheet; reduced motion
  * shows end states; the pricing page prints exactly the plan tables; every
@@ -48,29 +48,39 @@ const PAGES: readonly FirstScreen[] = [
   {
     path: "/run-your-club",
     h1: "Run the whole club from one place.",
-    cta: (page: Page) =>
-      page
-        .getByRole("main")
-        .getByRole("link", { name: "Start your club free" }),
+    // On a phone the floating action is the page's dark button.
+    cta: (page: Page, viewport: Viewport) =>
+      viewport === PHONE
+        ? page
+            .getByRole("main")
+            .getByRole("link", { name: "Start free", exact: true })
+        : page
+            .getByRole("main")
+            .getByRole("link", { name: "Start your club free" })
+            .first(),
   },
   {
     path: "/coaches",
     h1: "Your coaching day, in your pocket.",
-    cta: (page: Page) =>
-      page
-        .getByRole("main")
-        .getByRole("link", { name: "Start coaching on Duna" })
-        .first(),
+    cta: (page: Page, viewport: Viewport) =>
+      viewport === PHONE
+        ? page
+            .getByRole("main")
+            .getByRole("link", { name: "Start coaching", exact: true })
+        : page
+            .getByRole("main")
+            .getByRole("link", { name: "Start coaching on Duna" })
+            .first(),
   },
   {
     path: "/pricing",
-    h1: "Simple to start. Clear as you grow.",
+    h1: "Free to start, on both sides of the net.",
     cta: (page: Page) => page.getByRole("radio", { name: "Yearly" }),
   },
   {
     path: "/apps",
     h1: "Two apps. One game.",
-    // The store links are "Link coming" marks until the owner adds them, so
+    // The store links are "link coming" chips until the owner adds them, so
     // the way on is the header.
     cta: (page: Page, viewport: Viewport) =>
       viewport === PHONE
@@ -99,10 +109,14 @@ const FIRST_SCREENS: readonly FirstScreen[] = [
   {
     path: "/",
     h1: "Meet you at the net.",
-    cta: (page: Page) =>
-      page
-        .getByRole("search", { name: "Find a game" })
-        .getByRole("button", { name: "Search" }),
+    cta: (page: Page, viewport: Viewport) =>
+      viewport === PHONE
+        ? page
+            .getByRole("search", { name: "Find a game" })
+            .getByRole("button", { name: /^Search:/ })
+        : page
+            .getByRole("search", { name: "Find a game" })
+            .getByRole("button", { name: "Find a game" }),
   },
   ...PAGES,
 ];
@@ -574,6 +588,19 @@ test.describe("Marketing pages in the new shell", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Your club is ready to run.",
     );
+    await open(page, "/avp");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Every official AVP event. One clear bracket.",
+    );
+    // The Pro Tour event and match desks answer in the new shell (an event
+    // the feed knows, or the site's not-found), never an error.
+    for (const path of [
+      "/events/unknown-pro-event/tour",
+      "/events/unknown-pro-event/match/a-vs-b/00000000-0000-4000-8000-000000000000",
+    ]) {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status(), path).toBeLessThan(500);
+    }
     // A team page answers (a team the feed knows, or the site's not-found).
     const team = await request.get("/pro/teams/1", { maxRedirects: 0 });
     expect(team.status()).toBeLessThan(500);

@@ -28,10 +28,12 @@ import * as WebBrowser from "expo-web-browser";
 import { useContext, useEffect, useRef, useState } from "react";
 import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
+import { BrandBand, GlassIconButton } from "../../app/BrandBand";
 import { RouteEntryContext, useShell } from "../../app/ShellContext";
-import { IconButton, usePaneEdges } from "../../app/ui";
+import { LiveEventCard } from "../event-day/LiveEventCard";
+import { liveEventTarget } from "../event-day/reach-model";
+import { usePaneEdges } from "../../app/ui";
 import { CoachProfileModal } from "../coaches/CoachProfileModal";
-import { ProTourModal } from "../pro-tour/ProTourModal";
 import { FindMap } from "./FindMap";
 import { useFind } from "./FindContext";
 import { whatLabel, whenLabel, type FindResult } from "./find-search";
@@ -83,7 +85,8 @@ export function useOpenResult(): (result: FindResult) => void {
       case "match": {
         const slug = slugFrom(/^\/events\/([^/?#]+)/);
         if (item.entityType === "pro-tour" || slug) {
-          find.setOverlay({ kind: "pro-tour", ...(slug ? { slug } : {}) });
+          if (slug) shell.open("proEvent", { targetId: slug });
+          else shell.open("proTour");
           return;
         }
         break;
@@ -119,6 +122,7 @@ export function useOpenResult(): (result: FindResult) => void {
 function useEntryIntent() {
   const entry = useContext(RouteEntryContext);
   const find = useFind();
+  const shell = useShell();
   const applied = useRef<number | null>(null);
   useEffect(() => {
     if (!entry?.intent || applied.current === entry.nonce) return;
@@ -128,8 +132,8 @@ function useEntryIntent() {
       return;
     }
     find.applyIntent(entry.intent);
-    if (entry.intent === "watch-pros") find.setOverlay({ kind: "pro-tour" });
-  }, [entry, find]);
+    if (entry.intent === "watch-pros") shell.open("proTour");
+  }, [entry, find, shell]);
 }
 
 function Bar({
@@ -212,9 +216,21 @@ function Results({
       </View>
     );
   }
+  // Reach (M-LIVE): an event that is live opens on its day.
+  const liveEvents = find.results
+    .map((result) => liveEventTarget(result))
+    .filter((entry) => entry !== null)
+    .slice(0, 2);
   return (
     <View style={{ gap: tokens.space["2"] }}>
       {states}
+      {liveEvents.map((entry) => (
+        <LiveEventCard
+          key={entry.target}
+          reach={{ ...entry, live: true }}
+          testID={`find-live-${entry.target}`}
+        />
+      ))}
       {find.outcome.radiusMiles !== undefined ? (
         <Text tone="text-2" variant="phone-meta">
           {`${find.outcome.total} result${find.outcome.total === 1 ? "" : "s"} within ${find.outcome.radiusMiles} mi`}
@@ -296,6 +312,10 @@ export function FindList({
     );
   }
 
+  const sides = {
+    paddingLeft: edges.left + tokens.space["4"],
+    paddingRight: edges.right + tokens.space["4"],
+  };
   return (
     <View
       style={[styles.fill, { backgroundColor: colors.ground }]}
@@ -303,13 +323,7 @@ export function FindList({
     >
       <ScrollView
         contentContainerStyle={{
-          paddingTop:
-            arrangement === "tabletop"
-              ? tokens.space["3"]
-              : edges.top + tokens.space["4"],
           paddingBottom: edges.bottom + tokens.space["8"],
-          paddingLeft: edges.left + tokens.space["4"],
-          paddingRight: edges.right + tokens.space["4"],
           gap: tokens.space["3"],
         }}
         keyboardShouldPersistTaps="handled"
@@ -320,32 +334,60 @@ export function FindList({
         scrollEventThrottle={64}
         stickyHeaderIndices={[1]}
       >
-        <View style={styles.titleRow}>
-          {arrangement === "tabletop" ? (
+        {arrangement === "tabletop" ? (
+          <View
+            style={[
+              styles.titleRow,
+              { paddingTop: tokens.space["3"], ...sides },
+            ]}
+          >
             <Text accessibilityRole="header" variant="phone-heading">
               Find
             </Text>
-          ) : (
-            <Title>Find</Title>
-          )}
-          {phone ? (
-            <IconButton
-              icon="map"
-              label="Show map"
-              onPress={() => find.setPhoneView("map")}
-              testID="find-show-map"
-            />
-          ) : null}
-        </View>
+          </View>
+        ) : (
+          <BrandBand
+            style={[
+              styles.titleRow,
+              {
+                paddingTop: edges.top + tokens.space["4"],
+                paddingBottom: tokens.space["5"],
+                ...sides,
+              },
+            ]}
+            testID="find-band"
+          >
+            <View style={styles.titleWords}>
+              <Title>Find</Title>
+              <Text
+                style={{ color: colors["on-sf-muted"] }}
+                variant="phone-meta"
+              >
+                Courts, clubs, matches, events and coaches
+              </Text>
+            </View>
+            {phone ? (
+              <GlassIconButton
+                icon="map"
+                label="Show map"
+                onPress={() => find.setPhoneView("map")}
+                testID="find-show-map"
+              />
+            ) : null}
+          </BrandBand>
+        )}
         <View
           style={{
             backgroundColor: colors.ground,
             paddingVertical: tokens.space["1"],
+            ...sides,
           }}
         >
           <Bar collapsed={phone && collapsed} large={arrangement === "side"} />
         </View>
-        <Results onOpen={open} />
+        <View style={[sides, { gap: tokens.space["3"] }]}>
+          <Results onOpen={open} />
+        </View>
       </ScrollView>
       <FindOverlays />
     </View>
@@ -421,7 +463,7 @@ function MapResultCard({
   );
 }
 
-/** The search sheet and the legacy sheets Find opens (coach, Pro Tour). */
+/** The search sheet and the coach sheet Find opens. */
 function FindOverlays() {
   const find = useFind();
   const shell = useShell();
@@ -431,11 +473,6 @@ function FindOverlays() {
   return (
     <>
       <SearchSheet />
-      <ProTourModal
-        initialSlug={overlay?.kind === "pro-tour" ? overlay.slug : undefined}
-        onClose={() => find.setOverlay(null)}
-        visible={overlay?.kind === "pro-tour"}
-      />
       <CoachProfileModal
         coach={overlay?.kind === "coach" ? overlay.coach : undefined}
         onClose={() => find.setOverlay(null)}
@@ -452,6 +489,7 @@ function FindOverlays() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  titleWords: { flex: 1, gap: 4 },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",

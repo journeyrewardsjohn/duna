@@ -10,6 +10,7 @@ import { formatMoney } from "@duna/core";
 import {
   assignWalletArt,
   clubSummaryCard,
+  creditsFact,
   formatCardDate,
   orderWalletCards,
   type ClubWalletSummary,
@@ -303,18 +304,15 @@ function clubSheet(
     clubSlug: summary.organizationSlug,
     planLine: planLine(summary, tz),
     ...(banner ? { banner } : {}),
-    ...(summary.credits > 0 || summary.nextExpirationAt
-      ? {
-          credits: {
-            count: summary.credits,
-            ...(summary.nextExpirationAt && summary.nextExpiringCredits
-              ? {
-                  expiry: `${summary.nextExpiringCredits} expire ${date(summary.nextExpirationAt, tz, true)}`,
-                }
-              : {}),
-          },
-        }
-      : {}),
+    // Always shown, a zero balance too: it is where "Add credits" lives.
+    credits: {
+      count: summary.credits,
+      ...(summary.nextExpirationAt && summary.nextExpiringCredits
+        ? {
+            expiry: `${summary.nextExpiringCredits} expire ${date(summary.nextExpirationAt, tz, true)}`,
+          }
+        : {}),
+    },
     upcoming: rowsAt(
       input.upcoming,
       summary.organizationId,
@@ -401,10 +399,7 @@ export function buildWalletModel(input: WalletModelInput): WalletModel {
       chip: "Junior",
       status: "active",
       number: null,
-      fact: {
-        kind: "credits",
-        text: `${row.dependentCredits} credit${row.dependentCredits === 1 ? "" : "s"}`,
-      },
+      fact: creditsFact(row.dependentCredits),
       // Needs API: a junior's own pass, readable by their guardian.
       pass: null,
     });

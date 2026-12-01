@@ -269,3 +269,150 @@ describe("Find links (M-P1)", () => {
     });
   });
 });
+
+describe("Duna Live notices (M-LIVE)", () => {
+  // Every notice (event live, up soon, court changed, time changed, called
+  // to court, result and next) carries the same link to the event's day.
+  const link = "duna://events/golden-hour-open/my-day";
+
+  it("opens the event day for the event in the link", () => {
+    expect(parsePlayerDeepLink(link)).toEqual({
+      kind: "event-day",
+      slug: "golden-hour-open",
+      view: "day",
+    });
+    expect(deepLinkNavigation(parsePlayerDeepLink(link)!)).toEqual({
+      type: "open",
+      route: "eventDay",
+      targetId: "golden-hour-open",
+    });
+  });
+
+  it("Back from a notice's day returns to Play when the notice launched the app", () => {
+    const navigation = deepLinkNavigation(parsePlayerDeepLink(link)!)!;
+    const opened = shellReducer(
+      initialShellState("connect"),
+      navigation.type === "open"
+        ? { ...navigation, origin: "cold" }
+        : navigation,
+    );
+    expect(opened.tab).toBe("play");
+    expect(opened.stacks.play?.key).toBe("eventDay");
+    const back = shellReducer(opened, { type: "back", tab: "play" });
+    expect(back.tab).toBe("play");
+    expect(back.stacks.play).toBeNull();
+  });
+
+  it("Back from a notice's day returns to where the person was when the app was open", () => {
+    const opened = shellReducer(
+      initialShellState("connect"),
+      deepLinkNavigation(parsePlayerDeepLink(link)!)!,
+    );
+    expect(opened.tab).toBe("play");
+    const back = shellReducer(opened, { type: "back", tab: "play" });
+    expect(back.tab).toBe("connect");
+    expect(back.stacks.play).toBeNull();
+  });
+
+  it("takes the web address too, and the event's player search", () => {
+    expect(
+      parsePlayerDeepLink("https://duna.coach/events/sunset%20open/my-day?x=1"),
+    ).toEqual({ kind: "event-day", slug: "sunset%20open", view: "day" });
+    expect(
+      deepLinkNavigation(
+        parsePlayerDeepLink("duna://events/sunset%20open/players")!,
+      ),
+    ).toEqual({
+      type: "open",
+      route: "eventPlayers",
+      targetId: "sunset open",
+    });
+    expect(internalPathTarget("/events/golden-hour-open/my-day")).toEqual({
+      kind: "navigate",
+      action: {
+        type: "open",
+        route: "eventDay",
+        targetId: "golden-hour-open",
+      },
+    });
+    // The event's own page is still the event.
+    expect(internalPathTarget("/events/golden-hour-open")).toEqual({
+      kind: "event",
+      identifier: "golden-hour-open",
+    });
+    expect(
+      parsePlayerDeepLink("duna://events/golden-hour-open"),
+    ).toBeUndefined();
+  });
+
+  it("a preview link can open a junior's day in a given state", () => {
+    expect(
+      parseDevShellUrl(
+        "duna://dev/shell?route=eventDay&id=golden-hour-open&person=j1&step=offline",
+      )?.actions,
+    ).toEqual([
+      {
+        type: "open",
+        route: "eventDay",
+        targetId: "golden-hour-open",
+        prompt: "offline",
+        personId: "j1",
+      },
+    ]);
+  });
+});
+
+describe("filming a match as another camera", () => {
+  it("opens Film this match on the match, from the app link or the web link", () => {
+    for (const url of [
+      "duna://events/golden-hour-open/matches/m-42/film",
+      "https://duna.coach/events/golden-hour-open/matches/m-42/film",
+    ]) {
+      const link = parsePlayerDeepLink(url);
+      expect(link).toEqual({
+        kind: "event-match",
+        slug: "golden-hour-open",
+        matchId: "m-42",
+        view: "film",
+      });
+      expect(deepLinkNavigation(link!)).toEqual({
+        type: "open",
+        route: "filmMatch",
+        targetId: "golden-hour-open",
+        subject: "m-42",
+      });
+    }
+  });
+
+  it("keeps the invitation the link carries", () => {
+    expect(
+      parsePlayerDeepLink(
+        "duna://events/golden-hour-open/matches/m-42/film?join=abc%20123",
+      ),
+    ).toEqual({
+      kind: "event-match",
+      slug: "golden-hour-open",
+      matchId: "m-42",
+      view: "film",
+      joinToken: "abc 123",
+    });
+  });
+
+  it("leaves a plain match link and a score link as they were", () => {
+    expect(
+      parsePlayerDeepLink("duna://events/golden-hour-open/matches/m-42"),
+    ).toEqual({
+      kind: "event-match",
+      slug: "golden-hour-open",
+      matchId: "m-42",
+    });
+    expect(
+      parsePlayerDeepLink("duna://events/golden-hour-open/matches/m-42/score"),
+    ).toEqual({
+      kind: "event-match",
+      slug: "golden-hour-open",
+      matchId: "m-42",
+      view: "score",
+    });
+  });
+});

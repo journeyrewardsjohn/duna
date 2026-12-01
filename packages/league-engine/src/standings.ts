@@ -5,6 +5,12 @@ export interface StandingMatch {
   readonly sets: readonly { readonly a: number; readonly b: number }[];
   readonly forfeitBy?: string;
   readonly byeFor?: string;
+  /**
+   * The recorded winner. When present it decides the match (a forfeit has no
+   * sets, and a director may enter a result with a retirement); otherwise the
+   * winner is the team with more sets.
+   */
+  readonly winnerTeamId?: string;
 }
 
 export interface PointAwards {
@@ -117,7 +123,9 @@ export function computeStandings(input: {
     a.setsAgainst += setsB;
     b.setsFor += setsB;
     b.setsAgainst += setsA;
-    const aWon = setsA > setsB;
+    const aWon = match.winnerTeamId
+      ? match.winnerTeamId === match.teamAId
+      : setsA > setsB;
     const winner = aWon ? a : b;
     const loser = aWon ? b : a;
     winner.wins += 1;

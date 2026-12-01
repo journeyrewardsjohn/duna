@@ -1,0 +1,203 @@
+/*
+ * My picks on the web (`pk-*`, `/app/wallet/predictions`): the balance of
+ * free-play credits on a Night court surface, then rows of picks, matchups
+ * and balance movements. Imported by the My picks page only, after the
+ * shell's sheet and `player.css` (it reuses the `pp-*` layout). Tokens only
+ * (`--td-*`), in the `app` layer. No legacy sheet.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .pk {
+      max-width: 56rem;
+    }
+
+    .pk-section {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-3);
+      scroll-margin-top: var(--td-space-16);
+    }
+
+    .pk-stack {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-1);
+    }
+
+    .pk-h2 {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-20);
+      letter-spacing: var(--td-type-heading-20-tracking);
+    }
+
+    .pk-h3 {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .pk-body {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-body);
+    }
+
+    .pk-quiet {
+      margin: 0;
+      color: var(--td-text-2);
+      overflow-wrap: anywhere;
+    }
+
+    /* ---------- the balance ---------- */
+
+    .pk-band {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-4);
+      padding: var(--td-space-6);
+      color: var(--td-on-sf);
+
+      @media (max-width: 767px) {
+        padding: var(--td-space-4);
+      }
+    }
+
+    .pk-balance {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-2);
+
+      & p {
+        margin: 0;
+      }
+    }
+
+    .pk-balance__row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--td-space-2);
+    }
+
+    .pk-balance__value {
+      font: var(--td-type-figure-xl);
+      letter-spacing: var(--td-type-figure-xl-tracking);
+
+      @media (max-width: 767px) {
+        font: var(--td-type-figure);
+        letter-spacing: var(--td-type-figure-tracking);
+      }
+    }
+
+    .pk-balance__unit,
+    .pk-balance__note,
+    .pk-band__sentence {
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-meta);
+    }
+
+    .pk-balance__record {
+      font: var(--td-type-label);
+      font-weight: 600;
+    }
+
+    .pk-band__sentence {
+      max-width: 40rem;
+      margin: 0;
+      font: var(--td-type-body);
+    }
+
+    /* ---------- rows ---------- */
+
+    .pk-rows {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface);
+      list-style: none;
+      overflow: hidden;
+
+      & > li + li {
+        border-block-start: 1px solid var(--td-line);
+      }
+    }
+
+    .pk-row {
+      display: flex;
+      min-width: 0;
+      min-height: 56px;
+      align-items: center;
+      gap: var(--td-space-3);
+      padding: var(--td-space-3) var(--td-space-4);
+      color: var(--td-text);
+      text-decoration: none;
+    }
+
+    .pk-row--link {
+      transition: background-color var(--td-duration-hover) var(--td-ease-ui);
+
+      &:hover {
+        background: var(--td-surface-subtle);
+      }
+
+      &:focus-visible {
+        box-shadow: inset var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    .pk-row__text {
+      display: grid;
+      min-width: 0;
+      flex: 1 1 auto;
+      gap: var(--td-space-1);
+    }
+
+    .pk-row__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
+    .pk-row__title {
+      min-width: 0;
+      font: var(--td-type-label);
+      overflow-wrap: anywhere;
+    }
+
+    .pk-row__amount {
+      flex: none;
+      font: var(--td-type-label);
+      font-weight: 600;
+    }
+
+    .pk-row__go {
+      display: inline-grid;
+      flex: none;
+      color: var(--td-text-3);
+    }
+
+    .pk-rules {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .pk-skel-band {
+      width: 100%;
+      height: 12rem;
+      border-radius: var(--td-radius-panel);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pk-row--link {
+        transition: none;
+      }
+    }
+  }
+}

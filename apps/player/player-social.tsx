@@ -20,6 +20,7 @@ import { PlayerAvatar } from "./components/player-identity";
 import type { DunaApiClient } from "./mobile-api";
 import { usePlayerRuntime } from "./runtime";
 import { VideoPlayerModal, type VideoSummary } from "./video-studio";
+import { CloseControl } from "./src/shared/BackControl";
 
 export interface MobileSocialPalette {
   readonly canvas: string;
@@ -288,13 +289,11 @@ function PlayerProfileModal({
           { borderBottomColor: rgba(palette.overlayRgb, 0.1) },
         ]}
       >
-        <Pressable
-          accessibilityLabel="Close player profile"
+        <CloseControl
+          appearance="light"
+          label="Close player profile"
           onPress={onClose}
-          style={socialStyles.iconButton}
-        >
-          <Text style={[socialStyles.back, { color: palette.bone }]}>‹</Text>
-        </Pressable>
+        />
         <Text
           style={[socialStyles.profileHeaderTitle, { color: palette.bone }]}
         >
@@ -1007,13 +1006,11 @@ export function PlayerPickerModal({
             {title}
           </Text>
         </View>
-        <Pressable
-          accessibilityLabel="Close player search"
+        <CloseControl
+          appearance="light"
+          label="Close player search"
           onPress={onClose}
-          style={socialStyles.iconButton}
-        >
-          <Text style={[socialStyles.close, { color: palette.bone }]}>×</Text>
-        </Pressable>
+        />
       </View>
       <View
         style={[
@@ -1447,11 +1444,9 @@ const socialStyles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  back: { fontSize: 38, lineHeight: 40 },
   bio: { fontSize: 16, lineHeight: 23, marginTop: 18 },
   biography: { marginTop: 28 },
   biographyText: { fontSize: 15, lineHeight: 23, marginTop: 9 },
-  close: { fontSize: 30, lineHeight: 34 },
   doneButton: {
     alignItems: "center",
     borderRadius: 18,

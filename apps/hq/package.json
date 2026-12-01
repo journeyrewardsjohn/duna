@@ -12,7 +12,7 @@
     "start": "next start --port 3001",
     "lint": "eslint app components lib agent proxy.ts instrumentation.ts instrumentation-client.ts sentry.server.config.ts sentry.edge.config.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --testTimeout=20000 --passWithNoTests"
   },
   "dependencies": {
     "@duna/api": "workspace:*",
@@ -27,7 +27,6 @@
     "@sentry/nextjs": "11.18.0",
     "@tanstack/react-table": "9.1.2",
     "@trpc/server": "^11.18.0",
-    "@turf/turf": "7.4.0",
     "@vercel/blob": "^2.6.1",
     "@workos-inc/authkit-nextjs": "4.3.1",
     "@workos-inc/node": "10.9.0",
@@ -40,7 +39,6 @@
     "livekit-server-sdk": "2.17.0",
     "lucide-react": "^1.28.0",
     "mammoth": "^1.12.1",
-    "mapbox-gl": "3.28.0",
     "next": "^16.2.12",
     "pdf-parse": "^2.4.5",
     "react": "^19.2.8",

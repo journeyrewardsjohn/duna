@@ -10,6 +10,12 @@ import indoorHuddle from "@/public/site/indoor-huddle.webp";
 import indoorServe from "@/public/site/indoor-serve.webp";
 import partnersLowfive from "@/public/site/partners-lowfive.webp";
 import watchRest from "@/public/site/watch-rest.webp";
+import homeRally from "@/public/media/brand/duna-home-rally-v3.webp";
+import coedSocial from "@/public/media/event-library/duna-event-coed-social.webp";
+import communityHuddle from "@/public/media/event-library/duna-event-community-huddle.webp";
+import courtRental from "@/public/media/event-library/duna-event-court-rental.webp";
+import eliteClinic from "@/public/media/event-library/duna-event-elite-clinic.webp";
+import privateCoaching from "@/public/media/event-library/duna-event-private-coaching.webp";
 
 /**
  * The public site's photographs (generated illustrations of adults; credits in
@@ -25,6 +31,37 @@ export interface SitePhoto {
 }
 
 export const sitePhotos = {
+  /* The approved site board's photographs, from Duna's image library. */
+  homeRally: {
+    image: homeRally,
+    alt: "Two players at sunset: one dives for the ball while her partner waits at the net.",
+    focal: "70% 55%",
+  },
+  coedSocial: {
+    image: coedSocial,
+    alt: "Two players high-five at the net as the sun sets.",
+    focal: "50% 50%",
+  },
+  communityHuddle: {
+    image: communityHuddle,
+    alt: "A team with their hands together in a huddle on the sand.",
+    focal: "70% 50%",
+  },
+  courtRental: {
+    image: courtRental,
+    alt: "An empty court at sunrise with two balls on the sand.",
+    focal: "50% 50%",
+  },
+  eliteClinic: {
+    image: eliteClinic,
+    alt: "A coach shows three players a block at the net.",
+    focal: "86% 50%",
+  },
+  privateCoaching: {
+    image: privateCoaching,
+    alt: "A coach watches a player set the ball.",
+    focal: "50% 50%",
+  },
   heroPortrait: {
     image: heroPortrait,
     alt: "A beach volleyball player rests between rallies in late sun, sand on her shoulder.",

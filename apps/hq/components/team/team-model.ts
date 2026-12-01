@@ -826,7 +826,7 @@ export function payRunStatusCopy(status: string): StateCopy {
 export function lineMethodWords(method: string): string {
   switch (method) {
     case "duna-pay":
-      return "Duna Pay (not configured yet)";
+      return "Duna Pay (not available yet)";
     case "none":
       return "Not paid";
     default:

@@ -2,7 +2,7 @@
  * Converts a legacy (v1) drill scene into a v2 document with pinned metres.
  *
  * v1 (`drillSceneSchema` in packages/api/src/training-contracts.ts, drawn by
- * apps/hq/components/training-court-animation.tsx): positions are percent of
+ * the classic drill studio, removed in H-DRILL): positions are percent of
  * the drawing frame, x 0–100 along the net, y 0–100 across it with the net at
  * y = 50; team "a" works at the top (y < 50). Here the frame is taken as the
  * court itself (sideline to sideline, baseline to baseline), so every v1

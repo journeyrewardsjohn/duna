@@ -37,6 +37,28 @@ export type PlayerDeepLink =
   | { readonly kind: "session"; readonly sessionId: string }
   | { readonly kind: "court"; readonly venueId: string }
   | { readonly kind: "find" }
+  /** Duna Live (M-LIVE): a notice's link to the event's "my day". */
+  | {
+      readonly kind: "event-day";
+      readonly slug: string;
+      /** `players`: the event's player search. */
+      readonly view: "day" | "players";
+    }
+  /**
+   * A match of an event (M-NAV): `duna://events/<slug>/matches/<id>`, its
+   * score sheet (M-LIVE-2): `…/matches/<id>/score`, and filming it as
+   * another camera: `…/matches/<id>/film?join=<invitation>`.
+   */
+  | {
+      readonly kind: "event-match";
+      readonly slug: string;
+      readonly matchId: string;
+      readonly view?: "score" | "film";
+      /** Film only: the invitation from the phone already filming. */
+      readonly joinToken?: string;
+    }
+  /** An event's final results (M-LIVE-2): `duna://events/<slug>/results`. */
+  | { readonly kind: "event-results"; readonly slug: string }
   | {
       readonly kind: "live-activity";
       readonly tab: LiveActivityDestination;
@@ -94,6 +116,48 @@ export function parsePlayerDeepLink(
   if (url === "duna://find" || url?.startsWith("duna://find?")) {
     return { kind: "find" };
   }
+  const eventMatch =
+    url?.match(/^duna:\/\/events\/([^/?#]+)\/matches\/([^/?#]+)/) ??
+    url?.match(/^https?:\/\/[^/]+\/events\/([^/?#]+)\/matches\/([^/?#]+)/);
+  if (eventMatch?.[1] && eventMatch[2]) {
+    const score = /\/matches\/[^/?#]+\/score(?:[/?#]|$)/.test(url ?? "");
+    const film = /\/matches\/[^/?#]+\/film(?:[/?#]|$)/.test(url ?? "");
+    let joinToken: string | undefined;
+    if (film && url) {
+      try {
+        joinToken = new URL(url).searchParams.get("join") ?? undefined;
+      } catch {
+        joinToken = undefined;
+      }
+    }
+    return {
+      kind: "event-match",
+      slug: eventMatch[1],
+      matchId: eventMatch[2],
+      ...(score ? { view: "score" as const } : {}),
+      ...(film ? { view: "film" as const } : {}),
+      ...(joinToken ? { joinToken } : {}),
+    };
+  }
+  const eventResults =
+    url?.match(/^duna:\/\/events\/([^/?#]+)\/results(?:[/?#]|$)/) ??
+    url?.match(/^https?:\/\/[^/]+\/events\/([^/?#]+)\/results(?:[/?#]|$)/);
+  if (eventResults?.[1])
+    return { kind: "event-results", slug: eventResults[1] };
+  // Every Duna Live notice (event live, up soon, court changed, time
+  // changed, called to court, result and next) links to the event's day.
+  const eventDay =
+    url?.match(/^duna:\/\/events\/([^/?#]+)\/(my-day|players)(?:[/?#]|$)/) ??
+    url?.match(
+      /^https?:\/\/[^/]+\/events\/([^/?#]+)\/(my-day|players)(?:[/?#]|$)/,
+    );
+  if (eventDay?.[1]) {
+    return {
+      kind: "event-day",
+      slug: eventDay[1],
+      view: eventDay[2] === "players" ? "players" : "day",
+    };
+  }
   const match = url?.match(/^duna:\/\/live\/([^/]+)\//);
   if (!match) return undefined;
   return {
@@ -141,6 +205,36 @@ export function deepLinkNavigation(link: PlayerDeepLink): ShellAction | null {
       };
     case "find":
       return { type: "open", route: "discover" };
+    case "event-day":
+      // Opened cold, the day sits on Play and the search on the day
+      // (`route-parents.ts`); opened warm, Back returns to where the
+      // person was.
+      return {
+        type: "open",
+        route: link.view === "players" ? "eventPlayers" : "eventDay",
+        targetId: safeDecode(link.slug),
+      };
+    case "event-results":
+      // Opened cold, the results sit on the event's day.
+      return {
+        type: "open",
+        route: "eventResults",
+        targetId: safeDecode(link.slug),
+      };
+    case "event-match":
+      // Opened cold, the match sits on its event's day (and its score
+      // sheet, and "Film this match", on the match).
+      return {
+        type: "open",
+        route:
+          link.view === "score"
+            ? "eventScore"
+            : link.view === "film"
+              ? "filmMatch"
+              : "eventMatch",
+        targetId: safeDecode(link.slug),
+        subject: safeDecode(link.matchId),
+      };
     case "booking":
       // The booking opens as a sheet over Plans.
       return { type: "open", route: "plans" };
@@ -193,6 +287,39 @@ export function internalPathTarget(href: string): InternalPathTarget {
       return { kind: "browser" };
     }
   }
+  const liveResults = path.match(/^\/events\/([^/?#]+)\/results(?:[/?#]|$)/);
+  if (liveResults?.[1])
+    return {
+      kind: "navigate",
+      action: {
+        type: "open",
+        route: "eventResults",
+        targetId: safeDecode(liveResults[1]),
+      },
+    };
+  const liveMatch = path.match(/^\/events\/([^/?#]+)\/matches\/([^/?#]+)/);
+  if (liveMatch?.[1] && liveMatch[2])
+    return {
+      kind: "navigate",
+      action: {
+        type: "open",
+        route: "eventMatch",
+        targetId: safeDecode(liveMatch[1]),
+        subject: safeDecode(liveMatch[2]),
+      },
+    };
+  const liveDay = path.match(
+    /^\/events\/([^/?#]+)\/(my-day|players)(?:[/?#]|$)/,
+  );
+  if (liveDay?.[1])
+    return {
+      kind: "navigate",
+      action: {
+        type: "open",
+        route: liveDay[2] === "players" ? "eventPlayers" : "eventDay",
+        targetId: safeDecode(liveDay[1]),
+      },
+    };
   const event = path.match(/^\/events\/([^/?#]+)/)?.[1];
   if (event) return { kind: "event", identifier: safeDecode(event) };
   const venue = path.match(/^\/venues\/([^/?#]+)/)?.[1];
@@ -256,6 +383,8 @@ export function parseDevShellUrl(url: string | null): DevShellLink | null {
       ...(isIntent(query.get("intent"))
         ? { intent: query.get("intent") as DiscoverIntentKind }
         : {}),
+      ...(query.get("person") ? { personId: query.get("person")! } : {}),
+      ...(query.get("subject") ? { subject: query.get("subject")! } : {}),
     });
   if (query.get("sheet") === "new") actions.push({ type: "open-sheet" });
   const theme = query.get("theme");

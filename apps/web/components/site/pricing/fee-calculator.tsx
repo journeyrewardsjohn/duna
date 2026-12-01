@@ -48,7 +48,8 @@ function Row({
  * composition (`quoteCheckoutFees`, through `calculateBooking`): the player
  * pays the price plus the service fee (none with Premium); the club is paid
  * the price less Duna's fee on its plan and the processing estimate. The
- * server renders the default example, so it reads without script.
+ * server renders the default example, so it reads without script. The split
+ * bar draws the same four amounts in proportion (the rows say them in words).
  */
 export function FeeCalculator() {
   const [input, setInput] = useState<CalculatorInput>(DEFAULT_CALCULATOR_INPUT);
@@ -122,6 +123,18 @@ export function FeeCalculator() {
         </p>
       </form>
       <div aria-live="polite" className="site-calc__out">
+        <div aria-hidden="true" className="site-splitbar">
+          <i data-part="paid" style={{ flexGrow: result.paidOutMinor }} />
+          <i
+            data-part="plan"
+            style={{ flexGrow: result.organizationFeeMinor }}
+          />
+          <i
+            data-part="processing"
+            style={{ flexGrow: result.processingMinor }}
+          />
+          <i data-part="service" style={{ flexGrow: result.serviceFeeMinor }} />
+        </div>
         <dl>
           <Row
             label="Player pays"

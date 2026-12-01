@@ -78,7 +78,7 @@ export function TeamTrend({
   const first = plotted[0];
   const last = plotted.at(-1);
   return (
-    <div className="site-trend">
+    <div className="pro-trend">
       <Segmented
         aria-label="Statistic"
         onValueChange={(value) => setMetric(value as MetricKey)}
@@ -89,26 +89,24 @@ export function TeamTrend({
         value={metric}
       />
       {plotted.length === 0 ? (
-        <p className="site-empty">
-          No {spec.label.toLowerCase()} recorded yet.
-        </p>
+        <p className="pro-quiet">No {spec.label.toLowerCase()} recorded yet.</p>
       ) : (
         <>
           <svg
             aria-hidden="true"
-            className="site-trend__chart"
+            className="pro-trend__chart"
             preserveAspectRatio="none"
             viewBox={`0 0 ${W} ${H}`}
           >
             <line
-              className="site-trend__base"
+              className="pro-trend__base"
               x1={PAD}
               x2={W - PAD}
               y1={H - PAD}
               y2={H - PAD}
             />
             <polyline
-              className="site-trend__line"
+              className="pro-trend__line"
               fill="none"
               points={plotted
                 .map((item, index) => `${x(index)},${y(item.value)}`)
@@ -117,7 +115,7 @@ export function TeamTrend({
             />
             {plotted.map((item, index) => (
               <circle
-                className="site-trend__dot"
+                className="pro-trend__dot"
                 cx={x(index)}
                 cy={y(item.value)}
                 data-result={item.point.result}
@@ -127,7 +125,7 @@ export function TeamTrend({
               />
             ))}
           </svg>
-          <p className="site-meta site-trend__summary">
+          <p className="site-meta pro-trend__summary">
             {plotted.length} matches. First {format(first!.value)} (
             {shortDate(first!.point.occurredAt)}), latest {format(last!.value)}{" "}
             ({shortDate(last!.point.occurredAt)} against {last!.point.opponent}

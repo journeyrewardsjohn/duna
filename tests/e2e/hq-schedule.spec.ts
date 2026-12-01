@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { waitForHydration } from "./gallery-hydration";
 
 /**
  * Schedule on the new shell (H-SCHEDULE, H-SCHEDULE-2), in demo mode: book
@@ -41,6 +42,42 @@ async function openSchedule(page: Page, search = "") {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Schedule");
 }
 
+/**
+ * Scrolls the day grid so an hour's line is in view, wherever the grid
+ * starts, and answers where that line is on the page. The grid draws 6 AM
+ * to 10 PM but widens to fit anything outside it: late in the evening the
+ * demo's "on court now" booking runs past midnight into tomorrow, and
+ * tomorrow's grid then starts at 12 AM. A fixed scroll offset only finds
+ * 2 PM on the days the grid starts at 6 AM.
+ */
+async function showHour(page: Page, label: string) {
+  // The grid scrolls itself once when it mounts (to now, or to the first
+  // item): scroll only after that, and check the hour stayed where it was put.
+  await waitForHydration(page);
+  const grid = page.getByTestId("schedule-grid");
+  let box: { x: number; y: number } | null = null;
+  await expect(async () => {
+    box = await grid.evaluate(async (element, text) => {
+      const hour = [...element.querySelectorAll(".sch-hours span")].find(
+        (span) => span.textContent === text,
+      );
+      if (!hour) return null;
+      const frame = element.getBoundingClientRect();
+      element.scrollTop +=
+        hour.getBoundingClientRect().top - frame.top - frame.height / 2;
+      element.scrollIntoView({ block: "center" });
+      await new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      );
+      const now = element.getBoundingClientRect();
+      const { x, y } = hour.getBoundingClientRect();
+      return y > now.top + 40 && y < now.bottom - 80 ? { x, y } : null;
+    }, label);
+    expect(box, `${label} is in view on the grid`).not.toBeNull();
+  }).toPass({ timeout: 10_000 });
+  return box!;
+}
+
 async function choose(page: Page, label: string, option: string) {
   await page.getByLabel(label, { exact: true }).click();
   await page.getByRole("option", { name: option, exact: true }).click();
@@ -71,18 +108,11 @@ test("creates a booking on an empty slot, and a double click books once", async 
   await openSchedule(page, `?date=${tomorrow}&view=day`);
   const grid = page.getByTestId("schedule-grid");
   await expect(grid).toBeVisible();
-  // Scroll 2 PM into view and press the empty Community Court slot there.
-  await grid.evaluate((element) => {
-    element.scrollTop = 420;
-  });
+  // Bring 2 PM into view and press the empty Community Court slot there.
+  const two = await showHour(page, "2 PM");
   const lane = page.locator(`[data-lane="${community}"]`);
   const box = (await lane.boundingBox())!;
-  const top = await lane.evaluate((element) => {
-    const hours = [...document.querySelectorAll(".sch-hours span")];
-    const two = hours.find((span) => span.textContent === "2 PM");
-    return two ? (two as HTMLElement).offsetTop - element.offsetTop : 0;
-  });
-  await page.mouse.click(box.x + 40, box.y + top + 10);
+  await page.mouse.click(box.x + 40, two.y + 10);
   const sheet = page.getByRole("dialog", { name: "Add to the schedule" });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText(/^Community Court is free \d/)).toBeVisible();
@@ -107,9 +137,7 @@ test("creates a booking on an empty slot, and a double click books once", async 
   // Read the day again from the server (the demo keeps changes in a cookie),
   // so the check does not race the refresh that follows the action.
   await page.reload();
-  await grid.evaluate((element) => {
-    element.scrollTop = 420;
-  });
+  await showHour(page, "2 PM");
   await expect(
     grid.getByRole("button", {
       name: /Court booking: Court hire, .*Jamie Stone/,
@@ -142,6 +170,8 @@ test("moves a booking after its preview, prepares a message in Inbox, then undoe
   page,
 }) => {
   await openSchedule(page, `?date=${placeDate(1)}&view=day`);
+  // The grid draws only the hours in view: bring each one in before looking.
+  await showHour(page, "8 AM");
   await page
     .getByTestId("schedule-grid")
     .getByRole("button", { name: /Court booking: Court hire, 8:00/ })
@@ -169,16 +199,18 @@ test("moves a booking after its preview, prepares a message in Inbox, then undoe
   await expect(
     handoff.getByRole("link", { name: "Open in Inbox" }),
   ).toHaveAttribute("href", /\/inbox/);
+  await showHour(page, "2 PM");
   await expect(
     page.getByRole("button", { name: /Court booking: Court hire, 2:00 PM/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(
-    page.getByRole("button", { name: /Court booking: Court hire, 8:00 AM/ }),
-  ).toBeVisible();
-  await expect(
     page.getByRole("button", { name: /Court booking: Court hire, 2:00 PM/ }),
   ).toHaveCount(0);
+  await showHour(page, "8 AM");
+  await expect(
+    page.getByRole("button", { name: /Court booking: Court hire, 8:00 AM/ }),
+  ).toBeVisible();
 });
 
 test("cancels a booking after listing who gets what back, at the strong tier", async ({

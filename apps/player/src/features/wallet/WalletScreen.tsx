@@ -24,7 +24,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { log } from "@duna/observability";
-import type { WalletPresentation } from "@duna/tideline-core";
+import { creditsFact, type WalletPresentation } from "@duna/tideline-core";
 import {
   ErrorState,
   Icon,
@@ -101,7 +101,7 @@ function EmptyWallet({
     member: memberName,
     chip: "Example",
     status: "active",
-    fact: { kind: "credits", text: "8 credits" },
+    fact: creditsFact(8),
     art: { source: "set", key: "golden-dune" },
   };
   return (

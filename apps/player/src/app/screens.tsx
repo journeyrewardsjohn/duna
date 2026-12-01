@@ -9,13 +9,29 @@
  * `useShell()` and `useContext(RouteEntryContext)` instead.
  */
 import type { ReactNode } from "react";
-import { HealthScreen } from "../../health-screen";
-import { PlayerTrainingScreen } from "../../training-screen";
 import { PlansScreen } from "../features/calendar/PlansScreen";
+import { EventDayScreen } from "../features/event-day/EventDayScreen";
+import { EventMatchScreen } from "../features/event-day/EventMatchScreen";
+import { EventPlayerScreen } from "../features/event-day/EventPlayerScreen";
+import { EventResultsScreen } from "../features/event-day/EventResultsScreen";
+import { EventScoreScreen } from "../features/event-day/EventScoreScreen";
+import { FindPlayerScreen } from "../features/event-day/FindPlayerScreen";
+import { FilmMatchScreen } from "../features/film/FilmMatchScreen";
+import { TrainingScreen } from "../features/training/TrainingScreen";
 import { FindCoachScreen } from "../features/coaches/FindCoachScreen";
+import {
+  HealthDetailScreen,
+  healthDetail,
+} from "../features/health/HealthDetailScreen";
+import { HealthScreen } from "../features/health/HealthScreen";
 import { CourtTimesScreen } from "../features/find/CourtTimesScreen";
 import { SessionDetailScreen } from "../features/find/SessionDetailScreen";
-import { PredictionPortfolioScreen } from "../features/predictions/PredictionPortfolioScreen";
+import { MyPicksScreen } from "../features/predictions/MyPicksScreen";
+import { ProEventScreen } from "../features/pro-tour/ProEventScreen";
+import { ProMatchScreen } from "../features/pro-tour/ProMatchScreen";
+import { ProPlayersScreen } from "../features/pro-tour/ProPlayersScreen";
+import { ProTeamScreen } from "../features/pro-tour/ProTeamScreen";
+import { ProTourScreen } from "../features/pro-tour/ProTourScreen";
 import { PerformanceScreen } from "../features/profile/PerformanceScreen";
 import { MessagesScreen } from "../features/messages/MessagesScreen";
 import { ProfileScreen } from "../features/profile/ProfileScreen";
@@ -36,17 +52,35 @@ export const SCREENS = {
   discover: () => null,
   session: () => <SessionDetailScreen />,
   court: () => <CourtTimesScreen />,
-  coaches: (_entry, shell) => (
-    <FindCoachScreen onOpenEvent={shell.openEventAtIndex} />
+  coaches: () => <FindCoachScreen />,
+  // Pro Tour (M-TOUR): each reads its route entry (event, team, match).
+  proTour: () => <ProTourScreen />,
+  proEvent: (entry) => <ProEventScreen key={entry.targetId} />,
+  proPlayers: (entry) => <ProPlayersScreen key={entry.targetId} />,
+  proTeam: (entry) => (
+    <ProTeamScreen key={`${entry.targetId}:${entry.subject}`} />
   ),
-  plans: (_entry, shell) => (
-    <PlansScreen
-      onOpenBooking={shell.openBooking}
-      onOpenEvent={shell.openEventAtIndex}
-      onReserveCourtVenue={shell.openCourtBooking}
-      onSeeAllMatches={() => shell.open("discover", { intent: "find-match" })}
-      onTraining={() => shell.open("training")}
-    />
+  proMatch: (entry) => (
+    <ProMatchScreen key={`${entry.targetId}:${entry.subject}`} />
+  ),
+  plans: () => <PlansScreen />,
+  // Duna Live (M-LIVE): each reads its route entry (event, person, subject).
+  eventDay: (entry) => (
+    <EventDayScreen key={`${entry.targetId}:${entry.personId ?? "me"}`} />
+  ),
+  eventPlayers: (entry) => <FindPlayerScreen key={entry.targetId} />,
+  eventPlayer: (entry) => (
+    <EventPlayerScreen key={`${entry.targetId}:${entry.subject}`} />
+  ),
+  eventMatch: (entry) => (
+    <EventMatchScreen key={`${entry.targetId}:${entry.subject}`} />
+  ),
+  eventScore: (entry) => (
+    <EventScoreScreen key={`${entry.targetId}:${entry.subject}`} />
+  ),
+  eventResults: (entry) => <EventResultsScreen key={entry.targetId} />,
+  filmMatch: (entry) => (
+    <FilmMatchScreen key={`${entry.targetId}:${entry.subject}`} />
   ),
   score: (entry, shell) => (
     <AddResultScreen
@@ -70,8 +104,17 @@ export const SCREENS = {
   // The film studio stays mounted for the whole session (uploads and the
   // capture session survive switching tabs); `TabRoot` renders it.
   video: () => null,
-  health: () => <HealthScreen theme="light" />,
-  training: () => <PlayerTrainingScreen />,
+  // Health (M-HEALTH): "How ready am I today?"; a signal's detail is the
+  // same route pushed with a `subject` (sleep, recovery, load, readiness).
+  health: (entry) => {
+    const detail = healthDetail(entry.subject);
+    return detail ? (
+      <HealthDetailScreen detail={detail} key={detail} />
+    ) : (
+      <HealthScreen />
+    );
+  },
+  training: () => <TrainingScreen />,
   you: () => <ProfileScreen />,
   // Messages (M-P6): its list and threads; reads the route entry itself.
   messages: (entry) => <MessagesScreen key={entry.nonce} />,
@@ -79,6 +122,6 @@ export const SCREENS = {
   // `DunaApp` renders it over the window.
   ai: () => null,
   wallet: () => <WalletScreen />,
-  predictions: () => <PredictionPortfolioScreen />,
+  predictions: () => <MyPicksScreen />,
   account: () => <AccountScreen />,
 } satisfies Record<RouteKey, Renderer>;

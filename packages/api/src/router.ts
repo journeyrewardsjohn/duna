@@ -43,6 +43,7 @@ import { usesDemoData } from "./services/data-source";
 import { messagingRouter } from "./messaging-router";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
+import { streamHostsAdminRouter } from "./routers/stream-hosts";
 import { setupOperatorRouter } from "./routers/setup";
 import { payOperatorRouter } from "./routers/pay";
 import { teamAvailabilityOperatorRouter } from "./routers/team-availability";
@@ -84,6 +85,12 @@ import {
   addScorePublicRouter,
 } from "./routers/add-score";
 import { invitesPlayerRouter } from "./routers/invites";
+import { lessonsPlayerRouter } from "./routers/lessons";
+import {
+  liveOperatorRouter,
+  livePlayerRouter,
+  livePublicRouter,
+} from "./routers/live";
 import { healthPlayerRouter } from "./routers/health";
 import {
   conditionsOperatorRouter,
@@ -117,6 +124,9 @@ import {
   availableSlotSchema,
   bracketSchema,
   bookingCancellationResultSchema,
+  billingAddressSchema,
+  creditPacksSchema,
+  paymentOutcomeSchema,
   catalogCheckoutResultSchema,
   catalogCheckoutStatusSchema,
   catalogSessionBookingResultSchema,
@@ -245,6 +255,8 @@ import {
   videoStudioSchema,
   videoSummarySchema,
   videoUploadPartUrlSchema,
+  matchCameraJoinInputSchema,
+  matchCameraJoinSchema,
   videoUploadSessionSchema,
   visionSessionSchema,
   visionSessionSettingsSchema,
@@ -530,6 +542,9 @@ import {
 import {
   abortVideoUpload,
   beginVideoUpload,
+  joinMatchAsCamera,
+  leaveMatchCamera,
+  touchMatchCamera,
   completeVideoUpload,
   createLiveVideo,
   createVideoShareLink,
@@ -559,6 +574,7 @@ import {
   updateVideoQuotaPolicy,
   VideoServiceError,
 } from "./video-service";
+import { guardedLive } from "./services/live/types";
 import {
   beginYoutubeChannelConnection,
   disconnectYoutubeChannel,
@@ -847,7 +863,17 @@ import {
   PrivacyError,
   requestAccountDeletion,
 } from "./privacy";
-import { createDunaPlusCheckout, isStripeConfigured } from "./payments";
+import {
+  BillingAddressRequiredError,
+  createDunaPlusCheckout,
+  isStripeConfigured,
+} from "./payments";
+import { loadCreditPacks } from "./credit-packs";
+import {
+  cancelUnpaidCheckout,
+  PaymentOutcomeError,
+  readPaymentOutcome,
+} from "./native-checkout";
 import { loadCustomerPaymentSchedules } from "./payment-schedules";
 import { getRepository } from "./repository";
 import {
@@ -1446,7 +1472,31 @@ async function runIdempotentMutation<T extends object>(input: {
   }
 }
 
+const checkoutReferenceSchema = z
+  .object({
+    orderId: z.string().uuid().optional(),
+    paymentIntentId: z.string().startsWith("pi_").max(255).optional(),
+  })
+  .refine(
+    (input) => Boolean(input.orderId) !== Boolean(input.paymentIntentId),
+    "Provide exactly one checkout reference.",
+  );
+
 function throwDomainError(error: unknown): never {
+  if (error instanceof BillingAddressRequiredError) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: error.message,
+      cause: error,
+    });
+  }
+  if (error instanceof PaymentOutcomeError) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: error.message,
+      cause: error,
+    });
+  }
   if (error instanceof TrainingServiceError) {
     const code =
       error.code === "RESOURCE_NOT_FOUND" ||
@@ -1932,9 +1982,9 @@ const publicRouter = router({
         .optional(),
     )
     .output(z.array(videoSummarySchema).readonly())
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       try {
-        return await loadPublicVideos(input ?? {});
+        return await loadPublicVideos({ ...input, now: ctx.now });
       } catch (error) {
         return throwDomainError(error);
       }
@@ -2729,6 +2779,22 @@ const publicRouter = router({
         now: ctx.now,
       }),
     ),
+  /**
+   * Whether a pick is offered on a match of a Duna event: a competitive
+   * event (not a clinic, open play, lesson, rental or pickup game), outside
+   * a junior division and with no junior on either team. Yes or
+   * no only, the same for every reader, so it never says a player is a
+   * junior. `matchPredictionMarket` and `placeMatchPredictionOrder` apply
+   * the same rule.
+   */
+  matchPicks: publicProcedure
+    .input(z.object({ matchId: z.string().uuid() }))
+    .output(z.object({ allowed: z.boolean() }))
+    .query(async ({ input }) => ({
+      allowed: Boolean(
+        await loadPublicMatchPredictionDefinition(input.matchId),
+      ),
+    })),
   matchPredictionMarket: publicProcedure
     .input(z.object({ matchId: z.string().uuid() }))
     .output(predictionMarketSchema)
@@ -2831,6 +2897,8 @@ const publicRouter = router({
   participation: participationPublicRouter,
   // SITE-3: add a score without an account (./routers/add-score.ts).
   addScore: addScorePublicRouter,
+  // LIVE-API: Duna Live snapshot, player search and a player's day.
+  live: livePublicRouter,
 });
 
 const playerRouter = router({
@@ -2843,6 +2911,7 @@ const playerRouter = router({
         return await loadMatchVideosForActor({
           actor: ctx.actor!,
           matchId: input.matchId,
+          now: ctx.now,
         });
       } catch (error) {
         return throwDomainError(error);
@@ -3842,6 +3911,8 @@ const playerRouter = router({
     .input(
       z.object({
         query: z.string().trim().max(120).default(""),
+        // One match by id: its film details for a second camera.
+        matchId: z.uuid().optional(),
       }),
     )
     .output(z.array(videoAssociationOptionSchema).readonly())
@@ -3849,8 +3920,9 @@ const playerRouter = router({
       try {
         return await searchVideoAssociations(
           ctx.actor!.personId,
-          input.query,
+          input.matchId ? "" : input.query,
           ctx.now,
+          input.matchId,
         );
       } catch (error) {
         return throwDomainError(error);
@@ -4089,6 +4161,12 @@ const playerRouter = router({
         youtubeConnectionIds: z.array(z.string().uuid()).max(8).default([]),
         visionLearningConsent: visionLearningConsentInputSchema,
         courtCalibration: courtCalibrationSchema.optional(),
+        /** Put this broadcast on its match as a camera angle. */
+        matchCamera: z
+          .object({
+            joinToken: z.string().trim().min(16).max(128).optional(),
+          })
+          .optional(),
         idempotencyKey: z.string().uuid(),
       }),
     )
@@ -4345,6 +4423,89 @@ const playerRouter = router({
         },
       }),
     ),
+  joinMatchAsCamera: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "video-match-camera-join",
+        capacity: 6,
+        refillPerMinute: 2,
+      }),
+    )
+    .input(matchCameraJoinInputSchema)
+    .output(matchCameraJoinSchema)
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "player.joinMatchAsCamera",
+        request: input,
+        ctx,
+        execute: async () => {
+          try {
+            return await guardedLive(() =>
+              joinMatchAsCamera({
+                actor: ctx.actor!,
+                matchId: input.matchId,
+                title: input.title,
+                joinToken: input.joinToken,
+                deviceLabel: input.deviceLabel,
+                requestId: ctx.requestId,
+                ipAddress: ctx.ipAddress,
+                now: ctx.now,
+              }),
+            );
+          } catch (error) {
+            return throwDomainError(error);
+          }
+        },
+      }),
+    ),
+  touchMatchCamera: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        // One a minute for each camera; a person may run a few at once.
+        id: "video-match-camera-touch",
+        capacity: 12,
+        refillPerMinute: 8,
+      }),
+    )
+    .input(z.object({ videoId: z.string().uuid() }))
+    .output(
+      z.object({
+        touched: z.boolean(),
+        status: z.enum(["live", "ended", "removed", "none"]),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      try {
+        return await guardedLive(() =>
+          touchMatchCamera({
+            actor: ctx.actor!,
+            videoId: input.videoId,
+            now: ctx.now,
+          }),
+        );
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
+  leaveMatchCamera: protectedProcedure
+    .input(z.object({ videoId: z.string().uuid() }))
+    .output(z.object({ left: z.boolean() }))
+    .mutation(async ({ input, ctx }) => {
+      try {
+        return await guardedLive(() =>
+          leaveMatchCamera({
+            actor: ctx.actor!,
+            videoId: input.videoId,
+            requestId: ctx.requestId,
+            ipAddress: ctx.ipAddress,
+            now: ctx.now,
+          }),
+        );
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
   beginVideoUpload: protectedProcedure
     .use(
       rateLimitMiddleware({
@@ -4377,6 +4538,8 @@ const playerRouter = router({
           .positive()
           .max(24 * 60 * 60),
         courtCalibration: courtCalibrationSchema.optional(),
+        /** From `joinMatchAsCamera`, when this phone filmed as a camera. */
+        videoId: z.string().uuid().optional(),
         idempotencyKey: z.string().uuid(),
       }),
     )
@@ -5345,6 +5508,16 @@ const playerRouter = router({
         cancelUrl: z.url(),
         idempotencyKey: z.string().uuid(),
         membershipPolicyAccepted: z.boolean().optional(),
+        billingAddress: billingAddressSchema.optional(),
+        // Buy the membership this purchase requires in one confirmation.
+        requiredMembership: z
+          .object({
+            catalogItemId: z.string().uuid(),
+            catalogVariantId: z.string().uuid(),
+            catalogPriceId: z.string().uuid().optional(),
+            membershipPolicyAccepted: z.boolean(),
+          })
+          .optional(),
       }),
     )
     .output(catalogCheckoutResultSchema)
@@ -5528,6 +5701,66 @@ const playerRouter = router({
         },
       }),
     ),
+  // "Add credits": the club's credit packs and the caller's balance there.
+  creditPacks: protectedProcedure
+    .input(z.object({ organizationSlug: z.string().min(1).max(120) }))
+    .output(creditPacksSchema.nullable())
+    .query(async ({ ctx, input }) =>
+      ctx.actor!.isDemo && !process.env.DATABASE_URL
+        ? null
+        : ((await loadCreditPacks({
+            actor: ctx.actor!,
+            organizationSlug: input.organizationSlug,
+            now: ctx.now,
+          })) ?? null),
+    ),
+  // After a payment sheet closes: the buyer's own order outcome and
+  // receipt, for any kind of order. Reads the payment processor directly
+  // when the webhook has not landed yet.
+  paymentOutcome: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "payment-outcome",
+        capacity: 40,
+        refillPerMinute: 40,
+      }),
+    )
+    .input(checkoutReferenceSchema)
+    .output(paymentOutcomeSchema)
+    .query(async ({ ctx, input }) => {
+      try {
+        return await readPaymentOutcome({
+          actor: ctx.actor!,
+          ...input,
+          now: ctx.now,
+        });
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
+  // The buyer closed the sheet without paying: the payment is made
+  // unpayable, then the order and everything it held are released.
+  cancelCheckout: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "checkout-cancel",
+        capacity: 12,
+        refillPerMinute: 6,
+      }),
+    )
+    .input(checkoutReferenceSchema)
+    .output(paymentOutcomeSchema)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await cancelUnpaidCheckout({
+          actor: ctx.actor!,
+          ...input,
+          now: ctx.now,
+        });
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
   catalogCheckoutStatus: protectedProcedure
     .input(
       z
@@ -7724,6 +7957,7 @@ const playerRouter = router({
         durationMinutes: z.number().int().min(15).max(480),
         paymentMode: z.enum(["full", "split"]).default("full"),
         paymentSurface: z.enum(["hosted", "native"]).default("hosted"),
+        billingAddress: billingAddressSchema.optional(),
         createMatch: z.boolean().default(false),
         participants: courtCheckoutParticipantsSchema,
         inviteDelivery: z.enum(["duna", "self"]).default("duna"),
@@ -8040,6 +8274,7 @@ const playerRouter = router({
           .default([]),
         isDunaPlus: z.boolean(),
         paymentSurface: z.enum(["hosted", "native"]).default("hosted"),
+        billingAddress: billingAddressSchema.optional(),
         successUrl: z.url(),
         cancelUrl: z.url(),
         idempotencyKey: z.string().uuid(),
@@ -8636,10 +8871,13 @@ const playerRouter = router({
   households: householdsPlayerRouter,
   legal: legalPlayerRouter,
   participation: participationPlayerRouter,
+  lessons: lessonsPlayerRouter,
   // SITE-3: claim an anonymous score draft after sign-in.
   addScore: addScorePlayerRouter,
   // INVITE-SMS: invitations by text message (preview, send, status).
   invites: invitesPlayerRouter,
+  // LIVE-API: my event day, follows, call opened, hide from event search.
+  live: livePlayerRouter,
 });
 
 const operatorRouter = router({
@@ -14261,6 +14499,8 @@ const operatorRouter = router({
   reports: reportsOperatorRouter,
   // H-MARKETING: audiences and campaigns (./routers/marketing.ts).
   marketing: marketingOperatorRouter,
+  // LIVE-API: the event-day desk, results, courts, calls (./routers/live.ts).
+  live: liveOperatorRouter,
 });
 
 const agentConfirmationSchema = z.object({
@@ -16653,6 +16893,8 @@ const adminRouter = router({
   readiness: readinessAdminRouter,
   // SITE-3: staff review of candidate venues (./routers/add-score.ts).
   addScore: addScoreAdminRouter,
+  // STREAM-ALLOW: services a pasted stream link may come from (./routers/stream-hosts.ts).
+  streamHosts: streamHostsAdminRouter,
 });
 
 export const appRouter = router({

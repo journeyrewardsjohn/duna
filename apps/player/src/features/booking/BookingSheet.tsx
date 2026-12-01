@@ -21,7 +21,9 @@ import { AdaptiveSheet } from "@duna/ui/native/layout";
 import * as Crypto from "expo-crypto";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { dunaWebUrl } from "../../../mobile-api";
-import { presentNativePayment } from "../../../native-payments";
+import { useBillingAddressStep } from "../payments/BillingAddressStep";
+import { RequirementAnchor } from "../payments/RequirementAnchor";
+import { usePaymentRunner } from "../payments/use-payments";
 import { usePlayerRuntime } from "../../../runtime";
 import { ActionButton } from "../find/parts";
 import type { FindSession, FindSessionPrice } from "../find/find-sessions";
@@ -35,6 +37,7 @@ import {
   type Participant,
   type PaymentMethod,
 } from "./booking-machine";
+import { CloseControl } from "../../shared/BackControl";
 
 export type BookingSheetMode = "book" | "waitlist" | "cancel";
 
@@ -85,7 +88,7 @@ function Choice({
           borderRadius: tokens.radius.lg,
           borderColor: selected ? colors["selected-ring"] : colors.line,
           borderWidth: selected ? 2 : StyleSheet.hairlineWidth,
-          backgroundColor: selected ? colors.selected : colors.surface,
+          backgroundColor: selected ? colors["action-soft"] : colors.surface,
           padding: tokens.space["3"],
         },
       ]}
@@ -172,6 +175,8 @@ export function BookingSheet({
 }) {
   const runtime = usePlayerRuntime();
   const haptics = useHaptics();
+  const payments = usePaymentRunner();
+  const billing = useBillingAddressStep();
   const { colors, tokens } = useTheme();
   const me: Participant = { personId: null, name: "Me", dependent: false };
   const firstMethod =
@@ -184,6 +189,7 @@ export function BookingSheet({
   const idempotency = useRef<{ attempt: number; key: string } | null>(null);
   const [slow, setSlow] = useState(false);
   const [creditsReturned, setCreditsReturned] = useState<number>();
+  const [ackPointedAt, setAckPointedAt] = useState<number>();
 
   useEffect(() => {
     if (!visible) return;
@@ -318,18 +324,22 @@ export function BookingSheet({
         return;
       }
       const path = `/clubs/${session.club.slug}`;
-      const checkout = await client.player.startCatalogCheckout.mutate({
-        catalogItemId: session.catalogItemId,
-        catalogVariantId: session.catalogVariantId,
-        ...(price ? { catalogPriceId: price.priceId } : {}),
-        paymentMethod: method,
-        paymentSurface: Platform.OS === "web" ? "hosted" : "native",
-        quantity: 1,
-        catalogSessionOccurrenceId: session.id,
-        successUrl: `${dunaWebUrl}${path}?checkout=success`,
-        cancelUrl: `${dunaWebUrl}${path}?checkout=cancelled`,
-        idempotencyKey: keyFor(attempt),
-      });
+      const { catalogItemId, catalogVariantId } = session;
+      const checkout = await billing.run((billingAddress) =>
+        client.player.startCatalogCheckout.mutate({
+          billingAddress,
+          catalogItemId,
+          catalogVariantId,
+          ...(price ? { catalogPriceId: price.priceId } : {}),
+          paymentMethod: method,
+          paymentSurface: Platform.OS === "web" ? "hosted" : "native",
+          quantity: 1,
+          catalogSessionOccurrenceId: session.id,
+          successUrl: `${dunaWebUrl}${path}?checkout=success`,
+          cancelUrl: `${dunaWebUrl}${path}?checkout=cancelled`,
+          idempotencyKey: keyFor(attempt),
+        }),
+      );
       if (checkout.mode === "cash-reservation") {
         haptics.confirmed(1);
         dispatch({ type: "succeeded", outcome: "reserved" });
@@ -338,10 +348,16 @@ export function BookingSheet({
       }
       if (checkout.paymentSheet) {
         dispatch({ type: "payment-sheet" });
-        const outcome = await presentNativePayment({
-          paymentSheet: checkout.paymentSheet,
+        // The sheet opens only for the server's total; closing it tells the
+        // server, which releases the place at once.
+        const paid = await payments.pay({
+          title: session.title,
+          sheet: checkout.paymentSheet,
+          quote: checkout.charge,
+          orderId: checkout.orderId,
+          confirmTax: true,
         });
-        if (outcome === "cancelled") {
+        if (paid.kind === "not-charged") {
           dispatch({ type: "payment-cancelled" });
           return;
         }
@@ -359,7 +375,7 @@ export function BookingSheet({
         throw new Error(
           status
             ? "The payment did not complete. No new charge was made."
-            : "The payment is still processing. Your booking will appear in Plans.",
+            : "Your payment is being confirmed. You do not need to pay again: your booking will appear in Plans by itself.",
         );
       }
       haptics.confirmed(2);
@@ -504,6 +520,9 @@ export function BookingSheet({
   } else {
     // confirm, submitting, paying, cancel-confirm: restate, then the verb.
     const cancelling = mode === "cancel";
+    const ackMissing =
+      cancelling &&
+      !canConfirmCancel({ free, lateAcknowledged: state.lateAcknowledged });
     const waitlisting = mode === "waitlist";
     const verb = cancelling
       ? "Cancel booking"
@@ -555,49 +574,67 @@ export function BookingSheet({
           </Text>
         ) : null}
         {cancelling && !free ? (
-          <Pressable
-            accessibilityLabel="I understand"
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: state.lateAcknowledged }}
-            onPress={() =>
-              dispatch({
-                type: "acknowledge-late",
-                value: !state.lateAcknowledged,
-              })
+          <RequirementAnchor
+            message="Tick “I understand” to cancel"
+            pointedAt={
+              ackPointedAt !== undefined && !state.lateAcknowledged
+                ? ackPointedAt
+                : undefined
             }
-            style={styles.ack}
+            testID="booking-late-ack"
           >
-            <View
-              style={[
-                styles.box,
-                {
-                  borderColor: colors["border-control"],
-                  backgroundColor: state.lateAcknowledged
-                    ? colors.action
-                    : "transparent",
-                  borderRadius: tokens.radius.xs,
-                },
-              ]}
+            <Pressable
+              accessibilityLabel="I understand"
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: state.lateAcknowledged }}
+              onPress={() =>
+                dispatch({
+                  type: "acknowledge-late",
+                  value: !state.lateAcknowledged,
+                })
+              }
+              style={styles.ack}
             >
-              {state.lateAcknowledged ? (
-                <Icon color={colors["on-action"]} name="check" size="chip" />
-              ) : null}
-            </View>
-            <Text variant="phone-body">I understand</Text>
-          </Pressable>
+              <View
+                style={[
+                  styles.box,
+                  {
+                    borderColor: colors["border-control"],
+                    backgroundColor: state.lateAcknowledged
+                      ? colors.action
+                      : "transparent",
+                    borderRadius: tokens.radius.xs,
+                  },
+                ]}
+              >
+                {state.lateAcknowledged ? (
+                  <Icon color={colors["on-action"]} name="check" size="chip" />
+                ) : null}
+              </View>
+              <Text variant="phone-body">I understand</Text>
+            </Pressable>
+          </RequirementAnchor>
         ) : null}
         <ActionButton
           busy={busy}
-          disabled={
-            !runtime.client ||
-            (cancelling &&
-              !canConfirmCancel({
-                free,
-                lateAcknowledged: state.lateAcknowledged,
-              }))
+          disabled={!runtime.client}
+          label={
+            slow
+              ? "Still confirming…"
+              : ackMissing
+                ? "Tick “I understand” to cancel"
+                : verb
           }
-          label={slow ? "Still confirming…" : verb}
-          onPress={() => void submit()}
+          onPress={() => {
+            // Never silently off: while the late-cancel line is not
+            // acknowledged, the button points at it instead of cancelling.
+            if (ackMissing) {
+              haptics.selection();
+              setAckPointedAt(Date.now());
+              return;
+            }
+            void submit();
+          }}
           testID="booking-confirm"
         />
         {!cancelling && !waitlisting && !busy ? (
@@ -636,20 +673,11 @@ export function BookingSheet({
           <Text accessibilityRole="header" variant="phone-heading">
             {title}
           </Text>
-          {!busy ? (
-            <Pressable
-              accessibilityLabel="Close"
-              accessibilityRole="button"
-              hitSlop={12}
-              onPress={onClose}
-              style={styles.close}
-            >
-              <Icon name="close" size="control" />
-            </Pressable>
-          ) : null}
+          {!busy ? <CloseControl onPress={onClose} /> : null}
         </View>
         {body}
       </ScrollView>
+      {billing.element}
     </AdaptiveSheet>
   );
 }
@@ -660,12 +688,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-  },
-  close: {
-    minHeight: 44,
-    minWidth: 44,
-    alignItems: "center",
-    justifyContent: "center",
   },
   choice: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 52 },
   line: { gap: 2 },

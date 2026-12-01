@@ -6,22 +6,21 @@ what the shell gives a screen, and how to add one. The IA is
 legacy screens instead of preserving them is
 [`docs/plan/legacy-styles.md`](../plan/legacy-styles.md).
 
-## Two root layouts
+## One root layout
 
-`apps/hq/app` has no root `layout.tsx`. It has two route groups, each with its
-own root layout, so each is a separate document with separate CSS:
+`apps/hq/app` has no root `layout.tsx`. It has one route group, `(next)`, with
+its own root layout, so the whole app is one design-system document:
 
-| Group      | Root layout               | CSS it loads                                                                    | Holds                         |
-| ---------- | ------------------------- | ------------------------------------------------------------------------------- | ----------------------------- |
-| `(next)`   | `app/(next)/layout.tsx`   | `@duna/ui/tideline/styles.css`, `app/(next)/hq.css`, the fonts (`app/fonts.ts`) | The shell, Today, the gallery |
-| `(legacy)` | `app/(legacy)/layout.tsx` | The old sheets (unchanged)                                                      | Every page not rebuilt yet    |
+| Group    | Root layout             | CSS it loads                                                                    | Holds                                 |
+| -------- | ----------------------- | ------------------------------------------------------------------------------- | ------------------------------------- |
+| `(next)` | `app/(next)/layout.tsx` | `@duna/ui/tideline/styles.css`, `app/(next)/hq.css`, the fonts (`app/fonts.ts`) | The shell, Today, Duna Admin, gallery |
 
-Moving between the groups is a full page load. A screen package **moves** its
-route from `(legacy)` to `(next)/(hq)` when it rebuilds it, and deletes the old
-page's components, style rules and tests in the same pull request. When
-`(legacy)` is empty, its layout and every legacy sheet go.
+The `(legacy)` group (the old root layout, `globals.css`, `design-v3.css`,
+`work-focus.css`, `ask-duna.css`, `forms.css`, `@duna/ui/styles.css` and
+`@duna/ui/hq-workspace.css`) was deleted by H-ADMIN (1 December 2026) and must
+not come back; `scripts/design-contracts/hq.ts` pins its absence.
 
-At the app root, outside both groups, stay only the files Next serves without
+At the app root, outside the group, stay only the files Next serves without
 a layout: `api/**`, `auth/callback`, `sign-in` and `sign-up` (route
 handlers), `actions.ts` and `workspace-actions.ts` (server actions),
 `fonts.ts`, the metadata files (icons, manifest, Open Graph image),
@@ -29,19 +28,19 @@ handlers), `actions.ts` and `workspace-actions.ts` (server actions),
 design system only, because Next loads `global-error`'s CSS with every page;
 `experimental.globalNotFound` is on in `next.config.mjs`).
 
-After H-LAST, `(legacy)` holds only the classic drill studio
-(`/training/drills/classic*`, replaced by the drill editor package), the
-place layout studio (`/setup/places/[venueId]/layout`, a map editor of its
-own) and Duna Admin's large tool consoles (`/admin/[module]` for people,
-sand data, pro tour, player profiles and mapping, ratings lab, predictions,
-video, vision and flags; `/admin/organizations/[id]`; `/admin/ask-duna`;
-`/admin/video`). Duna Admin's frame, network, organizations, trust,
-message safety, Duna Support, ratings, payments, audit and health are in
-`app/(next)/admin` (`components/admin`). Ask Duna has no page:
+The place layout studio (`/setup/places/[venueId]/layout`) is on the new
+shell (`components/setup/layout`): its own drawing surface, a satellite
+picture behind it when the map service is set up and a plain grid when it is
+not. Every Duna Admin page, including the tool consoles (people, sand data,
+pro tour, player profiles and mapping, ratings lab, predictions, video and
+Premium, vision models, an organization and Ask Duna operations), is in
+`app/(next)/admin` (`components/admin`; `tool-page.tsx` is the shape of each
+console page). The floating Ask Duna surface the old consoles used is gone:
+the docked panel replaces it. Ask Duna has no page of its own:
 `/ask`, `/ask/history` and `/ask/<id>` redirect to Today with the docked
 panel open on the same thing (`components/shell/ask-link.ts`).
 
-`scripts/design-contracts/hq.ts` pins this: both layouts load the font module;
+`scripts/design-contracts/hq.ts` pins this: the layout loads the font module and `app/(legacy)` does not exist;
 `(next)`'s layout is a design-system document; nothing under `app/(next)`,
 nor `global-error` / `global-not-found`, imports a legacy sheet; `hq.css` has
 no `@import` and no important flag; `app/layout.tsx` does not exist.
@@ -118,8 +117,8 @@ the design-system font tokens read them (F7).
 
 ## Add a screen
 
-1. `git mv` the route from `app/(legacy)/…` to `app/(next)/(hq)/…` (same
-   address; fix relative imports).
+1. Add the route under `app/(next)/(hq)/…` (or `app/(next)/admin/…` for Duna
+   Admin).
 2. Rebuild it on `@duna/ui/tideline` with the parts above; give every block
    loading, empty, error (with reference), not-configured and
    permission-denied states.
@@ -161,6 +160,29 @@ export default async function ReportsPage() {
   );
 }
 ```
+
+## Sheets and dialogs that hold unsaved input
+
+`(hq)`, `admin` and `(first-run)` wrap their pages in `HoldUnsavedInput`
+(`@duna/ui/tideline`). Under it every Tideline `Dialog` and `Sheet` holds
+input from the first change to a field inside it until it closes: a swipe,
+an outside press, Escape and the back gesture no longer close it. Escape,
+an outside press and back ask "Close this?" in the dialog; a swipe (and a
+phone sheet scrolled out of its host while its height changes) is refused
+without a question. The dialog's own Close and confirming buttons always
+work. A sheet whose fields lose nothing by closing (a filter, a lookup)
+passes `holdsInput={false}`; a screen that knows exactly when it holds input
+passes a boolean.
+
+## Setup wording by role
+
+A feature that is on but not set up is said with `SetupNeeded`
+(`components/shell/setup-needed.tsx`), never the kit's `NotConfigured`, and
+a server action answers with `notSetUpMessage()` (`lib/setup-message.ts`).
+Staff read one plain sentence and who at their club can fix it; only the
+owner or an admin (`seesSetupDetail`) reads what it needs. No screen says
+"ask the Duna team", names a key or a provider, or talks about an
+"environment" (`components/shell/setup-words.ts` and its test).
 
 ## Test-only switches (demo mode)
 

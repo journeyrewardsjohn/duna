@@ -3,7 +3,7 @@ import "../add-score.css";
 
 import { ADD_SCORE_DRAFT_COOKIE, type AddScoreReadResult } from "@duna/api";
 import { log } from "@duna/observability";
-import { Button } from "@duna/ui/tideline";
+import { Button, SectionHeadline } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -47,10 +47,9 @@ export default async function ClaimPage() {
   return (
     <main className="as-page" id="main" tabIndex={-1}>
       <section aria-labelledby="as-claim-title" className="site-wrap as-hero">
-        <p className="site-label">Last step</p>
-        <h1 className="site-display as-hero__title" id="as-claim-title">
+        <SectionHeadline className="td-rise" id="as-claim-title" level={1}>
           Save your score.
-        </h1>
+        </SectionHeadline>
       </section>
       <section className="site-wrap as-body as-body--narrow">
         {draft.state === "active" && draft.draft.completed.length === 3 ? (

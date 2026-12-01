@@ -31,14 +31,17 @@ export const metadata: Metadata = { title: "Drill library" };
 export default async function DrillLibraryPage({
   searchParams,
 }: {
-  readonly searchParams: Promise<{ tab?: string }>;
+  readonly searchParams: Promise<{ tab?: string; archived?: string }>;
 }) {
-  const { tab: raw } = await searchParams;
+  const { tab: raw, archived: archivedParam } = await searchParams;
   const tab: LibraryTab = isLibraryTab(raw) ? raw : "club";
+  // Archived drills (H-DRILL): the club's and a coach's own, on request.
+  const canArchive = tab === "club" || tab === "personal";
+  const archived = canArchive && archivedParam === "1";
   const context = await trainingContext();
   const [library, store, purchases] = context.canWrite
     ? await Promise.all([
-        tab === "store" ? undefined : loadLibrary(tab),
+        tab === "store" ? undefined : loadLibrary(tab, undefined, archived),
         tab === "store" ? loadStore() : undefined,
         tab === "purchased" ? loadPurchases() : undefined,
       ])
@@ -72,6 +75,17 @@ export default async function DrillLibraryPage({
     >
       <PageSection id="library" title="Drills">
         <TrainingSubNav current={tab} items={tabs} label="Library" />
+        {canArchive ? (
+          <p className="tr-quiet">
+            {archived ? "Archived drills. " : null}
+            <a
+              className="tr-link"
+              href={`${hqHref("trainingDrills")}?tab=${tab}${archived ? "" : "&archived=1"}`}
+            >
+              {archived ? "Back to the library" : "Show archived drills"}
+            </a>
+          </p>
+        ) : null}
         {loaded === undefined ? null : loaded.state !== "ok" ? (
           <TrainingBlockState
             loaded={loaded}
@@ -80,9 +94,10 @@ export default async function DrillLibraryPage({
           />
         ) : (
           <DrillLibrary
+            archived={archived}
             canBuyForClub={context.canManage}
             initial={library?.state === "ok" ? library.data.items : []}
-            key={tab}
+            key={`${tab}-${archived}`}
             purchases={purchases?.state === "ok" ? purchases.data.items : []}
             store={store?.state === "ok" ? store.data : undefined}
             tab={tab}

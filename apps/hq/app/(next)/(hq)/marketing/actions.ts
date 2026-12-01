@@ -1,5 +1,6 @@
 "use server";
 
+import { notSetUpMessage } from "@/lib/setup-message";
 import type {
   MarketingAudience,
   MarketingAudiencePreview,
@@ -79,7 +80,7 @@ async function run<T>(
       return {
         ok: false,
         code: "not-configured",
-        message: `This isn't set up in this environment yet. ${nothing}`,
+        message: await notSetUpMessage({ nothing }),
         reference: requestId,
       };
     }

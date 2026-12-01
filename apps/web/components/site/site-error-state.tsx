@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonClassName, Icon } from "@duna/ui/tideline";
+import { buttonClassName } from "@duna/ui/tideline";
 import { type ReactNode, useEffect, useState } from "react";
 
 /** "Reference: …" with Copy, as the kit's `ReferenceLine` draws it. */
@@ -69,7 +69,24 @@ export function SiteErrorState({
   return (
     <div className="td-state" data-kind="error" role="alert">
       <span aria-hidden="true" className="td-state__glyph">
-        <Icon name="alert" />
+        {/* The kit's "alert" glyph, drawn here so the error boundary (shipped
+            with every page) does not bring the whole icon table. */}
+        <svg
+          aria-hidden="true"
+          className="td-icon duna-icon"
+          data-icon="alert"
+          fill="none"
+          focusable="false"
+          height="20"
+          stroke="currentColor"
+          strokeLinecap="square"
+          strokeLinejoin="miter"
+          strokeWidth="1.75"
+          viewBox="0 0 24 24"
+          width="20"
+        >
+          <path d="M12 4l9 15.5H3L12 4zM12 10v4.5M12 17h.01" />
+        </svg>
       </span>
       <div className="td-state__body">
         <p className="td-state__title">{title}</p>

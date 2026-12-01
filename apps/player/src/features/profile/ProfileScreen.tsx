@@ -29,6 +29,7 @@ import { useState, type ReactNode } from "react";
 import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
 import { ProfileVideoSection } from "../../../video-studio";
+import { BrandBand } from "../../app/BrandBand";
 import { useShell } from "../../app/ShellContext";
 import { Card, Row, StatusChip, usePaneEdges } from "../../app/ui";
 import { PersonAvatar } from "../../shared/PersonAvatar";
@@ -48,19 +49,13 @@ function money(minor: number) {
   }).format(minor / 100);
 }
 
-/** A section's mark: its glyph on its brand ground. */
+/** A section's mark: its Tideline icon in a quiet round disc. */
 function SectionMark({ section }: { readonly section: ProfileSectionKey }) {
   const definition = PROFILE_SECTIONS[section];
-  const ground = useGroundColors(definition.ground);
-  const { tokens } = useTheme();
+  const { colors } = useTheme();
   return (
-    <View
-      style={[
-        styles.mark,
-        { backgroundColor: ground.fill, borderRadius: tokens.radius.lg },
-      ]}
-    >
-      <Icon color={ground.ink} name={definition.icon} size="nav" />
+    <View style={[styles.mark, { backgroundColor: colors["surface-sunken"] }]}>
+      <Icon name={definition.icon} size="nav" />
     </View>
   );
 }
@@ -206,120 +201,109 @@ export function ProfileScreen() {
         testID="profile-screen"
       >
         {/* The person, on Night Court. */}
-        <ThemeOverride theme="dark">
-          <View
-            style={[
-              styles.hero,
-              {
-                backgroundColor: tokens.brand["night-court"],
-                // A Dune edge keeps the card distinct on the dark ground.
-                borderColor: "rgba(217,195,160,0.32)",
-                borderWidth: StyleSheet.hairlineWidth,
-                borderRadius: tokens.radius.xl,
-                padding: tokens.space["5"],
-              },
-            ]}
-            testID="profile-hero"
-          >
-            <View style={styles.heroTop}>
-              <PersonAvatar
-                label={`${player.displayName}'s photo`}
-                name={player.displayName}
-                photoUrl={player.avatarUrl}
-                ring
-                size={84}
-              />
-              <HeroButton
-                icon="player"
-                kind="primary"
-                label="Edit"
-                onPress={shell.editProfile}
-              />
-            </View>
-            <View style={{ gap: tokens.space["1"] }}>
-              <Title style={{ color: tokens.brand.salt }}>
-                {player.displayName}
-              </Title>
+        <BrandBand
+          radius="panel"
+          style={[styles.hero, { padding: tokens.space["5"] }]}
+          testID="profile-hero"
+        >
+          <View style={styles.heroTop}>
+            <PersonAvatar
+              label={`${player.displayName}'s photo`}
+              name={player.displayName}
+              photoUrl={player.avatarUrl}
+              ring
+              size={84}
+            />
+            <HeroButton
+              icon="player"
+              kind="primary"
+              label="Edit"
+              onPress={shell.editProfile}
+            />
+          </View>
+          <View style={{ gap: tokens.space["1"] }}>
+            <Title style={{ color: tokens.brand.salt }}>
+              {player.displayName}
+            </Title>
+            <Text
+              numberOfLines={1}
+              style={{ color: tokens.brand.dune }}
+              variant="phone-meta"
+            >
+              {`@${player.handle} · ${player.homeMarket}`}
+            </Text>
+          </View>
+          <View style={styles.heroFacts}>
+            <Pressable
+              accessibilityLabel={`Sand Rating ${player.rating.display.toFixed(2)}. Opens your Sand Rating`}
+              accessibilityRole="button"
+              onPress={() => {
+                haptics.confirmed(0);
+                shell.open("performance");
+              }}
+              style={({ pressed }) => [
+                styles.fact,
+                { opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <Numerals style={{ color: tokens.brand.salt }} variant="figure">
+                {player.rating.display.toFixed(2)}
+              </Numerals>
               <Text
-                numberOfLines={1}
                 style={{ color: tokens.brand.dune }}
                 variant="phone-meta"
+                weight={600}
               >
-                {`@${player.handle} · ${player.homeMarket}`}
+                Sand Rating
               </Text>
-            </View>
-            <View style={styles.heroFacts}>
-              <Pressable
-                accessibilityLabel={`Sand Rating ${player.rating.display.toFixed(2)}. Opens your Sand Rating`}
-                accessibilityRole="button"
-                onPress={() => {
-                  haptics.confirmed(0);
-                  shell.open("performance");
-                }}
-                style={({ pressed }) => [
-                  styles.fact,
-                  { opacity: pressed ? 0.8 : 1 },
-                ]}
+            </Pressable>
+            <View
+              style={[
+                styles.factRule,
+                { backgroundColor: "rgba(244,242,236,0.18)" },
+              ]}
+            />
+            <Pressable
+              accessibilityLabel={`Wallet ${money(wallet?.availableMinor ?? 0)} available. Opens your wallet`}
+              accessibilityRole="button"
+              onPress={() => {
+                haptics.confirmed(0);
+                shell.open("wallet");
+              }}
+              style={({ pressed }) => [
+                styles.fact,
+                { opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <Numerals style={{ color: tokens.brand.salt }} variant="figure">
+                {money(wallet?.availableMinor ?? 0)}
+              </Numerals>
+              <Text
+                style={{ color: tokens.brand.dune }}
+                variant="phone-meta"
+                weight={600}
               >
-                <Numerals style={{ color: tokens.brand.salt }} variant="figure">
-                  {player.rating.display.toFixed(2)}
-                </Numerals>
-                <Text
-                  style={{ color: tokens.brand.dune }}
-                  variant="phone-meta"
-                  weight={600}
-                >
-                  Sand Rating
-                </Text>
-              </Pressable>
-              <View
-                style={[
-                  styles.factRule,
-                  { backgroundColor: "rgba(244,242,236,0.18)" },
-                ]}
-              />
-              <Pressable
-                accessibilityLabel={`Wallet ${money(wallet?.availableMinor ?? 0)} available. Opens your wallet`}
-                accessibilityRole="button"
-                onPress={() => {
-                  haptics.confirmed(0);
-                  shell.open("wallet");
-                }}
-                style={({ pressed }) => [
-                  styles.fact,
-                  { opacity: pressed ? 0.8 : 1 },
-                ]}
-              >
-                <Numerals style={{ color: tokens.brand.salt }} variant="figure">
-                  {money(wallet?.availableMinor ?? 0)}
-                </Numerals>
-                <Text
-                  style={{ color: tokens.brand.dune }}
-                  variant="phone-meta"
-                  weight={600}
-                >
-                  Available
-                </Text>
-              </Pressable>
-            </View>
-            <View style={styles.heroActions}>
-              <HeroButton
-                icon="highlight"
-                kind="quiet"
-                label="Artwork"
-                onPress={shell.openArtwork}
-              />
-              {!detailsDone ? (
-                <HeroButton
-                  icon="check"
-                  kind="quiet"
-                  label="Finish your details"
-                  onPress={shell.editProfile}
-                />
-              ) : null}
-            </View>
+                Available
+              </Text>
+            </Pressable>
           </View>
-        </ThemeOverride>
+          <View style={styles.heroActions}>
+            <HeroButton
+              icon="highlight"
+              kind="quiet"
+              label="Artwork"
+              onPress={shell.openArtwork}
+            />
+            {!detailsDone ? (
+              <HeroButton
+                icon="check"
+                kind="quiet"
+                label="Finish your details"
+                onPress={shell.editProfile}
+              />
+            ) : null}
+          </View>
+        </BrandBand>
 
         {failure ? (
           <StatusChip
@@ -384,8 +368,8 @@ export function ProfileScreen() {
             <Row
               icon="podium"
               onPress={() => shell.open("predictions")}
-              summary={`${Math.floor(predictionWallet?.availableCredits ?? 0).toLocaleString("en-US")} credits on pro events`}
-              title="Predictions"
+              summary={`${Math.floor(predictionWallet?.availableCredits ?? 0).toLocaleString("en-US")} free-play credits`}
+              title="My picks"
             />
             {(organizationWallets ?? []).map((organization) => (
               <Row
@@ -591,8 +575,9 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: "row", alignItems: "center", gap: 12 },
   sectionCard: { paddingHorizontal: 0, paddingVertical: 4, gap: 0 },
   mark: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -14,7 +14,6 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { DunaIcon } from "./duna-icon";
 import { FellixText as Text } from "./satoshi-text";
 import {
   connectPlayerCalendar,
@@ -22,6 +21,7 @@ import {
   syncPlayerBookings,
   type PlayerCalendarSyncBooking,
 } from "./player-calendar-sync";
+import { CloseControl } from "./src/shared/BackControl";
 
 export type PlayerCalendarBooking = PlayerCalendarSyncBooking & {
   readonly kind: string;
@@ -356,13 +356,11 @@ export function PlayerCalendarModal({
         style={[styles.safe, { paddingTop: modalTopInset }]}
       >
         <View style={styles.header}>
-          <Pressable
-            accessibilityLabel="Back from calendar"
+          <CloseControl
+            appearance="light"
+            label="Close calendar"
             onPress={onClose}
-            style={styles.close}
-          >
-            <DunaIcon color={c.navy} name="arrow-left" size={22} />
-          </Pressable>
+          />
           <Text style={styles.calendarNavTitle}>Calendar</Text>
           <View accessibilityElementsHidden style={styles.headerSpacer} />
         </View>
@@ -685,14 +683,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "600",
     textAlign: "center",
-  },
-  close: {
-    alignItems: "center",
-    backgroundColor: c.subtle,
-    borderRadius: dunaAppShape.pillRadius,
-    height: mobileGrid[10],
-    justifyContent: "center",
-    width: mobileGrid[10],
   },
   connection: {
     alignItems: "center",

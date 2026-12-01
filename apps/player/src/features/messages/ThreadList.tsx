@@ -52,6 +52,7 @@ import {
   useLargeText,
 } from "./parts";
 import type { MessagesModel } from "./use-messages";
+import { CloseControl } from "../../shared/BackControl";
 
 export const KIND_ICONS: Readonly<Record<ThreadKind, GlyphName>> = {
   club: "venue",
@@ -128,7 +129,7 @@ function ThreadRow({
             paddingVertical: tokens.space["3"],
             borderRadius: tokens.radius.xl,
             backgroundColor: selected
-              ? colors.selected
+              ? colors["action-soft"]
               : pressed
                 ? colors["surface-sunken"]
                 : "transparent",
@@ -146,7 +147,7 @@ function ThreadRow({
             <Text
               numberOfLines={large ? 3 : 1}
               style={styles.shrink}
-              tone={selected ? "on-selected" : "text"}
+              tone={selected ? "on-action-soft" : "text"}
               variant="phone-body"
               weight={unread ? 700 : 600}
             >
@@ -238,13 +239,11 @@ export function ThreadList({
         ]}
       >
         <View style={styles.bandTop}>
-          <HeaderButton
-            hint="Returns to where you were"
-            icon="close"
+          <CloseControl
             label="Close Messages"
-            onDark
             onPress={onClose}
             testID="messages-close"
+            tone="surface"
           />
           <SpaceSwitch
             onChange={(space) => {

@@ -29,6 +29,14 @@ Paid **state** has a second tier: whether someone has paid, a team's
 `payments:collect` roles, because the person taking a payment has to know who
 still owes.
 
+**Prize money (Duna Live).** A division's prize table and the event's total
+prize pool are numbers the club chose to publish: public, and not club money
+under this rule. The club's entry-fee totals behind a percentage pool, and
+the prize awards (what each team is owed, the split, who was paid), are club
+money: `operator.live.prizes` returns `fees` and `awards` to `payments:read`
+only, and leaves them out for everyone else (docs/product/duna-live.md,
+"Prize money").
+
 **Still visible to everyone who can read the record:**
 
 - public list prices: session price, division entry fee, rate plans, catalog
@@ -145,6 +153,15 @@ An audience whose rule reads a payment fact (`lifetime-value-minor`,
   as owner, director, manager, coach, accountant, front desk and
   scorekeeper; `marketing-demo.test.ts` does the same in demo mode.
 
+## Drill purchases (H-DRILL, closed)
+
+`operator.trainingDrills.purchases` and `purchase` used to return what the
+club paid for a store drill to every `training:read` role. The `price` is
+now in `MONEY_PATHS` (`trainingDrillPurchases`, `trainingDrillPurchase`):
+absent, never zero, without `payments:read`; the purchase's state
+("Waiting for payment") stays. Store list prices stay public. HQ shows "A
+store drill" without the figure.
+
 ## Found, not changed here (follow-ups)
 
 - **Payment collection results** (`startPaymentCollection`,
@@ -158,6 +175,4 @@ An audience whose rule reads a payment fact (`lifetime-value-minor`,
 - **`people.planChangePreview`** (members:read) shows a member's plan charge
   and credit. This is a list price plus a proration, so it was left as is and
   needs review.
-- **`trainingDrills.purchases`** (training:read) shows the club's drill
-  purchase prices.
 - **Platform admin "Gross volume":** intended for platform staff.

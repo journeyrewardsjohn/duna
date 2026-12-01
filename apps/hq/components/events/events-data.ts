@@ -42,6 +42,7 @@ import {
   type EventRow,
   type EventView,
 } from "./events-model";
+import { loadLiveFacts, type LiveFacts } from "./live-event-data";
 
 /**
  * Events' data (H-EVENTS): one server read per request. The list reads the
@@ -95,6 +96,8 @@ export type EventLoad =
       /** Parts that could not be read (the rest works). */
       readonly partial: readonly string[];
       readonly context: EventsContext;
+      /** Duna Live's facts for a tournament or league that is published. */
+      readonly live?: LiveFacts;
     }
   | { readonly state: "missing" }
   | { readonly state: "denied" }
@@ -340,6 +343,17 @@ export const loadEvent = cache(
           courts = [...divisions[0].courts];
       }
     }
+    // Where Duna Live says the event is, for a competition past its draft.
+    const live =
+      detail.entryDivisions.length > 0 &&
+      detail.session.status !== "draft" &&
+      detail.session.status !== "cancelled"
+        ? await loadLiveFacts(caller, {
+            session,
+            sessionId,
+            slug: detail.session.slug,
+          })
+        : undefined;
     const view = eventView({
       detail,
       divisions,
@@ -347,6 +361,15 @@ export const loadEvent = cache(
       courts,
       permissions: context.permissions,
       nowMs,
+      ...(live
+        ? {
+            live: {
+              ...(live.phase ? { phase: live.phase } : {}),
+              canResults: live.can.results,
+              canReopen: live.can.reopen,
+            },
+          }
+        : {}),
     });
     const approvals = (
       await approvalsFor(caller, context.permissions, context.timeZone)
@@ -358,6 +381,7 @@ export const loadEvent = cache(
       approvals,
       partial,
       context,
+      ...(live ? { live } : {}),
     };
   },
 );

@@ -894,8 +894,43 @@
     {
       "idx": 127,
       "version": "7",
-      "when": 1796076351696,
-      "tag": "0127_participation_solo_private_notices",
+      "when": 1796078689976,
+      "tag": "0127_live_api",
+      "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1796089552390,
+      "tag": "0128_stream_allowed_hosts",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1796097883386,
+      "tag": "0129_live_api_2",
+      "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1796117487877,
+      "tag": "0130_live_streams",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1796125284346,
+      "tag": "0131_live_streams_2",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1796152736425,
+      "tag": "0132_participation_solo_private_notices",
       "breakpoints": true
     }
   ]

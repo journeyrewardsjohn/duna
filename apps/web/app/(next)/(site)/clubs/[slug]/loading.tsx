@@ -1,4 +1,5 @@
 import "../../detail.css";
+import "../club.css";
 import { DetailSkeleton } from "@/components/club/skeleton";
 
 export default function Loading() {

@@ -82,8 +82,10 @@ export function SessionList({
         const body = (
           <>
             <span className="club-sessions__when">
-              <strong>{when.day}</strong>
-              <span className="club-num">{when.time}</span>
+              <strong className="club-num club-sessions__time">
+                {when.time}
+              </strong>
+              <span className="club-sessions__day">{when.day}</span>
             </span>
             <span className="club-sessions__state">
               {state ? <SessionChip state={state} /> : null}

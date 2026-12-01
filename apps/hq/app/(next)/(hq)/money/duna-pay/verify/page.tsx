@@ -1,4 +1,4 @@
-import { NotConfigured } from "@duna/ui/tideline";
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import type { Metadata } from "next";
 import { Requirements } from "@/components/money/duna-pay";
 import { DunaPayPage } from "@/components/money/duna-pay-page";
@@ -68,12 +68,10 @@ export default function DunaPayVerifyPage() {
                 </div>
               ) : null
             ) : (
-              <NotConfigured
-                canSetUp={false}
+              <SetupNeeded
                 compact
                 feature="Identity verification"
                 needs="Duna Pay"
-                owner="Duna, which switches Duna Pay on for this environment"
               />
             )}
           </PageSection>

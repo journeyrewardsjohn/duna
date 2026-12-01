@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonClassName, Icon } from "@duna/ui/tideline";
+import { buttonClassName } from "@duna/ui/tideline";
 import Link from "@/components/site/site-link";
 import { usePathname } from "next/navigation";
 import { type ComponentType, useEffect, useState } from "react";
@@ -8,7 +8,7 @@ import { AccountLink } from "./account-link";
 import { type SiteAudience, useSiteAudience } from "./audience";
 import { SiteBrand } from "./brand";
 import { firstViewSettled } from "./first-view";
-import { LinkButton } from "./link-button";
+import { MenuGlyph } from "./menu-glyph";
 import { siteLinks, siteNavigation } from "./links";
 import type { SiteMenuProps } from "./site-menu";
 
@@ -41,7 +41,7 @@ function MenuButton({ onPress }: { readonly onPress: () => void }) {
       onClick={onPress}
       type="button"
     >
-      <Icon name="more" size="control" />
+      <MenuGlyph />
     </button>
   );
 }
@@ -90,9 +90,9 @@ function useScrolledPast(offset: number) {
 }
 
 /**
- * "I play" / "I run a club". It changes only the primary call to action (and
- * the phone thumb bar), never what the page shows. On the home page,
- * choosing "I run a club" also takes the visitor to the clubs chapter.
+ * "I play" / "I run a club". It changes only the header's call to action,
+ * never what the page shows. On the home page, choosing "I run a club" also
+ * takes the visitor to the clubs and coaches door.
  */
 export function AudienceSwitch({ className }: { readonly className?: string }) {
   const [audience, setAudience] = useSiteAudience();
@@ -135,7 +135,8 @@ export function AudienceSwitch({ className }: { readonly className?: string }) {
 }
 
 /**
- * The primary call to action for each audience. Both are in the markup; the
+ * The header's call to action for each audience, a quiet tonal button: the
+ * page keeps its one dark button. Both are in the markup; the
  * `<html data-audience>` attribute (set before paint) shows one, so the right
  * button is there on the first frame.
  */
@@ -150,32 +151,35 @@ export function AudienceCta({
   const findGame = pathname === "/" ? "#search" : siteLinks.findGame;
   return (
     <>
-      <LinkButton
-        block={block}
-        className={`site-cta site-cta--play ${className ?? ""}`}
+      <Link
+        className={buttonClassName(
+          { block, size: "sm", variant: "ghost" },
+          `site-cta site-cta--play ${className ?? ""}`,
+        )}
         href={findGame}
-        size="sm"
-        variant="primary"
       >
-        Find a game
-      </LinkButton>
-      <LinkButton
-        block={block}
-        className={`site-cta site-cta--run ${className ?? ""}`}
+        <span className="td-btn__label">Find a game</span>
+      </Link>
+      {/* Duna HQ's sign-up is another site: a plain link. */}
+      <a
+        className={buttonClassName(
+          { block, size: "sm", variant: "ghost" },
+          `site-cta site-cta--run ${className ?? ""}`,
+        )}
         href={siteLinks.startClub}
-        size="sm"
-        variant="primary"
       >
-        Start your club
-      </LinkButton>
+        <span className="td-btn__label">Start your club</span>
+      </a>
     </>
   );
 }
 
 /**
- * The public header: the mark, the page links, the audience switch, sign in
- * (or the way into the app) and the primary call to action. Under 1080 px the
- * links move into a sheet (`SiteMenu`, loaded after the first screen).
+ * The public header, white over a white page with a hairline once the page
+ * scrolls: the mark, the page links, the audience switch, sign in (or the way
+ * into the app) and the audience's call to action. Under 1080 px the links
+ * move into a sheet (`SiteMenu`, loaded after the first screen) behind a
+ * round menu button.
  */
 export function SiteHeader({ authConfigured }: SiteHeaderProps) {
   const pathname = usePathname();

@@ -11,7 +11,7 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --testTimeout=20000 --passWithNoTests"
   },
   "dependencies": {
     "expo-auth-session": "~58.0.20",

@@ -359,7 +359,46 @@ export function CardFace({
                 </NativeText>
               ) : null}
             </View>
-            {parts.fact ? (
+            {parts.fact?.count !== undefined ? (
+              // A balance: the largest thing on the face.
+              <View style={{ alignItems: "flex-end" }} testID="card-balance">
+                <NativeText
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  style={[
+                    shadowText,
+                    {
+                      color: ink,
+                      fontFamily: fontFace("ui", 600),
+                      fontSize: Math.round(
+                        Math.min(60, Math.max(34, width * 0.14)),
+                      ),
+                      lineHeight: Math.round(
+                        Math.min(60, Math.max(34, width * 0.14)),
+                      ),
+                      fontVariant: ["tabular-nums"],
+                    },
+                  ]}
+                >
+                  {String(parts.fact.count)}
+                </NativeText>
+                <NativeText
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  style={[
+                    shadowText,
+                    {
+                      color: ink,
+                      fontFamily: fontFace("ui", 500),
+                      fontSize: 12,
+                      lineHeight: 16,
+                    },
+                  ]}
+                >
+                  {parts.fact.unit ?? ""}
+                </NativeText>
+              </View>
+            ) : parts.fact ? (
               <Chip ink={ink} scrim={contrast.scrim} tone="fact" width={width}>
                 {parts.fact.text}
               </Chip>

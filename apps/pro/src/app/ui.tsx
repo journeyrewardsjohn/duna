@@ -1,7 +1,8 @@
 /**
  * The Pro shell's small parts on the Duna Design System (M-R0, the same
- * parts as the Player shell): list rows, icon buttons, section heads, cards
- * and status chips. Screen packages may use them until the component
+ * parts as the Player shell): list rows, section heads, cards and status
+ * chips. Round buttons are `GlassIconButton` on a band (`Band.tsx`) and the
+ * shared `CloseControl` everywhere else. Screen packages may use them until the component
  * families (M-C6) ship their own.
  */
 import {
@@ -112,7 +113,7 @@ export function Row({
     paddingHorizontal: tokens.space["4"],
     paddingVertical: tokens.space["3"],
     borderRadius: tokens.radius.lg,
-    backgroundColor: selected ? colors.selected : "transparent",
+    backgroundColor: selected ? colors["action-soft"] : "transparent",
   };
   if (!onPress) {
     return (
@@ -139,63 +140,6 @@ export function Row({
   );
 }
 
-/** A 44 pt round icon button with a name; optional badge count. */
-export function IconButton({
-  icon,
-  label,
-  onPress,
-  badge,
-  children,
-  testID,
-}: {
-  readonly icon?: GlyphName;
-  readonly label: string;
-  readonly onPress: () => void;
-  readonly badge?: number;
-  /** Custom content (the Crest mark for Ask Duna). */
-  readonly children?: ReactNode;
-  readonly testID?: string;
-}) {
-  const { colors } = useTheme();
-  const haptics = useHaptics();
-  const name = badge && badge > 0 ? `${label}, ${badge} unread` : label;
-  return (
-    <Pressable
-      accessibilityLabel={name}
-      accessibilityRole="button"
-      hitSlop={4}
-      onPress={() => {
-        haptics.confirmed(0);
-        onPress();
-      }}
-      style={({ pressed }) => [
-        styles.iconButton,
-        {
-          backgroundColor: colors.surface,
-          borderColor: colors.line,
-        },
-        pressed ? PRESSED : null,
-      ]}
-      testID={testID}
-    >
-      {children ?? (icon ? <Icon name={icon} size="control" /> : null)}
-      {badge && badge > 0 ? (
-        <View style={[styles.badge, { backgroundColor: colors.attention }]}>
-          <Text
-            maxFontSizeMultiplier={1.4}
-            style={{ color: colors["on-attention"] }}
-            tabular
-            variant="micro"
-            weight={600}
-          >
-            {badge > 99 ? "99+" : String(badge)}
-          </Text>
-        </View>
-      ) : null}
-    </Pressable>
-  );
-}
-
 /** A section heading with an optional trailing link. */
 export function SectionHead({
   title,
@@ -218,7 +162,7 @@ export function SectionHead({
           onPress={onAction}
           style={styles.sectionLink}
         >
-          <Text tone="link" variant="phone-meta" weight={600}>
+          <Text tone="action" variant="phone-meta" weight={600}>
             {action}
           </Text>
         </Pressable>
@@ -315,25 +259,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   rowText: { flex: 1, gap: 2 },
-  iconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badge: {
-    position: "absolute",
-    top: -4,
-    right: -4,
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    paddingHorizontal: 5,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   sectionHead: {
     flexDirection: "row",
     alignItems: "center",

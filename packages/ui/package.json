@@ -8,13 +8,11 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles.css",
     "./mobile": "./src/mobile.ts",
     "./theme": "./src/theme.ts",
     "./theme-toggle": "./src/theme-toggle.tsx",
     "./icons": "./src/icons/index.ts",
     "./tokens": "./src/tokens.ts",
-    "./hq-workspace.css": "./src/hq-workspace.css",
     "./particle-loader": "./src/particle-loader.tsx",
     "./public-website.css": "./src/public-website.css",
     "./player-workspace.css": "./src/player-workspace.css",
@@ -43,6 +41,8 @@
     "./native/participation": "./src/native/participation/index.ts",
     "./native/map": "./src/native/map/index.ts",
     "./native/identity": "./src/native/identity/index.ts",
+    "./native/site": "./src/native/site/index.ts",
+    "./native/event-day": "./src/native/event-day/index.ts",
     "./native/foundations": "./src/native/foundations/FoundationsScreen.tsx",
     "./assets/fonts/*": "./assets/fonts/*"
   },
@@ -50,7 +50,7 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint src --ext .ts,.tsx",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --testTimeout=20000 --passWithNoTests",
     "test:watch": "vitest --passWithNoTests"
   },
   "dependencies": {

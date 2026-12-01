@@ -1,0 +1,749 @@
+/*
+ * A club's page and its offerings (Tideline 5, board "Club page"). Imported
+ * by the clubs routes only, after detail.css (the shared frame). Tokens only
+ * (literal lengths are drawn sizes and layout maxima), the `site` layer,
+ * motion from the kit (td-rise in the first screen, Reveal below it).
+ */
+@layer site {
+  .td {
+    /* ---------- First screen ---------- */
+
+    .cl-hero {
+      display: grid;
+      gap: var(--td-space-8);
+      padding-block-start: clamp(20px, 3vw, 40px);
+    }
+
+    .cl-hero__copy {
+      display: grid;
+      gap: var(--td-space-4);
+      justify-items: start;
+      min-width: 0;
+
+      .td-section-headline {
+        margin-block-start: var(--td-space-2);
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .cl-hero__actions {
+      margin-block-start: var(--td-space-2);
+    }
+
+    /* The club's own photographs: one large, two tall (what exists). */
+    .cl-trio {
+      display: grid;
+      gap: var(--td-space-2);
+
+      @media (min-width: 760px) {
+        grid-auto-flow: column;
+        height: clamp(300px, 30vw, 440px);
+
+        &[data-count="2"] {
+          grid-template-columns: 2fr 1fr;
+        }
+
+        &[data-count="3"] {
+          grid-template-columns: 2fr 1fr 1fr;
+        }
+      }
+    }
+
+    .cl-trio__photo {
+      aspect-ratio: 4 / 3;
+      border-radius: var(--td-radius-card);
+
+      img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      @media (max-width: 759.98px) {
+        &:not(:first-child) {
+          display: none;
+        }
+      }
+
+      @media (min-width: 760px) {
+        height: 100%;
+        aspect-ratio: auto;
+      }
+    }
+
+    /* ---------- Offerings: hairline rows ---------- */
+
+    .cl-offers {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border-bottom: 1px solid var(--td-line);
+    }
+
+    .cl-offer {
+      display: grid;
+      gap: var(--td-space-3) var(--td-space-8);
+      padding-block: var(--td-space-6);
+      border-top: 1px solid var(--td-line);
+
+      @media (min-width: 900px) {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(0, 2fr);
+        align-items: start;
+      }
+
+      .club-sessions__row {
+        min-height: 48px;
+        padding-block: var(--td-space-2);
+      }
+
+      .club-sessions__time {
+        font-size: 17px;
+      }
+    }
+
+    .cl-offer__what {
+      display: grid;
+      gap: var(--td-space-2);
+      justify-items: start;
+      min-width: 0;
+
+      h3 a {
+        color: inherit;
+        text-decoration: none;
+
+        &:hover {
+          text-decoration: underline;
+          text-decoration-color: var(--club-accent);
+          text-decoration-thickness: 1px;
+          text-underline-offset: 4px;
+        }
+
+        &:focus-visible {
+          border-radius: var(--td-radius-xs);
+          box-shadow: var(--td-focus-ring);
+          outline: none;
+        }
+      }
+    }
+
+    .cl-offer__price {
+      margin: 0;
+      font-size: 15px;
+
+      @media (min-width: 900px) {
+        text-align: end;
+      }
+    }
+
+    /* ---------- Membership on Tide ---------- */
+
+    /* ---------- Book: the club page leads with booking ---------- */
+
+    .cl-book {
+      display: grid;
+      gap: var(--td-space-5);
+      padding: var(--td-space-6) var(--td-space-4);
+
+      @media (min-width: 900px) {
+        padding: var(--td-space-8);
+      }
+
+      .td-section-headline {
+        margin: 0;
+        color: inherit;
+      }
+    }
+
+    .cl-book__doors {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      @media (min-width: 900px) {
+        grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+        grid-auto-flow: column;
+      }
+    }
+
+    .cl-book__door {
+      display: block;
+      border-radius: var(--td-radius-card);
+      color: var(--td-on-sf);
+      text-decoration: none;
+
+      &:focus-visible {
+        outline: 2px solid var(--td-on-sf);
+        outline-offset: 2px;
+      }
+    }
+
+    .cl-book__pane {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      min-height: 72px;
+      padding: var(--td-space-4);
+      border-radius: var(--td-radius-card);
+
+      svg {
+        flex: none;
+      }
+    }
+
+    .cl-book__words {
+      display: grid;
+      flex: 1;
+      gap: 2px;
+      min-width: 0;
+
+      strong {
+        font: var(--td-type-body);
+        font-weight: 600;
+      }
+
+      span {
+        overflow: hidden;
+        color: var(--td-on-sf-muted);
+        font: var(--td-type-meta);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .cl-join {
+      display: grid;
+      gap: var(--td-space-8);
+      padding: var(--td-space-8) 22px;
+
+      @media (min-width: 900px) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 72px;
+        align-items: center;
+        padding: 72px;
+      }
+    }
+
+    .cl-join__copy {
+      display: grid;
+      gap: var(--td-space-4);
+      justify-items: start;
+
+      .td-section-headline {
+        color: inherit;
+      }
+
+      .site-lead,
+      .site-body {
+        color: var(--td-on-sf-muted);
+      }
+
+      .td-btn {
+        margin-block-start: var(--td-space-2);
+      }
+    }
+
+    .cl-join__includes {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--td-space-2);
+        color: var(--td-on-sf-muted);
+
+        svg {
+          flex: none;
+          margin-block-start: 3px;
+          color: var(--td-on-sf);
+        }
+      }
+    }
+
+    .cl-join__object {
+      display: grid;
+      justify-items: center;
+      width: 100%;
+      max-width: 480px;
+
+      @media (min-width: 900px) {
+        justify-self: end;
+      }
+
+      > .td-membership-card,
+      > :first-child {
+        width: min(100%, 400px);
+      }
+    }
+
+    .cl-join__frame {
+      position: relative;
+      width: 100%;
+      margin-block-start: var(--td-space-5);
+    }
+
+    .cl-kv {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--td-space-1) var(--td-space-4);
+        min-height: 48px;
+        padding-block: var(--td-space-2);
+        font-size: 15px;
+      }
+
+      li + li {
+        border-top: 1px solid var(--td-line);
+      }
+
+      a {
+        color: inherit;
+      }
+    }
+
+    .cl-kv__note {
+      padding-block-start: var(--td-space-2);
+      border-top: 1px solid var(--td-line);
+      font-size: 13px;
+    }
+
+    /* ---------- Coaches as portraits ---------- */
+
+    .cl-coaches {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--td-space-8) var(--td-space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      @media (min-width: 900px) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: var(--td-space-8) var(--td-space-6);
+      }
+    }
+
+    .cl-coach {
+      display: grid;
+      gap: var(--td-space-1);
+      color: var(--td-text);
+      text-decoration: none;
+
+      &:hover .site-h4 {
+        text-decoration: underline;
+        text-decoration-color: var(--club-accent);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+      }
+
+      &:focus-visible {
+        border-radius: var(--td-radius-card);
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    .cl-coach__photo {
+      display: grid;
+      overflow: hidden;
+      place-items: center;
+      aspect-ratio: 4 / 5;
+      margin-block-end: var(--td-space-2);
+      border-radius: var(--td-radius-card);
+      background: var(--club-wash);
+      color: var(--td-text-2);
+      font: 300 clamp(40px, 5vw, 64px) / 1 var(--td-font-brand);
+
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+    }
+
+    /* ---------- Places, policies, contact ---------- */
+
+    .cl-places {
+      display: grid;
+      gap: var(--td-space-8);
+
+      @media (min-width: 900px) {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        align-items: start;
+      }
+
+      .club-map__frame {
+        border: 0;
+        border-radius: var(--td-radius-panel);
+      }
+    }
+
+    .cl-places__list {
+      display: grid;
+      gap: var(--td-space-4);
+      justify-items: start;
+    }
+
+    .cl-rows {
+      display: grid;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      > li {
+        padding-block: var(--td-space-4);
+        border-top: 1px solid var(--td-line);
+      }
+    }
+
+    .cl-venue {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .cl-venue__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2);
+    }
+
+    .cl-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-1);
+    }
+
+    .cl-policies {
+      display: grid;
+      gap: 0 var(--td-space-8);
+      margin: 0;
+
+      @media (min-width: 760px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      div {
+        display: grid;
+        gap: var(--td-space-1);
+        padding-block: var(--td-space-4);
+        border-top: 1px solid var(--td-line);
+      }
+
+      dt {
+        font-weight: 600;
+      }
+
+      dd {
+        margin: 0;
+        color: var(--td-text-2);
+        font-size: 15px;
+        line-height: 1.55;
+      }
+    }
+
+    .cl-contact {
+      display: grid;
+      gap: var(--td-space-8);
+
+      @media (min-width: 900px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+      }
+    }
+
+    .cl-contact__words {
+      display: grid;
+      gap: var(--td-space-4);
+      justify-items: start;
+    }
+
+    .cl-contact__list > li {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    /* ---------- An offering ---------- */
+
+    .of-hero {
+      display: grid;
+      gap: var(--td-space-10);
+      padding-block-start: clamp(20px, 3vw, 40px);
+
+      @media (min-width: 900px) {
+        &[data-stage] {
+          grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+          gap: clamp(48px, 6vw, 96px);
+          align-items: start;
+        }
+      }
+    }
+
+    .of-hero__copy {
+      display: grid;
+      gap: var(--td-space-4);
+      justify-items: start;
+      min-width: 0;
+
+      .td-section-headline {
+        margin-block-start: var(--td-space-2);
+        overflow-wrap: anywhere;
+      }
+
+      .td-notice {
+        justify-self: stretch;
+      }
+    }
+
+    .of-byline {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      margin: 0;
+      font-size: 15px;
+    }
+
+    .of-price {
+      display: grid;
+      gap: var(--td-space-1);
+      max-width: 60ch;
+      margin-block-start: var(--td-space-2);
+    }
+
+    .of-price__value {
+      font-size: 24px;
+      line-height: 1.25;
+    }
+
+    .of-card {
+      display: grid;
+      gap: var(--td-space-3);
+      justify-items: center;
+      width: 100%;
+      max-width: 420px;
+      justify-self: center;
+      text-align: center;
+    }
+
+    .of-photos {
+      display: grid;
+      gap: var(--td-space-2);
+
+      &[data-count="2"],
+      &[data-count="3"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .of-photos__photo {
+      aspect-ratio: 1;
+      border-radius: var(--td-radius-card);
+
+      &:first-child {
+        grid-column: 1 / -1;
+        aspect-ratio: 4 / 3;
+      }
+
+      img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+    }
+
+    .of-facts-wrap {
+      padding-block-start: var(--td-space-10);
+    }
+
+    .of-facts {
+      display: grid;
+      gap: 0 var(--td-space-8);
+      margin: 0;
+
+      @media (min-width: 760px) {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      }
+
+      div {
+        display: grid;
+        gap: 2px;
+        align-content: start;
+        padding-block: var(--td-space-4);
+        border-top: 1px solid var(--td-line);
+      }
+
+      dt {
+        color: var(--td-text-2);
+        font-size: 14px;
+      }
+
+      dd {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.45;
+      }
+    }
+
+    .of-rules {
+      display: grid;
+      gap: 0 var(--td-space-8);
+      margin: 0;
+
+      @media (min-width: 760px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      div {
+        display: grid;
+        gap: var(--td-space-1);
+        padding-block: var(--td-space-4);
+        border-top: 1px solid var(--td-line);
+      }
+
+      dt {
+        font-weight: 600;
+      }
+
+      dd {
+        margin: 0;
+        color: var(--td-text-2);
+        font-size: 15px;
+        line-height: 1.55;
+      }
+    }
+
+    .of-rows {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border-bottom: 1px solid var(--td-line);
+
+      > li {
+        border-top: 1px solid var(--td-line);
+      }
+    }
+
+    .of-option {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: var(--td-space-4);
+      align-items: center;
+      min-height: 64px;
+      padding-block: var(--td-space-3);
+
+      > span:first-child {
+        display: grid;
+      }
+    }
+
+    .of-more {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2);
+      min-height: 64px;
+      padding-block: var(--td-space-2);
+    }
+
+    .of-includes {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--td-space-2);
+        color: var(--td-text-2);
+        font-size: 16px;
+
+        svg {
+          flex: none;
+          margin-block-start: 4px;
+          color: var(--td-positive);
+        }
+      }
+    }
+
+    .of-terms {
+      display: grid;
+      gap: var(--td-space-2);
+      max-width: 70ch;
+      padding-block-start: var(--td-space-4);
+      border-top: 1px solid var(--td-line);
+
+      .site-body {
+        max-width: none;
+      }
+    }
+
+    .of-steps {
+      display: grid;
+      gap: var(--td-space-3);
+      max-width: 70ch;
+      margin: 0;
+      padding-inline-start: var(--td-space-6);
+      color: var(--td-text-2);
+    }
+
+    .of-faq {
+      display: grid;
+      max-width: 80ch;
+      border-bottom: 1px solid var(--td-line);
+
+      details {
+        border-top: 1px solid var(--td-line);
+      }
+
+      summary {
+        display: flex;
+        align-items: center;
+        min-height: 56px;
+        font-weight: 600;
+        cursor: pointer;
+
+        &:focus-visible {
+          border-radius: var(--td-radius-xs);
+          box-shadow: var(--td-focus-ring);
+          outline: none;
+        }
+      }
+
+      p {
+        margin: 0 0 var(--td-space-4);
+        color: var(--td-text-2);
+        line-height: 1.6;
+        white-space: pre-line;
+      }
+    }
+
+    .of-map .club-map__frame {
+      border: 0;
+      border-radius: var(--td-radius-panel);
+    }
+  }
+}

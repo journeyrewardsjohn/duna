@@ -1,5 +1,8 @@
 # The public site shell and the `(next)` route group (apps/web)
 
+> **1 December 2026 (WEB-LAST):** `app/(legacy)` and its sheets are deleted. `app/(next)` is the
+> web app's only root layout; the mentions of `(legacy)` below are history.
+
 Work package SITE-1 (28 November 2026). How duna.coach's rebuilt pages are laid
 out, what the shell gives a page, and how a later package adds a page or moves
 one out of `(legacy)`. The design is [`website.md`](website.md); the decision to
@@ -59,8 +62,9 @@ captions) is `.td` with `data-theme="dark"` in both themes.
   the call to action. Under 1,080 px the links move into a kit `Sheet`.
 - The page, Crossing in on a route change (`SiteTransition`, the kit's CSS
   `PageTransition`: never holds input; a 200 ms fade under reduced motion).
-- `SiteFooter` (contentinfo): Play, Run, Watch, Duna and Legal.
-- `ThumbBar`: on phones, after 420 px of scroll, one 56 px call to action.
+- `SiteFooter` (contentinfo): Play, Run, Duna and Legal.
+- On phones a page floats its one action itself: `<SiteFab href label icon? />`
+  (Tideline 5 `FloatingAction`; `docs/design/tideline-5.md`, "The public site").
 
 The page renders its own `<main id="main" tabIndex={-1}>` and its one `h1`.
 `links.ts` says where links go until later packages ship their pages
@@ -71,7 +75,7 @@ there when the page lands.
 
 | Need                                | Use (`components/site/`)                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------- |
-| Section opener "label, line, chip"  | `<NetLine label chip?>`                                                     |
+| A section's one headline            | `<SectionHead id title lead? chip? />` (no label above a headline)          |
 | A photograph (and an optional loop) | `<PhotoStage photo sizes priority? video? credit?>` with `sitePhotos`       |
 | Glass over a photo                  | `<GlassCard label status example>`                                          |
 | A concept that plays once in view   | `usePlayOnce()` → `rest` / `armed` / `play` (rest is the end state)         |
@@ -96,8 +100,7 @@ script (it Rises with CSS from first paint).
        return (
          <main id="main" tabIndex={-1}>
            <section className="site-wrap site-section">
-             <NetLine label="For clubs" />
-             <h1 className="site-display">Run the whole club from one place.</h1>
+             <SectionHeadline level={1}>Run the whole club from one place.</SectionHeadline>
            </section>
          </main>
        );

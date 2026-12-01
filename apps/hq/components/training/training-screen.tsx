@@ -1,9 +1,9 @@
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import type { TrainingProgramsProgram } from "@duna/api";
 import { hqHref } from "@duna/core/hq-routes";
 import {
   buttonClassName,
   ErrorState,
-  NotConfigured,
   ObjectHeader,
   OfflineBanner,
   Skeleton,
@@ -55,11 +55,10 @@ export function TrainingBlockState({
       );
     case "not-configured":
       return (
-        <NotConfigured
+        <SetupNeeded
           compact
           feature={what.replace(/^\w/, (c) => c.toUpperCase())}
           needs="Duna Database"
-          owner={`an owner of ${organization}`}
         />
       );
     case "not-found":

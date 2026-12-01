@@ -8,6 +8,9 @@ import UIKit
 final class DunaCaptureHost: CaptureEngineDelegate {
   static let shared = DunaCaptureHost()
 
+  /// The court as last reported, sent to the Watch with each preview frame.
+  private var latestCourt: CourtObservation?
+
   /// Created the first time something actually needs the camera. Until a
   /// screen uses this module it costs the app nothing at launch: no camera
   /// objects, no folders, no sensors.
@@ -190,8 +193,36 @@ final class DunaCaptureHost: CaptureEngineDelegate {
     NotificationCenter.default.post(
       name: Notification.Name("co.duna.watch.camera-preview"),
       object: nil,
-      userInfo: ["jpeg": jpeg, "capturedAt": capturedAt]
+      userInfo: [
+        "jpeg": jpeg,
+        "capturedAt": capturedAt,
+        "guidance": watchGuidance(for: latestCourt),
+      ]
     )
+  }
+
+  /// What the Watch shows beside the camera preview: a score out of 100,
+  /// whether the court is good to record, and one line of advice.
+  private func watchGuidance(for court: CourtObservation?) -> [String: Any] {
+    guard let court else {
+      return [
+        "qualityScore": 0,
+        "acceptable": false,
+        "partialCourt": false,
+        "warnings": ["Looking for the court"],
+      ]
+    }
+    let marked = court.source == .manual
+    var warnings: [String] = []
+    if court.needsConfirmation {
+      warnings.append("Check the court on the phone")
+    }
+    return [
+      "qualityScore": Int((court.confidence * 100).rounded()),
+      "acceptable": marked || court.confidence >= CourtDetectionTap.detectionConfidence,
+      "partialCourt": !court.seen.nearEndLine || !court.seen.farEndLine,
+      "warnings": warnings,
+    ]
   }
 
   func captureEngine(_ engine: CaptureEngine, didChangeRotation angle: CGFloat) {
@@ -202,6 +233,7 @@ final class DunaCaptureHost: CaptureEngineDelegate {
     _ engine: CaptureEngine,
     didUpdateCourt court: CourtObservation?
   ) {
+    latestCourt = court
     var event: [String: Any] = ["found": court != nil]
     if let court, let encoded = payload(for: court) {
       event["court"] = encoded

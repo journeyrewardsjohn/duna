@@ -59,15 +59,25 @@ export const staticPublicPages = [
     path: "/",
     title: "Duna · Beach and indoor volleyball near you",
     description:
-      "Meet you at the net. Find a game tonight, keep score on your phone, and watch your Sand Rating grow. Clubs and coaches run their whole week on Duna.",
+      "Meet you at the net. Find a game tonight, book a court for the weekend or join a clinic. Beach and indoor volleyball near you; clubs and coaches run their whole week on Duna.",
     sections: [
       "Find a game: search by where, when and what at /discover (open games, clinics and training, leagues, tournaments, court time, coaches; beach or indoor).",
-      "Keep score with one hand: the scorekeeper in the Duna app tracks the server and every rally, on your phone and your watch.",
-      "Get your Sand Rating: when both sides confirm a result, the rating moves. How it works is at /sand-rating.",
-      "Watch it back with your heart rate: film a match and see your effort laid over the video, point by point.",
-      "Played somewhere Duna doesn't know yet? Add the court and your score at /add-score, no account needed.",
-      "For clubs and coaches: bookings, memberships, programs and drills, payments and Ask Duna in one place, and you approve every change. See /run-your-club, Duna Pro for coaches at /coaches, and the plans at /pricing (prices are drafts until confirmed).",
-      "Two apps: Duna for players and parents, Duna Pro for coaches and club staff.",
+      "Coming up on Duna: the next public games, clinics and events listed, soonest first. Every public event is at /events.",
+      "Book a court by the light: each court shows its free hours and when golden hour starts.",
+      "Three ways onto the sand: join a game, book a court, or train with a coach.",
+      "Follow events live: on event day a tournament page updates scores, courts and brackets as points are called.",
+      "Played somewhere Duna doesn't know yet? Add the court and your score at /add-score, no account needed, and see where your Sand Rating starts (how it works: /sand-rating).",
+      "For clubs and coaches: bookings, programs, memberships and payments in one place. See /run-your-club, Duna Pro for coaches at /coaches, and the plans at /pricing.",
+    ],
+  },
+  {
+    path: "/events",
+    title: "Volleyball events",
+    description:
+      "Tournaments, leagues, clinics and open play listed on Duna, soonest first. On event day a tournament's page goes live with scores, courts and brackets.",
+    sections: [
+      "Each event has its own page at /events/{slug} with divisions, schedule and registration; on event day it adds pools, the bracket, courts and players.",
+      "Open games and court time are at /discover. Professional tour coverage is at /pro.",
     ],
   },
   {

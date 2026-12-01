@@ -1,12 +1,13 @@
 import "../pages.css";
+import "./apps.css";
 
-import { CrestMark } from "@duna/ui/tideline";
+import { CrestMark, SectionHeadline, Surface } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { DeviceTrio } from "@/components/site/apps/device-trio";
 import { AppStoreLink } from "@/components/site/apps/store-link";
 import { ConceptWallet } from "@/components/site/concepts/concept-wallet";
-import { ConceptTile } from "@/components/site/home/home-bands";
-import { ArrowLink } from "@/components/site/link-button";
+import { ConceptTile } from "@/components/site/concept-tile";
+import { ArrowLink, LinkButton } from "@/components/site/link-button";
 import { siteLinks } from "@/components/site/links";
 import { sitePhotos } from "@/components/site/media";
 import { siteOgImage } from "@/components/site/og";
@@ -117,7 +118,6 @@ export default function AppsPage() {
           </>
         }
         id="apps-title"
-        label="Duna and Duna Pro"
         lead="Duna for players and parents. Duna Pro for coaches and club staff. One account, on iPhone, iPad and Apple Watch."
         stage={
           <ConceptStage
@@ -139,12 +139,11 @@ export default function AppsPage() {
       >
         <SectionHead
           id="duna-title"
-          label="Duna, for players"
           lead="Find a game, keep score, get your Sand Rating and watch it back. Your club cards sit in the same app."
           row
           title="Everything after “who’s playing?”"
         />
-        <div className="site-tiles">
+        <div className="site-tiles apps-tiles">
           <ConceptTile
             anchor="scorekeeper"
             body="Tap a side for each point. It keeps the server and every set, and the buttons on this card work."
@@ -207,13 +206,13 @@ export default function AppsPage() {
         className="site-wrap site-section"
         id="pro"
       >
-        <SectionHead
-          id="pro-title"
-          label="Duna Pro, for coaches and staff"
-          title="The coach’s day, in one app."
-        />
-        <div className="td site-showcase" data-theme="dark">
-          <div className="site-showcase__copy">
+        <SectionHead id="pro-title" title="The coach’s day, in one app." />
+        <Surface
+          className="td apps-pro"
+          data-theme="dark"
+          variant="night-court"
+        >
+          <div className="apps-pro__copy">
             <span aria-hidden="true" className="site-app__icon">
               <CrestMark />
             </span>
@@ -229,7 +228,7 @@ export default function AppsPage() {
               </ArrowLink>
             </div>
           </div>
-          <Reveal as="ol" className="site-showcase__list" rally>
+          <Reveal as="ol" className="apps-pro__list" rally>
             {PRO.map((feature) => (
               <li key={feature.name}>
                 <b>{feature.name}</b>
@@ -237,13 +236,12 @@ export default function AppsPage() {
               </li>
             ))}
           </Reveal>
-        </div>
+        </Surface>
       </section>
 
       <Split
         anchor="watch"
         id="watch-title"
-        label="Apple Watch"
         stage={
           <ConceptStage
             credit="Generated image"
@@ -275,7 +273,6 @@ export default function AppsPage() {
       >
         <SectionHead
           id="screens-title"
-          label="iPhone, iPad and the foldable"
           lead="Layouts follow the width of the window, not the name of the device. Nothing lives on only one size."
           title="One app, every screen you play with."
         />
@@ -286,20 +283,15 @@ export default function AppsPage() {
         aria-labelledby="apps-close-title"
         className="site-wrap site-section site-section--tight"
       >
-        <div className="site-final">
-          <p className="site-label">On the App Store</p>
-          <h2 className="site-h2" id="apps-close-title">
+        <Surface className="site-closer" variant="golden-hour">
+          <SectionHeadline id="apps-close-title">
             See you at the net.
-          </h2>
-          <div className="site-actions">
-            <AppStoreLink app="duna" />
-            <AppStoreLink app="dunaPro" />
-          </div>
-          <p className="site-meta">
-            Prefer the web? Find a game and book at{" "}
-            <a href={siteLinks.findGame}>duna.coach</a> too.
-          </p>
-        </div>
+          </SectionHeadline>
+          <p>Prefer the web? Find a game and book on duna.coach too.</p>
+          <LinkButton href={siteLinks.findGame} variant="light">
+            Find a game
+          </LinkButton>
+        </Surface>
       </section>
     </main>
   );

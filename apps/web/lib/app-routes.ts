@@ -7,11 +7,11 @@
  * same four verbs (Find · Play · Improve · Connect), the same grouping and the
  * same words. Play's root is Home (`/app`).
  *
- * EVERY page under `app/(legacy)/app/**` and `app/(next)/(app)/app/**` has an
- * entry (`lib/app-routes.test.ts` fails otherwise). A screen package that
- * rebuilds a page moves it to `app/(next)/(app)/app/…` and flips `rebuilt` to
- * true; the shell then navigates to it without a full page load. Pages still
- * in `(legacy)` are reached with a full page load (a different document).
+ * EVERY page under `app/(next)/(app)/app/**` has an entry
+ * (`lib/app-routes.test.ts` fails otherwise). Every page is on the design
+ * system since WEB-LAST (1 December 2026): the old `(legacy)` route group
+ * and its sheets are deleted, so every entry is `rebuilt` and the shell
+ * navigates to it without a full page load.
  */
 import type { GlyphName } from "@duna/ui/icons";
 
@@ -25,7 +25,7 @@ export interface AppRoute {
   /** One line under the title in menus and the command palette. */
   readonly summary: string;
   readonly icon: GlyphName;
-  /** On the design system in `app/(next)/(app)`. False: still in `(legacy)`. */
+  /** On the design system in `app/(next)/(app)`: true for every page today. */
   readonly rebuilt: boolean;
   /** Shown in the navigation (false for pages reached only from elsewhere). */
   readonly listed: boolean;
@@ -145,7 +145,7 @@ export const APP_ROUTES = {
     "Keep score live",
     "score",
     "Point by point, on court",
-    { listed: false },
+    { listed: false, rebuilt: true },
   ),
   checkout: route(
     "/app/checkout/[slug]",
@@ -153,7 +153,15 @@ export const APP_ROUTES = {
     "Checkout",
     "pay",
     "Join a session or event",
-    { listed: false },
+    { listed: false, rebuilt: true },
+  ),
+  lesson: route(
+    "/app/lessons/[orderId]",
+    "play",
+    "Pick a time",
+    "schedule",
+    "Choose the coach and time of a paid lesson",
+    { listed: false, rebuilt: true },
   ),
   bookingInvite: route(
     "/app/booking-invite/[inviteToken]",
@@ -161,6 +169,23 @@ export const APP_ROUTES = {
     "Booking invite",
     "user-plus",
     "A court booking you were invited to",
+    { listed: false, rebuilt: true },
+  ),
+
+  eventDay: route(
+    "/app/events/[slug]",
+    "play",
+    "My day",
+    "lit-court",
+    "Your court, your matches in order and what comes next at an event",
+    { listed: false, rebuilt: true },
+  ),
+  eventScore: route(
+    "/app/events/[slug]/score/[matchId]",
+    "play",
+    "Keep score",
+    "score",
+    "Call each point of an event match from your phone",
     { listed: false, rebuilt: true },
   ),
 
@@ -187,6 +212,7 @@ export const APP_ROUTES = {
     "Film",
     "film",
     "Record, review and share your games",
+    { rebuilt: true },
   ),
   videoDetail: route(
     "/app/video/[videoId]",
@@ -194,7 +220,7 @@ export const APP_ROUTES = {
     "Film",
     "film",
     "One recording",
-    { listed: false },
+    { listed: false, rebuilt: true },
   ),
   health: route(
     "/app/health",
@@ -202,6 +228,7 @@ export const APP_ROUTES = {
     "Health",
     "heart-rate",
     "Readiness, sleep and match-day trends",
+    { rebuilt: true },
   ),
   profile: route(
     "/app/profile",
@@ -219,14 +246,15 @@ export const APP_ROUTES = {
     "Messages",
     "message",
     "Clubs, coaches and the people you play with",
+    { rebuilt: true },
   ),
   messagesConnect: route(
     "/app/messages/connect",
     "connect",
     "Connect a channel",
     "phone-bubble",
-    "Text and email for your messages",
-    { listed: false },
+    "Text messages on your phone",
+    { listed: false, rebuilt: true },
   ),
   wallet: route(
     "/app/wallet",
@@ -239,10 +267,10 @@ export const APP_ROUTES = {
   predictions: route(
     "/app/wallet/predictions",
     "connect",
-    "Predictions",
+    "My picks",
     "podium",
-    "Your picks on pro events",
-    { listed: false, adultOnly: true },
+    "Free-play picks on pro events",
+    { listed: false, adultOnly: true, rebuilt: true },
   ),
   settings: route(
     "/app/settings",

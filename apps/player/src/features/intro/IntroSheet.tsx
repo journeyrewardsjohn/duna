@@ -21,7 +21,6 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import {
-  Icon,
   Rally,
   Text,
   ThemeOverride,
@@ -33,6 +32,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IntroArt, useGroundColors } from "./IntroArt";
 import { INTROS, introFor, type Intro, type IntroKey } from "./intro-content";
+import { CloseControl } from "../../shared/BackControl";
 
 export type IntroRequest =
   | { readonly kind: "section"; readonly key: IntroKey }
@@ -164,8 +164,7 @@ export function IntroSheet({
   const current = pages[index] ?? pages[0];
   if (current) seen.current.add(current.key);
   const ground = useGroundColors(current?.ground ?? "night-court");
-  const dark =
-    current?.ground === "night-court" || current?.ground === "tidewater";
+  const dark = current?.ground === "night-court";
   const last = index >= pages.length - 1;
 
   const close = () => onClose([...seen.current]);
@@ -247,16 +246,7 @@ export function IntroSheet({
                   What's in Duna
                 </Text>
               ) : null}
-              <Pressable
-                accessibilityLabel="Close"
-                accessibilityRole="button"
-                hitSlop={8}
-                onPress={close}
-                style={[styles.close, { backgroundColor: ground.soft }]}
-                testID="intro-close"
-              >
-                <Icon color={ground.ink} name="close" size="control" />
-              </Pressable>
+              <CloseControl onPress={close} testID="intro-close" />
             </View>
             <ScrollView
               horizontal
@@ -374,13 +364,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   barAction: { minHeight: 44, minWidth: 44, justifyContent: "center" },
-  close: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   page: { flex: 1, justifyContent: "center", gap: 28 },
   point: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   pointMark: {

@@ -1,7 +1,8 @@
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import { formatMoney } from "@duna/core";
 import { hqHref } from "@duna/core/hq-routes";
 import { localDateOf } from "@duna/scheduling";
-import { Chip, NotConfigured } from "@duna/ui/tideline";
+import { Chip } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageSection } from "@/components/shell/page-header";
@@ -200,11 +201,10 @@ export default async function TeamPayPage() {
           payroll or work out tax.
         </p>
         {payouts?.state === "ok" && payouts.data.ready ? null : (
-          <NotConfigured
+          <SetupNeeded
             compact
             feature="Paying contractors through Duna Pay"
             needs="a review by the club owner and counsel"
-            owner={`Duna, for ${context.organization}`}
           />
         )}
       </PageSection>

@@ -29,17 +29,17 @@ function searchText(player: ProFinderPlayer) {
 
 function PlayerRow({ player }: { readonly player: ProFinderPlayer }) {
   return (
-    <Link className="site-player" href={player.publicPath}>
-      <span className="td-num site-player__rank">{player.worldRank}</span>
+    <Link className="pro-person" href={player.publicPath}>
+      <span className="td-num pro-person__rank">{player.worldRank}</span>
       <Avatar name={player.displayName} size="sm" src={player.avatarUrl} />
-      <span className="site-player__name">
+      <span className="pro-person__name">
         <b>{player.displayName}</b>
         <span className="site-meta">
           {player.countryCode ?? "Country not listed"} ·{" "}
           <span className="td-num">{player.points.toFixed(0)}</span> pts
         </span>
       </span>
-      <span className="site-player__rating">
+      <span className="pro-person__rating">
         {player.sandRating !== undefined ? (
           <>
             <span className="site-meta">Sand Rating</span>
@@ -86,8 +86,8 @@ export function PlayerFinder({
   }, [deferred, players]);
   const searching = deferred.length >= 2;
   return (
-    <div className="site-finder">
-      <div className="site-finder__bar">
+    <div className="pro-finder">
+      <div className="pro-finder__bar">
         <Input
           aria-label="Search players by name or country"
           icon={<Icon name="search" />}
@@ -110,9 +110,9 @@ export function PlayerFinder({
         {searching ? `${results.length} players found` : ""}
       </p>
       {searching && results.length === 0 ? (
-        <p className="site-empty">No ranked player matches “{query.trim()}”.</p>
+        <p className="pro-quiet">No ranked player matches “{query.trim()}”.</p>
       ) : (
-        <ol className="site-players">
+        <ol className="pro-people">
           {(searching ? results : top).map((player) => (
             <li key={player.id}>
               <PlayerRow player={player} />

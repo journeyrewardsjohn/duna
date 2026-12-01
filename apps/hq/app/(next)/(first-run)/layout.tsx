@@ -1,4 +1,4 @@
-import { Toaster } from "@duna/ui/tideline";
+import { HoldUnsavedInput, Toaster } from "@duna/ui/tideline";
 import type { ReactNode } from "react";
 import { FirstRunFrame } from "@/components/setup/first-run-frame";
 import "@/components/setup/setup.css";
@@ -11,9 +11,11 @@ export default function FirstRunLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   return (
-    <FirstRunFrame>
-      {children}
-      <Toaster />
-    </FirstRunFrame>
+    <HoldUnsavedInput>
+      <FirstRunFrame>
+        {children}
+        <Toaster />
+      </FirstRunFrame>
+    </HoldUnsavedInput>
   );
 }

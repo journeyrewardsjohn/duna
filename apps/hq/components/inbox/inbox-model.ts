@@ -195,6 +195,11 @@ export interface ChannelStatus {
 
 export function channelStatuses(
   availability: Readonly<Record<ConciergeChannel, ChannelAvailability>>,
+  /**
+   * The reader is the club's owner or an admin: only they are told what a
+   * channel needs. Everyone else reads who at the club can set it up.
+   */
+  seesSetup = false,
 ): ChannelStatus[] {
   return (Object.keys(channelLabels) as ConciergeChannel[]).map((channel) => {
     const value = availability[channel];
@@ -221,7 +226,11 @@ export function channelStatuses(
       channel,
       label: channelLabels[channel],
       state: "not-set-up",
-      detail: `Not set up yet: needs ${channelNeeds[channel]}. Until then people who chose it get the Duna app instead.`,
+      detail: `${
+        seesSetup
+          ? `Not set up yet: needs ${channelNeeds[channel]}.`
+          : "Not available yet: an owner or admin of your club can get it set up."
+      } Until then people who chose it get the Duna app instead.`,
     };
   });
 }

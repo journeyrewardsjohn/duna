@@ -1,5 +1,11 @@
 "use client";
 
+/* eslint-disable @typescript-eslint/no-require-imports --
+   Each part is also required for the server alone, behind
+   `typeof window === "undefined"` (a constant the bundler folds, so the
+   browser build drops the branch): the server then draws the part in place
+   instead of streaming it as a hidden segment. See `defer-hydration.tsx`. */
+
 /**
  * The public site's islands below the first screen, hydrated after it has
  * settled (`deferHydration`): the server still renders each one in full, so
@@ -10,114 +16,100 @@
  * first-view script. See docs/design/website-performance.md §7.
  */
 import type { ComponentProps } from "react";
-import type { ConceptAskDuna } from "./concepts/concept-ask-duna";
-import type { ConceptConcierge } from "./concepts/concept-concierge";
-import type { ConceptDrill } from "./concepts/concept-drill";
 import type { ConceptFilm } from "./concepts/concept-film";
-import type { ConceptMemberPass } from "./concepts/concept-member-pass";
 import type { ConceptOpenGame } from "./concepts/concept-open-game";
-import type { ConceptPayout } from "./concepts/concept-payout";
 import type { ConceptRating } from "./concepts/concept-rating";
 import type { ConceptScore } from "./concepts/concept-score";
-import type { ConceptSetupRead } from "./concepts/concept-setup-read";
-import type { ConceptTeamWeek } from "./concepts/concept-team-week";
 import type { ConceptWatch } from "./concepts/concept-watch";
 import { deferHydration } from "./defer-hydration";
-import type { StoryScroller } from "./home/story-scroller";
 import type { PlayerFinder } from "./pro/player-finder";
-
-export const LaterConceptAskDuna = deferHydration<
-  ComponentProps<typeof ConceptAskDuna>
->(() =>
-  import("./concepts/concept-ask-duna").then((module) => module.ConceptAskDuna),
-);
-
-export const LaterConceptConcierge = deferHydration<
-  ComponentProps<typeof ConceptConcierge>
->(() =>
-  import("./concepts/concept-concierge").then(
-    (module) => module.ConceptConcierge,
-  ),
-);
-
-export const LaterConceptDrill = deferHydration<
-  ComponentProps<typeof ConceptDrill>
->(() =>
-  import("./concepts/concept-drill").then((module) => module.ConceptDrill),
-);
 
 export const LaterConceptFilm = deferHydration<
   ComponentProps<typeof ConceptFilm>
->(() => import("./concepts/concept-film").then((module) => module.ConceptFilm));
-
-export const LaterConceptMemberPass = deferHydration<
-  ComponentProps<typeof ConceptMemberPass>
->(() =>
-  import("./concepts/concept-member-pass").then(
-    (module) => module.ConceptMemberPass,
-  ),
+>(
+  () => import("./concepts/concept-film").then((module) => module.ConceptFilm),
+  typeof window === "undefined"
+    ? (
+        require("./concepts/concept-film") as typeof import("./concepts/concept-film")
+      ).ConceptFilm
+    : undefined,
 );
 
 export const LaterConceptOpenGame = deferHydration<
   ComponentProps<typeof ConceptOpenGame>
->(() =>
-  import("./concepts/concept-open-game").then(
-    (module) => module.ConceptOpenGame,
-  ),
-);
-
-export const LaterConceptPayout = deferHydration<
-  ComponentProps<typeof ConceptPayout>
->(() =>
-  import("./concepts/concept-payout").then((module) => module.ConceptPayout),
+>(
+  () =>
+    import("./concepts/concept-open-game").then(
+      (module) => module.ConceptOpenGame,
+    ),
+  typeof window === "undefined"
+    ? (
+        require("./concepts/concept-open-game") as typeof import("./concepts/concept-open-game")
+      ).ConceptOpenGame
+    : undefined,
 );
 
 export const LaterConceptRating = deferHydration<
   ComponentProps<typeof ConceptRating>
->(() =>
-  import("./concepts/concept-rating").then((module) => module.ConceptRating),
+>(
+  () =>
+    import("./concepts/concept-rating").then((module) => module.ConceptRating),
+  typeof window === "undefined"
+    ? (
+        require("./concepts/concept-rating") as typeof import("./concepts/concept-rating")
+      ).ConceptRating
+    : undefined,
 );
 
 export const LaterConceptScore = deferHydration<
   ComponentProps<typeof ConceptScore>
->(() =>
-  import("./concepts/concept-score").then((module) => module.ConceptScore),
-);
-
-export const LaterConceptSetupRead = deferHydration<
-  ComponentProps<typeof ConceptSetupRead>
->(() =>
-  import("./concepts/concept-setup-read").then(
-    (module) => module.ConceptSetupRead,
-  ),
-);
-
-export const LaterConceptTeamWeek = deferHydration<
-  ComponentProps<typeof ConceptTeamWeek>
->(() =>
-  import("./concepts/concept-team-week").then(
-    (module) => module.ConceptTeamWeek,
-  ),
+>(
+  () =>
+    import("./concepts/concept-score").then((module) => module.ConceptScore),
+  typeof window === "undefined"
+    ? (
+        require("./concepts/concept-score") as typeof import("./concepts/concept-score")
+      ).ConceptScore
+    : undefined,
 );
 
 export const LaterConceptWatch = deferHydration<
   ComponentProps<typeof ConceptWatch>
->(() =>
-  import("./concepts/concept-watch").then((module) => module.ConceptWatch),
+>(
+  () =>
+    import("./concepts/concept-watch").then((module) => module.ConceptWatch),
+  typeof window === "undefined"
+    ? (
+        require("./concepts/concept-watch") as typeof import("./concepts/concept-watch")
+      ).ConceptWatch
+    : undefined,
 );
 
-export const LaterStoryScroller = deferHydration<
-  ComponentProps<typeof StoryScroller>
->(() => import("./home/story-scroller").then((module) => module.StoryScroller));
-
-export const LaterFeeCalculator = deferHydration<Record<string, never>>(() =>
-  import("./pricing/fee-calculator").then((module) => module.FeeCalculator),
+export const LaterFeeCalculator = deferHydration<Record<string, never>>(
+  () =>
+    import("./pricing/fee-calculator").then((module) => module.FeeCalculator),
+  typeof window === "undefined"
+    ? (
+        require("./pricing/fee-calculator") as typeof import("./pricing/fee-calculator")
+      ).FeeCalculator
+    : undefined,
 );
 
 export const LaterPlayerFinder = deferHydration<
   ComponentProps<typeof PlayerFinder>
->(() => import("./pro/player-finder").then((module) => module.PlayerFinder));
+>(
+  () => import("./pro/player-finder").then((module) => module.PlayerFinder),
+  typeof window === "undefined"
+    ? (require("./pro/player-finder") as typeof import("./pro/player-finder"))
+        .PlayerFinder
+    : undefined,
+);
 
-export const LaterRatingStory = deferHydration<Record<string, never>>(() =>
-  import("./rating/rating-story").then((module) => module.RatingStory),
+export const LaterRatingStory = deferHydration<Record<string, never>>(
+  () => import("./rating/rating-story").then((module) => module.RatingStory),
+  typeof window === "undefined"
+    ? (
+        require("./rating/rating-story") as typeof import("./rating/rating-story")
+      ).RatingStory
+    : undefined,
 );

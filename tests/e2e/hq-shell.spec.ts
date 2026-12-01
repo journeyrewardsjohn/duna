@@ -179,11 +179,22 @@ test("a page not rebuilt yet opens from the new shell, and Today opens from it",
   await page.getByRole("link", { name: "Add a place" }).first().click();
   await expect(page).toHaveURL(hq("/setup/places/create"));
   await expect(page.locator(".hqs")).toHaveCount(1);
-  // The classic drill studio is the page still on the old design.
-  await page.goto(hq("/training/drills/classic"));
-  await expect(page.locator(".hqs")).toHaveCount(0);
+  // The place layout studio is on the new shell too (H-LAST-2), under the
+  // place's tabs.
+  await page.goto(
+    hq("/setup/places/10000000-0000-4000-8000-000000000101/layout"),
+  );
+  await expect(page.locator(".hqs")).toHaveCount(1);
   await page
-    .getByRole("navigation", { name: "Operator modules" })
+    .getByRole("navigation", { name: "Beach Elite Training Center" })
+    .getByRole("link", { name: "Overview" })
+    .click();
+  await expect(page).toHaveURL(
+    hq("/setup/places/10000000-0000-4000-8000-000000000101"),
+  );
+  await expect(page.locator(".hqs")).toHaveCount(1);
+  await page
+    .getByRole("navigation", { name: "Duna HQ" })
     .getByRole("link", { name: "Today", exact: true })
     .click();
   await expect(page).toHaveURL(hq("/"));
@@ -219,7 +230,8 @@ test("Today on a club's first day says what to do next", async ({
     page.getByText("Your numbers start with your first booking."),
   ).toBeVisible();
   await expect(
-    page.getByText("Online payments isn't set up yet"),
+    // Whoever may set up Duna Pay reads "set up"; anyone else the plain sentence.
+    page.getByText(/Online payments isn't (set up|available) yet/),
   ).toBeVisible();
   await expect(
     page.getByRole("progressbar", {

@@ -45,10 +45,10 @@ const CLUB_LIMIT = 4;
 
 export type FindStep = "where" | "when" | "what";
 /** Legacy sheets Find still opens over itself (coach profile, Pro Tour). */
-export type FindOverlay =
-  | { readonly kind: "pro-tour"; readonly slug?: string }
-  | { readonly kind: "coach"; readonly coach: MobileCoach }
-  | null;
+export type FindOverlay = {
+  readonly kind: "coach";
+  readonly coach: MobileCoach;
+} | null;
 export type LocationStatus = "unknown" | "granted" | "denied" | "locating";
 export type SessionsStatus = "idle" | "loading" | "ready" | "error";
 

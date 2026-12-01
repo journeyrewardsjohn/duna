@@ -1,7 +1,9 @@
 "use server";
 
+import { notSetUpMessage } from "@/lib/setup-message";
 import type {
   trainingDrillsFiltersSchema,
+  trainingDrillsInterpretInputSchema,
   trainingDrillsPurchaseInputSchema,
   trainingDrillsSaveListingInputSchema,
   trainingDrillsSaveVersionInputSchema,
@@ -53,6 +55,20 @@ const notConfiguredWords: Record<string, string> = {
   purchase: "The drill store isn't available right now. Nothing was bought.",
 };
 
+/** Said by role: only the owner or an admin reads what is missing. */
+const notSetUpByAction: Record<string, Parameters<typeof notSetUpMessage>[0]> =
+  {
+    interpretDrill: {
+      feature: "Duna writing the coaching notes",
+      needs: "Duna's AI service",
+    },
+    describeDrill: {
+      feature: "Describing a drill",
+      needs: "Duna's AI service",
+      nothing: "Nothing was changed; you can draw the drill yourself.",
+    },
+  };
+
 async function run<T>(
   action: string,
   perform: () => Promise<T>,
@@ -83,7 +99,9 @@ async function run<T>(
         code: "not-configured",
         message:
           notConfiguredWords[action] ??
-          "This isn't configured yet in this environment (it needs Duna Database). Nothing was changed.",
+          (await notSetUpMessage(
+            notSetUpByAction[action] ?? { needs: "Duna Database" },
+          )),
         reference: requestId,
       };
     }
@@ -307,19 +325,21 @@ export async function drillForPlanAction(drillId: string) {
 export async function searchLibraryAction(
   input: z.input<typeof trainingDrillsFiltersSchema> & {
     readonly scope: "personal" | "club" | "duna" | "purchased" | "store";
+    readonly archived?: boolean;
   },
 ) {
   return run(
     "searchLibrary",
     async () => {
       const caller = await getServerCaller();
-      const { scope, ...filters } = input;
+      const { scope, archived, ...filters } = input;
       if (scope === "store") {
         const store = await caller.operator.trainingDrills.store(filters);
         return { kind: "store" as const, ...store };
       }
       const library = await caller.operator.trainingDrills.library({
         scope,
+        ...(archived ? { archived: true } : {}),
         ...filters,
       });
       return { kind: "library" as const, ...library };
@@ -338,6 +358,49 @@ export async function saveDrillAction(
       idempotencyKey: uuid(input.idempotencyKey),
     });
   });
+}
+
+/** Archive or restore a drill (the people who may edit it). */
+export async function archiveDrillAction(input: {
+  readonly drillId: string;
+  readonly archived: boolean;
+}) {
+  return run(input.archived ? "archiveDrill" : "restoreDrill", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.trainingDrills.archive(input);
+  });
+}
+
+/**
+ * "Describe a drill": Duna's proposed scene for the coach's words. Saves
+ * nothing; the coach reviews it, then edits, saves or discards it.
+ */
+export async function describeDrillAction(description: string) {
+  return run(
+    "describeDrill",
+    async () => {
+      const caller = await getServerCaller();
+      return caller.operator.trainingDrills.describe({ description });
+    },
+    { revalidate: false },
+  );
+}
+
+/**
+ * "Write the coaching notes": Duna's coaching words for the coach's drawing
+ * (the classic editor's "Interpret with Sol"). Saves nothing.
+ */
+export async function interpretDrillAction(
+  input: z.input<typeof trainingDrillsInterpretInputSchema>,
+) {
+  return run(
+    "interpretDrill",
+    async () => {
+      const caller = await getServerCaller();
+      return caller.operator.trainingDrills.interpret(input);
+    },
+    { revalidate: false },
+  );
 }
 
 export async function setDrillScopeAction(input: {

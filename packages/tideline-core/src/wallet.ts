@@ -469,6 +469,18 @@ export interface CardFact {
   readonly kind: CardFactKind;
   /** Already formatted: "8 credits", "To Nov 2027", "Thu 7:00 PM". */
   readonly text: string;
+  /**
+   * A balance. When set, the face shows this number as the largest thing on
+   * the card, with `unit` under it, instead of the small fact chip.
+   */
+  readonly count?: number;
+  readonly unit?: string;
+}
+
+/** A club credit balance as the card's fact; zero is a balance too. */
+export function creditsFact(count: number): CardFact {
+  const unit = count === 1 ? "credit" : "credits";
+  return { kind: "credits", text: `${count} ${unit}`, count, unit };
 }
 
 export interface CardStateChip {
@@ -879,13 +891,10 @@ export function clubSummaryCard(
     summary.membershipCancellationEffectiveAt ??
     summary.membershipCurrentPeriodEndsAt;
   const tz = options.timeZone ? { timeZone: options.timeZone } : {};
+  // The club's balance leads the card, at zero too: it is what "Add
+  // credits" changes. A closed wallet has no balance to show.
   const credits =
-    summary.credits > 0
-      ? {
-          kind: "credits" as const,
-          text: `${summary.credits} credit${summary.credits === 1 ? "" : "s"}`,
-        }
-      : null;
+    summary.status === "closed" ? null : creditsFact(summary.credits);
   const valid =
     end && status !== "pending"
       ? {

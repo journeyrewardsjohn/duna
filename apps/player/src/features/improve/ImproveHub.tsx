@@ -1,16 +1,16 @@
 /**
- * Improve's root (M-P7), rebuilt from a list of five links. A Tidewater band
- * (a brand ground beyond Salt) carries the one Jost title and the player's
- * Sand Rating as the most important fact: the figure, what moved it, their
- * last five results as drawn marks, and bars that rise on arrival. Tapping it
- * opens the Sand Rating. Below, on the reading ground, a door for every other
- * Improve destination, each with a drawn brand mark (Film, Health, Training)
- * or, for the profile, the player's own photo or initials.
+ * Improve's root in the Duna Live look (M-LOOK): one Night court surface
+ * carrying the Jost title, the player's Sand Rating on glass (the figure
+ * rising in, what moved it, the last three results, bars that grow on
+ * arrival; it rolls when a new result changes it), then a glass door for
+ * every other Improve destination with its Tideline icon, one line, and one
+ * live fact where the app already has it (Training: the next session). Film
+ * and Health show no fact: the hub holds none of their data and invents none.
  *
- * Every destination the old hub listed is here (`routesForTab("improve")`):
- * nothing a player could reach before is lost. Doors have pressed states and
- * a haptic; entrances run under the watchdog; side by side (open Duo, iPad)
- * the open destination is marked selected.
+ * Every destination the hub listed is here (`routesForTab("improve")`):
+ * nothing a player could reach before is lost. Doors have a pressed state and
+ * a light haptic; entrances never gate the screen; side by side (open Duo,
+ * iPad) the open destination is marked selected.
  */
 import {
   Animated,
@@ -18,12 +18,11 @@ import {
   ScrollView,
   StyleSheet,
   View,
-  type ViewStyle,
 } from "react-native";
 import { demoPlayer } from "@duna/core/demo";
 import {
   Icon,
-  Numerals,
+  NumberRoll,
   Rise,
   Text,
   Title,
@@ -33,18 +32,22 @@ import {
 import { useContext } from "react";
 import { usePlayerRuntime } from "../../../runtime";
 import { ROUTES, routesForTab, type RouteKey } from "../../app/router";
-import { BrandBand } from "../../app/BrandBand";
+import { BandGlass, BrandBand, GlassDoor } from "../../app/BrandBand";
 import { useShell } from "../../app/ShellContext";
 import { ShellStatus } from "../../app/ShellStatus";
 import type { RouteEntry } from "../../app/shell-state";
 import { SideBySideContext, usePaneEdges } from "../../app/ui";
+import { useEntrance } from "../../shared/entrance";
 import { PersonAvatar } from "../../shared/PersonAvatar";
-import { CrestBackdrop, DoorArt, useEntrance } from "../connect/DoorArt";
+import { IMPROVE_DOORS, nextTrainingFact } from "../connect/hub-doors";
 import { useHomeModel } from "../home/HomeScreen";
 import { useLargeText } from "../messages/parts";
-import { IMPROVE_DOORS } from "../connect/hub-doors";
+import { ratingFigure } from "../rating/rating-model";
+import { previewTraining } from "../training/preview-training";
+import { useRatedPlayer } from "../rating/use-rated-player";
 
-const PRESSED: ViewStyle = { opacity: 0.86, transform: [{ scale: 0.98 }] };
+/** How many recent results the hero shows. */
+const TREND = 3;
 
 /** Five bars rising to the latest, the shape of a rating over time. */
 function RisingBars({ color }: { readonly color: string }) {
@@ -74,19 +77,19 @@ function RisingBars({ color }: { readonly color: string }) {
   );
 }
 
-function RatingDoor({ selected }: { readonly selected: boolean }) {
+function RatingHero({ selected }: { readonly selected: boolean }) {
   const shell = useShell();
   const haptics = useHaptics();
-  const { tokens } = useTheme();
+  const { colors, tokens } = useTheme();
   const { model } = useHomeModel();
+  const rated = useRatedPlayer();
   const rating = model?.rating;
-  const value = rating?.value;
-  const figure =
-    value === null || value === undefined ? null : value.toFixed(2);
-  const form = rating?.form ?? [];
+  // The same player and the same rule as the Sand Rating's ring.
+  const figure = ratingFigure(rated.player?.rating);
+  const form = (rating?.form ?? []).slice(0, TREND);
   const label = [
     "Sand Rating",
-    figure ?? "Not rated yet",
+    figure ?? (rated.loading ? "Loading" : "Not rated yet"),
     rating?.summary,
     form.length
       ? `Last ${form.length}: ${form.map((r) => (r === "W" ? "won" : "lost")).join(", ")}`
@@ -95,92 +98,97 @@ function RatingDoor({ selected }: { readonly selected: boolean }) {
     .filter(Boolean)
     .join(". ");
   return (
-    <Pressable
-      accessibilityHint="Opens your Sand Rating"
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={() => {
-        haptics.confirmed(0);
-        shell.open("performance");
-      }}
-      style={({ pressed }) => [
-        styles.rating,
-        {
-          borderRadius: tokens.radius.xl,
-          padding: tokens.space["4"],
-          gap: tokens.space["3"],
-          backgroundColor: selected
-            ? "rgba(244,242,236,0.24)"
-            : "rgba(244,242,236,0.12)",
-          borderColor: selected ? tokens.brand.salt : "rgba(244,242,236,0.28)",
-        },
-        pressed ? PRESSED : null,
-      ]}
-      testID="improve-door-performance"
-    >
-      <View style={styles.ratingTop}>
-        <View style={styles.flex}>
-          <Text
-            style={{ color: tokens.brand.dune }}
-            variant="phone-meta"
-            weight={600}
-          >
-            Sand Rating
-          </Text>
-          {figure ? (
-            <Numerals style={{ color: tokens.brand.salt }} variant="figure">
-              {figure}
-            </Numerals>
-          ) : (
-            <Text style={{ color: tokens.brand.salt }} variant="phone-heading">
-              Not rated yet
-            </Text>
-          )}
-        </View>
-        <RisingBars color={tokens.brand.salt} />
-      </View>
-      <Text style={{ color: tokens.brand.salt }} variant="phone-meta">
-        {rating?.summary ?? ROUTES.performance.summary}
-      </Text>
-      {form.length ? (
-        <View style={[styles.form, { gap: tokens.space["1"] }]}>
-          {form.map((result, index) => (
-            <View
-              key={index}
-              style={[
-                styles.formDot,
-                {
-                  backgroundColor:
-                    result === "W" ? tokens.brand.dune : "transparent",
-                  borderColor: tokens.brand.dune,
-                },
-              ]}
-            />
-          ))}
-          <Text
-            style={{ color: tokens.brand.dune, marginLeft: 4 }}
-            variant="phone-meta"
-          >
-            {`Last ${form.length}`}
-          </Text>
-        </View>
-      ) : null}
-      <View style={styles.more}>
-        <Text
-          style={{ color: tokens.brand.salt }}
-          variant="phone-meta"
-          weight={600}
+    <Rise delay={80}>
+      <Pressable
+        accessibilityHint="Opens your Sand Rating"
+        accessibilityLabel={label}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        onPress={() => {
+          haptics.selection();
+          shell.open("performance");
+        }}
+        style={({ pressed }) => (pressed ? styles.pressed : null)}
+        testID="improve-door-performance"
+      >
+        <BandGlass
+          style={[
+            { gap: tokens.space["3"] },
+            selected ? { borderColor: tokens.brand.dune } : null,
+          ]}
         >
-          Your rating and what counts
-        </Text>
-        <Icon color={tokens.brand.salt} name="chevron-right" size="inline" />
-      </View>
-    </Pressable>
+          <View style={styles.heroTop}>
+            <View style={styles.flex}>
+              <Text
+                style={{ color: tokens.brand.dune }}
+                variant="phone-meta"
+                weight={600}
+              >
+                Sand Rating
+              </Text>
+              {figure ? (
+                <Rise delay={160}>
+                  <NumberRoll
+                    label="Sand Rating"
+                    style={{ color: colors["on-sf"] }}
+                    value={figure}
+                    variant="figure"
+                  />
+                </Rise>
+              ) : (
+                <Text
+                  style={{ color: colors["on-sf"] }}
+                  variant="phone-heading"
+                >
+                  {rated.loading ? "Loading…" : "Not rated yet"}
+                </Text>
+              )}
+            </View>
+            <RisingBars color={colors["on-sf"]} />
+          </View>
+          <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
+            {rating?.summary ?? ROUTES.performance.summary}
+          </Text>
+          {form.length ? (
+            <View style={[styles.form, { gap: tokens.space["1"] }]}>
+              {form.map((result, index) => (
+                <View
+                  key={index}
+                  style={[
+                    styles.formDot,
+                    {
+                      backgroundColor:
+                        result === "W" ? tokens.brand.dune : "transparent",
+                      borderColor: tokens.brand.dune,
+                    },
+                  ]}
+                />
+              ))}
+              <Text
+                style={{ color: tokens.brand.dune, marginLeft: 4 }}
+                variant="phone-meta"
+              >
+                {`Last ${form.length}`}
+              </Text>
+            </View>
+          ) : null}
+          <View style={styles.more}>
+            <Text
+              style={{ color: colors["on-sf"] }}
+              variant="phone-meta"
+              weight={600}
+            >
+              Your rating and what counts
+            </Text>
+            <Icon color={colors["on-sf"]} name="chevron-right" size="inline" />
+          </View>
+        </BandGlass>
+      </Pressable>
+    </Rise>
   );
 }
 
-/** A destination's door on the reading ground. */
+/** A destination's glass door. */
 function ImproveDoor({
   route,
   selected,
@@ -193,63 +201,42 @@ function ImproveDoor({
   readonly stacked: boolean;
 }) {
   const shell = useShell();
-  const haptics = useHaptics();
   const runtime = usePlayerRuntime();
-  const { colors, tokens } = useTheme();
   const door = IMPROVE_DOORS[route as keyof typeof IMPROVE_DOORS];
   const definition = ROUTES[route];
   const player = runtime.dashboard?.player ?? demoPlayer;
   const line =
     route === "you" ? `${player.displayName} · @${player.handle}` : door.line;
+  // The same workspace the Training screen shows (the preview one in preview).
+  const training =
+    runtime.training ??
+    (runtime.mode === "preview" ? previewTraining() : undefined);
+  const fact =
+    route === "training"
+      ? nextTrainingFact(training?.upcomingEvents, Date.now())
+      : null;
   return (
-    <Rise delay={120 + index * 90}>
-      <Pressable
-        accessibilityHint={`Opens ${definition.title}`}
-        accessibilityLabel={`${definition.title}. ${line}`}
-        accessibilityRole="button"
-        accessibilityState={{ selected }}
-        onPress={() => {
-          haptics.confirmed(0);
-          shell.open(route);
-        }}
-        style={({ pressed }) => [
-          styles.door,
-          stacked ? styles.doorStacked : null,
-          {
-            borderRadius: tokens.radius.xl,
-            padding: tokens.space["4"],
-            gap: tokens.space["3"],
-            backgroundColor: selected ? colors.selected : colors.surface,
-            borderColor: selected ? colors.action : colors.line,
-          },
-          pressed ? PRESSED : null,
-        ]}
-        testID={`improve-door-${route}`}
-      >
-        {door.art === "avatar" ? (
+    <GlassDoor
+      delay={160 + index * 80}
+      fact={fact}
+      icon={door.icon === "avatar" ? undefined : door.icon}
+      leading={
+        door.icon === "avatar" ? (
           <PersonAvatar
             name={player.displayName}
             photoUrl={player.avatarUrl}
             ring
-            size={44}
+            size={40}
           />
-        ) : (
-          <DoorArt kind={door.art} lead={220 + index * 90} size={44} />
-        )}
-        <View style={stacked ? styles.flex : null}>
-          <Text
-            tone={selected ? "on-selected" : "text"}
-            variant="phone-body"
-            weight={600}
-          >
-            {definition.title}
-          </Text>
-          <Text numberOfLines={3} tone="text-2" variant="phone-meta">
-            {line}
-          </Text>
-        </View>
-      </Pressable>
-    </Rise>
+        ) : undefined
+      }
+      line={line}
+      onPress={() => shell.open(route)}
+      selected={selected}
+      stacked={stacked}
+      testID={`improve-door-${route}`}
+      title={definition.title}
+    />
   );
 }
 
@@ -266,79 +253,62 @@ export function ImproveHub({
   const doors = routesForTab("improve").filter(
     (route) => route !== "performance",
   );
-  const band = tokens.ramp["tideblue-600"];
   return (
     <ScrollView
-      contentContainerStyle={{
-        paddingBottom: edges.bottom + tokens.space["8"],
-      }}
-      style={{ backgroundColor: colors.ground }}
+      contentContainerStyle={styles.grow}
+      style={{ backgroundColor: colors["sf-night-court-base"] }}
       testID="hub-improve"
     >
       <BrandBand
-        ground={band}
         style={[
-          styles.band,
+          styles.grow,
           {
             paddingTop: edges.top + tokens.space["4"],
             paddingLeft: edges.left + tokens.space["4"],
             paddingRight: edges.right + tokens.space["4"],
-            paddingBottom: tokens.space["5"],
-            gap: tokens.space["3"],
+            paddingBottom: edges.bottom + tokens.space["8"],
+            gap: tokens.space["4"],
           },
         ]}
         testID="improve-band"
       >
-        <View style={[styles.backdrop, { top: edges.top + 20 }]}>
-          <CrestBackdrop
-            color={tokens.brand.salt}
-            height={200}
-            opacity={0.12}
-          />
-        </View>
         <Rise>
           <View style={{ gap: tokens.space["1"] }}>
-            <Title style={{ color: tokens.brand.salt }}>Improve</Title>
-            <Text style={{ color: tokens.brand.salt }} variant="phone-meta">
+            <Title style={{ color: colors["on-sf"] }}>Improve</Title>
+            <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
               Sand Rating, film, health and training
             </Text>
           </View>
         </Rise>
         <ShellStatus />
-        <RatingDoor selected={shown === "performance"} />
+        <RatingHero selected={shown === "performance"} />
+        <View
+          style={[
+            large ? styles.doorsStacked : styles.doors,
+            { gap: tokens.space["3"] },
+          ]}
+        >
+          {doors.map((route, index) => (
+            <View key={route} style={large ? null : styles.cell}>
+              <ImproveDoor
+                index={index}
+                route={route}
+                selected={shown === route}
+                stacked={large}
+              />
+            </View>
+          ))}
+        </View>
       </BrandBand>
-      <View
-        style={[
-          large ? styles.doorsStacked : styles.doors,
-          {
-            paddingTop: tokens.space["5"],
-            paddingLeft: edges.left + tokens.space["4"],
-            paddingRight: edges.right + tokens.space["4"],
-            gap: tokens.space["3"],
-          },
-        ]}
-      >
-        {doors.map((route, index) => (
-          <View key={route} style={large ? null : styles.cell}>
-            <ImproveDoor
-              index={index}
-              route={route}
-              selected={shown === route}
-              stacked={large}
-            />
-          </View>
-        ))}
-      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  band: { overflow: "hidden" },
-  backdrop: { position: "absolute", right: -30, top: 4 },
-  rating: { borderWidth: StyleSheet.hairlineWidth },
-  ratingTop: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
+  grow: { flexGrow: 1 },
+  pressed: { opacity: 0.86, transform: [{ scale: 0.98 }] },
+  heroTop: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
   bars: { flexDirection: "row", alignItems: "flex-end", gap: 5, height: 40 },
   form: { flexDirection: "row", alignItems: "center" },
   formDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5 },
@@ -346,6 +316,4 @@ const styles = StyleSheet.create({
   doors: { flexDirection: "row", flexWrap: "wrap" },
   doorsStacked: { flexDirection: "column" },
   cell: { flexBasis: "47%", flexGrow: 1 },
-  door: { borderWidth: StyleSheet.hairlineWidth, minHeight: 132 },
-  doorStacked: { flexDirection: "row", alignItems: "center", minHeight: 0 },
 });

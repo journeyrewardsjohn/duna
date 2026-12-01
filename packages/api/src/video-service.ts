@@ -15,6 +15,7 @@ import {
   dunaPlusGrants,
   getDatabase,
   getTransactionalDatabase,
+  liveMatchStreams,
   matches,
   messages,
   organizationMemberships,
@@ -56,11 +57,13 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import { report } from "@duna/observability";
 import type { ApiActor } from "./context";
 import type {
   AdminVideoOverview,
   DunaPlusGrant,
   LiveVideoSession,
+  MatchCameraJoin,
   VideoMetrics,
   VideoPlayback,
   VideoStudio,
@@ -103,7 +106,18 @@ import {
   loadYoutubeBroadcastOptions,
   provisionYoutubeBroadcastDestinations,
 } from "./video-youtube-service";
+import {
+  uploaderMayPublishLinkedVideo,
+  videoLinksBarredFromPublic,
+} from "./video-link-gate";
 import { loadVisionPlayback } from "./vision-service";
+import {
+  attachStream,
+  CAPTURE_PATH,
+  endStream,
+  removeStream,
+  touchStream,
+} from "./services/live/streams";
 import { canonicalPublicWebUrl } from "./public-web-url";
 
 const DEFAULT_MONTHLY_LIVE_SAFETY_CEILING_SECONDS = 8 * 60 * 60;
@@ -916,20 +930,25 @@ export async function loadVideoStudio(
     getDunaPlusEntitlement(personId, now),
     loadVideoUsage(personId, now, organizationId),
     loadVideoSummaries({
-      where: organizationId
-        ? eq(videos.organizationId, organizationId)
-        : or(
-            and(
-              eq(videos.ownerPersonId, personId),
-              isNull(videos.organizationId),
-            ),
-            sql`exists (
+      where: and(
+        // A video reserved for a camera that is still filming has nothing
+        // to show yet.
+        sql`not (${videos.source} = 'upload' and ${videos.status} = 'draft')`,
+        organizationId
+          ? eq(videos.organizationId, organizationId)
+          : or(
+              and(
+                eq(videos.ownerPersonId, personId),
+                isNull(videos.organizationId),
+              ),
+              sql`exists (
                 select 1 from ${videoParticipants}
                 where ${videoParticipants.videoId} = ${videos.id}
                   and ${videoParticipants.personId} = ${personId}::uuid
                   and ${videoParticipants.profileStatus} in ('included', 'hidden')
               )`,
-          ),
+            ),
+      ),
       limit: 100,
     }),
     loadVideoSummaries({
@@ -993,7 +1012,7 @@ export async function loadVideoStudio(
     canBroadcast: usage.live.limitSeconds > 0,
     usage,
     videos: ownVideos,
-    liveNow,
+    liveNow: await withoutBarredLinkedVideos(liveNow, now),
     profileInvitations: invitationVideos.flatMap((video) => {
       const invitation = invitationByVideoId.get(video.id);
       return invitation
@@ -1052,11 +1071,17 @@ export async function searchVideoAssociations(
   personId: string,
   query: string,
   now = new Date(),
+  /**
+   * One match by id, whatever its age and whoever is asking: what a phone
+   * invited to film that match as another camera needs to set itself up.
+   */
+  matchId?: string,
 ): Promise<
   readonly {
     type: "event" | "match";
     id: string;
     eventId?: string;
+    eventSlug?: string;
     title: string;
     subtitle: string;
     associated: boolean;
@@ -1104,6 +1129,7 @@ export async function searchVideoAssociations(
       .select({
         id: matches.id,
         eventId: sessions.id,
+        eventSlug: sessions.slug,
         eventTitle: sessions.title,
         eventVenueId: sessions.venueId,
         matchVenueId: matches.venueId,
@@ -1117,6 +1143,7 @@ export async function searchVideoAssociations(
       .from(matches)
       .innerJoin(divisions, eq(matches.divisionId, divisions.id))
       .innerJoin(sessions, eq(divisions.sessionId, sessions.id))
+      .where(matchId ? eq(matches.id, matchId) : undefined)
       .orderBy(desc(matches.scheduledAt))
       .limit(150),
   ]);
@@ -1242,6 +1269,7 @@ export async function searchVideoAssociations(
         type: "match" as const,
         id: match.id,
         eventId: match.eventId,
+        eventSlug: match.eventSlug ?? undefined,
         title,
         subtitle: `${match.eventTitle} · ${match.status}`,
         associated,
@@ -1262,6 +1290,7 @@ export async function searchVideoAssociations(
         match.subtitle.toLowerCase().includes(queryLower),
     )
     .slice(0, 50);
+  if (matchId) return matchesResult.filter((match) => match.id === matchId);
   return [...eventsResult, ...matchesResult].sort(
     (left, right) =>
       Number(right.associated) - Number(left.associated) ||
@@ -1467,6 +1496,11 @@ export async function createLiveVideo(input: {
   readonly youtubeConnectionIds: readonly string[];
   readonly visionLearningConsent: boolean;
   readonly courtCalibration?: CourtCalibration;
+  /**
+   * Put this broadcast on its match as a camera angle, with the
+   * second-camera code when one was scanned.
+   */
+  readonly matchCamera?: { readonly joinToken?: string };
   readonly idempotencyKey: string;
   readonly requestId: string;
   readonly ipAddress?: string;
@@ -1510,6 +1544,23 @@ export async function createLiveVideo(input: {
   const maximumDurationSeconds = usage.live.enforced
     ? Math.max(60, usage.live.remainingSeconds)
     : 12 * 60 * 60;
+  // A stream linked to a match or event is public only for the club, the
+  // players, their guardians, or a Premium account. Anyone else gets a
+  // link-only stream and a private recording.
+  const mayPublish = await uploaderMayPublishLinkedVideo({
+    personId: input.actor.personId,
+    isAdult: true,
+    matchId: association.matchId,
+    eventId: association.eventId,
+    hasPremium: entitlement.active,
+    now: input.now,
+  });
+  const liveVisibility: LiveVisibility = mayPublish
+    ? input.liveVisibility
+    : "link-only";
+  const recordingVisibility: RecordingVisibility = mayPublish
+    ? input.recordingVisibility
+    : "private";
   const database = getDatabase();
   const videoId = randomUUID();
   await database.insert(videos).values({
@@ -1529,8 +1580,8 @@ export async function createLiveVideo(input: {
     longitude: input.venue?.longitude,
     status: "draft",
     liveProvider,
-    liveVisibility: input.liveVisibility,
-    recordingVisibility: input.recordingVisibility,
+    liveVisibility,
+    recordingVisibility,
     hasAudio: input.hasAudio,
     visionLearningConsent: input.visionLearningConsent,
     visionLearningConsentedAt: input.visionLearningConsent
@@ -1545,8 +1596,8 @@ export async function createLiveVideo(input: {
     const cloudflare = await createCloudflareLiveVideo({
       videoId,
       title: input.title,
-      liveVisibility: input.liveVisibility,
-      recordingVisibility: input.recordingVisibility,
+      liveVisibility,
+      recordingVisibility,
     });
     cloudflareLiveInputId = cloudflare.liveInputId;
     await database
@@ -1570,7 +1621,7 @@ export async function createLiveVideo(input: {
         liveProvider: "cloudflare",
         liveInputId: cloudflare.liveInputId,
         title: input.title,
-        liveVisibility: input.liveVisibility,
+        liveVisibility,
         simulcastToDunaYoutube: input.simulcastToDunaYoutube,
         youtubeConnectionIds: input.youtubeConnectionIds,
         now: input.now,
@@ -1595,13 +1646,27 @@ export async function createLiveVideo(input: {
       action: "video.live-created",
       entityType: "video",
       entityId: videoId,
-      reason: `Created ${input.liveVisibility} Duna live stream with Cloudflare and ${destinations.filter((destination) => destination.status === "ready").length} simulcast destination(s).`,
+      reason: `Created ${liveVisibility} Duna live stream with Cloudflare and ${destinations.filter((destination) => destination.status === "ready").length} simulcast destination(s).`,
       requestId: input.requestId,
       ipAddress: input.ipAddress,
       now: input.now,
     });
+    const matchCamera =
+      input.matchCamera && association.matchId
+        ? await attachLiveCamera({
+            actor: input.actor,
+            matchId: association.matchId,
+            videoId,
+            liveInputId: cloudflare.liveInputId,
+            joinToken: input.matchCamera.joinToken,
+            requestId: input.requestId,
+            ipAddress: input.ipAddress,
+            now: input.now,
+          })
+        : undefined;
     return {
       video: await loadVideoSummary(videoId),
+      ...(matchCamera ? { matchCamera } : {}),
       provider: "cloudflare",
       streamUrl: cloudflare.rtmps.url,
       streamKey: cloudflare.rtmps.streamKey,
@@ -1841,6 +1906,14 @@ export async function finishLiveVideo(input: {
     }),
     endYoutubeBroadcastDestinations(video.id, input.now),
   ]);
+  // The broadcast is over: its angle on the match is no longer live.
+  await endCameraStream({
+    actor: input.actor,
+    videoId: video.id,
+    requestId: input.requestId,
+    ipAddress: input.ipAddress,
+    now: input.now,
+  });
   return loadVideoSummary(video.id);
 }
 
@@ -1939,10 +2012,22 @@ export async function updateVideoPrivacy(input: {
 }): Promise<VideoSummary> {
   requireDatabase();
   const video = await ownedVideo(input.actor.personId, input.videoId);
-  const liveVisibility =
-    input.actor.ageBand === "adult" ? input.liveVisibility : "link-only";
-  const recordingVisibility =
-    input.actor.ageBand === "adult" ? input.recordingVisibility : "private";
+  // The uploader's age, and for a video linked to a match or event their
+  // standing to it, decide whether "public" is theirs to choose.
+  const mayPublish =
+    input.actor.ageBand === "adult" &&
+    (await uploaderMayPublishLinkedVideo({
+      personId: input.actor.personId,
+      isAdult: true,
+      matchId: video.matchId,
+      eventId: video.eventId,
+      videoId: video.id,
+      now: input.now,
+    }));
+  const liveVisibility = mayPublish ? input.liveVisibility : "link-only";
+  const recordingVisibility = mayPublish
+    ? input.recordingVisibility
+    : "private";
   const provider = storedLiveVideoProvider(video);
   const cloudflareRequiresSignedUrls =
     liveVisibility === "link-only" || recordingVisibility === "private";
@@ -2196,6 +2281,265 @@ export async function requestVideoMusicRemoval(input: {
   return loadVideoSummary(video.id);
 }
 
+/** The live or ended camera angle a video is attached to a match as. */
+async function cameraStreamOf(videoId: string) {
+  return getDatabase()
+    .select({ id: liveMatchStreams.id, status: liveMatchStreams.status })
+    .from(liveMatchStreams)
+    .where(
+      and(
+        eq(liveMatchStreams.sourceKind, "duna_capture"),
+        eq(liveMatchStreams.captureRef, videoId),
+        sql`${liveMatchStreams.status} <> 'removed'`,
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0]);
+}
+
+/** Marks a camera's angle as ended. Never fails the caller. */
+async function endCameraStream(input: {
+  readonly actor: ApiActor;
+  readonly videoId: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<void> {
+  try {
+    const stream = await cameraStreamOf(input.videoId);
+    if (stream?.status !== "live") return;
+    await endStream({
+      actor: input.actor,
+      streamId: stream.id,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      now: input.now,
+    });
+  } catch (error) {
+    report(error, {
+      event: "video.camera_stream.end_failed",
+      fields: { videoId: input.videoId },
+    });
+  }
+}
+
+/**
+ * Puts a broadcast that has just been created on its match as a camera.
+ * The broadcast exists either way: a refusal or a failure here is reported
+ * back and never undoes it.
+ */
+async function attachLiveCamera(input: {
+  readonly actor: ApiActor;
+  readonly matchId: string;
+  readonly videoId: string;
+  readonly liveInputId: string;
+  readonly joinToken?: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<MatchCameraJoin> {
+  try {
+    const attached = await attachStream({
+      actor: input.actor,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      now: input.now,
+      matchId: input.matchId,
+      source: {
+        kind: "duna_capture",
+        videoId: input.videoId,
+        liveInputId: input.liveInputId,
+        joinToken: input.joinToken,
+      },
+      trustedCapture: CAPTURE_PATH,
+    });
+    return attached.added
+      ? {
+          joined: true,
+          videoId: input.videoId,
+          streamId: attached.stream.id,
+          byline: attached.stream.byline,
+        }
+      : {
+          joined: false,
+          refusal: attached.refusal,
+          message: attached.message,
+        };
+  } catch (error) {
+    report(error, {
+      event: "video.camera_stream.attach_failed",
+      fields: { videoId: input.videoId },
+    });
+    return {
+      joined: false,
+      refusal: "capture_not_available",
+      message: "Duna could not add this broadcast to the match just now.",
+    };
+  }
+}
+
+/** A video reserved by `joinMatchAsCamera` that has not been uploaded yet. */
+async function reservedCameraVideo(input: {
+  readonly personId: string;
+  readonly videoId?: string;
+  readonly matchId?: string;
+}): Promise<typeof videos.$inferSelect | undefined> {
+  if (!input.videoId || !input.matchId) return undefined;
+  const video = await getDatabase().query.videos.findFirst({
+    where: and(
+      eq(videos.id, input.videoId),
+      eq(videos.ownerPersonId, input.personId),
+      eq(videos.matchId, input.matchId),
+      eq(videos.source, "upload"),
+      eq(videos.status, "draft"),
+      isNull(videos.r2UploadId),
+    ),
+  });
+  return video ?? undefined;
+}
+
+/**
+ * "Film this match": this phone becomes a camera on the match. The video it
+ * will record into is reserved now and attached to the match, with the
+ * second-camera code when one was scanned (the code lasts minutes; a match
+ * lasts longer, so this cannot wait for the upload). Who may do it is the
+ * streams service's decision. A refusal leaves nothing behind.
+ */
+export async function joinMatchAsCamera(input: {
+  readonly actor: ApiActor;
+  readonly matchId: string;
+  readonly title: string;
+  readonly joinToken?: string;
+  readonly deviceLabel?: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<MatchCameraJoin> {
+  requireDatabase();
+  const association = await validateAssociation({
+    category: "match",
+    matchId: input.matchId,
+  });
+  const database = getDatabase();
+  const videoId = randomUUID();
+  await database.insert(videos).values({
+    id: videoId,
+    ownerPersonId: input.actor.personId,
+    organizationId: input.actor.organizationId,
+    source: "upload",
+    category: "match",
+    title: input.title,
+    eventId: association.eventId,
+    matchId: association.matchId,
+    status: "draft",
+    liveVisibility: "link-only",
+    recordingVisibility: "private",
+    createdAt: input.now,
+    updatedAt: input.now,
+  });
+  const discard = () =>
+    database
+      .delete(videos)
+      .where(and(eq(videos.id, videoId), eq(videos.status, "draft")));
+  let attached;
+  try {
+    attached = await attachStream({
+      actor: input.actor,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      now: input.now,
+      matchId: input.matchId,
+      source: {
+        kind: "duna_capture",
+        videoId,
+        deviceLabel: input.deviceLabel,
+        joinToken: input.joinToken,
+      },
+      trustedCapture: CAPTURE_PATH,
+    });
+  } catch (error) {
+    await discard();
+    throw error;
+  }
+  if (!attached.added) {
+    await discard();
+    return {
+      joined: false,
+      refusal: attached.refusal,
+      message: attached.message,
+    };
+  }
+  return {
+    joined: true,
+    videoId,
+    streamId: attached.stream.id,
+    byline: attached.stream.byline,
+  };
+}
+
+/**
+ * "This camera is still filming." The recorder and the broadcaster send it
+ * every minute from the moment they join a match; a camera that goes quiet
+ * for five minutes reads as ended (the streams service's rule).
+ * `touched: false` tells the phone its angle is no longer live there.
+ */
+export async function touchMatchCamera(input: {
+  readonly actor: ApiActor;
+  readonly videoId: string;
+  readonly now: Date;
+}): Promise<{
+  readonly touched: boolean;
+  readonly status: "live" | "ended" | "removed" | "none";
+}> {
+  requireDatabase();
+  return touchStream({
+    actor: input.actor,
+    videoId: input.videoId,
+    now: input.now,
+    trustedCapture: CAPTURE_PATH,
+  });
+}
+
+/**
+ * The camera left without a recording to upload: take its angle off the
+ * match and drop the reserved video. A video that has been uploaded, or is
+ * uploading, is not touched.
+ */
+export async function leaveMatchCamera(input: {
+  readonly actor: ApiActor;
+  readonly videoId: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<{ readonly left: boolean }> {
+  requireDatabase();
+  const video = await getDatabase().query.videos.findFirst({
+    columns: { id: true, matchId: true },
+    where: and(
+      eq(videos.id, input.videoId),
+      eq(videos.ownerPersonId, input.actor.personId),
+      eq(videos.source, "upload"),
+      eq(videos.status, "draft"),
+      isNull(videos.r2UploadId),
+    ),
+  });
+  if (!video) return { left: false };
+  const stream = await cameraStreamOf(video.id);
+  if (stream) {
+    await removeStream({
+      actor: input.actor,
+      streamId: stream.id,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      now: input.now,
+    });
+  }
+  await getDatabase()
+    .delete(videos)
+    .where(and(eq(videos.id, video.id), eq(videos.status, "draft")));
+  return { left: true };
+}
+
 export async function beginVideoUpload(input: {
   readonly actor: ApiActor;
   readonly title: string;
@@ -2219,6 +2563,8 @@ export async function beginVideoUpload(input: {
   readonly bytes: number;
   readonly durationSeconds: number;
   readonly courtCalibration?: CourtCalibration;
+  /** The video reserved when this phone joined the match as a camera. */
+  readonly videoId?: string;
   readonly requestId: string;
   readonly ipAddress?: string;
   readonly now: Date;
@@ -2258,7 +2604,15 @@ export async function beginVideoUpload(input: {
       "This upload would exceed the monthly uploaded-video allowance.",
     );
   }
-  const videoId = randomUUID();
+  // A camera that joined the match records into the video reserved for it.
+  // If that video is gone or was for another match, this is a new video: a
+  // recording is never refused for it.
+  const reserved = await reservedCameraVideo({
+    personId: input.actor.personId,
+    videoId: input.videoId,
+    matchId: association.matchId,
+  });
+  const videoId = reserved?.id ?? randomUUID();
   const objectKey = input.actor.organizationId
     ? `videos/organizations/${input.actor.organizationId}/${videoId}/source.mp4`
     : `videos/people/${input.actor.personId}/${videoId}/source.mp4`;
@@ -2269,16 +2623,29 @@ export async function beginVideoUpload(input: {
       "The video needs too many upload parts.",
     );
   }
-  const recordingVisibility =
-    input.category === "practice" || input.actor.ageBand !== "adult"
-      ? "private"
-      : input.recordingVisibility;
+  const mayPublish =
+    input.category !== "practice" &&
+    input.actor.ageBand === "adult" &&
+    // Only asked when the person chose "public": the answer changes nothing
+    // otherwise, and the privacy screen asks again if they change their mind.
+    (input.recordingVisibility !== "public" ||
+      (await uploaderMayPublishLinkedVideo({
+        personId: input.actor.personId,
+        isAdult: true,
+        matchId: association.matchId,
+        eventId: association.eventId,
+        videoId,
+        now: input.now,
+      })));
+  const recordingVisibility = mayPublish
+    ? input.recordingVisibility
+    : "private";
   const publishedToProfile =
     recordingVisibility === "public" &&
     input.category !== "practice" &&
     input.publishedToProfile;
   const database = getDatabase();
-  await database.insert(videos).values({
+  const values = {
     id: videoId,
     ownerPersonId: input.actor.personId,
     organizationId: input.actor.organizationId,
@@ -2309,9 +2676,22 @@ export async function beginVideoUpload(input: {
     r2PartSizeBytes: R2_VIDEO_PART_SIZE_BYTES,
     r2ObjectKey: objectKey,
     courtCalibration: input.courtCalibration,
-    createdAt: input.now,
+    createdAt: reserved?.createdAt ?? input.now,
     updatedAt: input.now,
-  });
+  } satisfies typeof videos.$inferInsert;
+  if (reserved) {
+    await database.update(videos).set(values).where(eq(videos.id, videoId));
+    // The camera has stopped: its angle on the match is no longer live.
+    await endCameraStream({
+      actor: input.actor,
+      videoId,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      now: input.now,
+    });
+  } else {
+    await database.insert(videos).values(values);
+  }
   try {
     const upload = await createR2VideoUpload({
       objectKey,
@@ -2842,11 +3222,34 @@ export async function abortVideoUpload(input: {
   return { aborted: true };
 }
 
+/**
+ * Public lists drop any video linked to a match or event whose uploader has
+ * no standing to show it there (see video-link-gate). It is decided when the
+ * list is read, so a row stored as public before the rule existed is covered.
+ */
+async function withoutBarredLinkedVideos(
+  summaries: readonly VideoSummary[],
+  now: Date,
+): Promise<VideoSummary[]> {
+  const barred = await videoLinksBarredFromPublic(
+    summaries.map((summary) => ({
+      key: summary.id,
+      videoId: summary.id,
+      ownerPersonId: summary.owner.id,
+      matchId: summary.match?.id,
+      eventId: summary.event?.id,
+    })),
+    now,
+  );
+  return summaries.filter((summary) => !barred.has(summary.id));
+}
+
 export async function loadPublicVideos(input: {
   readonly eventId?: string;
   readonly matchId?: string;
   readonly ownerHandle?: string;
   readonly liveOnly?: boolean;
+  readonly now?: Date;
 }): Promise<readonly VideoSummary[]> {
   requireDatabase();
   const database = getDatabase();
@@ -2870,7 +3273,7 @@ export async function loadPublicVideos(input: {
           eq(videos.recordingVisibility, "public"),
         ),
       );
-  return loadVideoSummaries({
+  const summaries = await loadVideoSummaries({
     where: and(
       visibility,
       input.eventId ? eq(videos.eventId, input.eventId) : undefined,
@@ -2890,13 +3293,18 @@ export async function loadPublicVideos(input: {
           )
         : undefined,
     ),
-    limit: 50,
+    // Read past the page so the gate below cannot leave it short.
+    limit: 100,
   });
+  return (
+    await withoutBarredLinkedVideos(summaries, input.now ?? new Date())
+  ).slice(0, 50);
 }
 
 export async function loadMatchVideosForActor(input: {
   readonly actor: ApiActor;
   readonly matchId: string;
+  readonly now?: Date;
 }): Promise<readonly VideoSummary[]> {
   requireDatabase();
   const publicVisibility = or(
@@ -2907,7 +3315,7 @@ export async function loadMatchVideosForActor(input: {
       eq(videos.recordingVisibility, "public"),
     ),
   );
-  return loadVideoSummaries({
+  const summaries = await loadVideoSummaries({
     where: and(
       eq(videos.matchId, input.matchId),
       inArray(videos.status, [...PUBLIC_VIDEO_STATUSES]),
@@ -2921,8 +3329,47 @@ export async function loadMatchVideosForActor(input: {
         )`,
       ),
     ),
-    limit: 50,
+    limit: 100,
   });
+  // The viewer's own videos, and ones they are tagged in, are theirs to see.
+  // Everything else is here only because it is public, so the gate applies.
+  const others = summaries.filter(
+    (summary) => summary.owner.id !== input.actor.personId,
+  );
+  const tagged = new Set(
+    others.length === 0
+      ? []
+      : (
+          await getDatabase()
+            .select({ videoId: videoParticipants.videoId })
+            .from(videoParticipants)
+            .where(
+              and(
+                eq(videoParticipants.personId, input.actor.personId),
+                inArray(
+                  videoParticipants.videoId,
+                  others.map((summary) => summary.id),
+                ),
+              ),
+            )
+        ).map((row) => row.videoId),
+  );
+  const shown = new Set(
+    (
+      await withoutBarredLinkedVideos(
+        others.filter((summary) => !tagged.has(summary.id)),
+        input.now ?? new Date(),
+      )
+    ).map((summary) => summary.id),
+  );
+  return summaries
+    .filter(
+      (summary) =>
+        summary.owner.id === input.actor.personId ||
+        tagged.has(summary.id) ||
+        shown.has(summary.id),
+    )
+    .slice(0, 50);
 }
 
 async function resolveShareAccess(
@@ -3057,11 +3504,31 @@ export async function loadVideoPlayback(input: {
     : video.recordingVisibility === "public"
       ? "public"
       : "link-only";
-  if (!isOwner && !isLinkedPlayer && visibility !== "public" && !shareLinkId) {
-    throw new VideoServiceError(
-      "PLAYBACK_FORBIDDEN",
-      "This private video requires its share link.",
-    );
+  if (!isOwner && !isLinkedPlayer && !shareLinkId) {
+    // "Public" on a video linked to a match or event holds only while its
+    // uploader has standing to show it there; otherwise it plays by link.
+    const publiclyPlayable =
+      visibility === "public" &&
+      (
+        await videoLinksBarredFromPublic(
+          [
+            {
+              key: video.id,
+              videoId: video.id,
+              ownerPersonId: video.ownerPersonId,
+              matchId: video.matchId,
+              eventId: video.eventId,
+            },
+          ],
+          input.now,
+        )
+      ).size === 0;
+    if (!publiclyPlayable) {
+      throw new VideoServiceError(
+        "PLAYBACK_FORBIDDEN",
+        "This private video requires its share link.",
+      );
+    }
   }
   let provider: "cloudflare" | "r2";
   let playbackId: string | undefined;

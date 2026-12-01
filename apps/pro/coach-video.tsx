@@ -23,7 +23,21 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { DunaApiClient } from "./mobile-api";
 import { DunaNumericText, SatoshiText as Text } from "./satoshi-text";
 import { useProRuntime } from "./runtime";
-import type { TournamentControlPalette as VideoPalette } from "./tournament-control";
+
+/** The legacy palette this screen is drawn with (its own names). */
+type VideoPalette = {
+  readonly canvas: string;
+  readonly surface: string;
+  readonly surfaceAlt: string;
+  readonly ink: string;
+  readonly muted: string;
+  readonly accent: string;
+  readonly onAccent: string;
+  readonly positive: string;
+  readonly warning: string;
+  readonly danger: string;
+  readonly border: string;
+};
 
 type VideoStudio = Awaited<
   ReturnType<DunaApiClient["player"]["videoStudio"]["query"]>

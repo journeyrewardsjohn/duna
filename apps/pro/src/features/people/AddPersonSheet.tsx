@@ -14,9 +14,9 @@ import {
   Text,
   useHaptics,
   useTheme,
+  CloseControl,
 } from "@duna/ui/native";
 import { useProRuntime } from "../../../runtime";
-import { IconButton } from "../../app/ui";
 import { DunaTextInput } from "../session/duna-text";
 import { classifyFailure, type Failure } from "../session/failure";
 import { ActionButton, Notice } from "../session/parts";
@@ -145,11 +145,7 @@ export function AddPersonSheet({
         >
           Add a person
         </Text>
-        <IconButton
-          icon="close"
-          label="Close"
-          onPress={busy ? () => undefined : onClose}
-        />
+        <CloseControl onPress={busy ? () => undefined : onClose} />
       </View>
       <ScrollView
         contentContainerStyle={{
@@ -202,7 +198,9 @@ export function AddPersonSheet({
                 styles.toggle,
                 {
                   borderColor: junior ? colors.action : colors.line,
-                  backgroundColor: junior ? colors.selected : colors.surface,
+                  backgroundColor: junior
+                    ? colors["action-soft"]
+                    : colors.surface,
                   borderRadius: tokens.radius.lg,
                 },
               ]}

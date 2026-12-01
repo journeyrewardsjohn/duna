@@ -1,30 +1,24 @@
 import type { Metadata } from "next";
 import { log } from "@duna/observability";
-import { HomeHero } from "@/components/site/home/hero";
 import {
-  AppsBand,
-  ClubsChapter,
-  FinalCta,
-  HoneypotBand,
-  PricingTeaser,
-  QuoteSlot,
-} from "@/components/site/home/home-bands";
-import {
+  ClubsDoor,
+  ComingUp,
+  GoldenHourBand,
+  HomeHero,
+  LiveBand,
   type RailSession,
   railSessions,
-  SessionRail,
-} from "@/components/site/home/session-rail";
-import { NetLine } from "@/components/site/net-line";
+  ThreeWays,
+} from "@/components/site/home/home-sections";
 import { absolutePublicUrl, serializeJsonLd } from "@/lib/pro-seo";
 import { createPublicCaller } from "@/lib/public-api";
-import { LaterStoryScroller } from "@/components/site/deferred";
 
 /** Rebuilt every five minutes, so the rail stays current while the page is static. */
 export const revalidate = 300;
 
 const title = "Duna · Beach and indoor volleyball near you";
 const description =
-  "Find a game tonight, keep score on your phone and get your Sand Rating. Clubs and coaches run bookings, payments and programs on Duna.";
+  "Find a game tonight, book a court for the weekend or join a clinic. Beach and indoor volleyball near you; clubs and coaches run bookings, payments and programs on Duna.";
 
 export const metadata: Metadata = {
   title: { absolute: title },
@@ -88,10 +82,12 @@ function structuredData() {
 }
 
 /**
- * Home (`/`, spec 3.1): the hero with the Where · When · What search, the
- * rail, the player story, the no-account score band, the clubs chapter, the
- * pricing teaser, the apps, the quote slot (empty until a real quote) and the
- * close. One h1. Statically rendered; the rail refreshes every five minutes.
+ * Home (`/`, the approved site board): the brand line on white with the
+ * search docked on one photograph, what is coming up, booking by the light
+ * (Golden hour), three ways onto the sand, live events (Night court) and one
+ * quiet door for clubs and coaches (First light). One h1. Statically
+ * rendered; the cards refresh every five minutes. On phones the floating
+ * "Find a game" is the page's dark button (`SearchFab`, in the hero).
  */
 export default async function HomePage() {
   const sessions = await loadRail();
@@ -102,25 +98,11 @@ export default async function HomePage() {
         type="application/ld+json"
       />
       <HomeHero />
-      <SessionRail sessions={sessions} />
-      <section aria-labelledby="play-title" className="site-wrap site-section">
-        <LaterStoryScroller
-          heading={
-            <>
-              <NetLine label="For players" />
-              <h2 className="site-h2" id="play-title">
-                From finding a game to knowing your level.
-              </h2>
-            </>
-          }
-        />
-      </section>
-      <HoneypotBand />
-      <ClubsChapter />
-      <PricingTeaser />
-      <AppsBand />
-      <QuoteSlot />
-      <FinalCta />
+      <ComingUp sessions={sessions} />
+      <GoldenHourBand />
+      <ThreeWays />
+      <LiveBand />
+      <ClubsDoor />
     </main>
   );
 }

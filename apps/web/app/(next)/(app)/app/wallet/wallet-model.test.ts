@@ -69,6 +69,38 @@ const base = (over: Partial<WalletModelInput> = {}): WalletModelInput => ({
   ...over,
 });
 
+describe("a club's credit balance", () => {
+  it("leads the card and the sheet at zero too, with Add credits", () => {
+    const input = base();
+    const model = buildWalletModel({
+      ...input,
+      clubs: {
+        state: "ok",
+        data:
+          input.clubs.state === "ok"
+            ? input.clubs.data.map((club) => ({
+                ...club,
+                credits: 0,
+                nextExpirationAt: undefined,
+                nextExpiringCredits: undefined,
+              }))
+            : [],
+      },
+    });
+    const card = model.cards[0]!;
+    expect(card.fact).toEqual({
+      kind: "credits",
+      text: "0 credits",
+      count: 0,
+      unit: "credits",
+    });
+    expect(model.sheets[card.id]?.credits).toEqual({
+      count: 0,
+      addHref: "/clubs/saltline#join",
+    });
+  });
+});
+
 describe("buildWalletModel", () => {
   it("makes a card per club with art, the static credential as its pass, and a sheet", () => {
     const model = buildWalletModel(base());
@@ -95,6 +127,7 @@ describe("buildWalletModel", () => {
     );
     expect(sheet.credits).toEqual({
       count: 8,
+      addHref: "/clubs/saltline#join",
       expiry: "2 expire Dec 14, 2026",
     });
     expect(sheet.upcoming[0]).toMatchObject({

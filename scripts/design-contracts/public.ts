@@ -22,9 +22,9 @@ const legacySheets = [
  * Owners: SITE-1…SITE-10 (the rebuilt site in `app/(next)`), P3/P4 for
  * discovery and club pages until they move.
  *
- * The web app has two root layouts (docs/design/web-shell.md):
- * `app/(next)` for pages on the design system, `app/(legacy)` for pages not
- * rebuilt yet. Separate documents, separate CSS.
+ * The web app has one root layout, `app/(next)` (docs/design/web-shell.md):
+ * every page is on the design system. The `(legacy)` group and its sheets
+ * were deleted by WEB-LAST (1 December 2026) and must not come back.
  */
 export const publicWeb: SurfaceContract = {
   surface: "public",
@@ -35,12 +35,52 @@ export const publicWeb: SurfaceContract = {
     "apps/web/app/(next)/",
     "apps/web/components/site/",
     "apps/web/components/legal/",
+    "apps/web/components/public/",
+    "apps/web/components/pro/",
+    // WEB-LAST: the checkouts, the link landings, the waiver and the remote.
+    "apps/web/components/checkout/",
+    "apps/web/components/lessons/",
+    "apps/web/components/join/",
+    "apps/web/components/waiver/",
+    "apps/web/components/vision/",
+    "apps/web/components/live/",
   ],
   checks: [
+    // WEB-LAST: the old route group, its layout and its five sheets are gone.
     ...[
-      "apps/web/app/(next)/layout.tsx",
-      "apps/web/app/(legacy)/layout.tsx",
-    ].map((file) => ({
+      "apps/web/app/(legacy)",
+      "apps/web/components/checkout-panel.tsx",
+      "apps/web/components/catalog-checkout-panel.tsx",
+      "apps/web/components/public-event-registration.tsx",
+      "apps/web/components/player-shell.tsx",
+      "apps/web/components/site-header.tsx",
+      "apps/web/components/live-scoreboard.tsx",
+      "apps/web/components/match-recorder.tsx",
+      "apps/web/components/vision-remote-control.tsx",
+    ].map(
+      (path) =>
+        ({
+          kind: "absent",
+          path,
+          message:
+            "The (legacy) route group and the components only it used are deleted (WEB-LAST); every web page lives in app/(next)",
+        }) as const,
+    ),
+    ...[
+      "apps/web/components/checkout",
+      "apps/web/components/join",
+      "apps/web/components/waiver",
+      "apps/web/components/vision",
+    ].map(
+      (root) =>
+        ({
+          kind: "treeExcludes",
+          root,
+          values: [...legacySheets, "lucide-react"],
+          message: `${root} renders in app/(next): design-system parts and Tideline icons only`,
+        }) as const,
+    ),
+    ...["apps/web/app/(next)/layout.tsx"].map((file) => ({
       kind: "includes" as const,
       file,
       values: [
@@ -96,6 +136,67 @@ export const publicWeb: SurfaceContract = {
     },
     { kind: "absent", path: "apps/web/app/layout.tsx" },
     { kind: "absent", path: "apps/web/app/page.tsx" },
+    // SITE-V2B: the public player, match, live and watch pages moved out
+    // of (legacy) at the same addresses; their old parts are deleted.
+    ...[
+      "apps/web/app/(legacy)/players/[handle]/page.tsx",
+      "apps/web/app/(legacy)/matches/[matchId]/page.tsx",
+      "apps/web/app/(legacy)/live/[matchId]/page.tsx",
+      "apps/web/app/(legacy)/watch/[videoId]/page.tsx",
+      "apps/web/components/player-follow-button.tsx",
+      "apps/web/components/partnership-history-card.tsx",
+      "apps/web/components/rating-trend-chart.tsx",
+      "apps/web/components/pro-stat-trend-chart.tsx",
+      "apps/web/components/match-journal-panel.tsx",
+      "apps/web/components/public-live-score.tsx",
+    ].map((path) => ({
+      kind: "absent" as const,
+      path,
+      message:
+        "Player, match, live and watch pages live in app/(next)/(site) on components/public; the old page and its parts are deleted",
+    })),
+    ...["apps/web/components/public", "apps/web/components/pro"].map(
+      (root) => ({
+        kind: "treeExcludes" as const,
+        root,
+        values: [...legacySheets, "lucide-react"],
+        message: `${root} renders in app/(next): design-system parts and @duna/ui icons only`,
+      }),
+    ),
+    // SITE-V2B: the Pro Tour event, match, AVP, predictions and pickup pages
+    // moved out of (legacy) at the same addresses; their old parts are deleted.
+    ...[
+      "apps/web/app/(legacy)/avp/page.tsx",
+      "apps/web/app/(legacy)/avp/avp-page.module.css",
+      "apps/web/app/(legacy)/events/[slug]/tour/page.tsx",
+      "apps/web/app/(legacy)/events/[slug]/match/[matchSlug]/[matchId]/page.tsx",
+      "apps/web/app/(legacy)/events/[slug]/predictions/page.tsx",
+      "apps/web/app/(legacy)/events/[slug]/pickup/page.tsx",
+      "apps/web/app/(legacy)/events/[slug]/actions.ts",
+      "apps/web/components/pro-event-detail.tsx",
+      "apps/web/components/pro-match-detail.tsx",
+      "apps/web/components/pro-live-match-scoreboard.tsx",
+      "apps/web/components/professional-match-card.tsx",
+      "apps/web/components/pro-event-card.tsx",
+      "apps/web/components/prediction-market.tsx",
+      "apps/web/components/pickup-event-actions.tsx",
+    ].map((path) => ({
+      kind: "absent" as const,
+      path,
+      message:
+        "Pro Tour event, match, AVP, predictions and pickup pages live in app/(next)/(site) on components/pro; the old page and its parts are deleted",
+    })),
+    ...(
+      [
+        ["players/[handle]", "canonical"],
+        ["matches/[matchId]", "canonical"],
+      ] as const
+    ).map(([route, value]) => ({
+      kind: "includes" as const,
+      file: `apps/web/app/(next)/(site)/${route}/page.tsx`,
+      values: [value, '"text/markdown"', "application/ld+json"],
+      message: `/${route} keeps its canonical address, Markdown companion and structured data`,
+    })),
     {
       kind: "includes",
       file: "apps/web/app/(next)/(site)/legal/layout.tsx",
@@ -106,9 +207,23 @@ export const publicWeb: SurfaceContract = {
     {
       kind: "includes",
       file: "apps/web/components/site/site-shell.tsx",
-      values: ['href="#main"', "<SiteHeader", "<SiteFooter", "<ThumbBar"],
+      values: ['href="#main"', "<SiteHeader", "<SiteFooter"],
+      message: "The site shell keeps its skip link, header and footer",
+    },
+    {
+      // Tideline 5: on a phone the page's one dark button floats.
+      kind: "includes",
+      file: "apps/web/components/site/site-fab-action.tsx",
+      values: ["<FloatingAction", 'className="site-fab"'],
       message:
-        "The site shell keeps its skip link, header, footer and phone thumb bar",
+        "The site's phone action is the design system's FloatingAction (docs/design/tideline-5.md)",
+    },
+    {
+      kind: "includes",
+      file: "apps/web/app/(next)/(site)/events/page.tsx",
+      values: ['canonical: "/events"', "ItemList"],
+      message:
+        "The events index keeps its canonical address and item list (the footer links to it)",
     },
     {
       kind: "includes",
@@ -157,7 +272,39 @@ export const publicWeb: SurfaceContract = {
       "apps/web/components/pro-tour-browser.tsx",
       "apps/web/components/pro-player-discovery.tsx",
       "apps/web/components/rating-backtest-chart.tsx",
+      // SITE-V2: the last marketing pages left (legacy), and the first
+      // rebuild's parts the approved board replaced.
+      "apps/web/app/(legacy)/about/page.tsx",
+      "apps/web/app/(legacy)/safety/page.tsx",
+      "apps/web/app/(legacy)/rankings/page.tsx",
+      "apps/web/components/editorial-page.tsx",
+      "apps/web/components/rankings-country-filter.tsx",
+      "apps/web/components/site/thumb-bar.tsx",
+      "apps/web/components/site/net-line.tsx",
+      "apps/web/components/site/home/story-scroller.tsx",
+      // SITE-V2B: the club feature pages and the event starter moved out of
+      // (legacy) at the same addresses; their old parts are deleted.
+      "apps/web/app/(legacy)/run-your-club/features/[...slug]/page.tsx",
+      "apps/web/app/(legacy)/create/page.tsx",
+      "apps/web/components/club-feature-page.tsx",
+      "apps/web/components/club-feature-page.module.css",
+      "apps/web/components/public-create-starter.tsx",
+      "apps/web/components/duna-watch-device.tsx",
+      "apps/web/components/duna-watch-device.module.css",
     ].map((path) => ({ kind: "absent" as const, path })),
+    {
+      kind: "includes",
+      file: "apps/web/app/(next)/(site)/run-your-club/features/[...slug]/page.tsx",
+      values: [
+        "generateStaticParams",
+        "notFound()",
+        "canonical: feature.href",
+        '"text/markdown"',
+        "application/ld+json",
+      ],
+      message:
+        "Club feature pages keep their static addresses, 404, canonical, Markdown companion and structured data",
+    },
     {
       kind: "includes",
       file: "apps/web/app/(next)/(site)/pro/teams/[teamNo]/page.tsx",
@@ -248,27 +395,17 @@ export const publicWeb: SurfaceContract = {
         '"--duna-font-brand"',
         '"--duna-font-ui"',
         '"--duna-font-mono"',
-        'weight: "500"',
         'display: "swap"',
       ],
       message:
-        "apps/web/app/fonts.ts must expose Jost 500, Geist and Geist Mono as the --duna-font-* variables the Tideline font tokens read",
+        "apps/web/app/fonts.ts must expose Jost (the variable face: Light for site headlines, Medium for titles), Geist and Geist Mono as the --duna-font-* variables the Tideline font tokens read",
     },
     {
       kind: "includes",
-      file: "apps/web/components/pro-match-detail.tsx",
+      file: "apps/web/components/pro/pro-match-view.tsx",
       values: ["match.liveScore?.status ?? match.status"],
       message:
-        "pro-match-detail must derive its live state from the live score feed",
-      legacy:
-        "legacy: delete when live scores move to NetScore (P8); keep the behaviour in a test",
-    },
-    {
-      kind: "excludes",
-      file: "apps/web/components/pro-event-detail.tsx",
-      values: ["pro-event-venue-plate"],
-      message:
-        "pro-event-detail must not restore the decorative full-page venue plate",
+        "the pro match page must derive its live state from the live score feed",
     },
   ],
 };

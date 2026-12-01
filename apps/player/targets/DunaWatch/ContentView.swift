@@ -277,6 +277,23 @@ struct ContentView: View {
       .disabled(!scoring.isVisionActive)
       .accessibilityLabel("Favorite this moment")
 
+      // Only while the phone is filming: there is nothing to replay in a
+      // quick score, and the bar is tight on the smaller watches.
+      if scoring.isVisionActive {
+        Button {
+          scoring.requestReplay()
+          showAction(scoring.captureMode == "live" ? "↺ REPLAY SENT" : "↺ MARKED FOR REPLAY")
+        } label: {
+          Image(systemName: "gobackward.10")
+            .font(.system(size: compact ? 14 : 16, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: compact ? 31 : 36, height: compact ? 31 : 36)
+        }
+        .buttonStyle(.plain)
+        .background(Color.white.opacity(0.12), in: Circle())
+        .accessibilityLabel("Replay the last ten seconds")
+      }
+
       Spacer()
 
       if scoring.sideChangeDue {
@@ -518,6 +535,19 @@ private struct LastRallyReviewView: View {
         .buttonStyle(.borderedProminent)
         .tint(dunaOrange)
         .disabled(!scoring.isVisionActive || scoring.lastRallyElapsedSeconds == nil)
+
+        Button {
+          scoring.requestReplay()
+          dismiss()
+        } label: {
+          Label(
+            scoring.captureMode == "live" ? "Replay the last 10 seconds" : "Mark for replay",
+            systemImage: "gobackward.10"
+          )
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.bordered)
+        .disabled(!scoring.isVisionActive)
 
         Button {
           scoring.favoriteMoment()

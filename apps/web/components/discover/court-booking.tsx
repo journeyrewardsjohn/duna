@@ -9,18 +9,27 @@ import { formatMoney, type PersonSummary } from "@duna/core";
 import { report } from "@duna/observability";
 import { priceConsumerOrder } from "@duna/pricing";
 import {
+  buttonClassName,
   Button,
   Checkbox,
-  Chip,
   createIdempotencyKey,
   DatePicker,
   DayStrip,
+  FloatingBar,
   Icon,
   Input,
   Notice,
   Sheet,
   SheetContent,
 } from "@duna/ui/tideline";
+import {
+  payButton,
+  type CheckoutRequirement,
+} from "@duna/tideline-core/pay-button";
+import {
+  calendarHref,
+  directionsHref,
+} from "@/components/checkout/confirmation-links";
 import Link from "@/components/site/site-link";
 import {
   type FormEvent,
@@ -165,6 +174,13 @@ export function CourtBooking({
     initialCheckoutIntent ?? "private",
   );
   const [policyAccepted, setPolicyAccepted] = useState(false);
+  const [pointed, setPointed] = useState<string>();
+  // The confirmed court, so the page ends on the booking.
+  const [confirmed, setConfirmed] = useState<{
+    readonly bookingId?: string;
+    readonly startsAt?: string;
+    readonly endsAt?: string;
+  }>();
   const [policyScrolled, setPolicyScrolled] = useState(false);
   const [notice, setNotice] = useState(initialNotice ?? "");
   const [checkoutSessionId] = useState(initialCheckoutSessionId);
@@ -176,6 +192,7 @@ export function CourtBooking({
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [loadingSlots, setLoadingSlots] = useState(true);
   const [refreshes, setRefreshes] = useState(0);
+  const [showAllCourts, setShowAllCourts] = useState(false);
   const [isPending, startTransition] = useTransition();
   const policyRef = useRef<HTMLDivElement>(null);
   const hostReviewOpened = useRef(false);
@@ -203,13 +220,6 @@ export function CourtBooking({
   );
   const selectedCourt = inventory.courts.find((court) => court.id === courtId);
   const selectedSlot = selectedSlots.find((slot) => slot.courtId === courtId);
-  const openMatches = useMemo(
-    () =>
-      (availability?.openMatches ?? []).filter(
-        (match) => match.localStartsAt === selectedLocalStart,
-      ),
-    [availability, selectedLocalStart],
-  );
   const forecastDay = availability?.forecast?.days.find(
     (day) => day.date === selectedDate,
   );
@@ -297,6 +307,7 @@ export function CourtBooking({
         }
         setInviteSeats(response.status.participants ?? []);
         setNotice("Payment received. Your court is confirmed.");
+        setConfirmed({ bookingId: response.status.bookingId });
         return;
       }
       if (response.status.awaitingParticipants) {
@@ -501,6 +512,48 @@ export function CourtBooking({
     });
   };
 
+  // What the booker still has to do in the review. The button is never
+  // silently off for these: it names the first one and leads to it.
+  const requirements: readonly CheckoutRequirement[] = [
+    ...(paymentMode === "split"
+      ? [
+          {
+            id: "players",
+            name: "the players sharing the court",
+            kind: "choice" as const,
+            prompt: "Add a player to split the court",
+            satisfied: players.length > 0,
+          },
+        ]
+      : []),
+    {
+      id: "policy",
+      name: "the cancellation policy",
+      kind: "agreement" as const,
+      mustRead: Boolean(policy?.requireFullScroll),
+      read: policyScrolled,
+      satisfied: policyAccepted,
+    },
+  ];
+  const pay = payButton({
+    requirements,
+    readyLabel:
+      intent === "host"
+        ? "Reserve the court and continue"
+        : "Continue to secure payment",
+  });
+  const pointedProps = (id: string) => ({
+    id: `vn-required-${id}`,
+    "data-pointed": pointed === id && pay.target === id ? "" : undefined,
+    tabIndex: -1,
+  });
+  const needed = (id: string) =>
+    pointed === id && pay.target === id ? (
+      <p className="ck-needed" role="alert">
+        {pay.label}
+      </p>
+    ) : null;
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedCourt || !selectedSlot || !quote) {
@@ -511,14 +564,15 @@ export function CourtBooking({
       );
       return;
     }
-    if (paymentMode === "split" && players.length === 0) {
-      setNotice("Add at least one player to split the court.");
+    if (!pay.ready && pay.target) {
+      // Scroll to what is missing, outline it and say what to do.
+      setPointed(pay.target);
+      const target = document.getElementById(`vn-required-${pay.target}`);
+      target?.scrollIntoView({ block: "center", behavior: "smooth" });
+      target?.focus({ preventScroll: true });
       return;
     }
-    if (!policyAccepted) {
-      setNotice("Read and accept the cancellation policy to continue.");
-      return;
-    }
+    setPointed(undefined);
     setNotice("");
     startTransition(async () => {
       const response = await startCourtCheckoutAction({
@@ -566,40 +620,278 @@ export function CourtBooking({
         `${new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: venue.timezone }).format(new Date(response.result.startsAt))} ${instantTime(response.result.startsAt, venue.timezone)}`,
       );
       setNotice("Your court is confirmed.");
+      setConfirmed({
+        startsAt: response.result.startsAt,
+        endsAt: response.result.endsAt,
+      });
       setReviewOpen(false);
     });
   };
 
   const days = Math.min(14, firstCourt?.maximumAdvanceDays ?? 14);
   const slotWeather = availability?.slots[0]?.weather;
+  // The free hours, court by court: every start any court has free, and
+  // for each court the ones it has (the rest are struck through).
+  const slotStarts = [
+    ...new Set((availability?.slots ?? []).map((slot) => slot.localStartsAt)),
+  ].sort();
+  const freeAt = new Set(
+    (availability?.slots ?? []).map(
+      (slot) => `${slot.courtId} ${slot.localStartsAt}`,
+    ),
+  );
+  const courtsOpen = inventory.courts.filter((court) =>
+    (availability?.slots ?? []).some((slot) => slot.courtId === court.id),
+  );
+  const courtsShown = showAllCourts ? courtsOpen : courtsOpen.slice(0, 3);
+  const dayMatches = availability?.openMatches ?? [];
+  const choice =
+    selectedCourt && selectedSlot
+      ? `${selectedCourt.name}, ${displayTime(selectedLocalStart)}`
+      : null;
+  const choiceDetail = [
+    displayDate(selectedDate),
+    `${durationMinutes} min`,
+    estimate ? formatMoney(estimate.totalMinor, estimate.currency) : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const primaryLabel = guest
+    ? estimate
+      ? `Sign in to book · ${formatMoney(estimate.totalMinor, estimate.currency)}`
+      : "Sign in to book"
+    : estimate
+      ? `Book · ${formatMoney(estimate.totalMinor, estimate.currency)}`
+      : "Price on its way";
+  const primary = (className?: string) =>
+    guest ? (
+      <Button
+        className={className}
+        href={returnHref("private")}
+        variant="primary"
+      >
+        {primaryLabel}
+      </Button>
+    ) : (
+      <Button
+        className={className}
+        disabled={!selectedSlot || !estimate || !priceReady}
+        onClick={() => openReview("private")}
+        variant="primary"
+      >
+        {primaryLabel}
+      </Button>
+    );
 
   return (
     <section aria-labelledby="dv-book-title" className="vn-book" id="book">
-      <div className="vn-book__head">
-        <h2 className="vn-section__title" id="dv-book-title">
-          Book a court
-        </h2>
-        <p className="site-meta">{zoneWords(venue.timezone)}</p>
-      </div>
-      <DayStrip
-        aria-label="Day"
-        count={days}
-        onValueChange={(next) => {
-          if (typeof next === "string") setSelectedDate(next);
-        }}
-        start={today}
-        today={today}
-        value={selectedDate}
-      />
-      <div className="vn-book__row">
-        <DatePicker
-          aria-label="Another date"
-          min={today}
+      <div className="vn-book__pickers">
+        <div className="vn-book__head">
+          <h2 className="vn-h2" id="dv-book-title">
+            Court time
+          </h2>
+          <p className="site-meta">{zoneWords(venue.timezone)}</p>
+        </div>
+        <DayStrip
+          aria-label="Day"
+          count={days}
           onValueChange={(next) => {
-            if (next) setSelectedDate(next);
+            if (typeof next === "string") setSelectedDate(next);
           }}
+          start={today}
+          today={today}
           value={selectedDate}
         />
+        <div className="vn-book__row">
+          <DatePicker
+            aria-label="Another date"
+            min={today}
+            onValueChange={(next) => {
+              if (next) setSelectedDate(next);
+            }}
+            value={selectedDate}
+          />
+        </div>
+
+        <h3 className="vn-book__label" id="vn-times">
+          Free on {displayDate(selectedDate)}
+        </h3>
+        {loadingSlots ? (
+          <div aria-busy="true" aria-labelledby="vn-times" className="vn-times">
+            {Array.from({ length: 8 }, (_, index) => (
+              <span
+                aria-hidden="true"
+                className="vn-times__ghost"
+                key={index}
+              />
+            ))}
+          </div>
+        ) : (
+          <div aria-labelledby="vn-times" className="vn-grid" role="group">
+            {courtsShown.map((court) => (
+              <div className="vn-grid__court" key={court.id}>
+                <span className="vn-grid__name" id={`vn-court-${court.id}`}>
+                  {court.name}
+                </span>
+                <div
+                  aria-labelledby={`vn-court-${court.id}`}
+                  className="vn-times"
+                  role="group"
+                >
+                  {slotStarts.map((start) =>
+                    freeAt.has(`${court.id} ${start}`) ? (
+                      <button
+                        aria-pressed={
+                          start === selectedLocalStart && court.id === courtId
+                        }
+                        className="vn-time td-num"
+                        key={start}
+                        onClick={() => {
+                          setSelectedLocalStart(start);
+                          setCourtId(court.id);
+                        }}
+                        type="button"
+                      >
+                        {displayTime(start)}
+                      </button>
+                    ) : (
+                      <span
+                        className="vn-time td-num"
+                        data-taken=""
+                        key={start}
+                      >
+                        <s>{displayTime(start)}</s>
+                        <span className="td-sr"> not free</span>
+                      </span>
+                    ),
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {!loadingSlots && courtsOpen.length > courtsShown.length ? (
+          <button
+            className="site-textbutton vn-book__all"
+            onClick={() => setShowAllCourts(true)}
+            type="button"
+          >
+            Show all {courtsOpen.length} courts
+          </button>
+        ) : null}
+        {loadFailed ? (
+          <Notice role="status" tone="warning" title="Times didn’t load">
+            Choose another day, or try again in a moment. Reference {loadFailed}
+            .
+          </Notice>
+        ) : null}
+        {!loadingSlots && !loadFailed && uniqueStarts.length === 0 ? (
+          <div className="vn-book__empty">
+            <p>
+              <strong>
+                No court is open for {durationMinutes} minutes then.
+              </strong>{" "}
+              Try another day or a shorter time
+              {guest
+                ? "."
+                : ", or set an alert and we’ll tell you if one opens."}
+            </p>
+            {guest ? null : (
+              <Button
+                loading={isPending}
+                onClick={createAlert}
+                size="sm"
+                variant="secondary"
+              >
+                Tell me if a court opens
+              </Button>
+            )}
+          </div>
+        ) : null}
+        {!loadingSlots && (availability?.excludedAfterDarkCount ?? 0) > 0 ? (
+          <p className="site-meta">
+            {availability!.excludedAfterDarkCount} after-dark{" "}
+            {availability!.excludedAfterDarkCount === 1
+              ? "start is"
+              : "starts are"}{" "}
+            hidden: those courts have no lights.
+          </p>
+        ) : null}
+
+        {dayMatches.length > 0 ? (
+          <div className="vn-forming">
+            <h3 className="vn-book__label">Open matches forming</h3>
+            <ul className="vn-forming__list">
+              {dayMatches.map((match) => {
+                const group = groupWords(
+                  match.spotsRemaining,
+                  Date.parse(match.startsAt),
+                  new Date(),
+                );
+                return (
+                  <li className="vn-forming__item" key={match.id}>
+                    <span className="vn-forming__time td-num">
+                      {displayTime(match.localStartsAt)}
+                    </span>
+                    <div>
+                      <p className="vn-forming__title">{match.title}</p>
+                      <p className="site-meta">
+                        {match.matchType === "competitive"
+                          ? "Competitive"
+                          : "Casual"}{" "}
+                        · {match.format} · hosted by {match.host.displayName}
+                        {match.ratingRange
+                          ? ` · Sand Rating ${match.ratingRange[0].toFixed(1)} to ${match.ratingRange[1].toFixed(1)}`
+                          : ""}
+                        {" · "}
+                        <span className="td-num">
+                          {match.price.amountMinor
+                            ? formatMoney(
+                                match.price.amountMinor,
+                                match.price.currency,
+                              )
+                            : "Free"}
+                        </span>
+                        {group ? ` · ${group.words}` : ""}
+                      </p>
+                    </div>
+                    <Button
+                      href={`/events/${encodeURIComponent(match.slug)}`}
+                      size="sm"
+                      variant="secondary"
+                    >
+                      Join
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+
+        {inviteSeats.length > 0 ? (
+          <BookingInvites
+            organizerName={subject?.displayName ?? ""}
+            origin={typeof window === "undefined" ? "" : window.location.origin}
+            place={venue.name}
+            seats={inviteSeats}
+            what="a court"
+            {...(inviteWhen ? { when: inviteWhen } : {})}
+          />
+        ) : null}
+      </div>
+
+      {/* The booking summary: the one thing on the page that floats. */}
+      <aside aria-label="Your court" className="vn-book__card">
+        <p className="vn-book__choice">
+          {choice ?? (loadingSlots ? "Finding free courts" : "Choose a time")}
+        </p>
+        <p className="site-meta">
+          {displayDate(selectedDate)}
+          {selectedCourt
+            ? ` · ${selectedCourt.surface} · ${selectedCourt.lit ? "lit" : "daylight only"}`
+            : ""}
+        </p>
         <div aria-label="How long" className="site-choices" role="group">
           {durationOptions.map((minutes) => (
             <button
@@ -613,245 +905,90 @@ export function CourtBooking({
             </button>
           ))}
         </div>
-      </div>
-
-      {availability?.forecast && (slotWeather || forecastDay) ? (
-        <p className="vn-book__weather">
-          {slotWeather?.temperatureC !== undefined
-            ? `${fahrenheit(slotWeather.temperatureC)}°F · `
-            : ""}
-          {slotWeather?.condition ?? forecastDay?.condition}
-          {forecastDay?.sunsetAt
-            ? ` · sunset ${instantTime(forecastDay.sunsetAt, availability.timezone)}`
-            : ""}
-        </p>
-      ) : null}
-
-      <h3 className="site-label vn-book__label" id="vn-times">
-        Open starts on {displayDate(selectedDate)}
-      </h3>
-      <div
-        aria-busy={loadingSlots || undefined}
-        aria-labelledby="vn-times"
-        className="vn-times"
-        role="group"
-      >
-        {loadingSlots
-          ? Array.from({ length: 8 }, (_, index) => (
-              <span
-                aria-hidden="true"
-                className="vn-times__ghost"
-                key={index}
-              />
-            ))
-          : uniqueStarts.map((start) => {
-              const forming = (availability?.openMatches ?? []).filter(
-                (match) => match.localStartsAt === start,
-              ).length;
-              return (
-                <button
-                  aria-pressed={start === selectedLocalStart}
-                  className="vn-time"
-                  key={start}
-                  onClick={() => {
-                    setSelectedLocalStart(start);
-                    setCourtId(
-                      availability?.slots.find(
-                        (slot) => slot.localStartsAt === start,
-                      )?.courtId ?? "",
-                    );
-                  }}
-                  type="button"
-                >
-                  <span className="vn-time__clock">{displayTime(start)}</span>
-                  {forming ? (
-                    <span className="vn-time__note">
-                      {forming} open {forming === 1 ? "match" : "matches"}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-      </div>
-      {loadFailed ? (
-        <Notice role="status" tone="warning" title="Times didn’t load">
-          Choose another day, or try again in a moment. Reference {loadFailed}.
-        </Notice>
-      ) : null}
-      {!loadingSlots && !loadFailed && uniqueStarts.length === 0 ? (
-        <div className="vn-book__empty">
-          <p>
-            <strong>
-              No court is open for {durationMinutes} minutes then.
-            </strong>{" "}
-            Try another day or a shorter time
-            {guest ? "." : ", or set an alert and we’ll tell you if one opens."}
+        <dl className="vn-kv">
+          {selectedCourt ? (
+            <div>
+              <dt>Players</dt>
+              <dd>Up to {selectedCourt.capacity}</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt>Court, {durationMinutes} min</dt>
+            <dd className="td-num">
+              {selectedSlot?.price
+                ? formatMoney(
+                    selectedSlot.price.amountMinor,
+                    selectedSlot.price.currency,
+                  )
+                : selectedSlot
+                  ? "Not on sale yet"
+                  : "Choose a time"}
+            </dd>
+          </div>
+        </dl>
+        {availability?.forecast && (slotWeather || forecastDay) ? (
+          <p className="site-meta vn-book__weather">
+            {slotWeather?.temperatureC !== undefined
+              ? `${fahrenheit(slotWeather.temperatureC)}°F · `
+              : ""}
+            {slotWeather?.condition ?? forecastDay?.condition}
+            {forecastDay?.sunsetAt
+              ? ` · sunset ${instantTime(forecastDay.sunsetAt, availability.timezone)}`
+              : ""}
           </p>
-          {guest ? null : (
-            <Button
-              loading={isPending}
-              onClick={createAlert}
-              size="sm"
-              variant="secondary"
-            >
-              Tell me if a court opens
-            </Button>
-          )}
-        </div>
-      ) : null}
-      {!loadingSlots && (availability?.excludedAfterDarkCount ?? 0) > 0 ? (
-        <p className="site-meta">
-          {availability!.excludedAfterDarkCount} after-dark{" "}
-          {availability!.excludedAfterDarkCount === 1
-            ? "start is"
-            : "starts are"}{" "}
-          hidden: those courts have no lights.
-        </p>
-      ) : null}
-
-      {openMatches.length > 0 ? (
-        <div className="vn-forming">
-          <h3 className="site-label">
-            Already forming at {displayTime(selectedLocalStart)}
-          </h3>
-          <ul className="vn-forming__list">
-            {openMatches.map((match) => {
-              const group = groupWords(
-                match.spotsRemaining,
-                Date.parse(match.startsAt),
-                new Date(),
-              );
-              return (
-                <li className="vn-forming__item" key={match.id}>
-                  <div>
-                    <p className="vn-forming__title">{match.title}</p>
-                    <p className="site-meta">
-                      {match.matchType === "competitive"
-                        ? "Competitive"
-                        : "Casual"}{" "}
-                      · {match.format} · hosted by {match.host.displayName}
-                      {match.ratingRange
-                        ? ` · Sand Rating ${match.ratingRange[0].toFixed(1)} to ${match.ratingRange[1].toFixed(1)}`
-                        : ""}
-                    </p>
-                  </div>
-                  <div className="vn-forming__aside">
-                    <span className="vn-price">
-                      {match.price.amountMinor
-                        ? formatMoney(
-                            match.price.amountMinor,
-                            match.price.currency,
-                          )
-                        : "Free"}
-                    </span>
-                    {group ? (
-                      <Chip
-                        kind="status"
-                        tone={group.tone === "caution" ? "warning" : "neutral"}
-                      >
-                        {group.words}
-                      </Chip>
-                    ) : null}
-                    <Button
-                      href={`/events/${encodeURIComponent(match.slug)}`}
-                      size="sm"
-                      variant="secondary"
-                    >
-                      Join this match
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
-
-      {selectedSlots.length > 0 ? (
-        <fieldset className="vn-courts">
-          <legend className="site-label">
-            Courts free at {displayTime(selectedLocalStart)}
-          </legend>
-          {selectedSlots.map((slot) => {
-            const court = inventory.courts.find(
-              (candidate) => candidate.id === slot.courtId,
-            );
-            if (!court) return null;
-            return (
-              <label className="vn-court" key={court.id}>
-                <input
-                  checked={court.id === courtId}
-                  className="vn-court__radio"
-                  name="vn-court"
-                  onChange={() => setCourtId(court.id)}
-                  type="radio"
-                />
-                <span className="vn-court__text">
-                  <span className="vn-court__name">{court.name}</span>
-                  <span className="site-meta">
-                    {court.surface} · {court.lit ? "Lit" : "Daylight only"} · up
-                    to {court.capacity}
-                  </span>
-                </span>
-                <span className="vn-price">
-                  {slot.price
-                    ? formatMoney(slot.price.amountMinor, slot.price.currency)
-                    : "Not on sale"}
-                </span>
-              </label>
-            );
-          })}
-        </fieldset>
-      ) : null}
-
-      {selectedCourt && selectedSlot && !estimate ? (
-        <p className="site-meta" role="status">
-          {quoteLoading
-            ? "Confirming your exact price…"
-            : "This court isn’t on sale yet: the venue hasn’t published a price."}
-        </p>
-      ) : null}
-      {notice && !reviewOpen ? (
-        <p aria-live="polite" className="vn-book__notice" role="status">
-          {notice}
-        </p>
-      ) : null}
-
-      {inviteSeats.length > 0 ? (
-        <BookingInvites
-          organizerName={subject?.displayName ?? ""}
-          origin={typeof window === "undefined" ? "" : window.location.origin}
-          place={venue.name}
-          seats={inviteSeats}
-          what="a court"
-          {...(inviteWhen ? { when: inviteWhen } : {})}
-        />
-      ) : null}
-
-      {selectedSlots.length > 0 ? (
-        <div className="vn-book__actions">
-          {guest ? (
-            <>
-              <Button href={returnHref("private")} variant="primary">
-                {estimate
-                  ? `Sign in to book · ${formatMoney(estimate.totalMinor, estimate.currency)}`
-                  : "Sign in to book"}
+        ) : null}
+        {selectedCourt && selectedSlot && !estimate ? (
+          <p className="site-meta" role="status">
+            {quoteLoading
+              ? "Confirming your exact price…"
+              : "This court isn’t on sale yet: the venue hasn’t published a price."}
+          </p>
+        ) : null}
+        {notice && !reviewOpen ? (
+          <p aria-live="polite" className="vn-book__notice" role="status">
+            {notice}
+          </p>
+        ) : null}
+        {confirmed && !reviewOpen ? (
+          <div className="vn-book__actions" data-testid="court-confirmed">
+            {confirmed.startsAt && confirmed.endsAt ? (
+              <a
+                className={buttonClassName({ variant: "primary" })}
+                download="court.ics"
+                href={calendarHref({
+                  uid: confirmed.bookingId ?? confirmed.startsAt,
+                  title: `Court at ${venue.name}`,
+                  startsAt: confirmed.startsAt,
+                  endsAt: confirmed.endsAt,
+                  location: venue.name,
+                })}
+              >
+                <span className="td-btn__label">Add to calendar</span>
+              </a>
+            ) : null}
+            {directionsHref(venue) ? (
+              <Button
+                href={directionsHref(venue)}
+                rel="noopener noreferrer"
+                target="_blank"
+                variant="secondary"
+              >
+                Directions
               </Button>
+            ) : null}
+            <Button href="/app/play" variant="secondary">
+              Your bookings
+            </Button>
+          </div>
+        ) : null}
+        {selectedSlots.length > 0 ? (
+          <div className="vn-book__actions">
+            {primary("site-wide-only")}
+            {guest ? (
               <Button href={returnHref("host")} variant="secondary">
                 Sign in to start an open match
               </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                disabled={!selectedSlot || !estimate || !priceReady}
-                onClick={() => openReview("private")}
-                variant="primary"
-              >
-                {estimate
-                  ? `Book · ${formatMoney(estimate.totalMinor, estimate.currency)}`
-                  : "Price on its way"}
-              </Button>
+            ) : (
               <Button
                 disabled={!selectedSlot || !estimate || !priceReady}
                 onClick={() => openReview("host")}
@@ -859,15 +996,25 @@ export function CourtBooking({
               >
                 Start an open match
               </Button>
-            </>
-          )}
-        </div>
-      ) : null}
-      {guest ? (
-        <p className="site-meta">
-          You’ll come back here after signing in, with this time chosen.
-        </p>
-      ) : null}
+            )}
+          </div>
+        ) : null}
+        {guest ? (
+          <p className="site-meta">
+            You’ll come back here after signing in, with this time chosen.
+          </p>
+        ) : null}
+      </aside>
+
+      {/* Phones: once a time is chosen, the bar carries the one action. */}
+      <FloatingBar
+        action={primary()}
+        className="vn-fbar"
+        detail={choiceDetail}
+        label="Your court"
+        open={Boolean(choice) && selectedSlots.length > 0}
+        title={choice ?? ""}
+      />
 
       <Sheet onOpenChange={setReviewOpen} open={reviewOpen}>
         <SheetContent
@@ -986,7 +1133,10 @@ export function CourtBooking({
               )}
 
               {intent === "private" && paymentMode === "split" ? (
-                <fieldset className="vn-review__group">
+                <fieldset
+                  className="vn-review__group ck-required"
+                  {...pointedProps("players")}
+                >
                   <legend className="site-label">
                     Players sharing the court ({splitCount} paying)
                   </legend>
@@ -1058,10 +1208,14 @@ export function CourtBooking({
                         ))}
                     </div>
                   ) : null}
+                  {needed("players")}
                 </fieldset>
               ) : null}
 
-              <section className="vn-review__group">
+              <section
+                className="vn-review__group ck-required"
+                {...pointedProps("policy")}
+              >
                 <p className="site-label">
                   {policy?.title ?? "Cancellation policy"}
                   {policy?.refundBeforeHours !== undefined
@@ -1106,6 +1260,7 @@ export function CourtBooking({
                     setPolicyAccepted(checked === true)
                   }
                 />
+                {needed("policy")}
               </section>
 
               <div className="vn-review__total">
@@ -1148,19 +1303,12 @@ export function CourtBooking({
               ) : null}
               <Button
                 block
-                disabled={
-                  !quote ||
-                  !policyAccepted ||
-                  (paymentMode === "split" && players.length === 0) ||
-                  !venue.paymentsReady
-                }
+                disabled={!quote || !venue.paymentsReady}
                 loading={isPending}
                 type="submit"
                 variant="primary"
               >
-                {intent === "host"
-                  ? "Reserve the court and continue"
-                  : "Continue to secure payment"}
+                {pay.label}
               </Button>
             </form>
           ) : null}

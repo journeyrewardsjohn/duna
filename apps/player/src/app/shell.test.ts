@@ -62,22 +62,42 @@ describe("route table", () => {
       presentation: "window",
     });
     expect(ROUTES.ai).toMatchObject({ legacy: false, presentation: "window" });
-    const legacy: RouteKey[] = [
-      "coaches",
-      "plans",
-      "insights",
-      "video",
-      "health",
-      "training",
-      "predictions",
-    ];
+    // Account, Plans, Coaches and Training were rebuilt by M-P8: each opens
+    // on a brand band and draws its own title.
+    expect(ROUTES.account).toMatchObject({
+      legacy: false,
+      ownTitle: true,
+      band: "night-court",
+    });
+    expect(ROUTES.plans).toMatchObject({
+      legacy: false,
+      ownTitle: true,
+      band: "night-court",
+    });
+    expect(ROUTES.coaches).toMatchObject({
+      legacy: false,
+      ownTitle: true,
+      band: "night-court",
+    });
+    expect(ROUTES.training).toMatchObject({
+      legacy: false,
+      ownTitle: true,
+      band: "night-court",
+    });
+    const legacy: RouteKey[] = ["video"];
+    // A band route's header shows only Back on the band: the screen must
+    // draw its own title, and only rebuilt screens draw on a band.
+    for (const [key, route] of Object.entries(ROUTES)) {
+      if (route.band)
+        expect(route, key).toMatchObject({ ownTitle: true, legacy: false });
+    }
     for (const key of legacy) expect(ROUTES[key].legacy).toBe(true);
     // The scorekeeper covers the window; a result opens from a list.
     expect(ROUTES.live.presentation).toBe("window");
     expect(routesForTab("play")).not.toContain("result");
     expect(routesForTab("improve")).toContain("performance");
     expect(routesForTab("improve")).not.toContain("insights");
-    // Predictions is reached from Wallet and Performance, not a hub row.
+    // My picks is reached from Wallet, Profile and an event, not a hub row.
     expect(routesForTab("connect")).not.toContain("predictions");
     expect(routesForTab("connect")).toContain("account");
   });
@@ -87,7 +107,12 @@ describe("shell reducer", () => {
   it("opens a route in its own tab and switches to that tab", () => {
     const state = run({ type: "open", route: "coaches", nonce: 1 });
     expect(state.tab).toBe("find");
-    expect(state.stacks.find).toEqual({ key: "coaches", nonce: 1 });
+    // Opened from Play: Back returns there.
+    expect(state.stacks.find).toEqual({
+      key: "coaches",
+      nonce: 1,
+      returnTo: { tab: "play" },
+    });
     expect(isRouteActive(state, "coaches")).toBe(true);
   });
 
@@ -268,8 +293,9 @@ describe("no dead ends (owner feedback 28 Nov)", () => {
           : shellReducer(opened, { type: "back", tab: route.tab });
       expect(left.window, key).toBeNull();
       expect(left.stacks[route.tab], key).toBeNull();
-      if (route.presentation === "window")
-        expect(left.tab, key).toBe("connect");
+      // Leaving returns to where the person was, never to a default tab.
+      // (Find's search is Find's root: there is nothing to leave.)
+      expect(left.tab, key).toBe(key === "discover" ? "find" : "connect");
     }
   });
 
@@ -279,5 +305,54 @@ describe("no dead ends (owner feedback 28 Nov)", () => {
     expect(swipeCompletes(60, 0.9, 390)).toBe(true);
     expect(swipeCompletes(10, 2, 390)).toBe(false);
     expect(swipeCompletes(200, 0, 0)).toBe(false);
+  });
+});
+
+describe("pushed routes (M-LIVE)", () => {
+  it("Back walks the event day's stack: player, search, day, then Play", () => {
+    let state = shellReducer(initialShellState(), {
+      type: "open",
+      route: "eventDay",
+      targetId: "golden-hour-open",
+    });
+    state = shellReducer(state, {
+      type: "open",
+      route: "eventPlayers",
+      targetId: "golden-hour-open",
+    });
+    state = shellReducer(state, {
+      type: "open",
+      route: "eventPlayer",
+      targetId: "golden-hour-open",
+      subject: "player:pk1",
+    });
+    expect(state.stacks.play).toMatchObject({
+      key: "eventPlayer",
+      subject: "player:pk1",
+      parent: { key: "eventPlayers", parent: { key: "eventDay" } },
+    });
+    state = shellReducer(state, { type: "back", tab: "play" });
+    expect(state.stacks.play?.key).toBe("eventPlayers");
+    state = shellReducer(state, { type: "back", tab: "play" });
+    expect(state.stacks.play?.key).toBe("eventDay");
+    state = shellReducer(state, { type: "back", tab: "play" });
+    expect(state.stacks.play).toBeNull();
+  });
+
+  it("carries a junior's id to the event day", () => {
+    const state = shellReducer(initialShellState(), {
+      type: "open",
+      route: "eventDay",
+      targetId: "a",
+      personId: "junior-1",
+    });
+    expect(state.stacks.play).toMatchObject({ personId: "junior-1" });
+  });
+
+  it("the live screens draw their own top, so their surface meets the status bar", () => {
+    expect(ROUTES.eventDay).toMatchObject({ chrome: "screen", tab: "play" });
+    expect(ROUTES.eventPlayer.chrome).toBe("screen");
+    expect(ROUTES.eventPlayers.chrome).toBe("screen");
+    expect(ROUTES.plans.chrome).toBe("shell");
   });
 });

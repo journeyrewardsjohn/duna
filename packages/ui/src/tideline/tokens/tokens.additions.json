@@ -57,5 +57,320 @@
     "duration-rally": "200ms",
     "stagger-rally": "0ms",
     "duration-cross": "200ms"
+  },
+  "color": {
+    "tokens": [
+      {
+        "name": "ground-site",
+        "value": {
+          "light": "#ffffff",
+          "dark": "#0e1a22",
+          "live": "#0e1a22"
+        },
+        "usage": "Tideline 5: the site page ground. White in light; colour comes from photography and the four feature surfaces. Apps keep `ground` (Salt)."
+      },
+      {
+        "name": "sf-golden-hour-base",
+        "value": {
+          "light": "#6a4324",
+          "dark": "#6a4324",
+          "live": "#6a4324"
+        },
+        "usage": "Tideline 5 surface Golden hour: warm sand at the end of the day. One feature section per page. Text on it: on-sf. (base)"
+      },
+      {
+        "name": "sf-golden-hour-a",
+        "value": {
+          "light": "#d9c3a080",
+          "dark": "#d9c3a080",
+          "live": "#d9c3a080"
+        },
+        "usage": "Tideline 5 surface Golden hour: warm sand at the end of the day. One feature section per page. Text on it: on-sf. (a stop)"
+      },
+      {
+        "name": "sf-golden-hour-b",
+        "value": {
+          "light": "#d9a08c80",
+          "dark": "#d9a08c80",
+          "live": "#d9a08c80"
+        },
+        "usage": "Tideline 5 surface Golden hour: warm sand at the end of the day. One feature section per page. Text on it: on-sf. (b stop)"
+      },
+      {
+        "name": "sf-golden-hour-c",
+        "value": {
+          "light": "#301c0ef2",
+          "dark": "#301c0ef2",
+          "live": "#301c0ef2"
+        },
+        "usage": "Tideline 5 surface Golden hour: warm sand at the end of the day. One feature section per page. Text on it: on-sf. (c stop)"
+      },
+      {
+        "name": "sf-golden-hour-d",
+        "value": {
+          "light": "#b5814fbf",
+          "dark": "#b5814fbf",
+          "live": "#b5814fbf"
+        },
+        "usage": "Tideline 5 surface Golden hour: warm sand at the end of the day. One feature section per page. Text on it: on-sf. (d stop)"
+      },
+      {
+        "name": "sf-night-court-base",
+        "value": {
+          "light": "#0e1a22",
+          "dark": "#0e1a22",
+          "live": "#0e1a22"
+        },
+        "usage": "Tideline 5 surface Night court: Night Court with tide light. Live and event sections. Text on it: on-sf. (base)"
+      },
+      {
+        "name": "sf-night-court-a",
+        "value": {
+          "light": "#5f88b399",
+          "dark": "#5f88b399",
+          "live": "#5f88b399"
+        },
+        "usage": "Tideline 5 surface Night court: Night Court with tide light. Live and event sections. Text on it: on-sf. (a stop)"
+      },
+      {
+        "name": "sf-night-court-b",
+        "value": {
+          "light": "#2a5282c7",
+          "dark": "#2a5282c7",
+          "live": "#2a5282c7"
+        },
+        "usage": "Tideline 5 surface Night court: Night Court with tide light. Live and event sections. Text on it: on-sf. (b stop)"
+      },
+      {
+        "name": "sf-night-court-c",
+        "value": {
+          "light": "#d9c3a057",
+          "dark": "#d9c3a057",
+          "live": "#d9c3a057"
+        },
+        "usage": "Tideline 5 surface Night court: Night Court with tide light. Live and event sections. Text on it: on-sf. (c stop)"
+      },
+      {
+        "name": "sf-night-court-d",
+        "value": {
+          "light": "#17262fe6",
+          "dark": "#17262fe6",
+          "live": "#17262fe6"
+        },
+        "usage": "Tideline 5 surface Night court: Night Court with tide light. Live and event sections. Text on it: on-sf. (d stop)"
+      },
+      {
+        "name": "sf-tide-base",
+        "value": {
+          "light": "#234a77",
+          "dark": "#234a77",
+          "live": "#234a77"
+        },
+        "usage": "Tideline 5 surface Tide: deep water. Club and coach tool sections. Text on it: on-sf. (base)"
+      },
+      {
+        "name": "sf-tide-a",
+        "value": {
+          "light": "#8fb0cf80",
+          "dark": "#8fb0cf80",
+          "live": "#8fb0cf80"
+        },
+        "usage": "Tideline 5 surface Tide: deep water. Club and coach tool sections. Text on it: on-sf. (a stop)"
+      },
+      {
+        "name": "sf-tide-b",
+        "value": {
+          "light": "#2a5282e6",
+          "dark": "#2a5282e6",
+          "live": "#2a5282e6"
+        },
+        "usage": "Tideline 5 surface Tide: deep water. Club and coach tool sections. Text on it: on-sf. (b stop)"
+      },
+      {
+        "name": "sf-tide-c",
+        "value": {
+          "light": "#5f88b3b3",
+          "dark": "#5f88b3b3",
+          "live": "#5f88b3b3"
+        },
+        "usage": "Tideline 5 surface Tide: deep water. Club and coach tool sections. Text on it: on-sf. (c stop)"
+      },
+      {
+        "name": "sf-tide-d",
+        "value": {
+          "light": "#0f243ce6",
+          "dark": "#0f243ce6",
+          "live": "#0f243ce6"
+        },
+        "usage": "Tideline 5 surface Tide: deep water. Club and coach tool sections. Text on it: on-sf. (d stop)"
+      },
+      {
+        "name": "sf-first-light-base",
+        "value": {
+          "light": "#fbfaf7",
+          "dark": "#131f27",
+          "live": "#131f27"
+        },
+        "usage": "Tideline 5 surface First light: the one light surface. Quiet summaries. Text on it: text. Never under glass. (base)"
+      },
+      {
+        "name": "sf-first-light-a",
+        "value": {
+          "light": "#d9c3a06b",
+          "dark": "#d9c3a024",
+          "live": "#d9c3a024"
+        },
+        "usage": "Tideline 5 surface First light: the one light surface. Quiet summaries. Text on it: text. Never under glass. (a stop)"
+      },
+      {
+        "name": "sf-first-light-b",
+        "value": {
+          "light": "#8fb0cf57",
+          "dark": "#5f88b338",
+          "live": "#5f88b338"
+        },
+        "usage": "Tideline 5 surface First light: the one light surface. Quiet summaries. Text on it: text. Never under glass. (b stop)"
+      },
+      {
+        "name": "on-sf",
+        "value": {
+          "light": "#ffffff",
+          "dark": "#ffffff",
+          "live": "#ffffff"
+        },
+        "usage": "Text and icons on the three dark Tideline 5 surfaces and on a washed photograph."
+      },
+      {
+        "name": "on-sf-muted",
+        "value": {
+          "light": "#ffffffd1",
+          "dark": "#ffffffd1",
+          "live": "#ffffffd1"
+        },
+        "usage": "Secondary text on a dark Tideline 5 surface (82% white)."
+      },
+      {
+        "name": "glass-solid",
+        "value": {
+          "light": "#2e3e4a",
+          "dark": "#2e3e4a",
+          "live": "#2e3e4a"
+        },
+        "usage": "Glass without blur, and Glass placed off a surface: a solid slate fill that keeps white text readable."
+      },
+      {
+        "name": "photo-wash",
+        "value": {
+          "light": "#0e1a22b8",
+          "dark": "#0e1a22b8",
+          "live": "#0e1a22b8"
+        },
+        "usage": "The Night Court wash at the foot of a photograph (72%), so text and glass sit on it."
+      },
+      {
+        "name": "photo-wash-soft",
+        "value": {
+          "light": "#0e1a2247",
+          "dark": "#0e1a2247",
+          "live": "#0e1a2247"
+        },
+        "usage": "The top of a full photograph wash (28%)."
+      },
+      {
+        "name": "photo-wash-none",
+        "value": {
+          "light": "#0e1a2200",
+          "dark": "#0e1a2200",
+          "live": "#0e1a2200"
+        },
+        "usage": "The clear end of a photograph wash."
+      },
+      {
+        "name": "float-fill",
+        "value": {
+          "light": "#fffffff0",
+          "dark": "#1c2d38f0",
+          "live": "#1c2d38f0"
+        },
+        "usage": "Small floating controls (Ask button, notice pill) over page content, with blur-glass."
+      },
+      {
+        "name": "float-warm",
+        "value": {
+          "light": "#f6eedd",
+          "dark": "#2a2210",
+          "live": "#2a2210"
+        },
+        "usage": "The wash a changed pool row warms with once, then lets go."
+      },
+      {
+        "name": "match-live-ring",
+        "value": {
+          "light": "#f2542d8c",
+          "dark": "#f2542d8c",
+          "live": "#f2542d8c"
+        },
+        "usage": "Live only: the ring of a bracket match in play (Solar at 55%)."
+      }
+    ]
+  },
+  "radius": {
+    "tokens": [
+      {
+        "name": "radius-card",
+        "value": "24px",
+        "usage": "Tideline 5 role: cards, photographs, glass panes."
+      },
+      {
+        "name": "radius-panel",
+        "value": "28px",
+        "usage": "Tideline 5 role: feature surfaces, floating bars, sheets, glass frames."
+      },
+      {
+        "name": "radius-field",
+        "value": "16px",
+        "usage": "Tideline 5 role: fields, compact glass, court and match tiles."
+      }
+    ]
+  },
+  "shadow": {
+    "tokens": [
+      {
+        "name": "shadow-float",
+        "value": {
+          "light": "0 0 0 1px #0e1a220f, 0 24px 60px -20px #0e1a2247, 0 4px 12px -4px #0e1a2214",
+          "dark": "0 0 0 1px #ffffff14, 0 24px 60px -20px #000000cc, 0 4px 12px -4px #00000066",
+          "live": "0 0 0 1px #ffffff14, 0 24px 60px -20px #000000e6, 0 4px 12px -4px #00000066"
+        },
+        "usage": "Tideline 5: the faint, wide shadow of things that float (booking bar, rail card, map card). Never on things in the page flow."
+      },
+      {
+        "name": "shadow-float-action",
+        "value": {
+          "light": "0 18px 36px -12px #0e1a228c, 0 3px 8px #0e1a222e",
+          "dark": "0 18px 36px -12px #000000cc, 0 3px 8px #00000066",
+          "live": "0 18px 36px -12px #000000e6, 0 3px 8px #00000066"
+        },
+        "usage": "Tideline 5: the floating action button."
+      },
+      {
+        "name": "shadow-float-small",
+        "value": {
+          "light": "0 0 0 1px #0e1a2214, 0 14px 30px -12px #0e1a2266",
+          "dark": "0 0 0 1px #ffffff14, 0 14px 30px -12px #000000cc",
+          "live": "0 0 0 1px #ffffff14, 0 14px 30px -12px #000000e6"
+        },
+        "usage": "Tideline 5: small floating controls (Ask button, notice pill)."
+      }
+    ]
+  },
+  "blur": {
+    "tokens": [
+      {
+        "name": "blur-glass-pane",
+        "value": "24px",
+        "usage": "Tideline 5 glass panes over a surface or a washed photograph (with saturate 1.3)."
+      }
+    ]
   }
 }

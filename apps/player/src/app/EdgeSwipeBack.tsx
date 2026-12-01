@@ -8,7 +8,7 @@
  * `runWithWatchdog`, and `onBack` runs when it ends or when the watchdog
  * fires.
  */
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
   PanResponder,
@@ -30,17 +30,26 @@ import { EDGE_WIDTH, swipeCompletes } from "./edge-swipe";
 export function EdgeSwipeBack({
   enabled,
   onBack,
+  onDragChange,
   children,
   testID,
 }: {
   readonly enabled: boolean;
   readonly onBack: () => void;
+  /** The drag began or ended: the screen underneath shows meanwhile. */
+  readonly onDragChange?: (dragging: boolean) => void;
   readonly children: ReactNode;
   readonly testID?: string;
 }) {
   const offset = useRef(new Animated.Value(0)).current;
   const widthRef = useRef(0);
-  const [dragging, setDragging] = useState(false);
+  const [dragging, setDraggingState] = useState(false);
+  const dragChangeRef = useRef(onDragChange);
+  dragChangeRef.current = onDragChange;
+  const setDragging = useCallback((next: boolean) => {
+    setDraggingState(next);
+    dragChangeRef.current?.(next);
+  }, []);
   const reduceMotion = useReducedMotion();
   const haptics = useHaptics();
   const { colors } = useTheme();
@@ -87,15 +96,15 @@ export function EdgeSwipeBack({
           offset.setValue(0);
         },
       }),
-    [haptics, offset, reduceMotion],
+    [haptics, offset, reduceMotion, setDragging],
   );
 
   const onLayout = (event: LayoutChangeEvent) => {
     widthRef.current = event.nativeEvent.layout.width;
   };
 
-  if (!enabled) return <View style={styles.fill}>{children}</View>;
-
+  // The same tree whether or not the swipe is on: a screen that becomes the
+  // one underneath (or the top again) is never remounted by this wrapper.
   return (
     <View onLayout={onLayout} style={styles.fill} testID={testID}>
       <Animated.View
@@ -114,12 +123,14 @@ export function EdgeSwipeBack({
       >
         {children}
       </Animated.View>
-      <View
-        accessible={false}
-        style={styles.edge}
-        testID="edge-swipe-back"
-        {...responder.panHandlers}
-      />
+      {enabled ? (
+        <View
+          accessible={false}
+          style={styles.edge}
+          testID="edge-swipe-back"
+          {...responder.panHandlers}
+        />
+      ) : null}
     </View>
   );
 }

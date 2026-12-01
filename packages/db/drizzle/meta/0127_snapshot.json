@@ -1,5 +1,5 @@
 {
-  "id": "f6dee8e3-5ac8-4fbb-b4bd-dd104b54acb3",
+  "id": "60e32b26-aec3-4b71-bb8b-32ec9f917d63",
   "prevId": "c52f6fd5-cf59-4025-92da-c34b8a679ac7",
   "version": "7",
   "dialect": "postgresql",
@@ -59417,7 +59417,7 @@
         },
         "participation_notices_kind_valid": {
           "name": "participation_notices_kind_valid",
-          "value": "\"participation_notices\".\"kind\" IN ('booked-needs-players', 'needs-players-reminder', 'confirmed', 'cancelled-low', 'cancelled-club', 'lock-extended', 'moved', 'waitlist-offer', 'place-refilled', 'staff-at-risk-digest', 'staff-cancelled', 'refund-attention', 'solo-private-offer', 'solo-private-confirmed', 'staff-private')"
+          "value": "\"participation_notices\".\"kind\" IN ('booked-needs-players', 'needs-players-reminder', 'confirmed', 'cancelled-low', 'cancelled-club', 'lock-extended', 'moved', 'waitlist-offer', 'place-refilled', 'staff-at-risk-digest', 'staff-cancelled', 'refund-attention')"
         },
         "participation_notices_channel_valid": {
           "name": "participation_notices_channel_valid",
@@ -61227,6 +61227,1058 @@
           "value": "\"sms_suppressions\".\"destination_hash\" ~ '^[0-9a-f]{64}$'"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.live_court_call_recipients": {
+      "name": "live_court_call_recipients",
+      "schema": "",
+      "columns": {
+        "call_id": {
+          "name": "call_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "guardian_of_person_id": {
+          "name": "guardian_of_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "live_court_call_recipient_person_idx": {
+          "name": "live_court_call_recipient_person_idx",
+          "columns": [
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "live_court_call_recipients_call_id_live_court_calls_id_fk": {
+          "name": "live_court_call_recipients_call_id_live_court_calls_id_fk",
+          "tableFrom": "live_court_call_recipients",
+          "tableTo": "live_court_calls",
+          "columnsFrom": ["call_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_court_call_recipients_person_id_people_id_fk": {
+          "name": "live_court_call_recipients_person_id_people_id_fk",
+          "tableFrom": "live_court_call_recipients",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_court_call_recipients_team_id_teams_id_fk": {
+          "name": "live_court_call_recipients_team_id_teams_id_fk",
+          "tableFrom": "live_court_call_recipients",
+          "tableTo": "teams",
+          "columnsFrom": ["team_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_court_call_recipients_guardian_of_person_id_people_id_fk": {
+          "name": "live_court_call_recipients_guardian_of_person_id_people_id_fk",
+          "tableFrom": "live_court_call_recipients",
+          "tableTo": "people",
+          "columnsFrom": ["guardian_of_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "live_court_call_recipients_call_id_person_id_pk": {
+          "name": "live_court_call_recipients_call_id_person_id_pk",
+          "columns": ["call_id", "person_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.live_court_calls": {
+      "name": "live_court_calls",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_id": {
+          "name": "match_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "court_id": {
+          "name": "court_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "called_by_person_id": {
+          "name": "called_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "live_court_call_match_idx": {
+          "name": "live_court_call_match_idx",
+          "columns": [
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "live_court_calls_organization_id_organizations_id_fk": {
+          "name": "live_court_calls_organization_id_organizations_id_fk",
+          "tableFrom": "live_court_calls",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_court_calls_session_id_sessions_id_fk": {
+          "name": "live_court_calls_session_id_sessions_id_fk",
+          "tableFrom": "live_court_calls",
+          "tableTo": "sessions",
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_court_calls_match_id_matches_id_fk": {
+          "name": "live_court_calls_match_id_matches_id_fk",
+          "tableFrom": "live_court_calls",
+          "tableTo": "matches",
+          "columnsFrom": ["match_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_court_calls_court_id_courts_id_fk": {
+          "name": "live_court_calls_court_id_courts_id_fk",
+          "tableFrom": "live_court_calls",
+          "tableTo": "courts",
+          "columnsFrom": ["court_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "live_court_calls_called_by_person_id_people_id_fk": {
+          "name": "live_court_calls_called_by_person_id_people_id_fk",
+          "tableFrom": "live_court_calls",
+          "tableTo": "people",
+          "columnsFrom": ["called_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.live_event_state": {
+      "name": "live_event_state",
+      "schema": "",
+      "columns": {
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "auto_assign_courts": {
+          "name": "auto_assign_courts",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "updated_by_person_id": {
+          "name": "updated_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "live_event_state_session_id_sessions_id_fk": {
+          "name": "live_event_state_session_id_sessions_id_fk",
+          "tableFrom": "live_event_state",
+          "tableTo": "sessions",
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_event_state_updated_by_person_id_people_id_fk": {
+          "name": "live_event_state_updated_by_person_id_people_id_fk",
+          "tableFrom": "live_event_state",
+          "tableTo": "people",
+          "columnsFrom": ["updated_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.live_match_results": {
+      "name": "live_match_results",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_id": {
+          "name": "match_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "winner_team_id": {
+          "name": "winner_team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forfeit_team_id": {
+          "name": "forfeit_team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sets": {
+          "name": "sets",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recorded_by_person_id": {
+          "name": "recorded_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "live_match_result_revision_unique": {
+          "name": "live_match_result_revision_unique",
+          "columns": [
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "revision",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "live_match_results_organization_id_organizations_id_fk": {
+          "name": "live_match_results_organization_id_organizations_id_fk",
+          "tableFrom": "live_match_results",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_match_results_match_id_matches_id_fk": {
+          "name": "live_match_results_match_id_matches_id_fk",
+          "tableFrom": "live_match_results",
+          "tableTo": "matches",
+          "columnsFrom": ["match_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_match_results_winner_team_id_teams_id_fk": {
+          "name": "live_match_results_winner_team_id_teams_id_fk",
+          "tableFrom": "live_match_results",
+          "tableTo": "teams",
+          "columnsFrom": ["winner_team_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "live_match_results_forfeit_team_id_teams_id_fk": {
+          "name": "live_match_results_forfeit_team_id_teams_id_fk",
+          "tableFrom": "live_match_results",
+          "tableTo": "teams",
+          "columnsFrom": ["forfeit_team_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "live_match_results_recorded_by_person_id_people_id_fk": {
+          "name": "live_match_results_recorded_by_person_id_people_id_fk",
+          "tableFrom": "live_match_results",
+          "tableTo": "people",
+          "columnsFrom": ["recorded_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "live_match_result_kind_valid": {
+          "name": "live_match_result_kind_valid",
+          "value": "\"live_match_results\".\"kind\" IN ('score', 'forfeit', 'scorer')"
+        },
+        "live_match_result_revision_positive": {
+          "name": "live_match_result_revision_positive",
+          "value": "\"live_match_results\".\"revision\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.live_notifications": {
+      "name": "live_notifications",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "guardian_of_person_id": {
+          "name": "guardian_of_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "match_id": {
+          "name": "match_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "trigger": {
+          "name": "trigger",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "varchar(192)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "skip_reason": {
+          "name": "skip_reason",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "device_count": {
+          "name": "device_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "live_notification_person_dedupe_unique": {
+          "name": "live_notification_person_dedupe_unique",
+          "columns": [
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dedupe_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "live_notification_session_idx": {
+          "name": "live_notification_session_idx",
+          "columns": [
+            {
+              "expression": "session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "live_notifications_organization_id_organizations_id_fk": {
+          "name": "live_notifications_organization_id_organizations_id_fk",
+          "tableFrom": "live_notifications",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_notifications_session_id_sessions_id_fk": {
+          "name": "live_notifications_session_id_sessions_id_fk",
+          "tableFrom": "live_notifications",
+          "tableTo": "sessions",
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_notifications_person_id_people_id_fk": {
+          "name": "live_notifications_person_id_people_id_fk",
+          "tableFrom": "live_notifications",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_notifications_guardian_of_person_id_people_id_fk": {
+          "name": "live_notifications_guardian_of_person_id_people_id_fk",
+          "tableFrom": "live_notifications",
+          "tableTo": "people",
+          "columnsFrom": ["guardian_of_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_notifications_match_id_matches_id_fk": {
+          "name": "live_notifications_match_id_matches_id_fk",
+          "tableFrom": "live_notifications",
+          "tableTo": "matches",
+          "columnsFrom": ["match_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "live_notification_trigger_valid": {
+          "name": "live_notification_trigger_valid",
+          "value": "\"live_notifications\".\"trigger\" IN ('event-live', 'up-soon', 'court-changed', 'time-changed', 'called-to-court', 'result-next')"
+        },
+        "live_notification_status_valid": {
+          "name": "live_notification_status_valid",
+          "value": "\"live_notifications\".\"status\" IN ('queued', 'sent', 'not-configured', 'skipped', 'failed')"
+        },
+        "live_notification_skip_reason_valid": {
+          "name": "live_notification_skip_reason_valid",
+          "value": "\"live_notifications\".\"skip_reason\" IS NULL OR \"live_notifications\".\"skip_reason\" IN ('no-account', 'no-device', 'blocked', 'muted', 'quiet-hours', 'no-guardian', 'switched-off', 'expired')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.live_person_settings": {
+      "name": "live_person_settings",
+      "schema": "",
+      "columns": {
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hide_from_event_search": {
+          "name": "hide_from_event_search",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_by_person_id": {
+          "name": "updated_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "live_person_settings_person_id_people_id_fk": {
+          "name": "live_person_settings_person_id_people_id_fk",
+          "tableFrom": "live_person_settings",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_person_settings_updated_by_person_id_people_id_fk": {
+          "name": "live_person_settings_updated_by_person_id_people_id_fk",
+          "tableFrom": "live_person_settings",
+          "tableTo": "people",
+          "columnsFrom": ["updated_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.live_schedule_changes": {
+      "name": "live_schedule_changes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_id": {
+          "name": "match_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'director'"
+        },
+        "from_court_id": {
+          "name": "from_court_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_court_id": {
+          "name": "to_court_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "from_scheduled_at": {
+          "name": "from_scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_scheduled_at": {
+          "name": "to_scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delay_minutes": {
+          "name": "delay_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_person_id": {
+          "name": "actor_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "live_schedule_change_session_idx": {
+          "name": "live_schedule_change_session_idx",
+          "columns": [
+            {
+              "expression": "session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "live_schedule_change_match_idx": {
+          "name": "live_schedule_change_match_idx",
+          "columns": [
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "live_schedule_changes_organization_id_organizations_id_fk": {
+          "name": "live_schedule_changes_organization_id_organizations_id_fk",
+          "tableFrom": "live_schedule_changes",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_schedule_changes_session_id_sessions_id_fk": {
+          "name": "live_schedule_changes_session_id_sessions_id_fk",
+          "tableFrom": "live_schedule_changes",
+          "tableTo": "sessions",
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_schedule_changes_match_id_matches_id_fk": {
+          "name": "live_schedule_changes_match_id_matches_id_fk",
+          "tableFrom": "live_schedule_changes",
+          "tableTo": "matches",
+          "columnsFrom": ["match_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_schedule_changes_from_court_id_courts_id_fk": {
+          "name": "live_schedule_changes_from_court_id_courts_id_fk",
+          "tableFrom": "live_schedule_changes",
+          "tableTo": "courts",
+          "columnsFrom": ["from_court_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "live_schedule_changes_to_court_id_courts_id_fk": {
+          "name": "live_schedule_changes_to_court_id_courts_id_fk",
+          "tableFrom": "live_schedule_changes",
+          "tableTo": "courts",
+          "columnsFrom": ["to_court_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "live_schedule_changes_actor_person_id_people_id_fk": {
+          "name": "live_schedule_changes_actor_person_id_people_id_fk",
+          "tableFrom": "live_schedule_changes",
+          "tableTo": "people",
+          "columnsFrom": ["actor_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "live_schedule_change_kind_valid": {
+          "name": "live_schedule_change_kind_valid",
+          "value": "\"live_schedule_changes\".\"kind\" IN ('court', 'time', 'delay')"
+        },
+        "live_schedule_change_source_valid": {
+          "name": "live_schedule_change_source_valid",
+          "value": "\"live_schedule_changes\".\"source\" IN ('director', 'auto-assign')"
+        },
+        "live_schedule_change_delay_valid": {
+          "name": "live_schedule_change_delay_valid",
+          "value": "\"live_schedule_changes\".\"delay_minutes\" IS NULL OR \"live_schedule_changes\".\"delay_minutes\" BETWEEN 1 AND 720"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.live_team_follows": {
+      "name": "live_team_follows",
+      "schema": "",
+      "columns": {
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "live_team_follow_team_idx": {
+          "name": "live_team_follow_team_idx",
+          "columns": [
+            {
+              "expression": "team_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "live_team_follow_session_idx": {
+          "name": "live_team_follow_session_idx",
+          "columns": [
+            {
+              "expression": "session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "live_team_follows_person_id_people_id_fk": {
+          "name": "live_team_follows_person_id_people_id_fk",
+          "tableFrom": "live_team_follows",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_team_follows_team_id_teams_id_fk": {
+          "name": "live_team_follows_team_id_teams_id_fk",
+          "tableFrom": "live_team_follows",
+          "tableTo": "teams",
+          "columnsFrom": ["team_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "live_team_follows_session_id_sessions_id_fk": {
+          "name": "live_team_follows_session_id_sessions_id_fk",
+          "tableFrom": "live_team_follows",
+          "tableTo": "sessions",
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "live_team_follows_person_id_team_id_pk": {
+          "name": "live_team_follows_person_id_team_id_pk",
+          "columns": ["person_id", "team_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

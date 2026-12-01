@@ -349,3 +349,93 @@ page: the framework's async scripts (React and the Next router, ~165 KiB) finish
 that first paint on a fast connection, so the simulation counts their download on slow 4G and their
 4x CPU before the paint. Going lower means less framework script before hydration (fewer client
 components in the layout, or a lighter router), not motion or bundling of the site's own code.
+
+## 9. SITE-V2: the approved board in code (30 November 2026)
+
+The public site was rebuilt to the approved site board (Tideline 5: white ground, four surfaces,
+glass, one light Jost headline a section, a floating action on phones). Same method as §7.1: a
+local production build, `next start`, images warmed, Lighthouse 12 mobile preset, one run at a
+time. Single runs; treat ±0.2 s as noise (two runs of `/` gave 3.44 s and 3.59 s).
+
+| Page                            | Performance | LCP    | CLS   | TBT  | Accessibility | LCP element              |
+| ------------------------------- | ----------- | ------ | ----- | ---- | ------------- | ------------------------ |
+| `/`                             | 90          | 3.59 s | 0.000 | 4 ms | 100           | hero photograph (750 w)  |
+| `/run-your-club`                | 92          | 3.37 s | 0.000 | 4 ms | 100           | hero photograph (750 w)  |
+| `/pricing`                      | 93          | 3.21 s | 0.000 | 3 ms | 100           | the h1 (text)            |
+| `/events/sunset-open-qualifier` | 86          | 4.12 s | 0.000 | 4 ms | 100           | the hero surface (a div) |
+
+The 3.0 s LCP goal is not met, for the reason in §8: the page paints at about 0.2 s observed, and
+Lighthouse's model charges the framework's scripts (React and the router, about 190 KiB before the
+paint) to it. The site's own first-view script is about 25 KiB. What this package did within its
+paths: figures on the marketing pages are Geist with tabular numerals, so Geist Mono (23 KiB) is
+no longer fetched before the first paint; the hero photographs are AVIF at the phone's width with
+`fetchpriority=high` and a preload; nothing below the first screen starts hidden. Jost is now the
+variable file (26 KiB) because the headline is Light 300 and small titles are Medium 500. The
+event page was not changed here.
+
+## 10. SITE-V2B: what the first view ships (1 December 2026)
+
+Same method as §7.1 (local production build, `next start`, Lighthouse 12 mobile preset, one run at
+a time), three runs a page, before and after this package.
+
+| Page                            | Performance (before → after) | LCP (before → after, three runs)      | Script before the LCP |
+| ------------------------------- | ---------------------------- | ------------------------------------- | --------------------- |
+| `/`                             | 90, 90, 90 → 91, 90, 90      | 3.61, 3.59, 3.59 → 3.45, 3.59, 3.59 s | 190 → 183 KiB         |
+| `/run-your-club`                | 92, 92, 92 → 93, 93, 93      | 3.36, 3.36, 3.36 → 3.21, 3.22, 3.21 s | 187 → 174 KiB         |
+| `/pricing`                      | 93, 93, 93 → 93, 93, 93      | 3.21, 3.21, 3.21 → 3.21, 3.21, 3.21 s | 215 → 206 KiB         |
+| `/events/sunset-open-qualifier` | 86, 86, 86 → 92, 92, 92      | 4.11, 4.12, 4.12 → 3.22, 3.22, 3.22 s | 305 → 174 KiB         |
+
+CLS 0.000, TBT under 10 ms and accessibility 100 on every run. Every page is at 90 or more. **The
+3.0 s LCP target is not met on any of the four.**
+
+### What was in the first view, and what changed
+
+Measured with `next experimental-analyze -o` and the request list of each Lighthouse run:
+
+- **The framework is about 155 KiB of the script before the first paint** (React DOM 64, the Next
+  client router and runtime about 90, in seven chunks). The site's own script was 35 KiB on the
+  marketing pages and about 150 KiB on the event page.
+- **Event overview, −131 KiB.** It imported the event sub-page frame, and with it the kit's
+  state parts, toasts, tabs, popups and every live view. The sub-page frame is its own file now
+  (`components/live/event-sub-page.tsx`), and the overview's live parts (the provider that polls,
+  the live-now panel, the floating action), the club mark, the weather line and the offline banner
+  hydrate after the first screen (`components/live/deferred.tsx`, `components/site/kit/later.tsx`).
+  Turbopack puts every client module a page's server files import into that page's first-view
+  chunks, used or not: one kit `Avatar` or `ConditionsLine` brings the UI SDK's popup machinery.
+- **No client provider around public pages.** The session provider wrapped every page; it now
+  wraps the Player app only, and the header's account link asks for the session by itself after
+  the first screen (`components/site/account-session.tsx`).
+- **The floating action** (`SiteFab`) is server HTML until the first scroll or tap brings its
+  script. **The icon table** (4 KiB) left the header's and the error boundaries' chunks.
+- Fonts (Jost variable 26 KiB, Geist 29 KiB, both preloaded) and the hero photographs (15 KiB AVIF
+  at a phone's width on home) were checked and left as they are.
+
+### Why 3.0 s is not reached
+
+Lighthouse's simulated LCP charges every request that finished before the observed paint. On
+`/pricing` that is now 327 KiB: framework script 155, the site's script 51 (the plan switch is on
+the first screen and uses the kit's segmented control), fonts 55, CSS 51 (the kit's sheet is 36
+of it), the document 14. At the simulated 1.6 Mbit/s, 3.0 s needs about 290 KiB, so about 40 KiB
+more must go, and what is left to cut is not script the site wrote:
+
+- the kit's stylesheet is one file for every app (211 KB, 36 KiB compressed): a site-only subset
+  would save about 9 KiB (training scene, calendar, add-players, command palette, object) and
+  needs the kit split into ordered parts, which is the design system's change to make;
+- the framework's 155 KiB cannot be reduced or delayed from application code: Next emits its
+  chunks as `async` scripts that run before the first frame on a fast connection, and the model
+  counts whatever ran before that frame;
+- home also loads three lazy photographs (67 KiB) that sit within the browser's lazy-load distance
+  of a phone's first screen; `content-visibility: auto` on the sections did not stop them (tried
+  and reverted).
+
+### Deferred parts and pages without script
+
+`deferHydration` now takes the component a second time for the server
+(`typeof window === "undefined" ? require(...) : undefined`), so the server draws it in place
+instead of suspending. One limit remains and is React's: once a page has sent about 12 KB of
+Suspense content, a later boundary over 500 bytes is sent after the page and moved into place by
+an inline script. So only small parts are deferred; pages whose content is the live part (schedule,
+pools, bracket, courts, players, match) keep eager components. For a visitor with script off, the
+root layout shows any such late part where it arrives (`noscript` rule in
+`app/(next)/layout.tsx`), so nothing is missing: the floating action is fixed anyway, and the
+pricing calculator and a page behind a `loading.tsx` skeleton appear at the end of the document.

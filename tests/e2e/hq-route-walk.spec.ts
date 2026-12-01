@@ -149,6 +149,7 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   ],
   [hqRoutes.trainingDrill]: [`/training/drills/${drill}`],
   [hqRoutes.trainingDrillEdit]: [`/training/drills/${drill}/edit`],
+  [hqRoutes.trainingDrillPrint]: [`/training/drills/${drill}/print`],
   [hqRoutes.event]: [
     `/events/${clinic}`,
     `/events/${tournament}`,
@@ -158,6 +159,7 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
     `/events/${clinic}/entries`,
     `/events/${liveEvent}/entries`,
   ],
+  [hqRoutes.eventDesk]: [`/events/${liveEvent}/desk`],
   [hqRoutes.eventSchedule]: [`/events/${liveEvent}/schedule`],
   [hqRoutes.eventBrackets]: [`/events/${liveEvent}/brackets`],
   [hqRoutes.eventMoney]: [`/events/${liveEvent}/money`],
@@ -200,7 +202,6 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.placeCourtCreate]: [`/setup/places/${venue}/courts/create`],
   [hqRoutes.placeCourt]: [`/setup/places/${venue}/courts/${court}`],
   [hqRoutes.adminOrganization]: [`/admin/organizations/${missing}`],
-  [hqRoutes.adminModule]: ["/admin/people"],
 };
 
 /**
@@ -324,6 +325,16 @@ test.describe("HQ route walk as Duna staff (demo mode)", () => {
     "/admin/payments",
     "/admin/audit",
     "/admin/health",
+    "/admin/stream-services",
+    "/admin/people",
+    "/admin/sand-data",
+    "/admin/pro-tour",
+    "/admin/player-intelligence",
+    "/admin/player-mapping",
+    "/admin/ratings-lab",
+    "/admin/predictions",
+    "/admin/video",
+    "/admin/vision",
   ]) {
     test(`staff route ${path}`, async ({ page }) => {
       await page

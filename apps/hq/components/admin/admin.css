@@ -205,6 +205,12 @@
 
     /* ---------- Cases: held messages, guardians ---------- */
 
+    .adm-form {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
     .adm-cases {
       display: grid;
       gap: var(--td-space-4);
@@ -279,6 +285,63 @@
         margin: 0;
         font: var(--td-type-body);
       }
+    }
+
+    /* ---------- Stream services ---------- */
+
+    .adm-streams {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
+    .adm-streams__form {
+      max-width: 40rem;
+    }
+
+    .adm-streams__host {
+      font: var(--td-type-meta);
+      font-family: var(--td-font-mono);
+      overflow-wrap: anywhere;
+    }
+
+    /* A chip keeps its own width in a row that has become a card. */
+    .adm-streams .adm-table td > .td-chip {
+      justify-self: start;
+    }
+
+    .adm-streams__row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .adm-streams__mode {
+      display: grid;
+      justify-items: start;
+      gap: var(--td-space-2);
+    }
+
+    .adm-streams__verdict {
+      display: grid;
+      gap: var(--td-space-3);
+      min-height: 4.5rem;
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+
+      > p {
+        margin: 0;
+      }
+    }
+
+    .adm-streams__verdict-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+      font: var(--td-type-body);
     }
 
     /* ---------- Duna Support ---------- */

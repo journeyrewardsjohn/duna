@@ -1,5 +1,6 @@
 "use client";
 
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import {
   ORGANIZATION_PLANS,
   ORGANIZATION_VIDEO_ADD_ONS,
@@ -11,7 +12,6 @@ import {
   Button,
   Checkbox,
   Field,
-  NotConfigured,
   NumberInput,
   RadioGroup,
   RadioOption,
@@ -103,12 +103,10 @@ export function ChangePlan({
   return (
     <div className="st-form">
       {!anyPriceReady ? (
-        <NotConfigured
-          canSetUp={false}
+        <SetupNeeded
           compact
           feature="Paying for a plan"
-          needs="the plan prices and payment keys for this environment"
-          owner="Duna support"
+          needs="plan prices and payments switched on"
         />
       ) : null}
       <Field label="Plan">
@@ -251,12 +249,10 @@ export function ManageBilling({
   });
   if (!configured) {
     return (
-      <NotConfigured
-        canSetUp={false}
+      <SetupNeeded
         compact
         feature="Managing the plan"
-        needs="payment keys for this environment"
-        owner="Duna support"
+        needs="payments switched on"
       />
     );
   }

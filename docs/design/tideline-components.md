@@ -9,6 +9,10 @@ focus, dismissal, popups, ARIA) comes from Vercel's UI SDK.
 4.1.1 tokens and the component list). This file only describes how the code
 library is built and extended. Where the two differ, the contract wins.
 
+**Tideline 5** (the site and live visual language: the four feature
+surfaces, glass, the floating layer and the live parts, families `site` and
+`event-day`) is described in [`tideline-5.md`](tideline-5.md).
+
 This first version is additive. No existing screen, export or global stylesheet
 uses it yet; later refactors adopt it screen by screen.
 

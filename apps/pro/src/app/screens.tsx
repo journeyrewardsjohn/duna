@@ -3,30 +3,26 @@
  * lives; this map says what it draws. `satisfies Record<RouteKey, …>` makes
  * the compiler refuse a route without a renderer.
  *
- * Legacy screens (`legacy: true`) keep their own props and the legacy
- * palette; the shell adapts them here. A screen package that rebuilds one
- * replaces its line with the new screen, which reads `useShell()` and
- * `useContext(RouteEntryContext)` instead of props.
+ * Film is the one screen still on the legacy palette (it is rebuilt with
+ * capture); the shell hands it that palette here.
  */
 import type { ReactNode } from "react";
-import { View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { CoachVideoScreen } from "../../coach-video";
-import { ProMessagingScreen } from "../../messaging-screen";
-import { OperatorCreateScreen } from "../../operator-create";
-import { SessionNotesScreen } from "../../session-notes";
-import { TicketScannerScreen } from "../../ticket-scanner";
-import { TournamentControl } from "../../tournament-control";
 import { AvailabilityScreen, TimeAwayScreen } from "../features/availability";
 import { CalendarScreen } from "../features/calendar";
+import { CheckInScreen } from "../features/checkin";
 import { ScorerScreen } from "../features/courtside";
+import { CreateScreen } from "../features/create";
+import { CourtsScreen } from "../features/live/CourtsScreen";
+import { ScoreSheetScreen } from "../features/live/ScoreSheetScreen";
 import { CoverScreen } from "../features/cover";
 import { GetPaidScreen } from "../features/get-paid";
+import { MessagesScreen } from "../features/messages";
 import { ClubMoneyScreen } from "../features/money";
 import { MoreScreen } from "../features/more";
+import { NotesScreen } from "../features/notes";
 import { PersonScreen } from "../features/people";
 import { AttendanceScreen, SessionScreen } from "../features/session";
-import { styles as legacy } from "../legacy/styles";
 import { colors, rgba } from "../shared/palette";
 import { AccountScreen } from "./AccountScreen";
 import type { ShellNavigation } from "./ShellContext";
@@ -43,7 +39,7 @@ export interface ScreenContext {
 
 type Renderer = (entry: RouteEntry, context: ScreenContext) => ReactNode;
 
-/** The legacy screens' palette, read when they render (it follows the theme). */
+/** Film's palette, read when it renders (it follows the theme). */
 function legacyPalette() {
   return {
     canvas: colors.canvas,
@@ -59,25 +55,6 @@ function legacyPalette() {
     warning: colors.warning,
     danger: colors.danger,
   };
-}
-
-function SafeWindow({
-  children,
-  bottom = true,
-}: {
-  readonly children: ReactNode;
-  readonly bottom?: boolean;
-}) {
-  return (
-    <SafeAreaView
-      edges={
-        bottom ? ["top", "left", "right", "bottom"] : ["top", "left", "right"]
-      }
-      style={legacy.safe}
-    >
-      {children}
-    </SafeAreaView>
-  );
 }
 
 const openNotes = (
@@ -102,19 +79,15 @@ const openGroup = (
 
 export const SCREENS = {
   courtside: (entry, { shell }) => (
-    <SafeWindow bottom={false}>
-      <View style={legacy.app}>
-        <ScorerScreen
-          initialMatchId={entry.matchId}
-          key={entry.nonce}
-          onExit={shell.closeWindow}
-        />
-      </View>
-    </SafeWindow>
+    <ScorerScreen
+      initialMatchId={entry.matchId}
+      key={entry.nonce}
+      onExit={shell.closeWindow}
+    />
   ),
   notes: (entry, { shell, refresh }) =>
     entry.entryId ? (
-      <SessionNotesScreen
+      <NotesScreen
         initialPersonId={entry.personId}
         key={entry.nonce}
         onClose={shell.closeWindow}
@@ -136,19 +109,22 @@ export const SCREENS = {
       onScore={(matchId) => shell.open("courtside", matchId ? { matchId } : {})}
     />
   ),
-  checkin: (_entry, { shell }) => (
-    <SafeWindow>
-      <TicketScannerScreen
-        onClose={shell.closeWindow}
-        palette={{ ...legacyPalette(), overlay: rgba(colors.inkRgb, 0.35) }}
-      />
-    </SafeWindow>
-  ),
-  events: (_entry, { shell }) => (
-    <TournamentControl
+  checkin: (_entry, { shell }) => <CheckInScreen onClose={shell.closeWindow} />,
+  // Courts keeps its place (filter, chosen court) by event, not by open.
+  events: (entry, { shell }) => (
+    <CourtsScreen
+      initialSessionId={entry.entryId}
+      key={entry.entryId ?? "courts"}
       onClose={shell.closeWindow}
-      onScore={(matchId) => shell.open("courtside", matchId ? { matchId } : {})}
-      palette={legacyPalette()}
+    />
+  ),
+  scoreSheet: (entry, { shell }) => (
+    <ScoreSheetScreen
+      endFirst={entry.intent === "end"}
+      key={entry.nonce}
+      matchId={entry.matchId}
+      onClose={shell.closeWindow}
+      sessionId={entry.entryId}
     />
   ),
   availability: () => <AvailabilityScreen />,
@@ -161,16 +137,13 @@ export const SCREENS = {
     <CoachVideoScreen onClose={shell.closeWindow} palette={legacyPalette()} />
   ),
   messages: (entry, { shell }) => (
-    <SafeWindow>
-      <ProMessagingScreen
-        initialAudienceKey={entry.audienceKey}
-        initialConversationId={entry.conversationId}
-        initialPersonId={entry.personId}
-        key={entry.nonce}
-        onClose={shell.closeWindow}
-        palette={legacyPalette()}
-      />
-    </SafeWindow>
+    <MessagesScreen
+      initialAudienceKey={entry.audienceKey}
+      initialConversationId={entry.conversationId}
+      initialPersonId={entry.personId}
+      key={entry.nonce}
+      onClose={shell.closeWindow}
+    />
   ),
   // Ask Duna: the shell keeps it mounted so its conversation survives.
   ai: () => null,
@@ -183,7 +156,8 @@ export const SCREENS = {
     />
   ),
   create: (_entry, { shell, refresh }) => (
-    <OperatorCreateScreen
+    <CreateScreen
+      onBlockTime={() => shell.open("calendar")}
       onClose={shell.closeWindow}
       onCreated={refresh}
       onGetPaid={() => shell.open("getPaid")}
@@ -209,8 +183,3 @@ export const SCREENS = {
     />
   ),
 } satisfies Record<RouteKey, Renderer>;
-
-/** Ask Duna's palette (the legacy screen's own names). */
-export function askDunaPalette() {
-  return legacyPalette();
-}

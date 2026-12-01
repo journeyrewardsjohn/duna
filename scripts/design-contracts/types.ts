@@ -116,7 +116,8 @@ export type TidelineRule =
   | "solar-outside-live"
   | "important"
   | "vendor-name"
-  | "tracking";
+  | "tracking"
+  | "glass-outside-surface";
 
 export interface TidelineExemption {
   /** A file or directory prefix relative to the repo root. */

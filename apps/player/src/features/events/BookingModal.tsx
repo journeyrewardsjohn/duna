@@ -29,7 +29,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { dunaWebUrl, type DunaApiClient } from "../../../mobile-api";
-import { presentNativeEventPayment } from "../../../native-payments";
+import { MembersOnly } from "../event-day/MembersOnly";
+import { useBillingAddressStep } from "../payments/BillingAddressStep";
+import {
+  payButton,
+  requirementRowHint,
+  requirementRowLabel,
+  type CheckoutRequirement,
+} from "../payments/requirements";
+import { usePaymentRunner } from "../payments/use-payments";
 import { usePlayerRuntime } from "../../../runtime";
 import { TournamentWalletConfirmation } from "../../../tournament-passes";
 import {
@@ -40,7 +48,6 @@ import {
   BookingConfirmationView,
   type ShareableBookingDetails,
 } from "../../../booking-share";
-import { LocalTournamentPanel } from "../../../local-tournament";
 import {
   PlayerPickerModal,
   usePlayerProfileNavigation,
@@ -49,7 +56,6 @@ import {
   admissionPassReady,
   checkoutRosterComplete,
   initialPurchaseKind,
-  presentThenPollCheckout,
 } from "../../../event-checkout-state";
 import {
   SatoshiText as Text,
@@ -70,23 +76,37 @@ import {
   PolicyReviewModal,
 } from "../../shared/policy-review-modal";
 import { styles } from "../../legacy/styles";
+import { CloseControl } from "../../shared/BackControl";
 
 type TeammateSearchResult = Awaited<
   ReturnType<DunaApiClient["player"]["teammateSearch"]["query"]>
 >[number];
 
+/** The outline on the requirement the pay button pointed at. */
+const requirementOutline = {
+  borderColor: "#B42318",
+  borderRadius: 16,
+  borderWidth: 2,
+  padding: 4,
+} as const;
+
 export function BookingModal({
   eventIndex,
   eventOverride,
   onClose,
+  onOpenEventDay,
 }: {
   readonly eventIndex: number | null;
   readonly eventOverride?: EventSummary;
   readonly onClose: () => void;
+  /** An entered player's tournament opens on its event day (M-LIVE). */
+  readonly onOpenEventDay: (target: string) => void;
 }) {
   const { client, dashboard, mode, people, refresh, settings } =
     usePlayerRuntime();
   const { openPlayerProfile } = usePlayerProfileNavigation();
+  const payments = usePaymentRunner();
+  const billing = useBillingAddressStep();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [complete, setComplete] = useState<{
@@ -123,6 +143,7 @@ export function BookingModal({
     [],
   );
   const [readPolicyIds, setReadPolicyIds] = useState<readonly string[]>([]);
+  const [requirementAttention, setRequirementAttention] = useState<string>();
   const [reviewingPolicyId, setReviewingPolicyId] = useState<string>();
   const [selectedParticipantId, setSelectedParticipantId] = useState<string>();
   const teammateSearchTimeout = useRef<
@@ -185,6 +206,19 @@ export function BookingModal({
     },
     [],
   );
+
+  // An entered player's tournament is the event day screen, not this sheet.
+  const enteredTournament =
+    event?.kind === "tournament" &&
+    !complete &&
+    (dashboard?.bookings ?? []).some(
+      (booking) => booking.sessionId === event.id,
+    );
+  const liveDayTarget = enteredTournament ? event.slug || event.id : undefined;
+  useEffect(() => {
+    if (liveDayTarget) onOpenEventDay(liveDayTarget);
+    // The shell closes this sheet as it opens the day.
+  }, [liveDayTarget]);
 
   if (!event) return null;
   const selectedEvent = event;
@@ -266,6 +300,37 @@ export function BookingModal({
   );
   const listedSubtotalMinor =
     listedPrice.amountMinor * (purchaseKind === "ticket" ? ticketQuantity : 1);
+  // The pay button is never silently off: it says what is missing and a tap
+  // opens the first missing requirement.
+  const checkoutRequirements: readonly CheckoutRequirement[] = [
+    {
+      id: "team",
+      name: "your team",
+      kind: "choice",
+      prompt: "Complete your team to continue",
+      satisfied: rosterComplete,
+    },
+    ...requiredPolicies.map((policy) => ({
+      id: `policy:${policy.id}`,
+      name: policy.title,
+      kind: "agreement" as const,
+      mustRead: true,
+      read: readPolicyIds.includes(policy.id),
+      satisfied: acceptedPolicyIds.includes(policy.id),
+    })),
+  ];
+  const checkoutButton = payButton({
+    requirements: checkoutRequirements,
+    readyLabel: listedSubtotalMinor
+      ? "Choose payment method"
+      : purchaseKind === "ticket"
+        ? "Confirm free tickets"
+        : "Confirm free registration",
+  });
+  const checkoutUnavailable =
+    mode === "preview" ||
+    busy ||
+    (purchaseKind === "entry" && !selectedParticipantEligibility.eligible);
   const teammateCandidates =
     mode !== "preview"
       ? teammateResults
@@ -379,54 +444,68 @@ export function BookingModal({
     setBusy(true);
     setError(undefined);
     try {
-      const result = await client.player.startEventCheckout.mutate({
-        sessionId: selectedEvent.id,
-        divisionId: purchaseKind === "entry" ? division?.id : undefined,
-        ticketTypeId: purchaseKind === "ticket" ? ticket?.id : undefined,
-        ticketQuantity: purchaseKind === "ticket" ? ticketQuantity : undefined,
-        teamPaymentMode:
-          selectedEvent.kind === "pickup"
-            ? pickupPartner.length
-              ? "team"
-              : "self"
-            : purchaseKind === "entry" && selectedTeamSize > 1
-              ? teamPaymentMode
+      const result = await billing.run((billingAddress) =>
+        client.player.startEventCheckout.mutate({
+          billingAddress,
+          sessionId: selectedEvent.id,
+          divisionId: purchaseKind === "entry" ? division?.id : undefined,
+          ticketTypeId: purchaseKind === "ticket" ? ticket?.id : undefined,
+          ticketQuantity:
+            purchaseKind === "ticket" ? ticketQuantity : undefined,
+          teamPaymentMode:
+            selectedEvent.kind === "pickup"
+              ? pickupPartner.length
+                ? "team"
+                : "self"
+              : purchaseKind === "entry" && selectedTeamSize > 1
+                ? teamPaymentMode
+                : undefined,
+          teamRoster:
+            selectedEvent.kind === "pickup"
+              ? pickupPartner.map((partner) => ({
+                  personId: partner.id,
+                  displayName: partner.displayName,
+                }))
+              : purchaseKind === "entry" && selectedTeamSize > 1
+                ? [...teamRoster]
+                : undefined,
+          subjectPersonId:
+            purchaseKind === "entry"
+              ? selectedParticipant?.person.id
               : undefined,
-        teamRoster:
-          selectedEvent.kind === "pickup"
-            ? pickupPartner.map((partner) => ({
-                personId: partner.id,
-                displayName: partner.displayName,
-              }))
-            : purchaseKind === "entry" && selectedTeamSize > 1
-              ? [...teamRoster]
-              : undefined,
-        subjectPersonId:
-          purchaseKind === "entry" ? selectedParticipant?.person.id : undefined,
-        acceptedPolicyIds: [...acceptedPolicyIds],
-        readPolicyIds: [...readPolicyIds],
-        isDunaPlus: Boolean(settings?.membership),
-        paymentSurface: Platform.OS === "web" ? "hosted" : "native",
-        successUrl: `${dunaWebUrl}/app/checkout/${selectedEvent.slug}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-        cancelUrl: `${dunaWebUrl}/events/${selectedEvent.slug}?checkout=cancelled`,
-        idempotencyKey: Crypto.randomUUID(),
-      });
+          acceptedPolicyIds: [...acceptedPolicyIds],
+          readPolicyIds: [...readPolicyIds],
+          isDunaPlus: Boolean(settings?.membership),
+          paymentSurface: Platform.OS === "web" ? "hosted" : "native",
+          successUrl: `${dunaWebUrl}/app/checkout/${selectedEvent.slug}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+          cancelUrl: `${dunaWebUrl}/events/${selectedEvent.slug}?checkout=cancelled`,
+          idempotencyKey: Crypto.randomUUID(),
+        }),
+      );
       if (result.paymentSheet) {
         const paymentIntentId = result.paymentSheet.paymentIntentId;
-        const payment = await presentThenPollCheckout({
-          present: () =>
-            presentNativeEventPayment({
-              paymentSheet: result.paymentSheet!,
-              customerName: player.displayName,
-            }),
-          readStatus: () =>
-            client.player.checkoutStatus.query({ paymentIntentId }),
-          isComplete: (status) => status.complete,
-          maxPolls: 5,
-          delayMs: (attempt) => 450 + attempt * 250,
+        // The sheet opens only for the server's total. Closing it tells the
+        // server, which releases the place; the answer afterwards is the
+        // server's order, never the sheet's.
+        const paid = await payments.pay({
+          title: selectedEvent.title,
+          sheet: result.paymentSheet,
+          quote: result.charge,
+          orderId: result.orderId,
+          customerName: player.displayName,
+          confirmTax: true,
         });
-        if (payment.cancelled) return;
-        const { status } = payment;
+        if (paid.kind === "not-charged") {
+          if (paid.reason === "declined") {
+            throw new Error(
+              "The payment did not go through. Nothing was charged; you can try again.",
+            );
+          }
+          return;
+        }
+        const status = await client.player.checkoutStatus.query({
+          paymentIntentId,
+        });
         const pendingApproval = status.fulfillmentStatus === "pending-approval";
         setComplete(
           status.complete
@@ -454,9 +533,9 @@ export function BookingModal({
                     ? "fan-ticket"
                     : "player-registration",
                 admissionReady: false,
-                label: "Pending",
-                title: "Payment received.",
-                body: "Duna is finishing the registration and will add it to your bookings shortly.",
+                label: "Confirming",
+                title: "Confirming your payment.",
+                body: "This is taking longer than usual. You do not need to pay again: your registration will appear with your bookings by itself as soon as it is confirmed.",
               },
         );
       } else if (result.checkoutUrl) {
@@ -595,35 +674,9 @@ export function BookingModal({
           15 * 60_000),
   );
   if (existingBooking && !complete && selectedEvent.kind === "tournament") {
-    return (
-      <Modal
-        animationType="slide"
-        onRequestClose={close}
-        presentationStyle="pageSheet"
-        visible={Boolean(event)}
-      >
-        <SafeAreaView edges={["top", "bottom"]} style={styles.modalSafe}>
-          <ScrollView contentContainerStyle={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Pressable accessibilityLabel="Close tournament" onPress={close}>
-                <Text style={styles.closeText}>×</Text>
-              </Pressable>
-              <Text style={styles.modalHeaderTitle}>Tournament day</Text>
-              <Text style={styles.rowMeta}>Updates stay here</Text>
-            </View>
-            <Text style={styles.checkoutTitle}>{selectedEvent.title}</Text>
-            <Text style={styles.checkoutMeta}>
-              {selectedEvent.venueName} ·{" "}
-              {formatVenueTime(selectedEvent.startsAt, selectedEvent.timezone)}
-            </Text>
-            <LocalTournamentPanel
-              client={client}
-              sessionId={selectedEvent.id}
-            />
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-    );
+    // The entered player's tournament day is the event day screen (M-LIVE);
+    // the effect above has already asked the shell to open it.
+    return null;
   }
 
   if (existingBooking && !complete) {
@@ -633,7 +686,6 @@ export function BookingModal({
         client={client}
         onClose={close}
         onUpdated={refresh}
-        palette={colors}
       />
     );
   }
@@ -691,13 +743,11 @@ export function BookingModal({
                       <Text style={styles.eyebrow}>HOSTED MATCH</Text>
                       <Text style={styles.hostedReviewTitle}>Review</Text>
                     </View>
-                    <Pressable
-                      accessibilityLabel="Close match review"
+                    <CloseControl
+                      appearance="light"
+                      label="Close match review"
                       onPress={close}
-                      style={styles.hostedReviewClose}
-                    >
-                      <Text style={styles.closeText}>×</Text>
-                    </Pressable>
+                    />
                   </View>
                   <ScrollView
                     contentContainerStyle={styles.hostedReviewContent}
@@ -935,9 +985,11 @@ export function BookingModal({
         ) : (
           <ScrollView contentContainerStyle={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Pressable onPress={close}>
-                <Text style={styles.closeText}>×</Text>
-              </Pressable>
+              <CloseControl
+                appearance="light"
+                label="Close checkout"
+                onPress={close}
+              />
               <Text style={styles.modalHeaderTitle}>Secure checkout</Text>
               <Text style={styles.rowMeta}>Secure payment</Text>
             </View>
@@ -964,12 +1016,6 @@ export function BookingModal({
               <Text style={styles.checkoutSummaryText}>
                 {event.shortSummary}
               </Text>
-            )}
-            {selectedEvent.kind === "tournament" && (
-              <LocalTournamentPanel
-                client={client}
-                sessionId={selectedEvent.id}
-              />
             )}
             {event.divisions?.length && event.tickets?.length ? (
               <View style={styles.purchaseKindRow}>
@@ -1266,6 +1312,30 @@ export function BookingModal({
                       </Pressable>
                     ))}
                 </ScrollView>
+              </View>
+            ) : null}
+            {/* Members-only entry (M-LIVE-2): who qualifies and where to
+                join, from the server; nothing when entry is open. */}
+            {purchaseKind === "entry" && selectedEvent.slug ? (
+              <View style={styles.checkoutSection}>
+                <MembersOnly
+                  divisionId={activeDivisionId}
+                  people={
+                    selectedParticipant
+                      ? [
+                          selectedParticipant.label === "You"
+                            ? { name: "You" }
+                            : {
+                                personId: selectedParticipant.person.id,
+                                name: selectedParticipant.person.displayName,
+                              },
+                        ]
+                      : []
+                  }
+                  sessionId={selectedEvent.id}
+                  slug={selectedEvent.slug}
+                  webUrl={dunaWebUrl}
+                />
               </View>
             ) : null}
             {purchaseKind === "entry" && (
@@ -1672,16 +1742,39 @@ export function BookingModal({
                     .map((policy) => {
                       const accepted = acceptedPolicyIds.includes(policy.id);
                       const document: MobilePolicyReviewDocument = policy;
+                      const requirement = checkoutRequirements.find(
+                        (entry) => entry.id === `policy:${policy.id}`,
+                      );
+                      const pointed =
+                        requirementAttention === `policy:${policy.id}` &&
+                        !accepted;
                       return (
-                        <MobilePolicyReviewCard
-                          accepted={accepted}
+                        <View
                           key={policy.id}
-                          onPress={() => {
-                            selectionHaptic();
-                            setReviewingPolicyId(policy.id);
-                          }}
-                          policy={document}
-                        />
+                          style={pointed ? requirementOutline : undefined}
+                        >
+                          <MobilePolicyReviewCard
+                            accepted={accepted}
+                            onPress={() => {
+                              selectionHaptic();
+                              setReviewingPolicyId(policy.id);
+                            }}
+                            policy={document}
+                          />
+                          {requirement ? (
+                            <Text style={styles.checkoutSummaryText}>
+                              {[
+                                requirementRowLabel(requirement),
+                                requirementRowHint(requirement),
+                                pointed
+                                  ? "Needed before you can continue"
+                                  : undefined,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </Text>
+                          ) : null}
+                        </View>
                       );
                     })}
                 </View>
@@ -1712,41 +1805,42 @@ export function BookingModal({
               </View>
             </View>
             {error && <Text style={styles.formError}>{error}</Text>}
+            {checkoutButton.remaining ? (
+              <Text style={styles.checkoutSummaryText}>
+                {checkoutButton.remaining}
+              </Text>
+            ) : null}
             <Pressable
-              disabled={
-                mode === "preview" ||
-                busy ||
-                !rosterComplete ||
-                !policiesComplete ||
-                (purchaseKind === "entry" &&
-                  !selectedParticipantEligibility.eligible)
-              }
-              onPress={() => void checkout()}
+              accessibilityRole="button"
+              disabled={checkoutUnavailable}
+              onPress={() => {
+                if (checkoutButton.ready) {
+                  setRequirementAttention(undefined);
+                  void checkout();
+                  return;
+                }
+                selectionHaptic();
+                setRequirementAttention(checkoutButton.target);
+                if (checkoutButton.target?.startsWith("policy:")) {
+                  // A policy that must be read opens; one already read
+                  // opens too, so it can be agreed in the same place.
+                  setReviewingPolicyId(
+                    checkoutButton.target.slice("policy:".length),
+                  );
+                }
+              }}
               style={[
                 styles.payButton,
-                (mode === "preview" ||
-                  busy ||
-                  !rosterComplete ||
-                  !policiesComplete ||
-                  (purchaseKind === "entry" &&
-                    !selectedParticipantEligibility.eligible)) &&
-                  styles.buttonDisabled,
+                checkoutUnavailable && styles.buttonDisabled,
               ]}
+              testID="event-pay"
             >
               <Text style={styles.payButtonText}>
                 {mode === "preview"
                   ? "Preview only · checkout disabled"
                   : busy
                     ? "Preparing in-app payment…"
-                    : !rosterComplete
-                      ? "Complete your team"
-                      : !policiesComplete
-                        ? "Accept required agreements"
-                        : listedSubtotalMinor
-                          ? "Choose payment method"
-                          : purchaseKind === "ticket"
-                            ? "Confirm free tickets"
-                            : "Confirm free registration"}
+                    : checkoutButton.label}
               </Text>
             </Pressable>
             <Text style={styles.paymentTrust}>
@@ -1780,6 +1874,7 @@ export function BookingModal({
           )}
           visible={Boolean(reviewingPolicy)}
         />
+        {billing.element}
       </SafeAreaView>
     </Modal>
   );

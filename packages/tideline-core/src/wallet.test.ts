@@ -471,7 +471,8 @@ describe("today's club summary", () => {
       kind: "member",
       chip: "Annual",
       validThrough: "Nov 30, 2027",
-      fact: { kind: "valid", text: "To Nov 2027" },
+      // The balance leads the card at zero too; the date stays on the card.
+      fact: { kind: "credits", text: "0 credits", count: 0, unit: "credits" },
     });
     expect(member.until).toBeUndefined();
     const ended = clubSummaryCard(
@@ -491,7 +492,20 @@ describe("today's club summary", () => {
         membershipStatus: "pending",
       }).fact,
     ).toBeNull();
-    expect(clubSummaryCard({ ...base, credits: 0 }).fact).toBeNull();
+    expect(clubSummaryCard({ ...base, credits: 0 }).fact).toEqual({
+      kind: "credits",
+      text: "0 credits",
+      count: 0,
+      unit: "credits",
+    });
+    // A closed wallet has no balance; its date is the fact.
+    expect(
+      clubSummaryCard({
+        ...base,
+        status: "closed",
+        membershipCurrentPeriodEndsAt: "2027-11-30T12:00:00Z",
+      }).fact,
+    ).toBeNull();
   });
 });
 

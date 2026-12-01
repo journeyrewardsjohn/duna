@@ -19,7 +19,7 @@ const PAGES = [
   { path: "/coaches/theopark", h1: "Theo Park" },
 ] as const;
 
-/** Selectors that exist only in the legacy sheets (app/(legacy)). */
+/** Selectors that existed only in the deleted legacy sheets. */
 const LEGACY_MARKERS = [".site-loading", ".duna-loader", ".checkout-page"];
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -101,19 +101,31 @@ test.describe("Club, offering, event and coach pages", () => {
     }
   });
 
-  test("the club page: three doors, this week, the card, places, coaches and structured data", async ({
+  test("the club page: its actions, this week, the card, places, coaches and structured data", async ({
     page,
   }) => {
     await page.goto(CLUB);
-    const doors = page.getByRole("navigation", {
-      name: "What you can do here",
-    });
-    for (const door of ["Play", "Train", "Join"]) {
-      await expect(doors.getByText(door, { exact: true })).toBeVisible();
-    }
+    // The first screen: the club's name as the headline and one dark action.
     await expect(
-      page.getByRole("heading", { name: "This week at a glance" }),
+      page
+        .getByRole("main")
+        .getByRole("link", { name: "Book a session" })
+        .first(),
+    ).toHaveAttribute("href", /^\/clubs\/south-bay-volleyball\/products\//);
+    await expect(
+      page
+        .getByRole("main")
+        .getByRole("link", { name: "Message the club" })
+        .first(),
     ).toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        name: /^(This week|Coming up) at South Bay Volleyball Club$/,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.locator("#week").getByRole("link").first(),
+    ).toHaveAttribute("href", /^\/(clubs|events)\//);
     await expect(
       page
         .locator("#train")
@@ -243,18 +255,17 @@ test.describe("Club, offering, event and coach pages", () => {
     await expect(entries.getByText("Seed 2")).toBeVisible();
     await expect(entries.getByText("W1")).toBeVisible();
     await expect(page.getByText("Junior Private")).toHaveCount(0);
-    // Results, and the full desk for the bracket.
+    // The bracket and the results have their own addresses (SITE-LIVE).
+    const sections = page.getByRole("navigation", { name: "Event sections" });
     await expect(
-      page.locator("#results").getByText("Final").first(),
-    ).toBeVisible();
-    const desk = page.getByRole("link", { name: "Bracket and results" });
-    await expect(desk).toHaveAttribute(
-      "href",
-      "/events/sunset-open-qualifier/bracket",
-    );
+      sections.getByRole("link", { name: "Bracket" }),
+    ).toHaveAttribute("href", "/events/sunset-open-qualifier/bracket");
+    await expect(
+      sections.getByRole("link", { name: "Schedule" }),
+    ).toHaveAttribute("href", "/events/sunset-open-qualifier/schedule");
     await page.goto("/events/sunset-open-qualifier/bracket");
     await expect(
-      page.getByRole("heading", { level: 1, name: /bracket and results/ }),
+      page.getByRole("heading", { level: 2, name: "Bracket" }),
     ).toBeVisible();
     await expect(page.getByText("Junior Private")).toHaveCount(0);
     await page.goto("/events/sunset-open-qualifier");
@@ -375,11 +386,8 @@ test.describe("Club, offering, event and coach pages", () => {
         ),
       );
       expect(longest, path).toBeLessThanOrEqual(250);
-      // The page's action comes up at the thumb once the hero scrolls away.
-      await expect(page.locator(".club-action")).toHaveAttribute(
-        "data-shown",
-        "true",
-      );
+      // The page's one action floats at the thumb on phones (SiteFab).
+      await expect(page.locator(".site-fab")).toHaveCount(1);
     }
   });
 });

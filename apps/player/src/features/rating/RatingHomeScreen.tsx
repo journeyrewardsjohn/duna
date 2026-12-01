@@ -9,12 +9,12 @@
  * accessible form either way.
  */
 import { ScrollView, StyleSheet, View } from "react-native";
-import { demoMatches } from "@duna/core/demo";
 import {
   EmptyState,
   Numerals,
   OfflineState,
   Rally,
+  Rise,
   Text,
   useTheme,
 } from "@duna/ui/native";
@@ -24,6 +24,7 @@ import * as WebBrowser from "expo-web-browser";
 import { useMemo } from "react";
 import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
+import { BrandBand } from "../../app/BrandBand";
 import { useShell } from "../../app/ShellContext";
 import { Card, Row, SectionHead, usePaneEdges } from "../../app/ui";
 import { rememberSummary } from "../score/match-cache";
@@ -36,6 +37,7 @@ import {
   trendSummary,
   WHAT_COUNTS,
 } from "./rating-model";
+import { useRatedPlayer } from "./use-rated-player";
 
 export function RatingHomeScreen() {
   const runtime = usePlayerRuntime();
@@ -47,10 +49,7 @@ export function RatingHomeScreen() {
   // size that still shows its label.
   const ringSize = Math.max(240, Math.min(260, pane.width - 64));
   const { colors, tokens } = useTheme();
-  const player = runtime.dashboard?.player;
-  const matches =
-    runtime.dashboard?.recentMatches ??
-    (runtime.mode === "preview" ? demoMatches : []);
+  const { player, matches, loading } = useRatedPlayer();
   const list = useMemo(
     () => movements(matches, player?.id),
     [matches, player?.id],
@@ -80,17 +79,31 @@ export function RatingHomeScreen() {
           }
         />
       ) : null}
-      <View style={[styles.hero, { gap: tokens.space["3"] }]}>
-        <RatingRing
-          size={ringSize}
-          {...ratingRingProps({ rating: player?.rating })}
-        />
-        <Text style={styles.center} tone="text-2" variant="phone-meta">
-          {provisional
-            ? "Your Sand Rating shows as a dash until a few confirmed matches give it enough to go on."
-            : `${player?.rating.confidence ?? ""} · beach doubles`}
+      <BrandBand
+        radius="panel"
+        style={[
+          styles.hero,
+          { gap: tokens.space["3"], padding: tokens.space["5"] },
+        ]}
+        testID="rating-hero"
+      >
+        <Rise mode="grow">
+          <RatingRing
+            size={ringSize}
+            {...ratingRingProps({ rating: player?.rating })}
+          />
+        </Rise>
+        <Text
+          style={[styles.center, { color: colors["on-sf-muted"] }]}
+          variant="phone-meta"
+        >
+          {loading
+            ? "Loading your Sand Rating."
+            : provisional
+              ? "Your Sand Rating shows as a dash until a few confirmed matches give it enough to go on."
+              : `${player?.rating.confidence ?? ""} · beach doubles`}
         </Text>
-      </View>
+      </BrandBand>
 
       <View style={{ gap: tokens.space["2"] }}>
         <Row

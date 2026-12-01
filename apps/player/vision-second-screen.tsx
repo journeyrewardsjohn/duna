@@ -19,6 +19,7 @@ import {
   SatoshiText as Text,
   SatoshiTextInput as TextInput,
 } from "./satoshi-text";
+import { CloseControl } from "./src/shared/BackControl";
 
 function initialScore(settings: VisionSessionSettings) {
   return (
@@ -226,9 +227,11 @@ export function VisionSecondScreen({
                 {session?.title ?? "Connecting to camera…"}
               </Text>
             </View>
-            <Pressable onPress={onClose} style={styles.close}>
-              <Text style={styles.closeText}>Done</Text>
-            </Pressable>
+            <CloseControl
+              label="Close second screen"
+              onPress={onClose}
+              tone="surface"
+            />
           </View>
 
           {!session || !settings ? (
@@ -462,13 +465,6 @@ const styles = StyleSheet.create({
     marginTop: 3,
     maxWidth: 270,
   },
-  close: {
-    backgroundColor: "rgba(255,255,255,0.1)",
-    borderRadius: 16,
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-  },
-  closeText: { color: "#ffffff", fontSize: 14, fontWeight: "800" },
   loading: {
     alignItems: "center",
     flex: 1,

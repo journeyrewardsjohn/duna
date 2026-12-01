@@ -67,6 +67,7 @@ import { GroupMark, HeaderButton, PrincipalMark, useLargeText } from "./parts";
 import { NoticeBar } from "./ThreadList";
 import { ReportSheet, ThreadMenuSheet } from "./ThreadSheets";
 import type { MessagesModel } from "./use-messages";
+import { BackControl } from "../../shared/BackControl";
 
 function useKeyboardShown(): boolean {
   const [shown, setShown] = useState(false);
@@ -263,12 +264,7 @@ export function ThreadView({
           ]}
         >
           {!sideBySide ? (
-            <HeaderButton
-              icon="chevron-left"
-              label="Back to messages"
-              onPress={onBack}
-              testID="thread-back"
-            />
+            <BackControl onPress={onBack} testID="thread-back" to="Messages" />
           ) : null}
         </View>
       );
@@ -305,13 +301,7 @@ export function ThreadView({
         ]}
       >
         {!sideBySide ? (
-          <HeaderButton
-            hint="Returns to your conversations"
-            icon="chevron-left"
-            label="Back to messages"
-            onPress={onBack}
-            testID="thread-back"
-          />
+          <BackControl onPress={onBack} testID="thread-back" to="Messages" />
         ) : null}
         {kind === "people" && people.length > 1 ? (
           <GroupMark people={people} size={40} />

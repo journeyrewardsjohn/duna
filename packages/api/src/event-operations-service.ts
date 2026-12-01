@@ -7,6 +7,7 @@ import {
   eventTypes,
   getDatabase,
   getTransactionalDatabase,
+  liveMatchResults,
   matches,
   messages,
   organizationInvitations,
@@ -37,6 +38,9 @@ import {
   generateSingleElimination,
   foldScore,
   standardBeachFormat,
+  computeStandings,
+  defaultPoolTiebreakers,
+  matchWinAwards,
   type Bracket,
   type ScoreEvent,
   type SeededTeam,
@@ -54,6 +58,9 @@ import { eventCaptainPaymentComplete } from "./event-entry-payment";
 import { canonicalPublicWebUrl } from "./public-web-url";
 import { sendTransactionalEmail } from "./resend";
 import { sendTemplateSms } from "./sent";
+import { onTournamentPublished } from "./services/live/hooks";
+import { teamsHeldByEntryAccess } from "./services/live/entry-access";
+import { playoffMatchesFor } from "./services/live/playoff";
 
 interface MutationContext {
   readonly actor: ApiActor;
@@ -1682,6 +1689,24 @@ export async function loadTournamentCompetitionSnapshot(input: {
         .where(inArray(rallyEvents.matchId, matchIds))
         .orderBy(asc(rallyEvents.sequence))
     : [];
+  // A result a director or an official scorer recorded (Duna Live) is the
+  // score that stands, whatever the scoring events say.
+  const officialRows = matchIds.length
+    ? await database
+        .select({
+          matchId: liveMatchResults.matchId,
+          kind: liveMatchResults.kind,
+          sets: liveMatchResults.sets,
+        })
+        .from(liveMatchResults)
+        .where(inArray(liveMatchResults.matchId, matchIds))
+        .orderBy(desc(liveMatchResults.revision))
+    : [];
+  const officialByMatch = new Map<string, (typeof officialRows)[number]>();
+  for (const row of officialRows) {
+    if (!officialByMatch.has(row.matchId))
+      officialByMatch.set(row.matchId, row);
+  }
   const rallyEventsByMatch = new Map<string, ScoreEvent[]>();
   const heatScoresByMatch = new Map<string, Map<string, number>>();
   for (const row of rallyRows) {
@@ -1798,7 +1823,13 @@ export async function loadTournamentCompetitionSnapshot(input: {
             sets: readonly [number, number][];
           }
         | undefined;
-      if (scoreEvents.length > 0) {
+      const official = officialByMatch.get(row.match.id);
+      if (official) {
+        score = {
+          status: official.kind === "forfeit" ? "forfeit" : "complete",
+          sets: official.sets.map(([a, b]) => [a, b] as [number, number]),
+        };
+      } else if (scoreEvents.length > 0) {
         try {
           const folded = foldScore(scoreEvents, {
             ...standardBeachFormat,
@@ -1920,43 +1951,31 @@ export async function loadTournamentCompetitionSnapshot(input: {
         (match) =>
           match.bracket === "pool" && match.logicalId.includes(`-pool-${key}-`),
       );
-      const standings = new Map(
-        poolTeams.map((team) => [
-          team.id,
-          {
-            team,
-            wins: 0,
-            losses: 0,
-            setDifferential: 0,
-            pointDifferential: 0,
-          },
-        ]),
+      // One ranking everywhere: the league engine's `computeStandings`,
+      // by matches won, then its tie-breakers (the same table Duna Live,
+      // the bracket advancement and the paths read).
+      const poolTeamIds = new Set(poolTeams.map((team) => team.id));
+      const decided = poolMatches.filter(
+        (match) =>
+          match.teamA &&
+          match.teamB &&
+          match.winnerTeamId &&
+          poolTeamIds.has(match.teamA.id) &&
+          poolTeamIds.has(match.teamB.id),
       );
-      for (const match of poolMatches) {
-        if (!match.teamA || !match.teamB || !match.score) continue;
-        const left = standings.get(match.teamA.id);
-        const right = standings.get(match.teamB.id);
-        if (!left || !right) continue;
-        const pointDifference = match.score.sets.reduce(
-          (total, set) => total + set[0] - set[1],
-          0,
-        );
-        const setDifference = match.score.sets.reduce(
-          (total, set) => total + Math.sign(set[0] - set[1]),
-          0,
-        );
-        left.pointDifferential += pointDifference;
-        right.pointDifferential -= pointDifference;
-        left.setDifferential += setDifference;
-        right.setDifferential -= setDifference;
-        if (match.winnerTeamId === left.team.id) {
-          left.wins += 1;
-          right.losses += 1;
-        } else if (match.winnerTeamId === right.team.id) {
-          right.wins += 1;
-          left.losses += 1;
-        }
-      }
+      const rows = computeStandings({
+        teamIds: poolTeams.map((team) => team.id),
+        matches: decided.map((match) => ({
+          id: match.logicalId,
+          teamAId: match.teamA!.id,
+          teamBId: match.teamB!.id,
+          sets: (match.score?.sets ?? []).map(([a, b]) => ({ a, b })),
+          winnerTeamId: match.winnerTeamId!,
+        })),
+        awards: matchWinAwards,
+        tiebreakers: defaultPoolTiebreakers,
+        coinFlipSeed: `${bracket.id}:${key}`,
+      });
       return {
         key,
         teams: poolTeams,
@@ -1964,13 +1983,13 @@ export async function loadTournamentCompetitionSnapshot(input: {
           Boolean(match.completedAt || match.winnerTeamId),
         ).length,
         matchCount: poolMatches.length,
-        standings: [...standings.values()].sort(
-          (left, right) =>
-            right.wins - left.wins ||
-            right.setDifferential - left.setDifferential ||
-            right.pointDifferential - left.pointDifferential ||
-            left.team.seed - right.team.seed,
-        ),
+        standings: rows.map((row) => ({
+          team: teamById.get(row.teamId)!,
+          wins: row.wins,
+          losses: row.losses,
+          setDifferential: row.setsFor - row.setsAgainst,
+          pointDifferential: row.pointsFor - row.pointsAgainst,
+        })),
       };
     });
     const rawStructure = bracket.structure as Record<string, unknown>;
@@ -2182,6 +2201,12 @@ export interface DivisionSelectionCandidate {
   readonly selectionStatus: SelectionStatus;
   readonly selectionLocked: boolean;
   readonly seed?: number;
+  /**
+   * False: the team may wait but is not given a place now (members-only
+   * entry: a player does not qualify). A team a person confirmed by hand
+   * keeps its place.
+   */
+  readonly promotable?: boolean;
 }
 
 export interface DivisionSelectionDecision {
@@ -2249,7 +2274,9 @@ export function planDivisionSelection(input: {
     0,
     input.maximumTeams - lockedConfirmed.length,
   );
-  const promoted = rankedUnlocked.slice(0, remainingSpots);
+  const promoted = rankedUnlocked
+    .filter((team) => team.promotable !== false)
+    .slice(0, remainingSpots);
   const promotedIds = new Set(promoted.map((team) => team.id));
   const confirmedOrder = [...lockedConfirmed, ...promoted];
   const waitlistOrder = [
@@ -2323,10 +2350,33 @@ export async function reconcileDivisionSelection(
       1,
       Math.floor(record.division.capacity / record.division.teamSize),
     );
+  // Members-only entry (Duna Live): a team that is not confirmed yet is not
+  // given a place while a player on it does not qualify. A team already
+  // confirmed stays: a membership that lapses later does not remove it.
+  const entryAccess = await teamsHeldByEntryAccess({
+    organizationId,
+    sessionId: record.division.sessionId,
+    divisionId: input.divisionId,
+    teams: record.teams
+      .filter(
+        (team) =>
+          team.selectionStatus !== "confirmed" &&
+          team.selectionStatus !== "withdrawn",
+      )
+      .map((team) => ({
+        id: team.id,
+        personIds: team.roster.flatMap((member) =>
+          member.personId ? [member.personId] : [],
+        ),
+      })),
+    now: input.now,
+  });
   const plan = planDivisionSelection({
     method,
     maximumTeams,
-    teams: record.teams,
+    teams: record.teams.map((team) =>
+      entryAccess.held.has(team.id) ? { ...team, promotable: false } : team,
+    ),
   });
   const decisionById = new Map(plan.map((decision) => [decision.id, decision]));
   const database = getTransactionalDatabase();
@@ -2397,9 +2447,13 @@ export async function reconcileDivisionSelection(
           selectionStatus,
           selectionReason: summary.selectionLocked
             ? summary.selectionReason
-            : method === "first-come"
-              ? "Fully paid order"
-              : `Provisional ${method} ranking`,
+            : entryAccess.held.has(summary.id)
+              ? entryAccess.rule.teamRule === "captain_only"
+                ? "Members only: the captain needs a qualifying membership"
+                : "Members only: every player needs a qualifying membership"
+              : method === "first-come"
+                ? "Fully paid order"
+                : `Provisional ${method} ranking`,
           qualificationScore,
           qualificationSnapshot: {
             method,
@@ -3430,6 +3484,28 @@ export async function persistDivisionBracket(
       version,
       poolCount: input.poolCount,
     });
+    if (input.format === "pool-play") {
+      // Duna Live: the bracket the teams that advance play is part of the
+      // draw from the start, so its matches can be given courts and times
+      // and every team can see where each finishing place leads.
+      const pools =
+        (generated as Bracket & { pools?: Record<string, readonly string[]> })
+          .pools ?? {};
+      const playoff = playoffMatchesFor({
+        bracketId,
+        poolKeys: Object.keys(pools),
+        settings: record.division.settings,
+      });
+      if (playoff.length > 0) {
+        generated = {
+          ...generated,
+          matches: [
+            ...generated.matches,
+            ...(playoff as unknown as Bracket["matches"]),
+          ],
+        };
+      }
+    }
   }
   const teamIdBySeed = new Map(
     generated.teams.map((team) => [team.seed, team.id] as const),
@@ -4209,6 +4285,16 @@ export async function publishTournamentLive(
       ipAddress: input.ipAddress,
       createdAt: input.now,
     });
+  });
+  // Duna Live: the sender for the push rows queued above. Each ends as
+  // sent, skipped or "not configured"; none stays queued.
+  await onTournamentPublished({
+    organizationId,
+    sessionId: input.sessionId,
+    personIds: recipientPersonIds,
+    actorPersonId: input.actor.personId,
+    requestId: input.requestId,
+    now: input.now,
   });
   for (const guest of guestInvitations) {
     if (!guest.personId || (!guest.phoneE164 && !guest.email)) continue;

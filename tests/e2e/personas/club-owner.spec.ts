@@ -136,7 +136,7 @@ test.describe("CO-3 Connect payments (Duna Pay)", () => {
     await expect(card).toContainText("Action needed");
     await expect(card).toContainText("Bank account was declined");
     await expect(
-      page.getByText("Duna Pay can't connect in this environment yet"),
+      page.getByText("Duna Pay isn't switched on for your club yet"),
     ).toBeVisible();
     await page.goto(hq("/money/duna-pay/verify"));
     await expectPageReady(page, "Verify your identity");
@@ -287,7 +287,9 @@ test.describe("CO-6 Invite a coach", () => {
     // Demo has no connected database or delivery provider: the honest state.
     await expect(
       page
-        .getByText(/isn't configured yet|Invitation sent|Invitation created/)
+        .getByText(
+          /isn't (available|set up) yet|Invitation sent|Invitation created/,
+        )
         .first(),
     ).toBeVisible();
   });

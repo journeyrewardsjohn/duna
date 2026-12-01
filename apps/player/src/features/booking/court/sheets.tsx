@@ -55,6 +55,7 @@ import {
   type ContactRoute,
 } from "./roster";
 import { SectionLabel } from "./parts";
+import { CloseControl } from "../../../shared/BackControl";
 
 type TeammateResult = Awaited<
   ReturnType<
@@ -106,24 +107,7 @@ export function SheetHeader({
       >
         {title}
       </Text>
-      <Pressable
-        accessibilityLabel={closeLabel}
-        accessibilityRole="button"
-        hitSlop={8}
-        onPress={onClose}
-        style={({ pressed }) => [
-          styles.headerButton,
-          { opacity: pressed ? 0.6 : 1 },
-        ]}
-      >
-        {closeLabel === "Close" ? (
-          <Icon color={colors.text} name="close" size="control" />
-        ) : (
-          <Text variant="phone-body" weight={600}>
-            {closeLabel}
-          </Text>
-        )}
-      </Pressable>
+      <CloseControl label={closeLabel} onPress={onClose} />
     </View>
   );
 }
@@ -912,7 +896,7 @@ export function PolicySheet({
       >
         <NativeMarkdownContent
           color={colors.text}
-          linkColor={colors.link}
+          linkColor={colors.action}
           markdown={markdown}
         />
       </ScrollView>
@@ -944,12 +928,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { textAlign: "center" },
   header: { flexDirection: "row", alignItems: "center", minHeight: 56, gap: 8 },
-  headerButton: {
-    minHeight: 44,
-    minWidth: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   search: { flexDirection: "row", alignItems: "center", minHeight: 48 },
   card: { alignItems: "center" },
   add: {
