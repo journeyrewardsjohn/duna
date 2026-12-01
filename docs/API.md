@@ -7,12 +7,13 @@ invariants an automation must preserve.
 
 ## Surfaces
 
-| Surface     | Transport                           | Audience                        | Authentication                                           |
-| ----------- | ----------------------------------- | ------------------------------- | -------------------------------------------------------- |
-| Public API  | tRPC over `/api/trpc`               | Duna web, public integrations   | None for `public.*` procedures                           |
-| Product API | tRPC over `/api/trpc`               | Signed-in players and operators | WorkOS session or access token                           |
-| Admin API   | tRPC over `/api/trpc`               | Duna HQ                         | WorkOS actor with the required role/scope                |
-| Agent API   | MCP Streamable HTTP over `/api/mcp` | Duna AI and partner agents      | Public reads; WorkOS bearer token for player/admin tools |
+| Surface       | Transport                                           | Audience                            | Authentication                                                           |
+| ------------- | --------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------ |
+| Public API    | tRPC over `/api/trpc`                               | Duna web, public integrations       | None for `public.*` procedures                                           |
+| Product API   | tRPC over `/api/trpc`                               | Signed-in players and operators     | WorkOS session or access token                                           |
+| Admin API     | tRPC over `/api/trpc`                               | Duna HQ                             | WorkOS actor with the required role/scope                                |
+| Agent API     | MCP Streamable HTTP over `/api/mcp`                 | Duna AI and partner agents          | Public reads; WorkOS bearer token for player/admin tools                 |
+| Club site API | tRPC over `/api/trpc`, from a club website's server | A club's own website (Duna Connect) | Duna site access token from `/api/connect/token`; listed procedures only |
 
 Do not expose database credentials or call Neon from an external agent. Use the
 typed router or MCP so authorization, audit records, identity checks, and
@@ -545,6 +546,34 @@ returns its fixture from `@duna/core/demo/training-drills` in demo mode.
 | `interpret` (H-DRILL)                     | `training:write`; rate-limited per club                             | The classic "Interpret with Sol": the drawing in words and notes → purpose, summary, coaching points, success criteria, how to run / simplify / progress; saves nothing; same switch and AI as `describe`        |
 | `describeAvailability` (H-DRILL)          | `training:write`                                                    | `{ enabled, configured, demo }` for the honest state of "Describe a drill"                                                                                                                                       |
 | `player.drill`                            | signed in                                                           | Published Duna drills, listed drills, or drills used in a program the athlete is on; no review or listing data                                                                                                   |
+
+## Duna Connect: club websites (`operator.connect`, `player.connect`, `player.siteProfile`, CONNECT)
+
+"Sign in with Duna" for a club's own website; the full contract for club
+site developers is [`product/connect.md`](product/connect.md).
+
+- `GET /connect/authorize` (apps/web page): authorization code + PKCE S256.
+  Validates every parameter, the club and the exact `redirect_uri` origin
+  against the club's list before any redirect off duna.coach.
+- `POST /api/connect/token` (JSON, server to server, `cache-control:
+no-store`, no CORS): `authorization_code` (60 s, single use, hashed) and
+  `refresh_token` (rotated, reuse revokes the session, 30-day idle).
+  Answers `{ accessToken, expiresAt, refreshToken, user, organization }`.
+- `POST /api/connect/revoke`: signs a site session out by refresh token.
+- Site access tokens are accepted only by `/api/trpc`
+  (`createApiContextFromRequest(…, { acceptSiteTokens: true })`); the actor
+  carries `siteSession` and the player/guardian roles only. The middleware in
+  `packages/api/src/auth.ts` refuses every procedure not listed in
+  `packages/api/src/services/connect/site-gate.ts` and keeps listed ones to
+  the token's club.
+- `operator.connect.origins` / `addOrigin` / `removeOrigin`
+  (`members:write`, idempotent, audited): the club's allowed origins
+  (`https` only, `http://localhost|127.0.0.1:<port>` for testing, never a
+  Duna host, at most 10). Removing one revokes its sessions.
+- `player.connect.sites` / `signOutSite`: the member's own signed-in club
+  websites (Settings → Club websites). Not callable with a site token.
+- `player.siteProfile`: the member's name and email and their household's
+  display names; what a club site may read instead of `player.settings`.
 
 ## Safety invariants
 

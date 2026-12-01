@@ -67,6 +67,32 @@
       font: var(--td-type-meta);
     }
 
+    /* Website sign-in (CONNECT): one row per allowed origin. */
+    .st-origins {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .st-origins__row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+      padding-block: var(--td-space-3);
+      border-block-end: 1px solid var(--td-line);
+    }
+
+    .st-origins__origin {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-body);
+      font-family: var(--td-font-mono);
+      overflow-wrap: anywhere;
+    }
+
     .st-lead {
       max-width: 68ch;
       margin: 0;

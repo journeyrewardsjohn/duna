@@ -19,6 +19,7 @@ export type PlayerSettingsData = Out<Player["settings"]>;
 export type DeletionReadiness = Out<Player["accountDeletionReadiness"]>;
 export type FamilyWallet = Out<Player["familyWallets"]>[number];
 export type MediaStudio = Out<Player["playerMediaStudio"]>;
+export type ClubSiteConnection = Out<Player["connect"]["sites"]>[number];
 export type CourtInvite = Out<Public["courtBookingInvite"]>;
 export type TeamClaim = Out<Player["teamClaim"]>;
 export type CreatePickupInput = In<Player["createPickup"]>;

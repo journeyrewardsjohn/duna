@@ -13327,3 +13327,5 @@ export * from "./schema/invites";
 export * from "./schema/live";
 // STREAM-ALLOW: the services a pasted live-stream link may come from.
 export * from "./schema/stream-hosts";
+// CONNECT: "Sign in with Duna" for a club's own website.
+export * from "./schema/connect";

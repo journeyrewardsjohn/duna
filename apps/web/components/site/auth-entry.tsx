@@ -2,6 +2,8 @@ import { Icon } from "@duna/ui/tideline";
 import Image from "next/image";
 import { SiteBrand } from "@/components/site/brand";
 import Link from "@/components/site/site-link";
+import type { HostedClub } from "@/components/connect/club-context";
+import { HostedFrame } from "@/components/connect/hosted-frame";
 import type { CatalogPurchaseAuthContext } from "@/lib/catalog-auth";
 
 type AuthContext = {
@@ -67,11 +69,16 @@ export function AuthEntry({
   mode,
   purchaseContext,
   returnTo,
+  club,
 }: {
   readonly mode: "sign-in" | "sign-up";
   readonly purchaseContext?: CatalogPurchaseAuthContext;
   readonly returnTo: string;
+  /** A club sent the person here (its member link or Connect): its theme. */
+  readonly club?: HostedClub;
 }) {
+  if (club)
+    return <ClubAuthEntry club={club} mode={mode} returnTo={returnTo} />;
   const signingUp = mode === "sign-up";
   const checkoutContext =
     purchaseContext &&
@@ -152,5 +159,49 @@ export function AuthEntry({
         </div>
       </aside>
     </main>
+  );
+}
+
+/**
+ * Sign in or sign up for a club (CONNECT, Part 3): the club's frame, its
+ * name in the headline, one button to Duna's secure sign-in and back here.
+ * The identity provider's own screen that follows is Duna's, not the
+ * club's; the page after it is the club's again.
+ */
+function ClubAuthEntry({
+  club,
+  mode,
+  returnTo,
+}: {
+  readonly club: HostedClub;
+  readonly mode: "sign-in" | "sign-up";
+  readonly returnTo: string;
+}) {
+  const signingUp = mode === "sign-up";
+  const name = club.view.name;
+  const search = new URLSearchParams({ returnTo }).toString();
+  return (
+    <HostedFrame club={club}>
+      <h1 className="hosted__title">
+        {signingUp ? `Join ${name}` : `Sign in to ${name}`}
+      </h1>
+      <p className="hosted__lead">
+        {signingUp
+          ? `Create your account for ${name}: bookings, credits and membership in one place.`
+          : `Your bookings, credits and membership at ${name} are ready when you are.`}
+      </p>
+      <div className="hosted__actions">
+        <a className="hosted__primary" href={`/${mode}/start?${search}`}>
+          {signingUp ? "Create account" : "Continue"}
+          <Icon name="chevron-right" size="control" />
+        </a>
+      </div>
+      <p className="hosted__alternate">
+        {signingUp ? "Already have an account? " : "New here? "}
+        <Link href={`${signingUp ? "/sign-in" : "/sign-up"}?${search}`}>
+          {signingUp ? "Sign in" : "Create an account"}
+        </Link>
+      </p>
+    </HostedFrame>
   );
 }

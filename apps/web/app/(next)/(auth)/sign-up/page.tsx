@@ -1,13 +1,7 @@
+import { hostedClubForReturnTo } from "@/components/connect/club-context";
 import { AuthEntry } from "@/components/site/auth-entry";
 import { catalogPurchaseAuthContext } from "@/lib/catalog-auth";
-
-function safeReturnTo(value?: string | readonly string[]): string {
-  return typeof value === "string" &&
-    value.startsWith("/") &&
-    !value.startsWith("//")
-    ? value
-    : "/app";
-}
+import { safeReturnTo } from "@/lib/safe-return-to";
 
 export default async function SignUpPage({
   searchParams,
@@ -19,11 +13,15 @@ export default async function SignUpPage({
   }>;
 }) {
   const { returnTo, product, organization } = await searchParams;
+  const safe = safeReturnTo(returnTo);
+  // A club's member link or a Connect request: the club's own theme.
+  const club = await hostedClubForReturnTo(safe);
   return (
     <AuthEntry
+      club={club}
       mode="sign-up"
       purchaseContext={catalogPurchaseAuthContext({ product, organization })}
-      returnTo={safeReturnTo(returnTo)}
+      returnTo={safe}
     />
   );
 }

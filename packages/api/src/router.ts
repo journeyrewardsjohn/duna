@@ -85,6 +85,11 @@ import {
   addScorePublicRouter,
 } from "./routers/add-score";
 import { invitesPlayerRouter } from "./routers/invites";
+import {
+  connectOperatorRouter,
+  connectPlayerRouter,
+  siteProfileProcedure,
+} from "./routers/connect";
 import { lessonsPlayerRouter } from "./routers/lessons";
 import {
   liveOperatorRouter,
@@ -8820,6 +8825,10 @@ const playerRouter = router({
   invites: invitesPlayerRouter,
   // LIVE-API: my event day, follows, call opened, hide from event search.
   live: livePlayerRouter,
+  // CONNECT: club websites the member is signed in to, and what a club
+  // website may read about its member (./routers/connect.ts).
+  connect: connectPlayerRouter,
+  siteProfile: siteProfileProcedure,
 });
 
 const operatorRouter = router({
@@ -14407,6 +14416,8 @@ const operatorRouter = router({
   concierge: conciergeOperatorRouter,
   websiteWorkspace: websiteWorkspaceOperatorRouter,
   websiteTemplates: websiteTemplatesOperatorRouter,
+  // CONNECT: the club's allowed website origins (./routers/connect.ts).
+  connect: connectOperatorRouter,
   facility: facilityOperatorRouter,
   conditions: conditionsOperatorRouter,
   // W3-0 seams (schema steward): platform fees, organisation terms.

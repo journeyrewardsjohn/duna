@@ -42,7 +42,16 @@ describe("who may open which part of Settings", () => {
       "plan",
       "business",
       "waivers",
+      "sites",
     ]);
+  });
+
+  it("keeps website sign-in for owners and managers (members:write)", () => {
+    expect(canOpenSection("sites", ["members:read", "members:write"])).toBe(
+      true,
+    );
+    expect(canOpenSection("sites", coach)).toBe(false);
+    expect(canOpenSection("sites", accountant)).toBe(false);
   });
 
   it("leaves plan and billing out for anyone without payments:read", () => {

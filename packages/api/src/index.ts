@@ -32,6 +32,7 @@ export * from "./contracts/reports";
 export * from "./contracts/marketing";
 export * from "./contracts/stream-hosts";
 export * from "./contracts/live-streams";
+export * from "./contracts/connect";
 export * from "./auth";
 export * from "./account-deletion";
 export * from "./admission-service";
