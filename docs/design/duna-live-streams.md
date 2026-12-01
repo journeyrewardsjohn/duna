@@ -66,19 +66,36 @@ to the club and to Duna's safety queue.
 
 ## Junior matches
 
-Off by default. When a club turns it on:
+Decided by the owner, 30 November 2026: fan videos are allowed on junior
+matches, but only from a Duna Premium member, "so we have record of who it is".
+So the same three groups may add a stream (participants and their guardians,
+the club, Premium members); nobody anonymous or on a free account can. A fan
+video on a junior match always shows who added it to the club, is removable by
+the club at once, and follows the event's media consent. Whether a junior
+match's streams are visible on the open web or only to signed-in people is
+still the club's setting per event (default: signed-in people only, not
+indexable).
 
-- only the club or a verified guardian of a player in the match can add one;
-- everyone on court is covered by the event's media consent;
-- the stream is visible to signed-in people connected to the event, not the
-  open web, and is not indexable.
+No picks appear on junior matches (owner, same day).
+
+## Pasted links: allowed services
+
+Decided by the owner, 30 November 2026. A pasted link is accepted when its host
+is on the allow-list:
+
+- YouTube
+- Cloudflare Stream URLs
+- Vimeo
+- volleyballworld.com
+- avp.com
+
+Duna staff (Super Admin in HQ) can add or remove hosts on this list as needed;
+each change is logged with who made it. A link to any other host is refused
+with a plain message that names the accepted services. Links are matched by
+exact host (and its known video subdomains), never by substring.
 
 ## Open decisions for the owner
 
-- Whether Premium members may add fan videos to junior matches. Until the
-  owner says yes, the junior rule above stands: club and verified guardians
-  only.
-- Which services are on the allow-list for pasted links.
 - Whether a "Film with Duna" recording is offered to both teams afterwards for
   analysis by default.
 - Whether pro events (not run on Duna) accept community streams at all.
