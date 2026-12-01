@@ -1,5 +1,6 @@
 import "@/components/player/player.css";
 import "@/components/live/live.css";
+import "@/components/live/score-sheet.css";
 
 import { EmptyState } from "@duna/ui/tideline";
 import type { Metadata } from "next";
