@@ -4,10 +4,9 @@
  * heading, and a yes / no row with a line of explanation. Colours come from
  * the theme's roles; text sizes follow Dynamic Type.
  */
-import { StyleSheet, Switch, View } from "react-native";
+import { StyleSheet, Switch, View, type TextInputProps } from "react-native";
 import { Text, useTheme } from "@duna/ui/native";
 import type { ReactNode } from "react";
-import type { TextInputProps } from "react-native";
 import { DunaTextInput } from "../features/session/duna-text";
 
 export function Field({

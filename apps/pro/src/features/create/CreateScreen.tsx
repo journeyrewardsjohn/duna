@@ -16,7 +16,6 @@ import {
   ScrollView,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from "react-native";
 import {
   Icon,
@@ -26,6 +25,7 @@ import {
   useTheme,
   type GlyphName,
 } from "@duna/ui/native";
+import { usePane } from "@duna/ui/native/layout";
 import { useMemo, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProRuntime } from "../../../runtime";
@@ -79,6 +79,8 @@ const KIND_TITLE: Record<CreateKind, string> = {
 };
 
 const WIDE = 760;
+const PAGE_WIDTH = 640;
+const WIDE_PAGE_WIDTH = 1040;
 
 type Problem =
   | { readonly kind: "preview" }
@@ -101,7 +103,7 @@ export function CreateScreen({
   const { colors, tokens } = useTheme();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width } = usePane();
   const venues = useMemo(() => workspace?.venues ?? [], [workspace]);
   const currency = workspace?.organization.currency ?? "USD";
 
@@ -1106,8 +1108,8 @@ function Photos({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  page: { width: "100%", maxWidth: 640, alignSelf: "center" },
-  widePage: { width: "100%", maxWidth: 1040, alignSelf: "center" },
+  page: { width: "100%", maxWidth: PAGE_WIDTH, alignSelf: "center" },
+  widePage: { width: "100%", maxWidth: WIDE_PAGE_WIDTH, alignSelf: "center" },
   columns: { flexDirection: "row", alignItems: "flex-start" },
   main: { flexGrow: 3, flexShrink: 1, flexBasis: 0 },
   side: { flexGrow: 2, flexShrink: 1, flexBasis: 0 },

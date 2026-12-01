@@ -76,14 +76,14 @@ export const ROUTES = {
     "Courtside",
     "score",
     "Score a match on your courts",
-    { presentation: "window", live: true },
+    { presentation: "window", legacy: false, live: true },
   ),
   notes: route(
     "today",
     "Session notes",
     "lesson",
     "Voice notes for you or a player",
-    { presentation: "window", listed: false },
+    { presentation: "window", legacy: false, listed: false },
   ),
   // Schedule: the agenda is the tab's root.
   calendar: route(
@@ -91,13 +91,14 @@ export const ROUTES = {
     "Calendar",
     "schedule",
     "Every session, booking and block, by day or week",
+    { legacy: false },
   ),
   checkin: route(
     "schedule",
     "Check-in",
     "pass",
     "Scan passes and tickets at the court",
-    { presentation: "window", live: true },
+    { presentation: "window", legacy: false, live: true },
   ),
   // Duna Live (M-LIVE): Courts runs a live event (it replaced the event
   // desk); the score sheet opens over it and returns to it.
@@ -160,14 +161,14 @@ export const ROUTES = {
     "Messages",
     "message",
     "Players, guardians, groups and Duna support",
-    { presentation: "window" },
+    { presentation: "window", legacy: false },
   ),
   ai: route(
     "inbox",
     "Ask Duna",
     "thread",
     "Ask about your day, your players and your club",
-    { presentation: "window" },
+    { presentation: "window", legacy: false },
   ),
   // Money (Earnings for coaches): the tab's root is Earnings (M-R5).
   money: route(
@@ -187,6 +188,7 @@ export const ROUTES = {
   // Opened from the top bar, in whichever tab is showing.
   create: route(null, "Create", "plus", "Sessions, services, goods and plans", {
     presentation: "window",
+    legacy: false,
     listed: false,
   }),
   account: route(
