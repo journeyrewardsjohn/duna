@@ -1,0 +1,209 @@
+/*
+ * The web score sheet (SITE-LIVE-2). Its own sheet, so the public event
+ * pages do not carry it. Layout only, from Tideline tokens.
+ */
+@layer site {
+  /* ---------- The score sheet: a phone in the sun, one sandy hand ---------- */
+
+  .live-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-5);
+    max-width: 720px;
+    margin-inline: auto;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .live-sheet__head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-1);
+  }
+
+  .live-sheet__back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--td-space-1);
+    width: fit-content;
+    min-height: var(--td-size-target);
+    font-weight: 500;
+  }
+
+  .live-sheet__title {
+    margin: 0;
+  }
+
+  .live-sheet__board {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-3);
+  }
+
+  .live-sheet__set {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--td-space-3);
+    margin: 0;
+    font-weight: 500;
+  }
+
+  .live-sheet__targets {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--td-space-3);
+  }
+
+  /* One team's target: the whole tile adds a point. */
+  .live-sheet__target {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--td-space-2);
+    min-height: 208px;
+    padding: var(--td-space-4) var(--td-space-3);
+    border: 1px solid var(--td-line-strong, var(--td-line));
+    border-radius: var(--td-radius-card);
+    background: var(--td-surface-raised, var(--td-surface));
+    color: var(--td-text);
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
+
+    &:active:not(:disabled) {
+      background: var(--td-float-warm);
+      border-color: var(--td-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--td-focus, var(--td-text));
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+
+  .live-sheet__name {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--td-space-1);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .live-sheet__serving {
+    color: var(--td-text-2);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .live-sheet__points {
+    font: 600 72px/1 var(--td-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .live-sheet__plus {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--td-space-1);
+    color: var(--td-text-2);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .live-sheet__trail {
+    color: var(--td-text-2);
+  }
+
+  .live-sheet__waiting,
+  .live-sheet__words {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--td-space-2);
+    margin: 0;
+
+    .td-icon {
+      flex: none;
+      margin-top: 3px;
+    }
+  }
+
+  .live-sheet__waiting {
+    color: var(--td-text-2);
+    font-size: 14px;
+
+    &:not([data-waiting="0"]) {
+      color: var(--td-text);
+      font-weight: 500;
+    }
+  }
+
+  .live-sheet__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--td-space-3);
+
+    .td-btn {
+      min-height: 56px;
+    }
+  }
+
+  .live-sheet__more {
+    grid-column: 1 / -1;
+
+    summary {
+      display: flex;
+      align-items: center;
+      min-height: var(--td-size-target);
+      color: var(--td-text-2);
+      font-weight: 500;
+      cursor: pointer;
+    }
+  }
+
+  .live-sheet__more-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-3);
+    padding-block-start: var(--td-space-2);
+  }
+
+  .live-sheet__gate {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--td-space-3);
+    padding: var(--td-space-5);
+    border: 1px solid var(--td-line);
+    border-radius: var(--td-radius-card);
+
+    .td-btn {
+      min-height: 56px;
+    }
+  }
+
+  .live-sheet__claim {
+    width: 100%;
+  }
+
+  .live-sheet__notice {
+    margin: 0;
+    color: var(--td-danger, var(--td-text));
+    font-weight: 500;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live-sheet__target {
+      transition: none;
+    }
+  }
+}

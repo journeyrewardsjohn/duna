@@ -369,8 +369,74 @@ The public pages and the signed-in player's day, in `apps/web`
   (`packages/api/src/services/live/demo-day.ts`). It is reached by its
   address and is not in the demo listings.
 - **Still on the old design:** `/matches/[matchId]`, the scorer at
-  `/app/score/live`, `/live/[matchId]` for a match outside an event, and the
-  predictions of a club event (`/events/[slug]/predictions`).
+  `/app/score/live` (matches outside an event only), `/live/[matchId]` for a
+  match outside an event, and the predictions of a club event
+  (`/events/[slug]/predictions`).
+
+### After LIVE-API-2 (SITE-LIVE-2)
+
+Browser tests: `tests/e2e/site-live-2.spec.ts`. Pure rules and their tests:
+`components/live/live-model.ts`, `event-extras-model.ts`,
+`score-sheet-model.ts`.
+
+| Address                              | What it shows                                                                                   |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `/events/[slug]/matches/[matchId]`   | One match point by point: sets, the points of the set in play, who serves, the run of play      |
+| `/events/[slug]/results`             | Final placings per division once results are confirmed, with the published prize beside a place |
+| `/app/events/[slug]/score/[matchId]` | The score sheet: keep score of an event match from a browser                                    |
+
+- **Point by point.** The live panel, court cards, bracket and schedule
+  rows show the set in play from the match card's `points` (digits roll, the
+  serving side is said in words). The run of play is drawn from
+  `public.live.matchScoring`; on the event page it is read with the page and
+  asked for again only when the snapshot says the match's point log moved,
+  so there is no second timer. The match page polls
+  `/api/live/match/[matchId]` by its own version (5 s in play). No match
+  page is indexable, for the reason no player page is.
+- **Who keeps score** is one line from `scorekeeper`: "Scored by the
+  officiating team", "Scored by staff", "Scored by Mara L." (a named staff
+  member or official reads "Scored by Dana Okafor (staff)"). A person with
+  no `displayName` is shown by capacity alone. A `result-pending` match says
+  "Result waiting for confirmation".
+- **Keep score from the web.** The public match page and "my day" offer
+  "Keep score" only when `player.live.scoring.state` says this person may
+  claim, and say why not in the server's words otherwise. The sheet uses
+  `claim`, `heartbeat`, `recordPoint`, `endSet`, `endMatchPreview`,
+  `endMatch` and `release` with `surface: "web"`; `/app/score/live?match=`
+  redirects an event's match to it, so the web no longer sends an event
+  match through `player.appendMatchEvents`. Every entry is written to the
+  browser's storage before it is sent, sent oldest first and kept until the
+  server holds it; the page always says how many are waiting, says
+  "Offline" in words, and asks before the tab closes with entries unsent.
+  The point that would end the match asks first and shows who advances.
+  When the server ends the turn (taken over, removed, replaced after three
+  silent minutes, locked to staff) the sheet says why and unsent entries
+  can only be put aside. A reload resumes when the server still names this
+  person and this browser held the turn; on another browser it asks before
+  moving the turn.
+- **Corrections.** A corrected match carries "Corrected 4:50 PM" on the
+  schedule, the bracket, a day and its own page; one kept after a correction
+  reads "Result corrected after play". A team's day says in one sentence
+  what the correction changed for them, built from the team's own matches.
+  The reason is never requested or shown. A replay is simply the new match
+  the server returns.
+- **Members only.** `public.live.entryAccess`: the chip, the memberships by
+  name, who on the team needs one and a link to the club's page, on the
+  event and on each division. A signed-in person sees the server's own
+  refusal (`player.live.entryAccess`) and no Register link; a signed-out
+  one is asked to sign in. No price comes from these answers.
+- **Finished and confirmed.** `event.phase` changes the hero chip
+  ("Finished", "Results confirmed"), removes the live panel and the floating
+  action, and puts "Results" / "Final results" second in the section index.
+  A player's day ends with their placing.
+- **Prize money.** `public.live.prizes`: the total prize pool at a glance,
+  the pool on each prize division and a table per division, with "Projected
+  at N entries" while `basis` is `projected`. Beside a final placing the page
+  shows the amount of the table row the place falls in; when teams sharing a
+  place span rows that pay differently, the split is not a published number
+  and none is shown. The sharing description leads with the pool. The
+  event's JSON-LD is unchanged: schema.org has no prize property for an
+  event.
 
 ## The apps (M-LIVE)
 
@@ -1131,8 +1197,11 @@ rules)`. Check again when a stream is shown, not only when it is attached:
 - **Sending prize money through Duna Pay.** Awards are records; the seam is
   `PRIZE_PAYOUT_SEAM`.
 - Rating a desk-entered result (a correction of a rated result is built).
-- Moving the Pro, Player and web score sheets to `player.live.scoring.*`
-  (they work through the older procedures, which pass the same gate).
+- Moving the Pro and Player score sheets to `player.live.scoring.*` (they
+  work through the older procedures, which pass the same gate). The web
+  score sheet has moved (SITE-LIVE-2).
+- On the web: a timeout from the score sheet, and the Markdown companion of
+  an event does not yet list prize money, entry access or final results.
 - The members-only check on waitlist promotion of an entry with **no
   division** (an individual registration): that promotion is the database's
   own function. Entry itself is checked; division (team) promotion is.

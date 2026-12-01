@@ -758,3 +758,431 @@
     height: 72px;
   }
 }
+
+/*
+ * SITE-LIVE-2: point by point, the match page, corrections, members only,
+ * final results and prize money. Layout only, from Tideline tokens.
+ */
+@layer site {
+  /* ---------- A scoreboard line: serve, name, sets, points ---------- */
+
+  .live-board__team {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--td-space-4);
+    font-weight: 500;
+  }
+
+  .live-board__name {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--td-space-2);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* The serve: a small filled disc before the serving team's name. */
+  .live-board__serve {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    transform: translateY(-1px);
+    transition: background-color var(--td-dur-2, 200ms) ease;
+
+    &[data-on] {
+      background: currentColor;
+    }
+  }
+
+  .live-board__won {
+    flex: none;
+    align-self: center;
+  }
+
+  .live-board__sets {
+    display: inline-flex;
+    flex: none;
+    gap: var(--td-space-4);
+    font: 500 22px/1.2 var(--td-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .live-board__team[data-size="lg"] {
+    font-size: 18px;
+
+    .live-board__sets {
+      font-size: 30px;
+    }
+  }
+
+  .live-board__past {
+    opacity: 0.72;
+
+    &[data-won] {
+      opacity: 1;
+    }
+  }
+
+  /* ---------- The run of play of the set ---------- */
+
+  .live-trail {
+    padding-block: var(--td-space-1);
+    overflow: hidden;
+  }
+
+  .live-trail__marks {
+    display: flex;
+    justify-content: flex-end;
+    gap: 3px;
+    height: 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .live-trail__mark {
+    flex: 0 1 7px;
+    min-width: 3px;
+    height: 7px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.55;
+
+    &[data-side="B"] {
+      align-self: flex-end;
+    }
+
+    &[data-last] {
+      opacity: 1;
+      animation: live-trail-in 240ms ease-out 1;
+    }
+  }
+
+  @keyframes live-trail-in {
+    from {
+      opacity: 0;
+      transform: translateX(6px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live-trail__mark[data-last] {
+      animation: none;
+    }
+
+    .live-board__serve {
+      transition: none;
+    }
+  }
+
+  .live-now__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--td-space-1) var(--td-space-5);
+    margin: 0;
+  }
+
+  .live-courts__line,
+  .live-schedule__line {
+    display: block;
+  }
+
+  a.live-courts__line {
+    width: fit-content;
+    min-height: 24px;
+    font-weight: 500;
+  }
+
+  .live-schedule__match {
+    color: inherit;
+    text-decoration-color: var(--td-line-strong, currentColor);
+    text-underline-offset: 3px;
+  }
+
+  /* ---------- The corrected mark ---------- */
+
+  .live-corrected {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--td-space-1);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .live-corrected-note {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--td-space-2);
+    max-width: 62ch;
+    margin: 0;
+    padding: var(--td-space-3) var(--td-space-4);
+    border: 1px solid var(--td-line);
+    border-radius: var(--td-radius-field);
+    color: var(--td-text-2);
+
+    .td-icon {
+      flex: none;
+      margin-top: 2px;
+    }
+  }
+
+  .live-myday__hero .live-corrected-note {
+    border-color: var(--td-glass-edge);
+    color: var(--td-on-sf);
+  }
+
+  /* ---------- One match, point by point ---------- */
+
+  .live-match {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-5);
+  }
+
+  .live-match__board {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-4);
+    padding: var(--td-space-5);
+
+    @media (min-width: 760px) {
+      padding: var(--td-space-8);
+    }
+  }
+
+  .live-match__state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--td-space-3);
+    margin: 0;
+  }
+
+  .live-match__set {
+    color: var(--td-on-sf-muted);
+    font-size: 14px;
+  }
+
+  .live-match__score {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-3);
+    max-width: 640px;
+  }
+
+  .live-match__lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-1);
+    margin: 0;
+    padding: 0;
+    color: var(--td-on-sf-muted);
+    font-size: 14px;
+    list-style: none;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .live-match__facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: var(--td-space-4);
+    margin: 0;
+
+    dt {
+      color: var(--td-text-3);
+      font-size: 13px;
+    }
+
+    dd {
+      margin: 0;
+      font-weight: 500;
+    }
+  }
+
+  /* ---------- "Keep score", or why not ---------- */
+
+  .live-keep {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--td-space-3);
+    margin: 0;
+
+    .td-btn {
+      min-height: 56px;
+    }
+  }
+
+  .live-keep--refused {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    max-width: 62ch;
+    color: var(--td-text-2);
+
+    .td-icon {
+      flex: none;
+      margin-top: 3px;
+    }
+  }
+
+  .live-myday__hero .live-keep--refused,
+  .live-myday__hero .live-keep .live-meta {
+    color: var(--td-on-sf-muted);
+  }
+}
+
+@layer site {
+  /* ---------- Members only ---------- */
+
+  .live-members {
+    max-width: 62ch;
+    margin: 0;
+    color: var(--td-text-2);
+    font-size: 15px;
+  }
+
+  .live-members__join {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--td-space-1);
+    min-height: 24px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .live-members-event {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--td-space-2);
+  }
+
+  .live-division__chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--td-space-2);
+  }
+
+  .live-division__prize {
+    margin: 0;
+  }
+
+  /* ---------- Prize money ---------- */
+
+  .live-prizes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 420px));
+    gap: var(--td-space-6);
+  }
+
+  .live-prize {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-3);
+    max-width: 420px;
+  }
+
+  .live-prize__pool {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--td-space-2) var(--td-space-3);
+    margin: 0;
+  }
+
+  .live-prize__label {
+    color: var(--td-text-2);
+  }
+
+  .live-prize__amount {
+    font: 600 28px/1.1 var(--td-font-ui);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .live-prize__basis {
+    color: var(--td-text-2);
+    font-size: 14px;
+  }
+
+  :is(.live-prize__table, .live-placings) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+
+    th,
+    td {
+      padding: var(--td-space-3) var(--td-space-2);
+      border-bottom: 1px solid var(--td-line);
+      text-align: left;
+      font-weight: 400;
+      vertical-align: baseline;
+    }
+
+    thead th {
+      color: var(--td-text-3);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    td:last-child:not(:first-child),
+    thead th:last-child:not(:first-child) {
+      text-align: right;
+    }
+
+    tbody th {
+      font-weight: 500;
+    }
+  }
+
+  /* ---------- Final results ---------- */
+
+  .live-results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-5);
+    max-width: 720px;
+  }
+
+  .live-placings__place {
+    width: 6.5rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .live-placings__shared {
+    color: var(--td-text-3);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .live-placings__team {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--td-space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .live-placings__own {
+    color: var(--td-text-3);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .live-placings tr[data-champion] th {
+    font-weight: 600;
+  }
+
+  .live-myday__placing {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-2);
+  }
+}

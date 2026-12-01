@@ -18,7 +18,17 @@ import {
   discoveryHref,
 } from "@/components/site/search/search-query";
 import { eventJsonLd } from "@/components/event/structured-data";
-import { loadLiveViewer, loadSnapshot } from "@/components/live/live-data";
+import {
+  isMembersOnly,
+  totalPoolWords,
+} from "@/components/live/event-extras-model";
+import {
+  loadEventExtras,
+  loadLeadTrail,
+  loadLiveViewer,
+  loadSnapshot,
+  type EventExtrasData,
+} from "@/components/live/live-data";
 import { siteOgImage } from "@/components/site/og";
 import { getServerCaller, getServerContext } from "@/lib/api";
 import {
@@ -60,10 +70,32 @@ export async function generateMetadata({
     return { title: "Event not found", robots: { index: false } };
   }
   const title = event?.title ?? proEvent!.name;
+  // The prize pool the club published and the event's state lead the
+  // sharing card's words; nothing here is a number the server did not send.
+  const more =
+    event?.kind === "tournament" ? await loadEventExtras(slug) : undefined;
+  const pool = totalPoolWords(more?.prizes);
+  const lead = [
+    more?.results?.phase === "confirmed"
+      ? "Results confirmed."
+      : more?.results?.phase === "finished"
+        ? "Finished."
+        : undefined,
+    pool
+      ? `${pool.projected ? "Projected prize pool" : "Prize pool"} ${pool.amount}.`
+      : undefined,
+    more?.access && isMembersOnly(more.access.event)
+      ? "Members only."
+      : undefined,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const description = (
     event
-      ? (event.shortSummary ??
-        `${title}: ${eventWhen(event).day} at ${event.location?.venueName ?? event.venueName}. Register on Duna.`)
+      ? `${lead ? `${lead} ` : ""}${
+          event.shortSummary ??
+          `${title}: ${eventWhen(event).day} at ${event.location?.venueName ?? event.venueName}. Register on Duna.`
+        }`
       : professionalEventDescription(proEvent!)
   ).slice(0, 155);
   const eventImage = event
@@ -133,7 +165,7 @@ export default async function EventRoute({
   const startsSoon =
     Date.parse(event.value.startsAt) - now < 72 * 3_600_000 &&
     Date.parse(event.value.endsAt) > now;
-  const [snapshot, organiser, videos, predictions, forecast] =
+  const [snapshot, organiser, videos, predictions, forecast, live2] =
     await Promise.all([
       // The live answer (courts, pools, bracket): only a tournament has one.
       event.value.kind === "tournament"
@@ -160,6 +192,10 @@ export default async function EventRoute({
             })
             .catch(() => undefined)
         : Promise.resolve(undefined),
+      // Members only, prize money and final placings: a tournament's.
+      event.value.kind === "tournament"
+        ? loadEventExtras(slug)
+        : Promise.resolve({} as EventExtrasData),
     ]);
   const conditions = startConditions({
     startsAt: event.value.startsAt,
@@ -178,7 +214,41 @@ export default async function EventRoute({
         },
       })
     : undefined;
+  // For a signed-in person, the server says whether they may enter each
+  // members-only division, and why not in its own words.
+  const sessionId =
+    snapshot.status === "ok"
+      ? snapshot.value.snapshot.event.id
+      : event.value.id;
+  const membersOnly = (live2.access?.divisions ?? []).filter(
+    (division) => division.access === "members_only",
+  );
+  const mine =
+    viewer.signedIn && membersOnly.length
+      ? await Promise.all(
+          membersOnly.slice(0, 12).map((division) =>
+            caller.player.live
+              .entryAccess({ sessionId, divisionId: division.divisionId })
+              .then((answer) => ({ id: division.divisionId, answer }))
+              .catch(() => undefined),
+          ),
+        )
+      : [];
   const extras: EventExtras = {
+    ...(live2.access ? { access: live2.access } : {}),
+    ...(live2.prizes ? { prizes: live2.prizes } : {}),
+    entryAllowed: mine.flatMap((entry) =>
+      entry?.answer.allowed ? [entry.id] : [],
+    ),
+    entryRefusals: {
+      divisions: Object.fromEntries(
+        mine.flatMap((entry) =>
+          entry && !entry.answer.allowed && entry.answer.message
+            ? [[entry.id, entry.answer.message]]
+            : [],
+        ),
+      ),
+    },
     videos: videos
       .filter((video) => video.status === "ready" || video.status === "live")
       .slice(0, 6)
@@ -191,10 +261,13 @@ export default async function EventRoute({
     ...(conditions ? { conditions } : {}),
     ...(nearbyHref ? { nearbyHref } : {}),
   };
-  const liveViewer =
+  const [liveViewer, leadTrail] =
     snapshot.status === "ok"
-      ? await loadLiveViewer(snapshot.value.snapshot.event.id)
-      : undefined;
+      ? await Promise.all([
+          loadLiveViewer(snapshot.value.snapshot.event.id),
+          loadLeadTrail(snapshot.value.snapshot),
+        ])
+      : [undefined, undefined];
   return (
     <>
       <script
@@ -210,6 +283,7 @@ export default async function EventRoute({
             ? {
                 snapshot: snapshot.value.snapshot,
                 version: snapshot.value.version,
+                ...(leadTrail ? { leadTrail } : {}),
                 viewer: {
                   signedIn: liveViewer.signedIn,
                   entrant: liveViewer.entrant,

@@ -121,7 +121,7 @@ export function matchNote(match: LiveMatchCard): string | undefined {
     case "called":
       return "Called to court";
     case "result-pending":
-      return "Score to confirm";
+      return PENDING_WORDS;
     case "disputed":
       return "Score in review";
     case "walkover":
@@ -141,6 +141,218 @@ export function matchNote(match: LiveMatchCard): string | undefined {
         ? `Delayed ${match.delayedMinutes} min`
         : undefined;
   }
+}
+
+/** A final score sent by a player or a member, not yet confirmed. */
+export const PENDING_WORDS = "Result waiting for confirmation";
+
+/**
+ * Who keeps the score, in one line: the capacity, and the name exactly as
+ * the server returned it (a junior is already "First L."; a person hidden
+ * from event search has no name, so the capacity stands alone).
+ */
+export function scorekeeperLine(
+  keeper: LiveMatchCard["scorekeeper"],
+): string | undefined {
+  if (!keeper) return undefined;
+  const name = keeper.displayName?.trim();
+  switch (keeper.capacity) {
+    case "staff":
+      return name ? `Scored by ${name} (staff)` : "Scored by staff";
+    case "officiating_team":
+      return name
+        ? `Scored by ${name} (officiating team)`
+        : "Scored by the officiating team";
+    case "entrant":
+      return name ? `Scored by ${name}` : "Scored by a player in the match";
+    default:
+      return name ? `Scored by ${name}` : "Scored by a Duna member";
+  }
+}
+
+const CAPACITY_WORDS = {
+  staff: "club staff",
+  officiating_team: "the officiating team",
+  entrant: "a player in the match",
+  member: "a Duna member",
+} as const;
+
+/**
+ * Why a person cannot keep score, in plain words. The server's own sentence
+ * when it sent one; otherwise the same words from its refusal code. Whoever
+ * holds the match is named only as the server names them.
+ */
+export function refusalWords(claim: {
+  readonly refusal?: string;
+  readonly message?: string;
+  readonly heldBy?: LiveMatchCard["scorekeeper"];
+}): string | undefined {
+  if (claim.message) return claim.message;
+  switch (claim.refusal) {
+    case "taken": {
+      const name = claim.heldBy?.displayName?.trim();
+      if (name) return `${name} is keeping score of this match.`;
+      return claim.heldBy
+        ? `Someone else is keeping score of this match (${CAPACITY_WORDS[claim.heldBy.capacity]}).`
+        : "Someone else is keeping score of this match.";
+    }
+    case "locked_to_staff":
+      return "The club has locked this match: only club staff keep its score.";
+    case "staff_only":
+      return "At this event only club staff keep score.";
+    case "entrants_and_officials_only":
+      return "At this event the score is kept by the players in the match, the officiating team or club staff.";
+    case "adult_required":
+      return "In a junior division, a scorekeeper who is not playing, officiating or club staff must be an adult. Juniors need an adult account to keep score here.";
+    case "match_not_playable":
+      return "This match cannot be scored now: it needs both teams and must not be decided yet.";
+    case "event_finished":
+      return "This event is finished, so scoring is closed.";
+    default:
+      return undefined;
+  }
+}
+
+/** Why a scorekeeper's turn ended, in plain words. */
+export function endedWords(reason: string, staleMinutes = 3): string {
+  switch (reason) {
+    case "taken_over":
+      return "The club took over scoring of this match. Points not sent from this device can only be put aside.";
+    case "removed":
+      return "The club ended your turn as scorekeeper. Points not sent from this device can only be put aside.";
+    case "replaced_stale":
+      return `Someone else is keeping score now: nothing was heard from this device for ${staleMinutes} minutes. Points not sent can only be put aside.`;
+    case "locked_to_staff":
+      return "The club has locked this match: only club staff keep its score. Points not sent can only be put aside.";
+    case "match_ended":
+      return "This match has its final score.";
+    case "event_finished":
+      return "This event is finished, so scoring is closed.";
+    default:
+      return "You stopped keeping score of this match.";
+  }
+}
+
+/** The team serving, while the match is in play and the server says so. */
+export function servingSide(match: LiveMatchCard): "A" | "B" | undefined {
+  return match.state === "live" ? match.points?.serving : undefined;
+}
+
+/** "Fox / Bauer serving", or nothing when the data does not say. */
+export function servingWords(match: LiveMatchCard): string | undefined {
+  const side = servingSide(match);
+  if (!side) return undefined;
+  const team = side === "A" ? match.sideA.team : match.sideB.team;
+  return team ? `${team.name} serving` : undefined;
+}
+
+/**
+ * The small public mark of a corrected result: "Corrected 2:14 PM", or
+ * "Result corrected after play" for a match kept after a correction. Never
+ * the reason: the server does not send it and the page does not ask.
+ */
+export function correctedWords(
+  match: Pick<LiveMatchCard, "corrected">,
+  timeZone: string,
+): string | undefined {
+  if (!match.corrected) return undefined;
+  if (match.corrected.afterPlay) return "Result corrected after play";
+  const at = clock(match.corrected.at, timeZone);
+  return at ? `Corrected ${at}` : "Corrected";
+}
+
+/** The match's public activity line in words. Never a name. */
+export function activityWords(
+  match: Pick<LiveMatchCard, "activity">,
+  timeZone: string,
+): string | undefined {
+  const activity = match.activity;
+  if (!activity) return undefined;
+  const at = clock(activity.at, timeZone);
+  const words = {
+    "scorekeeper-started": "Scoring started",
+    "scorekeeper-changed": "The scorekeeper changed",
+    "scoring-taken-over": "The club took over scoring",
+    "scorekeeper-removed": "The club removed the scorekeeper",
+    "score-overridden": "The club set the score",
+    "result-corrected": "The club corrected the result",
+  }[activity.kind];
+  return at ? `${words} at ${at}` : words;
+}
+
+/** The points of the set in play, oldest first, from the last points won. */
+export function setTrail(
+  points: readonly { readonly winner: "A" | "B" }[],
+  set: { readonly a: number; readonly b: number } | undefined,
+): readonly ("A" | "B")[] {
+  if (!set) return [];
+  const played = set.a + set.b;
+  if (played === 0) return [];
+  return points.slice(-Math.min(played, points.length)).map((p) => p.winner);
+}
+
+/** The trail as a sentence: "26 points this set. Last point: Fox / Bauer." */
+export function trailWords(
+  trail: readonly ("A" | "B")[],
+  played: number,
+  names: readonly [string, string],
+): string {
+  if (trail.length === 0) return "No points yet in this set.";
+  const last = trail.at(-1) === "A" ? names[0] : names[1];
+  let run = 0;
+  for (let index = trail.length - 1; index >= 0; index -= 1) {
+    if (trail[index] !== trail.at(-1)) break;
+    run += 1;
+  }
+  return `${played} ${played === 1 ? "point" : "points"} this set. Last point: ${last}${run > 1 ? `, ${run} in a row` : ""}.`;
+}
+
+/** The address of a match's own page. */
+export function matchHref(slug: string, matchId: string): string {
+  return `/events/${slug}/matches/${matchId}`;
+}
+
+/**
+ * What a correction changed for a team, in one sentence, from the team's
+ * own matches as the server returns them. No reason is ever shown.
+ */
+export function correctionSentence(
+  day: LiveDay,
+  timeZone: string,
+  who: "you" | "they" = "they",
+): string | undefined {
+  const rows = day.entries.flatMap((entry) =>
+    entry.matches
+      .filter((match) => match.corrected)
+      .map((match) => ({ match, teamId: entry.team?.id })),
+  );
+  rows.sort(
+    (left, right) =>
+      Date.parse(right.match.corrected!.at) -
+      Date.parse(left.match.corrected!.at),
+  );
+  const latest = rows[0];
+  if (!latest) return undefined;
+  const { match, teamId } = latest;
+  const other = opponentOf(match, teamId);
+  const against = other ? ` against ${sideName(other)}` : "";
+  const possessive = who === "you" ? "Your" : "Their";
+  if (match.corrected!.afterPlay) {
+    return `${possessive} ${match.label.toLowerCase()}${against} keeps its result: an earlier result was corrected after it was played.`;
+  }
+  const at = clock(match.corrected!.at, timeZone);
+  const sets = match.score?.sets ?? [];
+  const flip = match.sideB.team?.id === teamId;
+  const won = teamId !== undefined && match.score?.winnerTeamId === teamId;
+  const stands =
+    match.state === "decided" && teamId
+      ? match.score?.forfeit
+        ? ` It now stands as a ${won ? "win" : "loss"} by forfeit.`
+        : sets.length
+          ? ` It now stands as a ${won ? "win" : "loss"}, ${setsWords(sets, flip)}.`
+          : ""
+      : "";
+  return `The club corrected ${possessive.toLowerCase()} result${against}${at ? ` at ${at}` : ""}.${stands}`;
 }
 
 /** "Court 3, 3:30 PM": only the parts the server sent. */
@@ -184,7 +396,11 @@ export function matchData(
     };
   };
   const meta = whereWhen(match, timeZone, !over && !inPlay);
-  const note = matchNote(match);
+  // The state in words, who serves while in play, and the corrected mark.
+  const note =
+    [matchNote(match), servingWords(match), correctedWords(match, timeZone)]
+      .filter(Boolean)
+      .join(" · ") || undefined;
   return {
     id: match.id,
     status:
@@ -452,9 +668,13 @@ export function dayRows(day: LiveDay, timeZone: string): DayRow[] {
     .map(({ match, teamId }) => {
       const other = opponentOf(match, teamId);
       const title = other && !match.heat ? sideName(other) : matchTeams(match);
-      const detail = [match.court?.name, match.label]
+      const detail = [
+        [match.court?.name, match.label].filter(Boolean).join(", "),
+        match.state === "live" ? scorekeeperLine(match.scorekeeper) : undefined,
+        correctedWords(match, timeZone),
+      ]
         .filter(Boolean)
-        .join(", ");
+        .join(" · ");
       const flip = match.sideB.team?.id === teamId;
       let status: DayRow["status"];
       let state: DayRow["state"] = "upcoming";

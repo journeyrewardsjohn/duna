@@ -24,13 +24,20 @@ import Link from "@/components/site/site-link";
 import { getServerCaller } from "@/lib/api";
 import { absolutePublicUrl } from "@/lib/pro-seo";
 import { EventFloatingAction } from "./event-fab";
+import { FINISHED_WORDS, type LivePhase } from "./event-extras-model";
 import { loadLiveViewer, loadSnapshot, type LiveViewer } from "./live-data";
 import type { LiveSnapshot } from "./live-model";
 import { LiveProvider } from "./live-provider";
 import { EventSyncNote } from "./live-views";
 
 export type EventSection =
-  "overview" | "schedule" | "pools" | "bracket" | "courts" | "players";
+  | "overview"
+  | "results"
+  | "schedule"
+  | "pools"
+  | "bracket"
+  | "courts"
+  | "players";
 
 export const loadPublicEvent = cache(
   async (slug: string): Promise<Loaded<EventSummary>> => {
@@ -77,10 +84,26 @@ export function eventSections(
   const tickets = (event.tickets ?? []).some(
     (ticket) => ticket.availableOnline,
   );
+  // Once the club marks the event finished, its results lead the index.
+  const over =
+    snapshot?.event.phase === "finished" ||
+    snapshot?.event.phase === "confirmed";
   return [
     { key: "overview", label: "Overview", href: base },
     ...(snapshot
       ? ([
+          ...(over
+            ? [
+                {
+                  key: "results" as const,
+                  label:
+                    snapshot.event.phase === "confirmed"
+                      ? "Final results"
+                      : "Results",
+                  href: `${base}/results`,
+                },
+              ]
+            : []),
           { key: "schedule", label: "Schedule", href: `${base}/schedule` },
           ...(hasPools
             ? [{ key: "pools" as const, label: "Pools", href: `${base}/pools` }]
@@ -189,7 +212,27 @@ export function DivisionSwitcher({
 }
 
 /** "Live now" in Solar only while the event is in play; the phase in words otherwise. */
-export function EventStateChip({ phase }: { readonly phase: EventPhase }) {
+export function EventStateChip({
+  phase,
+  livePhase,
+}: {
+  readonly phase: EventPhase;
+  /** The live answer's phase: "Finished" and "Results confirmed" come from it. */
+  readonly livePhase?: LivePhase;
+}) {
+  if (
+    phase !== "cancelled" &&
+    (livePhase === "finished" || livePhase === "confirmed")
+  ) {
+    return (
+      <Chip
+        kind="status"
+        tone={livePhase === "confirmed" ? "positive" : "neutral"}
+      >
+        {FINISHED_WORDS[livePhase]}
+      </Chip>
+    );
+  }
   return phase === "live" ? (
     <StatusChip tone="live">Live now</StatusChip>
   ) : (
@@ -233,16 +276,20 @@ export function EventSubPage({
 }) {
   const { event, phase, live, viewer } = frame;
   const snapshot = live.status === "ok" ? live.value.snapshot : undefined;
+  const over =
+    snapshot?.event.phase === "finished" ||
+    snapshot?.event.phase === "confirmed";
+  const inPlay = phase === "live" && !over;
   return (
     <main
       className="live-page"
       data-phase={phase}
-      data-zone={phase === "live" ? "live" : "editorial"}
+      data-zone={inPlay ? "live" : "editorial"}
       id="main"
       tabIndex={-1}
     >
       <header className="site-wrap live-head">
-        <EventStateChip phase={phase} />
+        <EventStateChip livePhase={snapshot?.event.phase} phase={phase} />
         <SectionHeadline className="live-head__title" level={1}>
           {event.title}
         </SectionHeadline>
@@ -262,7 +309,7 @@ export function EventSubPage({
         {live.status === "ok" ? (
           <LiveProvider
             initial={live.value.snapshot}
-            live={phase === "live"}
+            live={inPlay}
             slug={event.slug}
             version={live.value.version}
             viewer={{
@@ -296,7 +343,7 @@ export function EventSubPage({
       <EventFloatingAction
         entrant={viewer.entrant}
         event={{ slug: event.slug, title: event.title }}
-        phase={phase}
+        phase={over && phase === "live" ? "final" : phase}
         section={section}
       />
     </main>
@@ -306,6 +353,7 @@ export function EventSubPage({
 const SECTION_WORDS: Readonly<
   Record<Exclude<EventSection, "overview">, string>
 > = {
+  results: "Final results",
   schedule: "Schedule",
   pools: "Pools",
   bracket: "Bracket",
