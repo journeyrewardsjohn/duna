@@ -65,6 +65,7 @@ import {
   type EntryView,
   type EventDayView,
 } from "./day-model";
+import { KobStanding, useKobStandings } from "./KobStanding";
 import { Section, SurfaceTopRow, TeamAvatars } from "./parts";
 import { useEventDay } from "./use-event-day";
 
@@ -464,6 +465,27 @@ export function EventDayScreen() {
     [data.day, data.snapshot, self],
   );
 
+  // King / Queen of the Beach: the player's points and rank, when the event
+  // has such a division (or a heat on the day).
+  const event = data.day?.event ?? data.snapshot?.event;
+  const kob = useKobStandings({
+    sessionId: event?.id,
+    version: data.snapshot?.version ?? data.day?.version,
+    personId,
+    timezone: event?.timezone ?? "UTC",
+    enabled: Boolean(
+      data.day &&
+      (data.day.entries.some(
+        (item) =>
+          item.division.format.startsWith("kob") ||
+          item.matches.some((match) => match.heat),
+      ) ||
+        data.snapshot?.divisions.some((division) =>
+          division.format.startsWith("kob"),
+        )),
+    ),
+  });
+
   // A court move: one haptic, one notice for a while. Neither gates anything.
   const change = data.courtChange;
   const changeKey = change ? `${change.matchId}:${change.to}` : null;
@@ -641,6 +663,9 @@ export function EventDayScreen() {
 
   const detailColumn = view ? (
     <>
+      {kob.map((item) => (
+        <KobStanding key={item.divisionId} view={item} />
+      ))}
       {view.entries.map((item) => (
         <EntrySections
           entry={item}

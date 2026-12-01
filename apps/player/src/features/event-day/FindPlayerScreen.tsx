@@ -23,6 +23,7 @@ import {
   ErrorState,
   Icon,
   Rise,
+  Surface,
   Text,
   Title,
   UpdatingLine,
@@ -31,12 +32,16 @@ import {
   useTheme,
 } from "@duna/ui/native";
 import { usePlayerRuntime } from "../../../runtime";
-import { RouteEntryContext, useShell } from "../../app/ShellContext";
+import {
+  RouteChromeContext,
+  RouteEntryContext,
+  useShell,
+} from "../../app/ShellContext";
 import { usePaneEdges } from "../../app/ui";
 import { PersonAvatar } from "../../shared/PersonAvatar";
 import { useLargeText } from "../messages/parts";
 import { DunaTextInput } from "../score/duna-text";
-import { StatusWords, TeamAvatars } from "./parts";
+import { StatusWords, SurfaceTopRow, TeamAvatars } from "./parts";
 import { PlayerDay, subjectKey, type DaySubject } from "./PlayerDay";
 import { previewEvent, previewSearch } from "./preview-event-day";
 import type { PlayerSearchResult } from "./types";
@@ -120,6 +125,7 @@ function ResultRow({
 
 export function FindPlayerScreen() {
   const entry = useContext(RouteEntryContext);
+  const chrome = useContext(RouteChromeContext);
   const shell = useShell();
   const runtime = usePlayerRuntime();
   const edges = usePaneEdges();
@@ -201,6 +207,7 @@ export function FindPlayerScreen() {
   const list = (
     <ScrollView
       contentContainerStyle={{
+        paddingTop: tokens.space["4"],
         paddingLeft: edges.left + tokens.space["4"],
         paddingRight: (wide ? 0 : edges.right) + tokens.space["4"],
         paddingBottom: edges.bottom + tokens.space["8"],
@@ -210,12 +217,6 @@ export function FindPlayerScreen() {
       keyboardShouldPersistTaps="handled"
       style={wide ? styles.listWide : styles.flex}
     >
-      <View style={{ gap: tokens.space["1"] }}>
-        <Title>Find a player</Title>
-        <Text tone="text-2" variant="phone-meta">
-          {event?.title ?? "Anyone in the event, and their court"}
-        </Text>
-      </View>
       <View
         style={[
           styles.field,
@@ -338,33 +339,59 @@ export function FindPlayerScreen() {
       onLayout={(layout: LayoutChangeEvent) =>
         setWidth(layout.nativeEvent.layout.width)
       }
-      style={[
-        styles.fill,
-        wide ? styles.split : null,
-        { backgroundColor: colors.ground },
-      ]}
+      style={[styles.fill, { backgroundColor: colors.ground }]}
       testID="find-player"
     >
-      {list}
-      {wide ? (
-        <ScrollView
-          contentContainerStyle={{
-            paddingRight: edges.right + tokens.space["4"],
-            paddingLeft: tokens.space["2"],
-            paddingBottom: edges.bottom + tokens.space["8"],
-          }}
-          style={styles.flex}
-        >
-          {chosen ? (
-            <PlayerDay embedded slug={slug} subject={chosen} />
-          ) : (
-            <EmptyState
-              text="Their day, what happens next and their results show here."
-              title="Choose a player or a team"
-            />
-          )}
-        </ScrollView>
-      ) : null}
+      {/* The same top as the event day: Back on the Night court surface. */}
+      {chrome.onBack ? null : (
+        <View style={{ height: edges.top + tokens.space["2"] }} />
+      )}
+      <Surface
+        radius={chrome.onBack ? "none" : "panel"}
+        style={{
+          paddingTop: (chrome.onBack ? edges.top : 0) + tokens.space["2"],
+          paddingLeft: (chrome.onBack ? edges.left : 0) + tokens.space["4"],
+          paddingRight: (chrome.onBack ? edges.right : 0) + tokens.space["4"],
+          paddingBottom: tokens.space["4"],
+          gap: tokens.space["2"],
+          ...(chrome.onBack
+            ? {}
+            : {
+                marginLeft: tokens.space["4"],
+                marginRight: edges.right + tokens.space["4"],
+              }),
+        }}
+        testID="find-player-band"
+        variant="night-court"
+      >
+        <SurfaceTopRow />
+        <Title style={{ color: colors["on-sf"] }}>Find a player</Title>
+        <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
+          {event?.title ?? "Anyone in the event, and their court"}
+        </Text>
+      </Surface>
+      <View style={[styles.fill, wide ? styles.split : null]}>
+        {list}
+        {wide ? (
+          <ScrollView
+            contentContainerStyle={{
+              paddingRight: edges.right + tokens.space["4"],
+              paddingLeft: tokens.space["2"],
+              paddingBottom: edges.bottom + tokens.space["8"],
+            }}
+            style={styles.flex}
+          >
+            {chosen ? (
+              <PlayerDay embedded slug={slug} subject={chosen} />
+            ) : (
+              <EmptyState
+                text="Their day, what happens next and their results show here."
+                title="Choose a player or a team"
+              />
+            )}
+          </ScrollView>
+        ) : null}
+      </View>
     </View>
   );
 }

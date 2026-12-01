@@ -191,7 +191,10 @@ export function dayAnswer(
   const next = day.next;
   if (!next) return doneAnswer(day, voice);
   const teamId = teamOfMatch(day.entries, next.id);
-  const opponent = sideName(opponentSide(next, teamId));
+  // A heat (King / Queen of the Beach) is played against its whole field.
+  const opponent = next.heat
+    ? `the ${next.heat.teams.length} in ${next.label}`
+    : sideName(opponentSide(next, teamId));
   const time = next.scheduledAt
     ? clockText(next.scheduledAt, day.event.timezone)
     : undefined;

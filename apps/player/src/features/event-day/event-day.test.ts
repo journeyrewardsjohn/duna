@@ -25,6 +25,7 @@ import {
   upText,
   voiceOf,
 } from "./day-model";
+import { kobLine, kobViews } from "./kob-model";
 import { parseSubject, subjectKey } from "./PlayerDay.subject";
 import {
   previewLiveDay,
@@ -494,5 +495,67 @@ describe("find a player (preview data) and subjects", () => {
       previewSubjectDay({ kind: "player", playerKey: "pv-pv-team-1-1" }, NOW)
         .person.name,
     ).toBe("Theo Park");
+  });
+});
+
+describe("King / Queen of the Beach standing", () => {
+  const competition = {
+    myNextMatch: {
+      id: "h3",
+      label: "Heat 3",
+      courtName: "Court 2",
+      scheduledAt: "2026-11-30T19:20:00.000Z",
+      heat: { participants: [] },
+    },
+    divisions: [
+      {
+        id: "d1",
+        name: "Queen of the Beach",
+        matches: [{ id: "h3" }],
+        kobStandings: [
+          { name: "Round 1", complete: true, players: [] },
+          {
+            name: "Round 2",
+            complete: false,
+            players: [
+              {
+                personId: "p2",
+                name: "Noa Williams",
+                rank: 1,
+                wins: 6,
+                points: 48,
+              },
+              {
+                personId: "me",
+                name: "Mara Lewis",
+                rank: 2,
+                wins: 5,
+                points: 41,
+              },
+            ],
+          },
+        ],
+      },
+      { id: "d2", name: "Open", matches: [] },
+    ],
+  } as never;
+
+  it("gives the rotation, points, rank and next heat with its court", () => {
+    const [view] = kobViews(competition, "me", "UTC");
+    expect(view).toMatchObject({
+      division: "Queen of the Beach",
+      rotation: "Round 2",
+      complete: false,
+      mine: { rank: 2, points: 41, wins: 5, of: 2 },
+      nextHeat: "Heat 3, Court 2, 7:20 PM",
+    });
+    expect(view!.rows.map((row) => row.me)).toEqual([false, true]);
+    expect(kobLine(view!.mine!)).toBe("2nd of 2, 41 points, 5 wins");
+  });
+
+  it("is absent for divisions without individual points, and without a read", () => {
+    expect(kobViews(competition, "me", "UTC")).toHaveLength(1);
+    expect(kobViews(undefined, "me", "UTC")).toEqual([]);
+    expect(kobViews(competition, "someone", "UTC")[0]?.mine).toBeUndefined();
   });
 });

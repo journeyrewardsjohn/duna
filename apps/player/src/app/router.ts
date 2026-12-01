@@ -139,7 +139,7 @@ export const ROUTES = {
     "Find a player",
     "search",
     "Anyone in the event, and their court",
-    { legacy: false, listed: false, ownTitle: true },
+    { legacy: false, listed: false, ownTitle: true, chrome: "screen" },
   ),
   eventPlayer: route("play", "Player", "player", "A player's day", {
     legacy: false,

@@ -180,7 +180,7 @@ export function previewDesk(
       delay: director,
       score: true,
     },
-    autoAssignCourts: false,
+    autoAssignCourts: applied.has("auto:on") && !applied.has("auto:off"),
     courts,
     queue:
       director && !applied.has("assign:pv-m5")

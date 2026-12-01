@@ -18,6 +18,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
@@ -48,6 +49,7 @@ import { useProRuntime } from "../../../runtime";
 import { useShell } from "../../app/ShellContext";
 import { IconButton } from "../../app/ui";
 import { peekDevParam } from "../dev/dev-params";
+import { ConfirmSheet } from "../session/ConfirmSheet";
 import { classifyFailure } from "../session/failure";
 import { ActionButton, Notice } from "../session/parts";
 import {
@@ -299,6 +301,93 @@ function Proposals({
         </View>
       </View>
     </Rise>
+  );
+}
+
+/**
+ * "Send the next match to a free court automatically": off by default. A
+ * person turns it on (or off) through a confirmation that says what it does.
+ */
+function AutoAssign({
+  desk,
+  onChanged,
+  applyPreview,
+}: {
+  readonly desk: LiveDesk;
+  readonly onChanged: (note: string) => void;
+  readonly applyPreview: (change: string) => void;
+}) {
+  const { client, mode } = useProRuntime();
+  const { colors, tokens } = useTheme();
+  const [asking, setAsking] = useState(false);
+  const on = desk.autoAssignCourts;
+  if (!desk.can.assignCourts) return null;
+  return (
+    <View
+      style={[
+        styles.inline,
+        {
+          gap: tokens.space["3"],
+          padding: tokens.space["4"],
+          borderRadius: tokens.radius["2xl"],
+          borderWidth: 1,
+          borderColor: colors.line,
+        },
+      ]}
+      testID="courts-auto-assign"
+    >
+      <View style={styles.flex}>
+        <Text variant="phone-body" weight={600}>
+          Assign the next free court automatically
+        </Text>
+        <Text tone="text-2" variant="phone-meta">
+          {on
+            ? "On. After each result Duna sends the next match to a free court and tells the teams."
+            : "Off. Duna proposes; you approve each one."}
+        </Text>
+      </View>
+      <Switch
+        accessibilityLabel="Assign the next free court automatically"
+        onValueChange={() => setAsking(true)}
+        trackColor={{ true: colors.action, false: colors["surface-sunken"] }}
+        value={on}
+      />
+      <ConfirmSheet
+        description={
+          on
+            ? "Duna goes back to proposing. Nothing moves to a court until a person approves it. Matches already on a court stay there."
+            : "After each result, Duna sends the match planned for a free court (or the first ready match in the queue) to that court without asking, and tells both teams. Each one is recorded as automatic. You can still move any match, and turn this off at any time."
+        }
+        event="pro.live.auto-assign.failed"
+        onClose={() => setAsking(false)}
+        onDone={() =>
+          onChanged(
+            on
+              ? "Automatic court assignment is off."
+              : "Automatic court assignment is on.",
+          )
+        }
+        perform={async (idempotencyKey) => {
+          if (mode === "preview")
+            return applyPreview(on ? "auto:off" : "auto:on");
+          await client!.operator.live.setAutoAssignCourts.mutate({
+            sessionId: desk.event.id,
+            enabled: !on,
+            confirmed: true,
+            idempotencyKey,
+          });
+        }}
+        testID="auto-assign-sheet"
+        tier={1}
+        title={
+          on
+            ? "Turn off automatic court assignment?"
+            : "Assign the next free court automatically?"
+        }
+        verb={on ? "Turn off" : "Turn on"}
+        visible={asking}
+      />
+    </View>
   );
 }
 
@@ -749,6 +838,13 @@ export function CourtsScreen({
             data.refresh();
           }}
         />
+        {director ? (
+          <AutoAssign
+            applyPreview={data.applyPreview}
+            desk={desk}
+            onChanged={(note) => changed(note)}
+          />
+        ) : null}
         {director && desk.can.assignCourts && !preview ? (
           <ActionButton
             icon="user-plus"

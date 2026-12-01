@@ -358,6 +358,7 @@ describe("pushed routes (M-LIVE)", () => {
   it("the live screens draw their own top, so their surface meets the status bar", () => {
     expect(ROUTES.eventDay).toMatchObject({ chrome: "screen", tab: "play" });
     expect(ROUTES.eventPlayer.chrome).toBe("screen");
+    expect(ROUTES.eventPlayers.chrome).toBe("screen");
     expect(ROUTES.plans.chrome).toBe("shell");
   });
 });
