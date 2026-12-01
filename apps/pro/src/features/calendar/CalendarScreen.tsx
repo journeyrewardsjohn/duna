@@ -30,6 +30,7 @@ import {
   useHaptics,
   useTheme,
 } from "@duna/ui/native";
+import { usePane } from "@duna/ui/native/layout";
 import { DayStrip } from "@duna/ui/native/time";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -86,6 +87,8 @@ import { EntryRow, MonthGrid, Segments } from "./parts";
 import { previewCalendarEntries } from "./preview-calendar";
 
 const CONTENT_WIDTH = 760;
+/** From this pane width the courts and the personal calendar sit beside the agenda. */
+const WIDE = 900;
 
 /** The chosen day, midnight to midnight, in the club's time zone. */
 const dayRange = (date: string, timezone: string) =>
@@ -120,6 +123,8 @@ export function CalendarScreen({
   const day = useDay();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
+  const pane = usePane();
+  const wide = pane.width >= WIDE;
   const { colors, tokens } = useTheme();
   const preview = mode === "preview";
   const timezone =
@@ -473,7 +478,15 @@ export function CalendarScreen({
           />
         }
       >
-        <View style={[styles.content, { gap: tokens.space["5"] }]}>
+        <View
+          style={[
+            styles.content,
+            {
+              gap: tokens.space["5"],
+              maxWidth: wide ? CONTENT_WIDTH * 1.6 : CONTENT_WIDTH,
+            },
+          ]}
+        >
           <BlockState
             lastFreshAt={day.lastFreshAt}
             onRetry={() => void day.refresh()}
@@ -498,296 +511,311 @@ export function CalendarScreen({
             />
           ) : null}
 
-          <View style={{ gap: tokens.space["2"] }}>
-            <ActionButton
-              icon="plus"
-              kind="primary"
-              label="Add session"
-              onPress={onCreate}
-              testID="calendar-add"
-            />
-            <View style={[styles.actions, { gap: tokens.space["2"] }]}>
-              <ActionButton
-                icon="block"
-                label="Block time"
-                onPress={openBlock}
-                style={styles.action}
-                testID="calendar-block"
-              />
-              <ActionButton
-                icon="pass"
-                label="Scan passes"
-                onPress={onScan}
-                style={styles.action}
-                testID="calendar-scan"
-              />
-            </View>
-          </View>
-
-          <View style={{ gap: tokens.space["3"] }}>
-            <Segments
-              label="View"
-              onChange={setView}
-              options={CALENDAR_VIEWS}
-              testID="calendar-view"
-              value={view}
-            />
-            <View style={styles.monthRow}>
-              <Pressable
-                accessibilityLabel={
-                  view === "month" ? "Previous month" : "Previous week"
-                }
-                accessibilityRole="button"
-                onPress={() => step(-1)}
-                style={({ pressed }) => [
-                  styles.stepper,
-                  { opacity: pressed ? 0.6 : 1 },
-                ]}
-                testID="calendar-previous"
-              >
-                <Icon name="chevron-left" size="control" />
-              </Pressable>
-              <View style={styles.monthText}>
-                <Text
-                  accessibilityRole="header"
-                  style={styles.center}
-                  variant="phone-heading"
-                >
-                  {monthTitle(date)}
-                </Text>
-                <Text style={styles.center} tone="text-2" variant="phone-meta">
-                  {timezone}
-                </Text>
-              </View>
-              <Pressable
-                accessibilityLabel={
-                  view === "month" ? "Next month" : "Next week"
-                }
-                accessibilityRole="button"
-                onPress={() => step(1)}
-                style={({ pressed }) => [
-                  styles.stepper,
-                  { opacity: pressed ? 0.6 : 1 },
-                ]}
-                testID="calendar-next"
-              >
-                <Icon name="chevron-right" size="control" />
-              </Pressable>
-            </View>
-            {date === today ? null : (
-              <Pressable
-                accessibilityLabel="Go to today"
-                accessibilityRole="button"
-                onPress={() => {
-                  haptics.selection();
-                  setDate(today);
-                }}
-                style={styles.todayLink}
-                testID="calendar-today"
-              >
-                <Text tone="action" variant="phone-meta" weight={600}>
-                  Go to today
-                </Text>
-              </Pressable>
-            )}
-            {view === "month" ? (
-              <MonthGrid
-                counts={counts}
-                onSelect={setDate}
-                selected={date}
-                today={today}
-                weeks={monthWeeks(date)}
-              />
-            ) : (
-              <DayStrip
-                countLabel={dayCountWords}
-                days={week.map((key) => ({
-                  date: key,
-                  count: counts.get(key) ?? 0,
-                  isToday: key === today,
-                }))}
-                label="Day"
-                onValueChange={setDate}
-                testID="calendar-days"
-                today={today}
-                value={date}
-              />
-            )}
-            <ChoiceChips
-              label="Show"
-              onChange={setResourceFilter}
-              options={RESOURCE_FILTERS}
-              testID="calendar-filter"
-              value={resourceFilter}
-            />
-          </View>
-
-          <View style={{ gap: tokens.space["2"] }} testID="calendar-agenda">
-            <SectionHead
-              title={
-                view === "week"
-                  ? `Week of ${longDate(week[0]!).split(", ")[1] ?? longDate(week[0]!)}`
-                  : longDate(date)
-              }
-            />
-            <LoadingState
-              count={4}
-              label="Loading the calendar"
-              loading={loading}
-              skeleton="row"
+          <View
+            style={[wide ? styles.columns : null, { gap: tokens.space["5"] }]}
+          >
+            <View
+              style={[wide ? styles.main : null, { gap: tokens.space["5"] }]}
             >
-              {view === "week" ? (
-                week.map((key) => {
-                  const list = rows(key);
-                  return (
-                    <View key={key} style={{ gap: tokens.space["2"] }}>
-                      <Pressable
-                        accessibilityLabel={`${longDate(key)}, ${dayCountWords(list.length)}`}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: key === date }}
-                        onPress={() => {
-                          haptics.selection();
-                          setDate(key);
-                        }}
-                        style={styles.weekDay}
-                        testID={`calendar-week-${key}`}
-                      >
-                        <Text
-                          style={styles.flex}
-                          variant="phone-body"
-                          weight={600}
-                        >
-                          {key === today
-                            ? `Today · ${longDate(key)}`
-                            : longDate(key)}
-                        </Text>
-                        <Text tabular tone="text-2" variant="phone-meta">
-                          {dayCountWords(list.length)}
-                        </Text>
-                      </Pressable>
-                      {list}
-                    </View>
-                  );
-                })
-              ) : dayEntries.length === 0 ? (
-                emptyDay
-              ) : (
-                <>
-                  <Text tone="text-2" variant="phone-meta">
-                    {`Organization schedule · ${dayCountWords(dayEntries.length)}`}
-                  </Text>
-                  {rows(date)}
-                </>
-              )}
-            </LoadingState>
-          </View>
+              <View style={{ gap: tokens.space["2"] }}>
+                <ActionButton
+                  icon="plus"
+                  kind="primary"
+                  label="Add session"
+                  onPress={onCreate}
+                  testID="calendar-add"
+                />
+                <View style={[styles.actions, { gap: tokens.space["2"] }]}>
+                  <ActionButton
+                    icon="block"
+                    label="Block time"
+                    onPress={openBlock}
+                    style={styles.action}
+                    testID="calendar-block"
+                  />
+                  <ActionButton
+                    icon="pass"
+                    label="Scan passes"
+                    onPress={onScan}
+                    style={styles.action}
+                    testID="calendar-scan"
+                  />
+                </View>
+              </View>
 
-          <CourtMatches date={date} onScore={onScore} timezone={timezone} />
+              <View style={{ gap: tokens.space["3"] }}>
+                <Segments
+                  label="View"
+                  onChange={setView}
+                  options={CALENDAR_VIEWS}
+                  testID="calendar-view"
+                  value={view}
+                />
+                <View style={styles.monthRow}>
+                  <Pressable
+                    accessibilityLabel={
+                      view === "month" ? "Previous month" : "Previous week"
+                    }
+                    accessibilityRole="button"
+                    onPress={() => step(-1)}
+                    style={({ pressed }) => [
+                      styles.stepper,
+                      { opacity: pressed ? 0.6 : 1 },
+                    ]}
+                    testID="calendar-previous"
+                  >
+                    <Icon name="chevron-left" size="control" />
+                  </Pressable>
+                  <View style={styles.monthText}>
+                    <Text
+                      accessibilityRole="header"
+                      style={styles.center}
+                      variant="phone-heading"
+                    >
+                      {monthTitle(date)}
+                    </Text>
+                    <Text
+                      style={styles.center}
+                      tone="text-2"
+                      variant="phone-meta"
+                    >
+                      {timezone}
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityLabel={
+                      view === "month" ? "Next month" : "Next week"
+                    }
+                    accessibilityRole="button"
+                    onPress={() => step(1)}
+                    style={({ pressed }) => [
+                      styles.stepper,
+                      { opacity: pressed ? 0.6 : 1 },
+                    ]}
+                    testID="calendar-next"
+                  >
+                    <Icon name="chevron-right" size="control" />
+                  </Pressable>
+                </View>
+                {date === today ? null : (
+                  <Pressable
+                    accessibilityLabel="Go to today"
+                    accessibilityRole="button"
+                    onPress={() => {
+                      haptics.selection();
+                      setDate(today);
+                    }}
+                    style={styles.todayLink}
+                    testID="calendar-today"
+                  >
+                    <Text tone="action" variant="phone-meta" weight={600}>
+                      Go to today
+                    </Text>
+                  </Pressable>
+                )}
+                {view === "month" ? (
+                  <MonthGrid
+                    counts={counts}
+                    onSelect={setDate}
+                    selected={date}
+                    today={today}
+                    weeks={monthWeeks(date)}
+                  />
+                ) : (
+                  <DayStrip
+                    countLabel={dayCountWords}
+                    days={week.map((key) => ({
+                      date: key,
+                      count: counts.get(key) ?? 0,
+                      isToday: key === today,
+                    }))}
+                    label="Day"
+                    onValueChange={setDate}
+                    testID="calendar-days"
+                    today={today}
+                    value={date}
+                  />
+                )}
+                <ChoiceChips
+                  label="Show"
+                  onChange={setResourceFilter}
+                  options={RESOURCE_FILTERS}
+                  testID="calendar-filter"
+                  value={resourceFilter}
+                />
+              </View>
 
-          <Card testID="calendar-personal">
-            <View style={styles.cardHead}>
-              <Icon name="schedule" size="control" tone="text-2" />
-              <View style={styles.flex}>
-                <Text variant="phone-body" weight={600}>
-                  {personalCalendar
-                    ? `${personalCalendar.title} is included`
-                    : "See work and personal commitments together"}
-                </Text>
-                <Text tone="text-2" variant="phone-meta">
-                  {personalCalendar
-                    ? "Duna Pro reads this calendar on your device. Events are not copied to the organization."
-                    : "Link a calendar from this device for a clearer coaching schedule. Duna Pro asks for calendar access, reads it only on this phone and sends nothing to the organization."}
-                </Text>
+              <View style={{ gap: tokens.space["2"] }} testID="calendar-agenda">
+                <SectionHead
+                  title={
+                    view === "week"
+                      ? `Week of ${longDate(week[0]!).split(", ")[1] ?? longDate(week[0]!)}`
+                      : longDate(date)
+                  }
+                />
+                <LoadingState
+                  count={4}
+                  label="Loading the calendar"
+                  loading={loading}
+                  skeleton="row"
+                >
+                  {view === "week" ? (
+                    week.map((key) => {
+                      const list = rows(key);
+                      return (
+                        <View key={key} style={{ gap: tokens.space["2"] }}>
+                          <Pressable
+                            accessibilityLabel={`${longDate(key)}, ${dayCountWords(list.length)}`}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: key === date }}
+                            onPress={() => {
+                              haptics.selection();
+                              setDate(key);
+                            }}
+                            style={styles.weekDay}
+                            testID={`calendar-week-${key}`}
+                          >
+                            <Text
+                              style={styles.flex}
+                              variant="phone-body"
+                              weight={600}
+                            >
+                              {key === today
+                                ? `Today · ${longDate(key)}`
+                                : longDate(key)}
+                            </Text>
+                            <Text tabular tone="text-2" variant="phone-meta">
+                              {dayCountWords(list.length)}
+                            </Text>
+                          </Pressable>
+                          {list}
+                        </View>
+                      );
+                    })
+                  ) : dayEntries.length === 0 ? (
+                    emptyDay
+                  ) : (
+                    <>
+                      <Text tone="text-2" variant="phone-meta">
+                        {`Organization schedule · ${dayCountWords(dayEntries.length)}`}
+                      </Text>
+                      {rows(date)}
+                    </>
+                  )}
+                </LoadingState>
               </View>
             </View>
-            {personalNotice ? (
-              <Notice
-                testID="calendar-personal-notice"
-                text={personalNotice.text}
-                title={personalNotice.title}
-                tone={personalNotice.tone}
-              />
-            ) : null}
-            <ActionButton
-              busy={personalBusy}
-              hint={
-                personalCalendar
-                  ? "Reads the linked calendar again"
-                  : "Asks for calendar access on this phone"
-              }
-              label={
-                personalCalendar
-                  ? "Refresh personal calendar"
-                  : "Link a personal calendar"
-              }
-              onPress={() => void connectPersonalCalendar()}
-              testID="calendar-personal-link"
-            />
-            {personalCalendar ? (
-              <View style={{ gap: tokens.space["2"] }}>
-                <Text
-                  accessibilityRole="header"
-                  variant="phone-meta"
-                  weight={600}
-                >
-                  {`Private commitments · ${longDate(date)}`}
-                </Text>
-                {personalEvents.length === 0 ? (
-                  <Text tone="text-2" variant="phone-meta">
-                    No personal conflicts on this day.
-                  </Text>
-                ) : null}
-                {personalEvents.map((event) => {
-                  const time = event.allDay
-                    ? "All day"
-                    : `${formatCalendarTime(
-                        new Date(String(event.startDate)).toISOString(),
-                        timezone,
-                      )} to ${formatCalendarTime(
-                        new Date(String(event.endDate)).toISOString(),
-                        timezone,
-                      )}`;
-                  const where = [event.location, personalCalendar.title]
-                    .filter(Boolean)
-                    .join(" · ");
-                  return (
-                    <View
-                      accessibilityLabel={`Private. ${time}. ${event.title || "Busy"}. ${where}`}
-                      accessible
-                      key={event.id}
-                      style={styles.personal}
-                    >
-                      <Text
-                        style={styles.personalTime}
-                        tabular
-                        variant="phone-meta"
-                        weight={600}
-                      >
-                        {time}
-                      </Text>
-                      <View style={styles.flex}>
-                        <Text variant="phone-body" weight={600}>
-                          {event.title || "Busy"}
-                        </Text>
-                        {where ? (
-                          <Text tone="text-2" variant="phone-meta">
-                            {where}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <StatusChip size="sm">Private</StatusChip>
-                    </View>
-                  );
-                })}
-              </View>
-            ) : null}
-          </Card>
+            <View
+              style={[wide ? styles.aside : null, { gap: tokens.space["5"] }]}
+            >
+              <CourtMatches date={date} onScore={onScore} timezone={timezone} />
 
-          <Notice
-            text="Roster, time, equipment and cancellation updates go out in the app and as push notifications. Verified guardians get copies for minors."
-            title="Every connected change is communicated"
-            tone="info"
-          />
+              <Card testID="calendar-personal">
+                <View style={styles.cardHead}>
+                  <Icon name="schedule" size="control" tone="text-2" />
+                  <View style={styles.flex}>
+                    <Text variant="phone-body" weight={600}>
+                      {personalCalendar
+                        ? `${personalCalendar.title} is included`
+                        : "See work and personal commitments together"}
+                    </Text>
+                    <Text tone="text-2" variant="phone-meta">
+                      {personalCalendar
+                        ? "Duna Pro reads this calendar on your device. Events are not copied to the organization."
+                        : "Link a calendar from this device for a clearer coaching schedule. Duna Pro asks for calendar access, reads it only on this phone and sends nothing to the organization."}
+                    </Text>
+                  </View>
+                </View>
+                {personalNotice ? (
+                  <Notice
+                    testID="calendar-personal-notice"
+                    text={personalNotice.text}
+                    title={personalNotice.title}
+                    tone={personalNotice.tone}
+                  />
+                ) : null}
+                <ActionButton
+                  busy={personalBusy}
+                  hint={
+                    personalCalendar
+                      ? "Reads the linked calendar again"
+                      : "Asks for calendar access on this phone"
+                  }
+                  label={
+                    personalCalendar
+                      ? "Refresh personal calendar"
+                      : "Link a personal calendar"
+                  }
+                  onPress={() => void connectPersonalCalendar()}
+                  testID="calendar-personal-link"
+                />
+                {personalCalendar ? (
+                  <View style={{ gap: tokens.space["2"] }}>
+                    <Text
+                      accessibilityRole="header"
+                      variant="phone-meta"
+                      weight={600}
+                    >
+                      {`Private commitments · ${longDate(date)}`}
+                    </Text>
+                    {personalEvents.length === 0 ? (
+                      <Text tone="text-2" variant="phone-meta">
+                        No personal conflicts on this day.
+                      </Text>
+                    ) : null}
+                    {personalEvents.map((event) => {
+                      const time = event.allDay
+                        ? "All day"
+                        : `${formatCalendarTime(
+                            new Date(String(event.startDate)).toISOString(),
+                            timezone,
+                          )} to ${formatCalendarTime(
+                            new Date(String(event.endDate)).toISOString(),
+                            timezone,
+                          )}`;
+                      const where = [event.location, personalCalendar.title]
+                        .filter(Boolean)
+                        .join(" · ");
+                      return (
+                        <View
+                          accessibilityLabel={`Private. ${time}. ${event.title || "Busy"}. ${where}`}
+                          accessible
+                          key={event.id}
+                          style={styles.personal}
+                        >
+                          <Text
+                            style={styles.personalTime}
+                            tabular
+                            variant="phone-meta"
+                            weight={600}
+                          >
+                            {time}
+                          </Text>
+                          <View style={styles.flex}>
+                            <Text variant="phone-body" weight={600}>
+                              {event.title || "Busy"}
+                            </Text>
+                            {where ? (
+                              <Text tone="text-2" variant="phone-meta">
+                                {where}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <StatusChip size="sm">Private</StatusChip>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </Card>
+
+              <Notice
+                text="Roster, time, equipment and cancellation updates go out in the app and as push notifications. Verified guardians get copies for minors."
+                title="Every connected change is communicated"
+                tone="info"
+              />
+            </View>
+          </View>
         </View>
       </ScrollView>
 
@@ -906,7 +934,10 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   flex: { flex: 1, minWidth: 0 },
   center: { textAlign: "center" },
-  content: { width: "100%", maxWidth: CONTENT_WIDTH, alignSelf: "center" },
+  content: { width: "100%", alignSelf: "center" },
+  columns: { flexDirection: "row", alignItems: "flex-start" },
+  main: { flex: 3, minWidth: 0 },
+  aside: { flex: 2, minWidth: 0 },
   actions: { flexDirection: "row", flexWrap: "wrap" },
   action: { flexGrow: 1, flexBasis: 150 },
   monthRow: { flexDirection: "row", alignItems: "center", gap: 8 },
