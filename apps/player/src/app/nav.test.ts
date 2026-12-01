@@ -51,6 +51,48 @@ describe("cold-link parents", () => {
     expect(coldPath("result")).toEqual([]);
     expect(coldPath("insights")).toEqual(["performance"]);
     expect(coldPath("predictions")).toEqual(["wallet"]);
+    expect(coldPath("proTour")).toEqual([]);
+    expect(coldPath("proEvent")).toEqual(["proTour"]);
+    expect(coldPath("proPlayers")).toEqual(["proTour", "proEvent"]);
+    expect(coldPath("proTeam")).toEqual(["proTour", "proEvent"]);
+    expect(coldPath("proMatch")).toEqual(["proTour", "proEvent"]);
+  });
+
+  it("a cold link to a pro match sits on its event, on the Pro Tour list", () => {
+    const state = run({
+      type: "open",
+      route: "proMatch",
+      targetId: "hermosa-open",
+      subject: "match-1",
+      origin: "cold",
+    });
+    expect(state.tab).toBe("find");
+    expect(state.stacks.find).toMatchObject({
+      key: "proMatch",
+      subject: "match-1",
+      parent: {
+        key: "proEvent",
+        targetId: "hermosa-open",
+        parent: { key: "proTour" },
+      },
+    });
+    const event = shellReducer(state, { type: "back" });
+    expect(event.stacks.find).toMatchObject({ key: "proEvent" });
+    expect(event.stacks.find?.subject).toBeUndefined();
+    const list = shellReducer(event, { type: "back" });
+    expect(list.stacks.find).toMatchObject({ key: "proTour" });
+    expect(shellReducer(list, { type: "back" }).stacks.find).toBeNull();
+  });
+
+  it("a pick opened from My picks returns to My picks", () => {
+    const state = run(
+      { type: "open", route: "predictions", origin: "cold" },
+      { type: "open", route: "proMatch", targetId: "e", subject: "m" },
+    );
+    expect(state.tab).toBe("find");
+    const back = shellReducer(state, { type: "back" });
+    expect(back.tab).toBe("connect");
+    expect(back.stacks.connect).toMatchObject({ key: "predictions" });
   });
 
   it("a cold link to an event's player search sits on that event's day", () => {

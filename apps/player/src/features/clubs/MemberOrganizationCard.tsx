@@ -1,14 +1,29 @@
+/**
+ * The member's club card (M-TOUR, the Duna Live look): the club they are
+ * working with, their role and club credits on a white card, and a sheet to
+ * switch organisation, add a working role, open Duna Pro or manage the club
+ * in Duna HQ. The rules are the old card's: which organisation is named,
+ * who may switch, who may add a role; only the look and the words changed.
+ */
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
-import { Linking, Modal, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import {
+  AdaptiveSheet,
+  Icon,
+  StatusChip,
+  Text,
+  useHaptics,
+  useTheme,
+} from "@duna/ui/native";
 import { usePlayerRuntime } from "../../../runtime";
-import { DunaIcon } from "../../../duna-icon";
-import { SatoshiText as Text } from "../../../satoshi-text";
-import { colors } from "../../shared/palette";
-import { selectionHaptic } from "../../shared/haptics";
-import { styles } from "../../legacy/styles";
-import { CloseControl } from "../../shared/BackControl";
+import { Card, Row } from "../../app/ui";
+import { SheetTopRow } from "../../shared/BackControl";
+import { PersonAvatar } from "../../shared/PersonAvatar";
+import { Button } from "../messages/parts";
+import { Notice } from "../score/parts";
+
+const HQ_URL = "https://hq.duna.coach";
 
 function organizationRoleLabel(role: string): string {
   if (role === "owner" || role === "admin") return "Admin";
@@ -30,6 +45,8 @@ export function MemberOrganizationCard({
     selfEnrollOrganizationStaff,
     switchOrganization,
   } = usePlayerRuntime();
+  const { tokens } = useTheme();
+  const haptics = useHaptics();
   const [open, setOpen] = useState(false);
   const [pendingRole, setPendingRole] = useState<"coach" | "director">();
   const [enrolledRole, setEnrolledRole] = useState<"coach" | "director">();
@@ -71,6 +88,7 @@ export function MemberOrganizationCard({
       await switchOrganization(organizationId);
       setOpen(false);
     } catch (reason) {
+      haptics.refused();
       setError(
         reason instanceof Error
           ? reason.message
@@ -86,6 +104,7 @@ export function MemberOrganizationCard({
       await selfEnrollOrganizationStaff(staffRole);
       setEnrolledRole(staffRole);
     } catch (reason) {
+      haptics.refused();
       setError(
         reason instanceof Error
           ? reason.message
@@ -96,235 +115,180 @@ export function MemberOrganizationCard({
     }
   };
 
+  const line = compact
+    ? "Home club"
+    : [
+        identity,
+        fallback
+          ? `${fallback.credits.toLocaleString()} ${fallback.credits === 1 ? "credit" : "credits"}`
+          : null,
+        organizationCount > 1 ? `${organizationCount} organizations` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
   return (
     <>
-      <Pressable
+      <Card
         accessibilityHint="Review your role or switch organizations"
         accessibilityLabel={`${organizationName}, ${identity}`}
-        accessibilityRole="button"
-        onPress={() => {
-          selectionHaptic();
-          setOpen(true);
-        }}
-        style={({ pressed }) => [
-          styles.memberOrganizationCard,
-          compact && styles.memberOrganizationCardCompact,
-          pressed && styles.homeQuickActionPressed,
-        ]}
+        onPress={() => setOpen(true)}
+        style={styles.card}
+        testID="member-organization-card"
       >
-        <View
-          style={[
-            styles.memberOrganizationMark,
-            compact && styles.memberOrganizationMarkCompact,
-          ]}
-        >
-          {compact ? (
-            <DunaIcon color={colors.aqua} name="waves" size={22} />
-          ) : (
-            <Text style={styles.memberOrganizationMarkText}>
-              {organizationName.slice(0, 1).toUpperCase()}
-            </Text>
-          )}
-        </View>
+        <PersonAvatar name={organizationName} size={compact ? 36 : 48} />
         <View style={styles.flex}>
-          <Text style={styles.memberOrganizationEyebrow}>
-            {compact ? "HOME CLUB" : "YOUR DUNA"}
-          </Text>
-          <Text numberOfLines={1} style={styles.memberOrganizationName}>
+          <Text numberOfLines={1} weight={600}>
             {organizationName}
           </Text>
-          {!compact && (
-            <Text style={styles.memberOrganizationMeta}>
-              {identity}
-              {fallback
-                ? ` · ${fallback.credits.toLocaleString()} credits`
-                : ""}
-            </Text>
-          )}
-        </View>
-        {!compact && organizationCount > 1 && (
-          <Text style={styles.memberOrganizationCount}>
-            {organizationCount}
+          <Text tone="text-2" variant="phone-meta">
+            {line}
           </Text>
-        )}
-        <Text style={styles.memberOrganizationArrow}>›</Text>
-      </Pressable>
+        </View>
+        <Icon name="chevron-right" size="inline" tone="text-3" />
+      </Card>
 
-      <Modal
-        animationType="slide"
-        onRequestClose={() => setOpen(false)}
-        presentationStyle="pageSheet"
+      <AdaptiveSheet
+        accessibilityLabel="Your organizations"
+        kind="dialog"
+        onClose={() => setOpen(false)}
         visible={open}
       >
-        <SafeAreaView style={styles.modalSafe}>
-          <View style={styles.organizationModalHeader}>
-            <View style={styles.flex}>
-              <Text style={styles.eyebrow}>PLAYER + TEAM IDENTITY</Text>
-              <Text style={styles.organizationModalTitle}>Your Duna.</Text>
+        <View style={{ paddingHorizontal: tokens.space["4"] }}>
+          <SheetTopRow
+            closeLabel="Close organization switcher"
+            onClose={() => setOpen(false)}
+            title="Your organizations"
+          />
+        </View>
+        <ScrollView
+          contentContainerStyle={{
+            padding: tokens.space["4"],
+            gap: tokens.space["4"],
+          }}
+          testID="organization-sheet"
+        >
+          <Text tone="text-2">
+            Keep your player identity while choosing the club or coaching
+            business you are working with right now.
+          </Text>
+
+          {error ? <Notice tone="danger" title={error} /> : null}
+
+          {authOrganizations.length > 0 ? (
+            <View style={{ gap: tokens.space["1"] }}>
+              {authOrganizations.map((organization) => {
+                const current = organization.id === activeAuthOrganizationId;
+                const dunaOrganization = organizationAccess?.organizations.find(
+                  (candidate) =>
+                    candidate.name.toLowerCase() ===
+                    organization.name.toLowerCase(),
+                );
+                const role = dunaOrganization?.staff?.active
+                  ? `Player · ${organizationRoleLabel(dunaOrganization.staff.role)}`
+                  : `Player · ${organizationRoleLabel(organization.role ?? "member")}`;
+                const canSwitch =
+                  Boolean(switchOrganization) &&
+                  !current &&
+                  !isSwitchingOrganization;
+                return (
+                  <Row
+                    accessibilityHint={
+                      canSwitch ? "Switches to this organization" : undefined
+                    }
+                    key={organization.id}
+                    leading={
+                      <PersonAvatar name={organization.name} size={40} />
+                    }
+                    onPress={
+                      canSwitch
+                        ? () => void runSwitch(organization.id)
+                        : undefined
+                    }
+                    selected={current}
+                    summary={role}
+                    title={organization.name}
+                    trailing={
+                      current ? (
+                        <StatusChip tone="ok">Current</StatusChip>
+                      ) : (
+                        <Text tone="action" variant="phone-meta" weight={600}>
+                          {isSwitchingOrganization ? "Switching…" : "Switch"}
+                        </Text>
+                      )
+                    }
+                  />
+                );
+              })}
             </View>
-            <CloseControl
-              appearance="light"
-              label="Close organization switcher"
-              onPress={() => setOpen(false)}
-            />
-          </View>
-          <ScrollView
-            contentContainerStyle={styles.organizationModalContent}
-            showsVerticalScrollIndicator={false}
-          >
-            <Text style={styles.organizationModalIntro}>
-              Keep your player identity while choosing the club or coaching
-              business you are working with right now.
-            </Text>
+          ) : null}
 
-            {authOrganizations.length > 0 && (
-              <View style={styles.organizationList}>
-                {authOrganizations.map((organization) => {
-                  const current = organization.id === activeAuthOrganizationId;
-                  const dunaOrganization =
-                    organizationAccess?.organizations.find(
-                      (candidate) =>
-                        candidate.name.toLowerCase() ===
-                        organization.name.toLowerCase(),
-                    );
-                  const role = dunaOrganization?.staff?.active
-                    ? `Player · ${organizationRoleLabel(dunaOrganization.staff.role)}`
-                    : `Player · ${organizationRoleLabel(organization.role ?? "member")}`;
-                  return (
-                    <Pressable
-                      accessibilityLabel={`Switch to ${organization.name}`}
-                      accessibilityRole="button"
-                      disabled={
-                        !switchOrganization ||
-                        current ||
-                        isSwitchingOrganization
-                      }
-                      key={organization.id}
-                      onPress={() => void runSwitch(organization.id)}
-                      style={[
-                        styles.organizationListRow,
-                        current && styles.organizationListRowActive,
-                      ]}
-                    >
-                      <View style={styles.organizationListMark}>
-                        <Text style={styles.organizationListMarkText}>
-                          {organization.name.slice(0, 1).toUpperCase()}
-                        </Text>
-                      </View>
-                      <View style={styles.flex}>
-                        <Text style={styles.organizationListName}>
-                          {organization.name}
-                        </Text>
-                        <Text style={styles.organizationListRole}>{role}</Text>
-                      </View>
-                      <Text style={styles.organizationListAction}>
-                        {current
-                          ? "CURRENT"
-                          : isSwitchingOrganization
-                            ? "WAIT"
-                            : "SWITCH"}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
-
-            {active?.canSelfEnroll && !enrolledRole && (
-              <View style={styles.organizationEnrollCard}>
-                <Text style={styles.organizationEnrollEyebrow}>
-                  PUT YOURSELF ON THE SCHEDULE
-                </Text>
-                <Text style={styles.organizationEnrollTitle}>
-                  Add your working role.
-                </Text>
-                <Text style={styles.organizationEnrollBody}>
-                  You will keep your admin access and also become assignable to
-                  schedules, sessions, and coaching work.
-                </Text>
-                <View style={styles.organizationEnrollActions}>
-                  <Pressable
-                    disabled={Boolean(pendingRole)}
-                    onPress={() => void selfEnroll("coach")}
-                    style={styles.organizationEnrollPrimary}
-                  >
-                    <Text style={styles.organizationEnrollPrimaryText}>
-                      {pendingRole === "coach" ? "Adding…" : "Add as coach"}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    disabled={Boolean(pendingRole)}
-                    onPress={() => void selfEnroll("director")}
-                    style={styles.organizationEnrollSecondary}
-                  >
-                    <Text style={styles.organizationEnrollSecondaryText}>
-                      {pendingRole === "director"
-                        ? "Adding…"
-                        : "Add as director"}
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-            )}
-
-            {enrolledRole && active && (
-              <View style={styles.organizationEnrollCard}>
-                <Text style={styles.organizationEnrollEyebrow}>
-                  WORKING ROLE ACTIVE
-                </Text>
-                <Text style={styles.organizationEnrollTitle}>
-                  You are on {active.name}&apos;s team.
-                </Text>
-                <Text style={styles.organizationEnrollBody}>
-                  Your {enrolledRole} profile is now visible in Duna HQ. Open
-                  Duna Pro to see schedules, sessions, and coaching work for
-                  this organization.
-                </Text>
-                <Pressable
-                  accessibilityHint="Opens this organization in Duna Pro"
-                  accessibilityRole="button"
-                  onPress={() => {
-                    const url = `duna-pro://organization/${encodeURIComponent(active.slug)}`;
-                    void Linking.openURL(url).catch(() =>
-                      WebBrowser.openBrowserAsync("https://hq.duna.coach"),
-                    );
-                  }}
-                  style={styles.organizationEnrollPrimary}
-                >
-                  <Text style={styles.organizationEnrollPrimaryText}>
-                    Open Duna Pro →
-                  </Text>
-                </Pressable>
-              </View>
-            )}
-
-            {active?.canManage && (
-              <Pressable
-                accessibilityHint="Opens organization management in Duna HQ"
-                accessibilityRole="link"
-                onPress={() =>
-                  void WebBrowser.openBrowserAsync("https://hq.duna.coach")
-                }
-                style={styles.organizationHqLink}
-              >
-                <View>
-                  <Text style={styles.organizationHqEyebrow}>DUNA HQ</Text>
-                  <Text style={styles.organizationHqTitle}>
-                    Manage {active.name}
-                  </Text>
-                </View>
-                <Text style={styles.organizationHqArrow}>↗</Text>
-              </Pressable>
-            )}
-
-            {error && (
-              <Text accessibilityRole="alert" style={styles.formError}>
-                {error}
+          {active?.canSelfEnroll && !enrolledRole ? (
+            <Card>
+              <Text accessibilityRole="header" variant="phone-heading">
+                Add your working role
               </Text>
-            )}
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
+              <Text tone="text-2">
+                You will keep your admin access and also become assignable to
+                schedules, sessions, and coaching work.
+              </Text>
+              <Button
+                busy={pendingRole === "coach"}
+                disabled={Boolean(pendingRole)}
+                label={pendingRole === "coach" ? "Adding…" : "Add as coach"}
+                onPress={() => void selfEnroll("coach")}
+                testID="organization-add-coach"
+              />
+              <Button
+                busy={pendingRole === "director"}
+                disabled={Boolean(pendingRole)}
+                kind="quiet"
+                label={
+                  pendingRole === "director" ? "Adding…" : "Add as director"
+                }
+                onPress={() => void selfEnroll("director")}
+                testID="organization-add-director"
+              />
+            </Card>
+          ) : null}
+
+          {enrolledRole && active ? (
+            <Card>
+              <Text accessibilityRole="header" variant="phone-heading">
+                {`You are on ${active.name}'s team`}
+              </Text>
+              <Text tone="text-2">
+                {`Your ${enrolledRole} profile is now visible in Duna HQ. Open Duna Pro to see schedules, sessions, and coaching work for this organization.`}
+              </Text>
+              <Button
+                label="Open Duna Pro"
+                onPress={() => {
+                  const url = `duna-pro://organization/${encodeURIComponent(active.slug)}`;
+                  void Linking.openURL(url).catch(() =>
+                    WebBrowser.openBrowserAsync(HQ_URL),
+                  );
+                }}
+                testID="organization-open-pro"
+              />
+            </Card>
+          ) : null}
+
+          {active?.canManage ? (
+            <Row
+              accessibilityHint="Opens organization management in Duna HQ"
+              icon="venue"
+              onPress={() => void WebBrowser.openBrowserAsync(HQ_URL)}
+              summary="Opens Duna HQ"
+              title={`Manage ${active.name}`}
+            />
+          ) : null}
+        </ScrollView>
+      </AdaptiveSheet>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, gap: 2 },
+  card: { flexDirection: "row", alignItems: "center" },
+});

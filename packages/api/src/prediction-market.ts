@@ -23,6 +23,7 @@ import {
   getTransactionalDatabase,
   isDatabaseConfigured,
   divisions,
+  eventTypes,
   importedMatches,
   matches,
   people,
@@ -200,6 +201,28 @@ export function defaultPredictionMarketRules(
   };
 }
 
+/**
+ * Where a pick may be offered on a Duna event (owner, 30 November 2026):
+ * "on pro events and on any Duna event labelled competitive; never on
+ * junior matches". A competitive event is a tournament or a league, the two
+ * kinds with a draw and a result that stands. A junior on either team
+ * closes the match to picks whatever the event is. The answer is yes or no
+ * only: nothing that reads it can learn which rule refused, so it never
+ * says that a player is a junior.
+ */
+const COMPETITIVE_EVENT_KINDS: ReadonlySet<string> = new Set([
+  "tournament",
+  "league",
+]);
+
+export function matchPicksAllowed(input: {
+  readonly eventKind: string | null | undefined;
+  readonly anyJunior: boolean;
+}): boolean {
+  if (input.anyJunior) return false;
+  return COMPETITIVE_EVENT_KINDS.has(input.eventKind ?? "");
+}
+
 export function isDeterminedMatchStatus(status: string): boolean {
   return status === "verified" || status === "complete" || status === "forfeit";
 }
@@ -230,12 +253,14 @@ export async function loadPublicMatchPredictionDefinition(
         sessionTitle: sessions.title,
         sessionSlug: sessions.slug,
         sessionStatus: sessions.status,
+        eventKind: eventTypes.kind,
         teamAName: sql<string | null>`team_a.name`,
         teamBName: sql<string | null>`team_b.name`,
       })
       .from(matches)
       .innerJoin(divisions, eq(matches.divisionId, divisions.id))
       .innerJoin(sessions, eq(divisions.sessionId, sessions.id))
+      .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
       .leftJoin(sql`${teams} AS team_a`, sql`${matches.teamAId} = team_a.id`)
       .leftJoin(sql`${teams} AS team_b`, sql`${matches.teamBId} = team_b.id`)
       .where(
@@ -257,6 +282,7 @@ export async function loadPublicMatchPredictionDefinition(
     .select({
       teamId: teamMembers.teamId,
       displayName: people.displayName,
+      isMinor: people.isMinor,
       rating: ratings.display,
     })
     .from(teamMembers)
@@ -269,6 +295,16 @@ export async function loadPublicMatchPredictionDefinition(
       ),
     )
     .where(inArray(teamMembers.teamId, [row.match.teamAId, row.match.teamBId]));
+  // No question exists for a match outside a competitive event or with a
+  // junior on it: reading, picking and discovery all stop here.
+  if (
+    !matchPicksAllowed({
+      eventKind: row.eventKind,
+      anyJunior: memberRows.some((member) => member.isMinor),
+    })
+  ) {
+    return undefined;
+  }
   const teamLabel = (teamId: string, fallback?: string | null) => {
     const names = memberRows
       .filter((member) => member.teamId === teamId)
@@ -330,7 +366,7 @@ export async function loadPublicEventTeamPredictionDefinitions(
 ) {
   if (!isDatabaseConfigured()) return undefined;
   const database = getDatabase();
-  const event = (
+  const eventRow = (
     await database
       .select({
         id: sessions.id,
@@ -338,8 +374,10 @@ export async function loadPublicEventTeamPredictionDefinitions(
         slug: sessions.slug,
         status: sessions.status,
         endsAt: sessions.endsAt,
+        eventKind: eventTypes.kind,
       })
       .from(sessions)
+      .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
       .where(
         and(
           eq(sessions.slug, eventSlug),
@@ -354,7 +392,8 @@ export async function loadPublicEventTeamPredictionDefinitions(
       )
       .limit(1)
   )[0];
-  if (!event) return undefined;
+  if (!eventRow) return undefined;
+  const { eventKind, ...event } = eventRow;
   const matchRows = await database
     .select({ teamAId: matches.teamAId, teamBId: matches.teamBId })
     .from(matches)
@@ -379,6 +418,7 @@ export async function loadPublicEventTeamPredictionDefinitions(
       .select({
         teamId: teamMembers.teamId,
         displayName: people.displayName,
+        isMinor: people.isMinor,
         rating: ratings.display,
       })
       .from(teamMembers)
@@ -392,6 +432,16 @@ export async function loadPublicEventTeamPredictionDefinitions(
       )
       .where(inArray(teamMembers.teamId, teamIds)),
   ]);
+  // "Who wins it" follows the same rule as a match: a competitive event,
+  // and no junior on any team in it.
+  if (
+    !matchPicksAllowed({
+      eventKind,
+      anyJunior: memberRows.some((member) => member.isMinor),
+    })
+  ) {
+    return { event, entries: [] };
+  }
   const candidates = teamRows.map((team) => {
     const members = memberRows.filter((member) => member.teamId === team.id);
     const label =

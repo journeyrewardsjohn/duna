@@ -30,6 +30,7 @@ import {
 } from "../../app/ShellContext";
 import { Card, Row, usePaneEdges } from "../../app/ui";
 import { useReadableInset } from "../score/parts";
+import { EventMatchPicks } from "../predictions/EventMatchPicks";
 import { CourtSheet } from "./CourtSheet";
 import { courtsView } from "./day-model";
 import {
@@ -250,6 +251,14 @@ export function EventMatchScreen() {
           side={view.sides[1]}
         />
       </Card>
+
+      {/* A pick, only where the server says this match allows one. */}
+      <EventMatchPicks
+        matchId={view.id}
+        winnerSide={
+          view.sides[0].won ? "yes" : view.sides[1].won ? "no" : undefined
+        }
+      />
 
       <View style={{ gap: tokens.space["1"] }}>
         {view.court ? (

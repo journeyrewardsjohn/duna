@@ -368,8 +368,8 @@ export function ProfileScreen() {
             <Row
               icon="podium"
               onPress={() => shell.open("predictions")}
-              summary={`${Math.floor(predictionWallet?.availableCredits ?? 0).toLocaleString("en-US")} credits on pro events`}
-              title="Predictions"
+              summary={`${Math.floor(predictionWallet?.availableCredits ?? 0).toLocaleString("en-US")} free-play credits`}
+              title="My picks"
             />
             {(organizationWallets ?? []).map((organization) => (
               <Row

@@ -519,7 +519,7 @@ export function WalletBalance({ model }: { readonly model: WalletModel }) {
       ) : null}
       {model.predictions ? (
         <Card
-          accessibilityHint="Opens your picks and markets"
+          accessibilityHint="Opens My picks"
           onPress={
             model.predictions.state === "ok"
               ? () => shell.open("predictions")
@@ -528,12 +528,12 @@ export function WalletBalance({ model }: { readonly model: WalletModel }) {
         >
           {model.predictions.state === "ok" ? (
             <>
-              <Label>Prediction credits</Label>
+              <Label>Free-play credits</Label>
               <Numerals family="ui" variant="figure-sm">
                 {model.predictions.data.credits}
               </Numerals>
               <Text tone="action" variant="phone-meta" weight={600}>
-                Open your picks and markets
+                Open My picks
               </Text>
             </>
           ) : model.predictions.state === "error" ? (
@@ -544,7 +544,7 @@ export function WalletBalance({ model }: { readonly model: WalletModel }) {
               title="Predictions didn't load"
             />
           ) : (
-            <NotConfiguredState compact feature="Prediction credits" />
+            <NotConfiguredState compact feature="Free-play credits" />
           )}
         </Card>
       ) : null}

@@ -23,7 +23,12 @@ import {
 import { HealthScreen } from "../features/health/HealthScreen";
 import { CourtTimesScreen } from "../features/find/CourtTimesScreen";
 import { SessionDetailScreen } from "../features/find/SessionDetailScreen";
-import { PredictionPortfolioScreen } from "../features/predictions/PredictionPortfolioScreen";
+import { MyPicksScreen } from "../features/predictions/MyPicksScreen";
+import { ProEventScreen } from "../features/pro-tour/ProEventScreen";
+import { ProMatchScreen } from "../features/pro-tour/ProMatchScreen";
+import { ProPlayersScreen } from "../features/pro-tour/ProPlayersScreen";
+import { ProTeamScreen } from "../features/pro-tour/ProTeamScreen";
+import { ProTourScreen } from "../features/pro-tour/ProTourScreen";
 import { PerformanceScreen } from "../features/profile/PerformanceScreen";
 import { MessagesScreen } from "../features/messages/MessagesScreen";
 import { ProfileScreen } from "../features/profile/ProfileScreen";
@@ -45,6 +50,16 @@ export const SCREENS = {
   session: () => <SessionDetailScreen />,
   court: () => <CourtTimesScreen />,
   coaches: () => <FindCoachScreen />,
+  // Pro Tour (M-TOUR): each reads its route entry (event, team, match).
+  proTour: () => <ProTourScreen />,
+  proEvent: (entry) => <ProEventScreen key={entry.targetId} />,
+  proPlayers: (entry) => <ProPlayersScreen key={entry.targetId} />,
+  proTeam: (entry) => (
+    <ProTeamScreen key={`${entry.targetId}:${entry.subject}`} />
+  ),
+  proMatch: (entry) => (
+    <ProMatchScreen key={`${entry.targetId}:${entry.subject}`} />
+  ),
   plans: () => <PlansScreen />,
   // Duna Live (M-LIVE): each reads its route entry (event, person, subject).
   eventDay: (entry) => (
@@ -97,6 +112,6 @@ export const SCREENS = {
   // `DunaApp` renders it over the window.
   ai: () => null,
   wallet: () => <WalletScreen />,
-  predictions: () => <PredictionPortfolioScreen />,
+  predictions: () => <MyPicksScreen />,
   account: () => <AccountScreen />,
 } satisfies Record<RouteKey, Renderer>;
