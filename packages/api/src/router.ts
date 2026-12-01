@@ -44,6 +44,8 @@ import { messagingRouter } from "./messaging-router";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
 import { streamHostsAdminRouter } from "./routers/stream-hosts";
+import { premiumIapPlayerRouter } from "./routers/premium-iap";
+import { loadAppleEntitlementSafely } from "./services/premium-iap";
 import { setupOperatorRouter } from "./routers/setup";
 import { payOperatorRouter } from "./routers/pay";
 import { teamAvailabilityOperatorRouter } from "./routers/team-availability";
@@ -8652,6 +8654,15 @@ const playerRouter = router({
                 "A Premium membership already exists. Use billing management to change plans.",
             });
           }
+          // PREMIUM-IAP: never sell a second subscription to someone who
+          // already has Premium through the App Store.
+          if (await loadAppleEntitlementSafely(ctx.actor!.personId, ctx.now)) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "You already have Premium through the App Store. Change or cancel it in your Apple Account's subscriptions on your iPhone.",
+            });
+          }
           return {
             ...(await createDunaPlusCheckout({
               personId: ctx.actor!.personId,
@@ -8820,6 +8831,8 @@ const playerRouter = router({
   invites: invitesPlayerRouter,
   // LIVE-API: my event day, follows, call opened, hide from event search.
   live: livePlayerRouter,
+  // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
+  premium: premiumIapPlayerRouter,
 });
 
 const operatorRouter = router({

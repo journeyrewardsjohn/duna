@@ -12,6 +12,7 @@ export * from "./i18n";
 export * from "./reporting";
 export * from "./ledger";
 export * from "./membership-plans";
+export * from "./premium-iap";
 export * from "./membership-subscription-policy";
 export * from "./membership-prepay";
 export * from "./organization-plans";
