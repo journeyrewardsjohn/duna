@@ -144,8 +144,18 @@ test.describe("Events", () => {
       page.getByRole("heading", { name: "Harbor Doubles Classic", level: 1 }),
     ).toBeVisible();
     const main = page.getByRole("main");
-    // No amounts anywhere on the event, and no Money tab.
-    await expect(main).not.toContainText("$");
+    // None of the club's money on the event, and no Money tab. The one
+    // amount a coach sees is the prize table the club published: never the
+    // entry fees behind it, and never what a team is owed.
+    await expect(main.locator(".ev-objhead")).not.toContainText("$");
+    await expect(main).not.toContainText("Net");
+    const prizes = main.getByRole("region", { name: "Prize money" });
+    await expect(prizes).toContainText("Prize pool");
+    await expect(prizes.locator("[data-prize-fees]")).toHaveCount(0);
+    await expect(
+      prizes.getByRole("region", { name: "Prize awards" }),
+    ).toHaveCount(0);
+    await expect(main.locator(".ev-grid")).not.toContainText("$");
     await expect(
       main.getByRole("link", { name: "Money", exact: true }),
     ).toHaveCount(0);
