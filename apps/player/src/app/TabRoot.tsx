@@ -40,7 +40,12 @@ import {
   type TabKey,
 } from "./router";
 import { SCREENS } from "./screens";
-import { RouteEntryContext, ShellContext, useShell } from "./ShellContext";
+import {
+  RouteChromeContext,
+  RouteEntryContext,
+  ShellContext,
+  useShell,
+} from "./ShellContext";
 import { BandStatusBarContext, useBandGround } from "./BrandBand";
 import { EdgeSwipeBack } from "./EdgeSwipeBack";
 import {
@@ -155,20 +160,26 @@ function RouteStack({
   // side by side the status bar spans two grounds, so the header stays on
   // Salt and the band starts below it.
   const band: RouteDefinition["band"] = showBack ? definition.band : null;
+  // Back names where it goes: the route underneath, else the tab.
+  const backLabel = entry.parent
+    ? ROUTES[entry.parent.key].title
+    : tabDefinition(tab).title;
+  // A pushed route keeps its Back even side by side (the pane has a stack).
+  const canBack = showBack || Boolean(entry.parent);
   const body = (
-    <EdgeSwipeBack enabled={showBack} onBack={() => shell.back(tab)}>
+    <EdgeSwipeBack enabled={canBack} onBack={() => shell.back(tab)}>
       <View style={styles.fill}>
-        {band ? (
+        {definition.chrome === "screen" ? null : band ? (
           <BandHeader
-            backLabel={tabDefinition(tab).title}
+            backLabel={backLabel}
             band={band}
             onBack={() => shell.back(tab)}
             ownsStatusBar={ownsStatusBar}
           />
         ) : (
           <RouteHeader
-            backLabel={tabDefinition(tab).title}
-            onBack={showBack ? () => shell.back(tab) : undefined}
+            backLabel={backLabel}
+            onBack={canBack ? () => shell.back(tab) : undefined}
             title={definition.ownTitle ? undefined : definition.title}
           />
         )}
@@ -176,7 +187,15 @@ function RouteStack({
             from below the header, so nothing is padded twice. */}
         <SafeAreaProvider style={styles.fill}>
           <RouteEntryContext.Provider value={entry}>
-            {SCREENS[entry.key](entry, shell)}
+            <RouteChromeContext.Provider
+              value={{
+                backLabel,
+                ownsStatusBar: ownsStatusBar && showBack,
+                ...(canBack ? { onBack: () => shell.back(tab) } : {}),
+              }}
+            >
+              {SCREENS[entry.key](entry, shell)}
+            </RouteChromeContext.Provider>
           </RouteEntryContext.Provider>
         </SafeAreaProvider>
       </View>

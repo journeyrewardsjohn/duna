@@ -13,6 +13,7 @@ import { stableHash } from "../../canonical";
 import type { ApiActor } from "../../context";
 import type { LiveResultInput } from "../../contracts/live";
 import { previewResultOf } from "./advance";
+import { liveDemoDay } from "./demo-day";
 import {
   buildDesk,
   buildSnapshot,
@@ -29,37 +30,55 @@ import {
 import { deskViewer } from "./reads";
 import { LiveError, type LiveEvent } from "./types";
 
-const event: LiveEvent = liveDemoEvent;
 const VERSION = "demo.1";
-const ref = {
+
+/**
+ * The demo events: the four-team bracket (the fixture the desk and the
+ * operator procedures are written against) and a whole tournament day in
+ * play today (`demo-day.ts`).
+ */
+function demoEvents(): readonly LiveEvent[] {
+  return [liveDemoEvent, liveDemoDay()];
+}
+
+const refOf = (event: LiveEvent) => ({
   id: event.session.id,
   slug: event.session.slug,
   title: event.session.title,
   status: event.session.status,
   timezone: event.session.timezone,
-};
+});
 
-function requireEvent(where: { sessionId?: string; slug?: string }) {
-  if (
-    (where.sessionId && where.sessionId !== event.session.id) ||
-    (where.slug && where.slug !== event.session.slug)
-  ) {
-    throw new LiveError("NOT_FOUND", "This event was not found.");
-  }
+function requireEvent(where: { sessionId?: string; slug?: string }): LiveEvent {
+  const event = demoEvents().find(
+    (candidate) =>
+      (where.sessionId !== undefined &&
+        candidate.session.id === where.sessionId) ||
+      (where.slug !== undefined && candidate.session.slug === where.slug),
+  );
+  if (!event) throw new LiveError("NOT_FOUND", "This event was not found.");
+  return event;
 }
 
 function card(matchId: string) {
-  const resolved = resolveEvent(event);
-  const rd = resolved.find((candidate) =>
-    candidate.division.matches.some((match) => match.id === matchId),
-  );
-  const match = rd?.division.matches.find((m) => m.id === matchId);
-  if (!rd || !match)
-    throw new LiveError("NOT_FOUND", "This match was not found.");
-  return { card: matchCard(cardContext(event, "staff"), rd, match), match };
+  for (const event of demoEvents()) {
+    const resolved = resolveEvent(event);
+    const rd = resolved.find((candidate) =>
+      candidate.division.matches.some((match) => match.id === matchId),
+    );
+    const match = rd?.division.matches.find((m) => m.id === matchId);
+    if (rd && match) {
+      return {
+        event,
+        card: matchCard(cardContext(event, "staff"), rd, match),
+        match,
+      };
+    }
+  }
+  throw new LiveError("NOT_FOUND", "This match was not found.");
 }
 
-function court(courtId: string) {
+function court(event: LiveEvent, courtId: string) {
   const found = event.courts.find((candidate) => candidate.id === courtId);
   if (!found)
     throw new LiveError("BAD_REQUEST", "Choose a court at this event's venue.");
@@ -68,7 +87,7 @@ function court(courtId: string) {
 
 export const liveDemo = {
   eventDay(input: { sessionId: string; actor: ApiActor }) {
-    requireEvent(input);
+    const event = requireEvent(input);
     const day = personDay(
       event,
       resolveEvent(event),
@@ -77,7 +96,7 @@ export const liveDemo = {
     );
     const person = event.people[input.actor.personId];
     return {
-      event: ref,
+      event: refOf(event),
       version: VERSION,
       person: {
         name: person ? personName(person, "player") : input.actor.displayName,
@@ -88,7 +107,7 @@ export const liveDemo = {
     };
   },
   eventPlayers(input: { slug: string; query: string }) {
-    requireEvent(input);
+    const event = requireEvent(input);
     return {
       results: searchPlayers(
         event,
@@ -111,14 +130,14 @@ export const liveDemo = {
     subject:
       { kind: "player"; playerKey: string } | { kind: "team"; teamId: string };
   }) {
-    requireEvent(input);
+    const event = requireEvent(input);
     const resolved = resolveEvent(event);
     if (input.subject.kind === "team") {
       const day = teamDay(event, resolved, input.subject.teamId, "public");
       if (!day.entries.length)
         throw new LiveError("NOT_FOUND", "This team is not in this event.");
       return {
-        event: ref,
+        event: refOf(event),
         version: VERSION,
         person: { name: day.name ?? "Team" },
         ...(day.next ? { next: day.next } : {}),
@@ -133,15 +152,19 @@ export const liveDemo = {
       );
     const day = personDay(event, resolved, found.person.id, "public");
     return {
-      event: ref,
+      event: refOf(event),
       version: VERSION,
       person: { name: personName(found.person, "public") },
       ...(day.next ? { next: day.next } : {}),
       entries: day.entries,
     };
   },
+  matchEvent(input: { matchId: string }) {
+    const { event, card: found } = card(input.matchId);
+    return { slug: event.session.slug, divisionId: found.divisionId };
+  },
   snapshot(input: { slug: string; version?: string }) {
-    requireEvent(input);
+    const event = requireEvent(input);
     if (input.version === VERSION)
       return { changed: false as const, version: VERSION };
     return {
@@ -151,7 +174,7 @@ export const liveDemo = {
     };
   },
   desk(input: { sessionId: string; actor: ApiActor; now: Date }) {
-    requireEvent(input);
+    const event = requireEvent(input);
     return buildDesk(
       event,
       resolveEvent(event),
@@ -161,7 +184,7 @@ export const liveDemo = {
     );
   },
   operatorPlayers(input: { sessionId: string; query: string }) {
-    requireEvent(input);
+    const event = requireEvent(input);
     return {
       results: searchPlayers(
         event,
@@ -190,7 +213,7 @@ export const liveDemo = {
     result: LiveResultInput;
     now: Date;
   }) {
-    card(input.matchId);
+    const { event } = card(input.matchId);
     return previewResultOf(event, input.matchId, input.result, input.now);
   },
   recordResult(input: { matchId: string; result: LiveResultInput; now: Date }) {
@@ -203,14 +226,14 @@ export const liveDemo = {
     };
   },
   schedule(input: { matchId: string; courtId?: string; scheduledAt?: string }) {
-    const { match } = card(input.matchId);
+    const { event, match } = card(input.matchId);
     const courtId = input.courtId ?? match.courtId;
     const scheduledAt = input.scheduledAt ?? match.scheduledAt;
     return {
       changed: [
         {
           matchId: input.matchId,
-          ...(courtId ? { court: court(courtId) } : {}),
+          ...(courtId ? { court: court(event, courtId) } : {}),
           ...(scheduledAt ? { scheduledAt } : {}),
         },
       ],
@@ -227,7 +250,7 @@ export const liveDemo = {
     });
   },
   proposals(input: { sessionId: string; now: Date }) {
-    requireEvent(input);
+    const event = requireEvent(input);
     const index = deskIndex(event, resolveEvent(event), "staff");
     return {
       autoAssignCourts: event.autoAssignCourts,
@@ -237,13 +260,13 @@ export const liveDemo = {
         now: input.now.toISOString(),
       }).map((proposal) => ({
         match: index.cardOf.get(proposal.matchId)!,
-        court: court(proposal.courtId),
+        court: court(event, proposal.courtId),
         reason: proposal.reason,
       })),
     };
   },
   call(input: { matchId: string }) {
-    const { match } = card(input.matchId);
+    const { event, match } = card(input.matchId);
     if (!match.courtId)
       throw new LiveError(
         "PRECONDITION_FAILED",
@@ -251,7 +274,7 @@ export const liveDemo = {
       );
     return {
       callId: liveDemoIds.call,
-      court: court(match.courtId),
+      court: court(event, match.courtId),
       called: 4,
       // The demo club never sends: recorded as not configured.
       notices: { sent: 0, notConfigured: 4, skipped: 0 },

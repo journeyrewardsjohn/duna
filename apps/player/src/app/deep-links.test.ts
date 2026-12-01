@@ -269,3 +269,81 @@ describe("Find links (M-P1)", () => {
     });
   });
 });
+
+describe("Duna Live notices (M-LIVE)", () => {
+  // Every notice (event live, up soon, court changed, time changed, called
+  // to court, result and next) carries the same link to the event's day.
+  const link = "duna://events/golden-hour-open/my-day";
+
+  it("opens the event day for the event in the link", () => {
+    expect(parsePlayerDeepLink(link)).toEqual({
+      kind: "event-day",
+      slug: "golden-hour-open",
+      view: "day",
+    });
+    expect(deepLinkNavigation(parsePlayerDeepLink(link)!)).toEqual({
+      type: "open",
+      route: "eventDay",
+      targetId: "golden-hour-open",
+    });
+  });
+
+  it("Back from a notice's day returns to Play", () => {
+    const opened = shellReducer(
+      initialShellState("connect"),
+      deepLinkNavigation(parsePlayerDeepLink(link)!)!,
+    );
+    expect(opened.tab).toBe("play");
+    expect(opened.stacks.play?.key).toBe("eventDay");
+    const back = shellReducer(opened, { type: "back", tab: "play" });
+    expect(back.tab).toBe("play");
+    expect(back.stacks.play).toBeNull();
+  });
+
+  it("takes the web address too, and the event's player search", () => {
+    expect(
+      parsePlayerDeepLink("https://duna.coach/events/sunset%20open/my-day?x=1"),
+    ).toEqual({ kind: "event-day", slug: "sunset%20open", view: "day" });
+    expect(
+      deepLinkNavigation(
+        parsePlayerDeepLink("duna://events/sunset%20open/players")!,
+      ),
+    ).toEqual({
+      type: "open",
+      route: "eventPlayers",
+      targetId: "sunset open",
+    });
+    expect(internalPathTarget("/events/golden-hour-open/my-day")).toEqual({
+      kind: "navigate",
+      action: {
+        type: "open",
+        route: "eventDay",
+        targetId: "golden-hour-open",
+      },
+    });
+    // The event's own page is still the event.
+    expect(internalPathTarget("/events/golden-hour-open")).toEqual({
+      kind: "event",
+      identifier: "golden-hour-open",
+    });
+    expect(
+      parsePlayerDeepLink("duna://events/golden-hour-open"),
+    ).toBeUndefined();
+  });
+
+  it("a preview link can open a junior's day in a given state", () => {
+    expect(
+      parseDevShellUrl(
+        "duna://dev/shell?route=eventDay&id=golden-hour-open&person=j1&step=offline",
+      )?.actions,
+    ).toEqual([
+      {
+        type: "open",
+        route: "eventDay",
+        targetId: "golden-hour-open",
+        prompt: "offline",
+        personId: "j1",
+      },
+    ]);
+  });
+});

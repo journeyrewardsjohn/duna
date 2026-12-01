@@ -27,6 +27,23 @@ export {
   type ScoreStepperProps,
 } from "./Boards";
 export {
+  createPoller,
+  LIVE_POLL_MAX_MS,
+  LIVE_POLL_MS,
+  pollDelay,
+  useLivePoll,
+  type Poller,
+  type PollerOptions,
+} from "./live-poll";
+export {
+  createSearchRunner,
+  SEARCH_DEBOUNCE_MS,
+  SEARCH_MIN_LENGTH,
+  useLiveSearch,
+  type SearchRunner,
+  type SearchView,
+} from "./live-search";
+export {
   bracketLayout,
   bracketMatchLabel,
   courtMapSummary,

@@ -243,18 +243,17 @@ test.describe("Club, offering, event and coach pages", () => {
     await expect(entries.getByText("Seed 2")).toBeVisible();
     await expect(entries.getByText("W1")).toBeVisible();
     await expect(page.getByText("Junior Private")).toHaveCount(0);
-    // Results, and the full desk for the bracket.
+    // The bracket and the results have their own addresses (SITE-LIVE).
+    const sections = page.getByRole("navigation", { name: "Event sections" });
     await expect(
-      page.locator("#results").getByText("Final").first(),
-    ).toBeVisible();
-    const desk = page.getByRole("link", { name: "Bracket and results" });
-    await expect(desk).toHaveAttribute(
-      "href",
-      "/events/sunset-open-qualifier/bracket",
-    );
+      sections.getByRole("link", { name: "Bracket" }),
+    ).toHaveAttribute("href", "/events/sunset-open-qualifier/bracket");
+    await expect(
+      sections.getByRole("link", { name: "Schedule" }),
+    ).toHaveAttribute("href", "/events/sunset-open-qualifier/schedule");
     await page.goto("/events/sunset-open-qualifier/bracket");
     await expect(
-      page.getByRole("heading", { level: 1, name: /bracket and results/ }),
+      page.getByRole("heading", { level: 2, name: "Bracket" }),
     ).toBeVisible();
     await expect(page.getByText("Junior Private")).toHaveCount(0);
     await page.goto("/events/sunset-open-qualifier");

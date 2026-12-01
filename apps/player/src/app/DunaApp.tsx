@@ -742,6 +742,17 @@ export function DunaApp() {
                   setEventIndex(null);
                   setRegistrationEventOverride(undefined);
                 }}
+                onOpenEventDay={(target) => {
+                  setEventIndex(null);
+                  setRegistrationEventOverride(undefined);
+                  setEventDetailIndex(null);
+                  setExternalEventDetail(undefined);
+                  dispatch({
+                    type: "open",
+                    route: "eventDay",
+                    targetId: target,
+                  });
+                }}
               />
               <NativeEventDetails
                 bookingId={selectedEventBooking?.id}

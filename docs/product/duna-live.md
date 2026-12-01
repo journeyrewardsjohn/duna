@@ -257,6 +257,105 @@ Without a database every procedure answers from one demo event (a four-team
 bracket part-way through, two courts) through the same model. A change
 returns what it would have done and saves nothing; the demo club never sends.
 
+## On the web (SITE-LIVE)
+
+The public pages and the signed-in player's day, in `apps/web`
+(`components/live/**`, styles `components/live/live.css`, browser tests
+`tests/e2e/site-live.spec.ts`).
+
+| Address                               | What it shows                                                                                   |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `/events/[slug]`                      | The event: photograph and title, the section index, and on event day the match in play on glass |
+| `/events/[slug]/schedule`             | A division's matches in playing order, with court and result                                    |
+| `/events/[slug]/pools`                | Pool tables with who advances                                                                   |
+| `/events/[slug]/bracket`              | The bracket; a followed team's path first on a phone                                            |
+| `/events/[slug]/courts`               | Every court, now and next; the court map when the venue has a published layout                  |
+| `/events/[slug]/players`              | Find a player or a team (`?q=` is answered by the server too)                                   |
+| `/events/[slug]/players/[id]`         | A player's or a team's day: right now, today, what happens next, results                        |
+| `/app/events/[slug]`                  | My day: the court as the answer, the courts with mine lit, the day in order, paths, my pool     |
+| `/events/[slug]/my-day`, `/live/[id]` | Old and printed addresses: redirect to the pages above (a match outside an event keeps `/live`) |
+
+- **Complete without script.** Every page is rendered whole on the server
+  from one snapshot. These routes have no `loading.tsx`: a streamed page
+  needs script to show its content.
+- **Polling.** One request per poll with the version held
+  (`/api/live/[slug]/snapshot`, `/api/live/[slug]/day`), every 5 s on event
+  day and every 30 s otherwise; none while the tab is hidden, one at once
+  when it is shown again; the wait doubles after each failure up to a
+  minute. A change is applied in place (digits roll, rows warm). The page
+  says "Offline. Showing 10:32 AM" or "Could not load" with a reference and
+  keeps what it has (`components/live/poller.ts`).
+- **Following.** Signed out, a team is pinned in the browser's storage for
+  that event and no request is made; signed in, the follow is stored and the
+  button says it brings court, time and result notices.
+- **Privacy.** Names, photos and courts are shown exactly as the server
+  returns them; nothing is rebuilt in the browser. No player or team page is
+  indexable (`noindex`) or in the sitemap: the page cannot tell an adult
+  from a junior, so none is.
+- **Venue.** The snapshot's `event.venueId` (sent only when spectators see
+  courts) reads the venue's public layout for the court order.
+  `public.live.matchEvent({ matchId })` says which public event a match
+  belongs to, for the old match address.
+- **Demo.** A second demo event, `golden-hour-open`, is a whole day in play
+  today: sixteen courts, a pool division, a bracket division, a junior
+  division and a player hidden from search
+  (`packages/api/src/services/live/demo-day.ts`). It is reached by its
+  address and is not in the demo listings.
+- **Still on the old design:** `/matches/[matchId]`, the scorer at
+  `/app/score/live`, `/live/[matchId]` for a match outside an event, and the
+  predictions of a club event (`/events/[slug]/predictions`).
+
+## The apps (M-LIVE)
+
+**Player** (`apps/player/src/features/event-day/`)
+
+- **Event day** (`duna://events/<slug>/my-day`, the card at the top of Play
+  and on a live event in Find): the court, the time and the opponent on a
+  Night court surface, "you're up in 2 matches" (counted from the matches
+  still to play on that court; said as nothing when it is not known), the
+  event's courts with the player's lit and the ones in play dotted, the day in
+  order, what happens next, the pool, "my path" and the bracket one round at a
+  time. A King / Queen of the Beach player also sees their rotation, points,
+  rank and next heat with its court. A guardian opens it for their junior;
+  someone not entered sees the event without "my" answer.
+- A court move turns the number over once, moves the lit court, floats one
+  notice and gives one haptic. The day is saved on the phone each time it
+  loads and shows without signal as "Offline. Showing 10:32 AM". The event is
+  polled by its version (5 s, paused in the background, backing off on
+  errors); "my day" is read again when the version moves.
+- **Find a player** and a player's or team's page (today, what happens next,
+  results, follow the team), and "Hide me from event search".
+- "Keep score" and "Add a result" open the existing scoring flows.
+
+**Pro** (`apps/pro/src/features/live/`)
+
+- **Courts** (it replaced the tournament desk): how the day stands (live,
+  delayed, minutes behind: the lateness of the most overdue match that has
+  not started), courts filtered to Needs me, Live, Up next and Open; assign
+  the ready match, call teams (the row then says how many opened it), move,
+  delay, forfeit; the "Next free court" card with Approve and Not now; King /
+  Queen of the Beach heats; a walk-in team; Find a player with Call to court
+  and check-in state ("Check in" opens the pass scanner).
+- **Assign the next free court automatically** is a setting on Courts for
+  people who may assign courts. It is off by default; turning it on or off
+  asks once and says what it does (`setAutoAssignCourts`).
+- **Score sheet**: two large targets and Undo, on the existing courtside
+  procedures and the same on-device queue. The point that would end the match
+  asks first and shows what advances (`recordMatchResultPreview`, for people
+  who may record results). A director can end a match by hand.
+- **Without signal** entries wait on the phone ("Waiting to send") and are
+  sent oldest first.
+- **Two devices, one match.** Only one device scores a match. If another
+  device is the match's scoring device, **the other device's score stands**
+  and this phone's unsent entries can only be put aside. If it is the same
+  device but the server's log moved on without this phone's entries, a person
+  chooses: "Keep the sent score", or **"Keep this phone's score"**, which
+  takes back what was sent since (one undo each) and then sends this phone's
+  entries, and is offered only while the server's log still begins with what
+  this phone had. A director can always record the result that stands.
+- A scorer sees only their court and only the score sheet. No money is read
+  or shown; the walk-in sheet takes the cash amount a person typed.
+
 ## Built: allowed services for pasted stream links (STREAM-ALLOW)
 
 The owner's decision (30 November 2026): a pasted live-stream link is accepted
@@ -293,7 +392,7 @@ rules)`. Check again when a stream is shown, not only when it is attached:
 
 ## Not built
 
-- The screens (HQ desk, public pages, Player, Pro).
+- The HQ desk.
 - A realtime channel. The snapshot is built for polling; the old 2-second
   `liveMatch` poll and 30-second desk refresh are untouched.
 - Refunding or charging the difference when a fee changes.
