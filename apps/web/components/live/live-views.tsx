@@ -19,6 +19,7 @@ import {
 } from "@duna/ui/tideline";
 import Link from "@/components/site/site-link";
 import type { LiveMatchCard } from "@duna/api";
+import type { ComponentProps } from "react";
 import {
   bracketSections,
   clock,
@@ -283,8 +284,14 @@ export function LiveNowPanel({
   );
 }
 
+/** A bracket match's link: a client navigation, fetched on the press. */
+function MatchLink(props: ComponentProps<typeof Link>) {
+  return <Link {...props} prefetch={false} />;
+}
+
 /**
- * A division's bracket. Wide: the tree, the followed team outlined and the
+ * A division's bracket. Each match whose teams are known opens its match
+ * page. Wide: the tree, the followed team outlined and the
  * match in play ringed. Narrow: the followed team's path first, then one
  * round at a time (the kit's `BracketTree` switches by its own width).
  */
@@ -293,10 +300,10 @@ export function LiveBracket({
 }: {
   readonly divisionId: string | undefined;
 }) {
-  const { snapshot, timeZone, follow } = useLive();
+  const { snapshot, slug, timeZone, follow } = useLive();
   const division = useDivision(divisionId);
   if (!division) return null;
-  const sections = bracketSections(division, timeZone, follow.followed);
+  const sections = bracketSections(division, timeZone, follow.followed, slug);
   if (sections.length === 0) {
     return (
       <EmptyState
@@ -337,8 +344,9 @@ export function LiveBracket({
               <BracketMatch
                 as="li"
                 key={match.id}
+                linkAs={MatchLink}
                 match={{
-                  ...matchData(match, timeZone, follow.followed),
+                  ...matchData(match, timeZone, follow.followed, slug),
                   meta: [
                     match.label,
                     whereWhen(match, timeZone, !matchIsOver(match)),
@@ -363,6 +371,7 @@ export function LiveBracket({
           ) : null}
           <BracketTree
             label={`${division.name} ${section.title.toLowerCase()}`}
+            linkAs={MatchLink}
             mode={section.tree ? "auto" : "list"}
             rounds={section.rounds}
           />

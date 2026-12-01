@@ -1,7 +1,16 @@
-import "../../../pages.css";
+import "@/components/public/public.css";
+import "@/components/pro/pro.css";
 
 import type { PublicProfessionalTeam } from "@duna/api";
-import { Avatar, Icon } from "@duna/ui/tideline";
+import {
+  Avatar,
+  Icon,
+  SectionHeadline,
+  StatusChip,
+  Surface,
+} from "@duna/ui/tideline";
+import { ProfileSection } from "@/components/public/section";
+import { CountryChip, Quiet } from "@/components/pro/pro-parts";
 import type { Metadata } from "next";
 import Link from "@/components/site/site-link";
 import { notFound } from "next/navigation";
@@ -55,26 +64,6 @@ function matchDate(value: string) {
   }).format(new Date(value));
 }
 
-function Stat({
-  label,
-  value,
-  detail,
-}: {
-  readonly label: string;
-  readonly value: string;
-  readonly detail: string;
-}) {
-  return (
-    <div className="site-stat">
-      <dt>{label}</dt>
-      <dd>
-        <span className="td-num site-stat__value">{value}</span>
-        <span className="site-meta">{detail}</span>
-      </dd>
-    </div>
-  );
-}
-
 /**
  * A professional team (`/pro/teams/[teamNo]`), same address and data as
  * before (`public.proTeam`): the record, the official box-score numbers,
@@ -91,9 +80,33 @@ export default async function ProfessionalTeamPage({
   const team = await loadTeam(teamNo);
   if (!team) notFound();
   const stats = team.statistics;
+  const figures = [
+    [
+      "Hitting efficiency",
+      stats?.hittingEfficiency !== undefined
+        ? `${stats.hittingEfficiency.toFixed(1)}%`
+        : "—",
+      `${stats?.attackAttempts ?? "—"} recorded attacks`,
+    ],
+    [
+      "Aces / set",
+      stats ? stats.acesPerSet.toFixed(2) : "—",
+      `${stats?.aces ?? "—"} aces in all`,
+    ],
+    [
+      "Blocks / set",
+      stats ? stats.blocksPerSet.toFixed(2) : "—",
+      `${stats?.blocks ?? "—"} blocks in all`,
+    ],
+    [
+      "Digs / set",
+      stats ? stats.digsPerSet.toFixed(2) : "—",
+      `${stats?.digs ?? "—"} digs in all`,
+    ],
+  ] as const;
   return (
     <main
-      className="site-page-main"
+      className="pub-page pro-page"
       data-zone="athletic"
       id="main"
       tabIndex={-1}
@@ -104,178 +117,154 @@ export default async function ProfessionalTeamPage({
         }}
         type="application/ld+json"
       />
-      <section
-        aria-labelledby="team-title"
-        className="site-wrap site-team-hero"
-      >
-        <div className="site-team-hero__copy td-rise">
-          <Link className="site-back" href="/pro">
-            <Icon name="chevron-left" size="inline" />
-            Pro Tour
-          </Link>
-          <p className="site-label">
-            Official FIVB team{team.countryCode ? ` · ${team.countryCode}` : ""}
-          </p>
-          <h1 className="site-display" id="team-title">
+      <section aria-labelledby="team-title" className="site-wrap pub-hero">
+        <div className="pub-hero__copy td-rise">
+          <SectionHeadline id="team-title" level={1}>
             {team.name}
-          </h1>
+          </SectionHeadline>
+          <ul aria-label="About this team" className="pub-chips">
+            <li>
+              <StatusChip tone="neutral">Official FIVB team</StatusChip>
+            </li>
+            {team.countryCode ? (
+              <li>
+                <CountryChip code={team.countryCode} />
+              </li>
+            ) : null}
+          </ul>
           <p className="site-lead">
             This partnership’s official box scores, form, roster and Duna match
             record in one place.
           </p>
+          <div className="site-actions">
+            <Link className="site-link" href="/pro">
+              <Icon name="chevron-left" size="inline" />
+              <span>Pro Tour</span>
+            </Link>
+          </div>
         </div>
-        <dl className="site-team-hero__record td-rise">
-          <dt>Record</dt>
-          <dd>
-            <span className="td-num site-team-hero__wl">
-              {team.record.wins}–{team.record.losses}
-            </span>
-            <span className="site-meta td-num">
-              {team.record.matches} official matches
-            </span>
-          </dd>
-        </dl>
+        <Surface
+          as="section"
+          aria-label="Record"
+          className="pro-record td-rise"
+          variant="night-court"
+        >
+          <p className="pro-record__label">Record</p>
+          <p className="pro-record__value td-num">
+            {team.record.wins}–{team.record.losses}
+          </p>
+          <p className="pro-record__meta td-num">
+            {team.record.matches} official matches
+          </p>
+        </Surface>
       </section>
 
-      <section
-        aria-labelledby="numbers-title"
-        className="site-wrap site-section"
-      >
-        <h2 className="site-h2" id="numbers-title">
-          The numbers.
-        </h2>
-        <dl className="site-stats-grid">
-          <Stat
-            detail={`${stats?.attackAttempts ?? "—"} recorded attacks`}
-            label="Hitting efficiency"
-            value={
-              stats?.hittingEfficiency !== undefined
-                ? `${stats.hittingEfficiency.toFixed(1)}%`
-                : "—"
-            }
-          />
-          <Stat
-            detail={`${stats?.aces ?? "—"} aces in all`}
-            label="Aces / set"
-            value={stats ? stats.acesPerSet.toFixed(2) : "—"}
-          />
-          <Stat
-            detail={`${stats?.blocks ?? "—"} blocks in all`}
-            label="Blocks / set"
-            value={stats ? stats.blocksPerSet.toFixed(2) : "—"}
-          />
-          <Stat
-            detail={`${stats?.digs ?? "—"} digs in all`}
-            label="Digs / set"
-            value={stats ? stats.digsPerSet.toFixed(2) : "—"}
-          />
+      <ProfileSection id="numbers-title" title="The numbers">
+        <dl className="pub-figures">
+          {figures.map(([label, value, detail]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                <span className="pub-figures__value td-num">{value}</span>
+                <span className="site-meta td-num">{detail}</span>
+              </dd>
+            </div>
+          ))}
         </dl>
         {team.trends.length > 0 ? <TeamTrend points={team.trends} /> : null}
-      </section>
+      </ProfileSection>
 
-      <section
-        aria-labelledby="roster-title"
-        className="site-wrap site-section"
-      >
-        <h2 className="site-h2" id="roster-title">
-          The players behind the numbers.
-        </h2>
-        <ul className="site-roster">
+      <ProfileSection id="roster-title" title="The players behind the numbers">
+        <ul aria-label="Roster" className="pub-rows">
           {team.players.map((player) => {
             const body = (
               <>
-                <Avatar name={player.name} size="md" src={player.avatarUrl} />
-                <span className="site-player__name">
-                  <b>{player.name}</b>
-                  <span className="site-meta">
-                    {player.sandRating !== undefined ? (
-                      <>
-                        Sand Rating{" "}
-                        <span className="td-num">
-                          {player.sandRating.toFixed(2)}
-                        </span>
-                      </>
-                    ) : (
-                      "Profile connected"
-                    )}
+                <span className="pro-cell-team">
+                  <Avatar name={player.name} size="md" src={player.avatarUrl} />
+                  <span className="pub-row__main">
+                    <b>{player.name}</b>
+                    {player.publicPath ? (
+                      <span className="site-meta">Duna profile</span>
+                    ) : null}
                   </span>
                 </span>
-                {player.publicPath ? (
-                  <Icon name="chevron-right" size="inline" />
-                ) : null}
+                <span className="pub-row__fig">
+                  <small>Sand Rating</small>
+                  <span className="td-num">
+                    {player.sandRating !== undefined
+                      ? player.sandRating.toFixed(2)
+                      : "—"}
+                  </span>
+                </span>
               </>
             );
             return (
               <li key={player.personId ?? player.name}>
                 {player.publicPath ? (
-                  <Link className="site-player" href={player.publicPath}>
+                  <Link
+                    className="pub-row pub-row--link"
+                    href={player.publicPath}
+                  >
                     {body}
                   </Link>
                 ) : (
-                  <span className="site-player">{body}</span>
+                  <div className="pub-row">{body}</div>
                 )}
               </li>
             );
           })}
         </ul>
-      </section>
+      </ProfileSection>
 
-      <section
-        aria-labelledby="archive-title"
-        className="site-wrap site-section"
-      >
-        <h2 className="site-h2" id="archive-title">
-          Official results.
-        </h2>
+      <ProfileSection id="archive-title" title="Official results">
         {team.matches.length === 0 ? (
-          <p className="site-empty">No official results yet.</p>
+          <Quiet>No official results yet.</Quiet>
         ) : (
-          <ul className="site-results">
+          <ul aria-label="Official results" className="pub-rows">
             {team.matches.map((match) => {
               const body = (
                 <>
-                  <span
-                    className="site-result__chip"
-                    data-result={match.result}
-                  >
-                    {match.result === "win" ? (
-                      <Icon name="check" size="chip" />
-                    ) : null}
-                    {match.result === "win"
-                      ? "Win"
-                      : match.result === "loss"
-                        ? "Loss"
-                        : "Final"}
-                  </span>
-                  <span className="site-result__what">
+                  <span className="pub-row__main">
+                    <b>vs {match.opponent}</b>
                     <span className="site-meta">
                       <span className="td-num">
                         {matchDate(match.occurredAt)}
                       </span>{" "}
                       · {match.eventName}
                     </span>
-                    <b>vs. {match.opponent}</b>
                   </span>
-                  <span className="td-num site-result__sets">
-                    {match.sets.map((set) => `${set.a}–${set.b}`).join(" · ")}
+                  <span className="pub-row__fig">
+                    <small>
+                      {match.result === "win"
+                        ? "Win"
+                        : match.result === "loss"
+                          ? "Loss"
+                          : "Final"}
+                    </small>
+                    <span className="td-num">
+                      {match.sets.map((set) => `${set.a}–${set.b}`).join(", ")}
+                    </span>
                   </span>
                 </>
               );
               return (
                 <li key={match.matchId}>
                   {match.canonicalPath ? (
-                    <Link className="site-result" href={match.canonicalPath}>
+                    <Link
+                      className="pub-row pub-row--link"
+                      href={match.canonicalPath}
+                    >
                       {body}
                     </Link>
                   ) : (
-                    <span className="site-result">{body}</span>
+                    <div className="pub-row">{body}</div>
                   )}
                 </li>
               );
             })}
           </ul>
         )}
-      </section>
+      </ProfileSection>
     </main>
   );
 }

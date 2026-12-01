@@ -29,6 +29,7 @@ import {
   ReferenceLine,
   Segmented,
   Select,
+  Surface,
   useAction,
   useOnline,
 } from "@duna/ui/tideline";
@@ -890,13 +891,14 @@ export function AddScoreFlow({
         ) : null}
 
         {step === 3 ? (
-          <section
+          <Surface
             aria-busy={loadPreview.pending || undefined}
             aria-labelledby="as-result"
-            className="as-panel td-rise"
+            as="section"
+            className="as-panel as-panel--summary td-rise"
             key="result"
+            variant="first-light"
           >
-            <p className="site-label">Saved for this browser for 7 days</p>
             <h2
               className="as-panel__title"
               id="as-result"
@@ -905,6 +907,7 @@ export function AddScoreFlow({
             >
               Here’s what this result would do.
             </h2>
+            <p className="as-hint">Saved for this browser for 7 days.</p>
             {preview ? (
               <ResultView
                 draft={draft}
@@ -929,7 +932,7 @@ export function AddScoreFlow({
                 Start over
               </Button>
             </div>
-          </section>
+          </Surface>
         ) : null}
 
         {confirmingStartOver ? (

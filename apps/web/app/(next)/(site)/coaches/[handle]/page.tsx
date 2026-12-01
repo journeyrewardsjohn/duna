@@ -1,4 +1,5 @@
 import "../../detail.css";
+import "./coach.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -11,6 +12,7 @@ import { CoachPage } from "@/components/coach/coach-page";
 import { load } from "@/components/club/load";
 import { serializeGraph } from "@/components/club/structured-data";
 import { clubThemeView } from "@/components/club/theme";
+import { pageViewer } from "@/components/club/viewer";
 import { siteOgImage } from "@/components/site/og";
 import { getServerCaller, getServerContext } from "@/lib/api";
 import { absolutePublicUrl } from "@/lib/pro-seo";
@@ -88,9 +90,10 @@ export default async function CoachRoute({
     throw new Error(`Coach ${handle} did not load`);
   }
   const coach = loaded.value;
-  const [caller, context] = await Promise.all([
+  const [caller, context, viewer] = await Promise.all([
     getServerCaller(),
     getServerContext(),
+    pageViewer(),
   ]);
   const [profiles, storefront] = await Promise.all([
     caller.public.coaches().catch(() => [coach]),
@@ -125,6 +128,7 @@ export default async function CoachRoute({
         coach={coach}
         now={context.now}
         offerings={offerings}
+        signedIn={viewer.signedIn}
       />
     </>
   );

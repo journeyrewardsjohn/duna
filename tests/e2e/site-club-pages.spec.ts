@@ -101,19 +101,31 @@ test.describe("Club, offering, event and coach pages", () => {
     }
   });
 
-  test("the club page: three doors, this week, the card, places, coaches and structured data", async ({
+  test("the club page: its actions, this week, the card, places, coaches and structured data", async ({
     page,
   }) => {
     await page.goto(CLUB);
-    const doors = page.getByRole("navigation", {
-      name: "What you can do here",
-    });
-    for (const door of ["Play", "Train", "Join"]) {
-      await expect(doors.getByText(door, { exact: true })).toBeVisible();
-    }
+    // The first screen: the club's name as the headline and one dark action.
     await expect(
-      page.getByRole("heading", { name: "This week at a glance" }),
+      page
+        .getByRole("main")
+        .getByRole("link", { name: "Book a session" })
+        .first(),
+    ).toHaveAttribute("href", /^\/clubs\/south-bay-volleyball\/products\//);
+    await expect(
+      page
+        .getByRole("main")
+        .getByRole("link", { name: "Message the club" })
+        .first(),
     ).toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        name: /^(This week|Coming up) at South Bay Volleyball Club$/,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.locator("#week").getByRole("link").first(),
+    ).toHaveAttribute("href", /^\/(clubs|events)\//);
     await expect(
       page
         .locator("#train")
@@ -374,11 +386,8 @@ test.describe("Club, offering, event and coach pages", () => {
         ),
       );
       expect(longest, path).toBeLessThanOrEqual(250);
-      // The page's action comes up at the thumb once the hero scrolls away.
-      await expect(page.locator(".club-action")).toHaveAttribute(
-        "data-shown",
-        "true",
-      );
+      // The page's one action floats at the thumb on phones (SiteFab).
+      await expect(page.locator(".site-fab")).toHaveCount(1);
     }
   });
 });

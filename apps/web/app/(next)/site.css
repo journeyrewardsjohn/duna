@@ -273,9 +273,12 @@
       padding: 0;
       border: 0;
       background: none;
-      color: var(--td-link);
+      /* Ink, not blue: a text button reads as a link by its underline. */
+      color: var(--td-text);
       font-weight: 600;
       text-decoration: underline;
+      text-decoration-color: var(--td-line-strong);
+      text-underline-offset: 3px;
       cursor: pointer;
     }
 

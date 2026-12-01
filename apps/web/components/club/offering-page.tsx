@@ -5,17 +5,18 @@ import {
 } from "@duna/core";
 import {
   Chip,
-  ClubMark,
   Icon,
   MembershipCard,
   Notice,
-  OfflineBanner,
-  Rally,
+  SectionHeadline,
 } from "@duna/ui/tideline";
 import Link from "@/components/site/site-link";
 import type { CSSProperties } from "react";
-import { ArrowLink, LinkButton } from "@/components/site/link-button";
-import { ActionBar, type PageAction } from "./action-bar";
+import { LaterClubMark, LaterOfflineBanner } from "@/components/site/kit/later";
+import { LinkButton } from "@/components/site/link-button";
+import { SiteFab } from "@/components/site/site-fab";
+import type { PageAction } from "./action-bar";
+import { DetailSection } from "./cards";
 import {
   allInNote,
   AVAILABILITY_WORDS,
@@ -72,12 +73,21 @@ function faqs(item: Offering) {
 }
 
 /**
- * An offering's public page: what it is, who it is for, when (sessions with
- * the group state and price ladder in the shared words), where, the coach,
- * the price all-in, what happens if the group is too small, cancellation in
- * one sentence, and one action into the existing checkout. Goods show their
- * options and photos; a membership shows the club's card and its terms.
+ * An offering's public page, in the club page's language: the club's mark
+ * and a line, the offering's name as the light headline, its price as the
+ * server sends it and one dark button into the existing checkout; then its
+ * sessions as hairline rows with the time large, what happens if the group
+ * is too small, what it includes, the club's own words, and where. Goods
+ * show their options; a membership shows the club's card and its terms.
  */
+/** "$16.13 all-in · or 2 credits": the card price is the one that is all-in. */
+function allInLine(price: Parameters<typeof offeringPriceLine>[0]): string {
+  const line = offeringPriceLine(price);
+  if (!price.card) return line;
+  const [card, ...rest] = line.split(" · ");
+  return [`${card} all-in`, ...rest].join(" · ");
+}
+
 export function OfferingPage({
   storefront,
   theme,
@@ -130,10 +140,9 @@ export function OfferingPage({
       product: item.title,
       organization: name,
     }),
-    ...(price.card ? { note: `${offeringPriceLine(price)} all-in` } : {}),
   });
 
-  let action: PageAction | undefined;
+  let action: PageAction;
   switch (availability.kind) {
     case "available":
       action = toCheckout(
@@ -189,10 +198,37 @@ export function OfferingPage({
     )
     .slice(0, 3);
   const venue = storefront.venues[0];
+  const factRows = [
+    bestFor ? { term: "Who it's for", value: bestFor } : undefined,
+    facts.minutes
+      ? { term: "How long", value: `${facts.minutes} minutes`, num: true }
+      : undefined,
+    facts.capacity
+      ? {
+          term: "Group",
+          value:
+            facts.capacity === 1
+              ? "Private: one player or a pair"
+              : `Up to ${facts.capacity} players`,
+        }
+      : undefined,
+    item.type === "service"
+      ? {
+          term: "Where",
+          value: facts.online
+            ? "Online"
+            : venue
+              ? `${name}'s courts; the court is confirmed when you book`
+              : "At the club; the court is confirmed when you book",
+        }
+      : undefined,
+    coaches.length ? { term: "Coach", value: coaches.join(", ") } : undefined,
+  ].filter((row): row is NonNullable<typeof row> => Boolean(row));
+  const stage = membership ? "card" : images.length ? "photos" : undefined;
 
   return (
     <main
-      className="club-page club-offering-page"
+      className="club-page of-page"
       data-card={theme.cardStyle}
       data-themed={theme.themed ? "" : undefined}
       data-zone="editorial"
@@ -200,85 +236,39 @@ export function OfferingPage({
       style={theme.style as CSSProperties}
       tabIndex={-1}
     >
-      <OfflineBanner className="site-wrap club-offline" writes="refused" />
-      <nav aria-label="Breadcrumb" className="site-wrap club-crumbs">
-        <Link className="club-crumbs__club" href={`/clubs/${slug}`}>
-          <ClubMark {...club} decorative size="sm" />
-          <span>{name}</span>
-        </Link>
-        <Icon name="chevron-right" size="chip" />
-        <span aria-current="page">{item.title}</span>
-      </nav>
+      <LaterOfflineBanner className="site-wrap club-offline" writes="refused" />
 
       <section
         aria-labelledby="offering-title"
-        className="site-wrap club-offer"
+        className="site-wrap of-hero"
+        data-stage={stage ? "" : undefined}
       >
-        <Rally className="club-offer__copy">
-          <p className="site-label">
-            {subtypeWords(item.subtype)}
-            {AVAILABILITY_WORDS[availability.kind] ? (
-              <Chip
-                className="club-offer__state"
-                kind="status"
-                tone={availability.kind === "members-only" ? "info" : "warning"}
-              >
-                {AVAILABILITY_WORDS[availability.kind]}
-              </Chip>
-            ) : null}
+        <div className="of-hero__copy td-rise">
+          <p className="of-byline">
+            <LaterClubMark {...club} decorative size="md" />
+            <span>
+              {subtypeWords(item.subtype)} at{" "}
+              <Link className="site-lnk" href={`/clubs/${slug}`}>
+                {name}
+              </Link>
+            </span>
           </p>
-          <h1 className="club-display club-display--offer" id="offering-title">
+          <SectionHeadline id="offering-title" level={1}>
             {item.title}
-          </h1>
+          </SectionHeadline>
           {item.shortSummary ? (
             <p className="site-lead">{item.shortSummary}</p>
           ) : null}
-          <dl className="club-facts">
-            {bestFor ? (
-              <div>
-                <dt>Who it&apos;s for</dt>
-                <dd>{bestFor}</dd>
-              </div>
-            ) : null}
-            {facts.minutes ? (
-              <div>
-                <dt>How long</dt>
-                <dd className="club-num">{facts.minutes} minutes</dd>
-              </div>
-            ) : null}
-            {facts.capacity ? (
-              <div>
-                <dt>Group</dt>
-                <dd>
-                  {facts.capacity === 1
-                    ? "Private: one player or a pair"
-                    : `Up to ${facts.capacity} players`}
-                </dd>
-              </div>
-            ) : null}
-            {item.type === "service" ? (
-              <div>
-                <dt>Where</dt>
-                <dd>
-                  {facts.online
-                    ? "Online"
-                    : venue
-                      ? `${name}'s courts; the court is confirmed when you book`
-                      : "At the club; the court is confirmed when you book"}
-                </dd>
-              </div>
-            ) : null}
-            {coaches.length ? (
-              <div>
-                <dt>Coach</dt>
-                <dd>{coaches.join(", ")}</dd>
-              </div>
-            ) : null}
-          </dl>
-          <div className="club-price">
-            <span className="club-price__value club-num">
-              {offeringPriceLine(price)}
-            </span>
+          {AVAILABILITY_WORDS[availability.kind] ? (
+            <Chip
+              kind="status"
+              tone={availability.kind === "members-only" ? "info" : "warning"}
+            >
+              {AVAILABILITY_WORDS[availability.kind]}
+            </Chip>
+          ) : null}
+          <div className="of-price">
+            <span className="of-price__value club-num">{allInLine(price)}</span>
             {allInNote(price.card) ? (
               <span className="site-meta">{allInNote(price.card)}</span>
             ) : null}
@@ -289,83 +279,84 @@ export function OfferingPage({
               still message the club to book.
             </Notice>
           ) : null}
-          {action ? (
-            <div className="site-actions" id="join">
-              <LinkButton href={action.href} size="lg" variant="primary">
-                {action.label}
-              </LinkButton>
-            </div>
-          ) : null}
+          <div className="site-actions" id="join">
+            <LinkButton
+              className="site-wide-only"
+              href={action.href}
+              size="lg"
+              variant="primary"
+            >
+              {action.label}
+            </LinkButton>
+          </div>
           {!viewer.signedIn && availability.kind === "available" ? (
             <p className="site-meta">
               You&apos;ll sign in or create a free account, then come straight
               back to this.
             </p>
           ) : null}
-        </Rally>
-        <div className="club-offer__stage td-rise">
-          {membership ? (
-            <div className="club-join__card">
-              <MembershipCard
-                art={
-                  theme.color
-                    ? { source: "colour", color: theme.color }
-                    : undefined
-                }
-                chip={item.variants[0]?.title}
-                club={club}
-                label={`${name} membership card, as it will look in your wallet`}
-                member={viewer.name ?? "Your name"}
-                motion="still"
-                number={null}
-                pass={null}
-                plan={item.title}
-                status="active"
-              />
-              <p className="site-meta club-join__caption">
-                {viewer.name
-                  ? "Your card, with your name."
-                  : "Your card, with your name on it once you join."}
-              </p>
-            </div>
-          ) : images.length ? (
-            <div
-              className="club-gallery"
-              data-count={Math.min(images.length, 4)}
-            >
-              {images.slice(0, 4).map((image) => (
-                <div className="site-photo club-gallery__photo" key={image.url}>
-                  <img
-                    alt={image.alt}
-                    className="site-photo__image"
-                    decoding="async"
-                    src={image.url}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div
-              aria-hidden="true"
-              className="club-hero__placeholder club-offer__placeholder"
-            >
-              <ClubMark {...club} decorative size="2xl" />
-            </div>
-          )}
         </div>
+        {stage === "card" ? (
+          <div className="of-hero__stage of-card td-rise">
+            <MembershipCard
+              art={
+                theme.color
+                  ? { source: "colour", color: theme.color }
+                  : undefined
+              }
+              chip={item.variants[0]?.title}
+              club={club}
+              label={`${name} membership card, as it will look in your wallet`}
+              member={viewer.name ?? "Your name"}
+              motion="still"
+              number={null}
+              pass={null}
+              plan={item.title}
+              status="active"
+            />
+            <p className="site-meta">
+              {viewer.name
+                ? "Your card, with your name."
+                : "Your card, with your name on it once you join."}
+            </p>
+          </div>
+        ) : stage === "photos" ? (
+          <div
+            className="of-hero__stage of-photos td-rise"
+            data-count={Math.min(images.length, 3)}
+          >
+            {images.slice(0, 3).map((image, index) => (
+              <div className="site-photo of-photos__photo" key={image.url}>
+                <img
+                  alt={image.alt}
+                  className="site-photo__image"
+                  decoding="async"
+                  fetchPriority={index === 0 ? "high" : undefined}
+                  src={image.url}
+                />
+              </div>
+            ))}
+          </div>
+        ) : null}
       </section>
 
-      {sessions.length > 0 ? (
-        <section
-          aria-labelledby="sessions-title"
-          className="site-wrap club-section"
-        >
-          <div className="club-section__head">
-            <p className="site-label">When</p>
-            <h2 className="club-h2" id="sessions-title">
-              Next sessions
-            </h2>
-          </div>
+      {factRows.length ? (
+        <section aria-label="At a glance" className="site-wrap of-facts-wrap">
+          <dl className="of-facts">
+            {factRows.map((row) => (
+              <div key={row.term}>
+                <dt>{row.term}</dt>
+                <dd className={"num" in row ? "club-num" : undefined}>
+                  {row.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
+
+      {sessions.length ? (
+        <DetailSection id="sessions" title="Next sessions">
           <SessionList
             clubName={name}
             item={item}
@@ -374,7 +365,7 @@ export function OfferingPage({
             showLadder
           />
           {minimum || cancellation ? (
-            <dl className="club-policies club-policies--inline">
+            <dl className="of-rules">
               {minimum ? (
                 <div>
                   <dt>If the group is too small</dt>
@@ -389,9 +380,9 @@ export function OfferingPage({
               ) : null}
             </dl>
           ) : null}
-        </section>
+        </DetailSection>
       ) : item.type === "service" ? (
-        <section className="site-wrap club-section" aria-label="When">
+        <section aria-label="When" className="site-wrap site-sec">
           <p className="site-body">
             No dates are published right now. Times are offered when you book,
             from the coach&apos;s and the club&apos;s calendars.
@@ -399,23 +390,14 @@ export function OfferingPage({
         </section>
       ) : null}
 
-      {item.type === "good" && item.variants.length > 0 ? (
-        <section
-          aria-labelledby="options-title"
-          className="site-wrap club-section"
-        >
-          <div className="club-section__head">
-            <p className="site-label">Options</p>
-            <h2 className="club-h2" id="options-title">
-              Choose at checkout
-            </h2>
-          </div>
-          <ul className="club-options">
+      {item.type === "good" && item.variants.length ? (
+        <DetailSection id="options" title="Choose at checkout">
+          <ul className="of-rows">
             {item.variants.map((variant) => {
               const variantPrice = offeringPrice(item, variant.id).card;
               const left = variant.availableQuantity;
               return (
-                <li className="club-option" key={variant.id}>
+                <li className="of-option" key={variant.id}>
                   <span>
                     <strong>{variant.title}</strong>
                     {Object.entries(variant.optionCoordinates).length ? (
@@ -441,24 +423,13 @@ export function OfferingPage({
               );
             })}
           </ul>
-        </section>
+        </DetailSection>
       ) : null}
 
-      {includes.length > 0 || terms ? (
-        <section
-          aria-labelledby="includes-title"
-          className="site-wrap club-section"
-        >
-          <div className="club-section__head">
-            <p className="site-label">
-              {membership ? "Membership" : "Included"}
-            </p>
-            <h2 className="club-h2" id="includes-title">
-              What it includes
-            </h2>
-          </div>
+      {includes.length || terms ? (
+        <DetailSection id="includes" title="What it includes">
           {includes.length ? (
-            <ul className="club-join__includes">
+            <ul className="of-includes">
               {includes.map((line) => (
                 <li key={line}>
                   <Icon name="check" size="inline" /> {line}
@@ -467,49 +438,34 @@ export function OfferingPage({
             </ul>
           ) : null}
           {terms ? (
-            <div className="club-terms">
-              <h3 className="club-h3">Terms</h3>
+            <div className="of-terms">
+              <h3 className="site-h4">Terms</h3>
               <p className="site-body">{terms}</p>
             </div>
           ) : null}
-        </section>
+        </DetailSection>
       ) : null}
 
       {item.description || steps.length ? (
-        <section
-          aria-labelledby="about-title"
-          className="site-wrap club-section"
-        >
-          <div className="club-section__head">
-            <p className="site-label">About</p>
-            <h2 className="club-h2" id="about-title">
-              From {name}
-            </h2>
-          </div>
+        <DetailSection id="about" title={`From ${name}`}>
           {item.description ? (
             <ClubWords club={name}>
               {paragraphs(item.description).join("\n\n")}
             </ClubWords>
           ) : null}
           {steps.length ? (
-            <ol className="club-steps">
+            <ol className="of-steps">
               {steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ol>
           ) : null}
-        </section>
+        </DetailSection>
       ) : null}
 
       {questions.length ? (
-        <section aria-labelledby="faq-title" className="site-wrap club-section">
-          <div className="club-section__head">
-            <p className="site-label">Questions</p>
-            <h2 className="club-h2" id="faq-title">
-              Good to know
-            </h2>
-          </div>
-          <div className="club-faq">
+        <DetailSection id="faq" title="Good to know">
+          <div className="of-faq">
             {questions.map((faq) => (
               <details key={faq.question}>
                 <summary>{faq.question}</summary>
@@ -517,58 +473,43 @@ export function OfferingPage({
               </details>
             ))}
           </div>
-        </section>
+        </DetailSection>
       ) : null}
 
       {item.type === "service" && venue && !facts.online ? (
-        <section
-          aria-labelledby="where-title"
-          className="site-wrap club-section"
-        >
-          <div className="club-section__head">
-            <p className="site-label">Where</p>
-            <h2 className="club-h2" id="where-title">
-              Where {name} plays
-            </h2>
+        <DetailSection id="where" title={`Where ${name} plays`}>
+          <div className="of-map">
+            <PlaceMap
+              address={addressLine(venue)}
+              latitude={venue.latitude}
+              longitude={venue.longitude}
+              name={venue.name}
+            />
           </div>
-          <PlaceMap
-            address={addressLine(venue)}
-            latitude={venue.latitude}
-            longitude={venue.longitude}
-            name={venue.name}
-          />
-        </section>
+        </DetailSection>
       ) : null}
 
       {siblings.length ? (
-        <section
-          aria-labelledby="more-title"
-          className="site-wrap club-section"
-        >
-          <div className="club-section__head">
-            <p className="site-label">More at {name}</p>
-            <h2 className="club-h2" id="more-title">
-              You might also like
-            </h2>
-          </div>
-          <ul className="club-more">
+        <DetailSection id="more" title={`More at ${name}`}>
+          <ul className="of-rows">
             {siblings.map((sibling) => (
-              <li key={sibling.id}>
-                <ArrowLink href={`/clubs/${slug}/products/${sibling.slug}`}>
+              <li className="of-more" key={sibling.id}>
+                <Link
+                  className="site-link"
+                  href={`/clubs/${slug}/products/${sibling.slug}`}
+                >
                   {sibling.title}
-                </ArrowLink>
+                </Link>
                 <span className="site-meta club-num">
                   {offeringPriceLine(offeringPrice(sibling))}
                 </span>
               </li>
             ))}
           </ul>
-        </section>
+        </DetailSection>
       ) : null}
 
-      {action ? (
-        <ActionBar label={`${item.title} at ${name}`} primary={action} />
-      ) : null}
+      <SiteFab href={action.href} icon="schedule" label={action.label} />
     </main>
   );
 }

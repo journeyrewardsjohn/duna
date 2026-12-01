@@ -123,13 +123,16 @@ test.describe("honest provider states answer 200, not an error", () => {
 test.describe("the discovery map", () => {
   test.use({ persona: "visitor" });
 
-  test("shows the kit's not-configured state with no map key", async ({
+  test("says the map isn't available, without set-up wording, with no map key", async ({
     page,
   }) => {
     await page.goto("/discover/map");
     await expect(
-      page.getByText("The discovery map isn't set up yet"),
+      page.getByText("The map isn’t available yet. The list has every result."),
     ).toBeVisible();
+    await expect(page.getByText(/map key|isn't set up|Duna team/)).toHaveCount(
+      0,
+    );
     await expect(page.getByText(/Opening the world of sand/)).toHaveCount(0);
   });
 });

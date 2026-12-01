@@ -3850,6 +3850,8 @@ const playerRouter = router({
     .input(
       z.object({
         query: z.string().trim().max(120).default(""),
+        // One match by id: its film details for a second camera.
+        matchId: z.uuid().optional(),
       }),
     )
     .output(z.array(videoAssociationOptionSchema).readonly())
@@ -3857,8 +3859,9 @@ const playerRouter = router({
       try {
         return await searchVideoAssociations(
           ctx.actor!.personId,
-          input.query,
+          input.matchId ? "" : input.query,
           ctx.now,
+          input.matchId,
         );
       } catch (error) {
         return throwDomainError(error);

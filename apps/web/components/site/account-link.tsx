@@ -1,7 +1,8 @@
 "use client";
 
 import { buttonClassName } from "@duna/ui/tideline";
-import { useAuth } from "@workos-inc/authkit-nextjs/components";
+import { type ComponentType, useEffect, useState } from "react";
+import { firstViewSettled } from "./first-view";
 import { siteLinks } from "./links";
 
 interface AccountLinkProps {
@@ -45,13 +46,41 @@ function SignIn({ block }: { readonly block?: boolean }) {
   );
 }
 
+type SessionProbe = ComponentType<{
+  readonly onSignedIn: (signedIn: boolean) => void;
+}>;
+
+/**
+ * Whether the visitor is signed in, asked once the first screen has settled.
+ * The session provider and its request are loaded then, for this link alone:
+ * no provider wraps the public pages, so a page that is read and left never
+ * pays for a session it did not need.
+ */
 function SignedInAware({ block }: { readonly block?: boolean }) {
-  const { loading, user } = useAuth();
-  if (loading || !user) return <SignIn block={block} />;
+  const [Probe, setProbe] = useState<SessionProbe | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void firstViewSettled()
+      .then(() => import("./account-session"))
+      .then((module) => {
+        if (live) setProbe(() => module.AccountSession);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
   return (
-    <AccountButton block={block} href={siteLinks.app}>
-      Open Duna
-    </AccountButton>
+    <>
+      {Probe ? <Probe onSignedIn={setSignedIn} /> : null}
+      {signedIn ? (
+        <AccountButton block={block} href={siteLinks.app}>
+          Open Duna
+        </AccountButton>
+      ) : (
+        <SignIn block={block} />
+      )}
+    </>
   );
 }
 

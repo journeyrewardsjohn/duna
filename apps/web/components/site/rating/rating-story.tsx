@@ -1,6 +1,6 @@
 "use client";
 
-import { NetScore, RatingRing } from "@duna/ui/tideline";
+import { NetScore, RatingRing, Surface } from "@duna/ui/tideline";
 import { useEffect, useState } from "react";
 import { usePlayOnce } from "../use-play-once";
 
@@ -115,9 +115,12 @@ export function RatingStory() {
           </li>
         ))}
       </ol>
-      <div className="td site-story-rating__panel" data-theme="dark">
-        <div className="site-story-rating__head">
-          <span className="site-label">Example match</span>
+      <Surface
+        className="td sr-story-panel"
+        data-theme="dark"
+        variant="night-court"
+      >
+        <div className="sr-story-panel__head">
           <span className="site-example">Example</span>
         </div>
         <NetScore
@@ -159,7 +162,7 @@ export function RatingStory() {
         >
           Play it again
         </button>
-      </div>
+      </Surface>
     </div>
   );
 }

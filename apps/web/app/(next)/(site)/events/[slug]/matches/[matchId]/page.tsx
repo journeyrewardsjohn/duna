@@ -3,11 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { load } from "@/components/club/load";
-import {
-  EventSubPage,
-  loadEventFrame,
-  loadPublicEvent,
-} from "@/components/live/event-frame";
+import { loadEventFrame, loadPublicEvent } from "@/components/live/event-frame";
+import { EventSubPage } from "@/components/live/event-sub-page";
 import { matchTeams, UUID_PATTERN } from "@/components/live/live-model";
 import { MatchWatch } from "@/components/live/match-view";
 import { KeepScoreOffer } from "@/components/live/score-offer";

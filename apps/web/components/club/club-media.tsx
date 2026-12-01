@@ -16,12 +16,14 @@ export function ClubMedia({
   poster,
   alt,
   priority = false,
+  className,
 }: {
   readonly kind: "image" | "video";
   readonly url: string;
   readonly poster?: string;
   readonly alt: string;
   readonly priority?: boolean;
+  readonly className?: string;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLVideoElement>(null);
@@ -72,13 +74,16 @@ export function ClubMedia({
 
   const still = kind === "image" ? url : poster;
   return (
-    <div className="site-photo club-media" ref={frame}>
+    <div
+      className={`site-photo${className ? ` ${className}` : ""}`}
+      ref={frame}
+    >
       {still ? (
         // The club's own media from its upload: a plain, sized image (the
         // frame fixes the ratio, so nothing moves when it arrives).
         <img
           alt={alt}
-          className="site-photo__image club-media__image"
+          className="site-photo__image"
           decoding="async"
           fetchPriority={priority ? "high" : undefined}
           loading={priority ? "eager" : "lazy"}
@@ -89,7 +94,7 @@ export function ClubMedia({
         <video
           aria-label={still ? undefined : alt}
           aria-hidden={still ? true : undefined}
-          className="site-photo__video club-media__video"
+          className="site-photo__video"
           data-ready=""
           loop
           muted

@@ -1052,11 +1052,17 @@ export async function searchVideoAssociations(
   personId: string,
   query: string,
   now = new Date(),
+  /**
+   * One match by id, whatever its age and whoever is asking: what a phone
+   * invited to film that match as another camera needs to set itself up.
+   */
+  matchId?: string,
 ): Promise<
   readonly {
     type: "event" | "match";
     id: string;
     eventId?: string;
+    eventSlug?: string;
     title: string;
     subtitle: string;
     associated: boolean;
@@ -1104,6 +1110,7 @@ export async function searchVideoAssociations(
       .select({
         id: matches.id,
         eventId: sessions.id,
+        eventSlug: sessions.slug,
         eventTitle: sessions.title,
         eventVenueId: sessions.venueId,
         matchVenueId: matches.venueId,
@@ -1117,6 +1124,7 @@ export async function searchVideoAssociations(
       .from(matches)
       .innerJoin(divisions, eq(matches.divisionId, divisions.id))
       .innerJoin(sessions, eq(divisions.sessionId, sessions.id))
+      .where(matchId ? eq(matches.id, matchId) : undefined)
       .orderBy(desc(matches.scheduledAt))
       .limit(150),
   ]);
@@ -1242,6 +1250,7 @@ export async function searchVideoAssociations(
         type: "match" as const,
         id: match.id,
         eventId: match.eventId,
+        eventSlug: match.eventSlug ?? undefined,
         title,
         subtitle: `${match.eventTitle} · ${match.status}`,
         associated,
@@ -1262,6 +1271,7 @@ export async function searchVideoAssociations(
         match.subtitle.toLowerCase().includes(queryLower),
     )
     .slice(0, 50);
+  if (matchId) return matchesResult.filter((match) => match.id === matchId);
   return [...eventsResult, ...matchesResult].sort(
     (left, right) =>
       Number(right.associated) - Number(left.associated) ||

@@ -129,6 +129,26 @@ describe("a bracket match as drawn", () => {
     expect(data.meta).toBe("Court 7, 12:00 PM");
   });
 
+  it("links a match whose teams are known to its page, when given the event", () => {
+    expect(matchData(semiTwo, TZ, new Set(), "sunset-open").href).toBe(
+      `/events/sunset-open/matches/${semiTwo.id}`,
+    );
+    // Undecided sides: nothing to watch yet. No event: no address to build.
+    expect(matchData(final, TZ, new Set(), "sunset-open").href).toBeUndefined();
+    expect(matchData(semiTwo, TZ).href).toBeUndefined();
+    const linked = bracketSections(
+      snapshot.divisions[0]!,
+      TZ,
+      new Set(),
+      "sunset-open",
+    ).flatMap((section) =>
+      section.rounds.flatMap((round) =>
+        round.matches.flatMap((match) => (match.href ? [match.id] : [])),
+      ),
+    );
+    expect(linked).toEqual([semiOne.id, semiTwo.id]);
+  });
+
   it("names a junior's team exactly as the server sent it", () => {
     const text = JSON.stringify([
       matchData(semiTwo, TZ),

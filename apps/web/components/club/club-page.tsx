@@ -3,28 +3,32 @@ import type {
   PublicCoach,
   PublicOrganizationStorefront,
 } from "@duna/api";
-import { formatVenueTime } from "@duna/core";
 import {
   Chip,
-  ClubMark,
   EmptyState,
   ErrorState,
+  Glass,
+  GlassCard,
   Icon,
   MembershipCard,
-  OfflineBanner,
-  Rally,
+  SectionHeadline,
+  Surface,
 } from "@duna/ui/tideline";
 import Link from "@/components/site/site-link";
 import type { CSSProperties } from "react";
+import { LaterClubMark, LaterOfflineBanner } from "@/components/site/kit/later";
 import { ArrowLink, LinkButton } from "@/components/site/link-button";
 import { siteLinks } from "@/components/site/links";
+import { Reveal } from "@/components/site/reveal";
+import { SiteFab } from "@/components/site/site-fab";
+import { eventPhase, lowestEntry, PHASE_WORDS } from "../event/event-model";
+import type { PageAction } from "./action-bar";
 import {
-  eventPhase,
-  eventWhen,
-  lowestEntry,
-  PHASE_WORDS,
-} from "../event/event-model";
-import { ActionBar, type PageAction } from "./action-bar";
+  DetailSection,
+  initials,
+  ScheduleCardLink,
+  type ScheduleCard,
+} from "./cards";
 import { ClubMedia } from "./club-media";
 import {
   allInNote,
@@ -33,25 +37,19 @@ import {
   minimumSentence,
   offeringAvailability,
   offeringDoor,
+  offeringImages,
   offeringIncludes,
   offeringPrice,
   offeringPriceLine,
   priceWords,
+  serviceFacts,
   sessionState,
   subtypeWords,
   upcoming,
   type Door,
   type Offering,
 } from "./offers";
-import {
-  addressLine,
-  ClubWords,
-  PlaceMap,
-  Section,
-  SessionChip,
-  SessionList,
-  sessionWhen,
-} from "./parts";
+import { addressLine, ClubWords, PlaceMap, SessionList } from "./parts";
 import type { ClubThemeView } from "./theme";
 import { actionHref } from "./viewer";
 
@@ -75,44 +73,8 @@ export interface ClubPageProps {
 const productHref = (slug: string, item: Pick<Offering, "slug">) =>
   `/clubs/${slug}/products/${item.slug}`;
 
-const DOORS: readonly {
-  readonly door: Exclude<Door, "shop">;
-  readonly label: string;
-  readonly title: string;
-  readonly icon: "play" | "lesson" | "member-card";
-  readonly empty: string;
-}[] = [
-  {
-    door: "play",
-    label: "Play",
-    title: "Open play and pickup",
-    icon: "play",
-    empty: "No open play published yet.",
-  },
-  {
-    door: "train",
-    label: "Train",
-    title: "Lessons, groups and clinics",
-    icon: "lesson",
-    empty: "No coaching published yet.",
-  },
-  {
-    door: "join",
-    label: "Join",
-    title: "Memberships",
-    icon: "member-card",
-    empty: "No membership on sale yet.",
-  },
-];
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0] ?? "")
-    .join("")
-    .toUpperCase();
-}
+const WEEK_MS = 7 * 24 * 3_600_000;
+const RAIL_MAX = 4;
 
 /** The next session across a set of offerings, with its offering. */
 function soonest(items: readonly Offering[], now: Date) {
@@ -127,7 +89,45 @@ function soonest(items: readonly Offering[], now: Date) {
     )[0];
 }
 
-/** The public club page (website.md §2.1: "Book / Register / Follow"). */
+/** "Open play, coaching and memberships at Pier Courts and Westside Gym." */
+function factualLead(input: {
+  readonly doors: Readonly<Record<Door, number>>;
+  readonly venues: readonly string[];
+  readonly where: string;
+}): string | undefined {
+  const kinds = [
+    input.doors.play ? "Open play" : undefined,
+    input.doors.train ? "coaching" : undefined,
+    input.doors.join ? "memberships" : undefined,
+  ].filter((part): part is string => Boolean(part));
+  const list = (parts: readonly string[]) =>
+    parts.length < 2
+      ? (parts[0] ?? "")
+      : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  const what = list(kinds);
+  const place = input.venues.length
+    ? `at ${list(input.venues.slice(0, 3))}`
+    : input.where
+      ? `in ${input.where}`
+      : "";
+  if (!what && !place) return undefined;
+  const sentence = [
+    what ? what[0]!.toUpperCase() + what.slice(1) : "Courts",
+    place,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return `${sentence}.`;
+}
+
+/**
+ * The public club page (Tideline 5, board "Club page"): the club's mark and
+ * its name as the page's headline on white, its own words, the actions,
+ * then its own photographs; the week as a rail of photo cards; what it
+ * offers in hairline rows with the price as the server sends it; the
+ * membership card on Night court with the prices in a glass-framed card; coaches as
+ * portraits; places, policies and contact in the same quiet language.
+ */
 export function ClubPage({
   storefront,
   theme,
@@ -165,99 +165,125 @@ export function ClubPage({
   const openForBooking =
     catalog.length > 0 || clubEvents.length > 0 || Boolean(catalogError);
 
-  const club = {
-    name,
-    color: theme.color,
-    ...theme.mark,
-  };
+  const club = { name, color: theme.color, ...theme.mark };
   const place =
     storefront.venues[0]?.locality ?? storefront.contact.locality ?? undefined;
   const region =
     storefront.venues[0]?.administrativeArea ??
     storefront.contact.administrativeArea;
   const where = [place, region].filter(Boolean).join(", ");
+  const lead =
+    theme.tagline ??
+    theme.summary ??
+    factualLead({
+      doors: {
+        play: play.length,
+        train: train.length,
+        join: plans.length,
+        shop: shop.length,
+      },
+      venues: storefront.venues.map((venue) => venue.name),
+      where,
+    });
+  // The club's longer words, when its tagline already leads.
+  const words = theme.tagline && theme.summary ? theme.summary : undefined;
 
   // ---------- Actions ----------
   const next = soonest([...play, ...train], now);
   const membership = memberships[0];
   const membershipPrice = membership ? offeringPrice(membership) : undefined;
-  const messageTarget = `/app/messages?club=${encodeURIComponent(slug)}`;
-  // Messages reach the club's team in Duna (signed in; a visitor signs in
-  // first and comes back to the conversation).
-  const messageAction: PageAction = {
-    label: "Message the club",
-    href: actionHref({ signedIn: viewer.signedIn, target: messageTarget }),
-  };
-  const bookAction: PageAction | undefined = next
-    ? {
-        label: "Book a session",
-        href: productHref(slug, next.item),
-        note: `${next.item.title} · ${sessionWhen(next.occurrence).day} ${sessionWhen(next.occurrence).time}`,
-      }
+  const messageHref = actionHref({
+    signedIn: viewer.signedIn,
+    target: `/app/messages?club=${encodeURIComponent(slug)}`,
+  });
+  const joinHref = membership
+    ? `${productHref(slug, membership)}#join`
+    : undefined;
+  const primary: PageAction = next
+    ? { label: "Book a session", href: productHref(slug, next.item) }
     : clubEvents[0]
-      ? {
-          label: "Register",
-          href: `/events/${clubEvents[0].slug}`,
-          note: clubEvents[0].title,
-        }
-      : undefined;
-  const joinAction: PageAction | undefined =
-    membership && membershipPrice?.card
-      ? {
-          label: `Join for ${priceWords(membershipPrice.card)}`,
-          href: `${productHref(slug, membership)}#join`,
-          note: theme.membershipProgramName ?? membership.title,
-        }
-      : undefined;
-  const primary = bookAction ?? joinAction ?? messageAction;
-  const sectionActions: Record<string, PageAction> = {
-    ...(bookAction
-      ? { play: bookAction, train: bookAction, week: bookAction }
-      : {}),
-    ...(joinAction ? { join: joinAction } : {}),
-    contact: messageAction,
-    places: messageAction,
-  };
+      ? { label: "Register", href: `/events/${clubEvents[0].slug}` }
+      : joinHref && membershipPrice?.card
+        ? {
+            label: `Join for ${priceWords(membershipPrice.card)}`,
+            href: joinHref,
+          }
+        : { label: "Message the club", href: messageHref };
 
-  // ---------- This week ----------
-  const weekEnd = now.getTime() + 7 * 24 * 3_600_000;
-  const week = [
-    ...[...play, ...train].flatMap((item) =>
-      upcoming(item, now)
-        .filter((occurrence) => Date.parse(occurrence.startsAt) < weekEnd)
-        .map((occurrence) => ({
-          key: occurrence.key,
-          at: occurrence.startsAt,
-          zone: occurrence.timezone,
-          title: item.title,
-          href: productHref(slug, item),
-          state: sessionState({ item, occurrence, clubName: name, now }),
-          chip: undefined as string | undefined,
-          live: false,
-        })),
+  // ---------- The club's own photographs ----------
+  const photos = [
+    ...(theme.hero
+      ? [
+          {
+            ...theme.hero,
+            alt: `${name}: the club's own ${theme.hero.kind === "video" ? "film" : "photograph"}`,
+          },
+        ]
+      : []),
+    ...storefront.venues.flatMap((venue) =>
+      venue.imageUrl
+        ? [{ kind: "image" as const, url: venue.imageUrl, alt: venue.name }]
+        : [],
     ),
-    ...clubEvents
-      .filter((event) => Date.parse(event.startsAt) < weekEnd)
-      .map((event) => ({
+  ]
+    .filter(
+      (photo, index, all) =>
+        all.findIndex((other) => other.url === photo.url) === index,
+    )
+    .slice(0, 3);
+
+  // ---------- This week (or, if nothing this week, what comes next) ----------
+  const sessions: (ScheduleCard & { at: number })[] = [
+    ...[...play, ...train].flatMap((item) => {
+      const facts = serviceFacts(item);
+      const image = offeringImages(item)[0]?.url;
+      const price = offeringPriceLine(offeringPrice(item));
+      return upcoming(item, now).map((occurrence) => {
+        const state = sessionState({ item, occurrence, clubName: name, now });
+        return {
+          key: occurrence.key,
+          at: Date.parse(occurrence.startsAt),
+          href: productHref(slug, item),
+          title: item.title,
+          line: [
+            subtypeWords(item.subtype),
+            facts.minutes ? `${facts.minutes} min` : undefined,
+          ]
+            .filter(Boolean)
+            .join(", "),
+          startsAt: occurrence.startsAt,
+          timezone: occurrence.timezone,
+          kind: item.subtype,
+          ...(image ? { imageUrl: image } : {}),
+          ...(state ? { status: state.status } : {}),
+          price,
+        };
+      });
+    }),
+    ...clubEvents.map((event) => {
+      const phase = eventPhase(event);
+      const image = event.media?.find((media) => media.kind === "image")?.url;
+      const entry = lowestEntry(event);
+      return {
         key: event.id,
-        at: event.startsAt,
-        zone: event.timezone,
-        title: event.title,
+        at: Date.parse(event.startsAt),
         href: `/events/${event.slug}`,
-        state: undefined,
-        chip: PHASE_WORDS[eventPhase(event)],
-        live: eventPhase(event) === "live",
-      })),
-  ].toSorted((left, right) => Date.parse(left.at) - Date.parse(right.at));
-  const weekDays = new Map<string, typeof week>();
-  for (const entry of week) {
-    const day = formatVenueTime(entry.at, entry.zone, "en-US", {
-      weekday: "long",
-      month: "short",
-      day: "numeric",
-    });
-    weekDays.set(day, [...(weekDays.get(day) ?? []), entry]);
-  }
+        title: event.title,
+        line: [subtypeWords(event.kind), event.venueName]
+          .filter(Boolean)
+          .join(", "),
+        startsAt: event.startsAt,
+        timezone: event.timezone,
+        kind: event.kind,
+        ...(image ? { imageUrl: image } : {}),
+        status: PHASE_WORDS[phase],
+        price: `${entry.from ? "From " : ""}${entry.price.label}`,
+        live: phase === "live",
+      };
+    }),
+  ].toSorted((left, right) => left.at - right.at);
+  const thisWeek = sessions.filter((card) => card.at < now.getTime() + WEEK_MS);
+  const rail = (thisWeek.length ? thisWeek : sessions).slice(0, RAIL_MAX);
 
   // ---------- Policies (the club's published rules, in plain words) ----------
   const policies = [...play, ...train]
@@ -269,89 +295,86 @@ export function ClubPage({
     })
     .slice(0, 6);
 
-  const style = {
-    ...theme.style,
-  } as CSSProperties;
-
-  const heroMedia = theme.hero;
-  const doorItems: Readonly<
-    Record<Exclude<Door, "shop">, readonly Offering[]>
-  > = { play, train, join: plans };
-
   return (
     <main
-      className="club-page"
+      className="club-page cl-page"
       data-card={theme.cardStyle}
-      data-layout={theme.layout}
       data-themed={theme.themed ? "" : undefined}
       data-zone="editorial"
       id="main"
-      style={style}
+      style={theme.style as CSSProperties}
       tabIndex={-1}
     >
-      <OfflineBanner className="site-wrap club-offline" writes="refused" />
+      <LaterOfflineBanner className="site-wrap club-offline" writes="refused" />
 
-      {/* ---------- Hero ---------- */}
-      <section
-        aria-labelledby="club-title"
-        className="site-wrap club-hero"
-        data-media={heroMedia ? heroMedia.kind : "none"}
-      >
-        <Rally className="club-hero__copy">
-          <div className="club-hero__identity">
-            <ClubMark {...club} decorative size="xl" />
-            <p className="site-label">
-              {where ? `Club · ${where}` : "Club on Duna"}
-            </p>
-          </div>
-          <h1 className="club-display" id="club-title">
+      {/* ---------- First screen ---------- */}
+      <section aria-labelledby="club-title" className="site-wrap cl-hero">
+        <div className="cl-hero__copy td-rise">
+          <LaterClubMark {...club} decorative size="lg" />
+          <SectionHeadline id="club-title" level={1}>
             {name}
-          </h1>
-          {theme.tagline ? (
-            <p className="site-lead club-hero__tagline">{theme.tagline}</p>
-          ) : null}
-          {openForBooking ? (
-            <div className="site-actions club-hero__actions">
-              <LinkButton href={primary.href} size="lg" variant="primary">
+          </SectionHeadline>
+          {lead ? <p className="site-lead">{lead}</p> : null}
+          <div className="site-actions cl-hero__actions">
+            {openForBooking ? (
+              <LinkButton
+                className="site-wide-only"
+                href={primary.href}
+                size="lg"
+                variant="primary"
+              >
                 {primary.label}
               </LinkButton>
-              {joinAction && primary !== joinAction ? (
-                <LinkButton href="#join" size="lg" variant="secondary">
-                  Membership
-                </LinkButton>
-              ) : null}
-            </div>
-          ) : null}
-          {theme.summary ? (
-            <ClubWords club={name}>{theme.summary}</ClubWords>
-          ) : null}
-        </Rally>
-        <div className="club-hero__stage td-rise">
-          {heroMedia ? (
-            <ClubMedia
-              alt={`${name}: the club's own ${heroMedia.kind === "video" ? "film" : "photograph"}`}
-              kind={heroMedia.kind}
-              poster={heroMedia.poster}
-              priority
-              url={heroMedia.url}
-            />
-          ) : (
-            <div aria-hidden="true" className="club-hero__placeholder">
-              <ClubMark {...club} decorative size="hero" />
-            </div>
-          )}
+            ) : null}
+            {membership && primary.href !== joinHref ? (
+              <LinkButton href="#join" variant="secondary">
+                Membership
+              </LinkButton>
+            ) : null}
+            <Link className="site-link" href={messageHref}>
+              Message the club
+            </Link>
+          </div>
         </div>
+        {photos.length ? (
+          <div className="cl-trio td-rise" data-count={photos.length}>
+            {photos.map((photo, index) =>
+              photo.kind === "video" ? (
+                <ClubMedia
+                  alt={photo.alt}
+                  className="cl-trio__photo"
+                  key={photo.url}
+                  kind="video"
+                  poster={"poster" in photo ? photo.poster : undefined}
+                  priority={index === 0}
+                  url={photo.url}
+                />
+              ) : (
+                <div className="site-photo cl-trio__photo" key={photo.url}>
+                  <img
+                    alt={photo.alt}
+                    className="site-photo__image"
+                    decoding="async"
+                    fetchPriority={index === 0 ? "high" : undefined}
+                    loading={index === 0 ? "eager" : "lazy"}
+                    src={photo.url}
+                  />
+                </div>
+              ),
+            )}
+          </div>
+        ) : null}
       </section>
 
       {!openForBooking ? (
-        <section className="site-wrap club-section" aria-label="Booking">
+        <section aria-label="Booking" className="site-wrap site-sec">
           <EmptyState
             actions={
               <>
                 <LinkButton href={siteLinks.findGame} variant="primary">
                   Find a game nearby
                 </LinkButton>
-                <LinkButton href={messageAction.href} variant="secondary">
+                <LinkButton href={messageHref} variant="secondary">
                   Message the club
                 </LinkButton>
               </>
@@ -363,66 +386,8 @@ export function ClubPage({
         </section>
       ) : null}
 
-      {/* ---------- Three doors ---------- */}
-      {openForBooking ? (
-        <nav aria-label="What you can do here" className="site-wrap club-doors">
-          <Rally className="club-doors__grid">
-            {DOORS.map((door) => {
-              const items = doorItems[door.door];
-              const first =
-                door.door === "join" ? undefined : soonest(items, now);
-              const state = first
-                ? sessionState({
-                    item: first.item,
-                    occurrence: first.occurrence,
-                    clubName: name,
-                    now,
-                  })
-                : undefined;
-              const price =
-                door.door === "join" && membership && membershipPrice?.card
-                  ? `${membershipPrice.from ? "From " : ""}${priceWords(membershipPrice.card)}`
-                  : undefined;
-              return (
-                <a
-                  aria-disabled={items.length === 0 || undefined}
-                  className="club-door club-card"
-                  href={`#${door.door}`}
-                  key={door.door}
-                >
-                  <span className="club-door__head">
-                    <Icon name={door.icon} size="control" />
-                    <span className="site-label">{door.label}</span>
-                  </span>
-                  <strong className="club-door__title">{door.title}</strong>
-                  {items.length === 0 ? (
-                    <span className="site-meta">{door.empty}</span>
-                  ) : first ? (
-                    <span className="club-door__next">
-                      <span>
-                        {first.item.title} ·{" "}
-                        <span className="club-num">
-                          {sessionWhen(first.occurrence).day}
-                        </span>
-                      </span>
-                      {state ? <SessionChip state={state} /> : null}
-                    </span>
-                  ) : price ? (
-                    <span className="club-door__next">
-                      <span className="club-num">{price}</span>
-                    </span>
-                  ) : (
-                    <span className="site-meta">{items.length} on offer</span>
-                  )}
-                </a>
-              );
-            })}
-          </Rally>
-        </nav>
-      ) : null}
-
       {catalogError ? (
-        <section className="site-wrap club-section" aria-label="Offerings">
+        <section aria-label="Offerings" className="site-wrap site-sec">
           <ErrorState
             message="We couldn't load this club's sessions and memberships just now. Try again in a moment."
             reference={catalogError}
@@ -431,218 +396,122 @@ export function ClubPage({
         </section>
       ) : null}
 
-      {/* ---------- This week ---------- */}
-      {weekDays.size > 0 ? (
-        <Section id="week" label="This week" title="This week at a glance">
-          <div className="club-week">
-            {[...weekDays.entries()].map(([day, entries]) => (
-              <div className="club-week__day" key={day}>
-                <h3 className="club-week__date">{day}</h3>
-                <ul>
-                  {entries.map((entry) => (
-                    <li key={entry.key}>
-                      <Link className="club-week__row" href={entry.href}>
-                        <span className="club-num club-week__time">
-                          {formatVenueTime(entry.at, entry.zone, "en-US", {
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                        <span className="club-week__title">{entry.title}</span>
-                        {entry.state ? (
-                          <SessionChip state={entry.state} />
-                        ) : entry.chip ? (
-                          <Chip
-                            kind="status"
-                            tone={entry.live ? "live" : "neutral"}
-                          >
-                            {entry.chip}
-                          </Chip>
-                        ) : null}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </Section>
-      ) : null}
-
-      {/* ---------- Play ---------- */}
-      {play.length > 0 ? (
-        <Section
-          id="play"
-          label="Play"
-          lead="Turn up and play: rotating games with players at your level."
-          title="Open play and pickup"
+      {/* ---------- The week ---------- */}
+      {rail.length ? (
+        <DetailSection
+          id="week"
+          title={
+            thisWeek.length ? `This week at ${name}` : `Coming up at ${name}`
+          }
         >
-          <OfferingGrid items={play} now={now} clubName={name} slug={slug} />
-        </Section>
+          <ul
+            aria-label="Sessions and events, scroll sideways"
+            className="site-cardrail"
+            tabIndex={0}
+          >
+            {rail.map((card) => (
+              <li key={card.key}>
+                <ScheduleCardLink card={card} now={now} />
+              </li>
+            ))}
+          </ul>
+        </DetailSection>
       ) : null}
 
-      {/* ---------- Train ---------- */}
-      {train.length > 0 ? (
-        <Section
+      {/* ---------- What the club offers ---------- */}
+      {play.length ? (
+        <DetailSection id="play" title="Open play and pickup">
+          <OfferingRows clubName={name} items={play} now={now} slug={slug} />
+        </DetailSection>
+      ) : null}
+      {train.length ? (
+        <DetailSection
           id="train"
-          label="Train"
-          lead="Coached sessions. Group sessions show how many have booked and what happens if too few do."
+          lead="Group sessions show how many have booked and what happens if too few do."
           title="Lessons, groups and clinics"
         >
-          <OfferingGrid items={train} now={now} clubName={name} slug={slug} />
-        </Section>
+          <OfferingRows clubName={name} items={train} now={now} slug={slug} />
+        </DetailSection>
       ) : null}
 
-      {/* ---------- Join ---------- */}
-      {plans.length > 0 ? (
-        <Section
+      {/* ---------- Membership ---------- */}
+      {membership ? (
+        <section
+          aria-labelledby="join-title"
+          className="site-wrap site-sec"
           id="join"
-          label="Join"
-          lead={
-            membership
-              ? "The card you'll carry in your Duna wallet."
-              : "Credits and packs for regular players."
-          }
-          title={theme.membershipProgramName ?? "Membership"}
         >
-          {membership ? (
-            <MembershipOffer
-              club={club}
-              href={`${productHref(slug, membership)}#join`}
-              item={membership}
-              memberName={viewer.name}
-              now={now}
-            />
-          ) : null}
-          {packs.length > 0 || memberships.length > 1 ? (
-            <OfferingGrid
-              items={[...memberships.slice(1), ...packs]}
-              now={now}
-              clubName={name}
-              slug={slug}
-            />
-          ) : null}
-        </Section>
+          <MembershipPanel
+            club={club}
+            href={joinHref!}
+            item={membership}
+            memberName={viewer.name}
+            now={now}
+            others={[...memberships.slice(1), ...packs]}
+            slug={slug}
+            title={theme.membershipProgramName ?? membership.title}
+          />
+        </section>
+      ) : packs.length ? (
+        <DetailSection id="join" title="Credits and packs">
+          <OfferingRows clubName={name} items={packs} now={now} slug={slug} />
+        </DetailSection>
       ) : null}
 
-      {/* ---------- Events ---------- */}
-      {clubEvents.length > 0 ? (
-        <Section id="events" label="Events" title="Tournaments and events">
-          <Rally className="club-grid">
-            {clubEvents.map((event) => {
-              const phase = eventPhase(event);
-              const when = eventWhen(event);
-              const entry = lowestEntry(event);
-              return (
-                <Link
-                  className="club-card club-event"
-                  href={`/events/${event.slug}`}
-                  key={event.id}
-                >
-                  <span className="club-event__top">
-                    <Chip
-                      kind="status"
-                      tone={
-                        phase === "live"
-                          ? "live"
-                          : phase === "waitlist"
-                            ? "warning"
-                            : "neutral"
-                      }
-                    >
-                      {PHASE_WORDS[phase]}
-                    </Chip>
-                    <span className="site-meta">
-                      {subtypeWords(event.kind)}
-                    </span>
-                  </span>
-                  <strong className="club-card__title">{event.title}</strong>
-                  <span className="site-meta club-num">{when.day}</span>
-                  <span className="club-card__price club-num">
-                    {entry.from ? "From " : ""}
-                    {entry.price.label}
-                  </span>
-                </Link>
-              );
-            })}
-          </Rally>
-        </Section>
-      ) : null}
-
-      {/* ---------- Shop ---------- */}
-      {shop.length > 0 ? (
-        <Section id="shop" label="Shop" title="From the club shop">
-          <OfferingGrid items={shop} now={now} clubName={name} slug={slug} />
-        </Section>
+      {shop.length ? (
+        <DetailSection id="shop" title="From the club shop">
+          <OfferingRows clubName={name} items={shop} now={now} slug={slug} />
+        </DetailSection>
       ) : null}
 
       {/* ---------- Coaches ---------- */}
-      {coaches.length > 0 ? (
-        <Section id="coaches" label="Coaches" title="Who coaches here">
-          <Rally className="club-coaches">
+      {coaches.length ? (
+        <DetailSection id="coaches" title="Who coaches here">
+          <ul className="cl-coaches">
             {coaches.map((coach) => (
-              <Link
-                className="club-coach club-card"
-                href={`/coaches/${coach.handle}`}
-                key={`${coach.organizationId}-${coach.personId}`}
-              >
-                {coach.avatarUrl ? (
-                  <img
-                    alt=""
-                    className="club-coach__photo"
-                    height={64}
-                    loading="lazy"
-                    src={coach.avatarUrl}
-                    width={64}
-                  />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="club-coach__photo club-coach__initials"
-                  >
-                    {initials(coach.displayName)}
+              <li key={`${coach.organizationId}-${coach.personId}`}>
+                <Link className="cl-coach" href={`/coaches/${coach.handle}`}>
+                  <span className="cl-coach__photo">
+                    {coach.avatarUrl ? (
+                      <img
+                        alt=""
+                        decoding="async"
+                        loading="lazy"
+                        src={coach.avatarUrl}
+                      />
+                    ) : (
+                      <span aria-hidden="true">
+                        {initials(coach.displayName)}
+                      </span>
+                    )}
                   </span>
-                )}
-                <span>
-                  <strong>{coach.displayName}</strong>
+                  <span className="site-h4">{coach.displayName}</span>
                   <span className="site-meta">
                     {coach.homeMarket ?? "Coach"}
                   </span>
-                </span>
-                <Icon name="chevron-right" size="inline" />
-              </Link>
+                </Link>
+              </li>
             ))}
-          </Rally>
-        </Section>
+          </ul>
+        </DetailSection>
       ) : null}
 
       {/* ---------- Places ---------- */}
-      {storefront.venues.length > 0 ? (
-        <Section id="places" label="Places" title="Where the club plays">
-          <div className="club-places">
+      {storefront.venues.length ? (
+        <DetailSection id="places" title="Where the club plays">
+          <div className="cl-places">
             <PlaceMap
               address={addressLine(storefront.venues[0]!)}
               latitude={storefront.venues[0]!.latitude}
               longitude={storefront.venues[0]!.longitude}
               name={storefront.venues[0]!.name}
             />
-            <div className="club-places__list">
-              <ul className="club-venues">
+            <div className="cl-places__list">
+              <ul className="cl-rows">
                 {storefront.venues.map((venue) => (
-                  <li className="club-venue" key={venue.id}>
-                    <Icon name="pin" size="control" />
-                    <span>
+                  <li className="cl-venue" key={venue.id}>
+                    <span className="cl-venue__head">
                       <strong>{venue.name}</strong>
-                      <span className="site-meta">
-                        {[
-                          addressLine(venue),
-                          venue.courtCount
-                            ? `${venue.courtCount} court${venue.courtCount === 1 ? "" : "s"}`
-                            : undefined,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
                       {openNow[venue.id] !== undefined ? (
                         <Chip
                           kind="status"
@@ -651,38 +520,45 @@ export function ClubPage({
                           {openNow[venue.id] ? "Open now" : "Closed now"}
                         </Chip>
                       ) : null}
-                      {venue.amenities.length ? (
-                        <span className="club-venue__tags">
-                          {venue.amenities.slice(0, 4).map((amenity) => (
-                            <Chip key={amenity} kind="taxonomy">
-                              {amenity}
-                            </Chip>
-                          ))}
-                        </span>
-                      ) : null}
                     </span>
+                    <span className="site-meta">
+                      {[
+                        addressLine(venue),
+                        venue.courtCount
+                          ? `${venue.courtCount} court${venue.courtCount === 1 ? "" : "s"}`
+                          : undefined,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                    {venue.amenities.length ? (
+                      <span className="cl-tags">
+                        {venue.amenities.slice(0, 4).map((amenity) => (
+                          <Chip key={amenity} kind="taxonomy">
+                            {amenity}
+                          </Chip>
+                        ))}
+                      </span>
+                    ) : null}
                   </li>
                 ))}
               </ul>
               {nearbyHref ? (
-                <ArrowLink className="club-nearby" href={nearbyHref}>
-                  More to play nearby
-                </ArrowLink>
+                <ArrowLink href={nearbyHref}>More to play nearby</ArrowLink>
               ) : null}
             </div>
           </div>
-        </Section>
+        </DetailSection>
       ) : null}
 
       {/* ---------- Policies ---------- */}
-      {policies.length > 0 ? (
-        <Section
+      {policies.length ? (
+        <DetailSection
           id="policies"
-          label="Policies"
           lead="From the rules the club set for each session."
           title="Before you book"
         >
-          <dl className="club-policies">
+          <dl className="cl-policies">
             {policies.map(({ item, lines }) => (
               <div key={item.id}>
                 <dt>{item.title}</dt>
@@ -692,13 +568,23 @@ export function ClubPage({
               </div>
             ))}
           </dl>
-        </Section>
+        </DetailSection>
       ) : null}
 
       {/* ---------- Contact ---------- */}
-      <Section id="contact" label="Contact" title={`Talk to ${name}`}>
-        <div className="club-contact">
-          <ul className="club-contact__list">
+      <DetailSection id="contact" title={`Talk to ${name}`}>
+        <div className="cl-contact">
+          <div className="cl-contact__words">
+            {words ? <ClubWords club={name}>{words}</ClubWords> : null}
+            <p className="site-body">
+              Messages go to the club&apos;s team in Duna, and replies come back
+              to you there.
+            </p>
+            <LinkButton href={messageHref} variant="secondary">
+              Message the club
+            </LinkButton>
+          </div>
+          <ul className="cl-rows cl-contact__list">
             {storefront.contact.email ? (
               <li>
                 <Icon name="mail" size="control" />
@@ -728,31 +614,18 @@ export function ClubPage({
               </li>
             ) : null}
           </ul>
-          <div className="club-contact__message">
-            <p className="site-body">
-              Messages go to the club&apos;s team in Duna, and replies come back
-              to you there.
-            </p>
-            <LinkButton href={messageAction.href} variant="secondary">
-              Message the club
-            </LinkButton>
-          </div>
         </div>
-      </Section>
+      </DetailSection>
 
       {openForBooking ? (
-        <ActionBar
-          label={`Book at ${name}`}
-          primary={primary}
-          sections={sectionActions}
-        />
+        <SiteFab href={primary.href} icon="schedule" label={primary.label} />
       ) : null}
     </main>
   );
 }
 
-/** Offering cards: title, what it is, the next sessions with group state, price all-in. */
-function OfferingGrid({
+/** Offerings as hairline rows: what, its next sessions, the price as sent. */
+function OfferingRows({
   items,
   now,
   clubName,
@@ -764,21 +637,20 @@ function OfferingGrid({
   readonly slug: string;
 }) {
   return (
-    <Rally className="club-grid">
+    <ul className="cl-offers">
       {items.map((item) => {
-        const price = offeringPrice(item);
         const availability = offeringAvailability(item, now);
         const href = productHref(slug, item);
-        const image = item.media.find((media) => media.kind === "image");
         return (
-          <article className="club-card club-offering" key={item.id}>
-            {image ? (
-              <div className="club-offering__photo">
-                <img alt={image.alt ?? ""} loading="lazy" src={image.url} />
-              </div>
-            ) : null}
-            <span className="club-offering__top">
-              <span className="site-label">{subtypeWords(item.subtype)}</span>
+          <li className="cl-offer" key={item.id}>
+            <div className="cl-offer__what">
+              <h3 className="site-h4">
+                <Link href={href}>{item.title}</Link>
+              </h3>
+              <p className="site-meta">
+                {subtypeWords(item.subtype)}
+                {item.shortSummary ? `. ${item.shortSummary}` : ""}
+              </p>
               {AVAILABILITY_WORDS[availability.kind] ? (
                 <Chip
                   kind="status"
@@ -789,13 +661,7 @@ function OfferingGrid({
                   {AVAILABILITY_WORDS[availability.kind]}
                 </Chip>
               ) : null}
-            </span>
-            <h3 className="club-card__title">
-              <Link href={href}>{item.title}</Link>
-            </h3>
-            {item.shortSummary ? (
-              <p className="site-body">{item.shortSummary}</p>
-            ) : null}
+            </div>
             <SessionList
               clubName={clubName}
               href={href}
@@ -803,32 +669,39 @@ function OfferingGrid({
               limit={2}
               now={now}
             />
-            <span className="club-offering__foot">
-              <span className="club-card__price club-num">
-                {offeringPriceLine(price)}
-              </span>
-              <ArrowLink href={href}>Details</ArrowLink>
-            </span>
-          </article>
+            <p className="cl-offer__price club-num">
+              {offeringPriceLine(offeringPrice(item))}
+            </p>
+          </li>
         );
       })}
-    </Rally>
+    </ul>
   );
 }
 
-/** The membership as the club's card (wallet.md §7), then plans, benefits and one join action. */
-function MembershipOffer({
+/**
+ * The membership on Night court (never a large club-coloured or blue ground;
+ * the club's colour stays on its card): the club's card as it will sit in the wallet, the
+ * plans and their prices in a white card in a glass frame, one light action.
+ */
+function MembershipPanel({
   club,
   item,
   href,
   memberName,
   now,
+  title,
+  others,
+  slug,
 }: {
   readonly club: { readonly name: string; readonly color: string | null };
   readonly item: Offering;
   readonly href: string;
   readonly memberName?: string;
   readonly now: Date;
+  readonly title: string;
+  readonly others: readonly Offering[];
+  readonly slug: string;
 }) {
   const price = offeringPrice(item);
   const includes = offeringIncludes(item).slice(0, 3);
@@ -837,13 +710,37 @@ function MembershipOffer({
     const card = offeringPrice(item, variant.id).card;
     return card ? [{ id: variant.id, title: variant.title, card }] : [];
   });
-  const firstPlan = plans[0];
+  const note = allInNote(price.card);
   return (
-    <div className="club-join">
-      <div className="club-join__card">
+    <Surface className="cl-join" variant="night-court">
+      <Reveal className="cl-join__copy">
+        <SectionHeadline id="join-title">{title}</SectionHeadline>
+        <p className="site-lead">
+          The card you&apos;ll carry in your Duna wallet.
+        </p>
+        {includes.length ? (
+          <ul className="cl-join__includes" aria-label="What it includes">
+            {includes.map((line) => (
+              <li key={line}>
+                <Icon name="check" size="inline" /> {line}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {availability.kind === "available" && price.card ? (
+          <LinkButton href={href} size="lg" variant="light">
+            {`Join for ${priceWords(price.card)}`}
+          </LinkButton>
+        ) : (
+          <p className="site-body">
+            {AVAILABILITY_WORDS[availability.kind] ?? "Not on sale online"}
+          </p>
+        )}
+      </Reveal>
+      <div className="cl-join__object">
         <MembershipCard
           art={club.color ? { source: "colour", color: club.color } : undefined}
-          chip={firstPlan?.title}
+          chip={plans[0]?.title}
           club={club}
           label={`${club.name} membership card, as it will look in your wallet`}
           member={memberName ?? "Your name"}
@@ -853,46 +750,30 @@ function MembershipOffer({
           plan={item.title}
           status="active"
         />
-        <p className="site-meta club-join__caption">
-          {memberName
-            ? "Your card, with your name."
-            : "Your card, with your name on it once you join."}
-        </p>
+        {plans.length || others.length ? (
+          <Glass className="cl-join__frame" variant="frame">
+            <GlassCard>
+              <ul className="cl-kv" aria-label="Plans and prices">
+                {plans.map((plan) => (
+                  <li key={plan.id}>
+                    <span>{plan.title}</span>
+                    <span className="club-num">{priceWords(plan.card)}</span>
+                  </li>
+                ))}
+                {others.map((other) => (
+                  <li key={other.id}>
+                    <Link href={productHref(slug, other)}>{other.title}</Link>
+                    <span className="club-num">
+                      {offeringPriceLine(offeringPrice(other))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {note ? <p className="site-meta cl-kv__note">{note}</p> : null}
+            </GlassCard>
+          </Glass>
+        ) : null}
       </div>
-      <div className="club-join__detail">
-        <h3 className="club-card__title">{item.title}</h3>
-        {plans.length > 0 ? (
-          <ul className="club-join__plans" aria-label="Plans">
-            {plans.map((plan) => (
-              <li className="club-join__plan" key={plan.id}>
-                <span>{plan.title}</span>
-                <strong className="club-num">{priceWords(plan.card)}</strong>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {includes.length > 0 ? (
-          <ul className="club-join__includes" aria-label="What it includes">
-            {includes.map((line) => (
-              <li key={line}>
-                <Icon name="check" size="inline" /> {line}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {allInNote(price.card) ? (
-          <p className="site-meta">{allInNote(price.card)}</p>
-        ) : null}
-        {availability.kind === "available" && price.card ? (
-          <LinkButton href={href} size="lg" variant="secondary">
-            {`Join for ${priceWords(price.card)}`}
-          </LinkButton>
-        ) : (
-          <p className="site-body">
-            {AVAILABILITY_WORDS[availability.kind] ?? "Not on sale online"}
-          </p>
-        )}
-      </div>
-    </div>
+    </Surface>
   );
 }

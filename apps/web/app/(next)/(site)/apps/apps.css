@@ -1,0 +1,63 @@
+/*
+ * The apps page (`/apps`): Duna Pro on Night court, and the showcase tiles
+ * with their headline alone (the tile's small label would sit above it).
+ * After pages.css in the same layer.
+ */
+@layer site {
+  .td {
+    .apps-tiles .site-tile__label {
+      display: none;
+    }
+
+    .apps-pro {
+      display: grid;
+      gap: clamp(24px, 4vw, 56px);
+      padding: var(--td-space-8) 22px;
+
+      @media (min-width: 900px) {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        padding: 72px;
+      }
+
+      .site-body {
+        margin: 0;
+        color: var(--td-text-2);
+      }
+    }
+
+    .apps-pro__copy {
+      display: grid;
+      align-content: start;
+      justify-items: start;
+      gap: var(--td-space-5);
+    }
+
+    .apps-pro__list {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: grid;
+        grid-template-columns: minmax(120px, 2fr) minmax(0, 5fr);
+        gap: var(--td-space-4);
+        padding: var(--td-space-4) 0;
+        border-top: 1px solid var(--site-glass-line);
+
+        @media (max-width: 560px) {
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--td-space-1);
+        }
+
+        b {
+          font-weight: 600;
+        }
+
+        span {
+          color: var(--td-text-2);
+        }
+      }
+    }
+  }
+}
