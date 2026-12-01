@@ -48,6 +48,7 @@
     "expo-glass-effect": "~58.0.6",
     "expo-haptics": "~58.0.8",
     "expo-hinge": "~58.0.2",
+    "expo-iap": "6.7.1",
     "expo-image-picker": "~58.0.10",
     "expo-location": "~58.0.23",
     "expo-modules-core": "~58.2.0",
@@ -75,5 +76,14 @@
     "@types/react": "^19.3.3",
     "typescript": "^6.0.2",
     "vitest": "^4.1.10"
+  },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "exclude": [
+          "expo-iap"
+        ]
+      }
+    }
   }
 }

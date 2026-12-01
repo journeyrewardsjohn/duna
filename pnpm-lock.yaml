@@ -259,6 +259,9 @@ importers:
       expo-hinge:
         specifier: ~58.0.2
         version: 58.0.2(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)
+      expo-iap:
+        specifier: 6.7.1
+        version: 6.7.1(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)
       expo-image-picker:
         specifier: ~58.0.10
         version: 58.0.10(expo@58.1.0)
@@ -6255,6 +6258,20 @@ packages:
       react-native-reanimated:
         optional: true
       react-native-worklets:
+        optional: true
+
+  expo-iap@6.7.1:
+    resolution: {integrity: sha512-wSXDP6Fr3hwiwVe1s2dbho2mAP+0ig0uG7Zcfn+9hwSP/RgMWk8UspeX5Qz2DV2to+TaX+HPQbR/Ot3nVX4QwA==}
+    peerDependencies:
+      '@amazon-devices/keplerscript-appstore-iap-lib': ~2.13.0
+      '@amazon-devices/package-manager-lib': ~1.0.1767254401
+      expo: '*'
+      react: '*'
+      react-native: '*'
+    peerDependenciesMeta:
+      '@amazon-devices/keplerscript-appstore-iap-lib':
+        optional: true
+      '@amazon-devices/package-manager-lib':
         optional: true
 
   expo-image-loader@58.0.3:
@@ -16008,6 +16025,12 @@ snapshots:
       expo: 58.1.0(@babel/core@7.29.7)(@expo/dom-webview@58.0.2)(bufferutil@4.1.0)(expo-widgets@58.0.30)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.2(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
 
   expo-hinge@58.0.2(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0):
+    dependencies:
+      expo: 58.1.0(@babel/core@7.29.7)(@expo/dom-webview@58.0.2)(bufferutil@4.1.0)(expo-widgets@58.0.30)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.2(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
+      react: 19.3.0
+      react-native: 0.88.1(@babel/core@7.29.7)(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)
+
+  expo-iap@6.7.1(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0):
     dependencies:
       expo: 58.1.0(@babel/core@7.29.7)(@expo/dom-webview@58.0.2)(bufferutil@4.1.0)(expo-widgets@58.0.30)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.2(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
       react: 19.3.0

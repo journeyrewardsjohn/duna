@@ -1,5 +1,5 @@
 {
-  "id": "c10dc6c4-eb50-4635-8c5f-c09dbcef8e11",
+  "id": "58c1f184-067d-4394-8c6e-43826fa78508",
   "prevId": "3d1ee26a-1d41-4a23-a79e-3ee884bb6bf8",
   "version": "7",
   "dialect": "postgresql",
@@ -64559,8 +64559,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.organization_brand_assets": {
-      "name": "organization_brand_assets",
+    "public.apple_notifications": {
+      "name": "apple_notifications",
       "schema": "",
       "columns": {
         "id": {
@@ -64570,63 +64570,233 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "varchar(24)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_type": {
-          "name": "content_type",
+        "notification_id": {
+          "name": "notification_id",
           "type": "varchar(64)",
           "primaryKey": false,
           "notNull": true
         },
-        "bytes": {
-          "name": "bytes",
-          "type": "integer",
+        "notification_type": {
+          "name": "notification_type",
+          "type": "varchar(48)",
           "primaryKey": false,
           "notNull": true
         },
-        "width": {
-          "name": "width",
-          "type": "integer",
+        "subtype": {
+          "name": "subtype",
+          "type": "varchar(48)",
           "primaryKey": false,
           "notNull": false
         },
-        "height": {
-          "name": "height",
-          "type": "integer",
+        "environment": {
+          "name": "environment",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_transaction_id": {
+          "name": "original_transaction_id",
+          "type": "varchar(64)",
           "primaryKey": false,
           "notNull": false
         },
-        "frame_url": {
-          "name": "frame_url",
-          "type": "text",
+        "outcome": {
+          "name": "outcome",
+          "type": "varchar(12)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "source_asset_id": {
-          "name": "source_asset_id",
+        "signed_at": {
+          "name": "signed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "apple_notification_id_unique": {
+          "name": "apple_notification_id_unique",
+          "columns": [
+            {
+              "expression": "notification_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "apple_notification_transaction_idx": {
+          "name": "apple_notification_transaction_idx",
+          "columns": [
+            {
+              "expression": "original_transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "signed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "apple_notification_environment_valid": {
+          "name": "apple_notification_environment_valid",
+          "value": "\"apple_notifications\".\"environment\" IN ('sandbox', 'production')"
+        },
+        "apple_notification_outcome_valid": {
+          "name": "apple_notification_outcome_valid",
+          "value": "\"apple_notifications\".\"outcome\" IN ('applied', 'stale', 'ignored')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.apple_subscriptions": {
+      "name": "apple_subscriptions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "person_id": {
+          "name": "person_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "uploaded_by_person_id": {
-          "name": "uploaded_by_person_id",
+        "original_transaction_id": {
+          "name": "original_transaction_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "latest_transaction_id": {
+          "name": "latest_transaction_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purchased_at": {
+          "name": "purchased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "grace_period_expires_at": {
+          "name": "grace_period_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_renew": {
+          "name": "auto_renew",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "auto_renew_product_id": {
+          "name": "auto_renew_product_id",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "price_increase_status": {
+          "name": "price_increase_status",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "app_account_token": {
+          "name": "app_account_token",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state_signed_at": {
+          "name": "state_signed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_notification_type": {
+          "name": "last_notification_type",
+          "type": "varchar(48)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_notification_subtype": {
+          "name": "last_notification_subtype",
+          "type": "varchar(48)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_notification_id": {
+          "name": "last_notification_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_notification_at": {
+          "name": "last_notification_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -64637,229 +64807,6 @@
           "notNull": true,
           "default": "now()"
         },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "organization_brand_assets_org_kind_idx": {
-          "name": "organization_brand_assets_org_kind_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "organization_brand_assets_organization_id_organizations_id_fk": {
-          "name": "organization_brand_assets_organization_id_organizations_id_fk",
-          "tableFrom": "organization_brand_assets",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "organization_brand_assets_uploaded_by_person_id_people_id_fk": {
-          "name": "organization_brand_assets_uploaded_by_person_id_people_id_fk",
-          "tableFrom": "organization_brand_assets",
-          "tableTo": "people",
-          "columnsFrom": ["uploaded_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "organization_brand_assets_kind_check": {
-          "name": "organization_brand_assets_kind_check",
-          "value": "\"organization_brand_assets\".\"kind\" IN ('logo-original', 'logo-improved', 'inspiration-image', 'inspiration-video')"
-        },
-        "organization_brand_assets_bytes_check": {
-          "name": "organization_brand_assets_bytes_check",
-          "value": "\"organization_brand_assets\".\"bytes\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.organization_card_backgrounds": {
-      "name": "organization_card_backgrounds",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'queued'"
-        },
-        "motion_style": {
-          "name": "motion_style",
-          "type": "varchar(24)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "prompt": {
-          "name": "prompt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "inspiration_asset_ids": {
-          "name": "inspiration_asset_ids",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "brand_snapshot": {
-          "name": "brand_snapshot",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider": {
-          "name": "provider",
-          "type": "varchar(24)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider_ref": {
-          "name": "provider_ref",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "failure_code": {
-          "name": "failure_code",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "failure_reference": {
-          "name": "failure_reference",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "loop_url": {
-          "name": "loop_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "loop_bytes": {
-          "name": "loop_bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "poster_url": {
-          "name": "poster_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "still_url": {
-          "name": "still_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contrast": {
-          "name": "contrast",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "requested_by_person_id": {
-          "name": "requested_by_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "requested_at": {
-          "name": "requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "published_by_person_id": {
-          "name": "published_by_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "retired_at": {
-          "name": "retired_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discarded_at": {
-          "name": "discarded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -64869,62 +64816,36 @@
         }
       },
       "indexes": {
-        "organization_card_backgrounds_one_in_flight": {
-          "name": "organization_card_backgrounds_one_in_flight",
+        "apple_subscription_original_transaction_unique": {
+          "name": "apple_subscription_original_transaction_unique",
           "columns": [
             {
-              "expression": "organization_id",
+              "expression": "original_transaction_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"organization_card_backgrounds\".\"status\" IN ('queued', 'making')",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "organization_card_backgrounds_one_published": {
-          "name": "organization_card_backgrounds_one_published",
+        "apple_subscription_person_idx": {
+          "name": "apple_subscription_person_idx",
           "columns": [
             {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"organization_card_backgrounds\".\"published_at\" IS NOT NULL AND \"organization_card_backgrounds\".\"retired_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "organization_card_backgrounds_org_idx": {
-          "name": "organization_card_backgrounds_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
+              "expression": "person_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "requested_at",
+              "expression": "environment",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "organization_card_backgrounds_status_idx": {
-          "name": "organization_card_backgrounds_status_idx",
-          "columns": [
+            },
             {
               "expression": "status",
               "isExpression": false,
@@ -64939,31 +64860,13 @@
         }
       },
       "foreignKeys": {
-        "organization_card_backgrounds_organization_id_organizations_id_fk": {
-          "name": "organization_card_backgrounds_organization_id_organizations_id_fk",
-          "tableFrom": "organization_card_backgrounds",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
+        "apple_subscriptions_person_id_people_id_fk": {
+          "name": "apple_subscriptions_person_id_people_id_fk",
+          "tableFrom": "apple_subscriptions",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "organization_card_backgrounds_requested_by_person_id_people_id_fk": {
-          "name": "organization_card_backgrounds_requested_by_person_id_people_id_fk",
-          "tableFrom": "organization_card_backgrounds",
-          "tableTo": "people",
-          "columnsFrom": ["requested_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "organization_card_backgrounds_published_by_person_id_people_id_fk": {
-          "name": "organization_card_backgrounds_published_by_person_id_people_id_fk",
-          "tableFrom": "organization_card_backgrounds",
-          "tableTo": "people",
-          "columnsFrom": ["published_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -64971,183 +64874,21 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "organization_card_backgrounds_status_check": {
-          "name": "organization_card_backgrounds_status_check",
-          "value": "\"organization_card_backgrounds\".\"status\" IN ('queued', 'making', 'ready', 'failed', 'discarded')"
+        "apple_subscription_environment_valid": {
+          "name": "apple_subscription_environment_valid",
+          "value": "\"apple_subscriptions\".\"environment\" IN ('sandbox', 'production')"
         },
-        "organization_card_backgrounds_motion_style_check": {
-          "name": "organization_card_backgrounds_motion_style_check",
-          "value": "\"organization_card_backgrounds\".\"motion_style\" IN ('sand-drift', 'water-light', 'dusk-sky', 'abstract-colour')"
+        "apple_subscription_status_valid": {
+          "name": "apple_subscription_status_valid",
+          "value": "\"apple_subscriptions\".\"status\" IN ('active', 'grace_period', 'billing_retry', 'expired', 'refunded', 'revoked')"
         },
-        "organization_card_backgrounds_ready_check": {
-          "name": "organization_card_backgrounds_ready_check",
-          "value": "\"organization_card_backgrounds\".\"status\" <> 'ready' OR (\"organization_card_backgrounds\".\"loop_url\" IS NOT NULL AND \"organization_card_backgrounds\".\"poster_url\" IS NOT NULL AND \"organization_card_backgrounds\".\"still_url\" IS NOT NULL AND \"organization_card_backgrounds\".\"loop_bytes\" > 0)"
+        "apple_subscription_price_increase_valid": {
+          "name": "apple_subscription_price_increase_valid",
+          "value": "\"apple_subscriptions\".\"price_increase_status\" IS NULL OR \"apple_subscriptions\".\"price_increase_status\" IN ('pending', 'accepted')"
         },
-        "organization_card_backgrounds_published_check": {
-          "name": "organization_card_backgrounds_published_check",
-          "value": "\"organization_card_backgrounds\".\"published_at\" IS NULL OR \"organization_card_backgrounds\".\"status\" = 'ready'"
-        },
-        "organization_card_backgrounds_failed_check": {
-          "name": "organization_card_backgrounds_failed_check",
-          "value": "\"organization_card_backgrounds\".\"status\" <> 'failed' OR (\"organization_card_backgrounds\".\"failure_code\" IS NOT NULL AND \"organization_card_backgrounds\".\"failure_reference\" IS NOT NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.organization_logo_versions": {
-      "name": "organization_logo_versions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_asset_id": {
-          "name": "source_asset_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "square_ground": {
-          "name": "square_ground",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "wide_ground": {
-          "name": "wide_ground",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sizes": {
-          "name": "sizes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "crop": {
-          "name": "crop",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "active": {
-          "name": "active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "created_by_person_id": {
-          "name": "created_by_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "replaced_at": {
-          "name": "replaced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "organization_logo_versions_active_unique": {
-          "name": "organization_logo_versions_active_unique",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"organization_logo_versions\".\"active\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "organization_logo_versions_org_idx": {
-          "name": "organization_logo_versions_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "organization_logo_versions_organization_id_organizations_id_fk": {
-          "name": "organization_logo_versions_organization_id_organizations_id_fk",
-          "tableFrom": "organization_logo_versions",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "organization_logo_versions_source_asset_id_organization_brand_assets_id_fk": {
-          "name": "organization_logo_versions_source_asset_id_organization_brand_assets_id_fk",
-          "tableFrom": "organization_logo_versions",
-          "tableTo": "organization_brand_assets",
-          "columnsFrom": ["source_asset_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "organization_logo_versions_created_by_person_id_people_id_fk": {
-          "name": "organization_logo_versions_created_by_person_id_people_id_fk",
-          "tableFrom": "organization_logo_versions",
-          "tableTo": "people",
-          "columnsFrom": ["created_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "organization_logo_versions_square_ground_check": {
-          "name": "organization_logo_versions_square_ground_check",
-          "value": "\"organization_logo_versions\".\"square_ground\" IN ('transparent', 'light', 'dark')"
-        },
-        "organization_logo_versions_wide_ground_check": {
-          "name": "organization_logo_versions_wide_ground_check",
-          "value": "\"organization_logo_versions\".\"wide_ground\" IN ('transparent', 'light', 'dark')"
+        "apple_subscription_revoked_has_date": {
+          "name": "apple_subscription_revoked_has_date",
+          "value": "\"apple_subscriptions\".\"status\" NOT IN ('refunded', 'revoked') OR \"apple_subscriptions\".\"revoked_at\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false

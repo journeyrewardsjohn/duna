@@ -907,6 +907,17 @@ export function DunaApp() {
                     setSelectedMatch(undefined);
                     setSelectedMatchShareToken(undefined);
                   }}
+                  onPremium={(reason) => {
+                    // The sheet steps aside; Back from Premium returns to
+                    // the match it was opened from.
+                    setSelectedMatch(undefined);
+                    setSelectedMatchShareToken(undefined);
+                    dispatch({
+                      type: "open",
+                      route: "premium",
+                      subject: reason,
+                    });
+                  }}
                   publicClient={runtime.publicClient}
                   shareToken={selectedMatchShareToken}
                   transcribeVoice={runtime.transcribeMatchJournalVoice}

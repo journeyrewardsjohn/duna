@@ -27,6 +27,7 @@ import { HealthScreen } from "../features/health/HealthScreen";
 import { CourtTimesScreen } from "../features/find/CourtTimesScreen";
 import { SessionDetailScreen } from "../features/find/SessionDetailScreen";
 import { MyPicksScreen } from "../features/predictions/MyPicksScreen";
+import { PremiumScreen } from "../features/premium/PremiumScreen";
 import { ProEventScreen } from "../features/pro-tour/ProEventScreen";
 import { ProMatchScreen } from "../features/pro-tour/ProMatchScreen";
 import { ProPlayersScreen } from "../features/pro-tour/ProPlayersScreen";
@@ -98,6 +99,7 @@ export const SCREENS = {
       onEditProfile={shell.editProfile}
       onHealth={() => shell.open("health")}
       onPredictions={() => shell.open("predictions")}
+      onPremium={() => shell.open("premium")}
       onWallet={() => shell.open("wallet")}
     />
   ),
@@ -123,5 +125,7 @@ export const SCREENS = {
   ai: () => null,
   wallet: () => <WalletScreen />,
   predictions: () => <MyPicksScreen />,
+  // Duna Premium: reads its route entry (what the person was doing).
+  premium: (entry) => <PremiumScreen key={entry.subject ?? "premium"} />,
   account: () => <AccountScreen />,
 } satisfies Record<RouteKey, Renderer>;
