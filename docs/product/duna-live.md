@@ -505,6 +505,15 @@ confirms it, or the desk decides (`LIVE_POLICY.officialCapacities`).
 `endMatchPreview` uses the existing result preview; ending a match uses the
 existing advancement (the hook after the last entry).
 
+The point log's entries are the shared score events (`rally-won`, `timeout`,
+`undo`, `set-score-recorded`, `match-forfeited`, …). Two things are new in
+the engine (`packages/league-engine/src/scoring.ts`): a `set-score-recorded`
+entry with `final: true` closes the set at that score for the team ahead
+(`endSet`), and one without it may set a level running score (the club's
+set-score override). A client that folds the log itself needs the engine of
+this package to show a time-capped set as closed; `state.score` and every
+write's `score` are the server's fold and are always right.
+
 ### Procedures: `operator.live` (the club)
 
 Scope: `matches:score` **and** `sessions:write`, the pair that records
