@@ -52,8 +52,8 @@ import {
 import { useLayout } from "@duna/ui/native/layout";
 import type { DunaApiClient } from "../../../mobile-api";
 import { useProRuntime } from "../../../runtime";
+import { WindowBand } from "../../app/Band";
 import { useShell } from "../../app/ShellContext";
-import { IconButton } from "../../app/ui";
 import { Avatar } from "../../shared/Avatar";
 import {
   formatCredits,
@@ -722,52 +722,30 @@ function GetPaidFlow({
 
   return (
     <View style={[styles.fill, { backgroundColor: ground }]} testID="get-paid">
-      <View
-        style={[
-          styles.top,
-          {
-            paddingTop: insets.top + 4,
-            paddingLeft: insets.left + 12,
-            paddingRight: insets.right + 12,
-            borderBottomColor: colors.line,
-          },
-        ]}
+      <WindowBand
+        back={
+          flow.step !== "who" &&
+          flow.step !== "collecting" &&
+          flow.step !== "result" &&
+          !(
+            flow.step === "what" &&
+            initialPersonId &&
+            flow.payerId === initialPersonId
+          )
+            ? {
+                to: STEP_NAMES[STEPS[STEPS.indexOf(flow.step) - 1] ?? "who"],
+                onPress: () => dispatch({ type: "back" }),
+              }
+            : undefined
+        }
+        backTestID="get-paid-back"
+        closeTestID="get-paid-close"
+        onClose={busy ? () => undefined : onClose}
+        testID="get-paid-top"
+        title={collecting ? (tenderTitle ?? "Collect") : STEP_TITLES[flow.step]}
       >
-        {flow.step !== "who" &&
-        flow.step !== "collecting" &&
-        flow.step !== "result" &&
-        !(
-          flow.step === "what" &&
-          initialPersonId &&
-          flow.payerId === initialPersonId
-        ) ? (
-          <IconButton
-            icon="chevron-left"
-            label="Back"
-            onPress={() => dispatch({ type: "back" })}
-            testID="get-paid-back"
-          />
-        ) : (
-          <View style={styles.topSpacer} />
-        )}
-        <View style={styles.topTitle}>
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            variant="phone-body"
-            weight={600}
-          >
-            {collecting ? (tenderTitle ?? "Collect") : STEP_TITLES[flow.step]}
-          </Text>
-          {!collecting ? <Progress step={flow.step} /> : null}
-        </View>
-        <IconButton
-          icon="close"
-          label="Close"
-          onPress={busy ? () => undefined : onClose}
-          testID="get-paid-close"
-        />
-      </View>
+        {!collecting ? <Progress step={flow.step} /> : null}
+      </WindowBand>
       <ScrollView
         contentContainerStyle={{
           padding: tokens.space["4"],
@@ -976,7 +954,9 @@ function GetPaidFlow({
                     styles.option,
                     {
                       borderColor: on ? colors.action : colors.line,
-                      backgroundColor: on ? colors.selected : colors.surface,
+                      backgroundColor: on
+                        ? colors["action-soft"]
+                        : colors.surface,
                       borderRadius: tokens.radius.xl,
                       opacity: option.available ? 1 : 0.72,
                     },
@@ -1072,6 +1052,16 @@ const TENDER_ICON: Readonly<
   "wallet-cash": "wallet",
 };
 
+/** The place a step's Back names ("Back to Payer"). */
+const STEP_NAMES: Readonly<Record<CollectStep, string>> = {
+  who: "Payer",
+  what: "Item",
+  amount: "Amount",
+  how: "Method",
+  collecting: "Method",
+  result: "Method",
+};
+
 function Progress({ step }: { readonly step: CollectStep }) {
   const { colors } = useTheme();
   const index = STEPS.indexOf(step);
@@ -1085,7 +1075,10 @@ function Progress({ step }: { readonly step: CollectStep }) {
           key={key}
           style={[
             styles.progressBar,
-            { backgroundColor: i <= index ? colors.action : colors.line },
+            {
+              backgroundColor:
+                i <= index ? colors.action : colors["glass-edge"],
+            },
           ]}
         />
       ))}
@@ -1258,7 +1251,7 @@ function WhoStep({
               styles.option,
               {
                 borderColor: on ? colors.action : colors.line,
-                backgroundColor: on ? colors.selected : colors.surface,
+                backgroundColor: on ? colors["action-soft"] : colors.surface,
                 borderRadius: tokens.radius.xl,
               },
               pressed ? { transform: [{ scale: 0.99 }] } : null,
@@ -1337,7 +1330,7 @@ function WhatStep({
           styles.option,
           {
             borderColor: on ? colors.action : colors.line,
-            backgroundColor: on ? colors.selected : colors.surface,
+            backgroundColor: on ? colors["action-soft"] : colors.surface,
             borderRadius: tokens.radius.xl,
           },
           pressed ? { transform: [{ scale: 0.99 }] } : null,
@@ -1477,15 +1470,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
   grow: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
-  top: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingBottom: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  topSpacer: { width: 44, height: 44 },
-  topTitle: { flex: 1, alignItems: "center", gap: 6 },
   progress: { flexDirection: "row", gap: 4 },
   progressBar: { width: 28, height: 3, borderRadius: 2 },
   summary: { padding: 16, gap: 12, borderWidth: StyleSheet.hairlineWidth },

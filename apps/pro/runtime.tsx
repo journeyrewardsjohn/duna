@@ -247,7 +247,7 @@ function ReturningAccountState({
       <StatusBar style="dark" />
       <AccountContours />
       <View style={runtimeStyles.accountIdentity}>
-        <Text style={runtimeStyles.accountKicker}>LOG IN AS</Text>
+        <Text style={runtimeStyles.accountKicker}>Log in as</Text>
         {user?.profilePictureUrl ? (
           <Image
             source={{ uri: user.profilePictureUrl }}
@@ -288,7 +288,7 @@ function ReturningAccountState({
           style={runtimeStyles.accountDifferent}
         >
           <Text style={runtimeStyles.accountDifferentText}>
-            USE A DIFFERENT ACCOUNT
+            Use a different account
           </Text>
         </Pressable>
       </View>
@@ -349,7 +349,7 @@ function OrganizationOnboarding({
       style={runtimeStyles.auth}
     >
       <RuntimeMark />
-      <Text style={runtimeStyles.kicker}>CREATE YOUR WORKSPACE</Text>
+      <Text style={runtimeStyles.kicker}>Create your workspace</Text>
       <Text style={runtimeStyles.welcomeTitle}>What are you building?</Text>
       <Text style={runtimeStyles.welcomeBody}>
         Select the club you run today. You can change this in Settings later.
@@ -697,7 +697,7 @@ const runtimeStyles = StyleSheet.create({
     textAlign: "center",
   },
   button: {
-    backgroundColor: "#3d6672",
+    backgroundColor: "#0E1A22",
     borderRadius: 14,
     marginTop: 12,
     paddingHorizontal: 22,
@@ -734,7 +734,6 @@ const runtimeStyles = StyleSheet.create({
     color: "#8B8984",
     fontSize: 12,
     fontWeight: "500",
-    letterSpacing: 0.8,
   },
   accountError: {
     color: "#A54332",
@@ -764,7 +763,6 @@ const runtimeStyles = StyleSheet.create({
     color: "#9A9791",
     fontSize: 12,
     fontWeight: "500",
-    letterSpacing: 3.5,
     marginBottom: 25,
   },
   accountName: {
@@ -793,7 +791,7 @@ const runtimeStyles = StyleSheet.create({
     borderColor: "#b4bcc2",
     borderRadius: 6,
     borderWidth: 1,
-    color: "#3d6672",
+    color: "#0E1A22",
     fontSize: 14,
     fontWeight: "900",
     height: 24,
@@ -811,7 +809,7 @@ const runtimeStyles = StyleSheet.create({
     paddingVertical: 12,
   },
   choiceRow: { flexDirection: "row", gap: 8 },
-  choiceSelected: { backgroundColor: "#3d6672", borderColor: "#3d6672" },
+  choiceSelected: { backgroundColor: "#0E1A22", borderColor: "#0E1A22" },
   choiceText: { color: "#596873", fontSize: 13, fontWeight: "800" },
   choiceTextSelected: { color: "#ffffff" },
   errorText: {
@@ -831,7 +829,7 @@ const runtimeStyles = StyleSheet.create({
     padding: 13,
     width: "48.5%",
   },
-  featureCheck: { color: "#3d6672", fontSize: 14, fontWeight: "900" },
+  featureCheck: { color: "#0E1A22", fontSize: 14, fontWeight: "900" },
   featureGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   featureText: { color: "#243039", flex: 1, fontSize: 12, lineHeight: 17 },
   fieldLabel: { color: "#26343c", fontSize: 13, fontWeight: "800" },
@@ -855,10 +853,9 @@ const runtimeStyles = StyleSheet.create({
   },
   freePlanTitle: { color: "#26343c", fontSize: 14, fontWeight: "900" },
   kicker: {
-    color: "#3d6672",
+    color: "#0E1A22",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1.7,
     marginTop: 14,
   },
   loadingScreen: {
@@ -882,13 +879,13 @@ const runtimeStyles = StyleSheet.create({
     justifyContent: "space-between",
   },
   nativePlanName: { color: "#1d2a31", fontSize: 15, fontWeight: "900" },
-  nativePlanPrice: { color: "#3d6672", fontSize: 14, fontWeight: "900" },
-  nativePlanSelected: { borderColor: "#3d6672", borderWidth: 2 },
+  nativePlanPrice: { color: "#0E1A22", fontSize: 14, fontWeight: "900" },
+  nativePlanSelected: { borderColor: "#0E1A22", borderWidth: 2 },
   onboarding: { gap: 14, padding: 24, paddingBottom: 48 },
   planList: { gap: 9 },
   primaryButton: {
     alignItems: "center",
-    backgroundColor: "#3d6672",
+    backgroundColor: "#0E1A22",
     borderRadius: 15,
     justifyContent: "center",
     minHeight: 52,
@@ -904,7 +901,7 @@ const runtimeStyles = StyleSheet.create({
     minHeight: 50,
     paddingHorizontal: 20,
   },
-  secondaryButtonText: { color: "#3d6672", fontSize: 14, fontWeight: "800" },
+  secondaryButtonText: { color: "#0E1A22", fontSize: 14, fontWeight: "800" },
   state: {
     alignItems: "center",
     backgroundColor: "#f6f5f1",

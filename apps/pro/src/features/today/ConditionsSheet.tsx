@@ -12,6 +12,7 @@ import {
   NotConfiguredState,
   Text,
   useTheme,
+  CloseControl,
 } from "@duna/ui/native";
 import {
   CONDITION_REASON_WORDS,
@@ -23,7 +24,6 @@ import {
   playCall,
   type HourlyConditions,
 } from "@duna/tideline-core";
-import { IconButton } from "../../app/ui";
 import type { DayConditions } from "./day-model";
 
 function hourLine(hour: HourlyConditions): string {
@@ -103,7 +103,7 @@ export function ConditionsSheet({
             </Text>
           ) : null}
         </View>
-        <IconButton icon="close" label="Close conditions" onPress={onClose} />
+        <CloseControl label="Close conditions" onPress={onClose} />
       </View>
       <ScrollView
         contentContainerStyle={{

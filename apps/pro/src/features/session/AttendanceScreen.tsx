@@ -27,8 +27,8 @@ import {
 import { useRegionLayout } from "@duna/ui/native/layout";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { WindowBand } from "../../app/Band";
 import { useShell } from "../../app/ShellContext";
-import { IconButton } from "../../app/ui";
 import { pendingForSession, UNDO_MS } from "./attendance-queue";
 import { ActionButton, Notice, useMinuteClock } from "./parts";
 import {
@@ -56,41 +56,24 @@ export function AttendanceScreen({
 }) {
   const shell = useShell();
   const { load, reload } = useSession(sessionId);
-  const insets = useSafeAreaInsets();
   const { colors, tokens } = useTheme();
 
   const top = (
-    <View
-      style={[
-        styles.bar,
-        {
-          paddingTop: insets.top + tokens.space["2"],
-          paddingLeft: insets.left + tokens.space["4"],
-          paddingRight: insets.right + tokens.space["4"],
-          borderBottomColor: colors.line,
-        },
-      ]}
-    >
-      <IconButton
-        icon="close"
-        label="Close"
-        onPress={shell.closeWindow}
-        testID="attendance-close"
-      />
-      <View style={styles.flex}>
-        <Text accessibilityRole="header" variant="phone-heading">
-          {load.status === "ready" &&
-          sessionPhase(load.detail, Date.now()) === "ended"
-            ? "Take attendance"
-            : "Check in"}
-        </Text>
-        {load.status === "ready" ? (
-          <Text tone="text-2" variant="phone-meta">
-            {`${load.detail.title} · ${sessionWhen(load.detail)}`}
-          </Text>
-        ) : null}
-      </View>
-    </View>
+    <WindowBand
+      closeTestID="attendance-close"
+      line={
+        load.status === "ready"
+          ? `${load.detail.title} · ${sessionWhen(load.detail)}`
+          : undefined
+      }
+      onClose={shell.closeWindow}
+      title={
+        load.status === "ready" &&
+        sessionPhase(load.detail, Date.now()) === "ended"
+          ? "Take attendance"
+          : "Check in"
+      }
+    />
   );
 
   let body: ReactNode;
@@ -638,13 +621,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   flex: { flex: 1, gap: 2 },
   grow: { flexGrow: 1, flexShrink: 1 },
-  bar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
   counts: { flexDirection: "row", flexWrap: "wrap", gap: 24 },
   count: { minWidth: 72 },
   everyone: {

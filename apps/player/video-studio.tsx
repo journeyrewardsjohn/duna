@@ -61,6 +61,13 @@ import {
   takeFilmMatchRequest,
 } from "./src/features/film/camera-join";
 import {
+  cameraCodeExpiryLabel,
+  cameraJoinNotice,
+  createMatchCameraSession,
+  parseStoredMatchCamera,
+  type CameraCode,
+} from "./src/features/film/match-camera";
+import {
   Recorder,
   RecorderView,
   openRecorder,
@@ -241,6 +248,8 @@ interface OfflineUploadPayload {
     readonly videoId: string;
     readonly uploadId: string;
   };
+  /** The video reserved when this phone joined the match as a camera. */
+  readonly reservedVideoId?: string;
 }
 
 interface ImportedVisionPayload {
@@ -329,6 +338,7 @@ interface StoredCaptureDefaults {
 
 const captureDefaultsKey = "duna.video.capture-defaults.v2";
 const videoMatchDeviceKey = "duna.video.match-device.v1";
+const matchCameraKey = "duna.video.match-camera.v1";
 
 function captureFormFromDefaults(
   stored: StoredCaptureDefaults | undefined,
@@ -508,6 +518,13 @@ function importedVisionSettings(
     ...(imported?.geometry ? geometrySettings(imported.geometry) : {}),
   };
 }
+
+/**
+ * Why "Public" may not stick on a video linked to a match or an event: the
+ * server keeps it private unless the person has standing there.
+ */
+const linkedPublicHint =
+  "On a match or event, public video is for its players, their guardians, the club and Premium members. Anyone else's video stays private.";
 
 function idempotencyKey(): string {
   return Crypto.randomUUID();
@@ -928,6 +945,7 @@ function CaptureSetupForm({
   client,
   form,
   mode,
+  notice,
   onCancel,
   onChange,
   onContinue,
@@ -938,6 +956,8 @@ function CaptureSetupForm({
   readonly client?: DunaApiClient;
   readonly form: CaptureForm;
   readonly mode: "live" | "record";
+  /** What happened when this phone joined a match as a camera. */
+  readonly notice?: string;
   readonly onCancel: () => void;
   readonly onChange: (form: CaptureForm) => void;
   readonly onContinue: () => void;
@@ -1283,6 +1303,15 @@ function CaptureSetupForm({
                 Pick the game and check the camera essentials. Next, Duna helps
                 you line up the court.
               </TideText>
+              {!!notice && (
+                <TideText
+                  accessibilityLiveRegion="polite"
+                  variant="phone-body"
+                  weight={600}
+                >
+                  {notice}
+                </TideText>
+              )}
             </Surface>
           </Rise>
 
@@ -2922,6 +2951,7 @@ function VideoDetailsForm({
   importedVision,
   importedVisionLoading,
   mode,
+  notice,
   onCreateMatch,
   onCancel,
   onChange,
@@ -2940,6 +2970,7 @@ function VideoDetailsForm({
   readonly importedVision?: ImportedVisionSetup;
   readonly importedVisionLoading: boolean;
   readonly mode: "live" | "record" | "upload";
+  readonly notice?: string;
   readonly preparedVideo?: PreparedVideo;
   readonly onCreateMatch?: () => void;
   readonly onChange: (form: CaptureForm) => void;
@@ -2959,6 +2990,7 @@ function VideoDetailsForm({
         client={client}
         form={form}
         mode={mode}
+        notice={notice}
         onCancel={onCancel}
         onChange={onChange}
         onContinue={onContinue}
@@ -3163,6 +3195,11 @@ function VideoDetailsForm({
               ]}
               value={form.recordingVisibility}
             />
+          )}
+          {form.recordingVisibility === "public" && !!form.association && (
+            <TideText tone="text-2" variant="phone-meta">
+              {linkedPublicHint}
+            </TideText>
           )}
 
           {mode === "upload" && form.recordingVisibility === "public" && (
@@ -3909,6 +3946,7 @@ function CaptureExperience({
   onFallbackToRecord,
   onFinished,
   onRecorded,
+  onRecordingStarted,
   onRestartOrientation,
   preferSrt,
 }: {
@@ -3920,6 +3958,8 @@ function CaptureExperience({
   readonly onClose: () => void;
   readonly onFallbackToRecord: () => void;
   readonly onFinished: () => Promise<void>;
+  /** The first frame is in the file. Must not delay or fail the recording. */
+  readonly onRecordingStarted?: () => void;
   readonly onRecorded: (
     video: PreparedVideo,
     calibration: DunaCourtCalibration,
@@ -4012,14 +4052,53 @@ function CaptureExperience({
   const [remoteView, setRemoteView] = useState<"remote" | "camera">("remote");
   // Another phone can film the same match: the code opens Duna there on
   // "Film this match". Only an event's match has a page to send it to.
-  const secondCameraUrl =
+  const cameraMatch =
     form.association?.type === "match" && form.association.eventSlug
-      ? secondCameraLink({
-          webUrl: dunaWebUrl,
-          slug: form.association.eventSlug,
-          matchId: form.association.id,
-        })
+      ? { id: form.association.id, slug: form.association.eventSlug }
       : undefined;
+  // The code another phone scans to film this match as this person's guest.
+  // It is made only when the person asks for it and works for a few minutes.
+  const [cameraCode, setCameraCode] = useState<CameraCode>({ kind: "none" });
+  useEffect(() => {
+    if (cameraCode.kind !== "ready") return;
+    const timer = setTimeout(
+      () => setCameraCode({ kind: "none" }),
+      Math.max(0, Date.parse(cameraCode.expiresAt) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [cameraCode]);
+  const createCameraCode = async () => {
+    if (!cameraMatch || cameraCode.kind === "creating") return;
+    setCameraCode({ kind: "creating" });
+    try {
+      const minted = await client.player.live.streams.mintJoinToken.mutate({
+        matchId: cameraMatch.id,
+        confirmed: true,
+        idempotencyKey: idempotencyKey(),
+      });
+      setCameraCode(
+        !minted.minted
+          ? { kind: "refused", message: minted.message }
+          : minted.token
+            ? {
+                kind: "ready",
+                token: minted.token,
+                expiresAt: minted.joinToken.expiresAt,
+              }
+            : { kind: "failed" },
+      );
+    } catch {
+      setCameraCode({ kind: "failed" });
+    }
+  };
+  const secondCameraUrl = cameraMatch
+    ? secondCameraLink({
+        webUrl: dunaWebUrl,
+        slug: cameraMatch.slug,
+        matchId: cameraMatch.id,
+        joinToken: cameraCode.kind === "ready" ? cameraCode.token : undefined,
+      })
+    : undefined;
   const [previewHidden, setPreviewHidden] = useState(false);
   const [captureHealth, setCaptureHealth] = useState<CaptureHealth>();
   const [replayBusy, setReplayBusy] = useState(false);
@@ -4643,6 +4722,11 @@ function CaptureExperience({
         startedAt = begun.startedAt ? new Date(begun.startedAt) : new Date();
         activeRef.current = true;
         setRecording(true);
+        try {
+          onRecordingStarted?.();
+        } catch {
+          // Telling the match about this camera never touches the recording.
+        }
         void Haptics.notificationAsync(
           Haptics.NotificationFeedbackType.Success,
         );
@@ -5511,6 +5595,9 @@ function CaptureExperience({
             ]}
             value={recordingVisibility}
           />
+          {recordingVisibility === "public" && !!form.association && (
+            <Text style={styles.reviewBody}>{linkedPublicHint}</Text>
+          )}
           {recordingVisibility === "public" && (
             <ToggleRow
               body="Add this recording to your public player profile."
@@ -6352,47 +6439,117 @@ function CaptureExperience({
                       ]}
                       variant="phone-meta"
                     >
-                      Someone with Duna on their own phone can film this match
-                      from another spot. Their video is saved to their Film and
-                      linked to this match, so both angles sit together.
+                      {cameraCode.kind === "ready"
+                        ? "Someone with Duna on their own phone scans this to film the match from another spot, as your second camera. Their video is saved to their Film and sits with yours on the match."
+                        : cameraCode.kind === "refused"
+                          ? `${cameraCode.message} Someone can still scan this to film the match for their own Film.`
+                          : "Someone with Duna on their own phone can film this match from another spot, as your second camera. Make a code for them to scan: it works for 15 minutes and anyone who scans it joins as your guest."}
                     </TideText>
-                    <View style={captureStyles.qrFrame}>
-                      <QRCode
-                        backgroundColor="#ffffff"
-                        color={brand["night-court"]}
-                        size={214}
-                        value={secondCameraUrl}
-                      />
-                    </View>
-                    <Pressable
-                      accessibilityLabel="Share the link to film this match"
-                      accessibilityRole="button"
-                      onPress={() => {
-                        void Haptics.selectionAsync();
-                        void Share.share({
-                          message: `Film ${form.title} with me in Duna: ${secondCameraUrl}`,
-                          url: secondCameraUrl,
-                        });
-                      }}
-                      style={({ pressed }) => [
-                        captureStyles.solidPill,
-                        captureStyles.wide,
-                        pressed && captureStyles.pressed,
-                      ]}
-                    >
-                      <Icon
-                        color={brand["night-court"]}
-                        name="send"
-                        size="control"
-                      />
+                    {(cameraCode.kind === "ready" ||
+                      cameraCode.kind === "refused") && (
+                      <View style={captureStyles.qrFrame}>
+                        <QRCode
+                          backgroundColor="#ffffff"
+                          color={brand["night-court"]}
+                          size={214}
+                          value={secondCameraUrl}
+                        />
+                      </View>
+                    )}
+                    {cameraCode.kind === "ready" && (
                       <TideText
-                        style={{ color: brand["night-court"] }}
-                        variant="phone-body"
+                        accessibilityLiveRegion="polite"
+                        style={{ color: night["on-sf"] }}
+                        variant="phone-meta"
                         weight={600}
                       >
-                        Share the link
+                        {cameraCodeExpiryLabel(cameraCode.expiresAt)}
                       </TideText>
-                    </Pressable>
+                    )}
+                    {cameraCode.kind === "failed" && (
+                      <TideText
+                        accessibilityLiveRegion="polite"
+                        style={[captureStyles.wide, { color: night["on-sf"] }]}
+                        variant="phone-meta"
+                        weight={600}
+                      >
+                        Duna could not make a code just now. Check the
+                        connection and try again.
+                      </TideText>
+                    )}
+                    {cameraCode.kind === "ready" ||
+                    cameraCode.kind === "refused" ? (
+                      <Pressable
+                        accessibilityLabel="Share the link to film this match"
+                        accessibilityRole="button"
+                        onPress={() => {
+                          void Haptics.selectionAsync();
+                          void Share.share({
+                            message: `Film ${form.title} with me in Duna: ${secondCameraUrl}`,
+                            url: secondCameraUrl,
+                          });
+                        }}
+                        style={({ pressed }) => [
+                          captureStyles.solidPill,
+                          captureStyles.wide,
+                          pressed && captureStyles.pressed,
+                        ]}
+                      >
+                        <Icon
+                          color={brand["night-court"]}
+                          name="send"
+                          size="control"
+                        />
+                        <TideText
+                          style={{ color: brand["night-court"] }}
+                          variant="phone-body"
+                          weight={600}
+                        >
+                          Share the link
+                        </TideText>
+                      </Pressable>
+                    ) : (
+                      <Pressable
+                        accessibilityLabel="Make a code for another camera"
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          busy: cameraCode.kind === "creating",
+                          disabled: cameraCode.kind === "creating",
+                        }}
+                        disabled={cameraCode.kind === "creating"}
+                        onPress={() => {
+                          void Haptics.selectionAsync();
+                          void createCameraCode();
+                        }}
+                        style={({ pressed }) => [
+                          captureStyles.solidPill,
+                          captureStyles.wide,
+                          pressed && captureStyles.pressed,
+                        ]}
+                      >
+                        {cameraCode.kind === "creating" ? (
+                          <ActivityIndicator
+                            color={brand["night-court"]}
+                            size="small"
+                          />
+                        ) : (
+                          <Icon
+                            color={brand["night-court"]}
+                            name="video"
+                            size="control"
+                          />
+                        )}
+                        <TideText
+                          style={{ color: brand["night-court"] }}
+                          variant="phone-body"
+                          weight={600}
+                        >
+                          {cameraCode.kind === "creating"
+                            ? "Making the code"
+                            : "Make a code"}
+                        </TideText>
+                      </Pressable>
+                    )}
                   </>
                 ) : (
                   <>
@@ -7804,6 +7961,35 @@ export function VideoStudioScreen({
     readonly OfflineVideoDraft[]
   >([]);
   const [offlineNotice, setOfflineNotice] = useState<string>();
+  // This phone as a camera on a match: the video the server reserved for it.
+  const [cameraNotice, setCameraNotice] = useState<string>();
+  const cameraSession = useMemo(
+    () =>
+      client
+        ? createMatchCameraSession({
+            join: (input) => client.player.joinMatchAsCamera.mutate(input),
+            leave: (input) => client.player.leaveMatchCamera.mutate(input),
+            newKey: idempotencyKey,
+            now: () => new Date(),
+            save: (camera) => {
+              void (
+                camera
+                  ? AsyncStorage.setItem(matchCameraKey, JSON.stringify(camera))
+                  : AsyncStorage.removeItem(matchCameraKey)
+              ).catch(() => undefined);
+            },
+          })
+        : undefined,
+    [client],
+  );
+  useEffect(() => {
+    if (!cameraSession) return;
+    void AsyncStorage.getItem(matchCameraKey)
+      .then((stored) =>
+        cameraSession.restore(parseStoredMatchCamera(stored, new Date())),
+      )
+      .catch(() => undefined);
+  }, [cameraSession]);
   const flushingOfflineUploads = useRef(false);
   const activeScreenRef = useRef(active);
   const uploadLiveActivity = useRef<
@@ -7953,6 +8139,7 @@ export function VideoStudioScreen({
           text: "Delete",
           onPress: () => {
             void Recorder?.discardRecording(recordingId).catch(() => undefined);
+            cameraSession?.leave();
             setPreparedVideo(undefined);
             setPreparedCalibration(undefined);
             setLeftOnDevice(undefined);
@@ -8144,10 +8331,20 @@ export function VideoStudioScreen({
           association.captureDefaults?.orientation ?? base.orientation,
       });
       setDetailsMode("record");
+      // Join now: the scanned code works for minutes, the match for longer.
+      setCameraNotice(undefined);
+      const invited = Boolean(request.joinToken);
+      void cameraSession
+        ?.join({
+          matchId: request.matchId,
+          title: association.title,
+          joinToken: request.joinToken,
+        })
+        .then((outcome) => setCameraNotice(cameraJoinNotice(outcome, invited)));
     };
     open();
     return onFilmMatchRequest(open);
-  }, [savedCaptureDefaults]);
+  }, [cameraSession, savedCaptureDefaults]);
 
   const recordNew = () => {
     setPreparedVideo(undefined);
@@ -8170,6 +8367,7 @@ export function VideoStudioScreen({
       readonly calibration?: DunaCourtCalibration;
       readonly sessionId?: string;
       readonly importedVision?: ImportedVisionPayload;
+      readonly reservedVideoId?: string;
     }) => {
       const id = Crypto.randomUUID();
       // A recording made by Duna is moved into the upload queue, not copied.
@@ -8203,6 +8401,7 @@ export function VideoStudioScreen({
           visionSessionId: input.sessionId,
           calibration: input.calibration,
           importedVision: input.importedVision,
+          reservedVideoId: input.reservedVideoId,
         },
       };
       await enqueueOfflineVideoDraft(draft);
@@ -8407,6 +8606,7 @@ export function VideoStudioScreen({
             bytes: draft.bytes,
             durationSeconds: draft.durationSeconds,
             courtCalibration: payload.calibration,
+            videoId: payload.reservedVideoId,
             idempotencyKey: payload.beginIdempotencyKey,
           });
       if (!payload.upload) {
@@ -8693,7 +8893,18 @@ export function VideoStudioScreen({
         calibration: preparedCalibration,
         sessionId: visionSessionId,
         importedVision: importedVisionPayload(importedVision),
+        // A recording made as a camera on this match goes into the video
+        // the server reserved for it. An imported file never does.
+        reservedVideoId:
+          "recordingId" in preparedVideo
+            ? cameraSession?.take(
+                form.association?.type === "match"
+                  ? form.association.id
+                  : undefined,
+              )
+            : undefined,
       });
+      setCameraNotice(undefined);
       setOfflineNotice(
         Platform.OS === "ios"
           ? "Your video is safe on this iPhone. Duna will upload it in the background on your next allowed connection."
@@ -9419,6 +9630,23 @@ export function VideoStudioScreen({
               if (captureActive) return;
               releaseCamera();
               setCaptureMode(undefined);
+              // Closed without a recording: this phone is no longer a camera
+              // on the match.
+              cameraSession?.leave();
+              setCameraNotice(undefined);
+            }}
+            onRecordingStarted={() => {
+              // Filming an event's match puts this phone on the match as a
+              // camera. Asked after the recording has started, never before.
+              if (
+                form.association?.type === "match" &&
+                form.association.eventSlug
+              ) {
+                void cameraSession?.join({
+                  matchId: form.association.id,
+                  title: form.title.trim() || form.association.title,
+                });
+              }
             }}
             onFallbackToRecord={() => {
               releaseCamera();
@@ -9538,8 +9766,16 @@ export function VideoStudioScreen({
               importedVision={importedVision}
               importedVisionLoading={samplingImportedFrames}
               mode={detailsMode}
+              notice={cameraNotice}
               onCreateMatch={openQuickMatch}
-              onCancel={() => setDetailsMode(undefined)}
+              onCancel={() => {
+                setDetailsMode(undefined);
+                // Backing out of the record setup before filming.
+                if (detailsMode === "record") {
+                  cameraSession?.leave();
+                  setCameraNotice(undefined);
+                }
+              }}
               onChange={setForm}
               onContinue={() => {
                 rememberCaptureDefaults(form);

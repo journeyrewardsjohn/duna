@@ -392,19 +392,23 @@ export function Notice({
   const { colors, tokens } = useTheme();
   const icon: GlyphName =
     tone === "positive" ? "check" : tone === "info" ? "info" : "alert";
+  // An informative notice is quiet: ink on the sunken fill, never blue.
+  const ink: NativeColorRole = tone === "info" ? "text-2" : tone;
+  const wash: NativeColorRole =
+    tone === "info" ? "surface-sunken" : `${tone}-wash`;
   return (
     <View
       accessibilityLiveRegion="polite"
       style={[
         styles.notice,
         {
-          backgroundColor: colors[`${tone}-wash`],
+          backgroundColor: colors[wash],
           borderRadius: tokens.radius.lg,
         },
       ]}
       testID={testID}
     >
-      <Icon name={icon} size="control" tone={tone} />
+      <Icon name={icon} size="control" tone={ink} />
       <View style={styles.flex}>
         <Text variant="phone-body" weight={600}>
           {title}
@@ -422,7 +426,7 @@ export function Notice({
           onPress={onAction}
           style={styles.noticeAction}
         >
-          <Text tone="link" variant="phone-meta" weight={600}>
+          <Text tone="action" variant="phone-meta" weight={600}>
             {action}
           </Text>
         </Pressable>

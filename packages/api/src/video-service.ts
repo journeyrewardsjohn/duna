@@ -15,6 +15,7 @@ import {
   dunaPlusGrants,
   getDatabase,
   getTransactionalDatabase,
+  liveMatchStreams,
   matches,
   messages,
   organizationMemberships,
@@ -56,11 +57,13 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import { report } from "@duna/observability";
 import type { ApiActor } from "./context";
 import type {
   AdminVideoOverview,
   DunaPlusGrant,
   LiveVideoSession,
+  MatchCameraJoin,
   VideoMetrics,
   VideoPlayback,
   VideoStudio,
@@ -108,6 +111,12 @@ import {
   videoLinksBarredFromPublic,
 } from "./video-link-gate";
 import { loadVisionPlayback } from "./vision-service";
+import {
+  attachStream,
+  CAPTURE_PATH,
+  endStream,
+  removeStream,
+} from "./services/live/streams";
 import { canonicalPublicWebUrl } from "./public-web-url";
 
 const DEFAULT_MONTHLY_LIVE_SAFETY_CEILING_SECONDS = 8 * 60 * 60;
@@ -920,20 +929,25 @@ export async function loadVideoStudio(
     getDunaPlusEntitlement(personId, now),
     loadVideoUsage(personId, now, organizationId),
     loadVideoSummaries({
-      where: organizationId
-        ? eq(videos.organizationId, organizationId)
-        : or(
-            and(
-              eq(videos.ownerPersonId, personId),
-              isNull(videos.organizationId),
-            ),
-            sql`exists (
+      where: and(
+        // A video reserved for a camera that is still filming has nothing
+        // to show yet.
+        sql`not (${videos.source} = 'upload' and ${videos.status} = 'draft')`,
+        organizationId
+          ? eq(videos.organizationId, organizationId)
+          : or(
+              and(
+                eq(videos.ownerPersonId, personId),
+                isNull(videos.organizationId),
+              ),
+              sql`exists (
                 select 1 from ${videoParticipants}
                 where ${videoParticipants.videoId} = ${videos.id}
                   and ${videoParticipants.personId} = ${personId}::uuid
                   and ${videoParticipants.profileStatus} in ('included', 'hidden')
               )`,
-          ),
+            ),
+      ),
       limit: 100,
     }),
     loadVideoSummaries({
@@ -1979,6 +1993,7 @@ export async function updateVideoPrivacy(input: {
       isAdult: true,
       matchId: video.matchId,
       eventId: video.eventId,
+      videoId: video.id,
       now: input.now,
     }));
   const liveVisibility = mayPublish ? input.liveVisibility : "link-only";
@@ -2238,6 +2253,187 @@ export async function requestVideoMusicRemoval(input: {
   return loadVideoSummary(video.id);
 }
 
+/** The live or ended camera angle a video is attached to a match as. */
+async function cameraStreamOf(videoId: string) {
+  return getDatabase()
+    .select({ id: liveMatchStreams.id, status: liveMatchStreams.status })
+    .from(liveMatchStreams)
+    .where(
+      and(
+        eq(liveMatchStreams.sourceKind, "duna_capture"),
+        eq(liveMatchStreams.captureRef, videoId),
+        sql`${liveMatchStreams.status} <> 'removed'`,
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0]);
+}
+
+/** Marks a camera's angle as ended. Never fails the caller. */
+async function endCameraStream(input: {
+  readonly actor: ApiActor;
+  readonly videoId: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<void> {
+  try {
+    const stream = await cameraStreamOf(input.videoId);
+    if (stream?.status !== "live") return;
+    await endStream({
+      actor: input.actor,
+      streamId: stream.id,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      now: input.now,
+    });
+  } catch (error) {
+    report(error, {
+      event: "video.camera_stream.end_failed",
+      fields: { videoId: input.videoId },
+    });
+  }
+}
+
+/** A video reserved by `joinMatchAsCamera` that has not been uploaded yet. */
+async function reservedCameraVideo(input: {
+  readonly personId: string;
+  readonly videoId?: string;
+  readonly matchId?: string;
+}): Promise<typeof videos.$inferSelect | undefined> {
+  if (!input.videoId || !input.matchId) return undefined;
+  const video = await getDatabase().query.videos.findFirst({
+    where: and(
+      eq(videos.id, input.videoId),
+      eq(videos.ownerPersonId, input.personId),
+      eq(videos.matchId, input.matchId),
+      eq(videos.source, "upload"),
+      eq(videos.status, "draft"),
+      isNull(videos.r2UploadId),
+    ),
+  });
+  return video ?? undefined;
+}
+
+/**
+ * "Film this match": this phone becomes a camera on the match. The video it
+ * will record into is reserved now and attached to the match, with the
+ * second-camera code when one was scanned (the code lasts minutes; a match
+ * lasts longer, so this cannot wait for the upload). Who may do it is the
+ * streams service's decision. A refusal leaves nothing behind.
+ */
+export async function joinMatchAsCamera(input: {
+  readonly actor: ApiActor;
+  readonly matchId: string;
+  readonly title: string;
+  readonly joinToken?: string;
+  readonly deviceLabel?: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<MatchCameraJoin> {
+  requireDatabase();
+  const association = await validateAssociation({
+    category: "match",
+    matchId: input.matchId,
+  });
+  const database = getDatabase();
+  const videoId = randomUUID();
+  await database.insert(videos).values({
+    id: videoId,
+    ownerPersonId: input.actor.personId,
+    organizationId: input.actor.organizationId,
+    source: "upload",
+    category: "match",
+    title: input.title,
+    eventId: association.eventId,
+    matchId: association.matchId,
+    status: "draft",
+    liveVisibility: "link-only",
+    recordingVisibility: "private",
+    createdAt: input.now,
+    updatedAt: input.now,
+  });
+  const discard = () =>
+    database
+      .delete(videos)
+      .where(and(eq(videos.id, videoId), eq(videos.status, "draft")));
+  let attached;
+  try {
+    attached = await attachStream({
+      actor: input.actor,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      now: input.now,
+      matchId: input.matchId,
+      source: {
+        kind: "duna_capture",
+        videoId,
+        deviceLabel: input.deviceLabel,
+        joinToken: input.joinToken,
+      },
+      trustedCapture: CAPTURE_PATH,
+    });
+  } catch (error) {
+    await discard();
+    throw error;
+  }
+  if (!attached.added) {
+    await discard();
+    return {
+      joined: false,
+      refusal: attached.refusal,
+      message: attached.message,
+    };
+  }
+  return {
+    joined: true,
+    videoId,
+    streamId: attached.stream.id,
+    byline: attached.stream.byline,
+  };
+}
+
+/**
+ * The camera left without a recording to upload: take its angle off the
+ * match and drop the reserved video. A video that has been uploaded, or is
+ * uploading, is not touched.
+ */
+export async function leaveMatchCamera(input: {
+  readonly actor: ApiActor;
+  readonly videoId: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<{ readonly left: boolean }> {
+  requireDatabase();
+  const video = await getDatabase().query.videos.findFirst({
+    columns: { id: true, matchId: true },
+    where: and(
+      eq(videos.id, input.videoId),
+      eq(videos.ownerPersonId, input.actor.personId),
+      eq(videos.source, "upload"),
+      eq(videos.status, "draft"),
+      isNull(videos.r2UploadId),
+    ),
+  });
+  if (!video) return { left: false };
+  const stream = await cameraStreamOf(video.id);
+  if (stream) {
+    await removeStream({
+      actor: input.actor,
+      streamId: stream.id,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      now: input.now,
+    });
+  }
+  await getDatabase()
+    .delete(videos)
+    .where(and(eq(videos.id, video.id), eq(videos.status, "draft")));
+  return { left: true };
+}
+
 export async function beginVideoUpload(input: {
   readonly actor: ApiActor;
   readonly title: string;
@@ -2261,6 +2457,8 @@ export async function beginVideoUpload(input: {
   readonly bytes: number;
   readonly durationSeconds: number;
   readonly courtCalibration?: CourtCalibration;
+  /** The video reserved when this phone joined the match as a camera. */
+  readonly videoId?: string;
   readonly requestId: string;
   readonly ipAddress?: string;
   readonly now: Date;
@@ -2300,7 +2498,15 @@ export async function beginVideoUpload(input: {
       "This upload would exceed the monthly uploaded-video allowance.",
     );
   }
-  const videoId = randomUUID();
+  // A camera that joined the match records into the video reserved for it.
+  // If that video is gone or was for another match, this is a new video: a
+  // recording is never refused for it.
+  const reserved = await reservedCameraVideo({
+    personId: input.actor.personId,
+    videoId: input.videoId,
+    matchId: association.matchId,
+  });
+  const videoId = reserved?.id ?? randomUUID();
   const objectKey = input.actor.organizationId
     ? `videos/organizations/${input.actor.organizationId}/${videoId}/source.mp4`
     : `videos/people/${input.actor.personId}/${videoId}/source.mp4`;
@@ -2322,6 +2528,7 @@ export async function beginVideoUpload(input: {
         isAdult: true,
         matchId: association.matchId,
         eventId: association.eventId,
+        videoId,
         now: input.now,
       })));
   const recordingVisibility = mayPublish
@@ -2332,7 +2539,7 @@ export async function beginVideoUpload(input: {
     input.category !== "practice" &&
     input.publishedToProfile;
   const database = getDatabase();
-  await database.insert(videos).values({
+  const values = {
     id: videoId,
     ownerPersonId: input.actor.personId,
     organizationId: input.actor.organizationId,
@@ -2363,9 +2570,22 @@ export async function beginVideoUpload(input: {
     r2PartSizeBytes: R2_VIDEO_PART_SIZE_BYTES,
     r2ObjectKey: objectKey,
     courtCalibration: input.courtCalibration,
-    createdAt: input.now,
+    createdAt: reserved?.createdAt ?? input.now,
     updatedAt: input.now,
-  });
+  } satisfies typeof videos.$inferInsert;
+  if (reserved) {
+    await database.update(videos).set(values).where(eq(videos.id, videoId));
+    // The camera has stopped: its angle on the match is no longer live.
+    await endCameraStream({
+      actor: input.actor,
+      videoId,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      now: input.now,
+    });
+  } else {
+    await database.insert(videos).values(values);
+  }
   try {
     const upload = await createR2VideoUpload({
       objectKey,
@@ -2908,6 +3128,7 @@ async function withoutBarredLinkedVideos(
   const barred = await videoLinksBarredFromPublic(
     summaries.map((summary) => ({
       key: summary.id,
+      videoId: summary.id,
       ownerPersonId: summary.owner.id,
       matchId: summary.match?.id,
       eventId: summary.event?.id,
@@ -3187,6 +3408,7 @@ export async function loadVideoPlayback(input: {
           [
             {
               key: video.id,
+              videoId: video.id,
               ownerPersonId: video.ownerPersonId,
               matchId: video.matchId,
               eventId: video.eventId,

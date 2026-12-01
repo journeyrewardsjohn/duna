@@ -12,6 +12,11 @@
  *   a paying account of record behind it. This is what covers junior matches:
  *   a stranger without Premium can never show a video against one.
  *
+ * A second camera that joined the match with a code from one of the first
+ * three takes that person's standing (the streams service recorded who
+ * invited it). A camera the club or its owner took off the match is not
+ * shown publicly against it by anyone.
+ *
  * A person who is not an adult never publishes (the uploader-age rule that
  * already existed). Unlinked videos are not this module's business.
  *
@@ -22,6 +27,7 @@ import {
   eventTypes,
   getDatabase,
   guardianships,
+  liveMatchStreams,
   matches,
   organizationMemberships,
   programs,
@@ -35,7 +41,15 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDunaPlusEntitlement } from "./membership";
 
 export type VideoLinkRelation =
-  "unlinked" | "club" | "participant" | "guardian" | "unrelated";
+  | "unlinked"
+  | "club"
+  | "participant"
+  | "guardian"
+  /** A second camera invited by the club, a player or a guardian. */
+  | "invited"
+  /** Its camera was taken off the match. */
+  | "removed"
+  | "unrelated";
 
 export interface VideoLink {
   /** Any stable key for the caller (a video id, or a placeholder). */
@@ -43,6 +57,8 @@ export interface VideoLink {
   readonly ownerPersonId: string;
   readonly matchId?: string | null;
   readonly eventId?: string | null;
+  /** The video itself, when it exists: a camera on the match is looked up. */
+  readonly videoId?: string | null;
 }
 
 /** The rule itself, with nothing to look up. */
@@ -52,6 +68,7 @@ export function linkedVideoMayBePublic(input: {
   readonly uploaderHasPremium: boolean;
 }): boolean {
   if (input.relation === "unlinked") return true;
+  if (input.relation === "removed") return false;
   if (!input.uploaderIsAdult) return false;
   return input.relation !== "unrelated" || input.uploaderHasPremium;
 }
@@ -75,7 +92,10 @@ export async function videoLinkRelations(
   const owners = distinct(linked.map((link) => link.ownerPersonId));
   const matchIds = distinct(linked.map((link) => link.matchId));
 
-  const [matchRows, wardRows] = await Promise.all([
+  const cameraVideoIds = distinct(
+    linked.filter((link) => link.matchId).map((link) => link.videoId),
+  );
+  const [matchRows, wardRows, cameraRows] = await Promise.all([
     matchIds.length
       ? database
           .select({
@@ -101,7 +121,26 @@ export async function videoLinkRelations(
           eq(guardianships.reviewStatus, "verified"),
         ),
       ),
+    cameraVideoIds.length
+      ? database
+          .select({
+            videoId: liveMatchStreams.captureRef,
+            matchId: liveMatchStreams.matchId,
+            status: liveMatchStreams.status,
+            invitedRelation: liveMatchStreams.invitedRelation,
+          })
+          .from(liveMatchStreams)
+          .where(
+            and(
+              eq(liveMatchStreams.sourceKind, "duna_capture"),
+              inArray(liveMatchStreams.captureRef, cameraVideoIds),
+            ),
+          )
+      : Promise.resolve([]),
   ]);
+  const cameraByVideoAndMatch = new Map(
+    cameraRows.map((row) => [`${row.videoId}:${row.matchId}`, row] as const),
+  );
   const matchById = new Map(matchRows.map((row) => [row.id, row] as const));
   const wardsByGuardian = new Map<string, Set<string>>();
   for (const row of wardRows) {
@@ -223,6 +262,14 @@ export async function videoLinkRelations(
   }
 
   for (const link of linked) {
+    const camera =
+      link.videoId && link.matchId
+        ? cameraByVideoAndMatch.get(`${link.videoId}:${link.matchId}`)
+        : undefined;
+    if (camera?.status === "removed") {
+      relations.set(link.key, "removed");
+      continue;
+    }
     const eventId = eventOf(link);
     const clubId = eventId ? clubByEvent.get(eventId) : undefined;
     if (clubId && staff.has(`${clubId}:${link.ownerPersonId}`)) {
@@ -246,7 +293,7 @@ export async function videoLinkRelations(
       relations.set(link.key, "guardian");
       continue;
     }
-    relations.set(link.key, "unrelated");
+    relations.set(link.key, camera?.invitedRelation ? "invited" : "unrelated");
   }
   return relations;
 }
@@ -261,6 +308,7 @@ export async function videoLinksBarredFromPublic(
   now: Date,
 ): Promise<ReadonlySet<string>> {
   const relations = await videoLinkRelations(links);
+  const removed = links.filter((link) => relations.get(link.key) === "removed");
   const unrelated = links.filter(
     (link) => relations.get(link.key) === "unrelated",
   );
@@ -276,9 +324,10 @@ export async function videoLinksBarredFromPublic(
     ),
   );
   return new Set(
-    unrelated
-      .filter((link) => !premiumByOwner.get(link.ownerPersonId))
-      .map((link) => link.key),
+    [
+      ...removed,
+      ...unrelated.filter((link) => !premiumByOwner.get(link.ownerPersonId)),
+    ].map((link) => link.key),
   );
 }
 
@@ -288,6 +337,7 @@ export async function uploaderMayPublishLinkedVideo(input: {
   readonly isAdult: boolean;
   readonly matchId?: string | null;
   readonly eventId?: string | null;
+  readonly videoId?: string | null;
   /** Pass it when already loaded; otherwise it is read only if needed. */
   readonly hasPremium?: boolean;
   readonly now: Date;
@@ -302,6 +352,7 @@ export async function uploaderMayPublishLinkedVideo(input: {
           ownerPersonId: input.personId,
           matchId: input.matchId,
           eventId: input.eventId,
+          videoId: input.videoId,
         },
       ])
     ).get("link") ?? "unrelated";

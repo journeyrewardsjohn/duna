@@ -41,7 +41,7 @@ import { previewMoney } from "./preview-money";
 
 const TONE_ROLES = {
   neutral: { fill: "surface-sunken", ink: "text-2" },
-  info: { fill: "info-wash", ink: "info" },
+  info: { fill: "surface-sunken", ink: "text-2" },
   positive: { fill: "positive-wash", ink: "positive" },
   warning: { fill: "warning-wash", ink: "warning" },
   attention: { fill: "attention-wash", ink: "attention" },

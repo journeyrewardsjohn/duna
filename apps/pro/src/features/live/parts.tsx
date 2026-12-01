@@ -6,6 +6,7 @@
 import { StatusBar } from "expo-status-bar";
 import { Pressable, StyleSheet, View } from "react-native";
 import {
+  BackControl,
   Icon,
   Text,
   useHaptics,
@@ -36,24 +37,12 @@ export function SurfaceTopRow({
   return (
     <View style={styles.top}>
       <StatusBar style="light" />
-      <Pressable
-        accessibilityLabel={`Back to ${backLabel}`}
-        accessibilityRole="button"
-        hitSlop={8}
+      <BackControl
         onPress={onBack}
-        style={({ pressed }) => [styles.back, pressed ? PRESSED : null]}
         testID="live-back"
-      >
-        <Icon color={colors["on-sf"]} name="chevron-left" size="control" />
-        <Text
-          maxFontSizeMultiplier={1.6}
-          style={{ color: colors["on-sf"] }}
-          variant="phone-body"
-          weight={600}
-        >
-          {backLabel}
-        </Text>
-      </Pressable>
+        to={backLabel}
+        tone="surface"
+      />
       {action ? (
         <Pressable
           accessibilityLabel={action.label}
@@ -273,14 +262,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     minHeight: 44,
-  },
-  back: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    minHeight: 44,
-    marginLeft: -6,
-    paddingRight: 8,
   },
   action: {
     flexDirection: "row",

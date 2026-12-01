@@ -37,6 +37,7 @@ import { countdownParts, formatCountdown } from "@duna/tideline-core";
 import type { ReactNode } from "react";
 import { TodayLiveCard } from "../live/TodayLiveCard";
 import { AtRiskGroup, useOpenSession } from "../session";
+import { BandGlass, RootBand } from "../../app/Band";
 import { useShell } from "../../app/ShellContext";
 import { PreviewNotice, TopBar } from "../../app/TopBar";
 import { actionColumnsFor, type DayArrangement } from "../../app/layout-plan";
@@ -88,27 +89,40 @@ function useOpenEntry() {
   return useOpenSession();
 }
 
-function TodayHead({ model }: { readonly model: DayModel }) {
+/**
+ * The Night court band at the top of Today: the top bar, the day and its
+ * conditions, an event that is live or today, and what is next on glass.
+ */
+function TodayBand({
+  model,
+  loading,
+}: {
+  readonly model: DayModel;
+  readonly loading: boolean;
+}) {
   const shell = useShell();
   const day = useDay();
   return (
-    <View style={styles.head}>
-      <TopBar />
-      <View style={styles.titleBlock}>
-        <Title>Today</Title>
-        <Text tone="text-2" variant="phone-meta">
-          {[model.dateLine, model.conditions?.venueName]
-            .filter(Boolean)
-            .join(" · ")}
-        </Text>
-        <PreviewNotice />
-      </View>
+    <RootBand
+      line={[model.dateLine, model.conditions?.venueName]
+        .filter(Boolean)
+        .join(" · ")}
+      notice={<PreviewNotice />}
+      testID="today-band"
+      title="Today"
+      top={<TopBar />}
+    >
       <DayConditionsLine
         conditions={model.conditions}
         now={day.now}
         onPress={() => shell.openConditions(model.dateKey)}
       />
-    </View>
+      {/* An event live or today comes first: one tap to its courts. */}
+      <TodayLiveCard />
+      <LoadingState count={1} loading={loading} skeleton="card">
+        <UpNextBlock model={model} onBand />
+      </LoadingState>
+    </RootBand>
   );
 }
 
@@ -140,9 +154,12 @@ function focusChip(model: DayModel, now: number) {
 function UpNextCard({
   model,
   large = false,
+  onBand = false,
 }: {
   readonly model: DayModel;
   readonly large?: boolean;
+  /** On the Night court band: a glass pane instead of a card. */
+  readonly onBand?: boolean;
 }) {
   const shell = useShell();
   const day = useDay();
@@ -201,17 +218,8 @@ function UpNextCard({
                 ]
               : []),
           ];
-  return (
-    <Card
-      style={[
-        styles.focusCard,
-        {
-          borderColor:
-            model.focusReason === "live" ? colors.live : colors["line-strong"],
-        },
-      ]}
-      testID="today-up-next"
-    >
+  const body = (
+    <>
       <View style={styles.focusTop}>
         <StatusChip label={chip.label} tone={chip.tone} wash={chip.wash} />
         {focus.needs.map((need) => (
@@ -256,9 +264,13 @@ function UpNextCard({
             style={({ pressed }) => [
               styles.focusButton,
               {
-                borderRadius: tokens.radius.lg,
+                borderRadius: tokens.radius.pill,
                 backgroundColor:
-                  index === 0 ? colors.action : colors["surface-sunken"],
+                  index === 0
+                    ? colors.action
+                    : onBand
+                      ? colors["glass-fill"]
+                      : colors["surface-sunken"],
               },
               pressed ? styles.pressed : null,
             ]}
@@ -278,16 +290,54 @@ function UpNextCard({
           </Pressable>
         ))}
       </View>
+    </>
+  );
+  if (onBand) {
+    return (
+      <BandGlass
+        style={[
+          {
+            paddingVertical: tokens.space["4"],
+            paddingHorizontal: tokens.space["4"],
+            gap: tokens.space["3"],
+          },
+          model.focusReason === "live" ? { borderColor: colors.live } : null,
+        ]}
+        testID="today-up-next"
+      >
+        {body}
+      </BandGlass>
+    );
+  }
+  return (
+    <Card
+      style={[
+        styles.focusCard,
+        {
+          borderColor:
+            model.focusReason === "live" ? colors.live : colors["line-strong"],
+        },
+      ]}
+      testID="today-up-next"
+    >
+      {body}
     </Card>
   );
 }
 
 /** Sessions ran and nothing is left: a quiet summary, readable in dark. */
-function DayComplete({ model }: { readonly model: DayModel }) {
+function DayComplete({
+  model,
+  onBand = false,
+}: {
+  readonly model: DayModel;
+  readonly onBand?: boolean;
+}) {
   const shell = useShell();
+  const { tokens } = useTheme();
   const complete = model.complete!;
-  return (
-    <Card testID="today-day-complete">
+  const body = (
+    <>
       <View style={styles.completeHead}>
         <Icon name="check" tone="positive" />
         <Text variant="phone-heading">Day complete</Text>
@@ -307,32 +357,73 @@ function DayComplete({ model }: { readonly model: DayModel }) {
         summary="Tomorrow and the rest of the week"
         title="Plan ahead"
       />
-    </Card>
+    </>
+  );
+  return onBand ? (
+    <BandGlass
+      style={{
+        paddingVertical: tokens.space["4"],
+        paddingHorizontal: tokens.space["4"],
+        gap: tokens.space["3"],
+      }}
+      testID="today-day-complete"
+    >
+      {body}
+    </BandGlass>
+  ) : (
+    <Card testID="today-day-complete">{body}</Card>
   );
 }
 
 function UpNextBlock({
   model,
   large,
+  onBand = false,
 }: {
   readonly model: DayModel;
   readonly large?: boolean;
+  readonly onBand?: boolean;
 }) {
   const shell = useShell();
+  const { tokens } = useTheme();
   if (model.focus)
     return (
-      <Rise>
-        <UpNextCard large={large} model={model} />
-      </Rise>
+      <View style={styles.block}>
+        {onBand ? (
+          <Text
+            accessibilityRole="header"
+            tone="text-2"
+            variant="phone-meta"
+            weight={600}
+          >
+            {model.focusReason === "live" ? "Now" : "Up next"}
+          </Text>
+        ) : null}
+        <Rise delay={onBand ? 80 : 0}>
+          <UpNextCard large={large} model={model} onBand={onBand} />
+        </Rise>
+      </View>
     );
-  if (model.complete) return <DayComplete model={model} />;
-  return (
+  if (model.complete) return <DayComplete model={model} onBand={onBand} />;
+  const empty = (
     <EmptyState
       action={{ label: "Create a session", onPress: shell.openCreate }}
       compact
       text="Lessons, clinics and bookings you coach show up here."
       title="Nothing on your schedule today"
     />
+  );
+  return onBand ? (
+    <BandGlass
+      style={{
+        paddingVertical: tokens.space["2"],
+        paddingHorizontal: tokens.space["2"],
+      }}
+    >
+      {empty}
+    </BandGlass>
+  ) : (
+    empty
   );
 }
 
@@ -496,10 +587,13 @@ export function LaterToday({
 /** Pull to refresh, honest error and offline states, then the content. */
 export function DayScroll({
   children,
+  band,
   testID,
   what,
 }: {
   readonly children: ReactNode;
+  /** The tab root's Night court band: first, edge to edge. */
+  readonly band?: ReactNode;
   readonly testID?: string;
   readonly what: string;
 }) {
@@ -525,6 +619,7 @@ export function DayScroll({
       style={{ backgroundColor: colors.ground }}
       testID={testID}
     >
+      {band}
       <BlockState
         lastFreshAt={day.lastFreshAt}
         onRetry={() => void day.refresh()}
@@ -553,18 +648,13 @@ export function TodayPrimary({
 }) {
   const { model, loading } = useTodayModel();
   return (
-    <DayScroll testID="today-primary" what="Today">
-      <TodayHead model={model} />
-      {/* An event live or today comes first: one tap to its courts. */}
-      <TodayLiveCard />
+    <DayScroll
+      band={<TodayBand loading={loading} model={model} />}
+      testID="today-primary"
+      what="Today"
+    >
       <AtRiskGroup showStates={false} testID="today-at-risk" />
       <LoadingState count={2} loading={loading} skeleton="card">
-        <View style={styles.block}>
-          <SectionHead
-            title={model.focusReason === "live" ? "Now" : "Up next"}
-          />
-          <UpNextBlock model={model} />
-        </View>
         <NeedsYou model={model} />
         <TodayActions arrangement={arrangement} />
         {arrangement === "stack" ? (
@@ -656,8 +746,6 @@ export function TodayTabletopBottom() {
 }
 
 const styles = StyleSheet.create({
-  head: { gap: 12 },
-  titleBlock: { gap: 4 },
   block: { gap: 8 },
   focusCard: { borderWidth: 1 },
   focusTop: { flexDirection: "row", flexWrap: "wrap", gap: 6 },

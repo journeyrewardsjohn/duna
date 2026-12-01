@@ -7,6 +7,7 @@
 import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import {
   AdaptiveSheet,
+  CloseControl,
   ErrorState,
   Icon,
   LoadingState,
@@ -25,7 +26,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { IconButton } from "../../../app/ui";
 import { DunaTextInput } from "../../session/duna-text";
 import {
   classifyFailure,
@@ -188,12 +188,7 @@ export function EventSheet({
         >
           {title}
         </Text>
-        <IconButton
-          icon="close"
-          label="Close"
-          onPress={onClose}
-          testID={`${testID}-close`}
-        />
+        <CloseControl onPress={onClose} testID={`${testID}-close`} />
       </View>
       <ScrollView
         contentContainerStyle={{
@@ -545,7 +540,7 @@ export function LinkButton({
       style={({ pressed }) => [styles.link, pressed ? PRESSED : null]}
       testID={testID}
     >
-      <Text tone="link" variant="phone-meta" weight={600}>
+      <Text tone="action" variant="phone-meta" weight={600}>
         {label}
       </Text>
     </Pressable>
