@@ -19,11 +19,14 @@ export const STREAM_POLICY = {
   /** Join tokens one person may hold open on one match. */
   maximumJoinTokensPerPersonPerMatch: 3,
   /**
-   * A Duna camera (`duna_capture`, recording or broadcasting) that is live
-   * and has not been touched by its recorder for this long reads as ended.
-   * The recorder touches every 60 seconds (`touchStream`).
+   * A live Duna camera (`duna_capture`, recording or broadcasting) not
+   * touched by its recorder for this long reads as "lost signal": not live,
+   * but it comes back with the next touch. The recorder touches every 60
+   * seconds (`touchStream`). Nothing is written for it.
    */
   captureStaleMinutes: 5,
+  /** Quiet for this long, a camera is ended for good: a touch no longer revives it. */
+  captureDeadHours: 6,
   /** This many different viewers reporting a stream hides it for review. */
   reportsToHide: 3,
   labelMaximum: 40,
@@ -35,7 +38,8 @@ export type StreamSetting = "on" | "club_only" | "off";
 export type StreamRelation =
   "club" | "participant" | "guardian_of_participant" | "fan";
 export type StreamSourceKind = "link" | "duna_capture";
-export type StreamStatus = "live" | "ended" | "removed";
+/** `lost` is never stored: a live camera that went quiet reads so. */
+export type StreamStatus = "live" | "lost" | "ended" | "removed";
 export type StreamReportReason =
   "not_this_match" | "inappropriate" | "not_working" | "other";
 
@@ -76,6 +80,9 @@ export interface StreamPerson {
   readonly hidden?: boolean;
 }
 
+const lastHeard = (row: StreamRow) =>
+  (row.captureTouchedAt ?? row.createdAt).getTime();
+
 /**
  * When a live Duna camera stops counting as live: its last touch (or the
  * moment it joined) plus STREAM_POLICY.captureStaleMinutes. Undefined for a
@@ -84,31 +91,42 @@ export interface StreamPerson {
 export function captureStaleAt(row: StreamRow): Date | undefined {
   if (row.sourceKind !== "duna_capture" || row.status !== "live")
     return undefined;
-  return new Date(
-    (row.captureTouchedAt ?? row.createdAt).getTime() +
-      STREAM_POLICY.captureStaleMinutes * 60_000,
-  );
+  return new Date(lastHeard(row) + STREAM_POLICY.captureStaleMinutes * 60_000);
 }
 
-/** A live Duna camera nobody has heard from: it reads as ended. */
+/**
+ * A live Duna camera nobody has heard from for five minutes: it reads as
+ * "lost signal" until its recorder touches it again.
+ */
 export function isStaleCapture(row: StreamRow, now: Date): boolean {
   const at = captureStaleAt(row);
   return at !== undefined && at.getTime() <= now.getTime();
 }
 
+/** Quiet for STREAM_POLICY.captureDeadHours: ended for good. */
+export function isDeadCapture(row: StreamRow, now: Date): boolean {
+  return (
+    captureStaleAt(row) !== undefined &&
+    lastHeard(row) + STREAM_POLICY.captureDeadHours * 3_600_000 <= now.getTime()
+  );
+}
+
 /**
- * The rows as they read at `now`: a stale camera is ended at the moment it
- * went quiet. Every reader goes through this, so a camera whose phone died
- * is "ended" everywhere whether or not the row was written yet.
+ * The rows as they read at `now`. A camera that went quiet reads `lost`
+ * (stored as live: the next touch brings it back); one quiet for six hours
+ * reads `ended` at the moment it went quiet. Every reader goes through
+ * this, so the answer never depends on what was written.
  */
 export function settleStaleCaptures<T extends StreamRow>(
   rows: readonly T[],
   now: Date,
 ): T[] {
   return rows.map((row) =>
-    isStaleCapture(row, now)
+    isDeadCapture(row, now)
       ? { ...row, status: "ended", endedAt: captureStaleAt(row)! }
-      : row,
+      : isStaleCapture(row, now)
+        ? { ...row, status: "lost" }
+        : row,
   );
 }
 
@@ -295,7 +313,9 @@ const GROUP: Readonly<Record<StreamRelation, number>> = {
  * players and guardians, then Fan videos; newest first within a group.
  */
 export function orderStreams<T extends StreamRow>(rows: readonly T[]): T[] {
-  const live = (row: StreamRow) => (row.status === "live" ? 0 : 1);
+  // Live first, then a camera that lost its signal, then recordings.
+  const live = (row: StreamRow) =>
+    row.status === "live" ? 0 : row.status === "lost" ? 1 : 2;
   return [...rows].sort(
     (a, b) =>
       live(a) - live(b) ||
@@ -381,7 +401,8 @@ export interface PublicStream {
   readonly service?: string;
   readonly label?: string;
   readonly deviceLabel?: string;
-  readonly status: "live" | "ended";
+  /** `lost`: a Duna camera that stopped answering; it may come back. */
+  readonly status: "live" | "lost" | "ended";
   readonly addedAt: string;
   readonly endedAt?: string;
   readonly play: StreamPlay;
@@ -420,7 +441,12 @@ export function publicStreams(input: {
         ...(playing.service ? { service: playing.service } : {}),
         ...(row.label ? { label: row.label } : {}),
         ...(row.deviceLabel ? { deviceLabel: row.deviceLabel } : {}),
-        status: row.status === "ended" ? ("ended" as const) : ("live" as const),
+        status:
+          row.status === "ended"
+            ? ("ended" as const)
+            : row.status === "lost"
+              ? ("lost" as const)
+              : ("live" as const),
         addedAt: row.createdAt.toISOString(),
         ...(row.endedAt ? { endedAt: row.endedAt.toISOString() } : {}),
         play: playing.play,

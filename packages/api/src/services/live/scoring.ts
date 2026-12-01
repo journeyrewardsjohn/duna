@@ -145,6 +145,7 @@ async function loadPointLog(
  */
 export async function loadScoringVersion(
   matchId: string,
+  now: Date = new Date(),
 ): Promise<string | undefined> {
   const result = await getDatabase().execute(sql`
     select
@@ -156,7 +157,7 @@ export async function loadScoringVersion(
                   from live_scorekeepers k where k.match_id = m.id), 0) as keeper_at,
       coalesce((select (extract(epoch from s.updated_at) * 1000)::bigint
                   from live_match_state s where s.match_id = m.id), 0) as state_at,
-      ${streamsStampSql()}
+      ${streamsStampSql(now)}
     from matches m
     where m.id = ${matchId}::uuid
     limit 1`);
@@ -332,8 +333,9 @@ async function scoringHeartbeatless(matchId: string, personId: string) {
 export async function loadPublicMatchScoring(input: {
   readonly matchId: string;
   readonly version?: string;
+  readonly now?: Date;
 }) {
-  const version = await loadScoringVersion(input.matchId);
+  const version = await loadScoringVersion(input.matchId, input.now);
   if (!version) throw new LiveError("NOT_FOUND", "This match was not found.");
   if (input.version && input.version === version) {
     return { changed: false as const, version };
@@ -345,7 +347,10 @@ export async function loadPublicMatchScoring(input: {
   const [found, log, streams] = await Promise.all([
     cardFor(context, "public"),
     loadPointLog(context.match),
-    loadMatchStreams({ matchId: input.matchId }),
+    loadMatchStreams({
+      matchId: input.matchId,
+      ...(input.now ? { now: input.now } : {}),
+    }),
   ]);
   if (!found) throw new LiveError("NOT_FOUND", "This match was not found.");
   const undone = new Set(

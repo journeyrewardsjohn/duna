@@ -296,8 +296,7 @@ account (`adult_required`); the video must belong to the caller
 
 **Staying live: `touchStream` (STREAMS-2).** A live Duna camera
 (`duna_capture`, whether it records to the phone or broadcasts through a
-`liveInputId`) must be touched by its recorder, or it stops reading as
-live:
+`liveInputId`) is kept live by its recorder:
 
 ```ts
 import { touchStream, CAPTURE_PATH } from "../services/live/streams";
@@ -313,23 +312,31 @@ const answer = await touchStream({
 ```
 
 - Call it every 60 seconds while the camera is filming or broadcasting,
-  from the moment it is attached. It is one `UPDATE`: no audit row, no
-  version change, so viewers' polls are not woken by it.
-- **The rule**: a `duna_capture` stream with status `live` whose last
-  touch (or, never touched, the moment it was attached) is 5 minutes old
-  (`STREAM_POLICY.captureStaleMinutes`) reads as `ended` in every answer,
-  with `endedAt` at the moment it went quiet. The next read or write that
-  notices marks the row ended (audit `stream.ended`, by the system) and
-  raises the event's change counter; no scheduled job is involved. A
-  match's streams version moves when a camera goes quiet, so the match poll
-  shows it. Links are never ended by time.
-- `touched: false` means the angle is no longer live on the match: `ended`
-  (someone marked it ended, or it went quiet for five minutes: a late touch
-  does not bring it back, so attach again to resume), `removed` (the club
-  or its owner took it off) or `none` (this person has no camera on a match
-  for that video). The recorder can show that and keeps recording.
-- A broadcast the provider ended does not end its angle by itself: it ends
-  five minutes after the recorder stops touching it, like any camera.
+  from the moment it is attached. It is one `UPDATE` of
+  `capture_touched_at`: no audit row, no change counter.
+- **Lost signal** (5 minutes, `STREAM_POLICY.captureStaleMinutes`): a
+  `duna_capture` stream stored as `live` whose last touch (or, never
+  touched, the moment it was attached) is 5 minutes old is answered with
+  `status: "lost"` everywhere streams are listed. It is a read-time state
+  only and is never written: the surfaces say "Camera lost signal", list it
+  after the live streams and offer no player for it. The next
+  `touchStream` from the same person and video makes it `live` again
+  (`{ touched: true, status: "live" }`), because no signal at a beach is
+  common. A match's streams version moves when a camera loses its signal
+  and when it comes back, so the match poll shows both.
+- **Ended for good** (6 hours, `STREAM_POLICY.captureDeadHours`): a camera
+  quiet that long is `ended`, with `endedAt` at the moment it went quiet.
+  The next read or write that notices records it (audit `stream.ended`, by
+  the system); no scheduled job is involved. A touch no longer revives it.
+- `touched: false` means a touch cannot keep this angle live: `ended` (its
+  owner, the club or the upload marked it ended, or it was quiet for six
+  hours), `removed` (the club or its owner took it off) or `none` (this
+  person has no camera on a match for that video). The recorder can say so
+  and keeps recording. `lost` is never an answer to a touch: a lost camera
+  that touches is live.
+- A broadcast the provider ended does not end its angle by itself: it reads
+  lost five minutes after the recorder stops touching it, like any camera.
+- Links are never changed by time.
 
 **Built on this seam (PAIRING-2, 1 December 2026).** Filming an event's
 match with the Player app's recorder puts that phone on the match as a

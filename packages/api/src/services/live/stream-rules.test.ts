@@ -6,6 +6,7 @@ import {
   captureStaleAt,
   cleanStreamLabel,
   invitedByline,
+  isDeadCapture,
   isStaleCapture,
   settleStaleCaptures,
   streamShows,
@@ -396,7 +397,7 @@ describe("a Duna camera that goes quiet", () => {
     ...values,
   });
 
-  it("reads as ended five minutes after its last touch, or after it joined when never touched", () => {
+  it("reads as lost five minutes after its last touch (or after it joined), and is listed after the live streams", () => {
     expect(STREAM_POLICY.captureStaleMinutes).toBe(5);
     expect(isStaleCapture(camera(), minutes(4))).toBe(false);
     expect(isStaleCapture(camera(), minutes(5))).toBe(true);
@@ -404,8 +405,41 @@ describe("a Duna camera that goes quiet", () => {
     expect(isStaleCapture(touched, minutes(13))).toBe(false);
     expect(isStaleCapture(touched, minutes(14))).toBe(true);
     expect(captureStaleAt(touched)).toEqual(minutes(14));
-    const [settled] = settleStaleCaptures([touched], minutes(30));
-    expect(settled).toMatchObject({ status: "ended", endedAt: minutes(14) });
+    // Read only: the row keeps `live`, so a touch brings it back.
+    const [lost] = settleStaleCaptures([touched], minutes(30));
+    expect(lost).toMatchObject({ status: "lost", endedAt: null });
+    expect(touched.status).toBe("live");
+    const link = camera({
+      id: "l1",
+      sourceKind: "link",
+      linkUrl: "https://www.youtube.com/watch?v=DunaTest001",
+      linkHost: "www.youtube.com",
+      captureRef: null,
+      relation: "fan",
+    });
+    const ended = camera({ id: "e1", status: "ended", relation: "club" });
+    expect(
+      orderStreams(
+        settleStaleCaptures([ended, touched, link], minutes(30)),
+      ).map((row) => row.status),
+    ).toEqual(["live", "lost", "ended"]);
+    expect(
+      publicStreams({
+        rows: settleStaleCaptures([touched], minutes(30)),
+        setting: "on",
+        rules: defaultStreamHostRules,
+        people: new Map(),
+      })[0]?.status,
+    ).toBe("lost");
+  });
+
+  it("is ended for good after six quiet hours, at the moment it went quiet", () => {
+    expect(STREAM_POLICY.captureDeadHours).toBe(6);
+    const touched = camera({ captureTouchedAt: minutes(9) });
+    expect(isDeadCapture(touched, minutes(9 + 359))).toBe(false);
+    expect(isDeadCapture(touched, minutes(9 + 360))).toBe(true);
+    const [dead] = settleStaleCaptures([touched], minutes(9 + 360));
+    expect(dead).toMatchObject({ status: "ended", endedAt: minutes(14) });
   });
 
   it("covers a broadcasting camera too, and never a link or a camera already ended", () => {
@@ -418,14 +452,11 @@ describe("a Duna camera that goes quiet", () => {
       linkHost: "www.youtube.com",
       captureRef: null,
     });
-    expect(isStaleCapture(link, minutes(600))).toBe(false);
-    expect(settleStaleCaptures([link], minutes(600))).toEqual([link]);
-    expect(
-      isStaleCapture(
-        camera({ status: "ended", endedAt: minutes(1) }),
-        minutes(60),
-      ),
-    ).toBe(false);
+    expect(isStaleCapture(link, minutes(6000))).toBe(false);
+    expect(settleStaleCaptures([link], minutes(6000))).toEqual([link]);
+    const ended = camera({ status: "ended", endedAt: minutes(1) });
+    expect(isStaleCapture(ended, minutes(60))).toBe(false);
+    expect(isDeadCapture(ended, minutes(6000))).toBe(false);
   });
 
   it("an invited camera shows under club only when the club invited it", () => {
