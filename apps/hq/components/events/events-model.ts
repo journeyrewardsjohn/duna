@@ -6,7 +6,7 @@ import type {
 } from "@duna/api";
 import { formatMoney, formatVenueTime } from "@duna/core";
 import type { IconName } from "@duna/ui/icons";
-import { eventStages, type StagesView } from "./stage-model";
+import { eventStages, type StagePhase, type StagesView } from "./stage-model";
 import { localDateOf, wallTimeToInstant } from "@duna/scheduling";
 
 /**
@@ -869,6 +869,12 @@ export function eventView(input: {
   readonly courts: readonly { readonly id: string; readonly name: string }[];
   readonly permissions: EventPermissions;
   readonly nowMs: number;
+  /** Where Duna Live says the event is, and what this role may do there. */
+  readonly live?: {
+    readonly phase?: StagePhase;
+    readonly canResults: boolean;
+    readonly canReopen: boolean;
+  };
 }): EventView {
   const { detail, permissions, nowMs } = input;
   const session = detail.session;
@@ -998,7 +1004,12 @@ export function eventView(input: {
             entries: competition
               ? teams.filter((team) => team.selection === "confirmed").length
               : active.length,
+            teams: teams.filter((team) => team.selection !== "withdrawn")
+              .length,
             canChange: permissions.change,
+            ...(input.live?.phase ? { phase: input.live.phase } : {}),
+            canResults: input.live?.canResults ?? false,
+            canReopen: input.live?.canReopen ?? false,
           }),
         }),
     next: nextStep({

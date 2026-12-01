@@ -15,6 +15,7 @@ import { AccessDeniedState } from "@/lib/access-state";
 import { ShellPage } from "../shell/shell-context";
 import { EventHeaderActions } from "./event-actions";
 import { EventStages, type StageFacts } from "./event-stages";
+import { LiveEventProvider } from "./live-event-context";
 import { EventSubNav } from "./event-subnav";
 import { loadEvent, type EventLoad } from "./events-data";
 import {
@@ -43,6 +44,17 @@ export function eventTabHref(sessionId: string, tab: EventTab): string {
     : `/events/${sessionId}/${tab}`;
 }
 
+/**
+ * The desk is on while the event is live, and stays on once it is marked
+ * finished until the results are confirmed (a late score is recorded there).
+ */
+export function deskIsOn(view: EventView): boolean {
+  return (
+    view.stages?.current === "live" ||
+    (view.stages?.current === "finished" && view.stages.phase === "finished")
+  );
+}
+
 /** The tabs this event has, with counts (ia-hq.md: Entries, Divisions, Schedule, Money, Details). */
 export function eventTabs(loaded: Loaded): SubNavItem[] {
   const { view, context } = loaded;
@@ -60,7 +72,7 @@ export function eventTabs(loaded: Loaded): SubNavItem[] {
     },
   ];
   if (view.competition) {
-    if (view.stages?.current === "live") {
+    if (deskIsOn(view)) {
       tabs.push({
         id: "desk",
         label: "Event-day desk",
@@ -371,7 +383,15 @@ export function EventScreen({
         />
       ) : null}
       <OfflineBanner writes="refused" />
-      {children}
+      <LiveEventProvider
+        value={{
+          corrected: loaded.live?.corrected ?? {},
+          corrections: Boolean(loaded.live && !loaded.live.demoSlug),
+          timeZone: view.timeZone,
+        }}
+      >
+        {children}
+      </LiveEventProvider>
     </div>
   );
 }
