@@ -1,6 +1,11 @@
 "use client";
 
-import { type ComponentProps, useMemo, useState } from "react";
+import {
+  type ComponentProps,
+  type ElementType,
+  useMemo,
+  useState,
+} from "react";
 import { cx } from "../base/cx";
 import { Tab, TabList, TabPanel, Tabs } from "../tabs/tabs";
 import {
@@ -19,6 +24,12 @@ export interface BracketMatchProps {
   roundName?: string;
   /** `li` inside a list of matches; `div` on its own. */
   as?: "li" | "div";
+  /**
+   * What draws the link of a match that has an `href`: `a` (the default), or
+   * the app's router link so the match page opens without a full load. It is
+   * given `href`, `className` and the match's sentence as children.
+   */
+  linkAs?: ElementType;
   className?: string;
 }
 
@@ -26,26 +37,36 @@ export interface BracketMatchProps {
  * One match of a bracket: two teams, their scores, where and when. The
  * followed team's match is outlined; a match in play wears the live ring
  * (the only Solar) and says "Live" in words. Screen readers get one
- * sentence per match.
+ * sentence per match. A match with an `href` is one link over the whole
+ * card, named by that sentence.
  */
 export function BracketMatch({
   match,
   roundName,
   as: Element = "div",
+  linkAs: MatchLink = "a",
   className,
 }: BracketMatchProps) {
   const live = match.status === "live";
+  const sentence = bracketMatchLabel(match, roundName);
   return (
     <Element
       className={cx(
         "td-match",
         `td-match--${match.status}`,
         matchFollowed(match) && "td-match--followed",
+        match.href && "td-match--linked",
         className,
       )}
       data-match={match.id}
     >
-      <span className="td-sr">{bracketMatchLabel(match, roundName)}</span>
+      {match.href ? (
+        <MatchLink className="td-match__link" href={match.href}>
+          <span className="td-sr">{sentence}</span>
+        </MatchLink>
+      ) : (
+        <span className="td-sr">{sentence}</span>
+      )}
       {live || match.meta || match.note ? (
         <span aria-hidden="true" className="td-match__meta">
           <span className="td-match__where">
@@ -95,6 +116,8 @@ export interface BracketTreeProps extends Omit<
   mode?: "auto" | "tree" | "list";
   /** The round the list opens on. Default: the round in play. */
   defaultRound?: string;
+  /** Draws the link of each match that has an `href` (see `BracketMatch`). */
+  linkAs?: ElementType;
 }
 
 /**
@@ -109,6 +132,7 @@ export function BracketTree({
   label,
   mode = "auto",
   defaultRound,
+  linkAs,
   className,
   ...props
 }: BracketTreeProps) {
@@ -155,6 +179,7 @@ export function BracketTree({
                       <BracketMatch
                         as="li"
                         key={match.id}
+                        linkAs={linkAs}
                         match={match}
                         roundName={item.name}
                       />
@@ -185,6 +210,7 @@ export function BracketTree({
                 <BracketMatch
                   as="li"
                   key={match.id}
+                  linkAs={linkAs}
                   match={match}
                   roundName={item.name}
                 />

@@ -366,11 +366,15 @@ export function whereWhen(
     .join(", ");
 }
 
-/** One match as the bracket card draws it. */
+/**
+ * One match as the bracket card draws it. With the event's `slug`, a match
+ * whose two teams are known links to its own page.
+ */
 export function matchData(
   match: LiveMatchCard,
   timeZone: string,
   followed: ReadonlySet<string> = new Set(),
+  slug?: string,
 ): BracketMatchData {
   const sets = match.score?.sets ?? [];
   const over = match.state === "decided" || match.state === "walkover";
@@ -414,6 +418,7 @@ export function matchData(
     teams: [team(match.sideA, 0), team(match.sideB, 1)],
     ...(meta ? { meta } : {}),
     ...(note ? { note } : {}),
+    ...(slug && known ? { href: matchHref(slug, match.id) } : {}),
   };
 }
 
@@ -451,6 +456,8 @@ export function bracketSections(
   division: LiveDivisionView,
   timeZone: string,
   followed: ReadonlySet<string> = new Set(),
+  /** The event's slug: each known match then links to its page. */
+  slug?: string,
 ): BracketSection[] {
   const sections: BracketSection[] = [];
   for (const key of ["winners", "losers", "final", "consolation"] as const) {
@@ -471,7 +478,7 @@ export function bracketSections(
     const rounds = ordered.map((list) => ({
       id: `${key}-${list[0]!.round}`,
       name: roundName(list),
-      matches: list.map((match) => matchData(match, timeZone, followed)),
+      matches: list.map((match) => matchData(match, timeZone, followed, slug)),
     }));
     const tree =
       key === "winners" &&
