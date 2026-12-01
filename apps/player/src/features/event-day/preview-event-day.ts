@@ -48,7 +48,25 @@ export const previewEvent = {
 };
 
 export type PreviewScenario =
-  "normal" | "changed" | "called" | "bracket" | "guardian";
+  | "normal"
+  | "changed"
+  | "called"
+  | "bracket"
+  | "guardian"
+  /** M-LIVE-2: my match has a reported score nobody confirmed. */
+  | "pending"
+  /** The club marked the event finished; results are not confirmed yet. */
+  | "finished"
+  /** Results confirmed: final placings and prize money. */
+  | "confirmed";
+
+/** The finished example event (the server's second demo event). */
+export const previewClassic = {
+  id: "00000000-0000-4000-8000-00000000c1a5",
+  slug: "golden-hour-classic",
+  title: "Golden Hour Classic",
+  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+};
 
 function match(
   id: string,
@@ -76,7 +94,9 @@ export function previewLiveDay(
   const at = (minutes: number) =>
     new Date(slot + minutes * 60_000).toISOString();
   const myCourt = scenario === "changed" && moved ? court(5) : court(7);
-  const playoffs = scenario === "bracket";
+  const over = scenario === "finished" || scenario === "confirmed";
+  const playoffs = scenario === "bracket" || over;
+  const pending = scenario === "pending";
 
   const poolB = [
     match("pv-b1", {
@@ -113,6 +133,10 @@ export function previewLiveDay(
       scheduledAt: at(-50),
       completedAt: at(-22),
       score: { sets: [[21, 19]], winnerTeamId: stone.id },
+      // The club corrected this result: the mark and its time are public,
+      // the reason is not.
+      corrected: { at: at(-14), afterPlay: false },
+      activity: { kind: "result-corrected", at: at(-14) },
     }),
     match("pv-b4", {
       label: "Pool B, match 4",
@@ -127,16 +151,52 @@ export function previewLiveDay(
       score: playoffs
         ? { sets: [[21, 15]], winnerTeamId: haas.id }
         : { sets: [[14, 11]] },
+      ...(playoffs
+        ? {}
+        : {
+            points: {
+              setIndex: 0,
+              serving: "A" as const,
+              setsWon: [0, 0] as [number, number],
+              entries: 26,
+            },
+            scorekeeper: {
+              displayName: "Dana Cole",
+              capacity: "staff" as const,
+            },
+            activity: {
+              kind: "scoring-taken-over" as const,
+              capacity: "staff" as const,
+              at: at(-6),
+            },
+          }),
     }),
     match("pv-b5", {
       label: "Pool B, match 5",
       pool: "B",
       position: 5,
-      state: playoffs ? "decided" : scenario === "called" ? "called" : "ready",
+      state: playoffs
+        ? "decided"
+        : pending
+          ? "result-pending"
+          : scenario === "called"
+            ? "called"
+            : "ready",
       sideA: { team: mine },
       sideB: { team: haas },
       court: myCourt,
-      scheduledAt: at(10),
+      scheduledAt: at(pending ? -30 : 10),
+      ...(pending
+        ? {
+            // Kept by a player of the match: it waits for the other team.
+            score: {
+              sets: [[18, 21]] as [number, number][],
+              winnerTeamId: haas.id,
+              provisional: true,
+            },
+            completedAt: at(-4),
+          }
+        : {}),
       ...(scenario === "called" ? { calledAt: at(-1) } : {}),
       ...(playoffs
         ? { score: { sets: [[21, 18]], winnerTeamId: mine.id } }
@@ -188,6 +248,17 @@ export function previewLiveDay(
       score: playoffs
         ? { sets: [[21, 13]], winnerTeamId: brooks.id }
         : { sets: [[9, 12]] },
+      // A scorekeeper hidden from event search: the capacity alone.
+      ...(playoffs
+        ? {}
+        : {
+            scorekeeper: { capacity: "entrant" as const },
+            activity: {
+              kind: "scorekeeper-started" as const,
+              capacity: "entrant" as const,
+              at: at(-19),
+            },
+          }),
     }),
     match("pv-a3", {
       label: "Pool A, match 3",
@@ -208,34 +279,70 @@ export function previewLiveDay(
     bracket: "winners",
     round: 1,
     position: 1,
-    state: playoffs ? "live" : "waiting",
+    state: over ? "decided" : playoffs ? "live" : "waiting",
     sideA: playoffs ? { team: haas } : { awaiting: "1st in Pool B" },
     sideB: playoffs ? { team: brooks } : { awaiting: "2nd in Pool A" },
     court: court(1),
-    scheduledAt: at(playoffs ? -10 : 120),
-    ...(playoffs ? { score: { sets: [[18, 17]] } } : {}),
+    scheduledAt: at(over ? -150 : playoffs ? -10 : 120),
+    ...(over
+      ? { score: { sets: [[21, 18]], winnerTeamId: haas.id } }
+      : playoffs
+        ? {
+            score: { sets: [[18, 17]] },
+            scorekeeper: {
+              displayName: "Mara Lewis",
+              capacity: "officiating_team" as const,
+            },
+            activity: {
+              kind: "scorekeeper-started" as const,
+              capacity: "officiating_team" as const,
+              at: at(-10),
+            },
+          }
+        : {}),
   });
   const semiTwo = match("pv-s2", {
     label: "Semi-final 2",
     bracket: "winners",
     round: 1,
     position: 2,
-    state: playoffs ? "ready" : "waiting",
+    state: over ? "decided" : playoffs ? "ready" : "waiting",
     sideA: playoffs ? { team: williams } : { awaiting: "1st in Pool A" },
     sideB: playoffs ? { team: mine } : { awaiting: "2nd in Pool B" },
     court: court(2),
-    scheduledAt: at(playoffs ? 10 : 120),
+    scheduledAt: at(over ? -140 : playoffs ? 10 : 120),
+    ...(over
+      ? {
+          score: {
+            sets: [[21, 19]] as [number, number][],
+            winnerTeamId: williams.id,
+          },
+          completedAt: at(-110),
+        }
+      : {}),
   });
   const final = match("pv-f", {
     label: "Championship",
     bracket: "winners",
     round: 2,
     position: 1,
-    state: "waiting",
-    sideA: { awaiting: "Winner of Semi-final 1" },
-    sideB: { awaiting: "Winner of Semi-final 2" },
+    state: over ? "decided" : "waiting",
+    sideA: over ? { team: haas } : { awaiting: "Winner of Semi-final 1" },
+    sideB: over ? { team: williams } : { awaiting: "Winner of Semi-final 2" },
     court: court(1),
-    scheduledAt: at(playoffs ? 70 : 180),
+    scheduledAt: at(over ? -90 : playoffs ? 70 : 180),
+    ...(over
+      ? {
+          score: {
+            sets: [
+              [21, 18],
+              [21, 19],
+            ] as [number, number][],
+            winnerTeamId: williams.id,
+          },
+          completedAt: at(-50),
+        }
+      : {}),
   });
 
   const row = (
@@ -304,10 +411,20 @@ export function previewLiveDay(
       ...(next ? { next } : {}),
     };
   });
+  const event = over
+    ? {
+        ...previewClassic,
+        status: "completed",
+        phase:
+          scenario === "confirmed"
+            ? ("confirmed" as const)
+            : ("finished" as const),
+      }
+    : { ...previewEvent, phase: "live" as const };
   const snapshot: EventSnapshot = {
     changed: true,
     version: `preview.${scenario}.${moved ? 2 : 1}`,
-    event: previewEvent,
+    event,
     courts,
     divisions: [
       {
@@ -316,6 +433,7 @@ export function previewLiveDay(
         format: "pool-play",
         pools,
         matches: everyMatch,
+        ...(over ? { championTeamId: williams.id } : {}),
       },
     ],
   };
@@ -323,7 +441,7 @@ export function previewLiveDay(
   const myMatches = playoffs
     ? [poolB[0]!, poolB[2]!, poolB[4]!, semiTwo]
     : [poolB[0]!, poolB[2]!, poolB[4]!];
-  const next = playoffs ? semiTwo : poolB[4]!;
+  const next = over ? undefined : playoffs ? semiTwo : poolB[4]!;
   const target = (item: LiveMatchCard, opponent: string) => ({
     id: item.id,
     label: item.label,
@@ -332,91 +450,93 @@ export function previewLiveDay(
     opponent: { awaiting: opponent },
   });
   const day: PlayerEventDay = {
-    event: previewEvent,
+    event,
     version: snapshot.version,
     person: { name: scenario === "guardian" ? "Juno R." : "Mara Lewis" },
-    next,
+    ...(next ? { next } : {}),
     entries: [
       {
         division: { ...DIVISION, format: "pool-play" },
         team: mine,
         matches: myMatches,
-        next,
-        path: playoffs
-          ? {
-              teamId: mine.id,
-              status: "playing",
-              next: {
-                matchId: semiTwo.id,
-                ifWin: {
-                  outcome: {
-                    kind: "match",
-                    byes: 0,
-                    match: target(final, "Winner of Semi-final 1"),
-                  },
-                  then: {
-                    ifWin: { kind: "champion" },
-                    ifLose: { kind: "place", place: 2, tied: false },
-                  },
-                },
-                ifLose: {
-                  outcome: { kind: "place", place: 3, tied: true },
-                },
-              },
-            }
-          : {
-              teamId: mine.id,
-              status: "pool-play",
-              pool: {
-                key: "B",
-                rank: 2,
-                bestRank: 1,
-                worstRank: 3,
-                standing: "open",
-                complete: false,
-                advanceCount: 2,
-                remainingMatches: 3,
-                byRank: [
-                  {
-                    rank: 1,
+        ...(next ? { next } : {}),
+        path: over
+          ? { teamId: mine.id, status: "eliminated", place: 3, placeTied: true }
+          : playoffs
+            ? {
+                teamId: mine.id,
+                status: "playing",
+                next: {
+                  matchId: semiTwo.id,
+                  ifWin: {
                     outcome: {
+                      kind: "match",
+                      byes: 0,
+                      match: target(final, "Winner of Semi-final 1"),
+                    },
+                    then: {
+                      ifWin: { kind: "champion" },
+                      ifLose: { kind: "place", place: 2, tied: false },
+                    },
+                  },
+                  ifLose: {
+                    outcome: { kind: "place", place: 3, tied: true },
+                  },
+                },
+              }
+            : {
+                teamId: mine.id,
+                status: "pool-play",
+                pool: {
+                  key: "B",
+                  rank: 2,
+                  bestRank: 1,
+                  worstRank: 3,
+                  standing: "open",
+                  complete: false,
+                  advanceCount: 2,
+                  remainingMatches: 3,
+                  byRank: [
+                    {
+                      rank: 1,
                       outcome: {
-                        kind: "match",
-                        byes: 0,
-                        match: target(semiOne, "2nd in Pool A"),
-                      },
-                      then: {
-                        ifWin: {
+                        outcome: {
                           kind: "match",
                           byes: 0,
-                          match: target(final, "Winner of Semi-final 2"),
+                          match: target(semiOne, "2nd in Pool A"),
                         },
-                        ifLose: { kind: "place", place: 3, tied: true },
+                        then: {
+                          ifWin: {
+                            kind: "match",
+                            byes: 0,
+                            match: target(final, "Winner of Semi-final 2"),
+                          },
+                          ifLose: { kind: "place", place: 3, tied: true },
+                        },
                       },
                     },
-                  },
-                  {
-                    rank: 2,
-                    outcome: {
+                    {
+                      rank: 2,
                       outcome: {
-                        kind: "match",
-                        byes: 0,
-                        match: target(semiTwo, "1st in Pool A"),
+                        outcome: {
+                          kind: "match",
+                          byes: 0,
+                          match: target(semiTwo, "1st in Pool A"),
+                        },
                       },
                     },
-                  },
-                  {
-                    rank: 3,
-                    outcome: {
-                      outcome: { kind: "pool-out", pool: "B", rank: 3 },
+                    {
+                      rank: 3,
+                      outcome: {
+                        outcome: { kind: "pool-out", pool: "B", rank: 3 },
+                      },
                     },
-                  },
-                ],
+                  ],
+                },
               },
-            },
       },
     ],
-    ...(scenario === "called"
+    ...(scenario === "called" && next
       ? {
           call: {
             id: liveDemoIds.call,
@@ -544,4 +664,141 @@ export function previewSubjectDay(
   const found = teams.find((entry) => entry.id === parts?.[1]) ?? mine;
   const name = found.name.split(" / ")[Number(parts?.[2] ?? 0)] ?? found.name;
   return previewPlayerDay({ name, team: found }, nowMs);
+}
+
+/* ---------- M-LIVE-2: results, prize money and members-only entry ---------- */
+
+/** `public.live.finalResults` for the finished example event. */
+export function previewFinalResults(
+  scenario: PreviewScenario,
+): import("./types").FinalResults {
+  const confirmed = scenario === "confirmed";
+  return {
+    changed: true,
+    version: `preview.results.${scenario}`,
+    phase: confirmed
+      ? "confirmed"
+      : scenario === "finished"
+        ? "finished"
+        : "live",
+    resultsVersion: confirmed ? 1 : 0,
+    ...(confirmed
+      ? { confirmedAt: new Date(Date.now() - 40 * 60_000).toISOString() }
+      : {}),
+    divisions: confirmed
+      ? [
+          {
+            id: DIVISION.id,
+            name: DIVISION.name,
+            placings: [
+              { place: 1, tied: false, team: williams },
+              { place: 2, tied: false, team: haas },
+              { place: 3, tied: true, team: mine },
+              { place: 3, tied: true, team: brooks },
+              { place: 5, tied: true, team: ortega },
+              { place: 5, tied: true, team: stone },
+              { place: 5, tied: true, team: cole },
+              { place: 5, tied: true, team: rivera },
+            ],
+          },
+        ]
+      : [],
+  };
+}
+
+/**
+ * `public.live.prizes`: the finished event paid fixed amounts; the event in
+ * play pays out a share of its entry fees, still a projection. Illustrative
+ * amounts, as in the server's demo.
+ */
+export function previewPrizes(
+  scenario: PreviewScenario,
+): import("./types").EventPrizes {
+  const fixed = scenario === "finished" || scenario === "confirmed";
+  return {
+    divisions: [
+      fixed
+        ? {
+            divisionId: DIVISION.id,
+            name: DIVISION.name,
+            mode: "fixed",
+            currency: "USD",
+            poolMinor: 95_000,
+            table: [
+              { from: 1, to: 1, amountMinor: 50_000 },
+              { from: 2, to: 2, amountMinor: 25_000 },
+              { from: 3, to: 4, amountMinor: 10_000 },
+            ],
+          }
+        : {
+            divisionId: DIVISION.id,
+            name: DIVISION.name,
+            mode: "percent_of_fees",
+            currency: "USD",
+            poolMinor: 57_600,
+            poolShareBps: 6_000,
+            basis: "projected",
+            entries: 8,
+            table: [
+              { from: 1, to: 1, amountMinor: 28_800, shareBps: 5_000 },
+              { from: 2, to: 2, amountMinor: 17_280, shareBps: 3_000 },
+              { from: 3, to: 4, amountMinor: 5_760, shareBps: 2_000 },
+            ],
+          },
+    ],
+    total: fixed
+      ? { poolMinor: 95_000, currency: "USD", projected: false }
+      : { poolMinor: 57_600, currency: "USD", projected: true },
+  };
+}
+
+/** `public.live.entryAccess`: the Open is for members; names only. */
+export function previewEntryRules(): import("./types").EntryRules {
+  const club = {
+    name: "Golden Hour Beach Club",
+    joinPath: "/clubs/golden-hour",
+  };
+  return {
+    club,
+    event: {
+      access: "everyone",
+      narrowed: false,
+      memberships: [],
+      teamRule: "every_player",
+    },
+    divisions: [
+      {
+        divisionId: DIVISION.id,
+        name: DIVISION.name,
+        access: "members_only",
+        narrowed: true,
+        memberships: ["Club membership", "Founders"],
+        teamRule: "every_player",
+        inherited: false,
+      },
+    ],
+  };
+}
+
+/** `public.live.matchScoring`: the last points of a match in play. */
+export function previewMatchPoints(
+  match: LiveMatchCard,
+): import("./types").MatchPoints["points"] {
+  const [a, b] = match.score?.sets.at(-1) ?? [0, 0];
+  const order: ("A" | "B")[] = [];
+  let left = a;
+  let right = b;
+  while (left > 0 || right > 0) {
+    if (left >= right && left > 0) {
+      order.push("A");
+      left -= 1;
+    } else {
+      order.push("B");
+      right -= 1;
+    }
+  }
+  return order.reverse().map((winner, index) => ({
+    winner,
+    at: new Date(Date.now() - (order.length - index) * 40_000).toISOString(),
+  }));
 }

@@ -191,6 +191,23 @@ export const ROUTES = {
     listed: false,
     ownTitle: true,
   }),
+  // Keeping score of an event match (M-LIVE-2): the shared score sheet on
+  // its own Night court ground. `subject` is the match.
+  eventScore: route("play", "Keep score", "score", "Score an event match", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
+  // An event's final results (M-LIVE-2): placings per division and, where
+  // the club publishes it, prize money.
+  eventResults: route(
+    "play",
+    "Final results",
+    "podium",
+    "Placings and prize money",
+    { legacy: false, listed: false, ownTitle: true, chrome: "screen" },
+  ),
   // Scoring and results (M-P4a): add a result, a result and its states,
   // and the scorekeeper (whole window, the live zone).
   score: route("play", "Add a result", "trophy", "Your opponents confirm it", {

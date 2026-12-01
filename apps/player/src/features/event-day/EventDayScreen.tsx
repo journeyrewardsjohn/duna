@@ -13,6 +13,7 @@
 import { StatusBar } from "expo-status-bar";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -66,9 +67,12 @@ import {
   type EntryView,
   type EventDayView,
 } from "./day-model";
+import { PlacingPane } from "./EventResultsScreen";
 import { KobStanding, useKobStandings } from "./KobStanding";
+import { myPlacings } from "./live-2-model";
 import { Section, MatchLink, SurfaceTopRow, TeamAvatars } from "./parts";
 import { useEventDay } from "./use-event-day";
+import { useFinalResults } from "./use-final-results";
 
 /** The pane is wide enough for the day beside what happens next. */
 const WIDE = 700;
@@ -539,6 +543,15 @@ export function EventDayScreen() {
   )?.team?.name;
   const sideBySide = !chrome.onBack;
   const pad = tokens.space["4"];
+  // M-LIVE-2: a finished event ends with the person's placing.
+  const eventPhase = event?.phase;
+  const ended = eventPhase === "finished" || eventPhase === "confirmed";
+  const final = useFinalResults({
+    slug: eventSlug,
+    enabled: ended,
+    ...(step ? { step } : {}),
+  });
+  const placings = myPlacings(final.results, data.day, final.prizes, self);
   const hasCourt = view?.answer.kind === "court";
 
   const band = (
@@ -584,6 +597,59 @@ export function EventDayScreen() {
           ]}
         >
           <Answer myTeam={myTeam} view={view} wide={wide} />
+          {ended ? (
+            <View style={{ gap: tokens.space["3"] }} testID="event-ended">
+              {placings.map((placing) => (
+                <Rise key={placing.divisionId}>
+                  <PlacingPane
+                    placing={placing}
+                    testID={`day-placing-${placing.divisionId}`}
+                  />
+                </Rise>
+              ))}
+              {placings.length === 0 ? (
+                <Text
+                  style={{ color: colors["on-sf-muted"] }}
+                  variant="phone-body"
+                >
+                  {eventPhase === "confirmed"
+                    ? "The results are confirmed."
+                    : "The event is finished. Placings show once the club confirms the results."}
+                </Text>
+              ) : null}
+              <Pressable
+                accessibilityLabel="Final results"
+                accessibilityRole="button"
+                onPress={() => {
+                  haptics.selection();
+                  shell.openEventResults(eventSlug);
+                }}
+                style={({ pressed }) => [
+                  styles.resultsDoor,
+                  {
+                    backgroundColor: colors["glass-fill"],
+                    borderColor: colors["glass-edge"],
+                    opacity: pressed ? 0.72 : 1,
+                  },
+                ]}
+                testID="event-final-results"
+              >
+                <Icon color={colors["on-sf"]} name="podium" size="control" />
+                <Text
+                  style={[styles.flex, { color: colors["on-sf"] }]}
+                  variant="phone-body"
+                  weight={600}
+                >
+                  Final results
+                </Text>
+                <Icon
+                  color={colors["on-sf"]}
+                  name="chevron-right"
+                  size="inline"
+                />
+              </Pressable>
+            </View>
+          ) : null}
           {view.courts ? (
             <View style={wide ? styles.mapWide : null}>
               <CourtMap
@@ -660,17 +726,24 @@ export function EventDayScreen() {
           </MatchLink>
         ))}
       </View>
-      {self && data.day ? (
+      {self && data.day && !ended ? (
         <View style={[styles.scoreRow, { gap: tokens.space["2"] }]}>
-          <View style={styles.flex}>
-            <Button
-              icon="score"
-              kind="quiet"
-              label="Keep score"
-              onPress={() => shell.open("live")}
-              testID="event-keep-score"
-            />
-          </View>
+          {/* Keeping score of an event match is the event's own score
+              sheet (M-LIVE-2); the server says there whether this person
+              may. */}
+          {view.nextMatch ? (
+            <View style={styles.flex}>
+              <Button
+                icon="score"
+                kind="quiet"
+                label="Keep score"
+                onPress={() =>
+                  shell.openEventScore(eventSlug, view.nextMatch!.id)
+                }
+                testID="event-keep-score"
+              />
+            </View>
+          ) : null}
           <View style={styles.flex}>
             <Button
               icon="trophy"
@@ -860,5 +933,14 @@ const styles = StyleSheet.create({
   mapWide: { flex: 1, maxWidth: 420 },
   columns: { flexDirection: "row", alignItems: "flex-start" },
   scoreRow: { flexDirection: "row" },
+  resultsDoor: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   privacy: { flexDirection: "row", alignItems: "center" },
 });

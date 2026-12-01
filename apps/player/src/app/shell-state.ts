@@ -152,6 +152,10 @@ function coldStack(entry: RouteEntry): RouteEntry | null {
     ...(entry.targetId && ROUTES[parentKey].tab === ROUTES[entry.key].tab
       ? { targetId: entry.targetId }
       : {}),
+    // A match's score sheet sits on that match.
+    ...(entry.key === "eventScore" && entry.subject
+      ? { subject: entry.subject }
+      : {}),
     nonce: nextNonce(),
   };
   const under = coldStack(parent);

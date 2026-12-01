@@ -136,7 +136,10 @@ export function useEventDay(input: {
       step === "changed" ||
       step === "called" ||
       step === "bracket" ||
-      step === "guardian"
+      step === "guardian" ||
+      step === "pending" ||
+      step === "finished" ||
+      step === "confirmed"
         ? step
         : "normal";
     const first = previewLiveDay(scenario, Date.now());
