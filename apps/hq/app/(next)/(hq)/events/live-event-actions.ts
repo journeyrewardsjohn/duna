@@ -1,0 +1,849 @@
+"use server";
+
+import {
+  codeOf,
+  eventKey,
+  isDemoClub,
+  plainError,
+  runEventAction,
+  type EventActionResult,
+} from "@/components/events/events-action-run";
+import type {
+  DeskMatch,
+  DeskResultInput,
+} from "@/components/events/desk-model";
+import { demoLiveEvent, liveDemoDay } from "@/components/events/live-demo-map";
+import {
+  refusalWords,
+  type ConfirmPreview,
+  type CorrectionChoice,
+  type CorrectionEntry,
+  type CorrectionPreview,
+  type CorrectionResult,
+  type EntryAccess,
+  type FinishPreview,
+  type LiveAction,
+  type MatchPoints,
+  type PrizeInput,
+  type Prizes,
+  type ScoreAccess,
+} from "@/components/events/live-words";
+import { isNotConfiguredAnswer } from "@/components/money/money-data";
+import { getServerCaller } from "@/lib/api";
+
+/**
+ * Scorekeepers, corrections, who can enter, finishing an event and prize
+ * money (H-LIVE-2): each one procedure of `operator.live.*` or
+ * `player.live.scoring.*` (docs/product/duna-live.md, the LIVE-API-2
+ * sections). The server decides who may do what and what a role is shown:
+ * the club's fee totals and the prize awards are simply absent from the
+ * answer for a role without `payments:read`. Nothing here moves money.
+ *
+ * A refusal reaches the screen as a plain sentence (`refusalWords`), with
+ * the request's reference.
+ */
+
+type Result<T> = EventActionResult<T>;
+type Caller = Awaited<ReturnType<typeof getServerCaller>>;
+
+/** The demo club's events open their Duna Live demo day. */
+async function liveId(sessionId: string): Promise<string> {
+  return (
+    ((await isDemoClub()) && demoLiveEvent(sessionId)?.sessionId) || sessionId
+  );
+}
+async function liveSlug(sessionId: string, slug: string): Promise<string> {
+  return ((await isDemoClub()) && demoLiveEvent(sessionId)?.slug) || slug;
+}
+
+/**
+ * Runs one procedure and turns a refusal into plain words. An answer the
+ * environment cannot give ("not configured") and a fault on our side pass
+ * through to the shared runner as they are; so does a read a role may not
+ * make, which the screens treat as "not part of your role".
+ */
+function live<T>(
+  action: LiveAction,
+  name: string,
+  sessionId: string | undefined,
+  perform: (caller: Caller) => Promise<T>,
+  options: { readonly read?: boolean } = {},
+): Promise<Result<T>> {
+  return runEventAction(
+    name,
+    sessionId,
+    async () => {
+      const caller = await getServerCaller();
+      try {
+        return await perform(caller);
+      } catch (error) {
+        const code = codeOf(error);
+        if (
+          !code ||
+          code === "INTERNAL_SERVER_ERROR" ||
+          isNotConfiguredAnswer(error) ||
+          (options.read && code === "FORBIDDEN")
+        )
+          throw error;
+        throw plainError(
+          code === "FORBIDDEN" ? "CONFLICT" : code,
+          refusalWords(
+            action,
+            code,
+            error instanceof Error ? error.message : undefined,
+          ),
+        );
+      }
+    },
+    options,
+  );
+}
+
+const reasonOf = (value: string) => {
+  const text = value.trim();
+  if (text.length < 3)
+    throw plainError("BAD_REQUEST", "Say why, in a few words.");
+  return text.slice(0, 280);
+};
+
+const deviceOf = (value: string) => {
+  const text = value.trim().slice(0, 128);
+  if (text.length < 3)
+    throw plainError("BAD_REQUEST", "This browser has no scoring device id.");
+  return text;
+};
+
+/* ───────────────────────────── Scorekeepers ───────────────────────────── */
+
+export async function takeOverScoringAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly deviceId: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ replaced: boolean; started: boolean }>> {
+  return live(
+    "scoring",
+    "take_over_scoring",
+    input.sessionId,
+    async (caller) => {
+      const reason = input.reason.trim();
+      const result = await caller.operator.live.takeOverScoring({
+        matchId: input.matchId,
+        deviceId: deviceOf(input.deviceId),
+        surface: "hq",
+        ...(reason.length >= 3 ? { reason: reason.slice(0, 280) } : {}),
+        confirmed: true,
+        idempotencyKey: eventKey(input.idempotencyKey),
+      });
+      return { replaced: result.replaced, started: result.started };
+    },
+  );
+}
+
+export async function removeScorekeeperAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ removed: boolean }>> {
+  return live("scoring", "remove_scorekeeper", input.sessionId, (caller) =>
+    caller.operator.live.removeScorekeeper({
+      matchId: input.matchId,
+      reason: reasonOf(input.reason),
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    }),
+  );
+}
+
+export async function lockScoringAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly locked: boolean;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ lockedToStaff: boolean; scorekeeperRemoved: boolean }>> {
+  return live("scoring", "lock_scoring", input.sessionId, (caller) =>
+    caller.operator.live.lockScoringToStaff({
+      matchId: input.matchId,
+      locked: input.locked,
+      reason: reasonOf(input.reason),
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    }),
+  );
+}
+
+/** Sets the points of the set in play, with a reason. */
+export async function overrideScoreAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly a: number;
+  readonly b: number;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ ended: boolean }>> {
+  return live("scoring", "override_score", input.sessionId, async (caller) => {
+    const point = (value: number) =>
+      Number.isInteger(value) && value >= 0 && value <= 99;
+    if (!point(input.a) || !point(input.b))
+      throw plainError("BAD_REQUEST", "A set score is 0 to 99 for each team.");
+    const result = await caller.operator.live.overrideScore({
+      matchId: input.matchId,
+      target: { kind: "current-set", a: input.a, b: input.b },
+      reason: reasonOf(input.reason),
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    });
+    return { ended: result.kind === "current-set" ? result.ended : true };
+  });
+}
+
+export async function assignOfficiatingAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly teamId?: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ officiatingTeamId?: string }>> {
+  return live("officiating", "assign_officiating", input.sessionId, (caller) =>
+    caller.operator.live.assignOfficiatingTeam({
+      matchId: input.matchId,
+      ...(input.teamId ? { teamId: input.teamId } : {}),
+      idempotencyKey: eventKey(input.idempotencyKey),
+    }),
+  );
+}
+
+export async function scoreAccessAction(input: {
+  readonly sessionId: string;
+}): Promise<Result<{ scoreAccess: ScoreAccess }>> {
+  return live(
+    "read",
+    "score_access",
+    undefined,
+    async (caller) =>
+      caller.operator.live.scoreAccess({
+        sessionId: await liveId(input.sessionId),
+      }),
+    { read: true },
+  );
+}
+
+export async function setScoreAccessAction(input: {
+  readonly sessionId: string;
+  readonly access: ScoreAccess;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ scoreAccess: ScoreAccess }>> {
+  return live(
+    "score-access",
+    "set_score_access",
+    input.sessionId,
+    async (caller) =>
+      caller.operator.live.setScoreAccess({
+        sessionId: await liveId(input.sessionId),
+        access: input.access,
+        confirmed: true,
+        idempotencyKey: eventKey(input.idempotencyKey),
+      }),
+  );
+}
+
+/** The last points of one match, for the court's point-by-point log. */
+export async function matchPointsAction(input: {
+  readonly matchId: string;
+}): Promise<Result<MatchPoints>> {
+  return live(
+    "read",
+    "match_points",
+    undefined,
+    async (caller) => {
+      const answer = await caller.public.live.matchScoring({
+        matchId: input.matchId,
+      });
+      return answer.changed ? answer.points : [];
+    },
+    { read: true },
+  );
+}
+
+/* ─────────────────── Keeping score from HQ (after a takeover) ─────────────────── */
+
+export interface HqScoreSheet {
+  readonly scorekeeper: boolean;
+  /** Why this turn ended, in the server's words, when it has. */
+  readonly ended?: string;
+  readonly sets: readonly (readonly [number, number])[];
+  readonly nextSequence: number;
+  readonly nextMonotonicCounter: number;
+  readonly matchEnded: boolean;
+}
+
+const ENDED: Readonly<Record<string, string>> = {
+  released: "You stopped keeping score of this match.",
+  taken_over: "Another member of staff took over scoring of this match.",
+  removed: "You were removed as scorekeeper of this match.",
+  replaced_stale:
+    "Someone else took over the score after this browser sent nothing for a while.",
+  locked_to_staff: "The match was locked to staff.",
+  match_ended: "This match has ended.",
+  event_finished: "This event is finished, so scoring is closed.",
+};
+
+/** Whether this browser is the scoring device, and the numbers its next entry carries. */
+export async function scoreSheetAction(input: {
+  readonly matchId: string;
+  readonly deviceId: string;
+}): Promise<Result<HqScoreSheet>> {
+  return live(
+    "read",
+    "score_sheet",
+    undefined,
+    async (caller) => {
+      const state = await caller.player.live.scoring.state({
+        matchId: input.matchId,
+        deviceId: deviceOf(input.deviceId),
+      });
+      if (!state.changed)
+        throw plainError("CONFLICT", "The score sheet didn't load. Try again.");
+      return {
+        scorekeeper: state.you.scorekeeper && state.you.thisDevice !== false,
+        ...(state.you.ended
+          ? { ended: ENDED[state.you.ended.reason] ?? "Your turn ended." }
+          : {}),
+        sets: state.score.sets.map((set) => [set.a, set.b] as const),
+        nextSequence: state.nextSequence,
+        nextMonotonicCounter: state.nextMonotonicCounter,
+        matchEnded:
+          state.score.status === "complete" || state.score.status === "forfeit",
+      };
+    },
+    { read: true },
+  );
+}
+
+/** One point, or taking the last entry back. The person's tap is the confirmation. */
+export async function scorePointAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly deviceId: string;
+  readonly entry:
+    | {
+        readonly kind: "point";
+        readonly winner: "A" | "B";
+        readonly sequence: number;
+        readonly monotonicCounter: number;
+      }
+    | { readonly kind: "undo" };
+  readonly idempotencyKey: string;
+}): Promise<Result<Omit<HqScoreSheet, "scorekeeper" | "ended">>> {
+  return live("scoring", "score_point", undefined, async (caller) => {
+    const shared = {
+      matchId: input.matchId,
+      deviceId: deviceOf(input.deviceId),
+      surface: "hq" as const,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    };
+    const occurredAt = new Date().toISOString();
+    const result =
+      input.entry.kind === "undo"
+        ? await caller.player.live.scoring.undo({
+            ...shared,
+            eventId: crypto.randomUUID(),
+            occurredAt,
+          })
+        : await caller.player.live.scoring.recordPoint({
+            ...shared,
+            entries: [
+              {
+                sequence: input.entry.sequence,
+                monotonicCounter: input.entry.monotonicCounter,
+                event: {
+                  id: crypto.randomUUID(),
+                  type: "rally-won",
+                  winner: input.entry.winner,
+                  occurredAt,
+                },
+              },
+            ],
+          });
+    return {
+      sets: result.score.sets.map((set) => [set.a, set.b] as const),
+      nextSequence: result.nextSequence,
+      nextMonotonicCounter: result.nextMonotonicCounter,
+      matchEnded: result.ended,
+    };
+  });
+}
+
+export async function scoreHeartbeatAction(input: {
+  readonly matchId: string;
+  readonly deviceId: string;
+}): Promise<Result<{ scorekeeper: boolean; ended?: string }>> {
+  return live(
+    "read",
+    "score_heartbeat",
+    undefined,
+    async (caller) => {
+      const beat = await caller.player.live.scoring.heartbeat({
+        matchId: input.matchId,
+        deviceId: deviceOf(input.deviceId),
+      });
+      return {
+        scorekeeper: beat.scorekeeper,
+        ...(beat.ended
+          ? { ended: ENDED[beat.ended.reason] ?? "Your turn ended." }
+          : {}),
+      };
+    },
+    { read: true },
+  );
+}
+
+export async function releaseScoringAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ released: boolean }>> {
+  return live("scoring", "release_scoring", input.sessionId, (caller) =>
+    caller.player.live.scoring.release({
+      matchId: input.matchId,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    }),
+  );
+}
+
+/* ───────────────────────────── Corrections ───────────────────────────── */
+
+/** Every decided match of the event, newest first, for "Correct result". */
+export async function decidedMatchesAction(input: {
+  readonly sessionId: string;
+  readonly slug: string;
+}): Promise<Result<readonly DeskMatch[]>> {
+  return live(
+    "read",
+    "decided_matches",
+    undefined,
+    async (caller) => {
+      const snapshot = await caller.public.live.snapshot({
+        slug: await liveSlug(input.sessionId, input.slug),
+      });
+      if (!snapshot.changed) return [];
+      return snapshot.divisions
+        .flatMap((division) => division.matches)
+        .filter(
+          (match) =>
+            match.state === "decided" &&
+            Boolean(match.sideA.team && match.sideB.team) &&
+            !match.heat,
+        )
+        .sort((a, b) =>
+          (b.completedAt ?? "").localeCompare(a.completedAt ?? ""),
+        );
+    },
+    { read: true },
+  );
+}
+
+export async function correctionPreviewAction(input: {
+  readonly matchId: string;
+  readonly result: DeskResultInput;
+  readonly choices: readonly CorrectionChoice[];
+}): Promise<Result<CorrectionPreview>> {
+  return live(
+    "correction",
+    "correction_preview",
+    undefined,
+    (caller) =>
+      caller.operator.live.correctMatchResultPreview({
+        matchId: input.matchId,
+        result: input.result,
+        choices: [...input.choices],
+      }),
+    { read: true },
+  );
+}
+
+/** Applies exactly the reviewed correction; refused if the division moved. */
+export async function correctResultAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly result: DeskResultInput;
+  readonly choices: readonly CorrectionChoice[];
+  readonly previewHash: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<
+  Result<
+    Pick<
+      CorrectionResult,
+      "correctionId" | "replays" | "ratingRecomputed" | "notices"
+    >
+  >
+> {
+  return live(
+    "correction",
+    "correct_result",
+    input.sessionId,
+    async (caller) => {
+      const result = await caller.operator.live.correctMatchResult({
+        matchId: input.matchId,
+        result: input.result,
+        choices: [...input.choices],
+        previewHash: input.previewHash,
+        reason: reasonOf(input.reason),
+        confirmed: true,
+        idempotencyKey: eventKey(input.idempotencyKey),
+      });
+      return {
+        correctionId: result.correctionId,
+        replays: result.replays,
+        ratingRecomputed: result.ratingRecomputed,
+        notices: result.notices,
+      };
+    },
+  );
+}
+
+export async function correctionsAction(input: {
+  readonly sessionId: string;
+}): Promise<Result<readonly CorrectionEntry[]>> {
+  return live(
+    "read",
+    "corrections",
+    undefined,
+    async (caller) =>
+      (
+        await caller.operator.live.corrections({
+          sessionId: await liveId(input.sessionId),
+        })
+      ).corrections,
+    { read: true },
+  );
+}
+
+/* ───────────────────────────── Who can enter ───────────────────────────── */
+
+export async function entryAccessAction(input: {
+  readonly sessionId: string;
+}): Promise<Result<EntryAccess>> {
+  return live(
+    "read",
+    "entry_access",
+    undefined,
+    async (caller) =>
+      caller.operator.live.entryAccess({
+        sessionId: await liveId(input.sessionId),
+      }),
+    { read: true },
+  );
+}
+
+export async function setEntryAccessAction(input: {
+  readonly sessionId: string;
+  readonly divisionId?: string;
+  readonly rule:
+    | { readonly inherit: true }
+    | {
+        readonly access: "everyone" | "members_only";
+        readonly tierIds: readonly string[];
+        readonly teamRule: "every_player" | "captain_only";
+      };
+  readonly idempotencyKey: string;
+}): Promise<Result<EntryAccess>> {
+  return live(
+    "entry-access",
+    "set_entry_access",
+    input.sessionId,
+    async (caller) =>
+      caller.operator.live.setEntryAccess({
+        sessionId: await liveId(input.sessionId),
+        ...(input.divisionId ? { divisionId: input.divisionId } : {}),
+        rule:
+          "inherit" in input.rule
+            ? { inherit: true }
+            : {
+                access: input.rule.access,
+                tierIds: [...input.rule.tierIds].slice(0, 50),
+                teamRule: input.rule.teamRule,
+              },
+        confirmed: true,
+        idempotencyKey: eventKey(input.idempotencyKey),
+      }),
+  );
+}
+
+/** From the desk: let a named non-member enter (or take that back). */
+export async function allowNonMemberAction(input: {
+  readonly sessionId: string;
+  readonly personId: string;
+  readonly allowed: boolean;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ personId: string; allowed: boolean }>> {
+  return live(
+    "non-member",
+    "allow_non_member",
+    input.sessionId,
+    async (caller) =>
+      caller.operator.live.allowNonMemberEntry({
+        sessionId: await liveId(input.sessionId),
+        personId: input.personId,
+        allowed: input.allowed,
+        reason: reasonOf(input.reason),
+        confirmed: true,
+        idempotencyKey: eventKey(input.idempotencyKey),
+      }),
+  );
+}
+
+export interface StudioLiveLoad {
+  /** The club's membership plans a rule can be narrowed to. Names only. */
+  readonly memberships: readonly { id: string; name: string }[];
+  readonly entry?: EntryAccess;
+  readonly scoreAccess?: ScoreAccess;
+  readonly prizes?: Prizes;
+}
+
+/**
+ * What the event setup shows from Duna Live: the club's memberships, and
+ * for a saved event its entry rules, who may keep score and prize tables.
+ * An event not saved yet has none of these; the demo club's memberships
+ * come from its demo day.
+ */
+export async function studioLiveAction(input: {
+  readonly sessionId?: string;
+}): Promise<Result<StudioLiveLoad>> {
+  return live(
+    "read",
+    "studio_live",
+    undefined,
+    async (caller) => {
+      if (!input.sessionId) {
+        if (!(await isDemoClub())) return { memberships: [] };
+        const demo = await caller.operator.live.entryAccess({
+          sessionId: liveDemoDay.sessionId,
+        });
+        return { memberships: demo.memberships };
+      }
+      const sessionId = await liveId(input.sessionId);
+      const [entry, access, prizes] = await Promise.all([
+        caller.operator.live.entryAccess({ sessionId }),
+        caller.operator.live.scoreAccess({ sessionId }),
+        caller.operator.live.prizes({ sessionId }),
+      ]);
+      return {
+        memberships: entry.memberships,
+        entry,
+        scoreAccess: access.scoreAccess,
+        prizes,
+      };
+    },
+    { read: true },
+  );
+}
+
+/* ─────────────────── Finishing and confirming results ─────────────────── */
+
+export async function finishPreviewAction(input: {
+  readonly sessionId: string;
+}): Promise<Result<FinishPreview>> {
+  return live(
+    "finish",
+    "finish_preview",
+    undefined,
+    async (caller) =>
+      caller.operator.live.finishEventPreview({
+        sessionId: await liveId(input.sessionId),
+      }),
+    { read: true },
+  );
+}
+
+export async function finishEventAction(input: {
+  readonly sessionId: string;
+  readonly previewHash: string;
+  readonly leaveUndecided: boolean;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ leftUndecided: number; scorekeepersEnded: number }>> {
+  return live("finish", "finish_event", input.sessionId, async (caller) => {
+    const result = await caller.operator.live.finishEvent({
+      sessionId: await liveId(input.sessionId),
+      previewHash: input.previewHash,
+      leaveUndecided: input.leaveUndecided,
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    });
+    return {
+      leftUndecided: result.leftUndecided,
+      scorekeepersEnded: result.scorekeepersEnded,
+    };
+  });
+}
+
+export async function confirmPreviewAction(input: {
+  readonly sessionId: string;
+}): Promise<Result<ConfirmPreview>> {
+  return live(
+    "confirm",
+    "confirm_preview",
+    undefined,
+    async (caller) =>
+      caller.operator.live.confirmResultsPreview({
+        sessionId: await liveId(input.sessionId),
+      }),
+    { read: true },
+  );
+}
+
+export async function confirmResultsAction(input: {
+  readonly sessionId: string;
+  readonly previewHash: string;
+  readonly idempotencyKey: string;
+}): Promise<
+  Result<{
+    teamsPlaced: number;
+    prizeAwards: number;
+    prizeAwardsToReview: number;
+    notices: { sent: number; notConfigured: number; skipped: number };
+  }>
+> {
+  return live("confirm", "confirm_results", input.sessionId, async (caller) => {
+    const result = await caller.operator.live.confirmResults({
+      sessionId: await liveId(input.sessionId),
+      previewHash: input.previewHash,
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    });
+    return {
+      teamsPlaced: result.teamsPlaced,
+      prizeAwards: result.prizeAwards,
+      prizeAwardsToReview: result.prizeAwardsToReview,
+      notices: result.notices,
+    };
+  });
+}
+
+export async function reopenResultsAction(input: {
+  readonly sessionId: string;
+  readonly reason: string;
+  readonly resumePlay: boolean;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ phase: "live" | "finished" }>> {
+  return live("reopen", "reopen_results", input.sessionId, async (caller) => {
+    const result = await caller.operator.live.reopenResults({
+      sessionId: await liveId(input.sessionId),
+      reason: reasonOf(input.reason),
+      resumePlay: input.resumePlay,
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    });
+    return { phase: result.phase };
+  });
+}
+
+export async function unpublishEventAction(input: {
+  readonly sessionId: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ status: "draft" }>> {
+  return live(
+    "unpublish",
+    "unpublish_event",
+    input.sessionId,
+    async (caller) => {
+      const result = await caller.operator.live.unpublishEvent({
+        sessionId: input.sessionId,
+        reason: reasonOf(input.reason),
+        confirmed: true,
+        idempotencyKey: eventKey(input.idempotencyKey),
+      });
+      return { status: result.status };
+    },
+  );
+}
+
+/* ───────────────────────────── Prize money ───────────────────────────── */
+
+/**
+ * Every division's prize table and pool and the event's total. The fee
+ * totals behind a percentage pool and the awards are in the answer only
+ * for a role with `payments:read`: the server leaves them out otherwise.
+ */
+export async function prizesAction(input: {
+  readonly sessionId: string;
+}): Promise<Result<Prizes>> {
+  return live(
+    "read",
+    "prizes",
+    undefined,
+    async (caller) =>
+      caller.operator.live.prizes({ sessionId: await liveId(input.sessionId) }),
+    { read: true },
+  );
+}
+
+export async function setDivisionPrizesAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly prize: PrizeInput;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ divisionId: string }>> {
+  return live(
+    "prizes",
+    "set_division_prizes",
+    input.sessionId,
+    async (caller) => {
+      const result = await caller.operator.live.setDivisionPrizes({
+        divisionId: input.divisionId,
+        prize: input.prize,
+        confirmed: true,
+        idempotencyKey: eventKey(input.idempotencyKey),
+      });
+      return { divisionId: result.divisionId };
+    },
+  );
+}
+
+/** Records that the club paid an award (or takes the mark back). No money moves. */
+export async function markPrizeAwardAction(input: {
+  readonly sessionId: string;
+  readonly awardId: string;
+  readonly paid: boolean;
+  readonly how: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ status: "owed" | "marked_paid" }>> {
+  return live("award", "mark_prize_award", input.sessionId, async (caller) => {
+    const how = input.how.trim().slice(0, 280);
+    if (input.paid && how.length < 1)
+      throw plainError("BAD_REQUEST", "Say how it was paid.");
+    const result = await caller.operator.live.markPrizeAward({
+      awardId: input.awardId,
+      paid: input.paid,
+      ...(input.paid ? { how } : {}),
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    });
+    return { status: result.status };
+  });
+}
+
+export async function editPrizeSplitAction(input: {
+  readonly sessionId: string;
+  readonly awardId: string;
+  readonly split: readonly { personId: string; amountMinor: number }[];
+  readonly idempotencyKey: string;
+}): Promise<Result<{ awardId: string }>> {
+  return live("award", "edit_prize_split", input.sessionId, async (caller) => {
+    const result = await caller.operator.live.editPrizeSplit({
+      awardId: input.awardId,
+      split: input.split.map((share) => ({
+        personId: share.personId,
+        amountMinor: share.amountMinor,
+      })),
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    });
+    return { awardId: result.awardId };
+  });
+}

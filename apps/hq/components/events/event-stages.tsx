@@ -24,6 +24,12 @@ import {
 import { unwrap } from "../money/money-action-result";
 import { failed, Lines } from "./event-actions";
 import {
+  ConfirmResults,
+  FinishEvent,
+  ReopenResults,
+  UnpublishEvent,
+} from "./event-finish";
+import {
   goLiveNotifies,
   publishRestates,
   type PublishFacts,
@@ -50,6 +56,9 @@ export interface StageFacts {
  * order, the stage it is in, the one next action, and whether that stage
  * can still be undone (and why not, when it cannot). Each action is a
  * person's confirmed step that says what becomes public and who is told.
+ * On the day it gains Finish event; once finished, Confirm results, and for
+ * the owner Reopen results; a published event nobody entered can be
+ * unpublished (`event-finish.tsx`).
  */
 export function EventStages({
   stages,
@@ -107,9 +116,16 @@ export function EventStages({
         ))}
       </ol>
       {compact ? (
-        <p className="ev-sr">
-          {stages.summary} {current?.detail}
-        </p>
+        <>
+          <p className="ev-sr">
+            {stages.summary} {current?.detail}
+          </p>
+          {stages.more.includes("finish") ? (
+            <div className="ev-stage__acts">
+              <FinishEvent facts={facts} variant="ghost" />
+            </div>
+          ) : null}
+        </>
       ) : (
         <>
           <div className="ev-stage__now">
@@ -129,6 +145,15 @@ export function EventStages({
               {stages.undo.possible &&
               stages.undo.action === "reopen-registration" ? (
                 <ReopenRegistration facts={facts} />
+              ) : null}
+              {stages.more.includes("unpublish") ? (
+                <UnpublishEvent facts={facts} />
+              ) : null}
+              {stages.more.includes("reopen") ? (
+                <ReopenResults facts={facts} />
+              ) : null}
+              {stages.more.includes("finish") ? (
+                <FinishEvent facts={facts} />
               ) : null}
               <StageActionButton
                 facts={facts}
@@ -198,6 +223,8 @@ function StageActionButton({
       return <GoLive facts={facts} variant={variant} />;
     case "desk":
       return go(`/events/${facts.id}/desk`, "Open the event-day desk");
+    case "confirm-results":
+      return <ConfirmResults facts={facts} variant={variant} />;
   }
 }
 
@@ -228,7 +255,7 @@ function Publish({
                 </>
               ),
               affected:
-                "Anyone can find the page and enter. Nobody is sent a message. Publishing can't be undone: to take the event down later, cancel it; entrants are refunded.",
+                "Anyone can find the page and enter. Nobody is sent a message. While nobody has entered you can unpublish it; once someone has, publishing can't be undone: to take the event down, cancel it and entrants are refunded.",
               verb: "Publish event",
               cancelLabel: "Not yet",
               agentConfirm: `Publishes ${facts.title} and opens registration`,

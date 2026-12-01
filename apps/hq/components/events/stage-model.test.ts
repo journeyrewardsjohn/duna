@@ -250,3 +250,78 @@ describe("what each confirmation says", () => {
     ).toBe("Nobody is entered, so nobody is told.");
   });
 });
+
+describe("finishing, confirming, reopening and unpublishing (H-LIVE-2)", () => {
+  const live = (overrides: Partial<StageInput> = {}) =>
+    eventStages(
+      input({
+        status: "live",
+        registrationClosed: true,
+        divisions: [division({ live: true })],
+        phase: "live",
+        canResults: true,
+        ...overrides,
+      }),
+    );
+
+  it("a live event offers Finish event to people who record results", () => {
+    expect(live().current).toBe("live");
+    expect(live().more).toEqual(["finish"]);
+    expect(live({ canResults: false }).more).toEqual([]);
+  });
+
+  it("stays live past its planned end until a person finishes it", () => {
+    expect(live({ past: true }).current).toBe("live");
+    expect(live({ past: true, phase: undefined }).current).toBe("finished");
+  });
+
+  it("finished with results open: Confirm results is the next action", () => {
+    const view = live({ status: "completed", phase: "finished" });
+    expect(view.current).toBe("finished");
+    expect(view.action).toEqual({ kind: "confirm-results" });
+    expect(view.undo.possible).toBe(true);
+    expect(view.stages.at(-1)?.detail).toContain("Results are open");
+    const coach = live({
+      status: "completed",
+      phase: "finished",
+      canResults: false,
+    });
+    expect(coach.action).toMatchObject({ kind: "none" });
+    expect(coach.action.kind === "none" && coach.action.why).toContain(
+      "can't confirm results",
+    );
+  });
+
+  it("confirmed: only the owner can reopen", () => {
+    const owner = live({
+      status: "completed",
+      phase: "confirmed",
+      canReopen: true,
+    });
+    expect(owner.action).toEqual({ kind: "none" });
+    expect(owner.more).toEqual(["reopen"]);
+    expect(owner.undo.possible).toBe(true);
+    const manager = live({ status: "completed", phase: "confirmed" });
+    expect(manager.more).toEqual([]);
+    expect(manager.undo).toMatchObject({ possible: false });
+    expect(manager.undo.words).toContain("Only the club's owner");
+  });
+
+  it("a published event nobody entered can be unpublished", () => {
+    const nobody = {
+      status: "published",
+      players: 0,
+      entries: 0,
+      divisions: [division({ confirmed: 0 })],
+    };
+    const empty = eventStages(input(nobody));
+    expect(empty.more).toEqual(["unpublish"]);
+    expect(empty.undo.possible).toBe(true);
+    expect(eventStages(input({ ...nobody, players: 2 })).more).toEqual([]);
+    // A team waiting to be confirmed is an entry.
+    expect(eventStages(input({ ...nobody, teams: 5 })).more).toEqual([]);
+    expect(eventStages(input({ ...nobody, canChange: false })).more).toEqual(
+      [],
+    );
+  });
+});

@@ -370,6 +370,12 @@ export function matchCard(
     .filter((change) => change.kind === "delay")
     .reduce((total, change) => total + (change.delayMinutes ?? 0), 0);
   const courtChange = changes.find((change) => change.kind === "court");
+  // The officiating team may come from another division of the event.
+  const officiating = match.officiatingTeamId
+    ? event.divisions
+        .flatMap((division) => division.teams)
+        .find((team) => team.id === match.officiatingTeamId)
+    : undefined;
   return {
     id: match.id,
     divisionId: rd.division.id,
@@ -425,6 +431,9 @@ export function matchCard(
       : {}),
     ...(audience === "staff" && match.scoringLockedToStaff
       ? { scoringLockedToStaff: true }
+      : {}),
+    ...(audience === "staff" && officiating
+      ? { officiatingTeam: teamRef(event, officiating, audience) }
       : {}),
     ...(match.activity ? { activity: match.activity } : {}),
     ...(match.correctedAt

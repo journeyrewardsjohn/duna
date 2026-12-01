@@ -14,6 +14,8 @@
  */
 import type { KobCompetitionConfig, KobStageConfig } from "@duna/core";
 
+import type { StudioLive } from "./studio-live";
+
 export type StudioKind = "tournament" | "league";
 export type LocationMode = "venue" | "address" | "online";
 export type TeamFormat =
@@ -293,6 +295,11 @@ export interface StudioDraft {
   readonly recurrence: StudioRecurrence;
   /** Paid registrations that keep their price (published events). */
   readonly paidRegistrations: number;
+  /**
+   * Who can enter, who may keep score and prize money (`studio-live.ts`).
+   * Absent until the person changes one, or the saved event's are loaded.
+   */
+  readonly live?: StudioLive;
 }
 
 export interface StudioVenue {

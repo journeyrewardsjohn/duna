@@ -39,6 +39,7 @@ import {
   type StudioStep,
 } from "./studio-model";
 import type { StepProps } from "./studio-parts";
+import { useStudioLive } from "./studio-live-sync";
 import { useSetupQuotes } from "./studio-quotes";
 import { DivisionsStep } from "./studio-step-divisions";
 import { KindStep } from "./studio-step-kind";
@@ -129,6 +130,20 @@ export function EventStudio({
   const open = problems(draft);
   const ready = open.length === 0;
 
+  // Who can enter, who may keep score and prize money live in Duna Live:
+  // read for a saved event, and stored after each save of the draft.
+  const latest = useRef(draft);
+  latest.current = draft;
+  const liveSync = useStudioLive({
+    demo: context.demo,
+    sessionId,
+    canSetPrizes: context.permissions.refund,
+    divisionsOf: () => withIds(latest.current, ids.current).divisions,
+    hydrate: (live) =>
+      setDraft((current) => (current.live ? current : { ...current, live })),
+  });
+  const applyLive = liveSync.apply;
+
   // A new event is kept in this browser on every change, so leaving at any
   // moment loses nothing; once Duna has it, the browser copy is dropped.
   const firstRender = useRef(true);
@@ -180,8 +195,9 @@ export function EventStudio({
           ids.current.set(key, id);
         }
       }
+      await applyLive(current, result.id);
     },
-    [context],
+    [context, applyLive],
   );
 
   const autosave = useAutosave(draft, {
@@ -333,6 +349,7 @@ export function EventStudio({
     update: published ? edit : update,
     context,
     errorOf,
+    liveInfo: liveSync.info,
   };
   const current = STUDIO_STEPS[index]!;
   const stepProblems = open.filter((problem) => problem.step === step);
@@ -447,7 +464,9 @@ export function EventStudio({
               <RegistrationStep {...stepProps} onGo={go} />
             ) : (
               <ReviewStep
+                applyLive={applyLive}
                 autosave={autosave}
+                liveInfo={liveSync.info}
                 context={context}
                 draft={draft}
                 onDone={(id) => router.push(`/events/${id}`)}

@@ -2,7 +2,11 @@ import { EmptyState } from "@duna/ui/tideline";
 import { redirect } from "next/navigation";
 import { deskAction } from "@/app/(next)/(hq)/events/live-actions";
 import { EventDesk, type DeskLoad } from "@/components/events/event-desk";
-import { EventScreen, eventPage } from "@/components/events/event-screen";
+import {
+  deskIsOn,
+  EventScreen,
+  eventPage,
+} from "@/components/events/event-screen";
 
 /**
  * An event › Event-day desk: who is waiting for a court, every court, and
@@ -19,7 +23,7 @@ export default async function EventDeskPage({
   const { loaded } = found;
   const { view } = loaded;
   if (!view.competition) redirect(`/events/${sessionId}`);
-  const on = view.stages?.current === "live";
+  const on = deskIsOn(view);
   let initial: DeskLoad = {};
   if (on) {
     const answer = await deskAction({ sessionId });
@@ -54,7 +58,7 @@ export default async function EventDeskPage({
         <EmptyState
           description={
             view.stages?.current === "finished"
-              ? "The event is finished and its results are final. They are in Brackets and results."
+              ? "The event is finished and its results are confirmed. They are in Brackets and results."
               : "The desk turns on when the event goes live: every court, who is waiting, and the score of the court you pick. The event's header shows what is left before then."
           }
           icon="calendar"

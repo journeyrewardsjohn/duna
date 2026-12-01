@@ -29,7 +29,9 @@ import {
 import { unwrap } from "../money/money-action-result";
 import { PageSection } from "../shell/page-header";
 import { failed, Lines } from "./event-actions";
+import { CorrectResult } from "./event-correction";
 import { MatchCard } from "./event-match";
+import { useLiveEvent } from "./live-event-context";
 import type { EventCapabilities } from "./events-capabilities";
 import {
   instantToLocalInput,
@@ -326,8 +328,46 @@ export function MoveMatch({
   );
 }
 
-/** Enter or correct a result by hand (a switch: courtside scoring sends results today). */
-export function RecordResult({
+/**
+ * Enter a result by hand, or correct one. A decided match is corrected
+ * through the server's correction preview (what changes after it, replay or
+ * let it stand, who is told); the demo club's fixture matches keep the
+ * simple form.
+ */
+export function RecordResult(props: {
+  readonly match: MatchView | null;
+  readonly eventId: string;
+  readonly timeZone: string;
+  readonly onClose: () => void;
+}) {
+  const live = useLiveEvent();
+  const { match } = props;
+  const correcting = Boolean(match?.done && live.corrections);
+  return (
+    <>
+      <EnterResult {...props} match={correcting ? null : match} />
+      <CorrectResult
+        eventId={props.eventId}
+        onClose={props.onClose}
+        target={
+          correcting && match
+            ? {
+                id: match.id,
+                title: `${match.divisionName} · ${match.label}`,
+                label: match.label,
+                teamA: { name: match.teamA ?? "Team A" },
+                teamB: { name: match.teamB ?? "Team B" },
+                sets: match.sets,
+              }
+            : null
+        }
+        timeZone={props.timeZone}
+      />
+    </>
+  );
+}
+
+function EnterResult({
   match,
   eventId,
   timeZone,

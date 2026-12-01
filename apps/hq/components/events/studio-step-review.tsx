@@ -21,7 +21,17 @@ import {
 import { unwrap } from "../money/money-action-result";
 import type { StudioContext } from "./events-data";
 import {
+  liveOf,
+  liveReview,
+  NO_PRIZE,
+  withDivisionLive,
+  type StudioLive,
+} from "./studio-live";
+import { LiveInfoNotice, PrizePoolTotal } from "./studio-live-parts";
+import type { StudioLiveInfo } from "./studio-parts";
+import {
   isPublished,
+  moneyWords,
   publishWords,
   toPayload,
   type StudioDraft,
@@ -69,7 +79,15 @@ export function ReviewStep({
   onGo,
   onDone,
   onPublished,
+  liveInfo,
+  applyLive,
 }: {
+  readonly liveInfo: StudioLiveInfo;
+  /** Stores who can enter, who may keep score and prize money after a save. */
+  readonly applyLive: (
+    value: { readonly live?: StudioLive },
+    sessionId: string,
+  ) => Promise<void>;
   readonly draft: StudioDraft;
   readonly context: StudioContext;
   readonly update: (change: (draft: StudioDraft) => StudioDraft) => void;
@@ -104,6 +122,17 @@ export function ReviewStep({
     money: context.permissions.money,
     quotes: quotes.quotes,
   });
+  const liveLines = useMemo(
+    () =>
+      liveReview({
+        live: liveOf(draft),
+        divisions: draft.divisions,
+        memberships: liveInfo.memberships,
+        money: (minor) => moneyWords(minor, context.currency),
+      }),
+    [draft, liveInfo.memberships, context.currency],
+  );
+  const liveBlocked = liveLines.some((line) => line.state === "blocked");
   const open = ready.items.filter((item) => item.state !== "ready");
   const done = ready.items.filter((item) => item.state === "ready");
   const title = draft.title.trim() || "this event";
@@ -215,6 +244,63 @@ export function ReviewStep({
         ) : null}
       </section>
 
+      <section
+        aria-label="Entry, scoring and prize money"
+        className="ev-studio__card"
+      >
+        <h3>Entry, scoring and prize money</h3>
+        <ul className="ev-setup__checks">
+          {liveLines.map((line) => (
+            <li
+              data-state={line.state === "blocked" ? "blocked" : "ready"}
+              key={line.id}
+            >
+              <span aria-hidden className="ev-setup__check-mark">
+                <Icon
+                  name={line.state === "blocked" ? "alert" : "check"}
+                  size="inline"
+                />
+              </span>
+              <span className="ev-setup__check-words">
+                <span className="ev-sr">
+                  {line.state === "blocked" ? "Before publishing: " : "Ready: "}
+                </span>
+                {line.words}
+              </span>
+              <span className="ev-setup__check-actions">
+                <Button
+                  onClick={() => onGo(line.step, line.field)}
+                  size="sm"
+                  variant={line.state === "blocked" ? "secondary" : "ghost"}
+                >
+                  {line.state === "blocked" ? "Fix it" : "Edit"}
+                </Button>
+                {line.removePrizeKey ? (
+                  <Button
+                    onClick={() =>
+                      update((current) => ({
+                        ...current,
+                        live: withDivisionLive(
+                          liveOf(current),
+                          line.removePrizeKey!,
+                          (held) => ({ ...held, prize: NO_PRIZE }),
+                        ),
+                      }))
+                    }
+                    size="sm"
+                    variant="ghost"
+                  >
+                    Remove the prize money
+                  </Button>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <PrizePoolTotal prizes={liveInfo.prizes} />
+        <LiveInfoNotice info={liveInfo} />
+      </section>
+
       {ready.missing === 0 ? (
         <section aria-label="When you publish" className="ev-studio__card">
           <h3>
@@ -321,7 +407,10 @@ export function ReviewStep({
             </Button>
             <Button
               disabled={
-                ready.missing > 0 || reason.trim().length < 3 || context.demo
+                ready.missing > 0 ||
+                liveBlocked ||
+                reason.trim().length < 3 ||
+                context.demo
               }
               onClick={() =>
                 void confirm
@@ -334,15 +423,18 @@ export function ReviewStep({
                     verb: "Save changes",
                     cancelLabel: "Keep editing",
                     agentConfirm: `Saves the changes to the published event ${title}`,
-                    perform: async ({ idempotencyKey }) =>
-                      unwrap(
+                    perform: async ({ idempotencyKey }) => {
+                      const saved = unwrap(
                         await saveEventDraftAction({
                           sessionId: draft.sessionId!,
                           payload: toPayload(draft, context),
                           reason,
                           idempotencyKey,
                         }),
-                      ),
+                      );
+                      await applyLive(draft, draft.sessionId!);
+                      return saved;
+                    },
                     success: "Changes saved",
                     report: failed("hq.events.studio_update_failed"),
                   })
@@ -375,7 +467,7 @@ export function ReviewStep({
             {context.demo ? "Keep in this browser" : "Save draft and leave"}
           </Button>
           <Button
-            disabled={!ready.canPublish}
+            disabled={!ready.canPublish || liveBlocked}
             onClick={() =>
               void confirm
                 .run({
