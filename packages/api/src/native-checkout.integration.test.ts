@@ -75,6 +75,32 @@ let keySequence = 0;
 const key = () =>
   `70000000-0000-4000-8000-${String((keySequence += 1)).padStart(12, "0")}`;
 
+/** Keys that differ per order or mark the surface; all others must match. */
+const PER_ORDER_KEYS = [
+  "dunaOrderId",
+  "channel",
+  "dunaTaxCalculationId",
+  "dunaTaxMinor",
+] as const;
+function without(metadata: unknown, keys: readonly string[]) {
+  return Object.fromEntries(
+    Object.entries(metadata as Record<string, string>).filter(
+      ([key]) => !keys.includes(key),
+    ),
+  );
+}
+interface FakeItem {
+  readonly price?: string;
+  readonly quantity?: number;
+  readonly price_data?: {
+    readonly unit_amount: number;
+    readonly recurring?: unknown;
+    readonly tax_behavior?: string;
+    readonly product?: string;
+    readonly product_data?: { readonly tax_code?: string };
+  };
+}
+
 async function rows<T>(sql: string, parameters: unknown[] = []) {
   return (await pg.query<T>(sql, parameters)).rows;
 }
@@ -393,16 +419,7 @@ describe("native payment equals hosted checkout", () => {
     );
     expect(intentParams.transfer_data).toEqual(hostedIntentData.transfer_data);
     expect(intentParams.on_behalf_of).toBe(hostedIntentData.on_behalf_of);
-    const strip = (metadata: unknown) => {
-      const {
-        dunaOrderId: _order,
-        channel: _channel,
-        dunaTaxCalculationId: _calculation,
-        dunaTaxMinor: _tax,
-        ...rest
-      } = metadata as Record<string, string>;
-      return rest;
-    };
+    const strip = (metadata: unknown) => without(metadata, PER_ORDER_KEYS);
     expect(strip(intentParams.metadata)).toEqual(
       strip(hostedIntentData.metadata),
     );
@@ -480,16 +497,17 @@ describe("native payment equals hosted checkout", () => {
     // page describes it inline; price, interval, tax behaviour and tax code
     // are the same.
     const shape = (items: unknown) =>
-      (items as Record<string, any>[]).map((entry) =>
+      (items as FakeItem[]).map((entry) =>
         entry.price
           ? { price: entry.price, quantity: entry.quantity }
           : {
-              unitAmount: entry.price_data.unit_amount,
-              recurring: entry.price_data.recurring,
-              taxBehavior: entry.price_data.tax_behavior,
+              unitAmount: entry.price_data?.unit_amount,
+              recurring: entry.price_data?.recurring,
+              taxBehavior: entry.price_data?.tax_behavior,
               taxCode:
-                entry.price_data.product_data?.tax_code ??
-                fake.state.products.get(entry.price_data.product)?.tax_code,
+                entry.price_data?.product_data?.tax_code ??
+                fake.state.products.get(entry.price_data?.product ?? "")
+                  ?.tax_code,
             },
       );
     expect(shape(subscription.items)).toEqual(shape(sessionParams.line_items));
@@ -506,13 +524,8 @@ describe("native payment equals hosted checkout", () => {
     expect(subscription.payment_settings).toEqual({
       save_default_payment_method: "on_subscription",
     });
-    const {
-      dunaOrderId: _a,
-      channel: _c,
-      ...nativeMetadata
-    } = subscription.metadata as Record<string, string>;
-    const { dunaOrderId: _b, ...hostedMetadata } =
-      hostedSubscription.metadata as Record<string, string>;
+    const nativeMetadata = without(subscription.metadata, PER_ORDER_KEYS);
+    const hostedMetadata = without(hostedSubscription.metadata, PER_ORDER_KEYS);
     expect(nativeMetadata).toEqual(hostedMetadata);
 
     // Paid: the native order lands exactly where the hosted one does.
