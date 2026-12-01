@@ -414,7 +414,7 @@ export function VenueView({
           </section>
         ) : null}
 
-        <section aria-labelledby="vn-there" className="vn-sec">
+        <section aria-labelledby="vn-there" className="vn-sec vn-there">
           <h2 className="vn-h2" id="vn-there">
             Getting there
           </h2>

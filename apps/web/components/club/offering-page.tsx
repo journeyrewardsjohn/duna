@@ -80,6 +80,14 @@ function faqs(item: Offering) {
  * is too small, what it includes, the club's own words, and where. Goods
  * show their options; a membership shows the club's card and its terms.
  */
+/** "$16.13 all-in · or 2 credits": the card price is the one that is all-in. */
+function allInLine(price: Parameters<typeof offeringPriceLine>[0]): string {
+  const line = offeringPriceLine(price);
+  if (!price.card) return line;
+  const [card, ...rest] = line.split(" · ");
+  return [`${card} all-in`, ...rest].join(" · ");
+}
+
 export function OfferingPage({
   storefront,
   theme,
@@ -260,10 +268,7 @@ export function OfferingPage({
             </Chip>
           ) : null}
           <div className="of-price">
-            <span className="of-price__value club-num">
-              {offeringPriceLine(price)}
-              {price.card ? " all-in" : ""}
-            </span>
+            <span className="of-price__value club-num">{allInLine(price)}</span>
             {allInNote(price.card) ? (
               <span className="site-meta">{allInNote(price.card)}</span>
             ) : null}

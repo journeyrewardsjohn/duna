@@ -125,7 +125,7 @@ function factualLead(input: {
  * its name as the page's headline on white, its own words, the actions,
  * then its own photographs; the week as a rail of photo cards; what it
  * offers in hairline rows with the price as the server sends it; the
- * membership card on Tide with the prices in a glass-framed card; coaches as
+ * membership card on Night court with the prices in a glass-framed card; coaches as
  * portraits; places, policies and contact in the same quiet language.
  */
 export function ClubPage({
@@ -680,7 +680,8 @@ function OfferingRows({
 }
 
 /**
- * The membership on Tide: the club's card as it will sit in the wallet, the
+ * The membership on Night court (never a large club-coloured or blue ground;
+ * the club's colour stays on its card): the club's card as it will sit in the wallet, the
  * plans and their prices in a white card in a glass frame, one light action.
  */
 function MembershipPanel({
@@ -711,7 +712,7 @@ function MembershipPanel({
   });
   const note = allInNote(price.card);
   return (
-    <Surface className="cl-join" variant="tide">
+    <Surface className="cl-join" variant="night-court">
       <Reveal className="cl-join__copy">
         <SectionHeadline id="join-title">{title}</SectionHeadline>
         <p className="site-lead">

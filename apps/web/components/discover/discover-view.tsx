@@ -534,7 +534,6 @@ export function DiscoverView({
             {mapWanted ? (
               <DiscoverMap
                 explainMissing={map === "explain"}
-                feature="The discovery map"
                 hoveredId={hoveredId}
                 label="Map of results. The list has the same results."
                 onHover={setHoveredId}

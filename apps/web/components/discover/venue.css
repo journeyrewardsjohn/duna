@@ -71,6 +71,26 @@
       }
     }
 
+    /* No booking here: "Getting there" (address, directions, the map) is the
+       second column, beside the name, the light and the games. */
+    @media (min-width: 1024px) {
+      .vn-body:not([data-book]) {
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+        column-gap: clamp(48px, 6vw, 88px);
+        max-width: none;
+
+        > .vn-there {
+          position: sticky;
+          inset-block-start: calc(var(--site-header-height, 72px) + 24px);
+          grid-column: 2;
+          grid-row: 1 / span 12;
+          align-self: start;
+          margin-block-start: 0;
+          padding-block-start: clamp(28px, 4vw, 56px);
+        }
+      }
+    }
+
     @media (min-width: 1024px) {
       .vn-body[data-book] {
         grid-template-columns: minmax(0, 1fr) 380px;
@@ -577,6 +597,22 @@
     .vn-map {
       height: clamp(260px, 32vw, 360px);
       margin-block-start: var(--td-space-2);
+    }
+
+    .vn-map--none {
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: var(--td-space-2);
+      height: auto;
+      min-height: 120px;
+      margin-block-end: 0;
+      padding: var(--td-space-5);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface-subtle);
+      color: var(--td-text-3);
+      font: var(--td-type-meta);
+      text-align: center;
     }
 
     /* ---------- The review sheet ---------- */

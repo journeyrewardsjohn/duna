@@ -137,7 +137,7 @@ test.describe("find a game", () => {
     await expect(sheet).toBeVisible();
     await expect(
       page
-        .getByText("The discovery map isn't set up yet")
+        .getByText("The map isn’t available yet. The list has every result.")
         .or(page.getByRole("button", { name: "Show satellite" })),
     ).toBeVisible();
     const handle = sheet.getByRole("button", { name: /^Results:/ });

@@ -48,6 +48,16 @@
       }
     }
 
+    .dv-map__quiet {
+      display: grid;
+      justify-items: center;
+      gap: var(--td-space-2);
+      margin: var(--td-space-8) 0 0;
+      color: var(--td-text-3);
+      font: var(--td-type-meta);
+      text-align: center;
+    }
+
     .dv-map__tools {
       position: absolute;
       inset-block-start: var(--td-space-3);
