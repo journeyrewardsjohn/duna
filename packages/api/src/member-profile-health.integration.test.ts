@@ -176,8 +176,10 @@ async function profileFor(viewer: ApiActor, personId: string) {
 /** No health value, for anyone: values come only from memberHealthProfile. */
 function expectNoValues(profile: object) {
   const json = JSON.stringify(profile);
-  expect(json).not.toContain(String(STEPS));
-  expect(json).not.toContain(String(ACTIVE_ENERGY));
+  // As a JSON number, not a substring: a random id may contain these digits.
+  for (const value of [STEPS, ACTIVE_ENERGY]) {
+    expect(json).not.toMatch(new RegExp(`[:\\[,]${value}(?![\\d.])`));
+  }
   // A JSON value ("key":47), never a clock time: a bare ":47" matched the
   // minute of any timestamp and failed whenever CI ran at HH:47.
   expect(json).not.toMatch(new RegExp(`":${RESTING_HEART_RATE}(?![\\d.])`));
