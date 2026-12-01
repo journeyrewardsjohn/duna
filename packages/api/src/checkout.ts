@@ -24,7 +24,7 @@ import {
   ticketTypes,
   venues,
 } from "@duna/db";
-import type { PersonSummary } from "@duna/core";
+import type { PaymentCharge, PersonSummary } from "@duna/core";
 import {
   calculateOrganizationCommissionFee,
   calculateOperatorProcessingFee,
@@ -54,10 +54,13 @@ import { resolveOrganizationCommissionPolicy } from "./organization-billing";
 import { sendTransactionalEmail } from "./resend";
 import { sendTemplateSms } from "./sent";
 import {
+  calculateNativePaymentTax,
   createEventCheckoutSession,
   createEventPaymentIntent,
   createMobilePaymentCustomerSession,
   automaticTaxEnabledInCurrentStripeMode,
+  ensureCustomerTaxLocation,
+  type NativeBillingAddress,
   getOrCreatePlayerStripeCustomer,
   getStripeClient,
   getStripePublishableKey,
@@ -92,6 +95,8 @@ export interface EventCheckoutResult {
   readonly teamClaimToken?: string;
   readonly checkoutSessionId?: string;
   readonly checkoutUrl?: string;
+  /** What the native sheet takes, line by line (tax included). */
+  readonly charge?: PaymentCharge;
   readonly paymentSheet?: {
     readonly publishableKey: string;
     readonly paymentIntentId: string;
@@ -1042,6 +1047,12 @@ async function existingCheckoutResult(input: {
         customerSessionClientSecret:
           await createMobilePaymentCustomerSession(customerId),
       },
+      charge: {
+        lines: [{ label: "Registration", amountMinor: order.totalMinor }],
+        taxMinor: Math.max(0, intent.amount - order.totalMinor),
+        totalMinor: intent.amount,
+        currency: orderPricing.currency,
+      },
       expiresAt: order.expiresAt?.toISOString(),
       pricing: orderPricing,
     };
@@ -1341,6 +1352,8 @@ export async function startEventCheckout(input: {
   readonly readPolicyIds?: readonly string[];
   readonly isDunaPlus: boolean;
   readonly paymentSurface?: "hosted" | "native";
+  /** The buyer's billing location, when the native sheet needs it for tax. */
+  readonly billingAddress?: NativeBillingAddress;
   readonly successUrl: string;
   readonly cancelUrl: string;
   readonly idempotencyKey: string;
@@ -1804,6 +1817,28 @@ export async function startEventCheckout(input: {
   const automaticTaxEnabled = automaticTaxEnabledInCurrentStripeMode(
     event.organization.stripeTaxEnabled,
   );
+  if (input.paymentSurface === "native" && automaticTaxEnabled) {
+    // Before a place is held: a billing location the tax engine accepts.
+    const taxBuyer = await database.query.people.findFirst({
+      where: eq(people.id, input.actor.personId),
+    });
+    const taxCustomerId = await getOrCreatePlayerStripeCustomer({
+      personId: input.actor.personId,
+      existingCustomerId: taxBuyer?.stripeCustomerId ?? undefined,
+      email: taxBuyer?.email ?? undefined,
+      displayName: taxBuyer?.displayName,
+    });
+    if (taxBuyer?.stripeCustomerId !== taxCustomerId) {
+      await database
+        .update(people)
+        .set({ stripeCustomerId: taxCustomerId, updatedAt: input.now })
+        .where(eq(people.id, input.actor.personId));
+    }
+    await ensureCustomerTaxLocation({
+      customerId: taxCustomerId,
+      billingAddress: input.billingAddress,
+    });
+  }
 
   if (
     organizerPaymentDue &&
@@ -2110,7 +2145,6 @@ export async function startEventCheckout(input: {
       }
       const replacedHostedCheckout =
         input.paymentSurface === "native" &&
-        !automaticTaxEnabled &&
         (await replaceUnpaidHostedCheckoutWithNativePayment({
           previousOrderId: heldRegistration.orderId,
           replacementOrderId: orderId,
@@ -2174,7 +2208,7 @@ export async function startEventCheckout(input: {
         operatorProcessingFee.amountMinor +
         organizationCommissionFee.amountMinor,
     );
-    if (input.paymentSurface === "native" && !automaticTaxEnabled) {
+    if (input.paymentSurface === "native") {
       const publishableKey = getStripePublishableKey();
       const customerId = await getOrCreatePlayerStripeCustomer({
         personId: input.actor.personId,
@@ -2188,8 +2222,35 @@ export async function startEventCheckout(input: {
           .set({ stripeCustomerId: customerId, updatedAt: input.now })
           .where(eq(people.id, input.actor.personId));
       }
+      // The same single line, tax code and tax behaviour as the hosted page.
+      const tax = automaticTaxEnabled
+        ? await calculateNativePaymentTax({
+            customerId,
+            currency: priced.currency,
+            lines: [
+              {
+                reference: orderId,
+                amountMinor: priced.totalMinor,
+                stripeTaxCode: resolveEventTaxCode({
+                  spectatorTicket: Boolean(event.ticketTypeId),
+                  eventKind: event.kind,
+                }),
+              },
+            ],
+          })
+        : undefined;
+      if (tax) {
+        await database
+          .update(orderTaxContexts)
+          .set({
+            stripeTaxCalculationId: tax.calculationId,
+            taxAmountMinor: tax.taxMinor,
+          })
+          .where(eq(orderTaxContexts.orderId, orderId));
+      }
       const [paymentIntent, customerSessionClientSecret] = await Promise.all([
         createEventPaymentIntent({
+          charge: { tax },
           orderId,
           personId: input.actor.personId,
           customerId,
@@ -2226,6 +2287,20 @@ export async function startEventCheckout(input: {
           paymentIntentClientSecret: paymentIntent.clientSecret,
           customerId,
           customerSessionClientSecret,
+        },
+        charge: {
+          lines: [
+            {
+              label: event.title,
+              amountMinor: priced.totalMinor - feeTotalMinor,
+            },
+            ...(feeTotalMinor > 0
+              ? [{ label: "Service fee", amountMinor: feeTotalMinor }]
+              : []),
+          ],
+          taxMinor: tax?.taxMinor ?? 0,
+          totalMinor: tax?.totalMinor ?? priced.totalMinor,
+          currency: priced.currency,
         },
         expiresAt: checkoutExpiresAt.toISOString(),
         pricing,

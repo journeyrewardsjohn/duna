@@ -41,6 +41,7 @@ export * from "./catalog-service";
 export * from "./catalog-checkout";
 export * from "./catalog-participation";
 export { processDueParticipation } from "./services/participation/engine";
+export { expireAbandonedCheckouts } from "./native-checkout";
 export * from "./catalog-participation-rules";
 export * from "./catalog-session-bookings";
 export * from "./court-checkout";

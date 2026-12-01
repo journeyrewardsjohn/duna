@@ -64,8 +64,12 @@ import { ensureCourtBookingMatch } from "./database-repository";
 import { hasActiveDunaPlusMembership } from "./membership";
 import { loadOrganizationCommissionPolicy } from "./organization-billing";
 import {
+  calculateNativePaymentTax,
   createCourtBookingPaymentIntent,
   createCourtCheckoutSession,
+  ensureCustomerTaxLocation,
+  type NativeBillingAddress,
+  type NativeTaxCalculation,
   createMobilePaymentCustomerSession,
   automaticTaxEnabledInCurrentStripeMode,
   getStripeClient,
@@ -1520,6 +1524,8 @@ export async function startCourtCheckout(input: {
   readonly durationMinutes: number;
   readonly paymentMode: "full" | "split";
   readonly paymentSurface: "hosted" | "native";
+  /** The buyer's billing location, when the native sheet needs it for tax. */
+  readonly billingAddress?: NativeBillingAddress;
   readonly createMatch?: boolean;
   readonly participants: readonly CourtBookingInviteInput[];
   /**
@@ -1717,6 +1723,31 @@ export async function startCourtCheckout(input: {
       "PARTICIPANT_NOT_FOUND",
       "The booking organizer could not be found.",
     );
+  }
+  if (
+    input.paymentSurface === "native" &&
+    priced.totalMinor > 0 &&
+    isStripeConfigured() &&
+    automaticTaxEnabledInCurrentStripeMode(resource.stripeTaxEnabled)
+  ) {
+    // Before the court is held: a billing location the tax engine accepts.
+    const taxCustomerId = await getOrCreatePlayerStripeCustomer({
+      personId: buyer.id,
+      existingCustomerId: buyer.stripeCustomerId ?? undefined,
+      email: buyer.email ?? undefined,
+      displayName: buyer.displayName,
+    });
+    if (buyer.stripeCustomerId !== taxCustomerId) {
+      await database
+        .update(people)
+        .set({ stripeCustomerId: taxCustomerId, updatedAt: input.now })
+        .where(eq(people.id, buyer.id));
+      buyer.stripeCustomerId = taxCustomerId;
+    }
+    await ensureCustomerTaxLocation({
+      customerId: taxCustomerId,
+      billingAddress: input.billingAddress,
+    });
   }
   const orderId = priced.totalMinor > 0 ? crypto.randomUUID() : undefined;
   const participantCount = quote.shareCount;
@@ -2046,15 +2077,38 @@ export async function startCourtCheckout(input: {
     const automaticTaxEnabled = automaticTaxEnabledInCurrentStripeMode(
       resource.stripeTaxEnabled,
     );
-    if (input.paymentSurface === "native" && !automaticTaxEnabled) {
+    if (input.paymentSurface === "native") {
       const customerId = await getOrCreatePlayerStripeCustomer({
         personId: buyer.id,
         existingCustomerId: buyer.stripeCustomerId ?? undefined,
         email: buyer.email ?? undefined,
         displayName: buyer.displayName,
       });
+      // The same single line, tax code and tax behaviour as the hosted page.
+      let tax: NativeTaxCalculation | undefined;
+      if (automaticTaxEnabled) {
+        tax = await calculateNativePaymentTax({
+          customerId,
+          currency: priced.currency,
+          lines: [
+            {
+              reference: orderId!,
+              amountMinor: organizerShare,
+              stripeTaxCode: STRIPE_TAX_CODES.singleUseFacilityAccess,
+            },
+          ],
+        });
+        await database
+          .update(orderTaxContexts)
+          .set({
+            stripeTaxCalculationId: tax.calculationId,
+            taxAmountMinor: tax.taxMinor,
+          })
+          .where(eq(orderTaxContexts.orderId, orderId!));
+      }
       const [paymentIntent, customerSessionClientSecret] = await Promise.all([
         createCourtBookingPaymentIntent({
+          charge: { tax },
           orderId: orderId!,
           bookingId: hold.bookingId,
           personId: input.actor.personId,
@@ -2116,6 +2170,17 @@ export async function startCourtCheckout(input: {
           paymentIntentClientSecret: paymentIntent.clientSecret,
           customerId,
           customerSessionClientSecret,
+        },
+        charge: {
+          lines: [
+            {
+              label: `${resource.venueName} · ${resource.courtName}`,
+              amountMinor: organizerShare,
+            },
+          ],
+          taxMinor: tax?.taxMinor ?? 0,
+          totalMinor: tax?.totalMinor ?? organizerShare,
+          currency: priced.currency,
         },
         expiresAt: checkoutExpiresAt.toISOString(),
         startsAt: hold.startsAt,
@@ -2298,6 +2363,12 @@ export async function resumeCourtBookingCheckout(input: {
       customerId,
       customerSessionClientSecret:
         await createMobilePaymentCustomerSession(customerId),
+    },
+    charge: {
+      lines: [{ label: "Court reservation", amountMinor: order.totalMinor }],
+      taxMinor: Math.max(0, intent.amount - order.totalMinor),
+      totalMinor: intent.amount,
+      currency: currencyCode(order.currency) ?? "USD",
     },
     expiresAt: booking.holdExpiresAt.toISOString(),
     startsAt: booking.startsAt.toISOString(),

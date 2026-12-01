@@ -9,7 +9,10 @@ import {
   ORGANIZATION_FEE_POLICY_VERSION,
   ORGANIZATION_PLANS,
 } from "@duna/core";
-import type { MembershipSubscriptionPolicy } from "@duna/core";
+import {
+  BILLING_ADDRESS_REQUIRED_MESSAGE,
+  type MembershipSubscriptionPolicy,
+} from "@duna/core";
 import Stripe from "stripe";
 import { withProviderCall } from "./observability";
 import {
@@ -149,6 +152,244 @@ export async function createMobilePaymentCustomerSession(
     },
   });
   return session.client_secret;
+}
+
+/**
+ * A buyer's billing location for tax. Native checkout asks for it once and
+ * stores it on the buyer's own payment customer, exactly where hosted
+ * checkout's billing address lands.
+ */
+export interface NativeBillingAddress {
+  readonly country: string;
+  readonly postalCode: string;
+  readonly state?: string;
+  readonly city?: string;
+  readonly line1?: string;
+  readonly line2?: string;
+}
+
+/** The native sheet cannot work out tax without the buyer's location. */
+export class BillingAddressRequiredError extends Error {
+  constructor(message = BILLING_ADDRESS_REQUIRED_MESSAGE) {
+    super(message);
+    this.name = "BillingAddressRequiredError";
+  }
+}
+
+/**
+ * Makes sure the buyer's payment customer carries a tax location. A supplied
+ * address is saved (and checked by the tax engine); without one the saved
+ * address must already be usable.
+ */
+export async function ensureCustomerTaxLocation(input: {
+  readonly customerId: string;
+  readonly billingAddress?: NativeBillingAddress;
+}): Promise<void> {
+  const stripe = getStripeClient();
+  if (input.billingAddress) {
+    const address = input.billingAddress;
+    try {
+      await withProviderCall("stripe", "customers.update", () =>
+        stripe.customers.update(input.customerId, {
+          address: {
+            country: address.country.toUpperCase(),
+            postal_code: address.postalCode,
+            state: address.state,
+            city: address.city,
+            line1: address.line1,
+            line2: address.line2,
+          },
+          tax: { validate_location: "immediately" },
+        }),
+      );
+    } catch (error) {
+      if (stripeErrorCode(error) === "customer_tax_location_invalid") {
+        throw new BillingAddressRequiredError(
+          "That billing postal code was not recognised. Check it and try again.",
+        );
+      }
+      throw error;
+    }
+    return;
+  }
+  const customer = await stripe.customers.retrieve(input.customerId);
+  if (
+    ("deleted" in customer && customer.deleted) ||
+    !("address" in customer) ||
+    !customer.address?.country ||
+    !customer.address.postal_code
+  ) {
+    throw new BillingAddressRequiredError();
+  }
+}
+
+function stripeErrorCode(error: unknown): string | undefined {
+  return typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string"
+    ? error.code
+    : undefined;
+}
+
+export interface NativeTaxLine {
+  /** Stable per-line reference, unique inside one calculation. */
+  readonly reference: string;
+  readonly amountMinor: number;
+  readonly stripeTaxCode: string;
+  /** Mirrors the price hosted checkout would bill; default is exclusive. */
+  readonly taxBehavior?: "exclusive" | "inclusive";
+}
+
+export interface NativeTaxCalculation {
+  readonly calculationId: string;
+  readonly taxMinor: number;
+  /** What the buyer pays: every line plus exclusive tax. */
+  readonly totalMinor: number;
+}
+
+/**
+ * Tax for a one-off native payment, from the same engine and with the same
+ * lines, tax codes and tax behaviour hosted checkout sends, for the buyer's
+ * saved billing location. Platform-liable, as `marketplaceAutomaticTax`.
+ */
+export async function calculateNativePaymentTax(input: {
+  readonly customerId: string;
+  readonly currency: string;
+  readonly lines: readonly NativeTaxLine[];
+}): Promise<NativeTaxCalculation> {
+  const lines = input.lines.filter((line) => line.amountMinor > 0);
+  if (lines.length === 0) throw new Error("Tax calculation needs a line");
+  try {
+    const calculation = await withProviderCall(
+      "stripe",
+      "tax.calculations.create",
+      () =>
+        getStripeClient().tax.calculations.create({
+          currency: input.currency.toLowerCase(),
+          customer: input.customerId,
+          line_items: lines.map((line) => ({
+            amount: line.amountMinor,
+            reference: line.reference,
+            tax_code: line.stripeTaxCode,
+            tax_behavior: line.taxBehavior ?? "exclusive",
+          })),
+        }),
+    );
+    if (!calculation.id) {
+      throw new Error("The tax engine did not return a calculation");
+    }
+    const subtotalMinor = lines.reduce(
+      (total, line) => total + line.amountMinor,
+      0,
+    );
+    if (
+      !Number.isSafeInteger(calculation.amount_total) ||
+      calculation.amount_total < subtotalMinor ||
+      calculation.amount_total !==
+        subtotalMinor + calculation.tax_amount_exclusive
+    ) {
+      throw new Error("The tax calculation does not add up to its lines");
+    }
+    return {
+      calculationId: calculation.id,
+      taxMinor: calculation.tax_amount_exclusive,
+      totalMinor: calculation.amount_total,
+    };
+  } catch (error) {
+    if (stripeErrorCode(error) === "customer_tax_location_invalid") {
+      throw new BillingAddressRequiredError();
+    }
+    throw error;
+  }
+}
+
+/**
+ * Records the tax of a paid native order for reporting, once. The reference
+ * is the order, so a replay returns the same transaction.
+ */
+export async function recordNativeTaxTransaction(input: {
+  readonly calculationId: string;
+  readonly orderId: string;
+}): Promise<string> {
+  const transaction = await withProviderCall(
+    "stripe",
+    "tax.transactions.createFromCalculation",
+    () =>
+      getStripeClient().tax.transactions.createFromCalculation(
+        { calculation: input.calculationId, reference: input.orderId },
+        { idempotencyKey: `native-tax-transaction:${input.orderId}` },
+      ),
+  );
+  return transaction.id;
+}
+
+/** Reverses recorded tax when a native order's payment is refunded. */
+export async function reverseNativeTaxTransaction(input: {
+  readonly transactionId: string;
+  readonly refundId: string;
+  readonly mode: "full" | "partial";
+  /** Negative, in minor units, for a partial reversal. */
+  readonly flatAmountMinor?: number;
+}): Promise<string> {
+  const reversal = await withProviderCall(
+    "stripe",
+    "tax.transactions.createReversal",
+    () =>
+      getStripeClient().tax.transactions.createReversal(
+        {
+          mode: input.mode,
+          original_transaction: input.transactionId,
+          reference: `refund:${input.refundId}`,
+          ...(input.mode === "partial"
+            ? { flat_amount: input.flatAmountMinor }
+            : {}),
+        },
+        { idempotencyKey: `native-tax-reversal:${input.refundId}` },
+      ),
+  );
+  return reversal.id;
+}
+
+/** The tax behaviour hosted checkout would apply to a stored price. */
+export async function stripePriceTaxBehavior(
+  stripePriceId: string,
+): Promise<"exclusive" | "inclusive"> {
+  const price = await getStripeClient().prices.retrieve(stripePriceId);
+  return price.tax_behavior === "inclusive" ? "inclusive" : "exclusive";
+}
+
+/** One-off native charges: optional tax and optional authorise-only. */
+export interface NativeChargeOptions {
+  /** Present when tax applies: the sheet takes `totalMinor`. */
+  readonly tax?: NativeTaxCalculation;
+  /** Authorise now, capture when a required membership is paid. */
+  readonly captureLater?: boolean;
+}
+
+function nativeChargeAmount(
+  amountMinor: number,
+  options: NativeChargeOptions | undefined,
+): number {
+  return options?.tax ? options.tax.totalMinor : amountMinor;
+}
+
+function nativeChargeParams(options: NativeChargeOptions | undefined) {
+  return {
+    ...(options?.captureLater ? { capture_method: "manual" as const } : {}),
+  };
+}
+
+function nativeChargeMetadata(options: NativeChargeOptions | undefined) {
+  return {
+    ...(options?.tax
+      ? {
+          dunaTaxCalculationId: options.tax.calculationId,
+          dunaTaxMinor: String(options.tax.taxMinor),
+        }
+      : {}),
+    ...(options?.captureLater ? { dunaCapture: "after-membership" } : {}),
+  };
 }
 
 export function membershipPriceId(
@@ -689,6 +930,7 @@ export async function createEventPaymentIntent(input: {
   readonly organizationCommissionRateBps: number;
   readonly connectedAccountId: string;
   readonly idempotencyKey: string;
+  readonly charge?: NativeChargeOptions;
 }): Promise<{
   readonly id: string;
   readonly clientSecret: string;
@@ -711,7 +953,7 @@ export async function createEventPaymentIntent(input: {
   const intent = await withProviderCall("stripe", "paymentIntents.create", () =>
     getStripeClient().paymentIntents.create(
       {
-        amount: input.amountMinor,
+        amount: nativeChargeAmount(input.amountMinor, input.charge),
         currency: input.currency.toLowerCase(),
         customer: input.customerId,
         receipt_email: input.customerEmail,
@@ -719,7 +961,9 @@ export async function createEventPaymentIntent(input: {
         automatic_payment_methods: { enabled: true },
         application_fee_amount: input.applicationFeeMinor,
         ...chargeRouting,
+        ...nativeChargeParams(input.charge),
         metadata: {
+          ...nativeChargeMetadata(input.charge),
           dunaOrderId: input.orderId,
           dunaEventId: input.eventId,
           dunaPersonId: input.personId,
@@ -755,6 +999,7 @@ export async function createCourtBookingPaymentIntent(input: {
   readonly organizationCommissionRateBps: number;
   readonly connectedAccountId: string;
   readonly idempotencyKey: string;
+  readonly charge?: NativeChargeOptions;
 }): Promise<{
   readonly id: string;
   readonly clientSecret: string;
@@ -776,7 +1021,7 @@ export async function createCourtBookingPaymentIntent(input: {
 
   const intent = await getStripeClient().paymentIntents.create(
     {
-      amount: input.amountMinor,
+      amount: nativeChargeAmount(input.amountMinor, input.charge),
       currency: input.currency.toLowerCase(),
       customer: input.customerId,
       receipt_email: input.customerEmail,
@@ -784,7 +1029,9 @@ export async function createCourtBookingPaymentIntent(input: {
       automatic_payment_methods: { enabled: true },
       application_fee_amount: input.applicationFeeMinor,
       ...chargeRouting,
+      ...nativeChargeParams(input.charge),
       metadata: {
+        ...nativeChargeMetadata(input.charge),
         dunaOrderId: input.orderId,
         dunaBookingId: input.bookingId,
         dunaPersonId: input.personId,
@@ -827,9 +1074,42 @@ interface CatalogNativePaymentInput {
   readonly recurringIntervalCount?: number;
   readonly subscriptionPolicy?: MembershipSubscriptionPolicy;
   readonly idempotencyKey: string;
+  /** One-off payments only. */
+  readonly charge?: NativeChargeOptions;
+  /** Subscriptions only: tax worked out on each invoice, as hosted does. */
+  readonly automaticTaxEnabled?: boolean;
+  readonly stripeTaxCode?: string;
+  readonly discountCouponId?: string;
+  readonly promoCode?: string;
+  readonly installmentPlan?: {
+    readonly count: number;
+    readonly installmentAmountMinor: number;
+    readonly totalMinor: number;
+  };
 }
 
-function catalogPaymentMetadata(input: CatalogNativePaymentInput) {
+/**
+ * The metadata webhooks read. Hosted checkout and the native sheet write the
+ * same keys, so one projection serves both.
+ */
+export function catalogPaymentMetadata(input: {
+  readonly orderId: string;
+  readonly personId: string;
+  readonly organizationId: string;
+  readonly catalogItemId: string;
+  readonly catalogVariantId: string;
+  readonly organizationCommissionMinor: number;
+  readonly organizationCommissionRateBps: number;
+  readonly applicationFeeMinor: number;
+  readonly serviceFeeMinor: number;
+  readonly promoCode?: string;
+  readonly installmentPlan?: {
+    readonly count: number;
+    readonly installmentAmountMinor: number;
+    readonly totalMinor: number;
+  };
+  readonly subscriptionPolicy?: MembershipSubscriptionPolicy;
+}): Record<string, string> {
   return {
     dunaOrderId: input.orderId,
     dunaPersonId: input.personId,
@@ -837,13 +1117,47 @@ function catalogPaymentMetadata(input: CatalogNativePaymentInput) {
     dunaCatalogItemId: input.catalogItemId,
     dunaCatalogVariantId: input.catalogVariantId,
     product: "organization-catalog",
-    channel: "native-payment-sheet",
     dunaOrganizationCommissionMinor: String(input.organizationCommissionMinor),
     dunaOrganizationCommissionRateBps: String(
       input.organizationCommissionRateBps,
     ),
     dunaApplicationFeeMinor: String(input.applicationFeeMinor),
+    ...(input.promoCode ? { dunaPromoCode: input.promoCode } : {}),
+    ...(input.installmentPlan
+      ? {
+          dunaPaymentOption: "installments",
+          dunaInstallmentCount: String(input.installmentPlan.count),
+          dunaInstallmentTotalMinor: String(input.installmentPlan.totalMinor),
+          dunaInstallmentFirstInvoiceMinor: String(
+            input.installmentPlan.installmentAmountMinor +
+              input.serviceFeeMinor,
+          ),
+        }
+      : {}),
+    ...(input.subscriptionPolicy
+      ? {
+          dunaMembershipPolicyVersion: input.subscriptionPolicy.version,
+          dunaMembershipInitialTermMonths: String(
+            input.subscriptionPolicy.initialTermMonths ?? 0,
+          ),
+          dunaMembershipRenewalBehavior:
+            input.subscriptionPolicy.renewalBehavior,
+        }
+      : {}),
   };
+}
+
+/**
+ * The application fee share of an installment subscription, as a percentage
+ * with two decimals. Hosted and native use the same figure.
+ */
+export function installmentApplicationFeePercent(input: {
+  readonly applicationFeeMinor: number;
+  readonly totalAmountMinor: number;
+}): number {
+  return Number(
+    ((input.applicationFeeMinor / input.totalAmountMinor) * 100).toFixed(2),
+  );
 }
 
 async function getOrCreateDunaServiceFeeProduct(): Promise<string> {
@@ -869,14 +1183,52 @@ async function getOrCreateDunaServiceFeeProduct(): Promise<string> {
   return product.id;
 }
 
+async function getOrCreateInstallmentProduct(input: {
+  readonly catalogItemId: string;
+  readonly title: string;
+}): Promise<string> {
+  const stripe = getStripeClient();
+  const products = await stripe.products.search({
+    query: `metadata['dunaInstallmentCatalogItemId']:'${input.catalogItemId}'`,
+    limit: 1,
+  });
+  const existing = products.data[0];
+  if (existing) return existing.id;
+  const product = await stripe.products.create(
+    {
+      name: input.title,
+      metadata: {
+        dunaCatalogItemId: input.catalogItemId,
+        dunaInstallmentCatalogItemId: input.catalogItemId,
+      },
+    },
+    { idempotencyKey: `duna-installment-product:${input.catalogItemId}` },
+  );
+  return product.id;
+}
+
+export interface CatalogNativePaymentResult {
+  /** The PaymentIntent to confirm, when something is charged now. */
+  readonly paymentIntentId?: string;
+  readonly paymentIntentClientSecret?: string;
+  /** A trial start: no charge now, the sheet only saves a payment method. */
+  readonly setupIntentClientSecret?: string;
+  readonly subscriptionId?: string;
+  /** What the sheet takes now, tax included. */
+  readonly amountDueMinor: number;
+  readonly taxMinor: number;
+}
+
 /**
- * Creates the server-side payment objects consumed by Stripe PaymentSheet.
- * Recurring plans use an incomplete Subscription and its first invoice secret;
- * one-time products use a normal PaymentIntent.
+ * Creates the server-side payment objects the native payment sheet confirms.
+ * One-off products use a PaymentIntent. Memberships, other recurring plans
+ * and payment plans use an incomplete Subscription built with the same
+ * items, routing, tax settings, trial and metadata as hosted subscription
+ * checkout, and the sheet confirms its first invoice.
  */
 export async function createCatalogNativePayment(
   input: CatalogNativePaymentInput,
-): Promise<{ readonly id: string; readonly clientSecret: string }> {
+): Promise<CatalogNativePaymentResult> {
   const totalAmountMinor = input.subtotalMinor + input.serviceFeeMinor;
   if (!Number.isSafeInteger(totalAmountMinor) || totalAmountMinor <= 0) {
     throw new Error("Catalog payment amount must be positive");
@@ -888,70 +1240,179 @@ export async function createCatalogNativePayment(
   ) {
     throw new Error("Catalog payment application fee is invalid");
   }
-  const metadata = catalogPaymentMetadata(input);
+  const metadata = {
+    ...catalogPaymentMetadata(input),
+    channel: "native-payment-sheet",
+  };
   const chargeRouting = await destinationChargeRouting(
     input.connectedAccountId,
   );
-  if (!input.recurringInterval) {
-    const intent = await getStripeClient().paymentIntents.create(
-      {
-        amount: totalAmountMinor,
-        currency: input.currency.toLowerCase(),
-        customer: input.customerId,
-        receipt_email: input.customerEmail,
-        description: input.title,
-        automatic_payment_methods: { enabled: true },
-        application_fee_amount: input.applicationFeeMinor,
-        ...chargeRouting,
-        metadata,
-      },
-      { idempotencyKey: `${input.idempotencyKey}:native-payment` },
+  const recurring = Boolean(input.recurringInterval || input.installmentPlan);
+  if (!recurring) {
+    const amountMinor = nativeChargeAmount(totalAmountMinor, input.charge);
+    const intent = await withProviderCall(
+      "stripe",
+      "paymentIntents.create",
+      () =>
+        getStripeClient().paymentIntents.create(
+          {
+            amount: amountMinor,
+            currency: input.currency.toLowerCase(),
+            customer: input.customerId,
+            receipt_email: input.customerEmail,
+            description: input.title,
+            automatic_payment_methods: { enabled: true },
+            application_fee_amount: input.applicationFeeMinor,
+            ...chargeRouting,
+            ...nativeChargeParams(input.charge),
+            metadata: { ...metadata, ...nativeChargeMetadata(input.charge) },
+          },
+          { idempotencyKey: `${input.idempotencyKey}:native-payment` },
+        ),
     );
     if (!intent.client_secret) {
       throw new Error("Stripe did not return a PaymentIntent client secret");
     }
-    return { id: intent.id, clientSecret: intent.client_secret };
+    return {
+      paymentIntentId: intent.id,
+      paymentIntentClientSecret: intent.client_secret,
+      amountDueMinor: amountMinor,
+      taxMinor: input.charge?.tax?.taxMinor ?? 0,
+    };
   }
 
   if (input.quantity !== 1) {
     throw new Error("Recurring plans must be purchased one at a time");
   }
+  const automaticTaxEnabled = automaticTaxEnabledInCurrentStripeMode(
+    input.automaticTaxEnabled ?? false,
+  );
+  if (automaticTaxEnabled && input.stripeTaxCode && !input.installmentPlan) {
+    await ensureStripePriceTaxCode(input.stripePriceId, input.stripeTaxCode);
+  }
   const serviceFeeProductId =
     input.serviceFeeMinor > 0
       ? await getOrCreateDunaServiceFeeProduct()
       : undefined;
-  const applicationFeePercent =
-    Math.round((input.applicationFeeMinor / totalAmountMinor) * 10_000) / 100;
-  const subscription = await getStripeClient().subscriptions.create(
-    {
-      customer: input.customerId,
-      items: [
-        { price: input.stripePriceId, quantity: 1 },
-        ...(serviceFeeProductId
-          ? [
-              {
-                price_data: {
-                  currency: input.currency.toLowerCase(),
-                  product: serviceFeeProductId,
-                  recurring: {
-                    interval: input.recurringInterval,
-                    interval_count: input.recurringIntervalCount ?? 1,
+  if (automaticTaxEnabled && serviceFeeProductId) {
+    const feeProduct = await getStripeClient().products.retrieve(
+      serviceFeeProductId,
+    );
+    const feeTaxCode =
+      typeof feeProduct.tax_code === "string"
+        ? feeProduct.tax_code
+        : feeProduct.tax_code?.id;
+    if (feeTaxCode !== STRIPE_TAX_CODES.generalServices) {
+      await getStripeClient().products.update(serviceFeeProductId, {
+        tax_code: STRIPE_TAX_CODES.generalServices,
+      });
+    }
+  }
+  const installmentProductId = input.installmentPlan
+    ? await getOrCreateInstallmentProduct({
+        catalogItemId: input.catalogItemId,
+        title: input.title,
+      })
+    : undefined;
+  const serviceFeeRecurring =
+    input.recurringInterval && !input.installmentPlan
+      ? {
+          interval: input.recurringInterval,
+          interval_count: input.recurringIntervalCount ?? 1,
+        }
+      : undefined;
+  const trialDays = input.subscriptionPolicy?.trialDays || undefined;
+  const subscription = await withProviderCall(
+    "stripe",
+    "subscriptions.create",
+    () =>
+      getStripeClient().subscriptions.create(
+        {
+          customer: input.customerId,
+          items: [
+            input.installmentPlan
+              ? {
+                  price_data: {
+                    currency: input.currency.toLowerCase(),
+                    product: installmentProductId!,
+                    recurring: { interval: "month", interval_count: 1 },
+                    unit_amount: input.installmentPlan.installmentAmountMinor,
                   },
-                  unit_amount: input.serviceFeeMinor,
+                  quantity: 1,
+                }
+              : { price: input.stripePriceId, quantity: 1 },
+            // A recurring fee repeats with the plan, as on hosted checkout.
+            ...(serviceFeeProductId && serviceFeeRecurring
+              ? [
+                  {
+                    price_data: {
+                      currency: input.currency.toLowerCase(),
+                      product: serviceFeeProductId,
+                      recurring: serviceFeeRecurring,
+                      unit_amount: input.serviceFeeMinor,
+                      tax_behavior: automaticTaxEnabled
+                        ? ("exclusive" as const)
+                        : undefined,
+                    },
+                    quantity: 1,
+                  },
+                ]
+              : []),
+          ],
+          // On a payment plan the service fee is charged once, with the
+          // first installment.
+          add_invoice_items:
+            serviceFeeProductId && !serviceFeeRecurring
+              ? [
+                  {
+                    price_data: {
+                      currency: input.currency.toLowerCase(),
+                      product: serviceFeeProductId,
+                      unit_amount: input.serviceFeeMinor,
+                      tax_behavior: automaticTaxEnabled
+                        ? ("exclusive" as const)
+                        : undefined,
+                    },
+                    quantity: 1,
+                  },
+                ]
+              : undefined,
+          discounts: input.discountCouponId
+            ? [{ coupon: input.discountCouponId }]
+            : undefined,
+          automatic_tax: marketplaceAutomaticTax(automaticTaxEnabled),
+          ...chargeRouting,
+          ...(input.installmentPlan && input.applicationFeeMinor > 0
+            ? {
+                application_fee_percent: installmentApplicationFeePercent({
+                  applicationFeeMinor: input.applicationFeeMinor,
+                  totalAmountMinor,
+                }),
+              }
+            : {}),
+          invoice_settings: automaticTaxEnabled
+            ? { issuer: { type: "self" } }
+            : undefined,
+          trial_period_days: trialDays,
+          trial_settings: trialDays
+            ? {
+                end_behavior: {
+                  missing_payment_method:
+                    input.subscriptionPolicy?.trialPaymentMethod === "optional"
+                      ? "cancel"
+                      : "create_invoice",
                 },
-                quantity: 1,
-              } as const,
-            ]
-          : []),
-      ],
-      application_fee_percent: applicationFeePercent,
-      ...chargeRouting,
-      payment_behavior: "default_incomplete",
-      payment_settings: { save_default_payment_method: "on_subscription" },
-      metadata,
-      expand: ["latest_invoice.confirmation_secret"],
-    },
-    { idempotencyKey: `${input.idempotencyKey}:native-subscription` },
+              }
+            : undefined,
+          payment_behavior: "default_incomplete",
+          payment_settings: {
+            save_default_payment_method: "on_subscription",
+          },
+          metadata,
+          expand: ["latest_invoice.confirmation_secret", "pending_setup_intent"],
+        },
+        { idempotencyKey: `${input.idempotencyKey}:native-subscription` },
+      ),
   );
   const invoice =
     typeof subscription.latest_invoice === "object"
@@ -959,13 +1420,189 @@ export async function createCatalogNativePayment(
       : undefined;
   const clientSecret = invoice?.confirmation_secret?.client_secret;
   if (!clientSecret) {
+    const setupIntent =
+      typeof subscription.pending_setup_intent === "object"
+        ? subscription.pending_setup_intent
+        : undefined;
+    if (trialDays && setupIntent?.client_secret) {
+      return {
+        setupIntentClientSecret: setupIntent.client_secret,
+        subscriptionId: subscription.id,
+        amountDueMinor: 0,
+        taxMinor: 0,
+      };
+    }
     throw new Error("Stripe did not return the first invoice payment secret");
   }
   const paymentIntentId = clientSecret.split("_secret_")[0];
   if (!paymentIntentId?.startsWith("pi_")) {
     throw new Error("Stripe returned an invalid invoice payment secret");
   }
-  return { id: paymentIntentId, clientSecret };
+  const amountDueMinor = invoice?.amount_due ?? 0;
+  const firstChargeBeforeTaxMinor = input.installmentPlan
+    ? input.installmentPlan.installmentAmountMinor + input.serviceFeeMinor
+    : totalAmountMinor;
+  if (
+    !Number.isSafeInteger(amountDueMinor) ||
+    amountDueMinor < firstChargeBeforeTaxMinor ||
+    (!automaticTaxEnabled && amountDueMinor !== firstChargeBeforeTaxMinor)
+  ) {
+    throw new Error("The first invoice does not match the quoted amount");
+  }
+  return {
+    paymentIntentId,
+    paymentIntentClientSecret: clientSecret,
+    subscriptionId: subscription.id,
+    amountDueMinor,
+    taxMinor: amountDueMinor - firstChargeBeforeTaxMinor,
+  };
+}
+
+export type ProviderPaymentState =
+  | { readonly state: "succeeded"; readonly intent: Stripe.PaymentIntent }
+  | { readonly state: "authorized"; readonly intent: Stripe.PaymentIntent }
+  | { readonly state: "processing" }
+  | { readonly state: "open"; readonly declined: boolean }
+  | { readonly state: "canceled" };
+
+/** Where a native payment stands at the processor, read directly. */
+export async function readProviderPaymentState(
+  paymentIntentId: string,
+): Promise<ProviderPaymentState> {
+  const intent = await withProviderCall(
+    "stripe",
+    "paymentIntents.retrieve",
+    () => getStripeClient().paymentIntents.retrieve(paymentIntentId),
+  );
+  if (intent.status === "succeeded") return { state: "succeeded", intent };
+  if (intent.status === "requires_capture") {
+    return { state: "authorized", intent };
+  }
+  if (intent.status === "processing") return { state: "processing" };
+  if (intent.status === "canceled") return { state: "canceled" };
+  return { state: "open", declined: Boolean(intent.last_payment_error) };
+}
+
+/**
+ * Makes an unpaid native payment unpayable. Returns false when the processor
+ * says it was paid (or is settling) after all, so the caller must not cancel
+ * the order.
+ */
+export async function voidUnpaidPaymentIntent(
+  paymentIntentId: string,
+): Promise<boolean> {
+  const current = await readProviderPaymentState(paymentIntentId);
+  if (current.state === "canceled") return true;
+  if (current.state === "succeeded" || current.state === "processing") {
+    return false;
+  }
+  try {
+    await withProviderCall("stripe", "paymentIntents.cancel", () =>
+      getStripeClient().paymentIntents.cancel(paymentIntentId),
+    );
+    return true;
+  } catch {
+    // A subscription invoice's intent cannot be cancelled directly, and a
+    // payment can land between the read and the cancel: read again.
+    const after = await readProviderPaymentState(paymentIntentId);
+    return after.state === "canceled";
+  }
+}
+
+/** Takes an authorised payment. The buyer confirmed this amount in the sheet. */
+export async function captureAuthorizedPaymentIntent(input: {
+  readonly paymentIntentId: string;
+  readonly orderId: string;
+}): Promise<void> {
+  await withProviderCall("stripe", "paymentIntents.capture", () =>
+    getStripeClient().paymentIntents.capture(
+      input.paymentIntentId,
+      {},
+      { idempotencyKey: `native-capture:${input.orderId}` },
+    ),
+  );
+}
+
+export interface ProviderSubscriptionState {
+  readonly status: Stripe.Subscription.Status;
+  readonly hasPaymentMethod: boolean;
+  readonly subscription: Stripe.Subscription;
+}
+
+export async function readProviderSubscriptionState(
+  subscriptionId: string,
+): Promise<ProviderSubscriptionState> {
+  const subscription = await withProviderCall(
+    "stripe",
+    "subscriptions.retrieve",
+    () =>
+      getStripeClient().subscriptions.retrieve(subscriptionId, {
+        expand: ["pending_setup_intent"],
+      }),
+  );
+  const setupIntent =
+    typeof subscription.pending_setup_intent === "object"
+      ? subscription.pending_setup_intent
+      : undefined;
+  return {
+    status: subscription.status,
+    hasPaymentMethod:
+      Boolean(subscription.default_payment_method) ||
+      setupIntent?.status === "succeeded",
+    subscription,
+  };
+}
+
+/**
+ * Ends a subscription whose first payment never happened. Returns false when
+ * it turned out to be paid, so the caller must not cancel the order.
+ */
+export async function voidUnstartedSubscription(input: {
+  readonly subscriptionId: string;
+  /** A trial that needs a payment method and never got one may be ended. */
+  readonly endTrialWithoutPaymentMethod: boolean;
+}): Promise<boolean> {
+  const current = await readProviderSubscriptionState(input.subscriptionId);
+  if (
+    current.status === "canceled" ||
+    current.status === "incomplete_expired"
+  ) {
+    return true;
+  }
+  const voidable =
+    current.status === "incomplete" ||
+    (current.status === "trialing" &&
+      input.endTrialWithoutPaymentMethod &&
+      !current.hasPaymentMethod);
+  if (!voidable) return false;
+  await withProviderCall("stripe", "subscriptions.cancel", () =>
+    getStripeClient().subscriptions.cancel(input.subscriptionId),
+  );
+  return true;
+}
+
+/**
+ * Closes an unpaid hosted checkout page. Returns false when the page was
+ * paid, so the caller must not cancel the order.
+ */
+export async function voidUnpaidCheckoutSession(
+  checkoutSessionId: string,
+): Promise<boolean> {
+  const stripe = getStripeClient();
+  const session = await withProviderCall(
+    "stripe",
+    "checkout.sessions.retrieve",
+    () => stripe.checkout.sessions.retrieve(checkoutSessionId),
+  );
+  if (session.status === "complete" || session.payment_status === "paid") {
+    return false;
+  }
+  if (session.status === "open") {
+    await withProviderCall("stripe", "checkout.sessions.expire", () =>
+      stripe.checkout.sessions.expire(checkoutSessionId),
+    );
+  }
+  return true;
 }
 
 export async function createCourtCheckoutSession(input: {
@@ -1132,41 +1769,7 @@ export async function createCatalogCheckoutSession(input: {
   ) {
     throw new Error("Catalog checkout recurring interval count is invalid");
   }
-  const metadata = {
-    dunaOrderId: input.orderId,
-    dunaPersonId: input.personId,
-    dunaOrganizationId: input.organizationId,
-    dunaCatalogItemId: input.catalogItemId,
-    dunaCatalogVariantId: input.catalogVariantId,
-    product: "organization-catalog",
-    dunaOrganizationCommissionMinor: String(input.organizationCommissionMinor),
-    dunaOrganizationCommissionRateBps: String(
-      input.organizationCommissionRateBps,
-    ),
-    dunaApplicationFeeMinor: String(input.applicationFeeMinor),
-    ...(input.promoCode ? { dunaPromoCode: input.promoCode } : {}),
-    ...(input.installmentPlan
-      ? {
-          dunaPaymentOption: "installments",
-          dunaInstallmentCount: String(input.installmentPlan.count),
-          dunaInstallmentTotalMinor: String(input.installmentPlan.totalMinor),
-          dunaInstallmentFirstInvoiceMinor: String(
-            input.installmentPlan.installmentAmountMinor +
-              input.serviceFeeMinor,
-          ),
-        }
-      : {}),
-    ...(input.subscriptionPolicy
-      ? {
-          dunaMembershipPolicyVersion: input.subscriptionPolicy.version,
-          dunaMembershipInitialTermMonths: String(
-            input.subscriptionPolicy.initialTermMonths ?? 0,
-          ),
-          dunaMembershipRenewalBehavior:
-            input.subscriptionPolicy.renewalBehavior,
-        }
-      : {}),
-  };
+  const metadata = catalogPaymentMetadata(input);
   const automaticTaxEnabled = automaticTaxEnabledInCurrentStripeMode(
     input.automaticTaxEnabled,
   );
@@ -1261,12 +1864,10 @@ export async function createCatalogCheckoutSession(input: {
             ...chargeRouting,
             ...(input.installmentPlan && input.applicationFeeMinor > 0
               ? {
-                  application_fee_percent: Number(
-                    (
-                      (input.applicationFeeMinor / totalAmountMinor) *
-                      100
-                    ).toFixed(2),
-                  ),
+                  application_fee_percent: installmentApplicationFeePercent({
+                    applicationFeeMinor: input.applicationFeeMinor,
+                    totalAmountMinor,
+                  }),
                 }
               : {}),
             invoice_settings: automaticTaxEnabled

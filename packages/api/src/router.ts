@@ -123,6 +123,8 @@ import {
   availableSlotSchema,
   bracketSchema,
   bookingCancellationResultSchema,
+  billingAddressSchema,
+  paymentOutcomeSchema,
   catalogCheckoutResultSchema,
   catalogCheckoutStatusSchema,
   catalogSessionBookingResultSchema,
@@ -855,7 +857,16 @@ import {
   PrivacyError,
   requestAccountDeletion,
 } from "./privacy";
-import { createDunaPlusCheckout, isStripeConfigured } from "./payments";
+import {
+  BillingAddressRequiredError,
+  createDunaPlusCheckout,
+  isStripeConfigured,
+} from "./payments";
+import {
+  cancelUnpaidCheckout,
+  PaymentOutcomeError,
+  readPaymentOutcome,
+} from "./native-checkout";
 import { loadCustomerPaymentSchedules } from "./payment-schedules";
 import { getRepository } from "./repository";
 import {
@@ -1454,7 +1465,31 @@ async function runIdempotentMutation<T extends object>(input: {
   }
 }
 
+const checkoutReferenceSchema = z
+  .object({
+    orderId: z.string().uuid().optional(),
+    paymentIntentId: z.string().startsWith("pi_").max(255).optional(),
+  })
+  .refine(
+    (input) => Boolean(input.orderId) !== Boolean(input.paymentIntentId),
+    "Provide exactly one checkout reference.",
+  );
+
 function throwDomainError(error: unknown): never {
+  if (error instanceof BillingAddressRequiredError) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: error.message,
+      cause: error,
+    });
+  }
+  if (error instanceof PaymentOutcomeError) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: error.message,
+      cause: error,
+    });
+  }
   if (error instanceof TrainingServiceError) {
     const code =
       error.code === "RESOURCE_NOT_FOUND" ||
@@ -5424,6 +5459,16 @@ const playerRouter = router({
         cancelUrl: z.url(),
         idempotencyKey: z.string().uuid(),
         membershipPolicyAccepted: z.boolean().optional(),
+        billingAddress: billingAddressSchema.optional(),
+        // Buy the membership this purchase requires in one confirmation.
+        requiredMembership: z
+          .object({
+            catalogItemId: z.string().uuid(),
+            catalogVariantId: z.string().uuid(),
+            catalogPriceId: z.string().uuid().optional(),
+            membershipPolicyAccepted: z.boolean(),
+          })
+          .optional(),
       }),
     )
     .output(catalogCheckoutResultSchema)
@@ -5565,6 +5610,53 @@ const playerRouter = router({
         },
       }),
     ),
+  // After a payment sheet closes: the buyer's own order outcome and
+  // receipt, for any kind of order. Reads the payment processor directly
+  // when the webhook has not landed yet.
+  paymentOutcome: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "payment-outcome",
+        capacity: 40,
+        refillPerMinute: 40,
+      }),
+    )
+    .input(checkoutReferenceSchema)
+    .output(paymentOutcomeSchema)
+    .query(async ({ ctx, input }) => {
+      try {
+        return await readPaymentOutcome({
+          actor: ctx.actor!,
+          ...input,
+          now: ctx.now,
+        });
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
+  // The buyer closed the sheet without paying: the payment is made
+  // unpayable, then the order and everything it held are released.
+  cancelCheckout: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "checkout-cancel",
+        capacity: 12,
+        refillPerMinute: 6,
+      }),
+    )
+    .input(checkoutReferenceSchema)
+    .output(paymentOutcomeSchema)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await cancelUnpaidCheckout({
+          actor: ctx.actor!,
+          ...input,
+          now: ctx.now,
+        });
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
   catalogCheckoutStatus: protectedProcedure
     .input(
       z
@@ -7761,6 +7853,7 @@ const playerRouter = router({
         durationMinutes: z.number().int().min(15).max(480),
         paymentMode: z.enum(["full", "split"]).default("full"),
         paymentSurface: z.enum(["hosted", "native"]).default("hosted"),
+        billingAddress: billingAddressSchema.optional(),
         createMatch: z.boolean().default(false),
         participants: courtCheckoutParticipantsSchema,
         inviteDelivery: z.enum(["duna", "self"]).default("duna"),
@@ -8077,6 +8170,7 @@ const playerRouter = router({
           .default([]),
         isDunaPlus: z.boolean(),
         paymentSurface: z.enum(["hosted", "native"]).default("hosted"),
+        billingAddress: billingAddressSchema.optional(),
         successUrl: z.url(),
         cancelUrl: z.url(),
         idempotencyKey: z.string().uuid(),
