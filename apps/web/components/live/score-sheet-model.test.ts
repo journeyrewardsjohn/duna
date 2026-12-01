@@ -83,6 +83,16 @@ describe("what the sheet shows", () => {
         { holding: true },
       ),
     ).toBe("ended");
+    // Stopping by choice is not an ended turn.
+    expect(
+      sheetMode(
+        {
+          you: { ...you(false), ended: { reason: "released", at } },
+          claim: { allowed: true },
+        },
+        EMPTY_SHEET,
+      ),
+    ).toBe("offer");
     // Just claimed here: scoring before the next poll shows it.
     expect(
       sheetMode(

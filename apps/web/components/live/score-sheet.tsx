@@ -108,7 +108,17 @@ export function ScoreSheet({
 
   const [claimedHere, setClaimedHere] = useState(false);
   const claimedRef = useRef(false);
-  const [ended, setEnded] = useState<string>();
+  /** When this page last claimed the match (0: it has not). */
+  const claimedAt = useRef(0);
+  /** The server refused this device's entries: nothing more is sent. */
+  const refusedRef = useRef(false);
+  const [ended, setEnded] = useState<string | undefined>(() =>
+    initial.you.ended &&
+    initial.you.ended.reason !== "released" &&
+    !initial.you.scorekeeper
+      ? endedWords(initial.you.ended.reason, initial.staleAfterMinutes)
+      : undefined,
+  );
   const [refused, setRefused] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [busy, setBusy] = useState<"claim" | "end" | "stop">();
@@ -122,7 +132,17 @@ export function ScoreSheet({
     onData: (next) => {
       setSheet(next);
       setLocal(reconcile(next, localRef.current));
-      if (next.you.ended && !claimedRef.current) {
+      if (next.you.scorekeeper) {
+        setEnded(undefined);
+      } else if (
+        next.you.ended &&
+        next.you.ended.reason !== "released" &&
+        // An answer worked out before this page's claim describes the turn
+        // before it: the heartbeat and the next entry catch a later end.
+        Date.parse(next.you.ended.at) > claimedAt.current - 60_000
+      ) {
+        claimedRef.current = false;
+        setClaimedHere(false);
         setEnded(endedWords(next.you.ended.reason, next.staleAfterMinutes));
       }
     },
@@ -145,7 +165,7 @@ export function ScoreSheet({
   const failures = useRef(0);
   const timer = useRef<number | undefined>(undefined);
   const flush = useCallback(async (): Promise<boolean> => {
-    if (sending.current) return false;
+    if (sending.current || refusedRef.current) return false;
     const entries = localRef.current.queue;
     if (entries.length === 0) return true;
     if (!navigator.onLine) return false;
@@ -179,7 +199,9 @@ export function ScoreSheet({
         );
         throw new Error("retry");
       }
-      // The server refuses this device's entries, in its words.
+      // The server refuses this device's entries, in its words. They stay
+      // on the device until a person puts them aside.
+      refusedRef.current = true;
       setRefused(result.message);
       return false;
     } catch {
@@ -190,7 +212,11 @@ export function ScoreSheet({
       return false;
     } finally {
       sending.current = false;
-      if (localRef.current.queue.length > 0 && failures.current === 0) {
+      if (
+        localRef.current.queue.length > 0 &&
+        failures.current === 0 &&
+        !refusedRef.current
+      ) {
         void flushRef.current();
       }
     }
@@ -281,6 +307,8 @@ export function ScoreSheet({
         return;
       }
       claimedRef.current = true;
+      claimedAt.current = Date.now();
+      refusedRef.current = false;
       setClaimedHere(true);
       setEnded(undefined);
       setRefused(undefined);
@@ -515,6 +543,7 @@ export function ScoreSheet({
         "Discards this device's unsent score entries for this match",
       perform: async () => {
         setLocal(EMPTY_SHEET);
+        refusedRef.current = false;
         setRefused(undefined);
         sync.retry();
       },
@@ -699,7 +728,9 @@ export function ScoreSheet({
                 </Button>
               ) : null}
             </>
-          ) : mode === "offer" || mode === "elsewhere" ? (
+          ) : null}
+          {(stopped ? waiting === 0 && sheet.claim.allowed : false) ||
+          (!stopped && (mode === "offer" || mode === "elsewhere")) ? (
             <>
               {mode === "elsewhere" ? (
                 <p className="live-sheet__words">
@@ -744,7 +775,7 @@ export function ScoreSheet({
                 </p>
               ) : null}
             </>
-          ) : (
+          ) : stopped ? null : (
             <p className="live-sheet__words" data-refused>
               <Icon name="info" size="inline" />
               <span>

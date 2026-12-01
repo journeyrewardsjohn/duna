@@ -56,7 +56,9 @@ export function sheetMode(
   /** Set after a claim on this page, until the server's answer shows it. */
   claimedHere = false,
 ): SheetMode {
-  if (sheet.you.ended && !claimedHere) return "ended";
+  // Stopping by choice is not an ended turn: the sheet simply offers again.
+  if (sheet.you.ended && sheet.you.ended.reason !== "released" && !claimedHere)
+    return "ended";
   if (claimedHere) return "scoring";
   if (sheet.you.scorekeeper) return local.holding ? "scoring" : "elsewhere";
   return sheet.claim.allowed ? "offer" : "refused";
