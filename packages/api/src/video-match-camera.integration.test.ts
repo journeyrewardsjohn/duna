@@ -42,6 +42,15 @@ vi.mock("./video-providers", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   isR2VideoConfigured: () => true,
   createR2VideoUpload: async () => ({ uploadId: "upload-1" }),
+  isCloudflareStreamConfigured: () => true,
+  createCloudflareLiveVideo: async () => ({
+    liveInputId: "input-1",
+    playbackId: "input-1",
+    playbackPolicy: "signed",
+    playbackHlsUrl: "https://stream.invalid/input-1/manifest/video.m3u8",
+    rtmps: { url: "rtmps://stream.invalid/live", streamKey: "stream-key" },
+  }),
+  disableCloudflareLiveInput: async () => undefined,
 }));
 
 import * as schema from "@duna/db/schema";
@@ -329,5 +338,78 @@ describe("taking a camera off the match", () => {
       await api(friend).leaveMatchCamera({ videoId: joined.videoId }),
     ).toEqual({ left: false });
     expect((await videoRow(joined.videoId))?.status).toBe("uploading");
+  });
+});
+
+describe("a live broadcast as a camera on its match", () => {
+  // The club's coach, in the Player app, filming for the club.
+  // The club's owner in the Player app, filming for the club.
+  const clubCamera: ApiActor = {
+    ...owner,
+    roles: [...owner.roles, "player"],
+    scopes: [...new Set([...owner.scopes, ...personActor(live.owner).scopes])],
+  };
+  const goLive = (
+    actor: ApiActor,
+    matchId: string,
+    matchCamera?: { joinToken?: string },
+  ) =>
+    api(actor).createLiveVideo({
+      title: "Court 1 live",
+      category: "match",
+      matchId,
+      liveVisibility: "link-only",
+      recordingVisibility: "private",
+      hasAudio: true,
+      visionLearningConsent: false,
+      matchCamera,
+      idempotencyKey: key(),
+    });
+
+  it("joins the match with its live input, and the angle ends when the broadcast does", async () => {
+    const matchId = await womenOne();
+    const session = await goLive(clubCamera, matchId, {});
+    expect(session.matchCamera).toMatchObject({
+      joined: true,
+      videoId: session.video.id,
+    });
+    expect(await streamRow(session.video.id)).toMatchObject({
+      matchId,
+      status: "live",
+      relation: "club",
+      captureLiveInputRef: "input-1",
+    });
+
+    await api(clubCamera, later(30)).finishLiveVideo({
+      videoId: session.video.id,
+      idempotencyKey: key(),
+    });
+    expect((await streamRow(session.video.id))?.status).toBe("ended");
+  });
+
+  it("is not put on the match unless it asks", async () => {
+    const session = await goLive(clubCamera, await womenOne());
+    expect(session.matchCamera).toBeUndefined();
+    expect(await streamRow(session.video.id)).toBeUndefined();
+  });
+
+  it("still goes live when the club has turned streams off; it is told why it is not on the match", async () => {
+    await callerFor(
+      staffActor(live.director, "director"),
+      now,
+    ).operator.live.setCommunityStreams({
+      sessionId: live.session,
+      setting: "off",
+      confirmed: true,
+      idempotencyKey: key(),
+    });
+    const session = await goLive(clubCamera, await womenOne(), {});
+    expect(session.video.id).toBeTruthy();
+    expect(session.streamKey).toBe("stream-key");
+    expect(session.matchCamera).toMatchObject({
+      joined: false,
+      refusal: "streams_off",
+    });
+    expect(await streamRow(session.video.id)).toBeUndefined();
   });
 });
