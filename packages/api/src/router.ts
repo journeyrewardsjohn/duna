@@ -43,6 +43,7 @@ import { usesDemoData } from "./services/data-source";
 import { messagingRouter } from "./messaging-router";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
+import { streamHostsAdminRouter } from "./routers/stream-hosts";
 import { setupOperatorRouter } from "./routers/setup";
 import { payOperatorRouter } from "./routers/pay";
 import { teamAvailabilityOperatorRouter } from "./routers/team-availability";
@@ -16588,6 +16589,8 @@ const adminRouter = router({
   readiness: readinessAdminRouter,
   // SITE-3: staff review of candidate venues (./routers/add-score.ts).
   addScore: addScoreAdminRouter,
+  // STREAM-ALLOW: services a pasted stream link may come from (./routers/stream-hosts.ts).
+  streamHosts: streamHostsAdminRouter,
 });
 
 export const appRouter = router({

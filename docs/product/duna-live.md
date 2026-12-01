@@ -401,6 +401,40 @@ The public pages and the signed-in player's day, in `apps/web`
 - A scorer sees only their court and only the score sheet. No money is read
   or shown; the walk-in sheet takes the cash amount a person typed.
 
+## Built: allowed services for pasted stream links (STREAM-ALLOW)
+
+The owner's decision (30 November 2026): a pasted live-stream link is accepted
+from "Youtube links, cloudflare stream URLs, Vimeo, volleyballworld.com,
+avp.com and add more to superadmin in HQ to whitelist as needed." The design
+notes are `docs/design/duna-live-streams.md` ("Pasted links: allowed
+services"). Only the list and the check are built; attaching a stream to a
+match, the players and capture are not.
+
+- **The list** is the table `stream_allowed_hosts` (migration `0128`), seeded
+  with YouTube, Cloudflare Stream, Vimeo, Volleyball World and AVP and their
+  video hosts. A row is never deleted: removing it records who and when.
+- **The check** is pure and in `@duna/core` (`stream-links.ts`):
+  `parseStreamLink(url)` and `isAllowedStreamHost(url, allowList)`, which
+  answers `{ allowed, service, mode, embedUrl? }` or a refusal with a `reason`
+  and a plain `message` naming the accepted services. https only; the host
+  must equal a listed host or sit exactly one label under a listed
+  `*.wildcard`; user names, ports, IP addresses, trailing dots and
+  international or `xn--` hosts are refused; nothing is fetched. An embed
+  address is built only from an id parsed out of the link.
+- **To use it** from a procedure: `loadStreamHostRules()` in
+  `packages/api/src/services/stream-hosts`, then `isAllowedStreamHost(link,
+rules)`. Check again when a stream is shown, not only when it is attached:
+  HQ tells staff that streams from a host they turn off or remove stop
+  showing.
+- **Procedures.** `admin.streamHosts.list / add / remove / setActive` (Super
+  Admin only on the server; each change is confirmed, carries a reason, is
+  idempotent and is written to `audit_log` as `stream_host.added`,
+  `.removed`, `.activated` or `.deactivated`). `public.live.streamServices`
+  returns the accepted services' display names and nothing else.
+- **HQ.** Duna Admin › Stream services (`/admin/stream-services`): the list,
+  Add a host, turn off / on, remove, and "Test a link", which runs the same
+  check in the browser.
+
 ## Not built
 
 - A procedure to mark an event finished, to unpublish one, or to publish the

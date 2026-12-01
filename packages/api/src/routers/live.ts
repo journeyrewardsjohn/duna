@@ -113,6 +113,7 @@ import {
   loadMatchEvent,
 } from "../services/live";
 import { liveDemo } from "../services/live/demo";
+import { streamServicesPublicProcedure } from "./stream-hosts";
 
 const read = organizationProcedure("sessions:read");
 const manage = organizationProcedure("sessions:write").use(
@@ -737,4 +738,6 @@ export const livePublicRouter = router({
           : loadEventPlayerDay(input),
       ),
     ),
+  /** STREAM-ALLOW: the services a pasted stream link may come from (names only). */
+  streamServices: streamServicesPublicProcedure,
 });

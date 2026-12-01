@@ -16,6 +16,7 @@ const migrated: readonly string[] = [
   "apps/player/src/features/wallet",
   "apps/player/src/features/booking",
   "apps/player/src/features/messages",
+  "apps/player/src/features/health",
 ];
 
 export const player: SurfaceContract = {

@@ -13325,3 +13325,5 @@ export * from "./schema/people";
 export * from "./schema/invites";
 // LIVE-API: tournament day (results, court changes, calls, follows, notices).
 export * from "./schema/live";
+// STREAM-ALLOW: the services a pasted live-stream link may come from.
+export * from "./schema/stream-hosts";

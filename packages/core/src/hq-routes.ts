@@ -197,6 +197,8 @@ export const hqRoutes = {
   adminMessagingSafety: "/admin/messaging-safety",
   adminOrganization: "/admin/organizations/[organizationId]",
   adminSupport: "/admin/support",
+  /** The services a pasted live-stream link may come from (Super Admin). */
+  adminStreamServices: "/admin/stream-services",
   adminVideo: "/admin/video",
   /** Generic admin module page; prefer hqAdminModuleHref(slug). */
   adminModule: "/admin/[module]",
