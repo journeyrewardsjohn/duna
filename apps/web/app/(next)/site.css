@@ -60,15 +60,11 @@
     -webkit-text-size-adjust: 100%;
   }
 
-  /* White is the page (Tideline 5, rule 1): colour comes from photographs
-     and the four surfaces, never from a tinted ground. */
   body.td.site {
     --site-header-height: 68px;
-    --site-gutter: max(var(--td-space-5), env(safe-area-inset-left, 0px));
-    --site-max: 1440px;
-    --site-gap: 56px;
-    --site-radius-photo: var(--td-radius-panel);
-    --td-ground: var(--td-ground-site);
+    --site-gutter: max(var(--td-space-4), env(safe-area-inset-left, 0px));
+    --site-max: 1360px;
+    --site-radius-photo: var(--td-radius-panel-comfort);
     --site-glass: color-mix(
       in srgb,
       var(--td-brand-night-court) 74%,
@@ -88,10 +84,34 @@
     margin: 0;
     min-height: 100dvh;
     overflow-x: clip;
-    background: var(--td-ground-site);
+    background: var(--td-ground);
     color: var(--td-text);
-    font: 400 16px/1.5 var(--td-font-ui);
+    font: 400 16px/1.55 var(--td-font-ui);
     letter-spacing: normal;
+
+    @media (min-width: 900px) {
+      --site-gutter: max(var(--td-space-8), env(safe-area-inset-left, 0px));
+    }
+  }
+
+  /*
+   * White is the page (Tideline 5, rule 1): colour comes from photographs
+   * and the four surfaces, never from a tinted ground. Only under the public
+   * site's shell: the player app and sign-in share this document's sheet and
+   * keep their own ground.
+   */
+  body.td.site:has(> .site-header) {
+    --td-ground: var(--td-ground-site);
+    --site-gutter: max(var(--td-space-5), env(safe-area-inset-left, 0px));
+    --site-max: 1440px;
+    --site-gap: 56px;
+    --site-radius-photo: var(--td-radius-panel);
+    line-height: 1.5;
+
+    @media (min-width: 760px) {
+      --site-gutter: max(var(--td-space-8), env(safe-area-inset-left, 0px));
+      --site-gap: 88px;
+    }
 
     @media (min-width: 900px) {
       --site-header-height: 76px;
@@ -99,9 +119,15 @@
       --site-gap: 120px;
     }
 
-    @media (min-width: 760px) and (max-width: 899.98px) {
-      --site-gutter: max(var(--td-space-8), env(safe-area-inset-left, 0px));
-      --site-gap: 88px;
+    /* Pills on controls (rule 4): every site button, 48 high in the page. */
+    :is(.site-header, .site-menu, main, .site-footer) .td-btn {
+      border-radius: var(--td-radius-pill);
+    }
+
+    main :is(a, button).td-btn:not(.td-btn--sm) {
+      min-height: 48px;
+      padding-inline: 22px;
+      font-size: 15px;
     }
   }
 
@@ -308,17 +334,6 @@
         font: 500 13px/1 var(--td-font-ui);
         white-space: nowrap;
       }
-    }
-
-    /* Pills on controls (rule 4): every site button, 48 high. */
-    :is(.site-header, .site-menu, main, .site-footer) .td-btn {
-      border-radius: var(--td-radius-pill);
-    }
-
-    main :is(a, button).td-btn:not(.td-btn--sm) {
-      min-height: 48px;
-      padding-inline: 22px;
-      font-size: 15px;
     }
 
     /* The outlined button on a dark surface: glass, not a white box. */
@@ -1044,6 +1059,11 @@
     .site-hero__head {
       display: grid;
       gap: var(--td-space-4);
+
+      /* One line beside its lead on a laptop. */
+      .td-section-headline--page {
+        font-size: clamp(46px, 6.4vw, 96px);
+      }
 
       @media (min-width: 900px) {
         grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
