@@ -5,7 +5,7 @@ import "@/components/checkout/checkout.css";
 export default function CheckoutLoading() {
   return (
     <div aria-busy="true" className="pp">
-      <h1 className="td-display pp-title">Join in a few clear steps</h1>
+      <h1 className="td-display pp-title">Join in a few clear steps.</h1>
       <p className="td-sr" role="status">
         Loading checkout
       </p>

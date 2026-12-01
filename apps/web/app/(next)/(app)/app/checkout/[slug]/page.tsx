@@ -40,7 +40,7 @@ export default async function CheckoutPage({
   const head = (
     <header className="pp-head">
       <div className="pp-head__text">
-        <h1 className="td-display pp-title">Join in a few clear steps</h1>
+        <h1 className="td-display pp-title">Join in a few clear steps.</h1>
         <p className="td-lead">
           Pick what you&apos;re buying, complete your people, review the
           agreements, then pay through secure checkout.

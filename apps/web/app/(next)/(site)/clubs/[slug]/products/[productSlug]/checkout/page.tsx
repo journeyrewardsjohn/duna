@@ -92,7 +92,7 @@ export default async function CatalogCheckoutPage({
   const brandName = storefront.theme.brandDisplayName ?? storefront.name;
   return (
     <main className="ck-page ck-page--narrow" id="main" tabIndex={-1}>
-      <Surface as="section" className="ck-hero" variant="tide">
+      <Surface as="section" className="ck-hero" variant="night-court">
         <SectionHeadline level={1}>{item.title}</SectionHeadline>
         <p>{brandName}</p>
         <div className="ck-actions">

@@ -475,6 +475,12 @@
       gap: var(--td-space-3);
     }
 
+    .ck-summary > .td-chip,
+    .ck-step > .td-chip,
+    .ck-panel > .td-chip {
+      justify-self: start;
+    }
+
     .ck-skel {
       display: block;
       width: 100%;
