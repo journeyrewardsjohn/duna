@@ -10,7 +10,9 @@ import {
   moneyLines,
   pricesToQuote,
   readiness,
+  readinessHeading,
   type PriceQuote,
+  type ReadinessItem,
 } from "./studio-readiness";
 import { schedulePreview } from "./studio-schedule";
 
@@ -438,5 +440,47 @@ describe("what the club receives", () => {
       name: "Men's Open",
       price: "$80 a team",
     });
+  });
+});
+
+describe("the checklist's heading", () => {
+  const items = (...states: ReadinessItem["state"][]) => ({
+    items: states.map((state, index) => ({
+      id: String(index),
+      step: "review" as const,
+      state,
+      words: "",
+    })),
+  });
+
+  it("says ready when nothing stops publishing", () => {
+    expect(readinessHeading(items("ready", "ready"))).toBe("Ready to publish");
+    expect(readinessHeading(items("ready"), true)).toBe(
+      "Everything is in place",
+    );
+    expect(readinessHeading(items("ready", "note", "note"))).toBe(
+      "Ready to publish, and 2 worth a look",
+    );
+  });
+
+  it("counts one blocking thing, whether missing or blocked", () => {
+    expect(readinessHeading(items("missing", "ready"))).toBe(
+      "One thing is still missing",
+    );
+    expect(readinessHeading(items("blocked", "note"))).toBe(
+      "One thing is still missing and 1 worth a look",
+    );
+  });
+
+  it("counts every blocking row and names the advisories separately", () => {
+    expect(readinessHeading(items("missing", "blocked"))).toBe(
+      "2 things are still missing",
+    );
+    expect(
+      readinessHeading(items("missing", "blocked", "note", "note", "ready")),
+    ).toBe("2 things are still missing and 2 worth a look");
+    expect(readinessHeading(items("missing", "missing", "blocked"))).toBe(
+      "3 things are still missing",
+    );
   });
 });

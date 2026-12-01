@@ -32,6 +32,7 @@ import {
   applyQuickFix,
   moneyLines,
   readiness,
+  readinessHeading,
   type ReadinessItem,
 } from "./studio-readiness";
 import { schedulePreview } from "./studio-schedule";
@@ -130,17 +131,7 @@ export function ReviewStep({
         className="ev-studio__card ev-setup__readiness"
       >
         <header className="ev-setup__readiness-head">
-          <h3>
-            {ready.missing
-              ? ready.missing === 1
-                ? "One thing is still missing"
-                : `${ready.missing} things are still missing`
-              : ready.canPublish
-                ? published
-                  ? "Everything is in place"
-                  : "Ready to publish"
-                : "One thing before you publish"}
-          </h3>
+          <h3>{readinessHeading(ready, published)}</h3>
           <StatusChip tone={ready.canPublish ? "ok" : "warn"}>
             {ready.canPublish ? "Ready" : "Not ready"}
           </StatusChip>

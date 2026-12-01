@@ -168,7 +168,8 @@ test.describe("Event setup", () => {
       name: "Readiness",
       exact: true,
     });
-    await expect(readiness).toContainText("One thing is still missing");
+    // The fee and Duna Pay both stop publishing: the heading counts both.
+    await expect(readiness).toContainText("2 things are still missing");
     const todo = readiness.getByRole("list", { name: "To do" });
     const fee = todo.getByRole("listitem").filter({
       hasText: "Women's Open has no entry fee: set a fee or mark it free.",
@@ -236,7 +237,7 @@ test.describe("Event setup", () => {
     // receives. The demo club has no online payments, and a paid event says
     // so with the one place to fix it.
     await next(page);
-    await expect(readiness).toContainText("One thing before you publish");
+    await expect(readiness).toContainText("One thing is still missing");
     const payments = readiness
       .getByRole("list", { name: "To do" })
       .getByRole("listitem")

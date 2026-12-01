@@ -362,6 +362,31 @@ export function readiness(
   };
 }
 
+/**
+ * The checklist's heading: how many things stop publishing (missing or
+ * blocked, both listed in red), and separately how many are only worth a
+ * look. The count always matches the rows under it.
+ */
+export function readinessHeading(
+  result: Pick<Readiness, "items">,
+  published = false,
+): string {
+  const count = (...states: ReadinessItem["state"][]) =>
+    result.items.filter((item) => states.includes(item.state)).length;
+  const blocking = count("missing", "blocked");
+  const notes = count("note");
+  const main =
+    blocking === 0
+      ? published
+        ? "Everything is in place"
+        : "Ready to publish"
+      : blocking === 1
+        ? "One thing is still missing"
+        : `${blocking} things are still missing`;
+  if (notes === 0) return main;
+  return `${main}${blocking === 0 ? "," : ""} and ${notes} worth a look`;
+}
+
 /** Applies a quick fix to the draft. */
 export function applyQuickFix(draft: StudioDraft, fix: QuickFix): StudioDraft {
   switch (fix.kind) {
