@@ -1,13 +1,7 @@
 "use client";
 
 import { report } from "@duna/observability";
-import {
-  ErrorState,
-  Icon,
-  IconButton,
-  NotConfigured,
-  Skeleton,
-} from "@duna/ui/tideline";
+import { ErrorState, Icon, IconButton, Skeleton } from "@duna/ui/tideline";
 import {
   CLUSTER_MAX_ZOOM,
   LABEL_MIN_ZOOM,
@@ -48,13 +42,12 @@ export interface DiscoverMapProps {
   readonly onSearchArea?: (area: MapArea) => void;
   /** The map's accessible name. */
   readonly label: string;
-  /** For the honest not-configured state: "The discovery map". */
-  readonly feature?: string;
   /** Opening zoom when there is one point and no area. */
   readonly zoom?: number;
   /**
-   * Show why a map is missing (demo and development). For the public the
-   * map instead calls `onUnavailable` and draws nothing.
+   * Keep the panel and say the map isn't available (demo and development).
+   * Otherwise a missing map calls `onUnavailable` and draws nothing. The
+   * words never name what is missing: a player or visitor cannot set it up.
    */
   readonly explainMissing?: boolean;
   readonly onUnavailable?: () => void;
@@ -154,7 +147,6 @@ export default function DiscoverMap({
   onHover,
   onSearchArea,
   label,
-  feature = "The map",
   zoom,
   explainMissing = true,
   onUnavailable,
@@ -497,12 +489,10 @@ export default function DiscoverMap({
       ) : null}
       {state === "not-configured" ? (
         <div className="dv-map__state">
-          <NotConfigured
-            compact
-            feature={feature}
-            needs="a map key"
-            owner="the Duna team"
-          />
+          <p className="dv-map__quiet">
+            <Icon name="map" size="nav" />
+            <span>The map isn’t available yet. The list has every result.</span>
+          </p>
         </div>
       ) : null}
       {state === "error" ? (

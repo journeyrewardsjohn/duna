@@ -1,21 +1,13 @@
 import "server-only";
 
 import type { EventSummary } from "@duna/api";
-import { Icon } from "@duna/ui/icons";
-import {
-  Chip,
-  EmptyState,
-  ErrorState,
-  SectionHeadline,
-  StatusChip,
-} from "@duna/ui/tideline";
+import { Chip, StatusChip } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { cache, type ReactNode } from "react";
+import { cache } from "react";
 import { load, type Loaded } from "@/components/club/load";
 import {
   eventPhase,
-  eventWhen,
   PHASE_WORDS,
   type EventPhase,
 } from "@/components/event/event-model";
@@ -23,12 +15,9 @@ import { siteOgImage } from "@/components/site/og";
 import Link from "@/components/site/site-link";
 import { getServerCaller } from "@/lib/api";
 import { absolutePublicUrl } from "@/lib/pro-seo";
-import { EventFloatingAction } from "./event-fab";
 import { FINISHED_WORDS, type LivePhase } from "./event-extras-model";
 import { loadLiveViewer, loadSnapshot, type LiveViewer } from "./live-data";
 import type { LiveSnapshot } from "./live-model";
-import { LiveProvider } from "./live-provider";
-import { EventSyncNote } from "./live-views";
 
 export type EventSection =
   | "overview"
@@ -250,103 +239,6 @@ export function EventStateChip({
     >
       {PHASE_WORDS[phase]}
     </Chip>
-  );
-}
-
-/**
- * A live sub-page of an event (schedule, pools, bracket, courts, players):
- * the event's name and state, the section index, then the section on a white
- * page. The snapshot the server read is rendered whole, so the page is
- * complete without script; the provider keeps it current after that.
- */
-export function EventSubPage({
-  frame,
-  section,
-  title,
-  lead,
-  children,
-}: {
-  readonly frame: EventFrameData;
-  readonly section: EventSection;
-  /** The section's own heading ("Bracket"). */
-  readonly title: string;
-  readonly lead?: string;
-  /** Rendered inside the live provider; absent when there is no snapshot. */
-  readonly children: (snapshot: LiveSnapshot) => ReactNode;
-}) {
-  const { event, phase, live, viewer } = frame;
-  const snapshot = live.status === "ok" ? live.value.snapshot : undefined;
-  const over =
-    snapshot?.event.phase === "finished" ||
-    snapshot?.event.phase === "confirmed";
-  const inPlay = phase === "live" && !over;
-  return (
-    <main
-      className="live-page"
-      data-phase={phase}
-      data-zone={inPlay ? "live" : "editorial"}
-      id="main"
-      tabIndex={-1}
-    >
-      <header className="site-wrap live-head">
-        <EventStateChip livePhase={snapshot?.event.phase} phase={phase} />
-        <SectionHeadline className="live-head__title" level={1}>
-          {event.title}
-        </SectionHeadline>
-        <p className="live-head__meta">
-          {eventWhen(event).day}, {event.location?.venueName ?? event.venueName}
-        </p>
-      </header>
-      <EventSectionIndex active={section} event={event} snapshot={snapshot} />
-      <section
-        aria-labelledby="live-section-title"
-        className="site-wrap live-section"
-      >
-        <h2 className="live-h2" id="live-section-title">
-          {title}
-        </h2>
-        {lead ? <p className="live-lead">{lead}</p> : null}
-        {live.status === "ok" ? (
-          <LiveProvider
-            initial={live.value.snapshot}
-            live={inPlay}
-            slug={event.slug}
-            version={live.value.version}
-            viewer={{
-              signedIn: viewer.signedIn,
-              ownTeamIds: viewer.ownTeamIds,
-              followedTeamIds: viewer.followedTeamIds,
-            }}
-          >
-            <EventSyncNote />
-            {children(live.value.snapshot)}
-          </LiveProvider>
-        ) : live.status === "missing" ? (
-          <EmptyState
-            actions={
-              <Link href={`/events/${event.slug}`}>
-                Back to {event.title}
-                <Icon name="chevron-right" size="inline" />
-              </Link>
-            }
-            description="Pools, the bracket, courts and match times appear here when the organiser publishes the draw."
-            title="The draw isn't published yet"
-          />
-        ) : (
-          <ErrorState
-            message="Something went wrong on our side, not yours. Reload the page. If it keeps happening, send Duna support the reference below."
-            reference={live.reference}
-            title="The live schedule didn't load"
-          />
-        )}
-      </section>
-      <EventFloatingAction
-        entrant={viewer.entrant}
-        event={{ slug: event.slug, title: event.title }}
-        phase={over && phase === "live" ? "final" : phase}
-        section={section}
-      />
-    </main>
   );
 }
 

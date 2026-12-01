@@ -4,9 +4,9 @@ import {
   chosenDivision,
   DivisionSwitcher,
   eventSectionMetadata,
-  EventSubPage,
   loadEventFrame,
 } from "@/components/live/event-frame";
+import { EventSubPage } from "@/components/live/event-sub-page";
 import { LiveSchedule } from "@/components/live/live-views";
 
 type Props = {

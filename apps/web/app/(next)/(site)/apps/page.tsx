@@ -1,12 +1,13 @@
 import "../pages.css";
+import "./apps.css";
 
-import { CrestMark } from "@duna/ui/tideline";
+import { CrestMark, SectionHeadline, Surface } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { DeviceTrio } from "@/components/site/apps/device-trio";
 import { AppStoreLink } from "@/components/site/apps/store-link";
 import { ConceptWallet } from "@/components/site/concepts/concept-wallet";
 import { ConceptTile } from "@/components/site/concept-tile";
-import { ArrowLink } from "@/components/site/link-button";
+import { ArrowLink, LinkButton } from "@/components/site/link-button";
 import { siteLinks } from "@/components/site/links";
 import { sitePhotos } from "@/components/site/media";
 import { siteOgImage } from "@/components/site/og";
@@ -142,7 +143,7 @@ export default function AppsPage() {
           row
           title="Everything after “who’s playing?”"
         />
-        <div className="site-tiles">
+        <div className="site-tiles apps-tiles">
           <ConceptTile
             anchor="scorekeeper"
             body="Tap a side for each point. It keeps the server and every set, and the buttons on this card work."
@@ -206,8 +207,12 @@ export default function AppsPage() {
         id="pro"
       >
         <SectionHead id="pro-title" title="The coach’s day, in one app." />
-        <div className="td site-showcase" data-theme="dark">
-          <div className="site-showcase__copy">
+        <Surface
+          className="td apps-pro"
+          data-theme="dark"
+          variant="night-court"
+        >
+          <div className="apps-pro__copy">
             <span aria-hidden="true" className="site-app__icon">
               <CrestMark />
             </span>
@@ -223,7 +228,7 @@ export default function AppsPage() {
               </ArrowLink>
             </div>
           </div>
-          <Reveal as="ol" className="site-showcase__list" rally>
+          <Reveal as="ol" className="apps-pro__list" rally>
             {PRO.map((feature) => (
               <li key={feature.name}>
                 <b>{feature.name}</b>
@@ -231,7 +236,7 @@ export default function AppsPage() {
               </li>
             ))}
           </Reveal>
-        </div>
+        </Surface>
       </section>
 
       <Split
@@ -278,19 +283,15 @@ export default function AppsPage() {
         aria-labelledby="apps-close-title"
         className="site-wrap site-section site-section--tight"
       >
-        <div className="site-final">
-          <h2 className="site-h2" id="apps-close-title">
+        <Surface className="site-closer" variant="golden-hour">
+          <SectionHeadline id="apps-close-title">
             See you at the net.
-          </h2>
-          <div className="site-actions">
-            <AppStoreLink app="duna" />
-            <AppStoreLink app="dunaPro" />
-          </div>
-          <p className="site-meta">
-            Prefer the web? Find a game and book at{" "}
-            <a href={siteLinks.findGame}>duna.coach</a> too.
-          </p>
-        </div>
+          </SectionHeadline>
+          <p>Prefer the web? Find a game and book on duna.coach too.</p>
+          <LinkButton href={siteLinks.findGame} variant="light">
+            Find a game
+          </LinkButton>
+        </Surface>
       </section>
     </main>
   );

@@ -1,11 +1,23 @@
 import type { PublicCoach } from "@duna/api";
 import { formatVenueTime } from "@duna/core";
-import { Chip, ClubMark, Icon, OfflineBanner, Rally } from "@duna/ui/tideline";
-import Link from "next/link";
-import { ArrowLink, LinkButton } from "@/components/site/link-button";
-import { ActionBar, type PageAction } from "../club/action-bar";
-import { offeringPrice, offeringPriceLine, subtypeWords } from "../club/offers";
-import { ClubWords, Section, sessionWhen } from "../club/parts";
+import { Icon, SectionHeadline, type IconName } from "@duna/ui/tideline";
+import Link from "@/components/site/site-link";
+import {
+  LaterAvatar,
+  LaterClubMark,
+  LaterOfflineBanner,
+} from "@/components/site/kit/later";
+import { LinkButton } from "@/components/site/link-button";
+import { SiteFab } from "@/components/site/site-fab";
+import type { PageAction } from "../club/action-bar";
+import { DetailSection } from "../club/cards";
+import {
+  offeringPrice,
+  offeringPriceLine,
+  serviceFacts,
+  subtypeWords,
+} from "../club/offers";
+import { actionHref } from "../club/viewer";
 import {
   coachCredentials,
   nextSlots,
@@ -14,22 +26,34 @@ import {
   type CoachOffering,
 } from "./coach-model";
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0] ?? "")
-    .join("")
-    .toUpperCase();
-}
-
 const productHref = (offering: CoachOffering) =>
   `/clubs/${offering.clubSlug}/products/${offering.item.slug}`;
 
+const OPENINGS = 6;
+
+function list(parts: readonly string[]): string {
+  return parts.length < 2
+    ? (parts[0] ?? "")
+    : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+function offeringIcon(subtype: string): IconName {
+  if (subtype.includes("private") || subtype.includes("lesson")) {
+    return "lesson";
+  }
+  if (subtype.includes("clinic")) return "clinic";
+  if (subtype.includes("group")) return "users";
+  return "whistle";
+}
+
 /**
- * A coach's public profile: their own photo (or the honest placeholder),
- * what they coach and where, only the credentials the data has, the next
- * openings with one action to book, and the clubs they coach at.
+ * A coach's public profile (Tideline 5, board "Coach page"): their portrait
+ * small beside the clubs they coach at, their name as the light headline,
+ * their own words and what they teach as outlined pills; the next real
+ * openings as times to tap, in a floating card on wide screens and in the
+ * flow on phones, with one dark Book button; then the ways to train with
+ * them, their weekly hours, events and clubs. Nothing is invented: no
+ * session plan or drill unless the server sends one (it does not today).
  */
 export function CoachPage({
   coach,
@@ -37,6 +61,7 @@ export function CoachPage({
   offerings,
   clubColors,
   now,
+  signedIn,
 }: {
   readonly coach: PublicCoach;
   readonly clubs: readonly CoachClub[];
@@ -44,204 +69,239 @@ export function CoachPage({
   /** Each club's published colour, for its mark. */
   readonly clubColors: Readonly<Record<string, string | null>>;
   readonly now: Date;
+  readonly signedIn: boolean;
 }) {
+  const firstName = coach.displayName.split(" ")[0] ?? coach.displayName;
   const credentials = coachCredentials(coach);
-  const slots = nextSlots({ personId: coach.personId, offerings, now });
+  const slots = nextSlots({
+    personId: coach.personId,
+    offerings,
+    now,
+    limit: OPENINGS,
+  });
   const hours = weeklyHours(coach.availability);
-  const coaches = [
+  const kinds = [
     ...new Set(
       offerings.map((offering) => subtypeWords(offering.item.subtype)),
     ),
   ];
   const first = slots[0];
+  const clock = (iso: string, zone: string) =>
+    formatVenueTime(iso, zone, "en-US", { hour: "numeric", minute: "2-digit" });
+  const day = (iso: string | Date, zone: string) =>
+    formatVenueTime(iso, zone, "en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    });
+  const slotDay = (iso: string, zone: string) =>
+    day(now, zone) === day(iso, zone) ? "Today" : day(iso, zone);
+  const home = clubs[0];
+  const messageHref = actionHref({
+    signedIn,
+    target: home
+      ? `/app/messages?club=${encodeURIComponent(home.slug)}`
+      : "/app/messages",
+  });
   const action: PageAction | undefined = first
     ? {
-        label: `Book ${sessionWhen(first.occurrence).day}`,
+        label: `Book ${slotDay(first.occurrence.startsAt, first.occurrence.timezone)} ${clock(first.occurrence.startsAt, first.occurrence.timezone)}`,
         href: productHref(first.offering),
-        note: `${first.offering.item.title} · ${sessionWhen(first.occurrence).time}`,
       }
     : offerings[0]
-      ? {
-          label: `Book with ${coach.displayName.split(" ")[0]}`,
-          href: productHref(offerings[0]),
-        }
+      ? { label: `Book with ${firstName}`, href: productHref(offerings[0]) }
       : undefined;
+  const lead =
+    coach.bio ??
+    (kinds.length && home ? `${list(kinds)} at ${home.name}.` : undefined);
+  const firstFacts = first ? serviceFacts(first.offering.item) : undefined;
   const upcomingEvents = coach.upcomingSessions.filter(
     (session) => Date.parse(session.endsAt) > now.getTime(),
   );
+  const pills = [...kinds, ...credentials];
 
   return (
     <main
-      className="club-page coach-page"
+      className="club-page co-page"
       data-zone="editorial"
       id="main"
       tabIndex={-1}
     >
-      <OfflineBanner className="site-wrap club-offline" writes="refused" />
-      <section
-        aria-labelledby="coach-title"
-        className="site-wrap club-hero coach-hero"
-      >
-        <Rally className="club-hero__copy">
-          <p className="site-label">
-            {coach.homeMarket ? `Coach · ${coach.homeMarket}` : "Coach on Duna"}
-          </p>
-          <h1 className="club-display" id="coach-title">
-            {coach.displayName}
-          </h1>
-          {coaches.length ? (
-            <p className="site-lead">{coaches.join(" · ")}</p>
-          ) : null}
-          <dl className="club-facts">
-            {clubs.length ? (
-              <div>
-                <dt>Where</dt>
-                <dd>
+      <LaterOfflineBanner className="site-wrap club-offline" writes="refused" />
+
+      <div className="site-wrap co-top">
+        <section aria-labelledby="coach-title" className="co-hero td-rise">
+          <p className="co-byline">
+            <LaterAvatar
+              decorative
+              name={coach.displayName}
+              size="lg"
+              src={coach.avatarUrl}
+            />
+            <span>
+              {clubs.length || !coach.homeMarket
+                ? "Coach"
+                : `Coach in ${coach.homeMarket}`}
+              {clubs.length ? (
+                <>
+                  {" "}
+                  at{" "}
                   {clubs.map((club, index) => (
                     <span key={club.slug}>
-                      {index > 0 ? ", " : ""}
-                      <Link href={`/clubs/${club.slug}`}>{club.name}</Link>
+                      {index > 0
+                        ? index === clubs.length - 1
+                          ? " and "
+                          : ", "
+                        : ""}
+                      <Link className="site-lnk" href={`/clubs/${club.slug}`}>
+                        {club.name}
+                      </Link>
                     </span>
                   ))}
-                </dd>
-              </div>
-            ) : null}
-            {credentials.length ? (
-              <div>
-                <dt>Background</dt>
-                <dd>{credentials.join(" · ")}</dd>
-              </div>
-            ) : null}
-            {first ? (
-              <div>
-                <dt>Next opening</dt>
-                <dd>
-                  <span className="club-num">
-                    {sessionWhen(first.occurrence).day} ·{" "}
-                    {sessionWhen(first.occurrence).time}
-                  </span>
-                  <span className="site-meta">{first.offering.item.title}</span>
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-          {action ? (
-            <div className="site-actions">
-              <LinkButton href={action.href} size="lg" variant="primary">
-                {action.label}
-              </LinkButton>
-            </div>
-          ) : (
-            <p className="site-body">
-              No openings are published right now. Check back, or ask{" "}
-              {clubs[0] ? (
-                <Link href={`/clubs/${clubs[0].slug}#contact`}>
-                  {clubs[0].name}
-                </Link>
-              ) : (
-                "the club"
-              )}
-              .
-            </p>
-          )}
-          {coach.bio ? (
-            <ClubWords club={coach.displayName}>{coach.bio}</ClubWords>
+                </>
+              ) : null}
+            </span>
+          </p>
+          <SectionHeadline id="coach-title" level={1}>
+            {coach.displayName}
+          </SectionHeadline>
+          {lead ? <p className="site-lead">{lead}</p> : null}
+          {pills.length ? (
+            <ul aria-label="What they coach" className="co-pills">
+              {pills.map((pill) => (
+                <li key={pill}>{pill}</li>
+              ))}
+            </ul>
           ) : null}
-        </Rally>
-        <div className="club-hero__stage coach-hero__stage td-rise">
-          {coach.avatarUrl ? (
-            <div className="site-photo coach-portrait">
-              <img
-                alt={coach.displayName}
-                className="site-photo__image"
-                decoding="async"
-                fetchPriority="high"
-                src={coach.avatarUrl}
-              />
-            </div>
-          ) : (
-            <div
-              aria-hidden="true"
-              className="club-hero__placeholder coach-portrait coach-portrait--none"
-            >
-              <span className="coach-portrait__initials">
-                {initials(coach.displayName)}
-              </span>
-            </div>
-          )}
-        </div>
-      </section>
+        </section>
 
-      {slots.length > 0 ? (
-        <Section id="openings" label="Openings" title="Next openings">
-          <ul className="club-sessions" aria-label="Next openings">
-            {slots.map(({ offering, occurrence }) => {
-              const when = sessionWhen(occurrence);
+        <aside
+          aria-labelledby="openings-title"
+          className="co-openings td-rise"
+          id="openings"
+        >
+          <h2 className="site-h3" id="openings-title">
+            Next openings
+          </h2>
+          {first ? (
+            <>
+              <p className="site-meta">Soonest first. Tap a time to book it.</p>
+              <ul aria-label="Times you can book" className="co-slots">
+                {slots.map(({ offering, occurrence }, index) => (
+                  <li key={occurrence.key}>
+                    <Link
+                      aria-current={index === 0 ? "true" : undefined}
+                      className="co-slot"
+                      href={productHref(offering)}
+                    >
+                      <span>
+                        {slotDay(occurrence.startsAt, occurrence.timezone)}
+                      </span>
+                      <strong className="club-num">
+                        {clock(occurrence.startsAt, occurrence.timezone)}
+                      </strong>
+                      <span className="td-sr">, {offering.item.title}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <p className="co-kv">
+                <span>
+                  {first.offering.item.title}
+                  {firstFacts?.minutes ? `, ${firstFacts.minutes} min` : ""}
+                </span>
+                <span className="club-num">
+                  {offeringPriceLine(offeringPrice(first.offering.item))}
+                </span>
+              </p>
+              {action ? (
+                <LinkButton
+                  block
+                  className="site-wide-only"
+                  href={action.href}
+                  size="lg"
+                  variant="primary"
+                >
+                  {action.label}
+                </LinkButton>
+              ) : null}
+              <Link
+                className="site-link co-openings__message"
+                href={messageHref}
+              >
+                Message {firstName}
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="site-body">
+                No openings are published right now. Ask{" "}
+                {home ? home.name : "the club"} when {firstName} is free next.
+              </p>
+              <LinkButton href={messageHref} variant="secondary">
+                Message {firstName}
+              </LinkButton>
+            </>
+          )}
+        </aside>
+
+        {coach.avatarUrl ? (
+          <div className="site-photo co-photo td-rise">
+            <img
+              alt={coach.displayName}
+              className="site-photo__image"
+              decoding="async"
+              src={coach.avatarUrl}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {offerings.length ? (
+        <DetailSection id="training" title="Ways to train">
+          <ul className="co-rows">
+            {offerings.map((offering) => {
+              const facts = serviceFacts(offering.item);
+              const meta = [
+                subtypeWords(offering.item.subtype),
+                facts.minutes ? `${facts.minutes} min` : undefined,
+                facts.capacity
+                  ? facts.capacity === 1
+                    ? "1 or 2 players"
+                    : `up to ${facts.capacity}`
+                  : undefined,
+              ]
+                .filter(Boolean)
+                .join(", ");
               return (
-                <li key={occurrence.key}>
-                  <Link
-                    className="club-sessions__row"
-                    href={productHref(offering)}
-                  >
-                    <span className="club-sessions__when">
-                      <strong>{when.day}</strong>
-                      <span className="club-num">{when.time}</span>
-                    </span>
-                    <span className="club-sessions__state">
-                      <span>{offering.item.title}</span>
-                    </span>
-                    <span className="club-sessions__coach">
-                      <Icon name="venue" size="chip" /> {offering.clubName}
-                    </span>
-                  </Link>
+                <li className="co-way" key={offering.item.id}>
+                  <Icon
+                    name={offeringIcon(offering.item.subtype)}
+                    size="control"
+                  />
+                  <span className="co-way__what">
+                    <Link className="site-h4" href={productHref(offering)}>
+                      {offering.item.title}
+                    </Link>
+                    <span className="site-meta">{meta}</span>
+                  </span>
+                  <span className="site-meta club-num co-way__price">
+                    {offeringPriceLine(offeringPrice(offering.item))}
+                  </span>
                 </li>
               );
             })}
           </ul>
-        </Section>
+        </DetailSection>
       ) : null}
 
-      {offerings.length > 0 ? (
-        <Section id="training" label="Training" title="Ways to train">
-          <Rally className="club-grid">
-            {offerings.map((offering) => (
-              <article
-                className="club-card club-offering"
-                key={offering.item.id}
-              >
-                <span className="club-offering__top">
-                  <span className="site-label">
-                    {subtypeWords(offering.item.subtype)}
-                  </span>
-                </span>
-                <h3 className="club-card__title">
-                  <Link href={productHref(offering)}>
-                    {offering.item.title}
-                  </Link>
-                </h3>
-                {offering.item.shortSummary ? (
-                  <p className="site-body">{offering.item.shortSummary}</p>
-                ) : null}
-                <span className="club-offering__foot">
-                  <span className="club-card__price club-num">
-                    {offeringPriceLine(offeringPrice(offering.item))}
-                  </span>
-                  <ArrowLink href={productHref(offering)}>Details</ArrowLink>
-                </span>
-              </article>
-            ))}
-          </Rally>
-        </Section>
-      ) : null}
-
-      {hours.length > 0 ? (
-        <Section
+      {hours.length ? (
+        <DetailSection
           id="hours"
-          label="Hours"
           lead="The hours this coach usually teaches. Exact times show when you book."
-          title="Weekly hours"
+          title={`When ${firstName} teaches`}
         >
-          <dl className="club-policies">
+          <dl className="co-hours">
             {hours.map((window, index) => (
               <div key={`${window.day}-${index}`}>
                 <dt>{window.day}</dt>
@@ -249,28 +309,19 @@ export function CoachPage({
               </div>
             ))}
           </dl>
-        </Section>
+        </DetailSection>
       ) : null}
 
-      {upcomingEvents.length > 0 ? (
-        <Section id="events" label="Events" title="Coming up">
-          <ul className="event-matches">
+      {upcomingEvents.length ? (
+        <DetailSection id="events" title="Coming up">
+          <ul className="co-rows">
             {upcomingEvents.map((session) => (
               <li key={session.id}>
-                <Link className="event-match" href={`/events/${session.slug}`}>
-                  <span className="club-num event-match__time">
-                    {formatVenueTime(
-                      session.startsAt,
-                      session.timezone,
-                      "en-US",
-                      {
-                        weekday: "short",
-                        month: "short",
-                        day: "numeric",
-                      },
-                    )}
+                <Link className="co-event" href={`/events/${session.slug}`}>
+                  <span className="club-num">
+                    {day(session.startsAt, session.timezone)}
                   </span>
-                  <span>
+                  <span className="co-way__what">
                     <strong>{session.title}</strong>
                     {session.venueName ? (
                       <span className="site-meta">{session.venueName}</span>
@@ -281,46 +332,32 @@ export function CoachPage({
               </li>
             ))}
           </ul>
-        </Section>
+        </DetailSection>
       ) : null}
 
-      {clubs.length > 0 ? (
-        <Section
-          id="clubs"
-          label="Clubs"
-          title={`Where ${coach.displayName.split(" ")[0]} coaches`}
-        >
-          <Rally className="club-coaches">
+      {clubs.length ? (
+        <DetailSection id="clubs" title={`Where ${firstName} coaches`}>
+          <ul className="co-rows">
             {clubs.map((club) => (
-              <Link
-                className="club-coach club-card"
-                href={`/clubs/${club.slug}`}
-                key={club.slug}
-              >
-                <ClubMark
-                  color={clubColors[club.slug] ?? null}
-                  decorative
-                  name={club.name}
-                  size="md"
-                />
-                <span>
-                  <strong>{club.name}</strong>
-                  <span className="site-meta">Club page</span>
-                </span>
-                <Icon name="chevron-right" size="inline" />
-              </Link>
+              <li key={club.slug}>
+                <Link className="co-club" href={`/clubs/${club.slug}`}>
+                  <LaterClubMark
+                    color={clubColors[club.slug] ?? null}
+                    decorative
+                    name={club.name}
+                    size="md"
+                  />
+                  <span className="site-h4">{club.name}</span>
+                  <Icon name="chevron-right" size="inline" />
+                </Link>
+              </li>
             ))}
-          </Rally>
-        </Section>
+          </ul>
+        </DetailSection>
       ) : null}
 
       {action ? (
-        <ActionBar label={`Book with ${coach.displayName}`} primary={action} />
-      ) : null}
-      {offerings.length === 0 && !first ? (
-        <section className="site-wrap club-section" aria-label="Training">
-          <Chip kind="status">No sessions published yet</Chip>
-        </section>
+        <SiteFab href={action.href} icon="schedule" label="Book" />
       ) : null}
     </main>
   );

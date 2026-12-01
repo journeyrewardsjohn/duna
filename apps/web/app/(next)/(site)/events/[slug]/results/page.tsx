@@ -4,9 +4,9 @@ import type { Metadata } from "next";
 import {
   DivisionSwitcher,
   eventSectionMetadata,
-  EventSubPage,
   loadEventFrame,
 } from "@/components/live/event-frame";
+import { EventSubPage } from "@/components/live/event-sub-page";
 import { PlacingsTable, PrizeTable } from "@/components/live/event-extras";
 import { confirmedOn, prizeOf } from "@/components/live/event-extras-model";
 import { loadEventExtras } from "@/components/live/live-data";

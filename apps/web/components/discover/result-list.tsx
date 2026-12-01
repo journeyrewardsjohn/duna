@@ -1,15 +1,14 @@
 "use client";
 
-import { Chip, ClubMark, rallyStyle, riseClassName } from "@duna/ui/tideline";
+import {
+  ClubMark,
+  rallyStyle,
+  riseClassName,
+  StatusChip,
+} from "@duna/ui/tideline";
 import Link from "@/components/site/site-link";
 import type { ResultRow } from "./results";
-
-const TONES = {
-  neutral: "neutral",
-  positive: "positive",
-  caution: "warning",
-  critical: "danger",
-} as const;
+import { lengthWords, rowArt, splitClock } from "./row-words";
 
 export interface RowHandlers {
   readonly hoveredId: string | null;
@@ -18,10 +17,29 @@ export interface RowHandlers {
   readonly onSelect: (id: string | null) => void;
 }
 
+/** The small outlined word at the end of a row. The row itself is the link. */
+function actionWord(row: ResultRow) {
+  if (row.live) return "Watch";
+  switch (row.kind) {
+    case "open":
+      return "Join";
+    case "clinic":
+    case "court":
+      return "Book";
+    case "league":
+    case "tournament":
+    case "event":
+      return "Enter";
+    default:
+      return "View";
+  }
+}
+
 /**
- * One result. The whole row is one link (to the session, venue, club or
- * coach) named by its title; everything else is plain text a screen reader
- * reads in order: what, when, where, level, price, group state, light.
+ * One result. The start time is the largest thing in a session's row,
+ * beside its photograph; a place leads with its own photo or its mark. The
+ * whole row is one link (to the session, venue, club or coach) named by its
+ * title; everything else is plain text a screen reader reads in order.
  */
 export function ResultItem({
   row,
@@ -37,6 +55,17 @@ export function ResultItem({
   readonly session: boolean;
 }) {
   const titleId = `dv-row-${row.id.replace(/[^\w-]/g, "-")}`;
+  const art = session ? rowArt(row) : row.imageUrl;
+  const [from, to] = row.time?.split(" to ") ?? [];
+  const start = from ? splitClock(from) : null;
+  const length = from && to ? lengthWords(from, to) : null;
+  const small = [start?.meridiem, length].filter(Boolean).join(", ");
+  const meta = [
+    // A venue's facts already say "12 courts".
+    row.kind === "court" ? null : row.kindLabel,
+    row.level,
+    session ? row.conditions : row.facts,
+  ].filter(Boolean);
   return (
     <li
       className={riseClassName({ short: true }, "dv-row")}
@@ -50,46 +79,33 @@ export function ResultItem({
       style={rallyStyle(index)}
     >
       <article aria-labelledby={titleId} className="dv-row__card">
-        {session ? (
-          <div className="dv-row__when">
-            {row.startsAt ? (
-              <time dateTime={row.startsAt}>{row.time?.split(" to ")[0]}</time>
-            ) : null}
-            {row.time?.includes(" to ") ? (
-              <span className="dv-row__until">
-                to {row.time.split(" to ")[1]}
-              </span>
-            ) : null}
-          </div>
-        ) : (
-          <div className="dv-row__media">
-            {row.imageUrl ? (
-              // A club's own upload, sized so nothing moves when it lands.
-              <img
-                alt=""
-                decoding="async"
-                height={56}
-                loading="lazy"
-                src={row.imageUrl}
-                width={56}
-              />
-            ) : (
-              <ClubMark decorative name={row.title} size={56} />
-            )}
-          </div>
-        )}
+        <div className="dv-row__media" data-mark={art ? undefined : ""}>
+          {art ? (
+            // The listing's own photo or Duna's library; a fixed frame, so
+            // nothing moves when it lands.
+            <img alt="" decoding="async" loading="lazy" src={art} />
+          ) : (
+            <ClubMark decorative name={row.title} size={56} />
+          )}
+        </div>
         <div className="dv-row__body">
-          <p className="dv-row__chips">
-            {row.live ? (
-              <Chip kind="status" tone="live">
-                Live now
-              </Chip>
-            ) : null}
-            <Chip kind="taxonomy">{row.kindLabel}</Chip>
-            {row.multiDay ? (
-              <span className="dv-row__days">{row.multiDay}</span>
-            ) : null}
-          </p>
+          {session && row.live ? (
+            <p className="dv-row__live">
+              <StatusChip tone="live">Live now</StatusChip>
+            </p>
+          ) : session && start ? (
+            <p className="dv-row__when td-num">
+              {row.startsAt ? (
+                <time dateTime={row.startsAt}>{start.clock}</time>
+              ) : (
+                <span>{start.clock}</span>
+              )}
+              {small ? <small>{small}</small> : null}
+              {row.multiDay ? (
+                <small className="dv-row__days">{row.multiDay}</small>
+              ) : null}
+            </p>
+          ) : null}
           <h3 className="dv-row__title" id={titleId}>
             <Link
               className="dv-row__link"
@@ -100,37 +116,38 @@ export function ResultItem({
               {row.title}
             </Link>
           </h3>
-          <p className="dv-row__where">
-            {row.place ? <span>{row.place}</span> : null}
-            {row.distance ? (
-              <span className="dv-row__distance">{row.distance}</span>
-            ) : null}
-          </p>
-          {row.level || row.conditions || row.facts ? (
+          {row.place || row.distance ? (
+            <p className="dv-row__where">
+              {row.place ? <span>{row.place}</span> : null}
+              {row.distance ? (
+                <span className="td-num">{row.distance}</span>
+              ) : null}
+            </p>
+          ) : null}
+          {meta.length > 0 ? (
             <p className="dv-row__meta">
-              {row.facts ? <span>{row.facts}</span> : null}
-              {row.level ? <span>{row.level}</span> : null}
-              {row.conditions ? (
-                <span className="dv-row__light">{row.conditions}</span>
+              {meta.map((item) => (
+                <span key={item}>{item}</span>
+              ))}
+            </p>
+          ) : null}
+          {row.group || row.price ? (
+            <p className="dv-row__open">
+              {row.group ? (
+                <span data-tone={row.group.tone}>{row.group.words}</span>
+              ) : null}
+              {row.price ? (
+                <span className="td-num" title={row.price.detail}>
+                  {row.price.label}
+                  <span className="td-sr"> ({row.price.detail})</span>
+                </span>
               ) : null}
             </p>
           ) : null}
         </div>
-        {row.price || row.group ? (
-          <div className="dv-row__aside">
-            {row.price ? (
-              <p className="dv-row__price" title={row.price.detail}>
-                {row.price.label}
-                <span className="td-sr"> ({row.price.detail})</span>
-              </p>
-            ) : null}
-            {row.group ? (
-              <Chip kind="status" tone={TONES[row.group.tone]}>
-                {row.group.words}
-              </Chip>
-            ) : null}
-          </div>
-        ) : null}
+        <span aria-hidden="true" className="dv-row__act">
+          {actionWord(row)}
+        </span>
       </article>
     </li>
   );

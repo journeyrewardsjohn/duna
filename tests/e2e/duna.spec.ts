@@ -94,8 +94,8 @@ test("mobile public navigation opens as a full-screen product sheet", async ({
     { width: 1024, height: 768 },
   ]) {
     await page.setViewportSize(viewport);
-    // A page still on the legacy header (home and rankings are in app/(next)).
-    await page.goto("/avp");
+    // A page still on the legacy header (home, rankings and /avp are in app/(next)).
+    await page.goto("/checkout/sunset-open-qualifier");
     await page.getByRole("button", { name: "Open navigation menu" }).click();
 
     const sheet = page.getByRole("dialog", {
@@ -268,8 +268,8 @@ test("branded identity entry preserves the secure auth handoff", async ({
 test("light mode starts cleanly and the dark choice persists", async ({
   page,
 }) => {
-  // The legacy header carries the theme control (home is in app/(next)).
-  await page.goto("/avp");
+  // The legacy header carries the theme control (home and /avp are in app/(next)).
+  await page.goto("/checkout/sunset-open-qualifier");
   const mobileMenu = page.getByRole("button", {
     name: "Open navigation menu",
   });
@@ -329,8 +329,10 @@ test("public event creation carries a clean starter into guided HQ", async ({
   await expect(page.getByText("$0", { exact: true })).toBeVisible();
   await expect(page.getByText("5%", { exact: true })).toBeVisible();
   await expect(page.getByText(/separate 7.5% service fee/)).toBeVisible();
-  await page.getByRole("button", { name: /League/ }).click();
-  await page.getByLabel("Name").fill("Hermosa Moonlight League");
+  await page.getByRole("radio", { name: /League/ }).check();
+  await page
+    .getByRole("textbox", { name: "Name" })
+    .fill("Hermosa Moonlight League");
   await page
     .getByLabel("One-line summary")
     .fill("Six weeks of balanced teams and live standings.");

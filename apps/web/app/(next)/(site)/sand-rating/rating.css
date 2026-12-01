@@ -1,0 +1,142 @@
+/*
+ * Sand Rating (`/sand-rating`): what pages.css does not already say, and
+ * the page's numbers in Geist (no Geist Mono on the site's pages). After
+ * pages.css in the same layer, so a rule here wins over one there.
+ */
+@layer site {
+  .td {
+    /* The example match on Night court. */
+    .sr-story-panel {
+      display: grid;
+      gap: var(--td-space-5);
+      padding: clamp(20px, 3vw, 36px);
+
+      .td-ns {
+        background: transparent;
+      }
+    }
+
+    .sr-story-panel__head {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .site-story-rating__n {
+      font: 600 13px/1 var(--td-font-numeric);
+    }
+
+    /* What moves it: hairline rows, numbered, two across when wide. */
+    .sr-moves {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      @media (min-width: 900px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 72px;
+      }
+
+      li {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr);
+        gap: 4px var(--td-space-3);
+        align-content: start;
+        padding: 18px 0;
+        border-top: 1px solid var(--td-line);
+
+        > :not(.sr-moves__n) {
+          grid-column: 2;
+        }
+      }
+
+      .site-meta {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+    }
+
+    .sr-moves__n {
+      grid-row: 1 / span 2;
+      color: var(--td-text-3);
+      font: 600 17px/1.3 var(--td-font-numeric);
+    }
+
+    /* How sure it is: a plain list beside the rules, no panel. */
+    .sr-ladder {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    /* The two rings stand on white, no frames. */
+    .sr-rings figure {
+      padding: var(--td-space-4) 0;
+      border: 0;
+      background: none;
+    }
+
+    /* The method's three rules: three across, a hairline above each. */
+    .sr-three {
+      display: grid;
+      gap: 0 var(--td-space-8);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      @media (min-width: 900px) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      li {
+        display: grid;
+        align-content: start;
+        gap: var(--td-space-2);
+        padding: var(--td-space-5) 0 var(--td-space-6);
+        border-top: 1px solid var(--td-line);
+      }
+
+      .site-h3 {
+        font-size: clamp(20px, 1.8vw, 24px);
+      }
+
+      .site-body {
+        margin: 0;
+        color: var(--td-text-2);
+      }
+    }
+
+    .sr-pending {
+      display: grid;
+      gap: var(--td-space-2);
+      padding: var(--td-space-6);
+
+      @media (min-width: 900px) {
+        padding: var(--td-space-8);
+      }
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .sr-lab {
+      .site-lab__facts dt,
+      .site-table thead th {
+        font: 500 13px/18px var(--td-font-ui);
+        letter-spacing: 0;
+        text-transform: none;
+      }
+
+      .site-table td.td-num {
+        font-family: var(--td-font-numeric);
+      }
+    }
+
+    .sr-closer-link {
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+}

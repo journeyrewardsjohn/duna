@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@duna/ui/tideline";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import type { MapPresence } from "./map-presence";
@@ -21,7 +22,10 @@ export function VenueMap({
   longitude,
   presence = "on",
 }: {
-  /** Decided on the server: `off` draws nothing (the address stays). */
+  /**
+   * Decided on the server: `off` draws nothing (the address stays);
+   * `explain` says the map isn't available, in one line.
+   */
   readonly presence?: MapPresence;
   readonly id: string;
   readonly name: string;
@@ -47,15 +51,21 @@ export function VenueMap({
     return () => observer.disconnect();
   }, []);
   if (gone) return null;
+  if (presence === "explain") {
+    // No map here: one quiet line in a short panel, never set-up wording.
+    return (
+      <p className="vn-map vn-map--none">
+        <Icon name="map" size="nav" />
+        <span>The map isn’t available yet.</span>
+      </p>
+    );
+  }
   return (
     <div className="vn-map" ref={frame}>
       {near ? (
         <DiscoverMap
-          explainMissing={presence === "explain"}
-          feature="The venue map"
-          onUnavailable={
-            presence === "explain" ? undefined : () => setGone(true)
-          }
+          explainMissing={false}
+          onUnavailable={() => setGone(true)}
           label={`${name} on a map`}
           points={[{ id, latitude, longitude, title: name }]}
           selectedId={id}

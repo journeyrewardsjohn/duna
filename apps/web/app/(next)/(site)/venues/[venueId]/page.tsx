@@ -1,4 +1,5 @@
-import "@/components/discover/discover.css";
+import "@/components/discover/map.css";
+import "@/components/discover/venue.css";
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
