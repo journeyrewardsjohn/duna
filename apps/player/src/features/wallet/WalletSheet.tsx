@@ -50,10 +50,10 @@ const BANNER: Record<
   { readonly wash: NativeColorRole; readonly icon: GlyphName }
 > = {
   paused: { wash: "warning-wash", icon: "timeout" },
-  pending: { wash: "info-wash", icon: "clock" },
+  pending: { wash: "surface-sunken", icon: "clock" },
   expired: { wash: "danger-wash", icon: "alert" },
   ending: { wash: "attention-wash", icon: "info" },
-  held: { wash: "info-wash", icon: "junior-guardian" },
+  held: { wash: "surface-sunken", icon: "junior-guardian" },
 };
 
 function Label({ children }: { readonly children: string }) {
@@ -424,7 +424,7 @@ export function WalletSheet({
           onPress={() => shell.openOrganization(sheet.clubSlug)}
           style={styles.link}
         >
-          <Text tone="link" variant="phone-meta" weight={600}>
+          <Text tone="action" variant="phone-meta" weight={600}>
             See benefits
           </Text>
         </Pressable>
@@ -532,7 +532,7 @@ export function WalletBalance({ model }: { readonly model: WalletModel }) {
               <Numerals family="ui" variant="figure-sm">
                 {model.predictions.data.credits}
               </Numerals>
-              <Text tone="link" variant="phone-meta" weight={600}>
+              <Text tone="action" variant="phone-meta" weight={600}>
                 Open your picks and markets
               </Text>
             </>

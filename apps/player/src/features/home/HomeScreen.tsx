@@ -1,7 +1,8 @@
 /**
  * Player Home (M-P0, boards P-Home, P-Home-Dark, DUO-Open-Home, IPAD-Home,
- * DUO-Closed): the greeting and one-line conditions, what is next for this
- * player with its state, the primary actions, your game (the two-ring Sand
+ * DUO-Closed; the Duna Live look, M-LOOK): a Night court surface carrying
+ * the greeting, an event that is live or today, and what is next for this
+ * player on glass; then the primary actions, your game (the two-ring Sand
  * Rating), this week and anything that needs you. Data is the dashboard the
  * runtime already loads; nothing is invented (an empty block says so).
  *
@@ -50,17 +51,12 @@ import {
   type ReactNode,
 } from "react";
 import { usePlayerRuntime } from "../../../runtime";
+import { BandGlass, BrandBand, GlassIconButton } from "../../app/BrandBand";
 import { useShell } from "../../app/ShellContext";
-import { PlayLiveEventCard } from "../event-day/LiveEventCard";
+import { LiveEventCard, useLiveEventReach } from "../event-day/LiveEventCard";
 import { ShellStatus } from "../../app/ShellStatus";
-import {
-  Card,
-  IconButton,
-  Row,
-  SectionHead,
-  StatusChip,
-  usePaneEdges,
-} from "../../app/ui";
+import { Card, Row, SectionHead, StatusChip, usePaneEdges } from "../../app/ui";
+import { PersonAvatar } from "../../shared/PersonAvatar";
 import type { HomeArrangement } from "../../app/layout-plan";
 import {
   buildHomeModel,
@@ -151,34 +147,39 @@ export function useHomeModel(): {
 
 function HomeHeader({ model }: { readonly model: HomeModel }) {
   const shell = useShell();
+  const haptics = useHaptics();
+  const { dashboard } = usePlayerRuntime();
   const { colors } = useTheme();
+  const player = dashboard?.player ?? demoPlayer;
   return (
     <View style={styles.header}>
       <Pressable
         accessibilityHint="Opens your profile"
         accessibilityLabel={`Your profile, ${model.firstName}`}
         accessibilityRole="button"
-        onPress={() => shell.open("you")}
-        style={[styles.avatar, { backgroundColor: colors.action }]}
+        hitSlop={4}
+        onPress={() => {
+          haptics.selection();
+          shell.open("you");
+        }}
+        style={({ pressed }) => (pressed ? styles.pressed : null)}
       >
-        <Text
-          maxFontSizeMultiplier={1.2}
-          style={{ color: colors["on-action"] }}
-          variant="phone-body"
-          weight={600}
-        >
-          {model.initials}
-        </Text>
+        <PersonAvatar
+          name={player.displayName}
+          photoUrl={player.avatarUrl}
+          ring
+          size={44}
+        />
       </Pressable>
       <View style={styles.headerActions}>
-        <IconButton
+        <GlassIconButton
           label="Ask Duna"
           onPress={() => shell.askDuna()}
           testID="home-ask-duna"
         >
-          <DunaMark decorative size={20} />
-        </IconButton>
-        <IconButton
+          <DunaMark color={colors["on-sf"]} decorative size={20} />
+        </GlassIconButton>
+        <GlassIconButton
           badge={shell.unreadMessages}
           icon="message"
           label="Messages"
@@ -193,12 +194,16 @@ function NextUpCard({
   nextUp,
   conditions,
   large = false,
+  onBand = false,
 }: {
   readonly nextUp: HomeNextUp;
   readonly conditions: HomeModel["conditions"];
   readonly large?: boolean;
+  /** On the Night court band: a glass pane instead of a card. */
+  readonly onBand?: boolean;
 }) {
   const shell = useShell();
+  const haptics = useHaptics();
   const { colors } = useTheme();
   const stateTone =
     nextUp.state === "confirmed"
@@ -214,14 +219,9 @@ function NextUpCard({
     nextUp.event
       ? shell.openEvent(nextUp.event)
       : shell.openBooking(nextUp.bookingId);
-  return (
-    <Card
-      accessibilityHint="Opens the booking"
-      accessibilityLabel={`Next up: ${nextUp.title}, ${nextUp.day}, ${nextUp.timeRange}, ${nextUp.place}. ${nextUp.stateLabel}. ${nextUp.countdown}.`}
-      onPress={open}
-      style={[styles.nextCard, { borderColor: colors["line-strong"] }]}
-      testID="home-next-up"
-    >
+  const label = `Next up: ${nextUp.title}, ${nextUp.day}, ${nextUp.timeRange}, ${nextUp.place}. ${nextUp.stateLabel}. ${nextUp.countdown}.`;
+  const content = (
+    <>
       <View style={styles.nextTop}>
         <StatusChip
           icon={stateTone.icon}
@@ -271,6 +271,34 @@ function NextUpCard({
           {`With ${nextUp.people.slice(0, 4).join(", ")}`}
         </Text>
       ) : null}
+    </>
+  );
+  if (onBand) {
+    return (
+      <Pressable
+        accessibilityHint="Opens the booking"
+        accessibilityLabel={label}
+        accessibilityRole="button"
+        onPress={() => {
+          haptics.selection();
+          open();
+        }}
+        style={({ pressed }) => (pressed ? styles.pressed : null)}
+        testID="home-next-up"
+      >
+        <BandGlass style={styles.nextGlass}>{content}</BandGlass>
+      </Pressable>
+    );
+  }
+  return (
+    <Card
+      accessibilityHint="Opens the booking"
+      accessibilityLabel={label}
+      onPress={open}
+      style={[styles.nextCard, { borderColor: colors["line-strong"] }]}
+      testID="home-next-up"
+    >
+      {content}
     </Card>
   );
 }
@@ -301,7 +329,7 @@ export function HomeActions({ columns }: { readonly columns?: 2 | 4 }) {
             accessibilityRole="button"
             key={action.key}
             onPress={() => {
-              haptics.confirmed(1);
+              haptics.selection();
               shell.action(action.key);
             }}
             style={({ pressed }) => [
@@ -309,19 +337,12 @@ export function HomeActions({ columns }: { readonly columns?: 2 | 4 }) {
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.line,
-                borderRadius: tokens.radius.xl,
+                borderRadius: tokens.radius.card,
               },
               pressed ? styles.pressed : null,
             ]}
           >
-            <View
-              style={[
-                styles.actionIcon,
-                { backgroundColor: colors["surface-sunken"] },
-              ]}
-            >
-              <Icon name={action.icon} size="nav" />
-            </View>
+            <Icon name={action.icon} size="nav" />
             <Text variant="phone-body" weight={600}>
               {action.label}
             </Text>
@@ -335,9 +356,11 @@ export function HomeActions({ columns }: { readonly columns?: 2 | 4 }) {
 function NextUpBlock({
   model,
   large,
+  onBand = false,
 }: {
   readonly model: HomeModel;
   readonly large?: boolean;
+  readonly onBand?: boolean;
 }) {
   const shell = useShell();
   return (
@@ -353,6 +376,7 @@ function NextUpBlock({
             conditions={model.conditions}
             large={large}
             nextUp={model.nextUp}
+            onBand={onBand}
           />
         </Rise>
       ) : (
@@ -370,29 +394,51 @@ function NextUpBlock({
   );
 }
 
-/** Greeting, conditions, next up and the actions: "what now". */
-export function HomeNow({
-  model,
-  withActions = true,
-}: {
-  readonly model: HomeModel;
-  readonly withActions?: boolean;
-}) {
+/**
+ * The Night court band at the top of Home: the person, the greeting, an
+ * event that is live or today, and what is next on glass.
+ */
+export function HomeBand({ model }: { readonly model: HomeModel }) {
+  const edges = usePaneEdges();
+  const { colors, tokens } = useTheme();
+  const reach = useLiveEventReach();
   return (
-    <View style={styles.column}>
+    <BrandBand
+      style={{
+        paddingTop: edges.top + tokens.space["2"],
+        paddingLeft: edges.left + tokens.space["4"],
+        paddingRight: edges.right + tokens.space["4"],
+        paddingBottom: tokens.space["5"],
+        gap: tokens.space["4"],
+      }}
+      testID="home-band"
+    >
       <HomeHeader model={model} />
-      <View style={styles.greeting}>
-        <Title>{model.greeting}</Title>
-        <Text tone="text-2" variant="phone-meta">
-          {model.dateLine}
-        </Text>
-        <ShellStatus />
-      </View>
+      <Rise>
+        <View style={styles.greeting}>
+          <Title style={{ color: colors["on-sf"] }}>{model.greeting}</Title>
+          <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
+            {model.dateLine}
+          </Text>
+        </View>
+      </Rise>
+      <ShellStatus />
       {/* An event today or live comes first: which court, one tap away. */}
-      <PlayLiveEventCard />
-      <NextUpBlock model={model} />
-      {withActions ? <HomeActions /> : null}
-    </View>
+      {reach ? (
+        <View
+          style={[
+            styles.liveEdge,
+            {
+              borderColor: colors["glass-edge"],
+              borderRadius: tokens.radius.card,
+            },
+          ]}
+        >
+          <LiveEventCard reach={reach} />
+        </View>
+      ) : null}
+      <NextUpBlock model={model} onBand />
+    </BrandBand>
   );
 }
 
@@ -534,9 +580,12 @@ function useHomeRefresh() {
 }
 
 function HomeScroll({
+  band,
   children,
   testID,
 }: {
+  /** Drawn first, edge to edge and up under the status bar. */
+  readonly band?: ReactNode;
   readonly children: ReactNode;
   readonly testID?: string;
 }) {
@@ -547,11 +596,7 @@ function HomeScroll({
   return (
     <ScrollView
       contentContainerStyle={{
-        paddingTop: edges.top + tokens.space["2"],
         paddingBottom: edges.bottom + tokens.space["8"],
-        paddingLeft: edges.left + tokens.space["4"],
-        paddingRight: edges.right + tokens.space["4"],
-        gap: tokens.space["6"],
       }}
       refreshControl={
         <RefreshControl
@@ -563,27 +608,37 @@ function HomeScroll({
       style={{ backgroundColor: colors.ground }}
       testID={testID}
     >
-      {runtime.isOffline ? (
-        <OfflineState
-          compact
-          lastFreshAt={
-            runtime.lastSuccessfulSyncAt
-              ? new Date(runtime.lastSuccessfulSyncAt)
-              : null
-          }
-          onRetry={() => void refresh()}
-        />
-      ) : null}
-      {failure ? (
-        <ErrorState
-          compact
-          onRetry={() => void refresh()}
-          reference={failure}
-          text="Home could not refresh. What you see may be out of date."
-          title="Couldn't refresh"
-        />
-      ) : null}
-      {children}
+      {band}
+      <View
+        style={{
+          paddingTop: band ? tokens.space["5"] : edges.top + tokens.space["2"],
+          paddingLeft: edges.left + tokens.space["4"],
+          paddingRight: edges.right + tokens.space["4"],
+          gap: tokens.space["6"],
+        }}
+      >
+        {runtime.isOffline ? (
+          <OfflineState
+            compact
+            lastFreshAt={
+              runtime.lastSuccessfulSyncAt
+                ? new Date(runtime.lastSuccessfulSyncAt)
+                : null
+            }
+            onRetry={() => void refresh()}
+          />
+        ) : null}
+        {failure ? (
+          <ErrorState
+            compact
+            onRetry={() => void refresh()}
+            reference={failure}
+            text="Home could not refresh. What you see may be out of date."
+            title="Couldn't refresh"
+          />
+        ) : null}
+        {children}
+      </View>
     </ScrollView>
   );
 }
@@ -596,17 +651,16 @@ export function HomePrimary({
 }) {
   const { model, loading } = useHomeModel();
   return (
-    <HomeScroll testID="home-primary">
+    <HomeScroll
+      band={model ? <HomeBand model={model} /> : undefined}
+      testID="home-primary"
+    >
       <LoadingState loading={loading} skeleton="card" count={2}>
         {model ? (
-          arrangement === "stack" ? (
-            <>
-              <HomeNow model={model} />
-              <HomeWeek model={model} />
-            </>
-          ) : (
-            <HomeNow model={model} />
-          )
+          <>
+            <HomeActions />
+            {arrangement === "stack" ? <HomeWeek model={model} /> : null}
+          </>
         ) : null}
       </LoadingState>
     </HomeScroll>
@@ -691,15 +745,10 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   headerActions: { flexDirection: "row", gap: 8 },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   greeting: { gap: 4 },
   nextCard: { borderWidth: 1 },
+  nextGlass: { gap: 12 },
+  liveEdge: { borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
   nextTop: {
     flexDirection: "row",
     alignItems: "center",
@@ -717,13 +766,6 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
     justifyContent: "space-between",
-  },
-  actionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
   },
   pressed: { transform: [{ scale: 0.98 }], opacity: 0.86 },
   gameCard: { flexDirection: "row", alignItems: "center", gap: 16 },

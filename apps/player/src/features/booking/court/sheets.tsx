@@ -912,7 +912,7 @@ export function PolicySheet({
       >
         <NativeMarkdownContent
           color={colors.text}
-          linkColor={colors.link}
+          linkColor={colors.action}
           markdown={markdown}
         />
       </ScrollView>

@@ -28,10 +28,11 @@ import * as WebBrowser from "expo-web-browser";
 import { useContext, useEffect, useRef, useState } from "react";
 import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
+import { BrandBand, GlassIconButton } from "../../app/BrandBand";
 import { RouteEntryContext, useShell } from "../../app/ShellContext";
 import { LiveEventCard } from "../event-day/LiveEventCard";
 import { liveEventTarget } from "../event-day/reach-model";
-import { IconButton, usePaneEdges } from "../../app/ui";
+import { usePaneEdges } from "../../app/ui";
 import { CoachProfileModal } from "../coaches/CoachProfileModal";
 import { ProTourModal } from "../pro-tour/ProTourModal";
 import { FindMap } from "./FindMap";
@@ -310,6 +311,10 @@ export function FindList({
     );
   }
 
+  const sides = {
+    paddingLeft: edges.left + tokens.space["4"],
+    paddingRight: edges.right + tokens.space["4"],
+  };
   return (
     <View
       style={[styles.fill, { backgroundColor: colors.ground }]}
@@ -317,13 +322,7 @@ export function FindList({
     >
       <ScrollView
         contentContainerStyle={{
-          paddingTop:
-            arrangement === "tabletop"
-              ? tokens.space["3"]
-              : edges.top + tokens.space["4"],
           paddingBottom: edges.bottom + tokens.space["8"],
-          paddingLeft: edges.left + tokens.space["4"],
-          paddingRight: edges.right + tokens.space["4"],
           gap: tokens.space["3"],
         }}
         keyboardShouldPersistTaps="handled"
@@ -334,32 +333,60 @@ export function FindList({
         scrollEventThrottle={64}
         stickyHeaderIndices={[1]}
       >
-        <View style={styles.titleRow}>
-          {arrangement === "tabletop" ? (
+        {arrangement === "tabletop" ? (
+          <View
+            style={[
+              styles.titleRow,
+              { paddingTop: tokens.space["3"], ...sides },
+            ]}
+          >
             <Text accessibilityRole="header" variant="phone-heading">
               Find
             </Text>
-          ) : (
-            <Title>Find</Title>
-          )}
-          {phone ? (
-            <IconButton
-              icon="map"
-              label="Show map"
-              onPress={() => find.setPhoneView("map")}
-              testID="find-show-map"
-            />
-          ) : null}
-        </View>
+          </View>
+        ) : (
+          <BrandBand
+            style={[
+              styles.titleRow,
+              {
+                paddingTop: edges.top + tokens.space["4"],
+                paddingBottom: tokens.space["5"],
+                ...sides,
+              },
+            ]}
+            testID="find-band"
+          >
+            <View style={styles.titleWords}>
+              <Title style={{ color: colors["on-sf"] }}>Find</Title>
+              <Text
+                style={{ color: colors["on-sf-muted"] }}
+                variant="phone-meta"
+              >
+                Courts, clubs, matches, events and coaches
+              </Text>
+            </View>
+            {phone ? (
+              <GlassIconButton
+                icon="map"
+                label="Show map"
+                onPress={() => find.setPhoneView("map")}
+                testID="find-show-map"
+              />
+            ) : null}
+          </BrandBand>
+        )}
         <View
           style={{
             backgroundColor: colors.ground,
             paddingVertical: tokens.space["1"],
+            ...sides,
           }}
         >
           <Bar collapsed={phone && collapsed} large={arrangement === "side"} />
         </View>
-        <Results onOpen={open} />
+        <View style={[sides, { gap: tokens.space["3"] }]}>
+          <Results onOpen={open} />
+        </View>
       </ScrollView>
       <FindOverlays />
     </View>
@@ -466,6 +493,7 @@ function FindOverlays() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  titleWords: { flex: 1, gap: 4 },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",

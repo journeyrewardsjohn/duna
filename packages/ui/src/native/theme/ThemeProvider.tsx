@@ -9,7 +9,13 @@ import {
   type ReactNode,
 } from "react";
 import { useColorScheme } from "react-native";
-import { nativeTokens, type NativeTokens, type NativeZone } from "../tokens";
+import {
+  nativeTokens,
+  type NativeColorRole,
+  type NativeColors,
+  type NativeTokens,
+  type NativeZone,
+} from "../tokens";
 import { TitleRegion } from "../type/title-region";
 import {
   parseThemePreference,
@@ -41,8 +47,33 @@ export function themeStorage(
   };
 }
 
+/**
+ * An app's own reading of some colour roles: each key is drawn with the
+ * colour of the role it names, in every theme and zone. The Player sends the
+ * tide-blue roles (links, selection, information) to its ink and Dune roles
+ * this way, so every part of the library follows without a blue of its own.
+ */
+export type RoleAliases = Readonly<
+  Partial<Record<NativeColorRole, NativeColorRole>>
+>;
+
+/** `colors` with each aliased role taking the colour of the role it names. */
+export function withRoleAliases(
+  colors: NativeColors,
+  aliases: RoleAliases | undefined,
+): NativeColors {
+  if (!aliases) return colors;
+  const next: Record<string, string> = { ...colors };
+  for (const [role, source] of Object.entries(aliases)) {
+    next[role] = colors[source as NativeColorRole];
+  }
+  return next as unknown as NativeColors;
+}
+
 export interface ThemeContextValue extends ResolvedTheme {
   readonly tokens: NativeTokens;
+  /** The app's role aliases, kept so zones and overrides apply them too. */
+  readonly roleAliases?: RoleAliases;
   /** Saves the choice (when storage is given) and applies it at once. */
   readonly setPreference: (preference: ThemePreference) => void;
   /** False only while the saved choice is being read. */
@@ -83,6 +114,8 @@ export interface ThemeProviderProps {
    * Default true when `storage` is given.
    */
   readonly holdUntilReady?: boolean;
+  /** Roles this app draws with another role's colour (a stable object). */
+  readonly roleAliases?: RoleAliases;
   readonly children?: ReactNode;
 }
 
@@ -98,6 +131,7 @@ export function ThemeProvider({
   onPreferenceChange,
   zone = null,
   holdUntilReady,
+  roleAliases,
   children,
 }: ThemeProviderProps) {
   const deviceScheme = useColorScheme();
@@ -134,15 +168,17 @@ export function ThemeProvider({
   );
 
   const preference = controlled ?? stored ?? defaultPreference;
-  const value = useMemo<ThemeContextValue>(
-    () => ({
-      ...resolveTheme({ preference, deviceScheme, zone }),
+  const value = useMemo<ThemeContextValue>(() => {
+    const resolved = resolveTheme({ preference, deviceScheme, zone });
+    return {
+      ...resolved,
+      colors: withRoleAliases(resolved.colors, roleAliases),
       tokens: nativeTokens,
       setPreference,
       ready,
-    }),
-    [preference, deviceScheme, zone, setPreference, ready],
-  );
+      ...(roleAliases ? { roleAliases } : {}),
+    };
+  }, [preference, deviceScheme, zone, setPreference, ready, roleAliases]);
 
   if ((holdUntilReady ?? Boolean(storage)) && !ready) return null;
   return (
@@ -166,17 +202,18 @@ export function ZoneProvider({
 }) {
   const parent = useContext(ThemeContext);
   const deviceScheme = useColorScheme();
-  const value = useMemo<ThemeContextValue>(
-    () => ({
+  const value = useMemo<ThemeContextValue>(() => {
+    const resolved = resolveTheme({
+      preference: parent.preference,
+      deviceScheme,
+      zone,
+    });
+    return {
       ...parent,
-      ...resolveTheme({
-        preference: parent.preference,
-        deviceScheme,
-        zone,
-      }),
-    }),
-    [parent, deviceScheme, zone],
-  );
+      ...resolved,
+      colors: withRoleAliases(resolved.colors, parent.roleAliases),
+    };
+  }, [parent, deviceScheme, zone]);
   return (
     <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
   );
@@ -199,18 +236,19 @@ export function ThemeOverride({
   readonly children?: ReactNode;
 }) {
   const parent = useContext(ThemeContext);
-  const value = useMemo<ThemeContextValue>(
-    () => ({
+  const value = useMemo<ThemeContextValue>(() => {
+    const resolved = resolveTheme({
+      preference: theme === "light" ? "light" : "dark",
+      deviceScheme: null,
+      zone: theme === "live" ? "live" : null,
+    });
+    return {
       ...parent,
-      ...resolveTheme({
-        preference: theme === "light" ? "light" : "dark",
-        deviceScheme: null,
-        zone: theme === "live" ? "live" : null,
-      }),
+      ...resolved,
+      colors: withRoleAliases(resolved.colors, parent.roleAliases),
       preference: parent.preference,
-    }),
-    [parent, theme],
-  );
+    };
+  }, [parent, theme]);
   return (
     <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
   );

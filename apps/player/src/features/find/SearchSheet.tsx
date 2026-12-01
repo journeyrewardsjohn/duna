@@ -170,7 +170,7 @@ export function SearchSheet() {
           }}
           style={styles.clear}
         >
-          <Text tone="link" variant="phone-body" weight={600}>
+          <Text tone="action" variant="phone-body" weight={600}>
             Clear all
           </Text>
         </Pressable>

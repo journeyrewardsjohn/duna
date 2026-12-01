@@ -111,7 +111,7 @@ export function Row({
     paddingHorizontal: tokens.space["4"],
     paddingVertical: tokens.space["3"],
     borderRadius: tokens.radius.lg,
-    backgroundColor: selected ? colors.selected : "transparent",
+    backgroundColor: selected ? colors["action-soft"] : "transparent",
   };
   if (!onPress) {
     return (
@@ -217,7 +217,7 @@ export function SectionHead({
           onPress={onAction}
           style={styles.sectionLink}
         >
-          <Text tone="link" variant="phone-meta" weight={600}>
+          <Text tone="action" variant="phone-meta" weight={600}>
             {action}
           </Text>
         </Pressable>

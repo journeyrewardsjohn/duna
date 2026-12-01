@@ -29,7 +29,8 @@ import { createDeferredModalTransition } from "../../../deferred-modal-transitio
 import { dunaWebUrl } from "../../../mobile-api";
 import { SectionHead } from "../../app/ui";
 import { PersonAvatar } from "../../shared/PersonAvatar";
-import { CrestBackdrop } from "../connect/DoorArt";
+import { CrestBackdrop } from "../../shared/entrance";
+import { useNightTile } from "../../shared/night-tile";
 import { Button, Chip, HeaderButton } from "../messages/parts";
 import {
   coachExperienceLabel,
@@ -176,6 +177,7 @@ export function CoachProfileModal({
   readonly onOpenSession: (session: Session) => void;
 }) {
   const { colors, tokens } = useTheme();
+  const nightTile = useNightTile();
   const haptics = useHaptics();
   const onOpenSessionRef = useRef(onOpenSession);
   onOpenSessionRef.current = onOpenSession;
@@ -291,20 +293,24 @@ export function CoachProfileModal({
                           {price ? (
                             <Chip
                               label={price}
-                              tone="on-selected"
-                              wash="selected"
+                              tone="on-action-soft"
+                              wash="action-soft"
                             />
                           ) : (
                             <View />
                           )}
                           <View style={[styles.cardFoot, { gap: 4 }]}>
-                            <Text tone="link" variant="phone-meta" weight={600}>
+                            <Text
+                              tone="action"
+                              variant="phone-meta"
+                              weight={600}
+                            >
                               Times and booking
                             </Text>
                             <Icon
                               name="chevron-right"
                               size="inline"
-                              tone="link"
+                              tone="action"
                             />
                           </View>
                         </View>
@@ -351,7 +357,7 @@ export function CoachProfileModal({
                             styles.tile,
                             {
                               borderRadius: tokens.radius.lg,
-                              backgroundColor: tokens.ramp["tideblue-600"],
+                              backgroundColor: nightTile,
                             },
                           ]}
                         >

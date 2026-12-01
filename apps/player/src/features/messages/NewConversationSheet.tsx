@@ -157,8 +157,8 @@ export function NewConversationSheet({
               <Chip
                 key={name}
                 label={name}
-                tone="on-selected"
-                wash="selected"
+                tone="on-action-soft"
+                wash="action-soft"
               />
             ))}
           </View>
@@ -290,7 +290,7 @@ export function NewConversationSheet({
                         minHeight: 56,
                         borderRadius: tokens.radius.lg,
                         backgroundColor: selected
-                          ? colors.selected
+                          ? colors["action-soft"]
                           : pressed
                             ? colors["surface-sunken"]
                             : "transparent",

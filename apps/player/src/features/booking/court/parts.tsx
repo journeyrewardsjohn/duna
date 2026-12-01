@@ -189,14 +189,14 @@ export function ActionRow({
           styles.rowIcon,
           {
             backgroundColor: selected
-              ? colors.selected
+              ? colors["action-soft"]
               : colors["surface-sunken"],
             borderRadius: tokens.radius.lg,
           },
         ]}
       >
         <Icon
-          color={selected ? colors["on-selected"] : colors.text}
+          color={selected ? colors["on-action-soft"] : colors.text}
           name={icon}
           size="control"
         />

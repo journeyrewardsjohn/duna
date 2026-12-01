@@ -12,7 +12,7 @@ import type { RouteKey, TabKey } from "../../app/router";
 export type IntroKey = "find" | "play" | "rating" | "wallet" | "profile";
 
 /** The brand ground an intro sits on (never Solar: Solar is live only). */
-export type IntroGround = "night-court" | "tidewater" | "hardwood" | "dune";
+export type IntroGround = "night-court" | "hardwood" | "dune";
 
 export interface IntroPoint {
   readonly title: string;
@@ -53,7 +53,7 @@ export const INTROS: readonly Intro[] = [
         body: "Open matches, clinics and events sit beside courts in the same results.",
       },
     ],
-    ground: "tidewater",
+    ground: "dune",
     destination: { tab: "find" },
   },
   {

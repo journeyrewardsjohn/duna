@@ -164,8 +164,7 @@ export function IntroSheet({
   const current = pages[index] ?? pages[0];
   if (current) seen.current.add(current.key);
   const ground = useGroundColors(current?.ground ?? "night-court");
-  const dark =
-    current?.ground === "night-court" || current?.ground === "tidewater";
+  const dark = current?.ground === "night-court";
   const last = index >= pages.length - 1;
 
   const close = () => onClose([...seen.current]);

@@ -128,7 +128,7 @@ function ThreadRow({
             paddingVertical: tokens.space["3"],
             borderRadius: tokens.radius.xl,
             backgroundColor: selected
-              ? colors.selected
+              ? colors["action-soft"]
               : pressed
                 ? colors["surface-sunken"]
                 : "transparent",
@@ -146,7 +146,7 @@ function ThreadRow({
             <Text
               numberOfLines={large ? 3 : 1}
               style={styles.shrink}
-              tone={selected ? "on-selected" : "text"}
+              tone={selected ? "on-action-soft" : "text"}
               variant="phone-body"
               weight={unread ? 700 : 600}
             >
