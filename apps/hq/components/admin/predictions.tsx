@@ -1,21 +1,14 @@
 "use client";
-
-import type { AdminPredictionOverview } from "@duna/api";
-import { Badge, Numeric } from "@duna/ui";
 import {
-  BadgeCheck,
-  BookOpenCheck,
-  ClipboardCheck,
-  Check,
-  CircleAlert,
-  Clock3,
-  Coins,
-  ExternalLink,
-  FileClock,
-  LockKeyhole,
-  Trophy,
-  UsersRound,
-} from "lucide-react";
+  Button,
+  Checkbox,
+  Chip,
+  Field,
+  Input,
+  Select,
+  Textarea,
+} from "@duna/ui/tideline";
+import type { AdminPredictionOverview } from "@duna/api";
 import { useActionState } from "react";
 import {
   determinePredictionMarketAction,
@@ -24,46 +17,26 @@ import {
   setPredictionMarketTradingStatusAction,
   updatePredictionMarketRulesAction,
   type PredictionAdminActionState,
-} from "@/components/admin/tool-actions";
-
+} from "./tool-actions";
+import { FormNotice } from "./tool-parts";
 const initialState: PredictionAdminActionState = {
   status: "idle",
   message: "",
 };
-
 const consumerOrigin =
   process.env.NEXT_PUBLIC_DUNA_WEB_URL?.replace(/\/$/, "") ??
   process.env.NEXT_PUBLIC_WEB_URL?.replace(/\/$/, "") ??
   "https://duna.coach";
-
 function ActionNotice({
   state,
 }: {
   readonly state: PredictionAdminActionState;
 }) {
-  if (state.status === "idle") return null;
-  return (
-    <p
-      className={[
-        "operator-action-notice",
-        "operator-action-notice--" + state.status,
-      ].join(" ")}
-      role={state.status === "error" ? "alert" : "status"}
-    >
-      {state.status === "success" ? (
-        <Check aria-hidden size={15} />
-      ) : (
-        <CircleAlert aria-hidden size={15} />
-      )}
-      {state.message}
-    </p>
-  );
+  return <FormNotice state={state} />;
 }
-
 function dateTimeInput(value?: string) {
   return value ? new Date(value).toISOString().slice(0, 16) : "";
 }
-
 function MarketControl({
   canManage,
   market,
@@ -84,21 +57,11 @@ function MarketControl({
     initialState,
   );
   const determined = market.status === "settled";
-
   return (
-    <details className="prediction-admin-market">
+    <details>
       <summary>
-        <span
-          className="prediction-admin-market__status"
-          data-status={market.status}
-        >
-          {determined ? (
-            <BadgeCheck aria-hidden size={17} />
-          ) : market.status === "open" ? (
-            <BookOpenCheck aria-hidden size={17} />
-          ) : (
-            <LockKeyhole aria-hidden size={17} />
-          )}
+        <span data-status={market.status}>
+          {determined ? null : market.status === "open" ? null : null}
           {determined ? "Determined" : market.status}
         </span>
         <span>
@@ -108,16 +71,16 @@ function MarketControl({
           </small>
         </span>
         <span>
-          <Numeric>{market.volumeCredits.toLocaleString("en-US")}</Numeric>
+          <span className="td-num">
+            {market.volumeCredits.toLocaleString("en-US")}
+          </span>
           <small>credit volume</small>
         </span>
-        <span>
-          <UsersRound aria-hidden size={15} /> {market.participantCount}
-        </span>
+        <span>{market.participantCount}</span>
       </summary>
 
-      <div className="prediction-admin-market__body">
-        <section className="prediction-admin-market__context">
+      <div>
+        <section>
           <div>
             <span>
               <strong>Subject</strong>
@@ -142,28 +105,23 @@ function MarketControl({
             rel="noreferrer"
             target="_blank"
           >
-            Public market <ExternalLink aria-hidden size={14} />
+            Public market
           </a>
         </section>
 
-        <div className="prediction-admin-workspace">
-          <form
-            action={rulesAction}
-            className="operator-form prediction-admin-rules"
-          >
+        <div>
+          <form action={rulesAction}>
             <input name="marketId" type="hidden" value={market.id} />
             <header>
               <div>
-                <span className="hq-eyebrow">
+                <span className="td-meta">
                   Rule version {market.rules.version}
                 </span>
                 <h3>Resolution + timing</h3>
               </div>
-              <FileClock aria-hidden size={21} />
             </header>
-            <label>
-              <span>Resolution criteria</span>
-              <textarea
+            <Field label="Resolution criteria">
+              <Textarea
                 defaultValue={market.rules.resolutionCriteria}
                 disabled={!canManage || determined}
                 minLength={12}
@@ -171,10 +129,9 @@ function MarketControl({
                 required
                 rows={4}
               />
-            </label>
-            <label>
-              <span>Verification source</span>
-              <textarea
+            </Field>
+            <Field label="Verification source">
+              <Textarea
                 defaultValue={market.rules.resolutionSource}
                 disabled={!canManage || determined}
                 minLength={5}
@@ -182,10 +139,9 @@ function MarketControl({
                 required
                 rows={2}
               />
-            </label>
-            <label>
-              <span>Close policy</span>
-              <textarea
+            </Field>
+            <Field label="Close policy">
+              <Textarea
                 defaultValue={market.rules.closePolicy}
                 disabled={!canManage || determined}
                 minLength={12}
@@ -193,66 +149,56 @@ function MarketControl({
                 required
                 rows={3}
               />
-            </label>
-            <div className="operator-form-grid operator-form-grid--two">
-              <label>
-                <span>Posted close</span>
+            </Field>
+            <div className="adm-fields">
+              <Field label="Posted close">
                 <input
                   defaultValue={dateTimeInput(market.locksAt)}
                   disabled={!canManage || determined}
                   name="locksAt"
                   type="datetime-local"
                 />
-              </label>
-              <label>
-                <span>Public note</span>
-                <input
-                  defaultValue={market.rules.publicNote}
+              </Field>
+              <Field label="Public note">
+                <Input
+                  defaultValue={String(market.rules.publicNote)}
                   disabled={!canManage || determined}
                   name="publicNote"
                 />
-              </label>
+              </Field>
             </div>
-            <label>
-              <span>Change reason</span>
-              <input
+            <Field label="Change reason">
+              <Input
                 disabled={!canManage || determined}
                 minLength={5}
                 name="reason"
                 placeholder="Why these market rules are changing"
                 required
               />
-            </label>
-            <label className="operator-confirmation">
-              <input
-                disabled={!canManage || determined}
-                name="confirmed"
-                required
-                type="checkbox"
-                value="true"
-              />
-              <span>
-                <strong>
-                  I reviewed the player-facing resolution language.
-                </strong>
-                A new immutable rule version and audit event will be created.
-              </span>
-            </label>
-            <footer className="operator-form-footer">
+            </Field>
+            <Checkbox
+              disabled={!canManage || determined}
+              name="confirmed"
+              required
+              value="true"
+              label="I reviewed the player-facing resolution language."
+              description="A new immutable rule version and audit event will be created."
+            />
+            <footer className="adm-actions">
               <ActionNotice state={rulesState} />
-              <button
-                className="hq-button hq-button--primary"
+              <Button
                 disabled={!canManage || determined || rulesPending}
                 type="submit"
+                variant="primary"
               >
                 {rulesPending ? "Saving…" : "Publish rule version"}
-              </button>
+              </Button>
             </footer>
           </form>
 
-          <aside className="prediction-admin-operations">
+          <aside>
             <section>
-              <span className="hq-eyebrow">Trading state</span>
+              <span className="td-meta">Trading state</span>
               <h3>
                 {market.status === "open" ? "Market open" : "Orders closed"}
               </h3>
@@ -261,84 +207,80 @@ function MarketControl({
                 time; set a new one in rules before publishing.
               </p>
               {!determined && market.status !== "void" && (
-                <form action={statusAction} className="operator-form">
+                <form action={statusAction}>
                   <input name="marketId" type="hidden" value={market.id} />
                   <input
                     name="action"
                     type="hidden"
                     value={market.status === "open" ? "lock" : "reopen"}
                   />
-                  <label>
-                    <span>Operator reason</span>
-                    <input
+                  <Field label="Operator reason">
+                    <Input
                       disabled={!canManage}
                       minLength={5}
                       name="reason"
                       required
                     />
-                  </label>
-                  <label className="operator-confirmation">
-                    <input
-                      disabled={!canManage}
-                      name="confirmed"
-                      required
-                      type="checkbox"
-                      value="true"
-                    />
-                    <span>
-                      <strong>
+                  </Field>
+                  <Checkbox
+                    disabled={!canManage}
+                    name="confirmed"
+                    required
+                    value="true"
+                    label={
+                      <>
                         {market.status === "open"
                           ? "Close new orders."
                           : "Reopen this market."}
-                      </strong>
-                      This state change is audit-recorded.
-                    </span>
-                  </label>
+                      </>
+                    }
+                    description="This state change is audit-recorded."
+                  />
                   <ActionNotice state={statusState} />
-                  <button
-                    className="hq-button hq-button--secondary"
+                  <Button
                     disabled={!canManage || statusPending}
                     type="submit"
+                    variant="secondary"
                   >
-                    <Clock3 aria-hidden size={15} />
                     {statusPending
                       ? "Updating…"
                       : market.status === "open"
                         ? "Lock market"
                         : "Reopen market"}
-                  </button>
+                  </Button>
                 </form>
               )}
             </section>
 
             {!determined && market.status !== "void" && (
-              <section className="prediction-admin-determine">
-                <span className="hq-eyebrow">Final result</span>
+              <section>
+                <span className="td-meta">Final result</span>
                 <h3>Mark Determined</h3>
                 <p>
                   This closes every open order, returns unmatched credits, and
                   settles every matched position. It cannot be reversed here.
                 </p>
-                <form action={determineAction} className="operator-form">
+                <form action={determineAction}>
                   <input name="marketId" type="hidden" value={market.id} />
-                  <label>
-                    <span>Verified outcome</span>
-                    <select
+                  <Field label="Verified outcome">
+                    <Select
                       defaultValue=""
                       disabled={!canManage}
                       name="resolvedSide"
                       required
-                    >
-                      <option disabled value="">
-                        Choose final outcome
-                      </option>
-                      <option value="yes">{market.yesLabel}</option>
-                      <option value="no">{market.noLabel}</option>
-                    </select>
-                  </label>
-                  <label>
-                    <span>Source + reason</span>
-                    <textarea
+                      options={[
+                        {
+                          value: "",
+                          label: "Choose final outcome",
+                          disabled: true,
+                        },
+                        { value: "yes", label: market.yesLabel },
+                        { value: "no", label: market.noLabel },
+                      ]}
+                    />
+                  </Field>
+                  <Field label="Source + reason">
+                    <Textarea
                       disabled={!canManage}
                       minLength={5}
                       name="reason"
@@ -346,42 +288,36 @@ function MarketControl({
                       required
                       rows={3}
                     />
-                  </label>
-                  <label className="operator-confirmation">
-                    <input
-                      disabled={!canManage}
-                      name="confirmed"
-                      required
-                      type="checkbox"
-                      value="true"
-                    />
-                    <span>
-                      <strong>I verified the final result.</strong>
-                      Settle all positions and close every open order.
-                    </span>
-                  </label>
+                  </Field>
+                  <Checkbox
+                    disabled={!canManage}
+                    name="confirmed"
+                    required
+                    value="true"
+                    label="I verified the final result."
+                    description="Settle all positions and close every open order."
+                  />
                   <ActionNotice state={determineState} />
-                  <button
-                    className="hq-button hq-button--primary"
+                  <Button
                     disabled={!canManage || determinePending}
                     type="submit"
+                    variant="primary"
                   >
-                    <BadgeCheck aria-hidden size={15} />
                     {determinePending ? "Settling…" : "Mark Determined"}
-                  </button>
+                  </Button>
                 </form>
               </section>
             )}
           </aside>
         </div>
 
-        <section className="prediction-admin-public">
+        <section>
           <header>
             <div>
-              <span className="hq-eyebrow">Public by handle</span>
+              <span className="td-meta">Public by handle</span>
               <h3>Predictors</h3>
             </div>
-            <Badge>{market.predictors.length}</Badge>
+            <Chip>{market.predictors.length}</Chip>
           </header>
           {market.predictors.length ? (
             <div>
@@ -403,7 +339,7 @@ function MarketControl({
           )}
         </section>
 
-        <details className="prediction-admin-history">
+        <details>
           <summary>
             Rule history · {market.ruleHistory.length} version
             {market.ruleHistory.length === 1 ? "" : "s"}
@@ -431,7 +367,6 @@ function MarketControl({
     </details>
   );
 }
-
 function ManualResultControl({
   canManage,
   match,
@@ -444,11 +379,9 @@ function ManualResultControl({
     initialState,
   );
   return (
-    <details className="prediction-admin-result">
+    <details>
       <summary>
-        <span className="prediction-admin-result__status">
-          <ClipboardCheck aria-hidden size={17} /> Needs final score
-        </span>
+        <span>Needs final score</span>
         <span>
           <strong>{match.title}</strong>
           <small>
@@ -466,49 +399,41 @@ function ManualResultControl({
           {match.marketCount} linked market{match.marketCount === 1 ? "" : "s"}
         </span>
       </summary>
-      <form
-        action={action}
-        className="operator-form prediction-admin-result__form"
-      >
+      <form action={action}>
         <input name="matchId" type="hidden" value={match.id} />
         <header>
           <div>
-            <span className="hq-eyebrow">Scraper fallback</span>
+            <span className="td-meta">Scraper fallback</span>
             <h3>Record the verified final</h3>
             <p>
               This preserves the source-backed result, stops this match from
               appearing unresolved, and determines every linked market.
             </p>
           </div>
-          <Trophy aria-hidden size={21} />
         </header>
         <fieldset disabled={!canManage || pending}>
           <legend>Winning team</legend>
-          <label className="prediction-admin-result__winner">
+          <label>
             <input name="winnerSide" required type="radio" value="A" />
             <span>{match.yesLabel}</span>
           </label>
-          <label className="prediction-admin-result__winner">
+          <label>
             <input name="winnerSide" required type="radio" value="B" />
             <span>{match.noLabel}</span>
           </label>
         </fieldset>
-        <div
-          className="prediction-admin-result__sets"
-          role="group"
-          aria-label="Final set scores"
-        >
+        <div role="group" aria-label="Final set scores">
           {[1, 2, 3].map((setNo) => (
             <label key={setNo}>
               <span>Set {setNo}</span>
-              <input
+              <Input
                 aria-label={`Set ${setNo}, ${match.yesLabel}`}
                 min="0"
                 name={`set${setNo}A`}
                 type="number"
               />
               <b>–</b>
-              <input
+              <Input
                 aria-label={`Set ${setNo}, ${match.noLabel}`}
                 min="0"
                 name={`set${setNo}B`}
@@ -517,65 +442,56 @@ function ManualResultControl({
             </label>
           ))}
         </div>
-        <div className="operator-form-grid operator-form-grid--two">
-          <label>
-            <span>Official result link (optional)</span>
-            <input
+        <div className="adm-fields">
+          <Field label="Official result link (optional)">
+            <Input
               disabled={!canManage || pending}
               name="sourceUrl"
               placeholder="https://…"
               type="url"
             />
-          </label>
-          <label>
-            <span>Verification note</span>
-            <input
+          </Field>
+          <Field label="Verification note">
+            <Input
               disabled={!canManage || pending}
               minLength={10}
               name="reason"
               placeholder="Official result confirmed at…"
               required
             />
-          </label>
+          </Field>
         </div>
-        <label className="operator-confirmation">
-          <input
-            disabled={!canManage || pending}
-            name="confirmed"
-            required
-            type="checkbox"
-            value="true"
-          />
-          <span>
-            <strong>I verified this final score and winning team.</strong>
-            This is audit-recorded and settles all linked positions.
-          </span>
-        </label>
-        <footer className="operator-form-footer">
+        <Checkbox
+          disabled={!canManage || pending}
+          name="confirmed"
+          required
+          value="true"
+          label="I verified this final score and winning team."
+          description="This is audit-recorded and settles all linked positions."
+        />
+        <footer className="adm-actions">
           <ActionNotice state={state} />
-          <button
-            className="hq-button hq-button--primary"
+          <Button
             disabled={!canManage || pending}
             type="submit"
+            variant="primary"
           >
-            <Trophy aria-hidden size={15} />
             {pending ? "Saving final…" : "Save score + determine markets"}
-          </button>
+          </Button>
         </footer>
       </form>
     </details>
   );
 }
-
 function VerifiedSettlementRun({ canManage }: { readonly canManage: boolean }) {
   const [state, action, pending] = useActionState(
     settleVerifiedPredictionMarketsAction,
     initialState,
   );
   return (
-    <section className="prediction-admin-settle">
+    <section>
       <div>
-        <span className="hq-eyebrow">Verified result sweep</span>
+        <span className="td-meta">Verified result sweep</span>
         <h2>Determine every market with a reported final</h2>
         <p>
           Rechecks all open and closed match markets against their stored
@@ -583,44 +499,36 @@ function VerifiedSettlementRun({ canManage }: { readonly canManage: boolean }) {
           waiting on a result.
         </p>
       </div>
-      <form action={action} className="operator-form">
-        <label>
-          <span>Operator reason</span>
-          <input
+      <form action={action}>
+        <Field label="Operator reason">
+          <Input
             disabled={!canManage || pending}
             minLength={10}
             name="reason"
             placeholder="Verified results reviewed after source refresh"
             required
           />
-        </label>
-        <label className="operator-confirmation">
-          <input
-            disabled={!canManage || pending}
-            name="confirmed"
-            required
-            type="checkbox"
-            value="true"
-          />
-          <span>
-            <strong>I reviewed the available final results.</strong>
-            Every eligible market will settle immediately and be audit-recorded.
-          </span>
-        </label>
+        </Field>
+        <Checkbox
+          disabled={!canManage || pending}
+          name="confirmed"
+          required
+          value="true"
+          label="I reviewed the available final results."
+          description="Every eligible market will settle immediately and be audit-recorded."
+        />
         <ActionNotice state={state} />
-        <button
-          className="hq-button hq-button--secondary"
+        <Button
           disabled={!canManage || pending}
           type="submit"
+          variant="secondary"
         >
-          <BadgeCheck aria-hidden size={15} />
           {pending ? "Checking results…" : "Determine verified markets"}
-        </button>
+        </Button>
       </form>
     </section>
   );
 }
-
 export function PredictionAdminControls({
   overview,
 }: {
@@ -640,21 +548,21 @@ export function PredictionAdminControls({
     ],
   ] as const;
   return (
-    <div className="prediction-admin">
-      <section className="prediction-admin-metrics">
+    <div>
+      <section className="adm-grid">
         {metrics.map(([label, value]) => (
           <article key={label}>
             <span>{label}</span>
-            <Numeric>{value}</Numeric>
+            <span className="td-num">{value}</span>
           </article>
         ))}
       </section>
       <VerifiedSettlementRun canManage={overview.canManage} />
       {overview.manualResultMatches.length > 0 && (
-        <section className="prediction-admin-list prediction-admin-results">
+        <section>
           <header>
             <div>
-              <span className="hq-eyebrow">Result recovery</span>
+              <span className="td-meta">Result recovery</span>
               <h2>Markets waiting on a score</h2>
               <p>
                 Use a verified final when a professional scraper has not
@@ -662,9 +570,9 @@ export function PredictionAdminControls({
                 public match result and settles linked markets together.
               </p>
             </div>
-            <Badge tone="warning">
+            <Chip tone="warning">
               {overview.manualResultMatches.length} waiting
-            </Badge>
+            </Chip>
           </header>
           <div>
             {overview.manualResultMatches.map((match) => (
@@ -677,20 +585,19 @@ export function PredictionAdminControls({
           </div>
         </section>
       )}
-      <section className="prediction-admin-list">
+      <section>
         <header>
           <div>
-            <span className="hq-eyebrow">Market operations</span>
+            <span className="td-meta">Market operations</span>
             <h2>Rules, orders + settlement</h2>
             <p>
               Inspect public participation, version player-facing rules, pause
               trading, and determine only from a verified result.
             </p>
           </div>
-          <Badge tone={overview.canManage ? "positive" : "neutral"}>
-            <Coins aria-hidden size={13} />
+          <Chip tone={overview.canManage ? "positive" : "neutral"}>
             {overview.canManage ? "SuperAdmin controls" : "Read only"}
-          </Badge>
+          </Chip>
         </header>
         <div>
           {overview.markets.map((market) => (
@@ -701,7 +608,9 @@ export function PredictionAdminControls({
             />
           ))}
           {!overview.markets.length && (
-            <p className="hq-empty">No prediction markets have been created.</p>
+            <p className="adm-quiet adm-empty">
+              No prediction markets have been created.
+            </p>
           )}
         </div>
       </section>

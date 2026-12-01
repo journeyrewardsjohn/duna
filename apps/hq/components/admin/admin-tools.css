@@ -360,6 +360,12 @@
       border-radius: var(--td-radius-md);
     }
 
+    .adm-tool :where([role="group"] label) {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
     .adm-tool :where(label:has(> input)) {
       display: flex;
       align-items: flex-start;

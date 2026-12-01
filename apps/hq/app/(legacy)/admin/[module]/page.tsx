@@ -6,7 +6,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { getServerCaller } from "@/lib/api";
 
 /** The admin tools still on the older design (a separate package rebuilds them). */
-const legacyAdminTools = new Set<string>(["predictions", "video", "vision"]);
+const legacyAdminTools = new Set<string>(["video", "vision"]);
 
 export async function generateMetadata({
   params,
@@ -36,15 +36,11 @@ export default async function AdminModulePage({
     module === "vision"
       ? caller.admin.visionOverview()
       : Promise.resolve(undefined),
-    module === "predictions"
-      ? caller.admin.predictionMarkets()
-      : Promise.resolve(undefined),
   ])
-    .then(([overview, video, vision, predictions]) => ({
+    .then(([overview, video, vision]) => ({
       overview,
       video,
       vision,
-      predictions,
     }))
     .catch((error: unknown) => {
       if (
@@ -64,7 +60,6 @@ export default async function AdminModulePage({
       <AdminPanel
         module={module as AdminModule}
         overview={result.overview}
-        predictions={result.predictions}
         video={result.video}
         vision={result.vision}
       />

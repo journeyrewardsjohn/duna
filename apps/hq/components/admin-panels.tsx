@@ -42,7 +42,6 @@ import { OrganizationVideoAllowanceControls } from "./organization-video-allowan
 import { OrganizationAccessControls } from "./organization-access-controls";
 import { VideoAdminControls } from "./video-admin-controls";
 import { VisionModelAdmin } from "./vision-model-admin";
-import { PredictionAdminControls } from "./prediction-admin-controls";
 
 const adminMetricIcons = [
   WalletCards,
@@ -501,13 +500,11 @@ export function AdminPanel({
   module,
   video,
   vision,
-  predictions,
 }: {
   readonly module: AdminModule;
   readonly overview: AdminOverviewData;
   readonly video?: AdminVideoOverview;
   readonly vision?: AdminVisionOverview;
-  readonly predictions?: AdminPredictionOverview;
 }) {
   if (module === "overview") return null;
   const content = copy[module];
@@ -563,9 +560,7 @@ export function AdminPanel({
         <Badge>{module}</Badge>
       </section>
 
-      {module === "predictions" && predictions ? (
-        <PredictionAdminControls overview={predictions} />
-      ) : module === "video" && video ? (
+      {module === "video" && video ? (
         <VideoAdminControls overview={video} />
       ) : module === "vision" && vision ? (
         <VisionModelAdmin overview={vision} />
