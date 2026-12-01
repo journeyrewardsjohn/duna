@@ -17,6 +17,8 @@ const DEFAULTS: CheckInSettings = {
   autoConfirm: false,
   autoConfirmSeconds: 3,
   selfCheckIn: false,
+  arrivalCheckIn: true,
+  arrivalRadiusMeters: 150,
 };
 
 /**

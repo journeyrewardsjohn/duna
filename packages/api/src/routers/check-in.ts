@@ -62,6 +62,7 @@ import {
   selfCheckIn,
   setCheckInSettings,
 } from "../services/check-in";
+import { pushArrivalActivity } from "../services/arrival";
 import { replaceMemberPass } from "../services/check-in/pass";
 import { usesDemoData } from "../services/data-source";
 
@@ -115,6 +116,28 @@ async function idempotent<T extends object>(input: {
         })
       ).result,
   );
+}
+
+/** A check-in changes "who's here": bring the coach's Lock Screen up to date. */
+async function afterCheckIn<
+  T extends {
+    readonly status: string;
+    readonly target?: { readonly kind: string; readonly id: string };
+  },
+>(organizationId: string, now: Date, result: T): Promise<T> {
+  const target = result.target;
+  if (
+    result.status === "checked-in" &&
+    target &&
+    (target.kind === "session" || target.kind === "catalog-session")
+  ) {
+    await pushArrivalActivity({
+      organizationId,
+      target: { kind: target.kind, id: target.id },
+      now,
+    }).catch(() => undefined);
+  }
+  return result;
 }
 
 const holds = (actor: ApiActor, scope: string) =>
@@ -200,22 +223,26 @@ export const checkInOperatorRouter = router({
         procedure: "confirm",
         key: input.idempotencyKey,
         request: input,
-        execute: () =>
-          confirmCheckIn({
-            actor: ctx.actor,
-            organizationId: ctx.organizationId,
-            personId: input.personId,
-            target: input.target,
-            override: input.override,
-            placeId: input.placeId,
-            at: new Date(input.at),
-            surface: input.surface,
-            method: input.method,
-            idempotencyKey: input.idempotencyKey,
-            requestId: ctx.requestId,
-            ipAddress: ctx.ipAddress,
-            now: ctx.now,
-          }),
+        execute: async () =>
+          afterCheckIn(
+            ctx.organizationId,
+            ctx.now,
+            await confirmCheckIn({
+              actor: ctx.actor,
+              organizationId: ctx.organizationId,
+              personId: input.personId,
+              target: input.target,
+              override: input.override,
+              placeId: input.placeId,
+              at: new Date(input.at),
+              surface: input.surface,
+              method: input.method,
+              idempotencyKey: input.idempotencyKey,
+              requestId: ctx.requestId,
+              ipAddress: ctx.ipAddress,
+              now: ctx.now,
+            }),
+          ),
       });
     }),
 
@@ -337,8 +364,8 @@ export const checkInOperatorRouter = router({
 
 export const checkInPlayerRouter = router({
   /**
-   * A member checks themselves in from their own phone. Refusals name what
-   * to do first (pay, sign, wait). No app screen calls this yet.
+   * A member checks themselves in from their own phone (the arrival sheet
+   * in the Player app). Refusals name what to do first (pay, sign, wait).
    */
   self: protectedProcedure
     .use(
@@ -367,19 +394,26 @@ export const checkInPlayerRouter = router({
         ctx,
         procedure: "self",
         key: input.idempotencyKey,
-        request: input,
-        execute: () =>
-          selfCheckIn({
-            actor: ctx.actor,
-            organizationId: input.organizationId,
-            target: input.target,
-            placeId: input.placeId,
-            at: new Date(input.at),
-            idempotencyKey: input.idempotencyKey,
-            requestId: ctx.requestId,
-            ipAddress: ctx.ipAddress,
-            now: ctx.now,
-          }),
+        // The position is compared and dropped: not even its hash is kept.
+        request: { ...input, arrival: input.arrival ? "sent" : undefined },
+        execute: async () =>
+          afterCheckIn(
+            input.organizationId,
+            ctx.now,
+            await selfCheckIn({
+              actor: ctx.actor,
+              organizationId: input.organizationId,
+              target: input.target,
+              placeId: input.placeId,
+              arrival: input.arrival,
+              forPersonId: input.forPersonId,
+              at: new Date(input.at),
+              idempotencyKey: input.idempotencyKey,
+              requestId: ctx.requestId,
+              ipAddress: ctx.ipAddress,
+              now: ctx.now,
+            }),
+          ),
       });
     }),
 });

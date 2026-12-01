@@ -242,6 +242,8 @@ export const demoCheckInSettings = {
   autoConfirm: false,
   autoConfirmSeconds: 3,
   selfCheckIn: false,
+  arrivalCheckIn: true,
+  arrivalRadiusMeters: 150,
 } as const;
 
 function localDate(now: Date): string {

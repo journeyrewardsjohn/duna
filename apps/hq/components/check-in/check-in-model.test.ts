@@ -45,6 +45,8 @@ const resolve = (overrides: Partial<CheckInResolve> = {}): CheckInResolve => ({
     autoConfirm: false,
     autoConfirmSeconds: 3,
     selfCheckIn: false,
+  arrivalCheckIn: true,
+  arrivalRadiusMeters: 150,
   },
   resolvedAt: "2026-12-02T00:40:00.000Z",
   ...overrides,
