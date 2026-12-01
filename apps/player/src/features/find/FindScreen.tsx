@@ -357,7 +357,7 @@ export function FindList({
             testID="find-band"
           >
             <View style={styles.titleWords}>
-              <Title style={{ color: colors["on-sf"] }}>Find</Title>
+              <Title>Find</Title>
               <Text
                 style={{ color: colors["on-sf-muted"] }}
                 variant="phone-meta"
