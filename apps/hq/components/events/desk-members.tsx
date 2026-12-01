@@ -146,6 +146,8 @@ export function NonMemberEntry({
         );
       });
 
+  const holdsInput =
+    picked !== null || search.query.trim() !== "" || reason.trim() !== "";
   const rules = load.state === "ready" ? load.data : undefined;
   const members = rules
     ? [
@@ -163,7 +165,17 @@ export function NonMemberEntry({
       <Button onClick={() => setOpen(true)} variant="ghost">
         Let a non-member enter
       </Button>
-      <Dialog {...inline.hostProps} onOpenChange={setOpen} open={open}>
+      <Dialog
+        {...inline.hostProps}
+        // On a phone this is a bottom sheet that closes when it is swiped or
+        // scrolled out of view. Its content changes height at every step
+        // (results arrive, a person is chosen, the review), and a scroll
+        // that lands in that moment used to close it with the person's
+        // input. While it holds input only its own buttons close it.
+        dismissible={inline.hostProps.dismissible && !holdsInput}
+        onOpenChange={setOpen}
+        open={open}
+      >
         <DialogContent
           description="For a members-only event or division: let one named person enter without a membership."
           title="Let a non-member enter"

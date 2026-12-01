@@ -128,7 +128,9 @@ test("a coach sees participation and attendance, and no money anywhere", async (
     await expect(page.locator("main")).not.toContainText(CURRENCY);
     await expect(page.locator("main")).not.toContainText("Collected");
   }
-  await page.goto(hq("/reports"));
+  // Ninety days, not the default month: on the first days of a month nothing
+  // has been attended yet and the attendance line is rightly absent.
+  await page.goto(hq("/reports?period=last-90-days"));
   await expect(
     page.getByRole("heading", { level: 2, name: "How busy were we?" }),
   ).toBeVisible();
