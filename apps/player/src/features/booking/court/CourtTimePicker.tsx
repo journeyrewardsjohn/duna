@@ -619,7 +619,7 @@ function PriorityAlert({
           ? note
           : (note ??
             (client
-              ? "Duna tells you when a court opens on this day. One alert is included; Duna Plus adds more."
+              ? "Duna tells you when a court opens on this day. One alert is included; Duna Premium allows more at a time."
               : "Sign in to set an alert."))
       }
       disabled={!client || busy || created === key}
@@ -641,7 +641,7 @@ function PriorityAlert({
             setCreated(key);
             setNote(
               result.premiumRequired
-                ? "Your free alert is on. Duna Plus adds more alerts at once."
+                ? "Your one included alert is already on. Duna Premium allows more at a time: see it in your profile, under Memberships and billing."
                 : "Alert on. Duna tells you when a matching court opens.",
             );
           })

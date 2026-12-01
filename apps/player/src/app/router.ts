@@ -312,6 +312,18 @@ export const ROUTES = {
     "Your picks, your record and your free-play credits",
     { legacy: false, listed: false, ownTitle: true, band: "night-court" },
   ),
+  // Duna Premium (PREMIUM-IAP): the plan the person has, what Premium
+  // includes and, on iPhone, buying it through Apple's in-app purchase.
+  // Every "Premium is needed" in the app opens it with what the person was
+  // doing in `subject`; Back returns there. Also reached from the profile
+  // (Memberships and billing) and Performance in depth; never listed.
+  premium: route(
+    "connect",
+    "Duna Premium",
+    "member-card",
+    "Your plan, and what Premium includes",
+    { legacy: false, listed: false, ownTitle: true, chrome: "screen" },
+  ),
   account: route(
     "connect",
     "Account",

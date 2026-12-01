@@ -11,7 +11,7 @@
 import * as SecureStore from "expo-secure-store";
 import { log, report } from "@duna/observability";
 import type { MembershipPassData } from "@duna/tideline-core";
-import { parseSavedPass, type Saved } from "./saved-pass";
+import { isSavablePassCode, parseSavedPass, type Saved } from "./saved-pass";
 
 const KEY = "duna.wallet.pass.v1";
 
@@ -31,8 +31,7 @@ export async function savePass(
   personId: string,
   pass: MembershipPassData,
 ): Promise<void> {
-  if (pass.rotation !== "static" || !pass.code.startsWith("duna:member:v1:"))
-    return;
+  if (pass.rotation !== "static" || !isSavablePassCode(pass.code)) return;
   const value: Saved = {
     personId,
     code: pass.code,

@@ -451,9 +451,12 @@ function statusLabel(status: string | undefined): string | undefined {
 export function SubscriptionsSheet({
   visible,
   onClose,
+  onPremium,
 }: {
   readonly visible: boolean;
   readonly onClose: () => void;
+  /** Closes the sheet and opens the Duna Premium screen. */
+  readonly onPremium?: () => void;
 }) {
   const { client, mode, organizationWallets, refresh, settings } =
     usePlayerRuntime();
@@ -613,6 +616,30 @@ export function SubscriptionsSheet({
           period="Complimentary access, no recurring charge"
           title={settings.dunaPlus.label}
         />
+      ) : settings?.dunaPlus.active ? (
+        // Paid, and not through Duna Pay: bought in the app, billed by Apple.
+        <MembershipCard
+          owner="Duna"
+          period="Billed by Apple through the App Store"
+          status="Active"
+          title={settings.dunaPlus.label}
+        >
+          {onPremium ? (
+            <View style={styles.actions}>
+              <SheetButton
+                kind="quiet"
+                label="Open Duna Premium"
+                onPress={onPremium}
+              />
+            </View>
+          ) : null}
+        </MembershipCard>
+      ) : onPremium ? (
+        <SheetButton
+          kind="quiet"
+          label="See Duna Premium"
+          onPress={onPremium}
+        />
       ) : null}
 
       {organizationMemberships.map((organization) => {
@@ -694,7 +721,7 @@ export function SubscriptionsSheet({
       })}
 
       {!dunaMembership &&
-      settings?.dunaPlus.kind !== "complimentary" &&
+      !settings?.dunaPlus.active &&
       organizationMemberships.length === 0 ? (
         <Card>
           <Text variant="phone-heading">No memberships yet</Text>

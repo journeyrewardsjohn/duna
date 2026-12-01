@@ -24,6 +24,9 @@ the per-domain seams below; nobody else edits those files.
 | `live`              | LIVE         | `operator.live`, `player.live`, `public.live` (Duna Live, tournament day)   |
 | `live-event`        | LIVE-API-2   | spread into the three `live` routers; adds `player.live.scoring`            |
 | `stream-hosts`      | STREAM-ALLOW | `admin.streamHosts` (Super Admin only), `public.live.streamServices`        |
+| `check-in`          | CHECKIN      | `operator.checkIn`, `player.checkIn` (smart check-in, the pass code)        |
+| `brand`             | BRAND        | `operator.brand`, `player.brand` (logo, membership card backgrounds)        |
+| `premium-iap`       | PREMIUM-IAP  | `player.premium` (Duna Premium through Apple's in-app purchase)             |
 | flags (R3)          | R3           | `public.flags` (`public.flags.enabled`)                                     |
 | readiness (R3)      | R3           | `admin.readiness` (`admin.readiness.providers`, Super Admin only)           |
 

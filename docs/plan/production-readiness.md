@@ -162,7 +162,7 @@ Names `EXPO_PUBLIC_MAPBOX_API_TOKEN` (native, public `pk.` token), `MAPBOX_API_T
 
 ### 1.19 Higgsfield (image/video generation)
 
-`HIGGSFIELD_API_TOKEN`, `HIGGSFIELD_WORKSPACE_ID`, optional `HIGGSFIELD_API_URL` (default `https://fnf-api-gw.higgsfield.ai/fnf`); operator tooling uses `HF_CREDENTIALS`, `HIGGSFIELD_BIN`, `DUNA_MEDIA_CONCURRENCY`. Server-only; route `/api/product-media/generate` (HQ). Not set in web Production (HQ unknown).
+`HIGGSFIELD_API_TOKEN`, `HIGGSFIELD_WORKSPACE_ID`, optional `HIGGSFIELD_API_URL` (default `https://fnf-api-gw.higgsfield.ai/fnf`) and `HIGGSFIELD_CARD_VIDEO_MODEL` (default `seedance1_5`; club card backgrounds, `docs/product/club-brand.md`); operator tooling uses `HF_CREDENTIALS`, `HIGGSFIELD_BIN`, `DUNA_MEDIA_CONCURRENCY`. Server-only; route `/api/product-media/generate` (HQ). Not set in web Production (HQ unknown).
 
 ### 1.20 Sendblue (iMessage)
 
@@ -432,6 +432,7 @@ Command: `vercel env ls production --scope suttonx --cwd <linked duna-web dir>` 
 44. [RFF] Deploy the voice workers (`apps/voice-agent`) somewhere with `LIVEKIT_*` and `OPENAI_API_KEY`; confirm LiveKit Cloud project agent names.
 45. [RFF] Stand up the Vision worker GPU host and set `DUNA_CONTROL_PLANE_URL`, model bundle, R2 creds; keep the Ed25519 signer offline.
 46. [REC] Higgsfield: set `HIGGSFIELD_API_TOKEN`, `HIGGSFIELD_WORKSPACE_ID` in HQ if product-media generation ships.
+    - BRAND (1 December 2026): the same two settings, in the **HQ** project, turn on membership card backgrounds and "Improve it" for logos (Club setup › Identity). Also needed there, and already used by other HQ features: `BLOB_READ_WRITE_TOKEN` (file storage) and `CRON_SECRET` (the once-a-minute job `/api/cron/card-backgrounds`). Optional: `HIGGSFIELD_CARD_VIDEO_MODEL` (default `seedance1_5`). Until they are set the studio shows the honest not-set-up state and nothing is called. The video call has not been exercised against the live service: watch the first request. See `docs/product/club-brand.md`.
 
 ### Messaging (email, SMS, iMessage, WhatsApp, push)
 
@@ -456,6 +457,7 @@ Command: `vercel env ls production --scope suttonx --cwd <linked duna-web dir>` 
 55. [RBL] Identifiers: enable capabilities on `com.duna.player` (HealthKit + background delivery, Push, Live Activities, App Groups `group.com.duna.player`, Apple Pay merchant, Associated Domains if used) and `com.duna.pro` (Push, App Groups `group.com.duna.pro`, Tap to Pay); also the widget and Watch bundle ids.
 56. [RFF] Request Apple's Tap to Pay on iPhone entitlement for `com.duna.pro` (development and distribution), then regenerate profiles (`eas credentials`).
 57. [RBL] APNs: create one APNs auth key (.p8) with Live Activities support; set `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_PRIVATE_KEY`, bundle ids (already set in web Production); also set in `duna-hq` if HQ sends Live Activities.
+    57a. [PREMIUM-IAP] Duna Premium in-app purchase is off until the owner creates the four subscriptions in App Store Connect and sets `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_PRIVATE_KEY` on web Production, pastes the notification URL `https://duna.coach/api/apple/app-store/notifications`, and ships a new native Player build (new native library `expo-iap`). Migration `0132_premium_iap`. Every step, the prices to pick and the sandbox test script: `docs/product/premium-in-app-purchase.md`. Sandbox purchases (App Review, TestFlight) are accepted on production while `APPLE_IAP_ALLOW_SANDBOX` is on (the default), for as long as Apple says they are active, stored as `sandbox`, labelled "Test purchase", never revenue.
 58. [RFF] Wallet: confirm Pass Type ID `pass.com.duna.tournament` certificate is current; add `APPLE_WALLET_MEMBER_*` if membership cards use a different pass type.
 59. [RBL] Add `PrivacyInfo.xcprivacy` data (via `ios.privacyManifests` in `app.json`) for both apps (engineering), then rebuild. Engineering part done in M-P0 (required-reason APIs, no tracking); the TestFlight steps and the App Store Connect checklist are in `docs/mobile/RELEASE.md`.
 60. [RBL] EAS: define `EXPO_PUBLIC_*` in the EAS "production" environment for both projects (needed for `eas update`); set `submit.production.ios.ascAppId` (Player 6796792115, Pro 6796792651) in each `eas.json` (engineering).

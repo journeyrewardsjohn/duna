@@ -49,6 +49,7 @@ export const COLD_PARENTS = {
   ai: null,
   wallet: null,
   predictions: "wallet",
+  premium: "wallet",
   account: null,
 } as const satisfies Record<RouteKey, RouteKey | null>;
 

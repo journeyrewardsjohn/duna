@@ -44,7 +44,10 @@ import { messagingRouter } from "./messaging-router";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
 import { streamHostsAdminRouter } from "./routers/stream-hosts";
+import { premiumIapPlayerRouter } from "./routers/premium-iap";
+import { loadAppleEntitlementSafely } from "./services/premium-iap";
 import { setupOperatorRouter } from "./routers/setup";
+import { brandOperatorRouter, brandPlayerRouter } from "./routers/brand";
 import { payOperatorRouter } from "./routers/pay";
 import { teamAvailabilityOperatorRouter } from "./routers/team-availability";
 import { scheduleOperatorRouter } from "./routers/schedule";
@@ -84,6 +87,7 @@ import {
   addScorePlayerRouter,
   addScorePublicRouter,
 } from "./routers/add-score";
+import { checkInOperatorRouter, checkInPlayerRouter } from "./routers/check-in";
 import { invitesPlayerRouter } from "./routers/invites";
 import {
   connectOperatorRouter,
@@ -8657,6 +8661,15 @@ const playerRouter = router({
                 "A Premium membership already exists. Use billing management to change plans.",
             });
           }
+          // PREMIUM-IAP: never sell a second subscription to someone who
+          // already has Premium through the App Store.
+          if (await loadAppleEntitlementSafely(ctx.actor!.personId, ctx.now)) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "You already have Premium through the App Store. Change or cancel it in your Apple Account's subscriptions on your iPhone.",
+            });
+          }
           return {
             ...(await createDunaPlusCheckout({
               personId: ctx.actor!.personId,
@@ -8816,6 +8829,8 @@ const playerRouter = router({
   // W3-0 seams (schema steward): fees and Premium, households, terms.
   fees: feesPlayerRouter,
   households: householdsPlayerRouter,
+  // BRAND: published membership card backgrounds for a member's cards.
+  brand: brandPlayerRouter,
   legal: legalPlayerRouter,
   participation: participationPlayerRouter,
   lessons: lessonsPlayerRouter,
@@ -8825,6 +8840,10 @@ const playerRouter = router({
   invites: invitesPlayerRouter,
   // LIVE-API: my event day, follows, call opened, hide from event search.
   live: livePlayerRouter,
+  // CHECKIN: a member checks themselves in (the arrival seam).
+  checkIn: checkInPlayerRouter,
+  // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
+  premium: premiumIapPlayerRouter,
   // CONNECT: club websites the member is signed in to, and what a club
   // website may read about its member (./routers/connect.ts).
   connect: connectPlayerRouter,
@@ -14406,6 +14425,8 @@ const operatorRouter = router({
     ),
   // R3 domain seams: code lives in ./routers/<domain>.ts (see ./routers/README.md).
   setup: setupOperatorRouter,
+  // BRAND: the club's logo and membership card backgrounds.
+  brand: brandOperatorRouter,
   pay: payOperatorRouter,
   teamAvailability: teamAvailabilityOperatorRouter,
   teamPay: teamPayOperatorRouter,
@@ -14436,6 +14457,8 @@ const operatorRouter = router({
   marketing: marketingOperatorRouter,
   // LIVE-API: the event-day desk, results, courts, calls (./routers/live.ts).
   live: liveOperatorRouter,
+  // CHECKIN: one scan of a pass checks a person in to the right thing.
+  checkIn: checkInOperatorRouter,
 });
 
 const agentConfirmationSchema = z.object({

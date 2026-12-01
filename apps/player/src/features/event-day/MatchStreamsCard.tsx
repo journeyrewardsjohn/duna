@@ -16,7 +16,7 @@
 import { report } from "@duna/observability";
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   AdaptiveSheet,
@@ -31,7 +31,9 @@ import {
 import type { DunaApiClient } from "../../../mobile-api";
 import { VideoPlayerModal, type VideoSummary } from "../../../video-studio";
 import { SheetTopRow } from "../../shared/BackControl";
+import { RouteFocusContext } from "../../app/ShellContext";
 import { Card } from "../../app/ui";
+import { PremiumDoor } from "../premium/PremiumDoor";
 import { Button } from "../messages/parts";
 import { DunaTextInput } from "../score/duna-text";
 import {
@@ -85,6 +87,8 @@ export function MatchStreamsCard({
   const { colors, tokens } = useTheme();
   const haptics = useHaptics();
   const [options, setOptions] = useState<Options>();
+  // Coming back to the match (from the Premium screen, say) asks again.
+  const focused = useContext(RouteFocusContext);
   const [local, setLocal] = useState<LocalStreamChanges>(NO_LOCAL_CHANGES);
   const [chosen, setChosen] = useState<string>();
   const [adding, setAdding] = useState(false);
@@ -142,7 +146,7 @@ export function MatchStreamsCard({
     return () => {
       active = false;
     };
-  }, [client, matchId, preview, refreshKey]);
+  }, [client, focused, matchId, preview, refreshKey]);
 
   const items = useMemo(
     () =>
@@ -466,9 +470,18 @@ export function MatchStreamsCard({
           testID="match-stream-add"
         />
       ) : options?.message ? (
-        <Text testID="match-stream-refusal" tone="text-2" variant="phone-meta">
-          {options.message}
-        </Text>
+        <>
+          <Text
+            testID="match-stream-refusal"
+            tone="text-2"
+            variant="phone-meta"
+          >
+            {options.message}
+          </Text>
+          {options.refusal === "premium_required" ? (
+            <PremiumDoor reason="stream" testID="match-stream-premium" />
+          ) : null}
+        </>
       ) : !signedIn ? (
         <Text tone="text-2" variant="phone-meta">
           Sign in to add a stream or report one.

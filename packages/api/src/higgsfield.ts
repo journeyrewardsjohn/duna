@@ -253,6 +253,52 @@ export async function createHiggsfieldImage(input: {
   return camelizeJob(job, "queued");
 }
 
+/**
+ * Starts a video job from a start frame. Passing the same image as the end
+ * frame makes the result a loop (the model returns to where it began).
+ *
+ * The path and parameter names follow the image call above and the
+ * provider's command-line tool (`<job_type>`, `aspect_ratio`, `duration`,
+ * `resolution`, start and end frame). They have not yet been exercised
+ * against the live developer API from Duna: watch the first production run.
+ */
+export async function createHiggsfieldVideo(input: {
+  readonly jobType: string;
+  readonly prompt: string;
+  readonly startImageId: string;
+  /** The same id as `startImageId` for a seamless loop. */
+  readonly endImageId?: string;
+  readonly aspectRatio: "16:9" | "4:3" | "1:1";
+  readonly durationSeconds: number;
+  readonly resolution: "480p" | "720p";
+  readonly idempotencyKey?: string;
+}): Promise<HiggsfieldJob> {
+  if (!/^[a-z0-9_]{2,48}$/.test(input.jobType)) {
+    throw new HiggsfieldError(
+      "PROVIDER_REQUEST_FAILED",
+      "The video model name is not valid.",
+    );
+  }
+  const reference = (id: string) => ({ id, type: "media_input" });
+  const job = await providerRequest<Record<string, unknown>>({
+    path: `/developer/v2alpha/videos/${input.jobType}/generations`,
+    method: "POST",
+    idempotencyKey: input.idempotencyKey ?? randomUUID(),
+    body: {
+      params: {
+        prompt: input.prompt,
+        aspect_ratio: input.aspectRatio,
+        duration: input.durationSeconds,
+        resolution: input.resolution,
+        with_sound: false,
+        start_image: reference(input.startImageId),
+        ...(input.endImageId ? { end_image: reference(input.endImageId) } : {}),
+      },
+    },
+  });
+  return camelizeJob(job, "queued");
+}
+
 export async function getHiggsfieldJob(id: string): Promise<HiggsfieldJob> {
   const job = await providerRequest<Record<string, unknown>>({
     path: `/developer/v2alpha/jobs/${encodeURIComponent(id)}`,

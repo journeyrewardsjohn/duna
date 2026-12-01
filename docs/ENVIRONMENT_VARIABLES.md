@@ -171,20 +171,21 @@ be mixed in source.
 
 ## AI, research, Sand data, and media generation
 
-| Name                                   | Class                  | Purpose                                                                             |
-| -------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------- |
-| `AI_GATEWAY_API_KEY`                   | Server secret          | Vercel AI Gateway credential outside workload identity                              |
-| `VERCEL_OIDC_TOKEN`                    | Provider/system secret | Short-lived Vercel workload identity used by Gateway-capable code                   |
-| `OPENAI_API_KEY`                       | Server secret          | OpenAI Agents/LiveKit paths that are explicitly direct-provider                     |
-| `DUNA_AI_MODEL`                        | Server config          | Duna messaging/support agent model                                                  |
-| `DUNA_SAFETY_MODEL`                    | Server config          | Youth/safety screening model                                                        |
-| `DUNA_COPILOT_MODEL`                   | Server config          | Duna CoPilot model: `openai/gpt-5.6-sol` or `moonshotai/kimi-k3` through AI Gateway |
-| `OPENAI_ZERO_DATA_RETENTION_CONFIRMED` | Server config          | Fail-closed environment attestation for minor-content provider use                  |
-| `FIRECRAWL_API_KEY`                    | Server secret          | Firecrawl access for rendered/source research                                       |
-| `SAND_SCRAPER_ENGINE`                  | Server config          | Explicit native/scraper selection                                                   |
-| `DUNA_MEDIA_CONCURRENCY`               | Tool config            | Bounded media-generation script concurrency                                         |
-| `HF_CREDENTIALS`                       | Server/tool secret     | Higgsfield product-media generation credentials                                     |
-| `HIGGSFIELD_BIN`                       | Tool config            | Optional local Higgsfield CLI path override                                         |
+| Name                                   | Class                  | Purpose                                                                                                       |
+| -------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `AI_GATEWAY_API_KEY`                   | Server secret          | Vercel AI Gateway credential outside workload identity                                                        |
+| `VERCEL_OIDC_TOKEN`                    | Provider/system secret | Short-lived Vercel workload identity used by Gateway-capable code                                             |
+| `OPENAI_API_KEY`                       | Server secret          | OpenAI Agents/LiveKit paths that are explicitly direct-provider                                               |
+| `DUNA_AI_MODEL`                        | Server config          | Duna messaging/support agent model                                                                            |
+| `DUNA_SAFETY_MODEL`                    | Server config          | Youth/safety screening model                                                                                  |
+| `DUNA_COPILOT_MODEL`                   | Server config          | Duna CoPilot model: `openai/gpt-5.6-sol` or `moonshotai/kimi-k3` through AI Gateway                           |
+| `OPENAI_ZERO_DATA_RETENTION_CONFIRMED` | Server config          | Fail-closed environment attestation for minor-content provider use                                            |
+| `FIRECRAWL_API_KEY`                    | Server secret          | Firecrawl access for rendered/source research                                                                 |
+| `SAND_SCRAPER_ENGINE`                  | Server config          | Explicit native/scraper selection                                                                             |
+| `DUNA_MEDIA_CONCURRENCY`               | Tool config            | Bounded media-generation script concurrency                                                                   |
+| `HF_CREDENTIALS`                       | Server/tool secret     | Higgsfield product-media generation credentials                                                               |
+| `HIGGSFIELD_BIN`                       | Tool config            | Optional local Higgsfield CLI path override                                                                   |
+| `HIGGSFIELD_CARD_VIDEO_MODEL`          | HQ server              | Optional video model name for club card backgrounds (default `seedance1_5`); see `docs/product/club-brand.md` |
 
 Gateway model selectors (server config, provider-qualified values):
 
@@ -357,6 +358,30 @@ APNS_PRO_BUNDLE_ID
 `APNS_BUNDLE_ID` is the legacy Player fallback. New multi-app environments
 should set the explicit Player and Pro bundle names. `APNS_PRIVATE_KEY` is
 server-only `.p8` material.
+
+## Duna Premium in-app purchase (App Store)
+
+```text
+APPLE_IAP_ISSUER_ID
+APPLE_IAP_KEY_ID
+APPLE_IAP_PRIVATE_KEY
+APPLE_IAP_BUNDLE_ID
+APPLE_IAP_APP_APPLE_ID
+APPLE_IAP_ALLOW_SANDBOX
+```
+
+Server-side only, read in `packages/api/src/services/premium-iap/config.ts`.
+The first three are the In-App Purchase key from App Store Connect (Users and
+Access › Integrations › In-App Purchase): the issuer id, the key id and the
+`.p8` file as text. Until all three are set, `player.premium.status` says
+in-app purchase is not available and the Player app does not offer it.
+`APPLE_IAP_BUNDLE_ID` defaults to `com.duna.player`. `APPLE_IAP_APP_APPLE_ID`
+is optional: when set, production notifications must carry it. `APPLE_IAP_ALLOW_SANDBOX` is on unless set to `false`: a production deployment
+then also accepts purchases from Apple's test environment (App Review and
+TestFlight buy there), for as long as Apple says they are active, stored as
+`sandbox`, shown as "Test purchase" and never revenue. A Preview deployment
+accepts test purchases only. The owner's steps are in
+`docs/product/premium-in-app-purchase.md`.
 
 Optional Expo Push access tokens:
 

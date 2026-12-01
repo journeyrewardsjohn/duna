@@ -3,6 +3,7 @@
 import {
   CLUB_COLOUR_ART,
   cardArtPalette,
+  cardLoopDecision,
   dunaArtPiece,
   type CardArtPiece,
   type CardArtSource,
@@ -336,8 +337,58 @@ function startLoop(animator: Animator): () => void {
 }
 
 interface NavigatorHints {
-  connection?: { saveData?: boolean };
+  connection?: { saveData?: boolean; type?: string; effectiveType?: string };
   getBattery?: () => Promise<{ charging: boolean; level: number }>;
+}
+
+/** What the browser says about power and data, for `cardLoopDecision`. */
+export interface CardLoopHints {
+  /** False until read after hydration: posters always come first. */
+  readonly known: boolean;
+  readonly lowPower: boolean;
+  readonly dataSaver: boolean;
+  readonly cellular: boolean;
+}
+
+/**
+ * Power and data hints for a card's video loop: a battery under 20 % that is
+ * not charging (the web's nearest thing to Low Power Mode), data saver or
+ * "reduce data", and a cellular (or 3G-and-slower) connection where the
+ * browser reports one.
+ */
+export function useCardLoopHints(): CardLoopHints {
+  const [hints, setHints] = useState<CardLoopHints>({
+    known: false,
+    lowPower: false,
+    dataSaver: false,
+    cellular: false,
+  });
+  useEffect(() => {
+    let live = true;
+    const browser = navigator as Navigator & NavigatorHints;
+    const connection = browser.connection;
+    setHints((current) => ({
+      ...current,
+      known: true,
+      dataSaver:
+        connection?.saveData === true ||
+        matchMedia("(prefers-reduced-data: reduce)").matches,
+      cellular:
+        connection?.type === "cellular" ||
+        ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? ""),
+    }));
+    browser
+      .getBattery?.()
+      .then((battery) => {
+        if (live && !battery.charging && battery.level < 0.2)
+          setHints((current) => ({ ...current, lowPower: true }));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  return hints;
 }
 
 /**
@@ -399,12 +450,29 @@ export function CardArt({
 }: CardArtProps) {
   const assets = useContext(AssetsContext);
   const motion = useCardArtMotion();
+  const reduced = useReducedMotion();
+  const hints = useCardLoopHints();
+  const [seen, setSeen] = useState(true);
   const still =
     art.source === "upload"
-      ? { poster: art.poster, loop: art.loop }
+      ? { poster: art.poster, loop: art.loop, still: art.still }
       : art.source === "set"
         ? assets[art.key]
         : undefined;
+  // One rule for a video loop, shared with the native card.
+  const loop = cardLoopDecision(Boolean(still?.loop), {
+    selected: animate && hints.known,
+    visible: seen,
+    reducedMotion: reduced,
+    lowPower: hints.lowPower,
+    dataSaver: hints.dataSaver,
+    cellular: hints.cellular,
+    loopBytes:
+      art.source === "upload"
+        ? art.loop?.bytes
+        : // A piece shipped with the app is within the art budget (≤ 900 KB).
+          900_000,
+  });
   const shader = still ? null : painted(art);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reported = useRef(onPoster);
@@ -460,24 +528,39 @@ export function CardArt({
   }, [shaderKey, play]);
 
   const [ready, setReady] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const stillRef = useRef<HTMLSpanElement>(null);
+  // Off screen, or the tab in the background: the loop is unmounted (it
+  // stops and stops downloading) and the poster stands in.
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (typeof IntersectionObserver === "undefined") return;
+    const element = stillRef.current;
+    if (!element) return;
+    let onScreen = true;
+    const update = () => setSeen(onScreen && !document.hidden);
+    document.addEventListener("visibilitychange", update);
+    update();
+    if (typeof IntersectionObserver === "undefined")
+      return () => document.removeEventListener("visibilitychange", update);
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) video.play().catch(() => undefined);
-      else video.pause();
+      onScreen = entry?.isIntersecting ?? true;
+      update();
     });
-    observer.observe(video);
-    return () => observer.disconnect();
-  }, [play, still?.loop?.mp4]);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [still?.poster]);
+  useEffect(() => {
+    if (!loop.play) setReady(false);
+  }, [loop.play]);
 
   if (still) {
     return (
       <span
         className={cx("td-cardart", className)}
+        data-hold={loop.hold}
         data-ready={ready || undefined}
+        ref={stillRef}
       >
         <picture>
           {"posterAvif" in still && still.posterAvif ? (
@@ -491,21 +574,25 @@ export function CardArt({
               const pixels = sample(event.currentTarget);
               if (pixels) reported.current?.(pixels);
             }}
-            src={still.poster}
+            src={
+              loop.image === "still" && "still" in still && still.still
+                ? still.still
+                : still.poster
+            }
           />
         </picture>
-        {play && still.loop ? (
+        {loop.play && still.loop ? (
           <video
             aria-hidden="true"
             autoPlay
             className="td-cardart__loop"
+            disablePictureInPicture
             loop
             muted
             onCanPlayThrough={() => setReady(true)}
             playsInline
             poster={still.poster}
             preload="auto"
-            ref={videoRef}
           >
             {still.loop.av1 ? (
               <source

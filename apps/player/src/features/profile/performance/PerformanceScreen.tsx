@@ -73,6 +73,8 @@ export interface PerformanceScreenProps {
   readonly onEditProfile: () => void;
   readonly onHealth: () => void;
   readonly onPredictions: () => void;
+  /** The Duna Premium screen (the person's plan, and buying it on iPhone). */
+  readonly onPremium?: () => void;
   readonly onWallet: () => void;
 }
 
@@ -85,6 +87,7 @@ export function PerformanceScreen({
   onEditProfile,
   onHealth,
   onPredictions,
+  onPremium,
   onWallet,
 }: PerformanceScreenProps) {
   const { client, dashboard, mode, predictionWallet, settings, signOut } =
@@ -562,22 +565,32 @@ export function PerformanceScreen({
               summary={picks}
               title="My picks"
             />
-            {SETTINGS_LINKS.map((link) => (
-              <Row
-                accessibilityHint="Opens on the web"
-                icon={link.icon}
-                key={link.title}
-                onPress={
-                  mode === "preview"
-                    ? undefined
-                    : () => openWeb(`/app/settings${link.anchor}`)
-                }
-                summary={
-                  mode === "preview" ? "Off in this preview build" : undefined
-                }
-                title={link.title}
-              />
-            ))}
+            {SETTINGS_LINKS.map((link) =>
+              // Premium has its own screen in the app; the rest are on the web.
+              link.anchor === "#membership" && onPremium ? (
+                <Row
+                  icon={link.icon}
+                  key={link.title}
+                  onPress={onPremium}
+                  title={link.title}
+                />
+              ) : (
+                <Row
+                  accessibilityHint="Opens on the web"
+                  icon={link.icon}
+                  key={link.title}
+                  onPress={
+                    mode === "preview"
+                      ? undefined
+                      : () => openWeb(`/app/settings${link.anchor}`)
+                  }
+                  summary={
+                    mode === "preview" ? "Off in this preview build" : undefined
+                  }
+                  title={link.title}
+                />
+              ),
+            )}
           </Card>
           {signOut ? (
             <Button

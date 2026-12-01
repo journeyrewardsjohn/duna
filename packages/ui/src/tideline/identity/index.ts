@@ -23,6 +23,8 @@ export {
   CardArtProvider,
   paletteGradient,
   useCardArtMotion,
+  useCardLoopHints,
+  type CardLoopHints,
   type CardArtAssets,
   type CardArtProps,
 } from "./card-art";

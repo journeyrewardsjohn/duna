@@ -12,6 +12,7 @@ describe("feature flag registry", () => {
     expect([...featureFlagKeys].sort()).toEqual(
       [
         "ai.onDeviceVideo",
+        "brand.cardBackgrounds",
         "concierge.channel.email",
         "concierge.channel.imessage",
         "concierge.channel.whatsapp",

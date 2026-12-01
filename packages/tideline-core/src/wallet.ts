@@ -169,8 +169,14 @@ export type CardArtSource =
       readonly source: "upload";
       /** A still (JPEG / PNG / AVIF), cropped to the card ratio. */
       readonly poster: string;
-      /** A 3–6 s seamless loop, muted. */
-      readonly loop?: { readonly mp4: string; readonly av1?: string };
+      /** Shown instead of the poster under reduced motion (a club's generated background). */
+      readonly still?: string;
+      /** A 3–6 s seamless loop, muted. `bytes` is its size, for the cellular cap. */
+      readonly loop?: {
+        readonly mp4: string;
+        readonly av1?: string;
+        readonly bytes?: number;
+      };
     };
 
 export function isDunaArtKey(key: string): key is DunaArtKey {

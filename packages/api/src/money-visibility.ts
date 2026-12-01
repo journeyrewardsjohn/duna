@@ -131,6 +131,11 @@ export const MONEY_PATHS = {
     amounts: ["price"],
     paidState: [],
   },
+  /** CHECKIN: what a person owes on the thing they are checking in to. */
+  checkInResolve: {
+    amounts: ["matches[].payment.amountMinor", "matches[].payment.currency"],
+    paidState: ["matches[].payment"],
+  },
 } as const satisfies Record<
   string,
   { readonly amounts: readonly string[]; readonly paidState: readonly string[] }
@@ -182,6 +187,7 @@ export const REVIEWED_VISIBLE_PATHS: Record<
   reports: [],
   trainingDrillPurchases: [],
   trainingDrillPurchase: [],
+  checkInResolve: [],
 };
 
 function omitPath(value: unknown, segments: readonly string[]): unknown {

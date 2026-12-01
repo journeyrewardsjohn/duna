@@ -13327,5 +13327,12 @@ export * from "./schema/invites";
 export * from "./schema/live";
 // STREAM-ALLOW: the services a pasted live-stream link may come from.
 export * from "./schema/stream-hosts";
+// CHECKIN: the pass behind the wallet code, check-in settings, the arrival
+// ledger and staff arrivals.
+export * from "./schema/check-in";
+// PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
+export * from "./schema/premium-iap";
+// Club brand tools (BRAND): logo versions, brand media and card backgrounds.
+export * from "./schema/brand";
 // CONNECT: "Sign in with Duna" for a club's own website.
 export * from "./schema/connect";

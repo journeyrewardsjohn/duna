@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createHiggsfieldImage,
+  createHiggsfieldVideo,
   getHiggsfieldJob,
   uploadHiggsfieldReference,
 } from "./higgsfield";
@@ -104,5 +105,65 @@ describe("Higgsfield artwork provider", () => {
         ],
       },
     });
+  });
+
+  it("asks for a loop by giving the same frame as the start and the end", async () => {
+    vi.stubEnv("HIGGSFIELD_API_TOKEN", "test-token");
+    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "test-workspace");
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      Response.json({
+        id: "00000000-0000-4000-8000-000000000021",
+        job_type: "seedance1_5",
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      createHiggsfieldVideo({
+        jobType: "seedance1_5",
+        prompt: "A calm loop.",
+        startImageId: "frame-1",
+        endImageId: "frame-1",
+        aspectRatio: "16:9",
+        durationSeconds: 4,
+        resolution: "720p",
+        idempotencyKey: "request-1-loop",
+      }),
+    ).resolves.toMatchObject({ status: "queued", jobType: "seedance1_5" });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(String(url)).toContain(
+      "/developer/v2alpha/videos/seedance1_5/generations",
+    );
+    expect(init.headers).toMatchObject({ "Idempotency-Key": "request-1-loop" });
+    expect(JSON.parse(String(init.body))).toEqual({
+      params: {
+        prompt: "A calm loop.",
+        aspect_ratio: "16:9",
+        duration: 4,
+        resolution: "720p",
+        with_sound: false,
+        start_image: { id: "frame-1", type: "media_input" },
+        end_image: { id: "frame-1", type: "media_input" },
+      },
+    });
+  });
+
+  it("refuses a model name that is not a model name before calling anyone", async () => {
+    vi.stubEnv("HIGGSFIELD_API_TOKEN", "test-token");
+    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "test-workspace");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      createHiggsfieldVideo({
+        jobType: "../jobs",
+        prompt: "x",
+        startImageId: "a",
+        aspectRatio: "16:9",
+        durationSeconds: 4,
+        resolution: "720p",
+      }),
+    ).rejects.toThrow("The video model name is not valid.");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
