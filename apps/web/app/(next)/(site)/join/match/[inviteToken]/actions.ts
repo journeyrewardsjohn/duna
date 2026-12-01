@@ -1,29 +1,24 @@
 "use server";
 
+import type { ActionResult } from "@/components/player/action-result";
+import { runAction } from "@/components/player/server-action";
 import { getServerCaller } from "@/lib/api";
 
+/** A guest of a reported match claims their place with their Duna profile. */
 export async function claimMatchParticipantInvitationAction(input: {
   readonly inviteToken: string;
   readonly provisionalPersonId: string;
   readonly correctedDisplayName?: string;
   readonly idempotencyKey: string;
-}) {
-  try {
+}): Promise<ActionResult<{ readonly claimed: true }>> {
+  return runAction("web.join.match_claim_failed", async () => {
     const caller = await getServerCaller();
-    const result = await caller.player.claimMatchParticipantInvitation({
+    await caller.player.claimMatchParticipantInvitation({
       inviteToken: input.inviteToken,
       provisionalPersonId: input.provisionalPersonId,
       correctedDisplayName: input.correctedDisplayName,
       idempotencyKey: input.idempotencyKey,
     });
-    return { ok: true as const, result };
-  } catch (error) {
-    return {
-      ok: false as const,
-      error:
-        error instanceof Error
-          ? error.message
-          : "This match invitation could not be accepted.",
-    };
-  }
+    return { claimed: true as const };
+  });
 }
