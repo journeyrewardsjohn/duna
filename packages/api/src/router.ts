@@ -43,6 +43,7 @@ import { usesDemoData } from "./services/data-source";
 import { messagingRouter } from "./messaging-router";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
+import { videoServiceAdminRouter } from "./routers/platform-secrets";
 import { streamHostsAdminRouter } from "./routers/stream-hosts";
 import { premiumIapPlayerRouter } from "./routers/premium-iap";
 import { loadAppleEntitlementSafely } from "./services/premium-iap";
@@ -16842,6 +16843,8 @@ const adminRouter = router({
   addScore: addScoreAdminRouter,
   // STREAM-ALLOW: services a pasted stream link may come from (./routers/stream-hosts.ts).
   streamHosts: streamHostsAdminRouter,
+  // VAULT: the video generation service's pasted connection (./routers/platform-secrets.ts).
+  videoService: videoServiceAdminRouter,
 });
 
 export const appRouter = router({

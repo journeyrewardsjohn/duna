@@ -14,10 +14,10 @@ import { demoStudio, isDemoBrand } from "./brand-demo";
 import { hostedBrandStorage, isBrandStorageConfigured } from "./brand-storage";
 
 /** The makers the background job may use here: only the ones set up. */
-export function cardBackgroundProviders(): Readonly<
-  Record<string, CardBackgroundProvider>
+export async function cardBackgroundProviders(): Promise<
+  Readonly<Record<string, CardBackgroundProvider>>
 > {
-  return isCardBackgroundServiceConfigured()
+  return (await isCardBackgroundServiceConfigured())
     ? { higgsfield: createHiggsfieldCardBackgroundProvider() }
     : {};
 }
@@ -65,7 +65,7 @@ export async function refreshBrandStudio(): Promise<Loaded<BrandStudioView>> {
     const organizationId = context.actor?.organizationId;
     if (organizationId) {
       await advanceCardBackgrounds({
-        providers: cardBackgroundProviders(),
+        providers: await cardBackgroundProviders(),
         storage: hostedBrandStorage,
         now: new Date(),
         organizationId,

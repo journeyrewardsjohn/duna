@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
+import {
+  resolveVideoServiceSettings,
+  type VideoServiceChecker,
+} from "./services/platform-secrets/video-service";
 
-const DEFAULT_API_URL = "https://fnf-api-gw.higgsfield.ai/fnf";
 const MAX_REFERENCE_BYTES = 20 * 1024 * 1024;
 
 export class HiggsfieldError extends Error {
@@ -32,26 +35,16 @@ export type HiggsfieldJob = {
   readonly failureReason?: string;
 };
 
-function configured(): HiggsfieldConfig | undefined {
-  const token = process.env.HIGGSFIELD_API_TOKEN?.trim();
-  const workspaceId = process.env.HIGGSFIELD_WORKSPACE_ID?.trim();
-  if (!token || !workspaceId) return undefined;
-  return {
-    apiUrl: (process.env.HIGGSFIELD_API_URL ?? DEFAULT_API_URL).replace(
-      /\/+$/,
-      "",
-    ),
-    token,
-    workspaceId,
-  };
+/**
+ * The token and workspace in use: what a Super Admin saved in Duna Admin,
+ * else the server settings (services/platform-secrets/video-service.ts).
+ */
+export async function isHiggsfieldConfigured(): Promise<boolean> {
+  return Boolean(await resolveVideoServiceSettings());
 }
 
-export function isHiggsfieldConfigured(): boolean {
-  return Boolean(configured());
-}
-
-function requireConfig(): HiggsfieldConfig {
-  const value = configured();
+async function requireConfig(): Promise<HiggsfieldConfig> {
+  const value = await resolveVideoServiceSettings();
   if (!value) {
     throw new HiggsfieldError(
       "NOT_CONFIGURED",
@@ -60,6 +53,45 @@ function requireConfig(): HiggsfieldConfig {
   }
   return value;
 }
+
+/**
+ * One read-only call that shows whether the service refuses a token and
+ * workspace: it asks for a job that does not exist. Nothing is created,
+ * nothing is charged and the answer's body is never read.
+ *
+ * - 401 or 403: the service refused the credentials.
+ * - Any other answer below 500 (in practice "no such job"): it did not
+ *   refuse them.
+ * - No answer, a time-out, 429 or a 5xx: nothing can be said.
+ *
+ * Not yet exercised against the live service: if it answers a bad token
+ * with something other than 401 / 403, correct this and say so on the page.
+ */
+export const checkHiggsfieldCredentials: VideoServiceChecker = async (
+  credentials,
+) => {
+  try {
+    const response = await fetch(
+      `${credentials.apiUrl}/developer/v2alpha/jobs/00000000-0000-4000-8000-000000000000`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${credentials.token}`,
+          "hf-workspace-id": credentials.workspaceId,
+        },
+        // The credentials go to the service's own address and nowhere else.
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    await response.body?.cancel().catch(() => undefined);
+    if (response.status === 401 || response.status === 403) return "rejected";
+    if (response.status === 429 || response.status >= 500) return "unreachable";
+    return "accepted";
+  } catch {
+    return "unreachable";
+  }
+};
 
 function camelizeJob(
   value: Record<string, unknown>,
@@ -101,7 +133,7 @@ async function providerRequest<T>(input: {
   readonly body?: unknown;
   readonly idempotencyKey?: string;
 }): Promise<T> {
-  const config = requireConfig();
+  const config = await requireConfig();
   const response = await fetch(`${config.apiUrl}${input.path}`, {
     method: input.method,
     headers: {

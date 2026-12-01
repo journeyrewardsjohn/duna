@@ -152,6 +152,7 @@ that slug. Names are the keys in `hqRoutes`.
 | `/admin/organizations/[organizationId]` | Stayed  | `adminOrganization`    |                                                                       |
 | `/admin/support`                        | Stayed  | `adminSupport`         |                                                                       |
 | `/admin/stream-services`                | New     | `adminStreamServices`  | STREAM-ALLOW: services a pasted stream link may come from.            |
+| `/admin/video-service`                  | New     | `adminVideoService`    | VAULT: paste to connect the video generation service.                 |
 | `/admin/video`                          | Stayed  | `adminVideo`           |                                                                       |
 | `/admin/[module]`                       | Stayed  | `adminModule`          |                                                                       |
 | `/tideline/**`                          | Stayed  | — (dev only)           | Gallery behind `TIDELINE_GALLERY=1`; excluded from the map.           |

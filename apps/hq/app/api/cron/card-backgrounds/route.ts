@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ advanced: 0 });
   return NextResponse.json(
     await advanceCardBackgrounds({
-      providers: cardBackgroundProviders(),
+      providers: await cardBackgroundProviders(),
       storage: hostedBrandStorage,
       now: new Date(),
     }),

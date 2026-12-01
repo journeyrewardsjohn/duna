@@ -9,10 +9,29 @@ import { router, superAdminProcedure } from "../auth";
 import {
   loadProviderReadiness,
   providerReadinessSchema,
+  type ProviderReadiness,
 } from "../provider-readiness";
+import { isVideoServiceConfigured } from "../services/platform-secrets/video-service";
+
+/**
+ * The video generation service can also be connected in Duna Admin (Video
+ * service), which no server setting shows: count that as configured.
+ */
+async function withSavedConnections(
+  readiness: ProviderReadiness,
+): Promise<ProviderReadiness> {
+  if (!(await isVideoServiceConfigured())) return readiness;
+  return {
+    providers: readiness.providers.map((provider) =>
+      provider.key === "imageGeneration"
+        ? { ...provider, status: "configured" as const, missing: [] }
+        : provider,
+    ),
+  };
+}
 
 export const readinessAdminRouter = router({
   providers: superAdminProcedure
     .output(providerReadinessSchema)
-    .query(() => loadProviderReadiness()),
+    .query(() => withSavedConnections(loadProviderReadiness())),
 });
