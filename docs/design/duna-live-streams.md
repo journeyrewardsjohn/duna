@@ -117,13 +117,23 @@ showing at the next read.
 
 **Who may add** (the owner's rule):
 
-| Person                                                                         | Recorded as               | Shown as                                 | Needs                                                                                                  |
-| ------------------------------------------------------------------------------ | ------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Club staff with the event's write scope (owner, director, manager, front desk) | `club`                    | "From the club" (HQ also shows the name) | nothing more                                                                                           |
-| A player in the match                                                          | `participant`             | "From Mara L. (playing)"                 | nothing more                                                                                           |
-| A verified guardian of a player in it                                          | `guardian_of_participant` | "From Dana O. (family)"                  | nothing more                                                                                           |
-| Anyone else signed in (a coach and a scorer included)                          | `fan`                     | "Fan video from Dana O."                 | Duna Premium (the existing entitlement, `getDunaPlusEntitlement`: a paid plan or complimentary access) |
-| Signed out                                                                     |                           |                                          | cannot add, remove or report; can watch                                                                |
+| Person                                                                                                        | Recorded as               | Shown as                                 | Needs                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Any active staff member of the event's club (owner, director, manager, front desk, coach, scorer, accountant) | `club`                    | "From the club" (HQ also shows the name) | nothing more                                                                                           |
+| A player in the match                                                                                         | `participant`             | "From Mara L. (playing)"                 | nothing more                                                                                           |
+| A verified guardian of a player in it                                                                         | `guardian_of_participant` | "From Dana O. (family)"                  | nothing more                                                                                           |
+| Anyone else signed in (another club's staff included)                                                         | `fan`                     | "Fan video from Dana O."                 | Duna Premium (the existing entitlement, `getDunaPlusEntitlement`: a paid plan or complimentary access) |
+| Signed out                                                                                                    |                           |                                          | cannot add, remove or report; can watch                                                                |
+
+"The club" for ADDING is one lookup shared with the video visibility gate
+(`packages/api/src/club-staff.ts`: an active `organization_memberships` row
+of the event's club), so the two cannot drift. MODERATING is narrower and
+unchanged: removing someone else's stream, the event's setting, deciding
+reports, the desk's "add the club's stream" and minting a second-camera
+code as the club need the event's write scope (`sessions:write`: owner,
+director, manager, front desk). A coach who adds a stream adds "From the
+club", may remove their own, and is capped per person like everyone who
+does not run the event.
 
 A person hidden from event search is not named ("From a player in this
 match", "Fan video"). The line never says which player a guardian belongs
@@ -133,6 +143,36 @@ record has no column about the players.
 **Order**: streams still live before ended ones; then the club, then players
 and guardians, then Fan videos; newest first within a group. A Fan video is
 labelled "Fan video" on every surface.
+
+**Built after that (STREAMS-2, 1 December 2026).**
+
+- **Cameras that go quiet**: `touchStream`, the "lost signal" state and the
+  six-hour stop, in "Staying live" below.
+- **Playing a Duna camera in place.** On the web the match page mounts
+  Duna's own player (`WatchPlayer`) for a `duna_capture` stream after the
+  visitor presses play, fed by `/api/video/playback` (nothing is asked
+  before the press). In the Player the same press opens
+  `VideoPlayerModal`. When the server refuses or has nothing to play yet,
+  the byline shows with "Recording on its way" or "Recording kept private"
+  instead of a player; a camera that lost its signal says so and offers
+  nothing to play. The switcher treats links and cameras alike.
+- **Pro.** Courts has a Streams row for everyone with a desk: each match's
+  streams with who added each and Live / Camera lost signal / Ended /
+  Hidden, the reports queue (Keep / Remove), the event's setting, "Add the
+  club's stream by link", Remove, and "Make a camera code" (a QR code and
+  Share, with when it stops working; list and withdraw). Only people who
+  run the event (owner, director, manager, front desk) get the controls; a
+  coach, a scorer and an accountant read.
+- **A notice to the club on a report** (`stream-reported`,
+  `stream-hidden` in the existing `live_notifications` path): the people
+  who run the event get one notice per stream however many people report
+  it, and a second when three reports hide it. It names the match and the
+  court: no reason, no reporter, nothing about the stream. It goes to their
+  Player and Pro devices. The reporter is told "Thanks, the club will
+  look" and nothing else.
+- **Demo.** Court 4 of `golden-hour-open` also has a second camera a
+  player in the match invited, on a made-up video id: it lists as "Second
+  camera, invited by Tess F." and, pressed, says "Recording on its way".
 
 **Removing, ending, reporting.** The person who added a stream removes it or
 marks it ended; club staff with the event's write scope remove any stream.
@@ -184,52 +224,66 @@ are made up. The demo answers a change and saves nothing.
 
 Each is one constant in `STREAM_POLICY` or one small function.
 
-| Decision                                                       | Default                                                                                                                          |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Streams on one match                                           | 8                                                                                                                                |
-| Links one person may have on one match                         | 2 (the club is not capped per person)                                                                                            |
-| Duna cameras one person may run on one match                   | 4                                                                                                                                |
-| Reports that hide a stream                                     | 3 different viewers                                                                                                              |
-| A label                                                        | 40 characters, plain text, one line                                                                                              |
-| Who is "the club"                                              | `sessions:write` in the event's club: owner, director, manager, front desk. A coach and a scorer are not                         |
-| A club admin who also plays                                    | Adds as the club                                                                                                                 |
-| Premium                                                        | The existing entitlement, paid or complimentary                                                                                  |
-| A junior player adding their own stream                        | Allowed, named as juniors are                                                                                                    |
-| The setting's three values                                     | on / club only / off; "off" also stops the club's streams                                                                        |
-| Club only, and streams already added by others                 | Hidden, kept; they show again when the setting returns to on                                                                     |
-| A report's reason                                              | One of four fixed choices; no text is collected                                                                                  |
-| Reporting your own stream                                      | Refused: remove it instead                                                                                                       |
-| After "Keep"                                                   | The reports are closed; three new ones hide it again                                                                             |
-| The same video twice on a match                                | Refused, however the link is written                                                                                             |
-| An ended stream                                                | Stays as a recording, after the live ones                                                                                        |
-| A removed stream, for viewers                                  | It is gone; a viewer who was watching is told it is no longer on the match                                                       |
-| The frame rule's source                                        | The shipped allow-list. A host a Super Admin adds later with an embed address opens in a new tab until it is in the shipped list |
-| The frame rule's scope                                         | The public match page only                                                                                                       |
-| Playing in the Player app                                      | The system's in-app browser, opened on press (no web-view package was added)                                                     |
-| The demo and the allow-list a Super Admin edits in demo memory | The demo streams read the shipped list                                                                                           |
-| A second-camera code                                           | 15 minutes, one match, several cameras, 3 open per person per match                                                              |
-| An invited second camera on a junior match                     | Must be an adult account; need not be Premium (a guardian or the club vouches)                                                   |
+| Decision                                                                    | Default                                                                                                                                    |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Streams on one match                                                        | 8                                                                                                                                          |
+| Links one person may have on one match                                      | 2 (the club is not capped per person)                                                                                                      |
+| Duna cameras one person may run on one match                                | 4                                                                                                                                          |
+| Reports that hide a stream                                                  | 3 different viewers                                                                                                                        |
+| A label                                                                     | 40 characters, plain text, one line                                                                                                        |
+| Who is "the club" when adding                                               | Any active staff member of the event's club, a coach, a scorer and an accountant included (STREAMS-2)                                      |
+| Who moderates (removes any stream, the setting, reports, codes as the club) | `sessions:write` in the event's club: owner, director, manager, front desk                                                                 |
+| Per-person cap for staff who do not moderate                                | Kept: 2 links and 4 cameras a match, like players. Only moderators are uncapped                                                            |
+| A Duna camera not heard from                                                | 5 minutes: it reads "Camera lost signal" (not live, not written) and is live again at its next touch                                       |
+| A Duna camera quiet for good                                                | 6 hours: ended, and a touch no longer revives it                                                                                           |
+| A Duna camera pressed play while it is still filming                        | "Recording on its way" (the recording is on the phone until it is uploaded)                                                                |
+| A Duna camera's recording that is refused after it ended                    | "Recording kept private": the server does not say whether it is private, removed or unknown                                                |
+| A notice to the desk about a report                                         | One per stream to each person who runs the event, a second when reports hide it; held by quiet hours and a mute like any non-urgent notice |
+| A staff member who reports a stream                                         | Is not sent the notice about their own report                                                                                              |
+| A club admin who also plays                                                 | Adds as the club                                                                                                                           |
+| Premium                                                                     | The existing entitlement, paid or complimentary                                                                                            |
+| A junior player adding their own stream                                     | Allowed, named as juniors are                                                                                                              |
+| The setting's three values                                                  | on / club only / off; "off" also stops the club's streams                                                                                  |
+| Club only, and streams already added by others                              | Hidden, kept; they show again when the setting returns to on                                                                               |
+| A report's reason                                                           | One of four fixed choices; no text is collected                                                                                            |
+| Reporting your own stream                                                   | Refused: remove it instead                                                                                                                 |
+| After "Keep"                                                                | The reports are closed; three new ones hide it again                                                                                       |
+| The same video twice on a match                                             | Refused, however the link is written                                                                                                       |
+| An ended stream                                                             | Stays as a recording, after the live ones                                                                                                  |
+| A removed stream, for viewers                                               | It is gone; a viewer who was watching is told it is no longer on the match                                                                 |
+| The frame rule's source                                                     | The shipped allow-list. A host a Super Admin adds later with an embed address opens in a new tab until it is in the shipped list           |
+| The frame rule's scope                                                      | The public match page only                                                                                                                 |
+| Playing in the Player app                                                   | The system's in-app browser, opened on press (no web-view package was added)                                                               |
+| The demo and the allow-list a Super Admin edits in demo memory              | The demo streams read the shipped list                                                                                                     |
+| A second-camera code                                                        | 15 minutes, one match, several cameras, 3 open per person per match                                                                        |
+| An invited second camera on a junior match                                  | Must be an adult account; need not be Premium (a guardian or the club vouches)                                                             |
 
 ## Not built
 
-- **Filming with Duna** ("Record or stream with Duna"): the entry point, the
-  camera, playback of a `duna_capture` stream, and the QR screen for a
-  second-camera code. The server accepts, lists and labels such streams
-  behind the seam below; the web, HQ and Player list one by its byline and do
-  not play it. In the Player the entry belongs in `MatchStreamsCard.tsx`,
-  beside "Add a stream by link" (`CAPTURE_ENTRY_BUILT` in
-  `streams-model.ts`).
+- **Filming with Duna** from the match screens ("Record or stream with
+  Duna" beside "Add a stream by link": `CAPTURE_ENTRY_BUILT` in the
+  Player's `streams-model.ts`). Filming starts in Film; PAIRING-2 below
+  puts that phone on the match.
+- A live picture from a camera that only records: its recording plays
+  after it is uploaded and made public. A camera that broadcasts plays
+  live through the same player.
 - The score on glass over the picture, and a thumbnail per angle: nothing is
   fetched from a video service, so there is no picture before play.
 - "Where it is filmed from" as its own field (the label carries it).
 - The club's approval before a Fan video shows; "participants and club" as a
   fourth setting.
-- A notice to the club when a stream is reported (the desk's queue shows
-  it), and Duna's own safety queue.
+- Duna's own safety queue for reports (the club's desk and its notice are
+  built).
+- A list of notices inside HQ or Pro: the notice is a push to the person's
+  devices, as every Duna Live notice is; a person with no device registered
+  sees the report in the desk's queue only.
 - A per-event choice of whether a junior match's streams are visible to
   signed-out visitors (they follow the match page, which is never indexed).
-- Detecting that a stream ended (a person marks it).
-- Pro app screens.
+- Detecting that a pasted link's stream ended (a person marks it). Duna
+  cameras are covered by "Staying live" below.
+- In Pro: adding a stream as a coach or a scorer (they add from the Player
+  or the web; Pro shows them the streams read-only), and iPad / Duo
+  layouts of the Streams sheet beyond what the shared sheet gives.
 
 ## Contract for capture sources
 
@@ -276,8 +330,8 @@ with no token (`premium_required`); the caps (`match_limit`,
 account (`adult_required`); the video must belong to the caller
 (`capture_not_yours`); the same video twice on a match (`duplicate`).
 
-- **Relation** is decided on the server, as for a link: `club` (staff with
-  `sessions:write` in the event's club), `participant`,
+- **Relation** is decided on the server, as for a link: `club` (any active
+  staff member of the event's club), `participant`,
   `guardian_of_participant` (a verified guardian of a player in the match),
   else `fan` (needs Duna Premium).
 - **Caps** (`STREAM_POLICY`): 8 streams on a match in all; per person per
@@ -287,9 +341,8 @@ account (`adult_required`); the video must belong to the caller
   (`public.live.matchScoring.streams`, `public.live.matchStreams`,
   `operator.live.streams`) with `source: "duna_capture"`,
   `play: { mode: "duna_capture", videoId, liveInputId? }`, `deviceLabel`
-  and no `service`. Playback is the capture work's: the web, HQ and Player
-  screens of this package list such a stream by its byline and do not play
-  it yet.
+  and no `service`. The web and the Player play it in place with Duna's
+  own players (STREAMS-2); HQ and Pro list it by its byline.
 - **Ending.** `player.live.streams.end({ streamId, idempotencyKey })` and
   `remove` work for a capture stream as for a link (the person who added
   it, or the club).
@@ -422,7 +475,7 @@ same answers):
 | `operator.live.addClubStream`, `removeStream`, `setCommunityStreams`, `resolveStreamReports` (`sessions:write`) | see the contract file                                          | see the contract file                                                                                         |
 
 A `stream` is `{ id, matchId, source, relation, fan, invited, byline,
-service?, label?, deviceLabel?, status: "live" | "ended", addedAt,
+service?, label?, deviceLabel?, status: "live" | "lost" | "ended", addedAt,
 endedAt?, play }`, where `play` is `{ mode: "embed", embedUrl, url }`,
 `{ mode: "open-outside", url }` or `{ mode: "duna_capture", videoId,
 liveInputId? }`. A match card (`liveMatchSchema`) carries `streams: n` when
@@ -439,8 +492,11 @@ the match is showing at least one stream.
   approval.
 - Whether "off" should leave the club's own streams showing (today it stops
   all streams).
-- Whether a coach or a scorer of the club should count as "the club" for
-  streams (today only staff who can change the event do).
+- Whether staff who do not run the event (a coach, a scorer) should also be
+  uncapped per person, as the desk is (today they keep the cap of 2 links
+  and 4 cameras a match).
+- Whether a report notice should ignore quiet hours for the desk (today it
+  is held like any non-urgent notice).
 
 ## Not in scope here
 

@@ -210,7 +210,7 @@ export const STREAM_SETTINGS: readonly {
     value: "on",
     label: "On",
     sentence:
-      "The club, the players in a match, their guardians and Duna Premium members can add a stream to it. A Premium member's stream is labelled Fan video and listed last.",
+      "The club and its staff (a coach or a scorer too), the players in a match, their guardians and Duna Premium members can add a stream to it. A Premium member's stream is labelled Fan video and listed last. Only staff who run the event remove streams or change this.",
   },
   {
     value: "club_only",

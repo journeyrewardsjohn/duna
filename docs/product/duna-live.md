@@ -1328,6 +1328,42 @@ short version for the people running an event.
   (`duna_capture`, second-camera codes) is, and is described in the design
   notes under "Contract for capture sources".
 
+## Built: streams on a match, part 2 (STREAMS-2)
+
+1 December 2026. Details, the contract and the defaults are in
+`docs/design/duna-live-streams.md`.
+
+- **Who adds as the club.** Any active staff member of the event's club (a
+  coach, a scorer and an accountant included) adds a stream as the club,
+  by the same lookup the video visibility gate uses
+  (`packages/api/src/club-staff.ts`). Moderation is unchanged and needs
+  `sessions:write`: removing someone else's stream, the setting, reports,
+  the desk's own add and second-camera codes as the club. Staff who do not
+  moderate keep the per-person cap.
+- **Duna cameras that go quiet.** The recorder calls the service
+  `touchStream` every 60 seconds. A live camera not heard from for 5
+  minutes reads `lost` ("Camera lost signal") everywhere; nothing is
+  written, and its next touch makes it live again. Quiet for 6 hours it is
+  ended for good. New column `live_match_streams.capture_touched_at`
+  (migration `0131_live_streams_2`).
+- **Playing a Duna camera.** The web match page and the Player's match
+  screen play a camera's recording in Duna's own players after a press;
+  refused or not ready shows "Recording kept private" or "Recording on its
+  way" with the byline.
+- **Pro.** A Streams sheet on Courts: streams by match, the reports queue,
+  the setting, add by link, remove, and second-camera codes as a QR code.
+  Controls for owner, director, manager and front desk; everyone else
+  reads.
+- **Notices.** Two triggers, `stream-reported` and `stream-hidden`, to the
+  people who run the event: one per stream, and one more when reports hide
+  it. No reason, reporter or content in them. They follow the Concierge
+  rules (held by quiet hours and a mute) and reach Player and Pro devices.
+- **Demo.** `golden-hour-open` Court 4 has an invited second camera on a
+  made-up video id.
+- **Not built.** A notices list inside HQ or Pro; Duna's own safety queue;
+  adding a stream from Pro as a coach or a scorer; the score on glass over
+  the picture.
+
 ## Not built
 
 - A procedure to publish the schedule to players before going live.

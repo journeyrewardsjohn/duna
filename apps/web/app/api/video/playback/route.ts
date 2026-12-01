@@ -18,8 +18,15 @@ export async function GET(request: Request) {
       { headers: { "cache-control": "private, no-store" } },
     );
   } catch (error) {
+    // "not_ready": the video exists and may be watched, but has nothing to
+    // play yet. Anything else is refused (private, removed, not found).
+    const reason =
+      (error as { code?: unknown } | null)?.code === "PRECONDITION_FAILED"
+        ? "not_ready"
+        : "refused";
     return Response.json(
       {
+        reason,
         error:
           error instanceof Error
             ? error.message

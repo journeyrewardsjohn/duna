@@ -27,6 +27,8 @@ import { NonMemberSheet } from "./NonMemberSheet";
 import { previewEventFor } from "./preview-event";
 import { PrizesSheet } from "./PrizesSheet";
 import { PressRow } from "./sheet-parts";
+import { STREAM_COPY, streamActions } from "./streams-model";
+import { StreamsSheet } from "./StreamsSheet";
 
 type Panel =
   | "correct"
@@ -35,7 +37,8 @@ type Panel =
   | "confirm"
   | "reopen"
   | "prizes"
-  | "non-member";
+  | "non-member"
+  | "streams";
 
 const ROWS: readonly {
   readonly panel: Panel;
@@ -107,7 +110,12 @@ function previewSetup(): {
   return {
     viewerRole: roleSlug(peekDevParam("role")) ?? "director",
     phase: phase ?? "live",
-    panel: asked === "correct-choice" ? "correct" : (panel ?? null),
+    panel:
+      asked === "correct-choice"
+        ? "correct"
+        : asked === "streams"
+          ? "streams"
+          : (panel ?? null),
     choice: asked === "correct-choice",
   };
 }
@@ -169,6 +177,8 @@ export function EventControls({
         ...(signedInRole ? { role: signedInRole } : {}),
       };
   const actions = eventActions(viewer);
+  // Everyone with a desk reads the streams; who changes them is decided here.
+  const streams = streamActions(viewer);
   const phase = viewer.phase;
   const previewEvent = previewEventFor(phase);
 
@@ -177,10 +187,11 @@ export function EventControls({
   useEffect(() => {
     const row = ROWS.find((entry) => entry.panel === setup?.panel);
     if (row && actions[row.allowed]) setOpen(row.panel);
+    else if (setup?.panel === "streams" && streams.view) setOpen("streams");
     // Once, on mount.
   }, []);
 
-  if (!actions.any) return null;
+  if (!actions.any && !streams.view) return null;
   const close = () => setOpen(null);
   const changed = (note: string) => {
     setChanges((value) => value + 1);
@@ -203,7 +214,27 @@ export function EventControls({
             title={row.copy.title}
           />
         ))}
+        {streams.view ? (
+          <PressRow
+            icon="film"
+            onPress={() => setOpen("streams")}
+            testID="event-control-streams"
+            text={
+              streams.manage ? STREAM_COPY.row.manage : STREAM_COPY.row.read
+            }
+            title={STREAM_COPY.row.title}
+          />
+        ) : null}
       </View>
+      {streams.view ? (
+        <StreamsSheet
+          desk={desk}
+          manage={streams.manage}
+          onChanged={changed}
+          onClose={close}
+          visible={open === "streams"}
+        />
+      ) : null}
       {actions.correctResult ? (
         <CorrectSheet
           desk={desk}

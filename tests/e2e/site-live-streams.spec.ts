@@ -116,6 +116,200 @@ test.describe("watching", () => {
   });
 });
 
+test.describe("a Duna camera on a match (STREAMS-2)", () => {
+  // The demo's Court 4 has the club's link and a second camera a player in
+  // the match invited. Its video id is made up: the server refuses playback.
+  const CAMERA = "d0230000-0000-4000-8000-000000004005";
+  const VIDEO = "d0230000-0000-4000-8000-000000004801";
+
+  /** Every request for a camera's recording, optionally answered here. */
+  async function playbackRequests(
+    page: Page,
+    answer?: { status: number; json: unknown },
+  ) {
+    const asked: string[] = [];
+    await page.route("**/api/video/playback?**", async (route) => {
+      asked.push(new URL(route.request().url()).searchParams.get("videoId")!);
+      if (answer) await route.fulfill(answer);
+      else await route.continue();
+    });
+    return asked;
+  }
+  async function chooseCamera(page: Page) {
+    await page.goto(COURT_4, { waitUntil: "domcontentloaded" });
+    const region = watch(page);
+    const list = region.getByRole("list", { name: "Streams of this match" });
+    // The switcher treats the link and the camera alike.
+    await expect(list.getByRole("button")).toHaveCount(2);
+    const option = list.locator(`[data-stream='${CAMERA}']`);
+    await expect(option).toContainText("Second camera, invited by Tess F.");
+    await option.click();
+    await expect(region.locator("[data-stream-credit]")).toHaveText(
+      "Second camera, invited by Tess F.",
+    );
+    return region;
+  }
+
+  test("is in the switcher, asks for nothing until play, and says the recording is on its way while it films", async ({
+    page,
+  }) => {
+    const outside = await watchThirdParties(page);
+    const asked = await playbackRequests(page);
+    const region = await chooseCamera(page);
+    await expect(region.locator("[data-stream-mode='duna']")).toContainText(
+      "Nothing loads until you press play.",
+    );
+    expect(asked).toEqual([]);
+
+    await region.getByRole("button", { name: "Play" }).click();
+    const state = region.locator("[data-capture-state='on-its-way']");
+    await expect(state).toContainText("Recording on its way");
+    await expect(state).toContainText("Second camera, invited by Tess F.");
+    await expect(state).toContainText("filming now");
+    await expect(region.locator("video, iframe")).toHaveCount(0);
+    // One request (a development server mounts twice).
+    expect([...new Set(asked)]).toEqual([VIDEO]);
+    expect(outside).toEqual([]);
+  });
+
+  test("a recording that is still being prepared is on its way", async ({
+    page,
+  }) => {
+    await playbackRequests(page, {
+      status: 404,
+      json: { reason: "not_ready", error: "Still being prepared." },
+    });
+    const region = await chooseCamera(page);
+    await region.getByRole("button", { name: "Play" }).click();
+    await expect(
+      region.locator("[data-capture-state='on-its-way']"),
+    ).toContainText("Recording on its way");
+  });
+
+  test("a recording the visitor may watch plays in Duna's own player", async ({
+    page,
+  }) => {
+    await page.route("**/e2e-recording.mp4", (route) =>
+      route.fulfill({ status: 200, contentType: "video/mp4", body: "" }),
+    );
+    await page.route("**/api/video/view", (route) =>
+      route.fulfill({ json: { recorded: true } }),
+    );
+    await playbackRequests(page, {
+      status: 200,
+      json: {
+        playback: {
+          video: {
+            id: VIDEO,
+            title: "Court 4, second camera",
+            status: "ready",
+          },
+          provider: "r2",
+          sourceUrl: "https://media.example.test/e2e-recording.mp4",
+          viewSessionId: "11111111-1111-4111-8111-111111111111",
+          isOwner: false,
+          isLinkedPlayer: false,
+          canEditPrivateNote: false,
+        },
+      },
+    });
+    const region = await chooseCamera(page);
+    await region.getByRole("button", { name: "Play" }).click();
+    const player = region.locator("[data-capture-state='play'] video");
+    await expect(player).toHaveAttribute(
+      "src",
+      "https://media.example.test/e2e-recording.mp4",
+    );
+    await expect(player).toHaveAttribute("title", "Court 4, second camera");
+  });
+
+  test("after the camera ended, a refused recording was kept private", async ({
+    page,
+  }) => {
+    // The match poll says the camera ended (its phone stopped answering).
+    await page.route(
+      "**/api/live/match/d0230000-0000-4000-8000-000000001742?**",
+      async (route) => {
+        const whole = await page.request.get(
+          "/api/live/match/d0230000-0000-4000-8000-000000001742",
+        );
+        const full = (await whole.json()) as {
+          data: {
+            streams: {
+              items: { id: string; status: string; endedAt?: string }[];
+            };
+          };
+        };
+        for (const item of full.data.streams.items) {
+          if (item.id !== CAMERA) continue;
+          item.status = "ended";
+          item.endedAt = new Date().toISOString();
+        }
+        await route.fulfill({
+          json: { changed: true, version: "e2e-ended", data: full.data },
+          headers: { "cache-control": "private, no-store" },
+        });
+      },
+    );
+    const asked = await playbackRequests(page);
+    const region = await chooseCamera(page);
+    await expect(
+      region.getByRole("button", { name: "Play the recording" }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(region.locator("[data-stream-credit]")).toContainText("Ended");
+    await region.getByRole("button", { name: "Play the recording" }).click();
+    const state = region.locator("[data-capture-state='private']");
+    await expect(state).toContainText("Recording kept private");
+    await expect(state).toContainText("Second camera, invited by Tess F.");
+    // One request (a development server mounts twice).
+    expect([...new Set(asked)]).toEqual([VIDEO]);
+  });
+
+  test("a camera that lost its signal says so and offers nothing to play", async ({
+    page,
+  }) => {
+    await page.route(
+      "**/api/live/match/d0230000-0000-4000-8000-000000001742?**",
+      async (route) => {
+        const whole = await page.request.get(
+          "/api/live/match/d0230000-0000-4000-8000-000000001742",
+        );
+        const full = (await whole.json()) as {
+          data: { streams: { items: { id: string; status: string }[] } };
+        };
+        for (const item of full.data.streams.items)
+          if (item.id === CAMERA) item.status = "lost";
+        await route.fulfill({
+          json: { changed: true, version: "e2e-lost", data: full.data },
+          headers: { "cache-control": "private, no-store" },
+        });
+      },
+    );
+    const asked = await playbackRequests(page);
+    const region = await chooseCamera(page);
+    const poster = region.locator("[data-stream-mode='lost']");
+    await expect(poster).toContainText("Camera lost signal", {
+      timeout: 30_000,
+    });
+    await expect(poster).toContainText("Second camera, invited by Tess F.");
+    await expect(poster.getByRole("button")).toHaveCount(0);
+    expect(asked).toEqual([]);
+  });
+
+  test("the states fit a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const region = await chooseCamera(page);
+    await region.getByRole("button", { name: "Play" }).click();
+    await expect(
+      region.locator("[data-capture-state='on-its-way']"),
+    ).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+});
+
 test.describe("adding, removing and reporting", () => {
   test("a pasted link is accepted or refused at once, added, switched to and removed", async ({
     page,

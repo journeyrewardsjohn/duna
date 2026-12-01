@@ -6,8 +6,9 @@
  *
  * Watching: the platform's own in-app browser opens the stream when the
  * person presses play, and not before; nothing is asked of a video service
- * until then. A camera in the Duna app (`duna_capture`) is listed and is
- * played by the capture work's own screen (see the seam below).
+ * until then. A camera in the Duna app (`duna_capture`) plays its recording
+ * in Duna's own player when the server lets this person watch it; else its
+ * byline says why there is nothing to play.
  */
 import type { MatchPoints } from "./types";
 
@@ -31,6 +32,15 @@ export function streamName(stream: MatchStream): string {
   return stream.service ? `${stream.service} stream` : "Stream";
 }
 
+/** The chip beside a stream that is not live. */
+export function streamStatusWords(
+  status: MatchStream["status"],
+): string | undefined {
+  if (status === "ended") return "Ended";
+  if (status === "lost") return "Camera lost signal";
+  return undefined;
+}
+
 /** "From the club · YouTube". */
 export function streamCredit(stream: MatchStream): string {
   return [stream.byline, stream.service].filter(Boolean).join(" · ");
@@ -39,13 +49,23 @@ export function streamCredit(stream: MatchStream): string {
 /** What pressing play does for this stream. */
 export type StreamOpen =
   | { readonly kind: "open"; readonly url: string; readonly label: string }
-  | { readonly kind: "duna"; readonly words: string };
+  | { readonly kind: "duna"; readonly videoId: string; readonly label: string }
+  /** A Duna camera that stopped answering: nothing to play until it is back. */
+  | { readonly kind: "lost"; readonly words: string };
 
 export function streamOpen(stream: MatchStream): StreamOpen {
+  if (stream.status === "lost") {
+    return {
+      kind: "lost",
+      words:
+        "This camera stopped answering. It shows as live again here if it comes back.",
+    };
+  }
   if (stream.play.mode === "duna_capture") {
     return {
       kind: "duna",
-      words: "Filmed with the Duna app. Playing it here arrives with filming.",
+      videoId: stream.play.videoId,
+      label: stream.status === "ended" ? "Play the recording" : "Play",
     };
   }
   const service = stream.service ?? "the service";
@@ -75,20 +95,79 @@ export function settingWords(setting: StreamSetting): string {
     case "off":
       return "Streams are off for this event.";
     default:
-      return "Streams are added by the club, players in this match, their families and Duna Premium members. The club can remove any stream.";
+      return "Streams are added by the club and its staff, players in this match, their families and Duna Premium members. The club can remove any stream.";
   }
 }
 
 export function addingAsWords(relation: MatchStream["relation"]): string {
   switch (relation) {
     case "club":
-      return "You're adding this as the club. It shows as “From the club”.";
+      return "You're adding this as the club's staff. It shows as “From the club”.";
     case "participant":
       return "You're adding this as a player in this match. It shows with your first name and last initial.";
     case "guardian_of_participant":
       return "You're adding this as family of a player in this match. It shows with your first name and last initial.";
     case "fan":
       return "You're adding this as a Duna Premium member. It shows as a “Fan video” with your first name and last initial, after the club's and the players' streams.";
+  }
+}
+
+/** What the server said when a Duna camera's recording was asked for. */
+export type CaptureAnswer = "ready" | "not_ready" | "refused" | "failed";
+
+/**
+ * A failed `public.videoPlayback`: nothing to play yet, refused (private,
+ * removed or unknown: the server does not say which), or the request did
+ * not get through.
+ */
+export function captureAnswerOf(
+  error: unknown,
+): Exclude<CaptureAnswer, "ready"> {
+  const code = (error as { data?: { code?: unknown } } | null)?.data?.code;
+  if (code === "PRECONDITION_FAILED") return "not_ready";
+  return typeof code === "string" ? "refused" : "failed";
+}
+
+export type CaptureState = "play" | "on-its-way" | "private" | "failed";
+
+/**
+ * What a Duna camera shows once play was pressed. A camera still filming
+ * keeps its recording on the phone until it is uploaded, so a refusal while
+ * it is live reads "on its way"; after it ended, its owner kept it private.
+ */
+export function captureState(
+  status: MatchStream["status"],
+  answer: CaptureAnswer,
+): CaptureState {
+  if (answer === "ready") return "play";
+  if (answer === "failed") return "failed";
+  if (answer === "not_ready") return "on-its-way";
+  return status === "live" ? "on-its-way" : "private";
+}
+
+export function captureWords(
+  state: Exclude<CaptureState, "play">,
+  status: MatchStream["status"],
+): { readonly title: string; readonly note: string } {
+  switch (state) {
+    case "private":
+      return {
+        title: "Recording kept private",
+        note: "The person who filmed this angle kept the recording to themselves.",
+      };
+    case "failed":
+      return {
+        title: "This camera could not be opened",
+        note: "Check your connection and try again.",
+      };
+    default:
+      return {
+        title: "Recording on its way",
+        note:
+          status === "live"
+            ? "This camera is filming now. Its recording shows here after the match, if the person filming makes it public."
+            : "The recording is still being prepared. Look again in a few minutes.",
+      };
   }
 }
 
@@ -179,6 +258,21 @@ export function previewMatchStreams(matchId: string): MatchStreams {
         status: "live",
         addedAt: at,
         play: link("DunaDemo002"),
+      },
+      {
+        id: "pv-stream-camera",
+        matchId,
+        source: "duna_capture",
+        relation: "participant",
+        fan: false,
+        invited: true,
+        byline: "Second camera, invited by Mara L.",
+        status: "live",
+        addedAt: at,
+        play: {
+          mode: "duna_capture",
+          videoId: "00000000-0000-4000-8000-0000000000c1",
+        },
       },
     ],
   };
