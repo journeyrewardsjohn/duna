@@ -192,11 +192,10 @@ describe("1. who may add a stream, decided on the server", () => {
       stream: { relation: "club" },
     });
     expect(
-      (await stored()).map((row) => [row.added_by_person_id, row.relation]),
-    ).toEqual([
-      [live.owner, "club"],
-      [live.desk, "club"],
-    ]);
+      (await stored())
+        .map((row) => `${row.added_by_person_id} ${row.relation}`)
+        .sort(),
+    ).toEqual([`${live.owner} club`, `${live.desk} club`].sort());
     expect(await t.audits("stream.added")).toHaveLength(2);
   });
 

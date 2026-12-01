@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDemoActor } from "../../context";
 import { liveDemo } from "./demo";
+import { liveDemoDayIds } from "./demo-day";
 import { liveDemoStreamIds, liveStreamsDemo } from "./demo-streams";
 import { liveEventDemo } from "./demo-event";
 
@@ -31,7 +32,7 @@ describe("streams in the demo day", () => {
       (await liveStreamsDemo.matchStreams(liveDemoStreamIds.court7Match)).items,
     ).toEqual([]);
     const desk = await liveStreamsDemo.operatorStreams({
-      sessionId: liveDemo.snapshot({ slug: "golden-hour-open" }).event!.id,
+      sessionId: liveDemoDayIds.session,
     });
     expect(desk.reports).toMatchObject([
       { hidden: true, showing: false, reports: { open: 3 } },

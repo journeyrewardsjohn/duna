@@ -1220,7 +1220,7 @@
   }
 
   .live-watch__frame {
-    background: var(--td-night-court, #0e1a22);
+    background: var(--td-surface-sunken);
 
     iframe {
       display: block;

@@ -36,7 +36,9 @@ describe("STREAMS migration", () => {
       expect(statement).toMatch(
         /^(CREATE TABLE "live_(match_streams|stream_reports|stream_join_tokens)"|CREATE (UNIQUE )?INDEX "live_(match_stream|stream_report|stream_join_token)_|ALTER TABLE "live_(match_streams|stream_reports|stream_join_tokens|event_state)" ADD )/,
       );
-      expect(statement).not.toMatch(/DROP (TABLE|COLUMN|CONSTRAINT)|^(DELETE|UPDATE) /);
+      expect(statement).not.toMatch(
+        /DROP (TABLE|COLUMN|CONSTRAINT)|^(DELETE|UPDATE) /,
+      );
     }
     const added = statements.filter((statement) =>
       /^ALTER TABLE "live_event_state" ADD COLUMN/.test(statement),

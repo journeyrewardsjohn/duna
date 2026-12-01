@@ -270,9 +270,29 @@ describe("the review", () => {
     expect(lines.map((line) => line.words)).toEqual([
       "Who can enter: Everyone.",
       "Who may keep score: Anyone signed in.",
+      "Streams on matches: On.",
       "Men's Open prize money: 1st $500, 2nd $250, 3rd–4th $100 each. The club pays winners itself.",
     ]);
     expect(lines.every((line) => line.state === "ready")).toBe(true);
+  });
+
+  it("sends the streams setting only when it changed, and reads an older draft as on", () => {
+    const none = liveChanges({
+      live: DEFAULT_LIVE,
+      saved: { ...DEFAULT_LIVE, streams: "on" },
+      divisions: [],
+      canSetPrizes: true,
+    });
+    expect(none.streams).toBeUndefined();
+    expect(hasLiveChanges(none)).toBe(false);
+    const changed = liveChanges({
+      live: { ...DEFAULT_LIVE, streams: "club_only" },
+      saved: DEFAULT_LIVE,
+      divisions: [],
+      canSetPrizes: true,
+    });
+    expect(changed.streams).toBe("club_only");
+    expect(hasLiveChanges(changed)).toBe(true);
   });
 
   it("gives a fix row when a prize division became a junior division", () => {

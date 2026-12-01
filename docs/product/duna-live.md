@@ -1259,8 +1259,8 @@ The owner's decision (30 November 2026): a pasted live-stream link is accepted
 from "Youtube links, cloudflare stream URLs, Vimeo, volleyballworld.com,
 avp.com and add more to superadmin in HQ to whitelist as needed." The design
 notes are `docs/design/duna-live-streams.md` ("Pasted links: allowed
-services"). Only the list and the check are built; attaching a stream to a
-match, the players and capture are not.
+services"). This package built the list and the check; attaching a stream
+to a match is "Built: streams on a match (STREAMS)" below.
 
 - **The list** is the table `stream_allowed_hosts` (migration `0128`), seeded
   with YouTube, Cloudflare Stream, Vimeo, Volleyball World and AVP and their
@@ -1286,6 +1286,47 @@ rules)`. Check again when a stream is shown, not only when it is attached:
 - **HQ.** Duna Admin › Stream services (`/admin/stream-services`): the list,
   Add a host, turn off / on, remove, and "Test a link", which runs the same
   check in the browser.
+
+## Built: streams on a match (STREAMS)
+
+1 December 2026. People attach a live-stream or video link to a match and
+everyone can watch it from the match. The rules, the defaults chosen and
+what is not built are in `docs/design/duna-live-streams.md`; this is the
+short version for the people running an event.
+
+- **Who may add.** The club (staff who can change the event), the players
+  in the match, a verified guardian of a player in it, and any Duna Premium
+  member. A Premium member who is none of the others adds a **Fan video**:
+  labelled so everywhere and listed after every other stream. Nobody signed
+  out can add. Junior matches follow the same rule.
+- **Links** are accepted only from the allowed services (STREAM-ALLOW,
+  above) and checked again every time a stream is shown. Duna fetches
+  nothing from the service and stores no picture.
+- **Limits**: 8 streams on a match, 2 links per person per match (the club
+  is not capped per person).
+- **The club's controls.** Per event, in setup › Registration and on the
+  desk: streams **on**, **club only** or **off**. On the desk: each court's
+  streams with who added each, add the club's own by link, remove any, and
+  a reports queue (Keep / Remove). Three different viewers reporting a
+  stream hide it until the club decides.
+- **Roles.** `operator.live.streams` needs `sessions:read`;
+  `addClubStream`, `removeStream`, `setCommunityStreams` and
+  `resolveStreamReports` need `sessions:write` (owner, director, manager,
+  front desk). A coach, a scorer and an accountant see the desk's list and
+  can change nothing. Another club's ids answer "not found".
+- **Procedures.** `public.live.matchStreams`; `streams` on
+  `public.live.matchScoring` (its version moves with them) and
+  `streams: n` on a match card; `player.live.streams.options`, `checkLink`,
+  `add`, `end`, `remove`, `report`, and for second cameras `mintJoinToken`,
+  `revokeJoinToken`, `joinTokens`; `operator.live.streams`,
+  `addClubStream`, `removeStream`, `setCommunityStreams`,
+  `resolveStreamReports`. Every write is idempotent and audited.
+- **Where it shows.** Web: "Watch" on the match page (the service's player
+  loads only after play is pressed), on the live panel and on the courts.
+  HQ: setup and the desk. Player: "Watch" on the event match screen.
+- **Filming with the Duna app** is not built: the server's seam for it
+  (`duna_capture`, second-camera codes) is, and is described in the design
+  notes under "Contract for capture sources".
 
 ## Not built
 

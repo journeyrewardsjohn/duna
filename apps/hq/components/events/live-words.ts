@@ -274,6 +274,67 @@ export function streamHiddenWords(
   return "Not showing";
 }
 
+/** What this person did on the desk since the streams were last read. */
+export interface DeskStreamChanges {
+  readonly added: readonly DeskStream[];
+  readonly removed: readonly string[];
+  readonly kept: readonly string[];
+  readonly setting?: StreamSetting;
+}
+export const NO_DESK_CHANGES: DeskStreamChanges = {
+  added: [],
+  removed: [],
+  kept: [],
+};
+
+/**
+ * The server's answer with this person's own changes laid over it, so the
+ * desk shows them at once. A stream the server already lists is the
+ * server's; a removed one stays gone.
+ */
+export function withDeskChanges(
+  server: EventStreams,
+  local: DeskStreamChanges,
+): EventStreams {
+  const known = new Set(
+    server.matches.flatMap((entry) => entry.streams.map((item) => item.id)),
+  );
+  const added = local.added.filter((stream) => !known.has(stream.id));
+  const settle = (stream: DeskStream): DeskStream =>
+    local.kept.includes(stream.id)
+      ? {
+          ...stream,
+          hidden: false,
+          showing: stream.serviceAccepted,
+          reports: { open: 0, reasons: [] },
+        }
+      : stream;
+  const matchIds = [
+    ...new Set([
+      ...server.matches.map((entry) => entry.matchId),
+      ...added.map((stream) => stream.matchId),
+    ]),
+  ];
+  return {
+    ...server,
+    setting: local.setting ?? server.setting,
+    matches: matchIds.map((matchId) => ({
+      matchId,
+      streams: [
+        ...added.filter((stream) => stream.matchId === matchId),
+        ...(server.matches.find((entry) => entry.matchId === matchId)
+          ?.streams ?? []),
+      ]
+        .filter((stream) => !local.removed.includes(stream.id))
+        .map(settle),
+    })),
+    reports: server.reports.filter(
+      (stream) =>
+        !local.removed.includes(stream.id) && !local.kept.includes(stream.id),
+    ),
+  };
+}
+
 /** What the person who was keeping score sees, in the server's words. */
 const DISPLACED_SEES =
   '"The club took over scoring of this match. Entries not sent from this device can only be put aside."';

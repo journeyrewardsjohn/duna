@@ -20,10 +20,13 @@ import {
 } from "@/app/(next)/(hq)/events/live-event-actions";
 import { unwrap } from "../money/money-action-result";
 import {
+  NO_DESK_CHANGES,
   streamHiddenWords,
   streamReportWords,
   streamTitle,
+  withDeskChanges,
   type DeskStream,
+  type DeskStreamChanges,
   type EventStreams,
   type StreamSetting,
 } from "./live-words";
@@ -36,63 +39,6 @@ import { StreamSettingChoice } from "./studio-live-parts";
  * club's own stream by link and Remove. The server decides who may change
  * any of it; nothing is fetched from a video service.
  */
-
-/** What this person did on the desk since the streams were last read. */
-interface LocalChanges {
-  readonly added: readonly DeskStream[];
-  readonly removed: readonly string[];
-  readonly kept: readonly string[];
-  readonly setting?: StreamSetting;
-}
-const NOTHING: LocalChanges = { added: [], removed: [], kept: [] };
-
-/**
- * The server's answer with this person's own changes laid over it, so the
- * desk shows them at once. A stream the server already lists is the
- * server's; a removed one stays gone.
- */
-export function withDeskChanges(
-  server: EventStreams,
-  local: LocalChanges,
-): EventStreams {
-  const known = new Set(
-    server.matches.flatMap((entry) => entry.streams.map((item) => item.id)),
-  );
-  const added = local.added.filter((stream) => !known.has(stream.id));
-  const settle = (stream: DeskStream): DeskStream =>
-    local.kept.includes(stream.id)
-      ? {
-          ...stream,
-          hidden: false,
-          showing: stream.serviceAccepted,
-          reports: { open: 0, reasons: [] },
-        }
-      : stream;
-  const matchIds = [
-    ...new Set([
-      ...server.matches.map((entry) => entry.matchId),
-      ...added.map((stream) => stream.matchId),
-    ]),
-  ];
-  return {
-    ...server,
-    setting: local.setting ?? server.setting,
-    matches: matchIds.map((matchId) => ({
-      matchId,
-      streams: [
-        ...added.filter((stream) => stream.matchId === matchId),
-        ...(server.matches.find((entry) => entry.matchId === matchId)
-          ?.streams ?? []),
-      ]
-        .filter((stream) => !local.removed.includes(stream.id))
-        .map(settle),
-    })),
-    reports: server.reports.filter(
-      (stream) =>
-        !local.removed.includes(stream.id) && !local.kept.includes(stream.id),
-    ),
-  };
-}
 
 export interface DeskStreamsState {
   readonly data: EventStreams | undefined;
@@ -113,7 +59,7 @@ export function useDeskStreams(input: {
 }): DeskStreamsState {
   const { eventId, version, enabled, fixture } = input;
   const [server, setServer] = useState<EventStreams | undefined>(fixture);
-  const [local, setLocal] = useState<LocalChanges>(NOTHING);
+  const [local, setLocal] = useState<DeskStreamChanges>(NO_DESK_CHANGES);
   const [failure, setFailure] = useState<DeskStreamsState["failure"]>();
   const reload = useCallback(async () => {
     if (!enabled || fixture) return;
