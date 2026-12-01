@@ -1,18 +1,17 @@
-import { Rally } from "@duna/ui/tideline";
+import { SectionHeadline } from "@duna/ui/tideline";
 import type { ReactNode } from "react";
-import { NetLine } from "./net-line";
 import { Reveal } from "./reveal";
 
 /**
- * The first screen of a marketing page (spec 2.3 and 2.6–2.8): label, the
- * page's one Jost title, the lead, the actions and a short note on the left;
- * a photograph with its concept on the right. On phones the stage moves under
- * the copy, so the first screen is title, promise and action. Everything
- * Rises with CSS from the first paint; nothing waits for script.
+ * The first screen of a page in the site's language: the page's one large
+ * light headline, the lead, the actions and a short note. With a `stage`
+ * (a photograph with its concept) the copy sits beside it, and on phones the
+ * stage moves under the copy. Without one the copy is centred on white.
+ * Nothing sits above the headline. Everything is in the first paint and
+ * only travels into place; nothing waits for script.
  */
 export function PageHero({
   id,
-  label,
   title,
   lead,
   actions,
@@ -21,12 +20,11 @@ export function PageHero({
   children,
 }: {
   readonly id: string;
-  readonly label: ReactNode;
-  readonly title: ReactNode;
+  readonly title: string;
   readonly lead: ReactNode;
   readonly actions?: ReactNode;
   readonly note?: ReactNode;
-  /** The photograph with its concept. Without one the copy takes the width. */
+  /** The photograph with its concept. Without one the copy is centred. */
   readonly stage?: ReactNode;
   /** Extra first-screen content under the actions. */
   readonly children?: ReactNode;
@@ -34,64 +32,54 @@ export function PageHero({
   return (
     <section
       aria-labelledby={id}
-      className="site-wrap site-page-hero"
+      className="site-wrap site-phero"
       data-stage={stage ? "" : undefined}
     >
-      <Rally className="site-page-hero__copy">
-        <p className="site-label">{label}</p>
-        <h1 className="site-display" id={id}>
+      <div className="site-phero__copy">
+        <SectionHeadline className="td-rise" id={id} level={1}>
           {title}
-        </h1>
-        <p className="site-lead">{lead}</p>
-        {actions ? <div className="site-actions">{actions}</div> : null}
-        {note ? <p className="site-meta">{note}</p> : null}
+        </SectionHeadline>
+        <p className="site-lead td-rise">{lead}</p>
+        {actions ? <div className="site-actions td-rise">{actions}</div> : null}
+        {note ? <p className="site-meta td-rise">{note}</p> : null}
         {children}
-      </Rally>
-      {stage ? (
-        <div className="site-page-hero__stage td-rise">{stage}</div>
-      ) : null}
+      </div>
+      {stage ? <div className="site-phero__stage td-rise">{stage}</div> : null}
     </section>
   );
 }
 
 /**
- * A section heading: the net line with its label (and an optional chip), the
- * Jost h2 and an optional line of lead. It Rises once in view.
+ * A section's heading: the one light headline, alone, with an optional line
+ * of lead beside or under it and an optional chip after it (a status such as
+ * "Draft pricing"). It settles once in view.
  */
 export function SectionHead({
   id,
-  label,
   chip,
   title,
   lead,
   row = false,
 }: {
   readonly id: string;
-  readonly label: ReactNode;
   readonly chip?: ReactNode;
-  readonly title: ReactNode;
+  readonly title: string;
   readonly lead?: ReactNode;
   /** Title and lead side by side on wide screens. */
   readonly row?: boolean;
 }) {
   return (
-    <>
-      <NetLine chip={chip} label={label} />
-      <Reveal
-        className={
-          row
-            ? "site-section__head site-section__head--row"
-            : "site-section__head"
-        }
-      >
-        <h2 className="site-h2" id={id}>
-          {title}
-        </h2>
-        {lead ? (
-          <p className={row ? "site-body" : "site-lead"}>{lead}</p>
-        ) : null}
-      </Reveal>
-    </>
+    <Reveal
+      className={
+        row
+          ? "site-section__head site-section__head--row"
+          : "site-section__head"
+      }
+    >
+      <SectionHeadline id={id}>{title}</SectionHeadline>
+      {lead ? <p className="site-lead">{lead}</p> : null}
+      {chip ? <span className="site-section__chip">{chip}</span> : null}
+    </Reveal>
   );
 }
 
@@ -103,7 +91,6 @@ export function SectionHead({
 export function Split({
   id,
   anchor,
-  label,
   chip,
   title,
   children,
@@ -113,9 +100,8 @@ export function Split({
   readonly id: string;
   /** The fragment other pages link to (`/coaches#plan`). */
   readonly anchor?: string;
-  readonly label: ReactNode;
   readonly chip?: ReactNode;
-  readonly title: ReactNode;
+  readonly title: string;
   readonly children: ReactNode;
   readonly stage: ReactNode;
   readonly flip?: boolean;
@@ -127,15 +113,11 @@ export function Split({
       id={anchor}
     >
       <div className="site-split" data-flip={flip ? "" : undefined}>
-        <div className="site-split__copy">
-          <NetLine chip={chip} label={label} />
-          <Reveal className="site-split__text">
-            <h2 className="site-h2" id={id}>
-              {title}
-            </h2>
-            {children}
-          </Reveal>
-        </div>
+        <Reveal className="site-split__copy site-split__text">
+          <SectionHeadline id={id}>{title}</SectionHeadline>
+          {chip ? <span className="site-section__chip">{chip}</span> : null}
+          {children}
+        </Reveal>
         <div className="site-split__stage">{stage}</div>
       </div>
     </section>

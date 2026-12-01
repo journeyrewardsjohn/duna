@@ -198,20 +198,10 @@ export default async function ProTourPage({
           </>
         }
         id="pro-title"
-        label={
-          liveCount > 0 ? (
-            <span className="site-live-chip">
-              <i aria-hidden="true" />
-              <span className="td-num">{liveCount}</span> live now
-            </span>
-          ) : (
-            "Pro Tour"
-          )
-        }
         lead="FIVB Elite, Challenger and Futures events, AVP tournaments and the AVP League. Every event, match and team linked to player profiles, match history and Sand Rating predictions."
         note={
           coverage
-            ? `${coverage.events.length} events tracked.`
+            ? `${liveCount > 0 ? `${liveCount} live now. ` : ""}${coverage.events.length} events tracked.`
             : "The tour feed is not available right now. Try again shortly."
         }
         stage={
@@ -266,7 +256,6 @@ export default async function ProTourPage({
       >
         <SectionHead
           id="events-title"
-          label={date ? tourLabel : "This week"}
           title={date ? "Events on the day you chose." : "Follow the tour."}
         />
         <TourNav date={date} days={shelves.week.days} tour={tour} />
@@ -315,11 +304,7 @@ export default async function ProTourPage({
         className="site-wrap site-section"
         id="latest-match-updates"
       >
-        <SectionHead
-          id="updates-title"
-          label="Live reporting"
-          title="Latest match updates"
-        />
+        <SectionHead id="updates-title" title="Latest match updates" />
         <MatchList matches={matches} />
       </section>
 
@@ -329,11 +314,7 @@ export default async function ProTourPage({
           className="site-wrap site-section"
           id="players"
         >
-          <SectionHead
-            id="players-title"
-            label="Player directory"
-            title="Know who to watch."
-          />
+          <SectionHead id="players-title" title="Know who to watch." />
           <LaterPlayerFinder players={players} />
         </section>
       ) : null}
@@ -352,7 +333,6 @@ export default async function ProTourPage({
             </span>
           }
           id="world-title"
-          label="Official ranking snapshot"
           title="Volleyball World"
         />
         <WorldRankings

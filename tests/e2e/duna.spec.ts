@@ -45,7 +45,7 @@ test("marketing and player discovery stay usable", async ({ page }) => {
   await expect(page.getByRole("search", { name: "Find a game" })).toBeVisible();
   await expect(
     page.getByRole("img", {
-      name: /beach volleyball player rests between rallies/,
+      name: /Two players at sunset/,
     }),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
@@ -80,7 +80,7 @@ test("wide, short homepages keep the hero clear of fixed navigation", async ({
     expect(headingBox.y).toBeGreaterThanOrEqual(
       headerBox.y + headerBox.height + 8,
     );
-    // The search's first row is on the first screen.
+    // The search, docked on the photograph, is on the first screen.
     expect(whereBox.y + whereBox.height).toBeLessThanOrEqual(viewport.height);
     await expectNoHorizontalOverflow(page);
   }
@@ -94,8 +94,8 @@ test("mobile public navigation opens as a full-screen product sheet", async ({
     { width: 1024, height: 768 },
   ]) {
     await page.setViewportSize(viewport);
-    // A page still on the legacy header (the home page moved to app/(next)).
-    await page.goto("/rankings");
+    // A page still on the legacy header (home and rankings are in app/(next)).
+    await page.goto("/avp");
     await page.getByRole("button", { name: "Open navigation menu" }).click();
 
     const sheet = page.getByRole("dialog", {
@@ -136,7 +136,7 @@ test("club and coach marketing keeps both operating paths clear", async ({
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Open for bookings this week." }),
+    page.getByRole("heading", { name: "Open for bookings in three steps" }),
   ).toBeVisible();
   const plans = page.locator("#plans");
   for (const name of ["Free", "Club", "Scale"]) {
@@ -147,7 +147,7 @@ test("club and coach marketing keeps both operating paths clear", async ({
     page.getByRole("link", { name: "Talk to us" }).first(),
   ).toHaveAttribute("href", /^mailto:support@duna\.coach/);
   await expect(
-    page.getByRole("link", { name: "Start your club free" }),
+    page.getByRole("link", { name: "Start your club free" }).first(),
   ).toHaveAttribute("href", /\/sign-up\?returnTo=/);
   await expectNoHorizontalOverflow(page);
 });
@@ -181,7 +181,7 @@ test("public rankings and rating evidence stay open and responsive", async ({
   await expect(
     page
       .getByRole("navigation", { name: "Ranking system" })
-      .getByRole("link", { name: /Duna Sand Rating/ }),
+      .getByRole("link", { name: "Sand Rating", exact: true }),
   ).toHaveAttribute("href", "/rankings?view=duna&gender=women");
   await expectNoHorizontalOverflow(page);
 
@@ -269,7 +269,7 @@ test("light mode starts cleanly and the dark choice persists", async ({
   page,
 }) => {
   // The legacy header carries the theme control (home is in app/(next)).
-  await page.goto("/rankings");
+  await page.goto("/avp");
   const mobileMenu = page.getByRole("button", {
     name: "Open navigation menu",
   });

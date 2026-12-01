@@ -78,7 +78,6 @@ export default async function AddScorePage({
   return (
     <main className="as-page" id="main" tabIndex={-1}>
       <section aria-labelledby="as-title" className="site-wrap as-hero">
-        <p className="site-label">No account needed</p>
         <h1 className="site-display as-hero__title" id="as-title">
           Add a score. See where you start.
         </h1>

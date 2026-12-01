@@ -21,7 +21,8 @@ export const siteLinks = {
   sandRating: "/sand-rating",
   ratingMethod: "/sand-rating#method",
   rankings: "/rankings",
-  events: "/discover",
+  /** Public events on Duna, soonest first. */
+  events: "/events",
   about: "/about",
   safety: "/safety",
   apps: "/apps",
@@ -47,13 +48,7 @@ export const siteLinks = {
  * prefetch would only download the legacy stylesheet). Remove an entry when
  * its page moves into `app/(next)`.
  */
-const crossDocumentPrefixes = [
-  "/about",
-  "/rankings",
-  "/safety",
-  "/sign-in",
-  "/sign-up",
-] as const;
+const crossDocumentPrefixes = ["/sign-in", "/sign-up"] as const;
 
 /** Whether `href` leaves the rebuilt site's document for a `(legacy)` page. */
 export function isCrossDocumentPath(href: string): boolean {
@@ -63,14 +58,22 @@ export function isCrossDocumentPath(href: string): boolean {
   );
 }
 
-/** The header's page links, in the spec's order (section 3.1). */
+/** The header's page links, in the approved board's order. */
 export const siteNavigation = [
   { label: "Find a game", href: siteLinks.findGame },
-  { label: "Add a score", href: siteLinks.addScore },
+  { label: "Events", href: siteLinks.events },
   { label: "For clubs", href: siteLinks.forClubs },
   { label: "For coaches", href: siteLinks.forCoaches },
-  { label: "Pro Tour", href: siteLinks.proTour },
   { label: "Pricing", href: siteLinks.pricing },
+] as const;
+
+/** The phone menu: the header's links, then the rest of what players use. */
+export const siteMenuNavigation = [
+  ...siteNavigation,
+  { label: "Add a score", href: siteLinks.addScore },
+  { label: "Sand Rating", href: siteLinks.sandRating },
+  { label: "Pro Tour", href: siteLinks.proTour },
+  { label: "Get the app", href: siteLinks.apps },
 ] as const;
 
 /**

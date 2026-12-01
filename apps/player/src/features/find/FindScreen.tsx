@@ -34,7 +34,6 @@ import { LiveEventCard } from "../event-day/LiveEventCard";
 import { liveEventTarget } from "../event-day/reach-model";
 import { usePaneEdges } from "../../app/ui";
 import { CoachProfileModal } from "../coaches/CoachProfileModal";
-import { ProTourModal } from "../pro-tour/ProTourModal";
 import { FindMap } from "./FindMap";
 import { useFind } from "./FindContext";
 import { whatLabel, whenLabel, type FindResult } from "./find-search";
@@ -86,7 +85,8 @@ export function useOpenResult(): (result: FindResult) => void {
       case "match": {
         const slug = slugFrom(/^\/events\/([^/?#]+)/);
         if (item.entityType === "pro-tour" || slug) {
-          find.setOverlay({ kind: "pro-tour", ...(slug ? { slug } : {}) });
+          if (slug) shell.open("proEvent", { targetId: slug });
+          else shell.open("proTour");
           return;
         }
         break;
@@ -122,6 +122,7 @@ export function useOpenResult(): (result: FindResult) => void {
 function useEntryIntent() {
   const entry = useContext(RouteEntryContext);
   const find = useFind();
+  const shell = useShell();
   const applied = useRef<number | null>(null);
   useEffect(() => {
     if (!entry?.intent || applied.current === entry.nonce) return;
@@ -131,8 +132,8 @@ function useEntryIntent() {
       return;
     }
     find.applyIntent(entry.intent);
-    if (entry.intent === "watch-pros") find.setOverlay({ kind: "pro-tour" });
-  }, [entry, find]);
+    if (entry.intent === "watch-pros") shell.open("proTour");
+  }, [entry, find, shell]);
 }
 
 function Bar({
@@ -462,7 +463,7 @@ function MapResultCard({
   );
 }
 
-/** The search sheet and the legacy sheets Find opens (coach, Pro Tour). */
+/** The search sheet and the coach sheet Find opens. */
 function FindOverlays() {
   const find = useFind();
   const shell = useShell();
@@ -472,11 +473,6 @@ function FindOverlays() {
   return (
     <>
       <SearchSheet />
-      <ProTourModal
-        initialSlug={overlay?.kind === "pro-tour" ? overlay.slug : undefined}
-        onClose={() => find.setOverlay(null)}
-        visible={overlay?.kind === "pro-tour"}
-      />
       <CoachProfileModal
         coach={overlay?.kind === "coach" ? overlay.coach : undefined}
         onClose={() => find.setOverlay(null)}

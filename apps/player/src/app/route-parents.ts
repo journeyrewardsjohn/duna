@@ -17,6 +17,12 @@ export const COLD_PARENTS = {
   session: null,
   court: null,
   coaches: null,
+  // Pro Tour: an event sits on the list; its search, teams and matches on it.
+  proTour: null,
+  proEvent: "proTour",
+  proPlayers: "proEvent",
+  proTeam: "proEvent",
+  proMatch: "proEvent",
   // Play
   plans: null,
   eventDay: null,

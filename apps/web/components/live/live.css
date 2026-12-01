@@ -21,9 +21,8 @@
       padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px));
     }
 
-    /* The floating action is the one dark button: the site's thumb bar and
-       the page's own primary button step back. */
-    body.td.site:has(.live-page, .live-fab) .site-thumb,
+    /* The floating action is the one dark button: the page's own primary
+       button steps back. */
     .live-inpage-action {
       display: none;
     }

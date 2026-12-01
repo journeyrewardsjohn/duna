@@ -51,7 +51,10 @@ test.describe("find a game", () => {
       .getByRole("option", { name: /Hermosa Beach — Pier Courts/ })
       .click();
     await page.getByRole("button", { name: "Done" }).click();
-    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page
+      .getByRole("search", { name: "Find a game" })
+      .getByRole("button", { name: "Find a game", exact: true })
+      .click();
     await page.waitForURL(/\/discover\?.*venue=/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Games near Hermosa Beach — Pier Courts",
@@ -254,7 +257,7 @@ test.describe("find a game", () => {
       .first()
       .evaluate((element) => getComputedStyle(element).transform);
     expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(transform);
-    await expect(page.locator(".site-thumb")).toHaveCount(0);
+    await expect(page.locator(".site-fab")).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
   });
 

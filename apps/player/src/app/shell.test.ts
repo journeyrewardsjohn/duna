@@ -84,7 +84,7 @@ describe("route table", () => {
       ownTitle: true,
       band: "night-court",
     });
-    const legacy: RouteKey[] = ["insights", "video", "predictions"];
+    const legacy: RouteKey[] = ["video"];
     // A band route's header shows only Back on the band: the screen must
     // draw its own title, and only rebuilt screens draw on a band.
     for (const [key, route] of Object.entries(ROUTES)) {
@@ -97,7 +97,7 @@ describe("route table", () => {
     expect(routesForTab("play")).not.toContain("result");
     expect(routesForTab("improve")).toContain("performance");
     expect(routesForTab("improve")).not.toContain("insights");
-    // Predictions is reached from Wallet and Performance, not a hub row.
+    // My picks is reached from Wallet, Profile and an event, not a hub row.
     expect(routesForTab("connect")).not.toContain("predictions");
     expect(routesForTab("connect")).toContain("account");
   });

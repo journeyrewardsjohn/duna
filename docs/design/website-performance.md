@@ -349,3 +349,26 @@ page: the framework's async scripts (React and the Next router, ~165 KiB) finish
 that first paint on a fast connection, so the simulation counts their download on slow 4G and their
 4x CPU before the paint. Going lower means less framework script before hydration (fewer client
 components in the layout, or a lighter router), not motion or bundling of the site's own code.
+
+## 9. SITE-V2: the approved board in code (30 November 2026)
+
+The public site was rebuilt to the approved site board (Tideline 5: white ground, four surfaces,
+glass, one light Jost headline a section, a floating action on phones). Same method as §7.1: a
+local production build, `next start`, images warmed, Lighthouse 12 mobile preset, one run at a
+time. Single runs; treat ±0.2 s as noise (two runs of `/` gave 3.44 s and 3.59 s).
+
+| Page                            | Performance | LCP    | CLS   | TBT  | Accessibility | LCP element              |
+| ------------------------------- | ----------- | ------ | ----- | ---- | ------------- | ------------------------ |
+| `/`                             | 90          | 3.59 s | 0.000 | 4 ms | 100           | hero photograph (750 w)  |
+| `/run-your-club`                | 92          | 3.37 s | 0.000 | 4 ms | 100           | hero photograph (750 w)  |
+| `/pricing`                      | 93          | 3.21 s | 0.000 | 3 ms | 100           | the h1 (text)            |
+| `/events/sunset-open-qualifier` | 86          | 4.12 s | 0.000 | 4 ms | 100           | the hero surface (a div) |
+
+The 3.0 s LCP goal is not met, for the reason in §8: the page paints at about 0.2 s observed, and
+Lighthouse's model charges the framework's scripts (React and the router, about 190 KiB before the
+paint) to it. The site's own first-view script is about 25 KiB. What this package did within its
+paths: figures on the marketing pages are Geist with tabular numerals, so Geist Mono (23 KiB) is
+no longer fetched before the first paint; the hero photographs are AVIF at the phone's width with
+`fetchpriority=high` and a preload; nothing below the first screen starts hidden. Jost is now the
+variable file (26 KiB) because the headline is Light 300 and small titles are Medium 500. The
+event page was not changed here.

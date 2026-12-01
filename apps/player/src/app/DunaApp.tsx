@@ -903,7 +903,6 @@ export function DunaApp() {
                   client={runtime.client}
                   onClose={() => setBookingId(undefined)}
                   onUpdated={runtime.refresh}
-                  palette={colors}
                   visible={Boolean(selectedBooking)}
                 />
                 <VenueFinderModal
@@ -937,7 +936,6 @@ export function DunaApp() {
                     setOrganizationSlug(undefined);
                   }}
                   slug={organizationSlug}
-                  theme="light"
                 />
                 <PickupModal
                   onClose={() => setCreateMatchOpen(false)}

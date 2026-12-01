@@ -1,18 +1,15 @@
-export type ProTourSection =
-  "overview" | "live" | "schedule" | "draw" | "teams" | "watch";
-
 type ProCoverageEvent = {
   readonly id: string;
   readonly name: string;
-  readonly location?: string;
-  readonly category?: string;
+  readonly location?: string | null;
+  readonly category?: string | null;
   readonly genderCategory: string;
-  readonly startsOn?: string;
-  readonly endsOn?: string;
+  readonly startsOn?: string | null;
+  readonly endsOn?: string | null;
   readonly status: string;
   readonly live: boolean;
   readonly source: string;
-  readonly tour: string;
+  readonly tour?: string;
 };
 
 type ProEventMedia = {
@@ -24,16 +21,6 @@ type ProEventMedia = {
 };
 
 type ProEvent = {
-  readonly matches: readonly {
-    readonly status: string;
-    readonly watchOptions: readonly unknown[];
-  }[];
-  readonly bracket: readonly unknown[];
-  readonly pools: readonly unknown[];
-  readonly teamEntries: readonly unknown[];
-  readonly liveStandings: readonly unknown[];
-  readonly avpLeague?: unknown;
-  readonly watchOptions: readonly unknown[];
   readonly editorial: { readonly media: readonly ProEventMedia[] };
 };
 
@@ -83,31 +70,6 @@ export function searchProEvents<T extends ProCoverageEvent>(
       event.status,
     ].some((value) => value?.toLocaleLowerCase().includes(normalizedQuery)),
   );
-}
-
-export function proEventSections(event: ProEvent): readonly ProTourSection[] {
-  const sections: ProTourSection[] = ["overview"];
-  if (event.matches.some((match) => match.status === "live")) {
-    sections.push("live");
-  }
-  if (event.matches.length > 0) sections.push("schedule");
-  if (event.bracket.length > 0 || event.pools.length > 0) {
-    sections.push("draw");
-  }
-  if (
-    event.teamEntries.length > 0 ||
-    event.liveStandings.length > 0 ||
-    Boolean(event.avpLeague)
-  ) {
-    sections.push("teams");
-  }
-  if (
-    event.watchOptions.length > 0 ||
-    event.matches.some((match) => match.watchOptions.length > 0)
-  ) {
-    sections.push("watch");
-  }
-  return sections;
 }
 
 export function proEventFeaturedMedia(event: ProEvent) {
