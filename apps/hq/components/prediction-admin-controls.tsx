@@ -24,7 +24,7 @@ import {
   setPredictionMarketTradingStatusAction,
   updatePredictionMarketRulesAction,
   type PredictionAdminActionState,
-} from "@/app/(legacy)/admin/actions";
+} from "@/components/admin/tool-actions";
 
 const initialState: PredictionAdminActionState = {
   status: "idle",

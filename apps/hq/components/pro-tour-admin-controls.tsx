@@ -45,7 +45,7 @@ import {
   saveProfessionalMatchScheduleAction,
   saveProfessionalWatchOptionAction,
   type SandActionState,
-} from "@/app/(legacy)/admin/sand-actions";
+} from "@/components/admin/sand-actions";
 import {
   createProfessionalEventMediaPath,
   optimizeImageUpload,

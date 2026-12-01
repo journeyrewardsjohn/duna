@@ -45,7 +45,7 @@ import {
   smokeTestScraperAction,
   updateScraperControlAction,
   type SandActionState,
-} from "@/app/(legacy)/admin/sand-actions";
+} from "@/components/admin/sand-actions";
 import { PlayerCombobox, type PlayerComboboxOption } from "./player-combobox";
 
 const initialState: SandActionState = { status: "idle", message: "" };

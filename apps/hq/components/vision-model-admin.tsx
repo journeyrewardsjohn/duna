@@ -27,7 +27,7 @@ import {
   requestVisionTrainingAction,
   reviewVisionModelAction,
   type VisionAdminActionState,
-} from "@/app/(legacy)/admin/actions";
+} from "@/components/admin/tool-actions";
 
 const initialState: VisionAdminActionState = { status: "idle", message: "" };
 

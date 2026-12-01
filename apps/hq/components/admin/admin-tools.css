@@ -1,0 +1,143 @@
+/*
+ * Duna Admin's tool consoles (people, sand data, pro tour, player profiles
+ * and mapping, ratings lab, predictions, video, vision, organization and
+ * Ask Duna operations). Imported by app/(next)/admin/layout.tsx only. Tokens
+ * only, in the `hq` layer.
+ */
+@layer hq {
+  .td {
+    .adm-split {
+      display: grid;
+      grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+      gap: var(--td-space-5);
+      align-items: start;
+      min-width: 0;
+    }
+
+    .adm-stack {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
+    .adm-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
+    .adm-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+      gap: var(--td-space-4);
+      min-width: 0;
+
+      > .adm-wide {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .adm-list {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      min-width: 0;
+
+      > li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--td-space-3);
+        padding-block: var(--td-space-3);
+        border-block-end: 1px solid var(--td-line);
+        min-width: 0;
+
+        &:last-child {
+          border-block-end: 0;
+        }
+      }
+    }
+
+    .adm-row-main {
+      display: grid;
+      flex: 1 1 12rem;
+      gap: 2px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .adm-person {
+      display: flex;
+      flex: 1 1 12rem;
+      align-items: center;
+      gap: var(--td-space-3);
+      min-width: 0;
+      color: var(--td-text);
+      text-decoration: none;
+
+      &:focus-visible {
+        border-radius: var(--td-radius-sm);
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+
+      &[aria-current="true"] {
+        font-weight: 500;
+      }
+    }
+
+    .adm-pager {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2);
+    }
+
+    .adm-search-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: var(--td-space-2);
+
+      > .td-field {
+        flex: 1 1 12rem;
+      }
+    }
+
+    .adm-bar {
+      display: block;
+      block-size: 6px;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface-subtle);
+      overflow: hidden;
+
+      > span {
+        display: block;
+        block-size: 100%;
+        background: var(--td-text);
+      }
+    }
+
+    .adm-mono {
+      font-family: var(--td-font-mono);
+      overflow-wrap: anywhere;
+    }
+
+    .adm-code {
+      padding: 2px var(--td-space-2);
+      border-radius: var(--td-radius-xs);
+      background: var(--td-surface-subtle);
+      font-family: var(--td-font-mono);
+    }
+
+    @media (max-width: 52rem) {
+      .adm-split {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  }
+}

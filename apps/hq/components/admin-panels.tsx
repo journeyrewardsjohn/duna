@@ -54,7 +54,6 @@ import { VideoAdminControls } from "./video-admin-controls";
 import { VisionModelAdmin } from "./vision-model-admin";
 import { PlayerIntelligenceAdminPanel } from "./player-intelligence-admin";
 import { PredictionAdminControls } from "./prediction-admin-controls";
-import { SuperAdminPeoplePanel } from "./super-admin-people-panel";
 
 const adminMetricIcons = [
   WalletCards,
@@ -513,8 +512,6 @@ export function AdminPanel({
   module,
   video,
   vision,
-  people,
-  personProfile,
   sandData,
   playerDirectory,
   playerSearchQuery,
@@ -531,8 +528,6 @@ export function AdminPanel({
   readonly overview: AdminOverviewData;
   readonly video?: AdminVideoOverview;
   readonly vision?: AdminVisionOverview;
-  readonly people?: SuperAdminPeopleOverview;
-  readonly personProfile?: SuperAdminPersonProfile | null;
   readonly sandData?: SandDataOverview;
   readonly playerDirectory: readonly PersonSummary[];
   readonly playerSearchQuery?: string;
@@ -600,13 +595,7 @@ export function AdminPanel({
         <Badge>{module}</Badge>
       </section>
 
-      {module === "people" && people ? (
-        <SuperAdminPeoplePanel
-          overview={people}
-          personProfile={personProfile}
-          query={playerSearchQuery}
-        />
-      ) : module === "sand-data" && sandData ? (
+      {module === "sand-data" && sandData ? (
         <SandDataPanel data={sandData} tool={sandDataTool} />
       ) : module === "pro-tour" && sandData ? (
         <ProfessionalTourAdminPanel

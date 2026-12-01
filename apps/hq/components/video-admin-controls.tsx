@@ -32,7 +32,7 @@ import {
   revokeComplimentaryDunaPlusAction,
   updateVideoQuotaPolicyAction,
   type VideoAdminActionState,
-} from "@/app/(legacy)/admin/actions";
+} from "@/components/admin/tool-actions";
 
 const initialState: VideoAdminActionState = {
   status: "idle",

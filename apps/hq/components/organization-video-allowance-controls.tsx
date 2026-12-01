@@ -16,7 +16,7 @@ import {
   grantOrganizationVideoAllowanceAction,
   revokeOrganizationVideoAllowanceAction,
   type OrganizationVideoAllowanceActionState,
-} from "@/app/(legacy)/admin/actions";
+} from "@/components/admin/tool-actions";
 
 const initialState: OrganizationVideoAllowanceActionState = {
   status: "idle",

@@ -7,7 +7,7 @@ import { useActionState } from "react";
 import {
   updateOrganizationCommissionAction,
   type OrganizationCommissionActionState,
-} from "@/app/(legacy)/admin/actions";
+} from "@/components/admin/tool-actions";
 
 const initialState: OrganizationCommissionActionState = {
   status: "idle",

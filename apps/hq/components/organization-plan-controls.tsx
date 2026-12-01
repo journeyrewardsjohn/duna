@@ -18,7 +18,7 @@ import { useActionState, useState } from "react";
 import {
   updateOrganizationPlanPolicyAction,
   type OrganizationPlanActionState,
-} from "@/app/(legacy)/admin/actions";
+} from "@/components/admin/tool-actions";
 
 const initialState: OrganizationPlanActionState = {
   status: "idle",
