@@ -368,6 +368,13 @@ export function useClubPage(slug: string | undefined) {
   async function finish(attempt: Attempt, reserved = false) {
     const before = creditPacks?.credits;
     const [after] = await Promise.all([loadCredits(), refresh()]);
+    if (client && selectedItem) {
+      // A membership just bought changes what the open product needs.
+      void client.player.catalogOfferEligibility
+        .query({ catalogItemId: selectedItem.id })
+        .then(setEligibility)
+        .catch(() => undefined);
+    }
     haptics.confirmed(2);
     setCheckout({
       phase: "done",
@@ -481,6 +488,21 @@ export function useClubPage(slug: string | undefined) {
               payments.readOutcome({ orderId: result.orderId }),
             cancel: () => payments.readOutcome({ orderId: result.orderId }),
             maxWaitMs: 12_000,
+          }),
+        );
+        return;
+      }
+      if (result.mode === "awaiting-membership") {
+        // Held for a membership that needed no payment: the server has
+        // completed it; read that rather than assume it.
+        await settle(
+          attempt,
+          await settlePayment({
+            present: async () => "completed",
+            readOutcome: () =>
+              payments.readOutcome({ orderId: result.orderId }),
+            cancel: () => payments.readOutcome({ orderId: result.orderId }),
+            maxWaitMs: 8_000,
           }),
         );
         return;
