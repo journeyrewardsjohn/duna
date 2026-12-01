@@ -16,10 +16,11 @@ import { ProMessagingScreen } from "../../messaging-screen";
 import { OperatorCreateScreen } from "../../operator-create";
 import { SessionNotesScreen } from "../../session-notes";
 import { TicketScannerScreen } from "../../ticket-scanner";
-import { TournamentControl } from "../../tournament-control";
 import { AvailabilityScreen, TimeAwayScreen } from "../features/availability";
 import { CalendarScreen } from "../features/calendar";
 import { ScorerScreen } from "../features/courtside";
+import { CourtsScreen } from "../features/live/CourtsScreen";
+import { ScoreSheetScreen } from "../features/live/ScoreSheetScreen";
 import { CoverScreen } from "../features/cover";
 import { GetPaidScreen } from "../features/get-paid";
 import { ClubMoneyScreen } from "../features/money";
@@ -144,11 +145,21 @@ export const SCREENS = {
       />
     </SafeWindow>
   ),
-  events: (_entry, { shell }) => (
-    <TournamentControl
+  // Courts keeps its place (filter, chosen court) by event, not by open.
+  events: (entry, { shell }) => (
+    <CourtsScreen
+      initialSessionId={entry.entryId}
+      key={entry.entryId ?? "courts"}
       onClose={shell.closeWindow}
-      onScore={(matchId) => shell.open("courtside", matchId ? { matchId } : {})}
-      palette={legacyPalette()}
+    />
+  ),
+  scoreSheet: (entry, { shell }) => (
+    <ScoreSheetScreen
+      endFirst={entry.intent === "end"}
+      key={entry.nonce}
+      matchId={entry.matchId}
+      onClose={shell.closeWindow}
+      sessionId={entry.entryId}
     />
   ),
   availability: () => <AvailabilityScreen />,

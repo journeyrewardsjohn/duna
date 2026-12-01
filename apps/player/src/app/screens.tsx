@@ -11,6 +11,9 @@
 import type { ReactNode } from "react";
 import { HealthScreen } from "../../health-screen";
 import { PlansScreen } from "../features/calendar/PlansScreen";
+import { EventDayScreen } from "../features/event-day/EventDayScreen";
+import { EventPlayerScreen } from "../features/event-day/EventPlayerScreen";
+import { FindPlayerScreen } from "../features/event-day/FindPlayerScreen";
 import { TrainingScreen } from "../features/training/TrainingScreen";
 import { FindCoachScreen } from "../features/coaches/FindCoachScreen";
 import { CourtTimesScreen } from "../features/find/CourtTimesScreen";
@@ -38,6 +41,14 @@ export const SCREENS = {
   court: () => <CourtTimesScreen />,
   coaches: () => <FindCoachScreen />,
   plans: () => <PlansScreen />,
+  // Duna Live (M-LIVE): each reads its route entry (event, person, subject).
+  eventDay: (entry) => (
+    <EventDayScreen key={`${entry.targetId}:${entry.personId ?? "me"}`} />
+  ),
+  eventPlayers: (entry) => <FindPlayerScreen key={entry.targetId} />,
+  eventPlayer: (entry) => (
+    <EventPlayerScreen key={`${entry.targetId}:${entry.subject}`} />
+  ),
   score: (entry, shell) => (
     <AddResultScreen
       draft={shell.scoreDraft}

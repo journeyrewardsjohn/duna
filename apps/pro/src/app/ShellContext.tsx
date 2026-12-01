@@ -9,7 +9,10 @@ import type { RouteEntry, RouteParams, ShellAction } from "./shell-state";
  */
 export interface ShellNavigation {
   readonly dispatch: (action: ShellAction) => void;
-  readonly open: (route: RouteKey, params?: RouteParams) => void;
+  readonly open: (
+    route: RouteKey,
+    params?: RouteParams & { readonly push?: boolean },
+  ) => void;
   readonly back: (tab: TabKey) => void;
   readonly closeWindow: () => void;
   readonly openCreate: () => void;

@@ -66,5 +66,19 @@ export function useShell(): ShellNavigation {
   return value;
 }
 
+/**
+ * What a `chrome: "screen"` route needs to draw its own top: Back (absent
+ * when panes are side by side) and whether it sits under the status bar.
+ */
+export interface RouteChrome {
+  readonly onBack?: () => void;
+  readonly backLabel: string;
+  readonly ownsStatusBar: boolean;
+}
+export const RouteChromeContext = createContext<RouteChrome>({
+  backLabel: "Back",
+  ownsStatusBar: false,
+});
+
 /** The route a screen was opened with (its intent, thread or prompt). */
 export const RouteEntryContext = createContext<RouteEntry | null>(null);

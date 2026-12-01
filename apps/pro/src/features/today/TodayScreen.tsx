@@ -35,6 +35,7 @@ import {
 import { usePane } from "@duna/ui/native/layout";
 import { countdownParts, formatCountdown } from "@duna/tideline-core";
 import type { ReactNode } from "react";
+import { TodayLiveCard } from "../live/TodayLiveCard";
 import { AtRiskGroup, useOpenSession } from "../session";
 import { useShell } from "../../app/ShellContext";
 import { PreviewNotice, TopBar } from "../../app/TopBar";
@@ -554,6 +555,8 @@ export function TodayPrimary({
   return (
     <DayScroll testID="today-primary" what="Today">
       <TodayHead model={model} />
+      {/* An event live or today comes first: one tap to its courts. */}
+      <TodayLiveCard />
       <AtRiskGroup showStates={false} testID="today-at-risk" />
       <LoadingState count={2} loading={loading} skeleton="card">
         <View style={styles.block}>
