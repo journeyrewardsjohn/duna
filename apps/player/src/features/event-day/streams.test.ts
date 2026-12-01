@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   CAPTURE_ENTRY_BUILT,
+  streamStatusWords,
+  captureAnswerOf,
+  captureState,
+  captureWords,
   NO_LOCAL_CHANGES,
   isOpenable,
   previewMatchStreams,
@@ -101,5 +105,60 @@ describe("streams on an event match", () => {
     expect(selectedStream([club, fan], fan.id)).toBe(fan);
     expect(selectedStream([club, fan], "gone")).toBe(club);
     expect(selectedStream([], undefined)).toBeUndefined();
+  });
+});
+
+describe("a Duna camera's recording", () => {
+  it("plays when the server answers, and otherwise says why there is nothing to play", () => {
+    expect(captureState("ended", "ready")).toBe("play");
+    expect(captureState("ended", "not_ready")).toBe("on-its-way");
+    // Still filming: the recording is on the phone until it is uploaded.
+    expect(captureState("live", "refused")).toBe("on-its-way");
+    expect(captureState("ended", "refused")).toBe("private");
+    expect(captureState("live", "failed")).toBe("failed");
+    expect(captureWords("private", "ended").title).toBe(
+      "Recording kept private",
+    );
+    expect(captureWords("on-its-way", "live").title).toBe(
+      "Recording on its way",
+    );
+    expect(captureWords("on-its-way", "live").note).toContain("filming now");
+    expect(captureWords("on-its-way", "ended").note).toContain(
+      "still being prepared",
+    );
+  });
+
+  it("reads the server's refusal from the error's code, and a lost request as a failure", () => {
+    expect(captureAnswerOf({ data: { code: "PRECONDITION_FAILED" } })).toBe(
+      "not_ready",
+    );
+    expect(captureAnswerOf({ data: { code: "FORBIDDEN" } })).toBe("refused");
+    expect(captureAnswerOf({ data: { code: "NOT_FOUND" } })).toBe("refused");
+    expect(captureAnswerOf(new Error("Network request failed"))).toBe("failed");
+  });
+
+  it("is offered with Play, like a link, and the preview has an invited second camera", () => {
+    const camera = previewMatchStreams("m").items.find(
+      (stream) => stream.source === "duna_capture",
+    )!;
+    expect(camera.byline).toBe("Second camera, invited by Mara L.");
+    expect(streamOpen(camera)).toMatchObject({ kind: "duna", label: "Play" });
+    expect(streamOpen({ ...camera, status: "ended" })).toMatchObject({
+      label: "Play the recording",
+    });
+  });
+});
+
+describe("a Duna camera that lost its signal", () => {
+  it("is labelled, offers nothing to play, and is a Duna camera again when it is back", () => {
+    const camera = previewMatchStreams("m").items.find(
+      (stream) => stream.source === "duna_capture",
+    )!;
+    const lost = { ...camera, status: "lost" as const };
+    expect(streamStatusWords("lost")).toBe("Camera lost signal");
+    expect(streamStatusWords("ended")).toBe("Ended");
+    expect(streamStatusWords("live")).toBeUndefined();
+    expect(streamOpen(lost).kind).toBe("lost");
+    expect(streamOpen(camera).kind).toBe("duna");
   });
 });

@@ -27,6 +27,7 @@ import {
   type CourtAction,
   type CourtRow,
 } from "./desk-model";
+import { CourtStreams } from "./event/CourtStreams";
 import { ChoiceChips, ReasonField, TeamMarks } from "./parts";
 import { ScorekeeperPanel } from "./ScorekeeperPanel";
 import { previewResultPreview } from "./preview-desk";
@@ -131,6 +132,13 @@ export function CourtDetail({
           match={match}
           onChanged={(text) => onChanged?.(text)}
           onScore={onScore}
+        />
+      ) : null}
+      {match && !match.heat ? (
+        <CourtStreams
+          desk={desk}
+          match={match}
+          onChanged={(text) => onChanged?.(text)}
         />
       ) : null}
       {actions.length ? (

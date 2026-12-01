@@ -6,6 +6,10 @@
  * signed-in person the server allows adds a stream by link, removes their
  * own and reports one. Sheets close with the shared close control.
  *
+ * A camera in the Duna app plays its recording in Duna's own player
+ * (`VideoPlayerModal`) when the server lets this person watch it; else its
+ * byline says "Recording on its way" or "Recording kept private".
+ *
  * "Record or stream with Duna" is not here: it belongs to the video work
  * (see CAPTURE_ENTRY_BUILT in ./streams-model.ts).
  */
@@ -25,6 +29,7 @@ import {
   useTheme,
 } from "@duna/ui/native";
 import type { DunaApiClient } from "../../../mobile-api";
+import { VideoPlayerModal, type VideoSummary } from "../../../video-studio";
 import { SheetTopRow } from "../../shared/BackControl";
 import { Card } from "../../app/ui";
 import { Button } from "../messages/parts";
@@ -33,14 +38,19 @@ import {
   NO_LOCAL_CHANGES,
   REPORT_REASONS,
   addingAsWords,
+  captureAnswerOf,
+  captureState,
+  captureWords,
   isOpenable,
   selectedStream,
   settingWords,
   streamCredit,
   streamName,
   streamOpen,
+  streamStatusWords,
   streamsHeading,
   withLocalChanges,
+  type CaptureState,
   type LocalStreamChanges,
   type MatchStream,
   type MatchStreams,
@@ -81,6 +91,12 @@ export function MatchStreamsCard({
   const [reporting, setReporting] = useState<MatchStream>();
   const [reported, setReported] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState<string>();
+  // A Duna camera after play was pressed: the recording, or why there is none.
+  const [camera, setCamera] = useState<{
+    readonly streamId: string;
+    readonly state: CaptureState | "opening";
+    readonly video?: VideoSummary;
+  }>();
   const [note, setNote] = useState<{
     readonly tone: "ok" | "warn";
     readonly text: string;
@@ -154,6 +170,41 @@ export function MatchStreamsCard({
     });
   };
 
+  const playCamera = (stream: MatchStream, videoId: string) => {
+    haptics.confirmed(1);
+    if (!preview && !client) {
+      setNote({
+        tone: "warn",
+        text: "Sign in to play this camera's recording.",
+      });
+      return;
+    }
+    if (preview || !client) {
+      // Preview: the camera is filming, so its recording is on its way.
+      setCamera({
+        streamId: stream.id,
+        state: captureState(stream.status, "refused"),
+      });
+      return;
+    }
+    setCamera({ streamId: stream.id, state: "opening" });
+    void client.public.videoPlayback
+      .query({ videoId, platform: "ios" })
+      .then((playback) =>
+        setCamera({
+          streamId: stream.id,
+          state: captureState(stream.status, "ready"),
+          video: playback.video,
+        }),
+      )
+      .catch((reason: unknown) =>
+        setCamera({
+          streamId: stream.id,
+          state: captureState(stream.status, captureAnswerOf(reason)),
+        }),
+      );
+  };
+
   const change = (kind: "remove" | "end", stream: MatchStream) => {
     if (busy) return;
     setBusy(`${kind}:${stream.id}`);
@@ -222,8 +273,10 @@ export function MatchStreamsCard({
               {current.fan ? (
                 <StatusChip tone="neutral">Fan video</StatusChip>
               ) : null}
-              {current.status === "ended" ? (
-                <StatusChip tone="neutral">Ended</StatusChip>
+              {streamStatusWords(current.status) ? (
+                <StatusChip tone="neutral">
+                  {streamStatusWords(current.status) ?? ""}
+                </StatusChip>
               ) : null}
               <Text
                 style={styles.flex}
@@ -247,13 +300,56 @@ export function MatchStreamsCard({
                   {current.service ?? "the service"} before that.
                 </Text>
               </>
-            ) : (
-              <Text tone="text-2" variant="phone-meta">
+            ) : open.kind === "lost" ? (
+              <Text
+                testID="match-stream-lost"
+                tone="text-2"
+                variant="phone-meta"
+              >
                 {open.words}
               </Text>
+            ) : camera?.streamId === current.id &&
+              camera.state !== "opening" &&
+              camera.state !== "play" ? (
+              <View
+                accessibilityLiveRegion="polite"
+                style={{ gap: tokens.space["1"] }}
+                testID={`match-stream-camera-${camera.state}`}
+              >
+                <Text variant="phone-body" weight={600}>
+                  {captureWords(camera.state, current.status).title}
+                </Text>
+                <Text tone="text-2" variant="phone-meta">
+                  {captureWords(camera.state, current.status).note}
+                </Text>
+                {camera.state === "failed" ? (
+                  <Button
+                    kind="quiet"
+                    label="Try again"
+                    onPress={() => playCamera(current, open.videoId)}
+                    testID="match-stream-camera-retry"
+                  />
+                ) : null}
+              </View>
+            ) : (
+              <>
+                <Button
+                  busy={
+                    camera?.streamId === current.id &&
+                    camera.state === "opening"
+                  }
+                  icon="media-play"
+                  label={open.label}
+                  onPress={() => playCamera(current, open.videoId)}
+                  testID="match-stream-play"
+                />
+                <Text tone="text-3" variant="phone-meta">
+                  Filmed with the Duna app. Nothing loads until you press play.
+                </Text>
+              </>
             )}
             <View style={[styles.chips, { gap: tokens.space["2"] }]}>
-              {canChange(current) && current.status === "live" ? (
+              {canChange(current) && current.status !== "ended" ? (
                 <Button
                   busy={busy === `end:${current.id}`}
                   kind="quiet"
@@ -307,7 +403,7 @@ export function MatchStreamsCard({
             const selected = stream.id === current?.id;
             return (
               <Pressable
-                accessibilityLabel={`${streamName(stream)}. ${streamCredit(stream)}${stream.status === "ended" ? ". Ended" : ""}`}
+                accessibilityLabel={`${streamName(stream)}. ${streamCredit(stream)}${streamStatusWords(stream.status) ? `. ${streamStatusWords(stream.status)}` : ""}`}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 key={stream.id}
@@ -337,8 +433,10 @@ export function MatchStreamsCard({
                     {streamCredit(stream)}
                   </Text>
                 </View>
-                {stream.status === "ended" ? (
-                  <StatusChip tone="neutral">Ended</StatusChip>
+                {streamStatusWords(stream.status) ? (
+                  <StatusChip tone="neutral">
+                    {streamStatusWords(stream.status) ?? ""}
+                  </StatusChip>
                 ) : stream.fan ? (
                   <StatusChip tone="neutral">Fan video</StatusChip>
                 ) : null}
@@ -398,12 +496,19 @@ export function MatchStreamsCard({
           visible={adding}
         />
       ) : null}
+      {client && camera?.state === "play" && camera.video ? (
+        <VideoPlayerModal
+          client={client}
+          onClose={() => setCamera(undefined)}
+          video={camera.video}
+        />
+      ) : null}
       <ReportSheet
         client={client}
         onClose={() => setReporting(undefined)}
         onReported={(id) => {
           setReported((value) => [...value, id]);
-          setNote({ tone: "ok", text: "Reported to the club." });
+          setNote({ tone: "ok", text: "Thanks, the club will look." });
         }}
         preview={preview}
         stream={reporting}

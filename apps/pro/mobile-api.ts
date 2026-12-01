@@ -27,6 +27,14 @@ export const dunaHqUrl = (
   process.env.EXPO_PUBLIC_DUNA_HQ_URL?.trim() || defaultWebUrl
 ).replace(/\/+$/, "");
 
+/**
+ * The public site, where a match's page and its "film this match" link live
+ * (the same address the Player app builds its links from).
+ */
+export const dunaWebUrl = (
+  process.env.EXPO_PUBLIC_DUNA_WEB_URL?.trim() || "https://duna.coach"
+).replace(/\/+$/, "");
+
 export type DunaApiClient = TRPCClient<AppRouter>;
 export type TokenGetter = () => Promise<string | null>;
 

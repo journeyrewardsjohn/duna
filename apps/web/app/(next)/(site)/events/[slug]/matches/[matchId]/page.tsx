@@ -1,4 +1,6 @@
 import "@/components/live/live.css";
+// A Duna camera's recording plays in the watch page's player.
+import "@/app/(next)/(site)/watch/watch.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";

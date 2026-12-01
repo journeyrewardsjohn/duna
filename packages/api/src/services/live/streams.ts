@@ -30,6 +30,8 @@ import {
   videos,
 } from "@duna/db";
 import { and, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { report } from "@duna/observability";
+import { isClubStaff } from "../../club-staff";
 import type { ApiActor } from "../../context";
 import type {
   LiveMatchStreams,
@@ -41,6 +43,7 @@ import { getDunaPlusEntitlement } from "../../membership";
 import { scopesForRoles } from "../../role-scopes";
 import { loadStreamHostRules } from "../stream-hosts";
 import type { LiveReader } from "./load";
+import { deliverQuietly, queueLiveNotices } from "./notify";
 import {
   loadScoringContext,
   type ScoringContext,
@@ -52,7 +55,10 @@ import {
   STREAM_REFUSALS,
   attachRefusal,
   bylineOf,
+  captureStaleAt,
   cleanStreamLabel,
+  isDeadCapture,
+  settleStaleCaptures,
   orderStreams,
   publicStreams,
   relationOf,
@@ -92,7 +98,13 @@ const PUBLIC_STATUSES = new Set([
 const holds = (scopes: readonly string[], scope: string) =>
   scopes.includes("*") || scopes.includes(scope);
 
-/** Whether this person is club staff with the event's write scope. */
+/**
+ * Whether this person MODERATES the event's streams: club staff with the
+ * event's write scope (owner, director, manager, front desk). They remove
+ * any stream, change the setting, decide reports, mint codes as the club
+ * and are not capped per person. Who ADDS as the club is wider: see
+ * `isStreamStaff`.
+ */
 export async function isStreamModerator(
   actor: Pick<ApiActor, "personId" | "organizationId" | "scopes">,
   organizationId: string,
@@ -123,6 +135,24 @@ export async function isStreamModerator(
       [...scopesForRoles([row.role as PersonRole]), ...row.scopes],
       "sessions:write",
     ),
+  );
+}
+
+/**
+ * Whether this person ADDS a stream as the club: any active staff member of
+ * the event's club, a coach, a scorer and an accountant included. The same
+ * lookup the video visibility gate uses (../../club-staff.ts).
+ */
+export async function isStreamStaff(
+  actor: Pick<ApiActor, "personId" | "organizationId" | "scopes">,
+  organizationId: string,
+  database: Database = getDatabase(),
+): Promise<boolean> {
+  return (
+    // Signed in to this club (HQ, Pro): a member by definition.
+    actor.organizationId === organizationId ||
+    (await isStreamModerator(actor, organizationId, database)) ||
+    (await isClubStaff(organizationId, actor.personId, database))
   );
 }
 
@@ -194,14 +224,23 @@ export async function loadStreamContext(
   };
 }
 
-/** The relation the server records for this person on this match. */
+/**
+ * The relation the server records for this person on this match. Adding a
+ * stream, `club` is any active staff member of the event's club; minting a
+ * second-camera code as the club (`as: "moderates"`) needs the event's
+ * write scope.
+ */
 export async function relationFor(
   actor: Pick<ApiActor, "personId" | "organizationId" | "scopes">,
   context: StreamContext,
   database: Database = getDatabase(),
+  as: "adds" | "moderates" = "adds",
 ): Promise<StreamRelation> {
-  if (await isStreamModerator(actor, context.match.organizationId, database))
-    return "club";
+  const club =
+    as === "moderates"
+      ? await isStreamModerator(actor, context.match.organizationId, database)
+      : await isStreamStaff(actor, context.match.organizationId, database);
+  if (club) return "club";
   if (context.participantIds.includes(actor.personId)) return "participant";
   const guardian = context.participantIds.length
     ? await database
@@ -266,11 +305,90 @@ const namedIds = (rows: readonly StreamRow[]) =>
       : [row.addedByPersonId],
   );
 
+const staleCutoff = (now: Date) =>
+  new Date(now.getTime() - STREAM_POLICY.captureStaleMinutes * 60_000);
+const deadCutoff = (now: Date) =>
+  new Date(now.getTime() - STREAM_POLICY.captureDeadHours * 3_600_000);
+const lastHeardSql = sql`coalesce(${liveMatchStreams.captureTouchedAt}, ${liveMatchStreams.createdAt})`;
+
+/**
+ * Ends, for good, cameras nobody heard from for six hours. (A camera quiet
+ * for five minutes only READS as lost: nothing is written, so its next
+ * touch brings it back.) The WHERE re-checks the row.
+ */
+async function writeDeadCaptures(
+  transaction: LiveTx,
+  dead: readonly StreamRow[],
+  now: Date,
+): Promise<void> {
+  const cutoff = deadCutoff(now).toISOString();
+  const sessions = new Set<string>();
+  for (const row of dead) {
+    const ended = await transaction
+      .update(liveMatchStreams)
+      .set({ status: "ended", endedAt: captureStaleAt(row), updatedAt: now })
+      .where(
+        and(
+          eq(liveMatchStreams.id, row.id),
+          eq(liveMatchStreams.status, "live"),
+          sql`${lastHeardSql} <= ${cutoff}::timestamptz`,
+        ),
+      )
+      .returning({ id: liveMatchStreams.id });
+    if (ended.length === 0) continue;
+    sessions.add(row.sessionId);
+    await audit(
+      transaction,
+      { organizationId: row.organizationId, requestId: "stream-quiet", now },
+      {
+        action: "stream.ended",
+        entityType: "live_match_stream",
+        entityId: row.id,
+        before: { status: "live" },
+        after: { status: "ended", by: "quiet" },
+        reason: `A Duna camera was not heard from for ${STREAM_POLICY.captureDeadHours} hours: its angle was marked ended.`,
+      },
+    );
+  }
+  for (const sessionId of sessions)
+    await bumpRevision(transaction, sessionId, now);
+}
+
+/**
+ * The rows as they read at `now`: a camera that went quiet is `lost` (read
+ * only), one quiet for six hours is ended, and that ending is recorded:
+ * inside the caller's transaction when there is one, else on its own. A
+ * read never fails because that write did.
+ */
+async function settled(
+  rows: StreamRow[],
+  now: Date,
+  transaction?: LiveTx,
+): Promise<StreamRow[]> {
+  const dead = rows.filter((row) => isDeadCapture(row, now));
+  if (dead.length > 0) {
+    if (transaction) {
+      await writeDeadCaptures(transaction, dead, now);
+    } else {
+      try {
+        await getTransactionalDatabase().transaction((own) =>
+          writeDeadCaptures(own, dead, now),
+        );
+      } catch (error) {
+        report(error, { event: "live.streams.quiet_end_failed" });
+      }
+    }
+  }
+  return settleStaleCaptures(rows, now);
+}
+
 async function rowsOfMatch(
   matchId: string,
   database: Database,
+  now: Date,
+  transaction?: LiveTx,
 ): Promise<StreamRow[]> {
-  return database
+  const rows: StreamRow[] = await database
     .select()
     .from(liveMatchStreams)
     .where(
@@ -279,15 +397,18 @@ async function rowsOfMatch(
         ne(liveMatchStreams.status, "removed"),
       ),
     );
+  return settled(rows, now, transaction);
 }
 
 async function describeMatch(
   context: StreamContext,
   database: Database,
+  now: Date,
+  transaction?: LiveTx,
 ): Promise<LiveMatchStreams> {
   if (context.setting === "off") return { setting: "off", items: [] };
   const [rows, rules] = await Promise.all([
-    rowsOfMatch(context.match.match.id, database),
+    rowsOfMatch(context.match.match.id, database, now, transaction),
     loadStreamHostRules(),
   ]);
   return {
@@ -303,11 +424,19 @@ async function describeMatch(
 
 /**
  * The SQL of a match's streams stamp: it moves when a stream is added,
- * ended, hidden or removed, when the event's setting changes and when the
- * allow-list changes. `m` is the `matches` row of the surrounding query.
+ * ended, hidden or removed, when the event's setting changes, when the
+ * allow-list changes and when a live Duna camera loses its signal, comes
+ * back or has been quiet for good (so the poll that follows reads it so).
+ * `m` is the `matches` row of the surrounding query.
  */
-export const streamsStampSql = sql`
+export const streamsStampSql = (now: Date = new Date()) => sql`
   (select count(*) from live_match_streams t where t.match_id = m.id) as stream_count,
+  (select count(*) from live_match_streams t
+    where t.match_id = m.id and t.source_kind = 'duna_capture' and t.status = 'live'
+      and coalesce(t.capture_touched_at, t.created_at) <= ${staleCutoff(now).toISOString()}::timestamptz) as stream_stale,
+  (select count(*) from live_match_streams t
+    where t.match_id = m.id and t.source_kind = 'duna_capture' and t.status = 'live'
+      and coalesce(t.capture_touched_at, t.created_at) <= ${deadCutoff(now).toISOString()}::timestamptz) as stream_dead,
   coalesce((select (extract(epoch from max(t.updated_at)) * 1000)::bigint
               from live_match_streams t where t.match_id = m.id), 0) as stream_at,
   coalesce((select e.community_streams from live_event_state e
@@ -317,16 +446,24 @@ export const streamsStampSql = sql`
               from stream_allowed_hosts h), 0) as stream_hosts_at`;
 
 export const streamsStampOf = (row: Record<string, unknown>) =>
-  [row.stream_count, row.stream_at, row.stream_setting, row.stream_hosts_at]
+  [
+    row.stream_count,
+    row.stream_at,
+    row.stream_setting,
+    row.stream_hosts_at,
+    row.stream_stale,
+    row.stream_dead,
+  ]
     .map((value) => String(value))
     .join(".");
 
 /** The version of a match's streams, in one query. */
 export async function loadStreamsVersion(
   matchId: string,
+  now: Date = new Date(),
 ): Promise<string | undefined> {
   const result = await getDatabase().execute(sql`
-    select ${streamsStampSql} from matches m where m.id = ${matchId}::uuid limit 1`);
+    select ${streamsStampSql(now)} from matches m where m.id = ${matchId}::uuid limit 1`);
   const rows = (
     Array.isArray(result) ? result : (result as { rows: unknown[] }).rows
   ) as Record<string, unknown>[];
@@ -337,27 +474,32 @@ export async function loadStreamsVersion(
 export async function loadMatchStreams(input: {
   readonly matchId: string;
   readonly context?: StreamContext;
+  readonly now?: Date;
 }): Promise<LiveMatchStreams> {
   const database = getDatabase();
   const context =
     input.context ?? (await loadStreamContext(input.matchId, database));
   if (!context.visible)
     throw new LiveError("NOT_FOUND", "This match was not found.");
-  return describeMatch(context, database);
+  return describeMatch(context, database, input.now ?? new Date());
 }
 
 export async function loadPublicMatchStreams(input: {
   readonly matchId: string;
   readonly version?: string;
+  readonly now?: Date;
 }) {
-  const version = await loadStreamsVersion(input.matchId);
+  const version = await loadStreamsVersion(input.matchId, input.now);
   if (!version) throw new LiveError("NOT_FOUND", "This match was not found.");
   if (input.version && input.version === version)
     return { changed: false as const, version };
   return {
     changed: true as const,
     version,
-    streams: await loadMatchStreams({ matchId: input.matchId }),
+    streams: await loadMatchStreams({
+      matchId: input.matchId,
+      ...(input.now ? { now: input.now } : {}),
+    }),
   };
 }
 
@@ -371,6 +513,8 @@ const limits = () => ({
 interface Standing {
   readonly context: StreamContext;
   readonly relation: StreamRelation;
+  /** Staff with the event's write scope: uncapped, and may change any stream. */
+  readonly moderator: boolean;
   readonly rows: StreamRow[];
   readonly refusal?: ReturnType<typeof attachRefusal>;
 }
@@ -382,12 +526,20 @@ async function standingFor(
   now: Date,
   database: Database,
   invitedRelation?: Exclude<StreamRelation, "fan">,
+  transaction?: LiveTx,
 ): Promise<Standing> {
   const context = await loadStreamContext(matchId, database);
-  const relation = await relationFor(actor, context, database);
+  const moderator = await isStreamModerator(
+    actor,
+    context.match.organizationId,
+    database,
+  );
+  const relation = moderator
+    ? "club"
+    : await relationFor(actor, context, database);
   if (!context.visible && relation !== "club")
     throw new LiveError("NOT_FOUND", "This match was not found.");
-  const rows = await rowsOfMatch(matchId, database);
+  const rows = await rowsOfMatch(matchId, database, now, transaction);
   const refusal = attachRefusal({
     setting: context.setting,
     relation,
@@ -403,9 +555,16 @@ async function standingFor(
         row.addedByPersonId === actor.personId && row.sourceKind === source,
     ).length,
     source,
+    uncapped: moderator,
     ...(invitedRelation ? { invitedRelation } : {}),
   });
-  return { context, relation, rows, ...(refusal ? { refusal } : {}) };
+  return {
+    context,
+    relation,
+    moderator,
+    rows,
+    ...(refusal ? { refusal } : {}),
+  };
 }
 
 /** What a signed-in person may do with this match's streams. */
@@ -454,7 +613,7 @@ export async function loadStreamOptions(input: {
       .filter((row) => row.addedByPersonId === input.actor.personId)
       .map((row) => row.id),
     reported: reported.map((row) => row.streamId),
-    moderator: standing.relation === "club",
+    moderator: standing.moderator,
   };
 }
 
@@ -610,6 +769,7 @@ export async function attachStream(
       input.now,
       database,
       invitedRelation,
+      transaction,
     );
     if (standing.refusal) return refused(standing.refusal, rules);
     const context = standing.context;
@@ -712,7 +872,12 @@ export async function attachStream(
       },
     );
     await bumpRevision(transaction, context.match.sessionId, input.now);
-    const streams = await describeMatch(context, database);
+    const streams = await describeMatch(
+      context,
+      database,
+      input.now,
+      transaction,
+    );
     const stream = streams.items.find((item) => item.id === row.id);
     if (!stream) throw new LiveError("CONFLICT", "The stream was not added.");
     return { added: true as const, stream, streams };
@@ -855,68 +1020,146 @@ export async function reportStream(
     readonly reason: StreamReportReason;
   },
 ) {
-  return getTransactionalDatabase().transaction(async (transaction) => {
-    const row = await ownedStream(transaction, input.streamId);
-    const setting = await settingOf(row.sessionId, reader(transaction));
-    const moderator = await isStreamModerator(
-      input.actor,
-      row.organizationId,
-      reader(transaction),
-    );
-    if (row.status === "removed" || (!moderator && setting === "off"))
-      throw new LiveError("NOT_FOUND", "This stream was not found.");
-    if (row.addedByPersonId === input.actor.personId) {
-      throw new LiveError(
-        "PRECONDITION_FAILED",
-        "This is your own stream: remove it instead of reporting it.",
+  const outcome = await getTransactionalDatabase().transaction(
+    async (transaction) => {
+      const row = await ownedStream(transaction, input.streamId);
+      const setting = await settingOf(row.sessionId, reader(transaction));
+      const moderator = await isStreamModerator(
+        input.actor,
+        row.organizationId,
+        reader(transaction),
       );
-    }
-    const inserted = await transaction
-      .insert(liveStreamReports)
-      .values({
-        streamId: row.id,
-        organizationId: row.organizationId,
-        sessionId: row.sessionId,
-        reporterPersonId: input.actor.personId,
-        reason: input.reason,
-        createdAt: input.now,
-      })
-      .onConflictDoNothing()
-      .returning({ id: liveStreamReports.id });
-    if (inserted.length === 0)
-      return { reported: true, hidden: Boolean(row.hiddenAt) };
-    const [open] = await transaction
-      .select({ count: sql<number>`count(*)::int` })
-      .from(liveStreamReports)
-      .where(
-        and(
-          eq(liveStreamReports.streamId, row.id),
-          isNull(liveStreamReports.resolvedAt),
-        ),
+      if (row.status === "removed" || (!moderator && setting === "off"))
+        throw new LiveError("NOT_FOUND", "This stream was not found.");
+      if (row.addedByPersonId === input.actor.personId) {
+        throw new LiveError(
+          "PRECONDITION_FAILED",
+          "This is your own stream: remove it instead of reporting it.",
+        );
+      }
+      const inserted = await transaction
+        .insert(liveStreamReports)
+        .values({
+          streamId: row.id,
+          organizationId: row.organizationId,
+          sessionId: row.sessionId,
+          reporterPersonId: input.actor.personId,
+          reason: input.reason,
+          createdAt: input.now,
+        })
+        .onConflictDoNothing()
+        .returning({ id: liveStreamReports.id });
+      if (inserted.length === 0)
+        return { answer: { reported: true, hidden: Boolean(row.hiddenAt) } };
+      const [open] = await transaction
+        .select({ count: sql<number>`count(*)::int` })
+        .from(liveStreamReports)
+        .where(
+          and(
+            eq(liveStreamReports.streamId, row.id),
+            isNull(liveStreamReports.resolvedAt),
+          ),
+        );
+      const hide =
+        !row.hiddenAt && (open?.count ?? 0) >= STREAM_POLICY.reportsToHide;
+      // Every report touches the row so the desk's poll sees it.
+      await transaction
+        .update(liveMatchStreams)
+        .set({ ...(hide ? { hiddenAt: input.now } : {}), updatedAt: input.now })
+        .where(eq(liveMatchStreams.id, row.id));
+      await audit(
+        transaction,
+        auditOf(row.organizationId, input.actor.personId, input),
+        {
+          action: hide ? "stream.hidden_by_reports" : "stream.reported",
+          entityType: "live_match_stream",
+          entityId: row.id,
+          after: { reason: input.reason, open: open?.count ?? 0, hidden: hide },
+          reason: hide
+            ? "Enough viewers reported a stream: it is hidden until the club reviews it."
+            : "A viewer reported a stream to the club.",
+        },
       );
-    const hide =
-      !row.hiddenAt && (open?.count ?? 0) >= STREAM_POLICY.reportsToHide;
-    // Every report touches the row so the desk's poll sees it.
-    await transaction
-      .update(liveMatchStreams)
-      .set({ ...(hide ? { hiddenAt: input.now } : {}), updatedAt: input.now })
-      .where(eq(liveMatchStreams.id, row.id));
-    await audit(
-      transaction,
-      auditOf(row.organizationId, input.actor.personId, input),
-      {
-        action: hide ? "stream.hidden_by_reports" : "stream.reported",
-        entityType: "live_match_stream",
-        entityId: row.id,
-        after: { reason: input.reason, open: open?.count ?? 0, hidden: hide },
-        reason: hide
-          ? "Enough viewers reported a stream: it is hidden until the club reviews it."
-          : "A viewer reported a stream to the club.",
-      },
+      await bumpRevision(transaction, row.sessionId, input.now);
+      return {
+        answer: { reported: true, hidden: hide || Boolean(row.hiddenAt) },
+        tell: { row, hide },
+      };
+    },
+  );
+  if (outcome.tell) {
+    await tellDesk({
+      ...outcome.tell,
+      reporterPersonId: input.actor.personId,
+      now: input.now,
+    });
+  }
+  return outcome.answer;
+}
+
+/** The event's desk staff: active members of the club who can change the event. */
+export async function deskStaffOf(organizationId: string): Promise<string[]> {
+  const rows = await getDatabase()
+    .select({
+      personId: organizationMemberships.personId,
+      role: organizationMemberships.role,
+      scopes: organizationMemberships.scopes,
+    })
+    .from(organizationMemberships)
+    .where(
+      and(
+        eq(organizationMemberships.organizationId, organizationId),
+        eq(organizationMemberships.active, true),
+      ),
     );
-    await bumpRevision(transaction, row.sessionId, input.now);
-    return { reported: true, hidden: hide || Boolean(row.hiddenAt) };
-  });
+  return [
+    ...new Set(
+      rows
+        .filter((row) =>
+          holds(
+            [...scopesForRoles([row.role as PersonRole]), ...row.scopes],
+            "sessions:write",
+          ),
+        )
+        .map((row) => row.personId),
+    ),
+  ];
+}
+
+/**
+ * Tell the desk about a reported stream: one notice per stream however many
+ * people report it, and a second when the reports hide it. The notice names
+ * the match and the court only. The reporter is told nothing more than the
+ * answer to their own request. A notice that fails never undoes the report.
+ */
+async function tellDesk(input: {
+  readonly row: StreamRow;
+  readonly hide: boolean;
+  readonly reporterPersonId: string;
+  readonly now: Date;
+}): Promise<void> {
+  try {
+    const staff = (await deskStaffOf(input.row.organizationId)).filter(
+      (personId) => personId !== input.reporterPersonId,
+    );
+    if (staff.length === 0) return;
+    const queue = (trigger: "stream-reported" | "stream-hidden") =>
+      queueLiveNotices({
+        organizationId: input.row.organizationId,
+        sessionId: input.row.sessionId,
+        trigger,
+        matchId: input.row.matchId,
+        dedupeKey: `${trigger}:${input.row.id}`,
+        playerIds: staff,
+        now: input.now,
+      });
+    const queued =
+      (await queue("stream-reported")) +
+      (input.hide ? await queue("stream-hidden") : 0);
+    if (queued > 0) await deliverQuietly(input.row.sessionId, input.now);
+  } catch (error) {
+    report(error, { event: "live.streams.report_notice_failed" });
+  }
 }
 
 // --- The club -----------------------------------------------------------------
@@ -963,7 +1206,7 @@ function operatorStream(
     ...(row.captureRef ? { videoId: row.captureRef } : {}),
     ...(row.label ? { label: row.label } : {}),
     ...(row.deviceLabel ? { deviceLabel: row.deviceLabel } : {}),
-    status: row.status as "live" | "ended" | "removed",
+    status: row.status as "live" | "lost" | "ended" | "removed",
     hidden: Boolean(row.hiddenAt),
     serviceAccepted: Boolean(playing),
     showing: Boolean(playing) && streamShows(row, setting),
@@ -983,9 +1226,12 @@ function operatorStream(
 }
 
 /** The desk: every stream of the event with who added it, and the reports. */
-export async function loadEventStreams(input: { readonly sessionId: string }) {
+export async function loadEventStreams(input: {
+  readonly sessionId: string;
+  readonly now?: Date;
+}) {
   const database = getDatabase();
-  const [setting, rows, reportRows, rules] = await Promise.all([
+  const [setting, stored, reportRows, rules] = await Promise.all([
     settingOf(input.sessionId, database),
     database
       .select()
@@ -1011,6 +1257,7 @@ export async function loadEventStreams(input: { readonly sessionId: string }) {
       ),
     loadStreamHostRules(),
   ]);
+  const rows = await settled(stored, input.now ?? new Date());
   const names = await peopleOf(namedIds(rows), database);
   const described = orderStreams(rows).map((row) =>
     operatorStream(
@@ -1149,6 +1396,69 @@ export async function resolveStreamReports(
   });
 }
 
+// --- The recorder's touch -----------------------------------------------------
+
+/**
+ * "This camera is still filming." The recorder calls it every 60 seconds
+ * for the video it attached with `attachStream`. Server code only
+ * (`trustedCapture: CAPTURE_PATH`, as for attaching). One statement: it
+ * moves neither `updatedAt` nor the event's change counter, and writes no
+ * audit row.
+ *
+ * A live camera not touched for STREAM_POLICY.captureStaleMinutes READS as
+ * `lost` ("Camera lost signal"); nothing is written, so the next touch from
+ * the same person and video makes it live again (no signal at a beach is
+ * common). Only three things stop a touch from working, and each answers
+ * `touched: false`: the angle was marked `ended` (by its owner, the club or
+ * the upload), it was `removed`, or it was quiet for
+ * STREAM_POLICY.captureDeadHours and is `ended` for good. `none`: this
+ * person has no camera on a match for that video.
+ */
+export async function touchStream(input: {
+  readonly actor: Pick<ApiActor, "personId">;
+  /** The `videos` row the camera was attached with. */
+  readonly videoId: string;
+  readonly now: Date;
+  readonly trustedCapture: TrustedCapture;
+}): Promise<{
+  readonly touched: boolean;
+  readonly status: "live" | "ended" | "removed" | "none";
+}> {
+  if (input.trustedCapture !== CAPTURE_PATH)
+    throw new LiveError("FORBIDDEN", "This is not available from here.");
+  const mine = and(
+    eq(liveMatchStreams.sourceKind, "duna_capture"),
+    eq(liveMatchStreams.captureRef, input.videoId),
+    eq(liveMatchStreams.addedByPersonId, input.actor.personId),
+  );
+  const touched = await getTransactionalDatabase()
+    .update(liveMatchStreams)
+    .set({ captureTouchedAt: input.now })
+    .where(
+      and(
+        mine,
+        eq(liveMatchStreams.status, "live"),
+        sql`${lastHeardSql} > ${deadCutoff(input.now).toISOString()}::timestamptz`,
+      ),
+    )
+    .returning({ id: liveMatchStreams.id });
+  if (touched.length > 0) return { touched: true, status: "live" };
+  const stored: StreamRow[] = await getDatabase()
+    .select()
+    .from(liveMatchStreams)
+    .where(mine)
+    .orderBy(desc(liveMatchStreams.createdAt));
+  // A camera quiet for six hours is ended here, by the write that noticed.
+  const rows = await settled(stored, input.now);
+  const row =
+    rows.find((candidate) => candidate.status !== "removed") ?? rows[0];
+  if (!row) return { touched: false, status: "none" };
+  return {
+    touched: false,
+    status: row.status === "removed" ? "removed" : "ended",
+  };
+}
+
 // --- Second-camera join tokens ---------------------------------------------
 
 type TokenRow = typeof liveStreamJoinTokens.$inferSelect;
@@ -1187,8 +1497,22 @@ export async function mintJoinToken(
     const database = reader(transaction);
     await lockMatch(transaction, input.matchId);
     const context = await loadStreamContext(input.matchId, database);
-    const relation = await relationFor(input.actor, context, database);
-    if (!context.visible && relation !== "club")
+    // Minting as the club is moderation; other staff mint only as a
+    // player or a guardian of one.
+    const relation = await relationFor(
+      input.actor,
+      context,
+      database,
+      "moderates",
+    );
+    if (
+      !context.visible &&
+      !(await isStreamStaff(
+        input.actor,
+        context.match.organizationId,
+        database,
+      ))
+    )
       throw new LiveError("NOT_FOUND", "This match was not found.");
     const refuse = (
       refusal:

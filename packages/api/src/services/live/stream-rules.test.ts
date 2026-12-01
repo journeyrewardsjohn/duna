@@ -3,8 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   STREAM_POLICY,
   attachRefusal,
+  captureStaleAt,
   cleanStreamLabel,
   invitedByline,
+  isDeadCapture,
+  isStaleCapture,
+  settleStaleCaptures,
+  streamShows,
   orderStreams,
   publicStreams,
   relationOf,
@@ -51,6 +56,7 @@ const open = {
   onMatch: 0,
   ownOfKind: 0,
   source: "link" as const,
+  uncapped: false,
 };
 
 describe("who may add a stream", () => {
@@ -111,9 +117,19 @@ describe("who may add a stream", () => {
     expect(
       attachRefusal({ ...open, relation: "participant", ownOfKind: own }),
     ).toBe("person_limit");
+    // Staff who run the event are not capped; other staff add as the club
+    // and keep the per-person cap.
     expect(
-      attachRefusal({ ...open, relation: "club", ownOfKind: own }),
+      attachRefusal({
+        ...open,
+        relation: "club",
+        uncapped: true,
+        ownOfKind: own,
+      }),
     ).toBeUndefined();
+    expect(attachRefusal({ ...open, relation: "club", ownOfKind: own })).toBe(
+      "person_limit",
+    );
     // Several Duna cameras are several angles: their own, larger, cap.
     expect(
       attachRefusal({
@@ -349,5 +365,109 @@ describe("what a viewer is given", () => {
       },
     });
     expect(stream).not.toHaveProperty("service");
+  });
+});
+
+describe("a Duna camera that goes quiet", () => {
+  const at = new Date("2026-12-01T10:00:00Z");
+  const minutes = (n: number) => new Date(at.getTime() + n * 60_000);
+  const camera = (values: Partial<StreamRow> = {}): StreamRow => ({
+    id: "c1",
+    organizationId: "o",
+    sessionId: "s",
+    matchId: "m",
+    addedByPersonId: "p",
+    relation: "participant",
+    sourceKind: "duna_capture",
+    linkUrl: null,
+    linkHost: null,
+    captureRef: "v1",
+    captureLiveInputRef: null,
+    invitedByPersonId: null,
+    invitedRelation: null,
+    deviceLabel: null,
+    label: null,
+    status: "live",
+    hiddenAt: null,
+    endedAt: null,
+    removedAt: null,
+    removedByPersonId: null,
+    createdAt: at,
+    updatedAt: at,
+    ...values,
+  });
+
+  it("reads as lost five minutes after its last touch (or after it joined), and is listed after the live streams", () => {
+    expect(STREAM_POLICY.captureStaleMinutes).toBe(5);
+    expect(isStaleCapture(camera(), minutes(4))).toBe(false);
+    expect(isStaleCapture(camera(), minutes(5))).toBe(true);
+    const touched = camera({ captureTouchedAt: minutes(9) });
+    expect(isStaleCapture(touched, minutes(13))).toBe(false);
+    expect(isStaleCapture(touched, minutes(14))).toBe(true);
+    expect(captureStaleAt(touched)).toEqual(minutes(14));
+    // Read only: the row keeps `live`, so a touch brings it back.
+    const [lost] = settleStaleCaptures([touched], minutes(30));
+    expect(lost).toMatchObject({ status: "lost", endedAt: null });
+    expect(touched.status).toBe("live");
+    const link = camera({
+      id: "l1",
+      sourceKind: "link",
+      linkUrl: "https://www.youtube.com/watch?v=DunaTest001",
+      linkHost: "www.youtube.com",
+      captureRef: null,
+      relation: "fan",
+    });
+    const ended = camera({ id: "e1", status: "ended", relation: "club" });
+    expect(
+      orderStreams(
+        settleStaleCaptures([ended, touched, link], minutes(30)),
+      ).map((row) => row.status),
+    ).toEqual(["live", "lost", "ended"]);
+    expect(
+      publicStreams({
+        rows: settleStaleCaptures([touched], minutes(30)),
+        setting: "on",
+        rules: defaultStreamHostRules,
+        people: new Map(),
+      })[0]?.status,
+    ).toBe("lost");
+  });
+
+  it("is ended for good after six quiet hours, at the moment it went quiet", () => {
+    expect(STREAM_POLICY.captureDeadHours).toBe(6);
+    const touched = camera({ captureTouchedAt: minutes(9) });
+    expect(isDeadCapture(touched, minutes(9 + 359))).toBe(false);
+    expect(isDeadCapture(touched, minutes(9 + 360))).toBe(true);
+    const [dead] = settleStaleCaptures([touched], minutes(9 + 360));
+    expect(dead).toMatchObject({ status: "ended", endedAt: minutes(14) });
+  });
+
+  it("covers a broadcasting camera too, and never a link or a camera already ended", () => {
+    expect(
+      isStaleCapture(camera({ captureLiveInputRef: "input-1" }), minutes(6)),
+    ).toBe(true);
+    const link = camera({
+      sourceKind: "link",
+      linkUrl: "https://www.youtube.com/watch?v=DunaTest001",
+      linkHost: "www.youtube.com",
+      captureRef: null,
+    });
+    expect(isStaleCapture(link, minutes(6000))).toBe(false);
+    expect(settleStaleCaptures([link], minutes(6000))).toEqual([link]);
+    const ended = camera({ status: "ended", endedAt: minutes(1) });
+    expect(isStaleCapture(ended, minutes(60))).toBe(false);
+    expect(isDeadCapture(ended, minutes(6000))).toBe(false);
+  });
+
+  it("an invited camera shows under club only when the club invited it", () => {
+    const invited = camera({
+      relation: "fan",
+      invitedByPersonId: "staff",
+      invitedRelation: "club",
+    });
+    expect(streamShows(invited, "club_only")).toBe(true);
+    expect(
+      streamShows({ ...invited, invitedRelation: "participant" }, "club_only"),
+    ).toBe(false);
   });
 });

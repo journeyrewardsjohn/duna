@@ -1246,6 +1246,18 @@
     overflow-wrap: anywhere;
   }
 
+  /* A Duna camera's recording in Duna's own player (watch.css draws it). */
+  .live-watch__frame--duna .pub-player__frame {
+    height: 100%;
+    border-radius: 0;
+  }
+
+  .live-watch__poster-by {
+    margin: 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
   .live-watch__poster-note {
     max-width: 44ch;
     margin: 0;
