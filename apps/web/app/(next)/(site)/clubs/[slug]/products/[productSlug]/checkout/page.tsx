@@ -1,5 +1,6 @@
 import "@/components/checkout/checkout.css";
 import "@/components/waiver/waiver.css";
+import "@/components/checkout/required.css";
 
 import { Button, SectionHeadline, Surface } from "@duna/ui/tideline";
 import type { Metadata } from "next";
@@ -106,6 +107,7 @@ export default async function CatalogCheckoutPage({
         </div>
       </Surface>
       <CatalogCheckoutPanel
+        club={{ catalog: storefront.catalog, venues: storefront.venues }}
         dunaServiceFeeWaived={playerSettings?.dunaPlus.active ?? false}
         initialCheckoutSessionId={
           query.checkout === "success" ? query.session_id : undefined

@@ -155,6 +155,14 @@ export const APP_ROUTES = {
     "Join a session or event",
     { listed: false, rebuilt: true },
   ),
+  lesson: route(
+    "/app/lessons/[orderId]",
+    "play",
+    "Pick a time",
+    "schedule",
+    "Choose the coach and time of a paid lesson",
+    { listed: false, rebuilt: true },
+  ),
   bookingInvite: route(
     "/app/booking-invite/[inviteToken]",
     "play",

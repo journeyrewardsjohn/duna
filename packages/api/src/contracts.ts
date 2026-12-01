@@ -7465,6 +7465,14 @@ export const catalogCheckoutStatusSchema = z.object({
     .optional(),
   complete: z.boolean(),
   paymentSchedule: customerPaymentScheduleSchema.optional(),
+  /** The session this purchase booked, so a confirmation ends on it. */
+  session: z
+    .object({
+      startsAt: z.iso.datetime(),
+      endsAt: z.iso.datetime(),
+      timezone: z.string(),
+    })
+    .optional(),
 });
 
 export const catalogOfferEligibilitySchema = z.object({

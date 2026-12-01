@@ -39,6 +39,7 @@ export const publicWeb: SurfaceContract = {
     "apps/web/components/pro/",
     // WEB-LAST: the checkouts, the link landings, the waiver and the remote.
     "apps/web/components/checkout/",
+    "apps/web/components/lessons/",
     "apps/web/components/join/",
     "apps/web/components/waiver/",
     "apps/web/components/vision/",

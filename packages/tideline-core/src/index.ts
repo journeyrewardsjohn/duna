@@ -20,3 +20,6 @@ export * from "./wallet";
 export * from "./qr";
 export * from "./scorekeeper";
 export * from "./scorekeeper-memory";
+export * from "./pay-button";
+export * from "./lesson-times";
+export * from "./purchase-confirmation";

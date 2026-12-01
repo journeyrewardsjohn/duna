@@ -4,7 +4,7 @@ import {
   requirementRowHint,
   requirementRowLabel,
   type CheckoutRequirement,
-} from "./requirements";
+} from "./pay-button";
 
 const terms = (satisfied: boolean): CheckoutRequirement => ({
   id: "membership-terms",

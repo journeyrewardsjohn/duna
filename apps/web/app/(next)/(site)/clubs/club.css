@@ -139,6 +139,81 @@
 
     /* ---------- Membership on Tide ---------- */
 
+    /* ---------- Book: the club page leads with booking ---------- */
+
+    .cl-book {
+      display: grid;
+      gap: var(--td-space-5);
+      padding: var(--td-space-6) var(--td-space-4);
+
+      @media (min-width: 900px) {
+        padding: var(--td-space-8);
+      }
+
+      .td-section-headline {
+        margin: 0;
+        color: inherit;
+      }
+    }
+
+    .cl-book__doors {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      @media (min-width: 900px) {
+        grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+        grid-auto-flow: column;
+      }
+    }
+
+    .cl-book__door {
+      display: block;
+      border-radius: var(--td-radius-card);
+      color: var(--td-on-sf);
+      text-decoration: none;
+
+      &:focus-visible {
+        outline: 2px solid var(--td-on-sf);
+        outline-offset: 2px;
+      }
+    }
+
+    .cl-book__pane {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      min-height: 72px;
+      padding: var(--td-space-4);
+      border-radius: var(--td-radius-card);
+
+      svg {
+        flex: none;
+      }
+    }
+
+    .cl-book__words {
+      display: grid;
+      flex: 1;
+      gap: 2px;
+      min-width: 0;
+
+      strong {
+        font: var(--td-type-body);
+        font-weight: 600;
+      }
+
+      span {
+        overflow: hidden;
+        color: var(--td-on-sf-muted);
+        font: var(--td-type-meta);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
     .cl-join {
       display: grid;
       gap: var(--td-space-8);

@@ -58,6 +58,9 @@ export type CreditPacks = NonNullable<
   Awaited<ReturnType<DunaApiClient["player"]["creditPacks"]["query"]>>
 >;
 export type CreditPack = CreditPacks["packs"][number];
+export type UnscheduledLesson = Awaited<
+  ReturnType<DunaApiClient["player"]["lessons"]["unscheduled"]["query"]>
+>[number];
 export interface BillingAddress {
   readonly country: string;
   readonly postalCode: string;
@@ -135,6 +138,9 @@ export function useClubPage(slug: string | undefined) {
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkout, setCheckout] = useState<Checkout>({ phase: "idle" });
   const [creditPacks, setCreditPacks] = useState<CreditPacks>();
+  const [unscheduledLessons, setUnscheduledLessons] = useState<
+    readonly UnscheduledLesson[]
+  >([]);
   const [attention, setAttention] = useState<{
     readonly id: string;
     readonly nonce: number;
@@ -253,6 +259,16 @@ export function useClubPage(slug: string | undefined) {
         .catch(() => null)) ?? undefined;
     setCreditPacks(packs);
     return packs;
+  }
+
+  /** Paid lessons at this club that still need a time. */
+  async function loadLessons(): Promise<void> {
+    if (!client || !storefront) return;
+    setUnscheduledLessons(
+      await client.player.lessons.unscheduled
+        .query({ organizationId: storefront.organizationId })
+        .catch(() => []),
+    );
   }
 
   function variantOf(item: CatalogItem) {
@@ -375,17 +391,26 @@ export function useClubPage(slug: string | undefined) {
         .catch(() => undefined);
     }
     haptics.confirmed(2);
+    const confirmation = confirmationFor({
+      item: attempt.item,
+      storefront: storefront!,
+      membership: attempt.membership,
+      occurrence: occurrenceOf(attempt.item),
+      returnTo: attempt.returnTo,
+      reserved,
+    });
+    void loadLessons();
     setCheckout({
       phase: "done",
       attempt,
-      confirmation: confirmationFor({
-        item: attempt.item,
-        storefront: storefront!,
-        membership: attempt.membership,
-        occurrence: occurrenceOf(attempt.item),
-        returnTo: attempt.returnTo,
-        reserved,
-      }),
+      // "Pick a time" is for this paid order.
+      confirmation:
+        confirmation.next.kind === "pick-time"
+          ? {
+              ...confirmation,
+              next: { ...confirmation.next, orderId: attempt.result.orderId },
+            }
+          : confirmation,
       // The balance is the server's, read after confirmation.
       credits:
         after && before !== undefined && after.credits !== before
@@ -891,6 +916,8 @@ export function useClubPage(slug: string | undefined) {
     },
     checkout: { state: checkout, ...checkoutActions },
     credits: { packs: creditPacks, load: loadCredits },
+    /** Paid lessons at this club still waiting for a time. */
+    lessons: { unscheduled: unscheduledLessons, load: loadLessons },
     waiver: {
       visible: waiverVisible,
       close: () => setWaiverVisible(false),

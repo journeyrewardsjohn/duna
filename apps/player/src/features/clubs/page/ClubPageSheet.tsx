@@ -5,7 +5,7 @@
  * `use-club-page.ts`; this file decides which view shows.
  */
 import type { DunaTheme } from "@duna/ui/tokens";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Modal } from "react-native";
 import {
   ErrorState,
@@ -18,6 +18,7 @@ import { addToCalendar } from "../../booking/court/calendar-and-places";
 import type { NextStep } from "./club-checkout";
 import { ClubHome, clubDisplayName } from "./ClubHome";
 import type { Coach } from "./club-page-model";
+import { LessonTimes } from "./LessonTimes";
 import { ClubBand } from "./parts";
 import { ProductDetail } from "./ProductDetail";
 import { useClubPage } from "./use-club-page";
@@ -45,6 +46,8 @@ export function OrganizationExperienceModal({
 }) {
   const { colors } = useTheme();
   const page = useClubPage(slug);
+  const [lessonOrderId, setLessonOrderId] = useState<string>();
+  useEffect(() => setLessonOrderId(undefined), [slug]);
   const { storefront } = page;
   const item = page.product.item;
   const openAddCredits = page.checkout.openAddCredits;
@@ -71,9 +74,8 @@ export function OrganizationExperienceModal({
       });
       return;
     }
-    if (step.kind === "pick-time") {
-      const coach = page.coaches[0];
-      if (coach) onOpenCoach(coach);
+    if (step.kind === "pick-time" && step.orderId) {
+      setLessonOrderId(step.orderId);
     }
   };
   const ready = !page.loading && !page.error && storefront;
@@ -115,6 +117,17 @@ export function OrganizationExperienceModal({
                 />
               )}
             </SheetScroll>
+          ) : lessonOrderId ? (
+            <LessonTimes
+              onBack={() => {
+                setLessonOrderId(undefined);
+                page.product.close();
+                void page.lessons.load();
+              }}
+              onClose={onClose}
+              orderId={lessonOrderId}
+              storefront={storefront}
+            />
           ) : item ? (
             <ProductDetail
               item={item}
@@ -127,6 +140,7 @@ export function OrganizationExperienceModal({
             <ClubHome
               onClose={onClose}
               onNext={onNext}
+              onOpenLesson={setLessonOrderId}
               onOpenCoach={onOpenCoach}
               onOpenEvent={onOpenEvent}
               onOpenVenue={onOpenVenue}

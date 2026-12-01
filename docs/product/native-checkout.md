@@ -98,3 +98,33 @@ with another method on the same payment.
 unpaid checkouts whose hold ran out, hosted and native. An order is cancelled
 only after the processor confirms it can no longer be paid; one that was paid
 is recorded as paid instead.
+
+## A lesson bought without a time (PAY-FOLLOW)
+
+A service sold "from your coaches' availability" (`sessionSchedule.mode:
+"flexible"`) is paid first and scheduled after. `player.lessons.toSchedule`
+returns the coaches and open times: every half hour of the next three weeks
+at which enough of the offer's coaches are free by their schedules,
+blackouts, time off and calendar busy blocks, minus every session a coach is
+already assigned to. `player.lessons.schedule` books one: it checks the time
+again under a per-club lock, creates the session, assigns the coach and
+attaches the paid purchase. No money or credits move. Coach choice follows
+the club's `customerCoachSelection`; a club set to "players ask, and a coach
+confirms" is answered `club-arranges` and nothing can be picked. One limit:
+an offer has one session per start time, so a start taken for an offer is
+gone for that offer even when a second coach is free then.
+
+The app (club page, "Pick a time") and the web (`/app/lessons/[orderId]`)
+show coach, day, time on one screen and end on the booking with add to
+calendar and directions. `player.lessons.unscheduled` lists paid lessons
+still waiting for a time; the app's club page shows them.
+
+## Pay button and confirmations (PAY-FOLLOW)
+
+The rule is `@duna/tideline-core/pay-button`: while something is required
+the button stays tappable, names it, and a tap scrolls to it, outlines it and
+says what to do (app: club products, events, courts, the group-session
+sheet's late-cancel line, the lesson picker; web: catalog, event and court
+checkouts, the lesson picker). Where a confirmation ends is
+`@duna/tideline-core/purchase-confirmation`, shared by the app and the web
+catalog checkout's success return.

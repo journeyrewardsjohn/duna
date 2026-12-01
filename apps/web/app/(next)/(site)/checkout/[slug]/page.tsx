@@ -1,4 +1,5 @@
 import "@/components/checkout/checkout.css";
+import "@/components/checkout/required.css";
 
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import { withAuth } from "@workos-inc/authkit-nextjs";

@@ -6,6 +6,13 @@
  */
 import type { PaymentCharge } from "@duna/core";
 import {
+  bookingDoors,
+  purchaseConfirmation,
+  type BookingDoor,
+  type Confirmation,
+  type NextStep,
+} from "@duna/tideline-core/purchase-confirmation";
+import {
   payButton,
   type CheckoutRequirement,
   type PayButton,
@@ -20,69 +27,7 @@ import {
   type Storefront,
 } from "./club-page-model";
 
-type Bookable = Pick<
-  CatalogItem,
-  "id" | "type" | "subtype" | "title" | "visibility"
->;
-
-export interface BookingDoor {
-  readonly kind: "private-lesson" | "small-group" | "court";
-  readonly title: string;
-  /** The offer's or venue's own name. */
-  readonly line: string;
-  readonly itemId?: string;
-  readonly venueId?: string;
-}
-
-/**
- * The "Book" block a club page leads with: a private lesson, a small group,
- * then open play on a court, each only when the club offers it.
- */
-export function bookingDoors(input: {
-  readonly catalog: readonly Bookable[];
-  readonly venues: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly courtCount: number;
-  }[];
-}): readonly BookingDoor[] {
-  const service = (subtype: string) =>
-    input.catalog.find(
-      (item) =>
-        item.type === "service" &&
-        item.subtype === subtype &&
-        item.visibility !== "private",
-    );
-  const lesson = service("private-lesson");
-  const group = service("group-lesson");
-  const venue = input.venues.find((entry) => entry.courtCount > 0);
-  const doors: BookingDoor[] = [];
-  if (lesson) {
-    doors.push({
-      kind: "private-lesson",
-      title: "Book a private lesson",
-      line: lesson.title,
-      itemId: lesson.id,
-    });
-  }
-  if (group) {
-    doors.push({
-      kind: "small-group",
-      title: "Book a small group",
-      line: group.title,
-      itemId: group.id,
-    });
-  }
-  if (venue) {
-    doors.push({
-      kind: "court",
-      title: "Book a court",
-      line: venue.name,
-      venueId: venue.id,
-    });
-  }
-  return doors;
-}
+export { bookingDoors, type BookingDoor };
 
 /** How many credits a purchase is short by; 0 when the wallet covers it. */
 export function creditShortfall(input: {
@@ -187,46 +132,9 @@ export function reviewNeeded(input: {
   );
 }
 
-export type NextStep =
-  /** Back to the purchase the credits were for, ready to confirm. */
-  | {
-      readonly kind: "resume-purchase";
-      readonly itemId: string;
-      readonly label: string;
-    }
-  /** Into an offer's booking flow. */
-  | {
-      readonly kind: "open-item";
-      readonly itemId: string;
-      readonly label: string;
-    }
-  | {
-      readonly kind: "book-court";
-      readonly venueId: string;
-      readonly label: string;
-    }
-  /** A booked session: the booking itself, with calendar and directions. */
-  | {
-      readonly kind: "booking";
-      readonly label: string;
-      readonly startsAt: string;
-      readonly endsAt: string;
-    }
-  /** Choose the coach and time for a service bought without one. */
-  | {
-      readonly kind: "pick-time";
-      readonly itemId: string;
-      readonly label: string;
-    }
-  | { readonly kind: "club"; readonly label: string };
+export type { Confirmation, NextStep };
 
-export interface Confirmation {
-  readonly heading: string;
-  readonly lines: readonly string[];
-  readonly next: NextStep;
-}
-
-/** Where a confirmed purchase ends. */
+/** Where a confirmed purchase ends (the rule is shared with the web). */
 export function confirmationFor(input: {
   readonly item: CatalogItem;
   readonly storefront: Pick<Storefront, "catalog" | "venues">;
@@ -242,83 +150,13 @@ export function confirmationFor(input: {
   readonly returnTo?: Pick<CatalogItem, "id" | "title">;
   readonly reserved?: boolean;
 }): Confirmation {
-  const { item, storefront } = input;
-  const doors = bookingDoors(storefront);
-  const firstDoor = doors[0];
-  const doorStep = (): NextStep =>
-    firstDoor?.itemId
-      ? { kind: "open-item", itemId: firstDoor.itemId, label: firstDoor.title }
-      : firstDoor?.venueId
-        ? {
-            kind: "book-court",
-            venueId: firstDoor.venueId,
-            label: firstDoor.title,
-          }
-        : { kind: "club", label: "See what's on at the club" };
-  const memberLine = input.membership
-    ? `You're a member: ${input.membership.title} is active.`
-    : undefined;
-
-  if (item.subtype === "credit-pack") {
-    const bookable = storefront.catalog.find(
-      (entry) => entry.type === "service" && entry.allowCredits,
-    );
-    return {
-      heading: "Credits added",
-      lines: [memberLine].filter((line): line is string => Boolean(line)),
-      next: input.returnTo
-        ? {
-            kind: "resume-purchase",
-            itemId: input.returnTo.id,
-            label: `Continue with ${input.returnTo.title}`,
-          }
-        : bookable
-          ? {
-              kind: "open-item",
-              itemId: bookable.id,
-              label: `Use them: ${bookable.title}`,
-            }
-          : doorStep(),
-    };
-  }
-  if (isMembership(item)) {
-    return {
-      heading: "You're a member",
-      lines: [
-        ...(item.shortSummary ? [item.shortSummary] : []),
-        ...productHighlights(item).slice(0, 4),
-      ],
-      next: doorStep(),
-    };
-  }
-  if (input.occurrence) {
-    return {
-      heading: input.reserved ? "Place reserved" : "You're booked",
-      lines: [
-        `${item.title} · ${input.occurrence.label}`,
-        ...(memberLine ? [memberLine] : []),
-      ],
-      next: {
-        kind: "booking",
-        label: "Add to calendar",
-        startsAt: input.occurrence.startsAt,
-        endsAt: input.occurrence.endsAt,
-      },
-    };
-  }
-  if (item.type === "service") {
-    return {
-      heading: `${item.title} is yours`,
-      lines: [
-        "Next: choose your coach and a time.",
-        ...(memberLine ? [memberLine] : []),
-      ],
-      next: { kind: "pick-time", itemId: item.id, label: "Pick a time" },
-    };
-  }
-  return {
-    heading: `${item.title} is yours`,
-    lines: memberLine ? [memberLine] : [],
-    next: doorStep(),
-  };
+  return purchaseConfirmation({
+    item: input.item,
+    club: input.storefront,
+    includes: isMembership(input.item) ? productHighlights(input.item) : [],
+    membership: input.membership,
+    occurrence: input.occurrence,
+    returnTo: input.returnTo,
+    reserved: input.reserved,
+  });
 }

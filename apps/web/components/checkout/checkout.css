@@ -486,5 +486,119 @@
       width: 100%;
       border-radius: var(--td-radius-card);
     }
+
+    /* ---------- A confirmed purchase (PAY-FOLLOW) ---------- */
+
+    .ck-confirm {
+      display: grid;
+      gap: var(--td-space-5);
+      padding: var(--td-space-8) var(--td-space-6);
+      color: var(--td-on-sf);
+      scroll-margin-block-start: 96px;
+
+      @media (max-width: 767px) {
+        padding: var(--td-space-6) var(--td-space-4);
+      }
+
+      & .td-section-headline,
+      & .ck-confirm__plain {
+        margin: 0;
+        color: inherit;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .ck-confirm__head {
+      display: grid;
+      gap: var(--td-space-2);
+      outline: none;
+    }
+
+    .ck-confirm__plain {
+      font-family: var(--td-font-ui);
+      font-size: clamp(26px, 4vw, 36px);
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    .ck-confirm__state {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-meta);
+      font-weight: 600;
+    }
+
+    .ck-confirm__credits {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+    }
+
+    .ck-confirm__label {
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-meta);
+    }
+
+    .ck-confirm__balance {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-3);
+      align-items: baseline;
+    }
+
+    .ck-confirm__count {
+      font-family: var(--td-font-ui);
+      font-size: clamp(44px, 9vw, 64px);
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ck-confirm__added {
+      font-family: var(--td-font-ui);
+      font-size: 18px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ck-confirm__lines {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      & li {
+        display: flex;
+        gap: var(--td-space-2);
+        align-items: flex-start;
+        color: var(--td-on-sf-muted);
+        font: var(--td-type-body);
+
+        & svg {
+          flex: none;
+          margin-block-start: 2px;
+          color: var(--td-on-sf);
+        }
+      }
+    }
+
+    .ck-confirm__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-4);
+      align-items: center;
+    }
+
+    .ck-confirm__link {
+      color: var(--td-on-sf);
+      font: var(--td-type-body);
+      font-weight: 600;
+      text-underline-offset: 3px;
+    }
   }
 }

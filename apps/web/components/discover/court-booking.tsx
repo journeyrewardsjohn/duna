@@ -9,6 +9,7 @@ import { formatMoney, type PersonSummary } from "@duna/core";
 import { report } from "@duna/observability";
 import { priceConsumerOrder } from "@duna/pricing";
 import {
+  buttonClassName,
   Button,
   Checkbox,
   createIdempotencyKey,
@@ -21,6 +22,14 @@ import {
   Sheet,
   SheetContent,
 } from "@duna/ui/tideline";
+import {
+  payButton,
+  type CheckoutRequirement,
+} from "@duna/tideline-core/pay-button";
+import {
+  calendarHref,
+  directionsHref,
+} from "@/components/checkout/confirmation-links";
 import Link from "@/components/site/site-link";
 import {
   type FormEvent,
@@ -165,6 +174,13 @@ export function CourtBooking({
     initialCheckoutIntent ?? "private",
   );
   const [policyAccepted, setPolicyAccepted] = useState(false);
+  const [pointed, setPointed] = useState<string>();
+  // The confirmed court, so the page ends on the booking.
+  const [confirmed, setConfirmed] = useState<{
+    readonly bookingId?: string;
+    readonly startsAt?: string;
+    readonly endsAt?: string;
+  }>();
   const [policyScrolled, setPolicyScrolled] = useState(false);
   const [notice, setNotice] = useState(initialNotice ?? "");
   const [checkoutSessionId] = useState(initialCheckoutSessionId);
@@ -291,6 +307,7 @@ export function CourtBooking({
         }
         setInviteSeats(response.status.participants ?? []);
         setNotice("Payment received. Your court is confirmed.");
+        setConfirmed({ bookingId: response.status.bookingId });
         return;
       }
       if (response.status.awaitingParticipants) {
@@ -495,6 +512,48 @@ export function CourtBooking({
     });
   };
 
+  // What the booker still has to do in the review. The button is never
+  // silently off for these: it names the first one and leads to it.
+  const requirements: readonly CheckoutRequirement[] = [
+    ...(paymentMode === "split"
+      ? [
+          {
+            id: "players",
+            name: "the players sharing the court",
+            kind: "choice" as const,
+            prompt: "Add a player to split the court",
+            satisfied: players.length > 0,
+          },
+        ]
+      : []),
+    {
+      id: "policy",
+      name: "the cancellation policy",
+      kind: "agreement" as const,
+      mustRead: Boolean(policy?.requireFullScroll),
+      read: policyScrolled,
+      satisfied: policyAccepted,
+    },
+  ];
+  const pay = payButton({
+    requirements,
+    readyLabel:
+      intent === "host"
+        ? "Reserve the court and continue"
+        : "Continue to secure payment",
+  });
+  const pointedProps = (id: string) => ({
+    id: `vn-required-${id}`,
+    "data-pointed": pointed === id && pay.target === id ? "" : undefined,
+    tabIndex: -1,
+  });
+  const needed = (id: string) =>
+    pointed === id && pay.target === id ? (
+      <p className="ck-needed" role="alert">
+        {pay.label}
+      </p>
+    ) : null;
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedCourt || !selectedSlot || !quote) {
@@ -505,14 +564,15 @@ export function CourtBooking({
       );
       return;
     }
-    if (paymentMode === "split" && players.length === 0) {
-      setNotice("Add at least one player to split the court.");
+    if (!pay.ready && pay.target) {
+      // Scroll to what is missing, outline it and say what to do.
+      setPointed(pay.target);
+      const target = document.getElementById(`vn-required-${pay.target}`);
+      target?.scrollIntoView({ block: "center", behavior: "smooth" });
+      target?.focus({ preventScroll: true });
       return;
     }
-    if (!policyAccepted) {
-      setNotice("Read and accept the cancellation policy to continue.");
-      return;
-    }
+    setPointed(undefined);
     setNotice("");
     startTransition(async () => {
       const response = await startCourtCheckoutAction({
@@ -560,6 +620,10 @@ export function CourtBooking({
         `${new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: venue.timezone }).format(new Date(response.result.startsAt))} ${instantTime(response.result.startsAt, venue.timezone)}`,
       );
       setNotice("Your court is confirmed.");
+      setConfirmed({
+        startsAt: response.result.startsAt,
+        endsAt: response.result.endsAt,
+      });
       setReviewOpen(false);
     });
   };
@@ -885,6 +949,38 @@ export function CourtBooking({
             {notice}
           </p>
         ) : null}
+        {confirmed && !reviewOpen ? (
+          <div className="vn-book__actions" data-testid="court-confirmed">
+            {confirmed.startsAt && confirmed.endsAt ? (
+              <a
+                className={buttonClassName({ variant: "primary" })}
+                download="court.ics"
+                href={calendarHref({
+                  uid: confirmed.bookingId ?? confirmed.startsAt,
+                  title: `Court at ${venue.name}`,
+                  startsAt: confirmed.startsAt,
+                  endsAt: confirmed.endsAt,
+                  location: venue.name,
+                })}
+              >
+                <span className="td-btn__label">Add to calendar</span>
+              </a>
+            ) : null}
+            {directionsHref(venue) ? (
+              <Button
+                href={directionsHref(venue)}
+                rel="noopener noreferrer"
+                target="_blank"
+                variant="secondary"
+              >
+                Directions
+              </Button>
+            ) : null}
+            <Button href="/app/play" variant="secondary">
+              Your bookings
+            </Button>
+          </div>
+        ) : null}
         {selectedSlots.length > 0 ? (
           <div className="vn-book__actions">
             {primary("site-wide-only")}
@@ -1037,7 +1133,10 @@ export function CourtBooking({
               )}
 
               {intent === "private" && paymentMode === "split" ? (
-                <fieldset className="vn-review__group">
+                <fieldset
+                  className="vn-review__group ck-required"
+                  {...pointedProps("players")}
+                >
                   <legend className="site-label">
                     Players sharing the court ({splitCount} paying)
                   </legend>
@@ -1109,10 +1208,14 @@ export function CourtBooking({
                         ))}
                     </div>
                   ) : null}
+                  {needed("players")}
                 </fieldset>
               ) : null}
 
-              <section className="vn-review__group">
+              <section
+                className="vn-review__group ck-required"
+                {...pointedProps("policy")}
+              >
                 <p className="site-label">
                   {policy?.title ?? "Cancellation policy"}
                   {policy?.refundBeforeHours !== undefined
@@ -1157,6 +1260,7 @@ export function CourtBooking({
                     setPolicyAccepted(checked === true)
                   }
                 />
+                {needed("policy")}
               </section>
 
               <div className="vn-review__total">
@@ -1199,19 +1303,12 @@ export function CourtBooking({
               ) : null}
               <Button
                 block
-                disabled={
-                  !quote ||
-                  !policyAccepted ||
-                  (paymentMode === "split" && players.length === 0) ||
-                  !venue.paymentsReady
-                }
+                disabled={!quote || !venue.paymentsReady}
                 loading={isPending}
                 type="submit"
                 variant="primary"
               >
-                {intent === "host"
-                  ? "Reserve the court and continue"
-                  : "Continue to secure payment"}
+                {pay.label}
               </Button>
             </form>
           ) : null}

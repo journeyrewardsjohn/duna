@@ -15,6 +15,7 @@ import {
   Surface,
 } from "@duna/ui/tideline";
 import Link from "@/components/site/site-link";
+import { bookingDoors } from "@duna/tideline-core/purchase-confirmation";
 import type { CSSProperties } from "react";
 import { LaterClubMark, LaterOfflineBanner } from "@/components/site/kit/later";
 import { ArrowLink, LinkButton } from "@/components/site/link-button";
@@ -210,6 +211,19 @@ export function ClubPage({
           }
         : { label: "Message the club", href: messageHref };
 
+  // ---------- Book: a private lesson, a small group, a court ----------
+  // Only what the club offers, always in that order, from the storefront.
+  const doors = bookingDoors({
+    catalog,
+    venues: storefront.venues,
+  }).map((door) => {
+    const item = catalog.find((candidate) => candidate.id === door.itemId);
+    return {
+      ...door,
+      href: item ? productHref(slug, item) : `/venues/${door.venueId}`,
+    };
+  });
+
   // ---------- The club's own photographs ----------
   const photos = [
     ...(theme.hero
@@ -336,6 +350,38 @@ export function ClubPage({
             </Link>
           </div>
         </div>
+        {/* The page leads with booking: straight under the club's name. */}
+        {doors.length ? (
+          <nav aria-labelledby="club-book" data-testid="club-book">
+            <Surface className="cl-book td-rise" variant="golden-hour">
+              <SectionHeadline id="club-book">Book</SectionHeadline>
+              <ul className="cl-book__doors">
+                {doors.map((door) => (
+                  <li key={door.kind}>
+                    <Link
+                      className="cl-book__door"
+                      data-testid={`club-book-${door.kind}`}
+                      href={door.href}
+                    >
+                      <Glass className="cl-book__pane">
+                        <Icon
+                          name={door.kind === "court" ? "court" : "schedule"}
+                          size="control"
+                        />
+                        <span className="cl-book__words">
+                          <strong>{door.title}</strong>
+                          <span>{door.line}</span>
+                        </span>
+                        <Icon name="chevron-right" size="inline" />
+                      </Glass>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Surface>
+          </nav>
+        ) : null}
+
         {photos.length ? (
           <div className="cl-trio td-rise" data-count={photos.length}>
             {photos.map((photo, index) =>

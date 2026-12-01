@@ -1,5 +1,6 @@
 import "@/components/discover/map.css";
 import "@/components/discover/venue.css";
+import "@/components/checkout/required.css";
 
 import type { PersonSummary } from "@duna/core";
 import type { Metadata } from "next";

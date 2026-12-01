@@ -39,6 +39,7 @@ export function ClubHome({
   storefront,
   onClose,
   onOpenCoach,
+  onOpenLesson,
   onOpenEvent,
   onOpenVenue,
   onNext,
@@ -48,6 +49,8 @@ export function ClubHome({
   readonly onClose: () => void;
   readonly onNext: (step: NextStep) => void;
   readonly onOpenCoach: (coach: Coach) => void;
+  /** Choose the coach and time of a paid lesson. */
+  readonly onOpenLesson: (orderId: string) => void;
   readonly onOpenEvent: (eventId: string, eventSlug: string) => void;
   readonly onOpenVenue: (venueId: string) => void;
 }) {
@@ -62,9 +65,11 @@ export function ClubHome({
   const bookable = doors.length > 0;
   const wallet = page.credits.packs;
   const loadCredits = page.credits.load;
+  const loadLessons = page.lessons.load;
   useEffect(() => {
     void loadCredits();
-    // The balance for this club, once per opening.
+    void loadLessons();
+    // The balance and any lesson to schedule, once per opening.
   }, [storefront.slug]);
   const nextEvent = events[0];
   const membership = membershipOffers[0];
@@ -184,6 +189,22 @@ export function ClubHome({
       }
       testID="club-page"
     >
+      {page.checkout.state.phase === "idle"
+        ? page.lessons.unscheduled.map((lesson) => (
+            <Card
+              accessibilityHint="Choose your coach, day and time"
+              accessibilityLabel={`${lesson.title} is paid. Pick a time.`}
+              key={lesson.orderId}
+              onPress={() => onOpenLesson(lesson.orderId)}
+              testID="club-lesson-to-schedule"
+            >
+              <Text tone="text-2" variant="phone-meta" weight={600}>
+                Paid, waiting for a time
+              </Text>
+              <Text variant="phone-heading">{`Pick a time for ${lesson.title}`}</Text>
+            </Card>
+          ))
+        : null}
       {page.checkout.state.phase !== "idle" ? (
         <CheckoutCard onNext={onNext} page={page} />
       ) : wallet ? (

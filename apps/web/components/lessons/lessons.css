@@ -1,0 +1,141 @@
+/*
+ * Picking a lesson's coach, day and time (`ls-*`, PAY-FOLLOW, Tideline 5):
+ * one Night court headline, then white steps with large soft radii and
+ * pill choices. Tokens only, in the `app` layer. Selection is ink on white
+ * becoming white on ink; no blue anywhere.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .ls {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
+    .ls-head {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-8) var(--td-space-6);
+
+      @media (max-width: 767px) {
+        padding: var(--td-space-6) var(--td-space-4);
+      }
+
+      & .td-section-headline {
+        margin: 0;
+        color: inherit;
+      }
+
+      & p {
+        max-width: 34rem;
+        margin: 0;
+        color: var(--td-on-sf-muted);
+        font: var(--td-type-body);
+      }
+    }
+
+    .ls-step {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-5) var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      outline-offset: 0;
+
+      &:focus {
+        outline: none;
+      }
+    }
+
+    .ls-step__title {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      font-weight: 600;
+    }
+
+    .ls-step__hint {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .ls-list {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .ls-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .ls-option {
+      display: grid;
+      gap: 2px;
+      min-height: 48px;
+      padding: var(--td-space-3) var(--td-space-4);
+      border: 1px solid var(--td-border-control);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface);
+      color: var(--td-text);
+      font: var(--td-type-body);
+      text-align: start;
+      cursor: pointer;
+      transition:
+        background-color 160ms ease,
+        color 160ms ease,
+        border-color 160ms ease;
+
+      &:focus-visible {
+        outline: 2px solid var(--td-action);
+        outline-offset: 2px;
+      }
+
+      &[data-selected] {
+        border-color: var(--td-action);
+        background: var(--td-action);
+        color: var(--td-on-action);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+
+    .ls-pills .ls-option {
+      align-content: center;
+      border-radius: var(--td-radius-pill);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ls-option__label {
+      font-weight: 600;
+    }
+
+    .ls-option__note {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .ls-option[data-selected] .ls-option__note {
+      color: inherit;
+      opacity: 0.82;
+    }
+
+    .ls-summary {
+      display: grid;
+      gap: 2px;
+      margin: 0;
+      font: var(--td-type-body);
+
+      & strong {
+        font-weight: 600;
+      }
+    }
+  }
+}

@@ -28,7 +28,10 @@
     "./wallet": "./src/wallet.ts",
     "./qr": "./src/qr.ts",
     "./scorekeeper": "./src/scorekeeper.ts",
-    "./scorekeeper-memory": "./src/scorekeeper-memory.ts"
+    "./scorekeeper-memory": "./src/scorekeeper-memory.ts",
+    "./pay-button": "./src/pay-button.ts",
+    "./lesson-times": "./src/lesson-times.ts",
+    "./purchase-confirmation": "./src/purchase-confirmation.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
