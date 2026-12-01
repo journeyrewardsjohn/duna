@@ -301,3 +301,63 @@ describe("no dead ends (owner feedback 28 Nov)", () => {
     expect(swipeCompletes(200, 0, 0)).toBe(false);
   });
 });
+
+describe("pushed routes (M-LIVE)", () => {
+  it("Back walks the event day's stack: player, search, day, then Play", () => {
+    let state = shellReducer(initialShellState(), {
+      type: "open",
+      route: "eventDay",
+      targetId: "golden-hour-open",
+    });
+    state = shellReducer(state, {
+      type: "open",
+      route: "eventPlayers",
+      targetId: "golden-hour-open",
+      push: true,
+    });
+    state = shellReducer(state, {
+      type: "open",
+      route: "eventPlayer",
+      targetId: "golden-hour-open",
+      subject: "player:pk1",
+      push: true,
+    });
+    expect(state.stacks.play).toMatchObject({
+      key: "eventPlayer",
+      subject: "player:pk1",
+      parent: { key: "eventPlayers", parent: { key: "eventDay" } },
+    });
+    state = shellReducer(state, { type: "back", tab: "play" });
+    expect(state.stacks.play?.key).toBe("eventPlayers");
+    state = shellReducer(state, { type: "back", tab: "play" });
+    expect(state.stacks.play?.key).toBe("eventDay");
+    state = shellReducer(state, { type: "back", tab: "play" });
+    expect(state.stacks.play).toBeNull();
+  });
+
+  it("an open without push replaces what the tab shows", () => {
+    let state = shellReducer(initialShellState(), {
+      type: "open",
+      route: "eventDay",
+      targetId: "a",
+    });
+    state = shellReducer(state, { type: "open", route: "plans" });
+    expect(state.stacks.play?.parent).toBeUndefined();
+  });
+
+  it("carries a junior's id to the event day", () => {
+    const state = shellReducer(initialShellState(), {
+      type: "open",
+      route: "eventDay",
+      targetId: "a",
+      personId: "junior-1",
+    });
+    expect(state.stacks.play).toMatchObject({ personId: "junior-1" });
+  });
+
+  it("the live screens draw their own top, so their surface meets the status bar", () => {
+    expect(ROUTES.eventDay).toMatchObject({ chrome: "screen", tab: "play" });
+    expect(ROUTES.eventPlayer.chrome).toBe("screen");
+    expect(ROUTES.plans.chrome).toBe("shell");
+  });
+});

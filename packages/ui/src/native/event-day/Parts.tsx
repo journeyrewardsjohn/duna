@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AccessibilityInfo,
+  useWindowDimensions,
   View,
   type StyleProp,
   type ViewStyle,
@@ -206,12 +207,14 @@ export function TimelineRow({
   const { colors, tokens } = useTheme();
   const tone: NativeColorRole = state === "done" ? "text-3" : "text";
   const now = state === "now";
+  // At the largest text sizes a row is a column: nothing is squeezed.
+  const stacked = useWindowDimensions().fontScale >= 1.6;
   return (
     <View
       accessibilityState={{ selected: now }}
       style={{
-        flexDirection: "row",
-        alignItems: "center",
+        flexDirection: stacked ? "column" : "row",
+        alignItems: stacked ? "flex-start" : "center",
         gap: tokens.space["3"],
         paddingVertical: 14,
         paddingHorizontal: now ? tokens.space["3"] : 0,
@@ -223,7 +226,7 @@ export function TimelineRow({
       }}
     >
       <Text
-        style={{ width: 62 }}
+        style={stacked ? undefined : { width: 62 }}
         tabular
         tone={tone}
         variant="heading-18"
@@ -231,7 +234,7 @@ export function TimelineRow({
       >
         {time}
       </Text>
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={stacked ? undefined : { flex: 1, minWidth: 0 }}>
         <Text tone={tone} variant="label" weight={now ? 500 : 400}>
           {title}
         </Text>

@@ -29,6 +29,8 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
 import { RouteEntryContext, useShell } from "../../app/ShellContext";
+import { LiveEventCard } from "../event-day/LiveEventCard";
+import { liveEventTarget } from "../event-day/reach-model";
 import { IconButton, usePaneEdges } from "../../app/ui";
 import { CoachProfileModal } from "../coaches/CoachProfileModal";
 import { ProTourModal } from "../pro-tour/ProTourModal";
@@ -212,9 +214,21 @@ function Results({
       </View>
     );
   }
+  // Reach (M-LIVE): an event that is live opens on its day.
+  const liveEvents = find.results
+    .map((result) => liveEventTarget(result))
+    .filter((entry) => entry !== null)
+    .slice(0, 2);
   return (
     <View style={{ gap: tokens.space["2"] }}>
       {states}
+      {liveEvents.map((entry) => (
+        <LiveEventCard
+          key={entry.target}
+          reach={{ ...entry, live: true }}
+          testID={`find-live-${entry.target}`}
+        />
+      ))}
       {find.outcome.radiusMiles !== undefined ? (
         <Text tone="text-2" variant="phone-meta">
           {`${find.outcome.total} result${find.outcome.total === 1 ? "" : "s"} within ${find.outcome.radiusMiles} mi`}

@@ -101,7 +101,18 @@ function openMessagingResponse(
   if (typeof deepLink === "string" && deepLink.startsWith("duna://messages")) {
     onMessage?.();
     void Linking.openURL(deepLink);
+    return;
   }
+  // Duna Live notices (court changed, called to court, up soon, …) open the
+  // event's day; the shell routes the link (`deep-links.ts`).
+  if (typeof deepLink === "string" && isLiveNoticeLink(deepLink)) {
+    void Linking.openURL(deepLink);
+  }
+}
+
+/** A Duna Live notice's link: `duna://events/<slug>/my-day`. */
+export function isLiveNoticeLink(link: string): boolean {
+  return /^duna:\/\/events\/[^/?#]+\/(my-day|players)(?:[/?#]|$)/.test(link);
 }
 
 export function listenForMessagingNotificationResponses(

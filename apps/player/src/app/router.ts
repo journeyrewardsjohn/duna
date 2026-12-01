@@ -53,6 +53,12 @@ export interface RouteDefinition {
   readonly ownTitle: boolean;
   /** The screen opens on this brand ground (its band); none on Salt. */
   readonly band: RouteBand | null;
+  /**
+   * `screen`: the screen draws its own top (its surface runs up under the
+   * status bar, with Back on it) from `RouteChromeContext`; the shell draws
+   * no header. `shell` (the default): the shell's header.
+   */
+  readonly chrome: "shell" | "screen";
 }
 
 function route(
@@ -63,7 +69,7 @@ function route(
   options: Partial<
     Pick<
       RouteDefinition,
-      "presentation" | "legacy" | "listed" | "ownTitle" | "band"
+      "presentation" | "legacy" | "listed" | "ownTitle" | "band" | "chrome"
     >
   > = {},
 ): RouteDefinition {
@@ -77,6 +83,7 @@ function route(
     listed: options.listed ?? true,
     ownTitle: options.ownTitle ?? false,
     band: options.band ?? null,
+    chrome: options.chrome ?? "shell",
   };
 }
 
@@ -118,6 +125,28 @@ export const ROUTES = {
     "Your bookings, matches and calendar",
     { legacy: false, ownTitle: true, band: "night-court" },
   ),
+  // Duna Live (M-LIVE): the event day ("which court am I on?"), finding a
+  // player in the event, and a player's or a team's day. Opened from the
+  // Play card, Find, and a notice's link; never listed.
+  eventDay: route("play", "Event day", "tournament", "Your court and day", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
+  eventPlayers: route(
+    "play",
+    "Find a player",
+    "search",
+    "Anyone in the event, and their court",
+    { legacy: false, listed: false, ownTitle: true },
+  ),
+  eventPlayer: route("play", "Player", "player", "A player's day", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
   // Scoring and results (M-P4a): add a result, a result and its states,
   // and the scorekeeper (whole window, the live zone).
   score: route("play", "Add a result", "trophy", "Your opponents confirm it", {
