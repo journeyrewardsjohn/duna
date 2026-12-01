@@ -37,6 +37,7 @@ import {
   type ResolvedDivision,
 } from "./model";
 import { matchRowFormat, playoffMatchesFor } from "./playoff";
+import { endScorekeeper } from "./scorekeeper";
 import {
   audit,
   bumpRevision,
@@ -621,6 +622,13 @@ export async function recordMatchResult(
         updatedAt: input.now,
       })
       .where(eq(matches.id, match.id));
+    // A result entered at the desk ends the turn of whoever kept score.
+    await endScorekeeper(transaction, {
+      matchId: match.id,
+      reason: "match_ended",
+      ...(input.actorPersonId ? { endedByPersonId: input.actorPersonId } : {}),
+      now: input.now,
+    });
     const current = standingResult(match);
     await audit(transaction, input, {
       action: current ? "match.result_corrected" : "match.result_recorded",

@@ -693,6 +693,101 @@ is audited once (`event.entry_access_changed`, `event.non_member_allowed`,
 
 No answer here carries money: a membership is named, never priced.
 
+## Built: finishing an event and confirming results (LIVE-API-2, item 4)
+
+Code: `packages/api/src/services/live/finish.ts`; table `live_final_results`
+and the columns `finished_at`, `results_confirmed_at`, `results_version` on
+`live_event_state` (migration 0129).
+
+### The state machine
+
+| From                   | Action                            | Who                                | To                      | What changes                                                                                                      |
+| ---------------------- | --------------------------------- | ---------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Published, no entries  | `unpublishEvent`                  | `sessions:write`                   | Draft                   | The session is a draft again and no longer public                                                                 |
+| Live (or weather hold) | `finishEvent`                     | `matches:score` + `sessions:write` | Finished                | The session is `completed`; scoring claims stop, court calls stop, any scorekeeper's turn ends (`event_finished`) |
+| Finished               | `confirmResults`                  | `matches:score` + `sessions:write` | Confirmed               | Results lock; final placings are stored under a new version; prize awards are recorded; each entrant hears once   |
+| Confirmed              | `reopenResults`                   | Owner                              | Finished (results open) | Results unlock for correction; the stored placings stay as history                                                |
+| Confirmed or Finished  | `reopenResults` with `resumePlay` | Owner                              | Live                    | As above, and scoring and court calls work again (to play a replay)                                               |
+
+Every reader that names the event carries `event.phase`: `upcoming`, `live`,
+`finished` or `confirmed` (the snapshot, the desk, a player's day).
+
+In **Finished**, results can still be recorded and corrected at the desk (a
+late score sheet). In **Confirmed**, `recordMatchResult`, `forfeitMatch`,
+`correctMatchResult` and `setDivisionPrizes` are refused until the results
+are reopened.
+
+### Procedures (`operator.live`)
+
+| Procedure               | Input                                                          | Answer                                                                                                             |
+| ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `finishEventPreview`    | `sessionId`                                                    | `phase`, `inPlay`, `undecided`, `needsDecision`, `flagged` (match cards), `canFinish`, `canConfirm`, `previewHash` |
+| `finishEvent`           | `sessionId`, `previewHash`, `leaveUndecided`, `confirmed`, key | `phase`, `finishedAt`, `leftUndecided`, `scorekeepersEnded`                                                        |
+| `confirmResultsPreview` | `sessionId`                                                    | The placings per division that would be fixed, `unplaced`, what blocks, `previewHash`                              |
+| `confirmResults`        | `sessionId`, `previewHash`, `confirmed`, key                   | `version`, `confirmedAt`, `teamsPlaced`, `prizeAwards`, `prizeAwardsToReview`, `notices`                           |
+| `reopenResults`         | `sessionId`, `reason`, `resumePlay`, `confirmed`, key          | `phase`, `version`                                                                                                 |
+| `unpublishEvent`        | `sessionId`, `reason`, `confirmed`, key                        | `status: "draft"`                                                                                                  |
+
+What `finishEventPreview` lists:
+
+| List            | What it is                                                             | Effect                                                                               |
+| --------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `inPlay`        | A match being played                                                   | **Blocks finishing**: end or stop it first                                           |
+| `undecided`     | A match never played (ready, called, or waiting for a team)            | A decision: `finishEvent` needs `leaveUndecided: true`; its teams get no final place |
+| `needsDecision` | A reported score nobody confirmed, a dispute, a match stopped part-way | **Blocks confirming**                                                                |
+| `flagged`       | A player flagged the result as wrong and nobody has ruled              | **Blocks confirming**                                                                |
+
+Refusals:
+
+| Refusal                                                                                 | Error                 |
+| --------------------------------------------------------------------------------------- | --------------------- |
+| "Semi-final 1 is still in play. End or stop it before finishing the event."             | `PRECONDITION_FAILED` |
+| "12 matches have not been played. Finish them, or confirm that they are left unplayed." | `PRECONDITION_FAILED` |
+| "Only an event that is live can be marked finished."                                    | `PRECONDITION_FAILED` |
+| "The event changed since you reviewed it. Review it again." (the version check)         | `CONFLICT`            |
+| "Mark the event finished before confirming its results."                                | `PRECONDITION_FAILED` |
+| "2 matches need a decision first: …"                                                    | `PRECONDITION_FAILED` |
+| "The results changed since you reviewed them. Review them again."                       | `CONFLICT`            |
+| "Only the club's owner can reopen confirmed results."                                   | `FORBIDDEN`           |
+| "This event's results are not confirmed, so there is nothing to reopen."                | `PRECONDITION_FAILED` |
+| "This event has entries, so it cannot be unpublished. Cancel it instead, …"             | `PRECONDITION_FAILED` |
+| "This event's draw is live, so it cannot be unpublished."                               | `PRECONDITION_FAILED` |
+| "Only an event that is published and has not started can be unpublished."               | `PRECONDITION_FAILED` |
+
+Each write is audited (`event.finished`, `event.results_confirmed`,
+`event.results_reopened`, `session.unpublished`) and safe to repeat:
+finishing a finished event, confirming a confirmed one, reopening an open one
+and unpublishing a draft answer as before and write nothing.
+
+### Final placings
+
+`confirmResults` fixes the placings per division, from the same engine that
+runs the day (`finalPlacings`):
+
+- A bracket: the champion, the runner-up, then each round's losers **sharing
+  a place** (both losing semi-finalists are 3rd) unless a placement match
+  separated them.
+- Pool play into a bracket: a team that went out in pool play comes after
+  every team that advanced; teams with the same pool rank in different pools
+  share a place.
+- A round robin: the table's order.
+- A team whose place is not settled (a match of theirs was never played) has
+  **no** final place and is not stored (`unplaced` in the preview).
+
+`public.live.finalResults({ slug, version? })` is the stored, versioned read
+the web, the apps and prize money use: `phase`, `resultsVersion`,
+`confirmedAt` and, per division, `placings [{ place, tied, team }]`, named by
+the event's rules (a junior team is "First L. / First L."). Before
+confirmation and while results are reopened, `divisions` is empty and `phase`
+says why. Send back the `version` held: unchanged costs one query. Each
+confirmation writes a new `resultsVersion`; earlier versions are kept.
+
+**Notice.** One `final-placing` notice per entrant with a place, per
+division: "Results are confirmed. You finished 3rd (shared) in Open." A
+junior is reached only with a verified guardian, who gets the same notice
+starting with the junior's first name. Held by quiet hours and a muted club,
+like a result notice.
+
 ## Not built
 
 - The HQ desk.

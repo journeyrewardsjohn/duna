@@ -117,6 +117,8 @@ import {
   liveCorrectionProcedures,
   liveEntryAccessProcedures,
   liveEventPlayerProcedures,
+  liveFinishProcedures,
+  livePrizeProcedures,
   liveEventOperatorProcedures,
   liveEventPublicProcedures,
   liveScoringRouter,
@@ -246,6 +248,8 @@ export const liveOperatorRouter = router({
   ...liveEventOperatorProcedures,
   ...liveCorrectionProcedures,
   ...liveEntryAccessProcedures,
+  ...liveFinishProcedures,
+  ...livePrizeProcedures,
   /** The event-day desk. A scorer gets only their own court. No money. */
   eventDesk: read
     .input(liveDeskInputSchema)

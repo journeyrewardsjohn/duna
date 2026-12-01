@@ -28,6 +28,29 @@ import {
   liveAssignOfficiatingSchema,
   liveClaimScoringInputSchema,
   liveClaimScoringSchema,
+  liveConfirmPreviewSchema,
+  liveConfirmResultsInputSchema,
+  liveConfirmResultsSchema,
+  liveDivisionPrizeSchema,
+  liveEditPrizeSplitInputSchema,
+  liveEditPrizeSplitSchema,
+  liveFinalResultsInputSchema,
+  liveFinalResultsSchema,
+  liveFinishEventInputSchema,
+  liveFinishEventSchema,
+  liveFinishPreviewInputSchema,
+  liveFinishPreviewSchema,
+  liveMarkPrizeAwardInputSchema,
+  liveMarkPrizeAwardSchema,
+  liveOperatorPrizesInputSchema,
+  liveOperatorPrizesSchema,
+  livePublicPrizesInputSchema,
+  livePublicPrizesSchema,
+  liveReopenResultsInputSchema,
+  liveReopenResultsSchema,
+  liveSetDivisionPrizesInputSchema,
+  liveUnpublishEventInputSchema,
+  liveUnpublishEventSchema,
   liveCorrectMatchResultInputSchema,
   liveCorrectMatchResultSchema,
   liveCorrectionPreviewInputSchema,
@@ -83,6 +106,23 @@ import {
   previewCorrection,
 } from "../services/live/corrections";
 import { liveEventDemo } from "../services/live/demo-event";
+import {
+  confirmResults,
+  finishEvent,
+  loadFinalResults,
+  mayReopenResults,
+  previewConfirmResults,
+  previewFinishEvent,
+  reopenResults,
+  unpublishEvent,
+} from "../services/live/finish";
+import {
+  editPrizeSplit,
+  loadOperatorPrizes,
+  loadPublicPrizes,
+  markPrizeAward,
+  setDivisionPrizes,
+} from "../services/live/prizes";
 import {
   loadMyEntryAccess,
   loadOperatorEntryAccess,
@@ -623,6 +663,227 @@ export const liveEntryAccessProcedures = {
     }),
 };
 
+// --- 4. Finishing an event and confirming results ------------------------------
+
+/** Only the owner unlocks confirmed results. */
+const owner = organizationProcedure("sessions:write").use(({ ctx, next }) => {
+  if (!mayReopenResults(ctx.actor)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only the club's owner can reopen confirmed results.",
+    });
+  }
+  return next();
+});
+
+/** Spread into `operator.live`. */
+export const liveFinishProcedures = {
+  /** What blocks finishing, and what needs a decision first. */
+  finishEventPreview: manage
+    .input(liveFinishPreviewInputSchema)
+    .output(liveFinishPreviewSchema)
+    .query(({ input, ctx }) =>
+      guardedLive(async () =>
+        usesDemoData()
+          ? liveEventDemo.finishPreview(input)
+          : previewFinishEvent({
+              organizationId: ctx.organizationId,
+              sessionId: input.sessionId,
+            }),
+      ),
+    ),
+  /** Live to Finished: scoring claims and court calls stop. */
+  finishEvent: results
+    .input(liveFinishEventInputSchema)
+    .output(liveFinishEventSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData())
+        return guardedLive(async () => liveEventDemo.finish(input, ctx.now));
+      return idempotent(
+        ctx,
+        "operator.live.finishEvent",
+        input.idempotencyKey,
+        input,
+        () =>
+          finishEvent({
+            ...writeContext(ctx),
+            sessionId: input.sessionId,
+            previewHash: input.previewHash,
+            leaveUndecided: input.leaveUndecided,
+          }),
+      );
+    }),
+  /** The placings that confirming would fix. */
+  confirmResultsPreview: manage
+    .input(liveFinishPreviewInputSchema)
+    .output(liveConfirmPreviewSchema)
+    .query(({ input, ctx }) =>
+      guardedLive(async () =>
+        usesDemoData()
+          ? liveEventDemo.confirmPreview(input)
+          : previewConfirmResults({
+              organizationId: ctx.organizationId,
+              sessionId: input.sessionId,
+            }),
+      ),
+    ),
+  /** Finished to Confirmed: results lock, placings are stored, entrants are told. */
+  confirmResults: results
+    .input(liveConfirmResultsInputSchema)
+    .output(liveConfirmResultsSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData())
+        return guardedLive(async () => liveEventDemo.confirm(input, ctx.now));
+      return idempotent(
+        ctx,
+        "operator.live.confirmResults",
+        input.idempotencyKey,
+        input,
+        () =>
+          confirmResults({
+            ...writeContext(ctx),
+            sessionId: input.sessionId,
+            previewHash: input.previewHash,
+          }),
+      );
+    }),
+  /** Unlock confirmed results (the owner), with a reason. */
+  reopenResults: owner
+    .input(liveReopenResultsInputSchema)
+    .output(liveReopenResultsSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData())
+        return guardedLive(async () => liveEventDemo.reopen(input));
+      return idempotent(
+        ctx,
+        "operator.live.reopenResults",
+        input.idempotencyKey,
+        input,
+        () =>
+          reopenResults({
+            ...writeContext(ctx),
+            sessionId: input.sessionId,
+            reason: input.reason,
+            resumePlay: input.resumePlay,
+          }),
+      );
+    }),
+  /** A published event nobody has entered goes back to draft. */
+  unpublishEvent: manage
+    .input(liveUnpublishEventInputSchema)
+    .output(liveUnpublishEventSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData())
+        return guardedLive(async () => liveEventDemo.unpublish(input));
+      return idempotent(
+        ctx,
+        "operator.live.unpublishEvent",
+        input.idempotencyKey,
+        input,
+        () =>
+          unpublishEvent({
+            ...writeContext(ctx),
+            sessionId: input.sessionId,
+            reason: input.reason,
+          }),
+      );
+    }),
+};
+
+// --- 5. Prize money --------------------------------------------------------------
+
+/** Prize money is the club's money decision: the people who set fees. */
+const money = organizationProcedure("payments:write");
+
+/** Spread into `operator.live`. */
+export const livePrizeProcedures = {
+  /**
+   * The prize tables and the total pool for anyone who runs the day; the
+   * fee totals behind a percentage pool and the awards for `payments:read`.
+   */
+  prizes: organizationProcedure("sessions:read")
+    .input(liveOperatorPrizesInputSchema)
+    .output(liveOperatorPrizesSchema)
+    .query(({ input, ctx }) =>
+      guardedLive(async () =>
+        usesDemoData()
+          ? liveEventDemo.operatorPrizes({ ...input, actor: ctx.actor })
+          : loadOperatorPrizes({
+              actor: ctx.actor,
+              organizationId: ctx.organizationId,
+              sessionId: input.sessionId,
+              now: ctx.now,
+            }),
+      ),
+    ),
+  /** Set a division's prize money. Refused for a junior division. */
+  setDivisionPrizes: money
+    .input(liveSetDivisionPrizesInputSchema)
+    .output(liveDivisionPrizeSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData())
+        return guardedLive(async () => liveEventDemo.setPrizes(input));
+      return idempotent(
+        ctx,
+        "operator.live.setDivisionPrizes",
+        input.idempotencyKey,
+        input,
+        () =>
+          setDivisionPrizes({
+            ...writeContext(ctx),
+            divisionId: input.divisionId,
+            prize: input.prize,
+          }),
+      );
+    }),
+  /** Record that a prize was paid, and how. Moves no money. */
+  markPrizeAward: money
+    .input(liveMarkPrizeAwardInputSchema)
+    .output(liveMarkPrizeAwardSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData())
+        return {
+          awardId: input.awardId,
+          status: input.paid ? ("marked_paid" as const) : ("owed" as const),
+          moneyMoved: false as const,
+        };
+      return idempotent(
+        ctx,
+        "operator.live.markPrizeAward",
+        input.idempotencyKey,
+        input,
+        async () => ({
+          ...(await markPrizeAward({
+            ...writeContext(ctx),
+            awardId: input.awardId,
+            paid: input.paid,
+            ...(input.how ? { how: input.how } : {}),
+          })),
+          moneyMoved: false as const,
+        }),
+      );
+    }),
+  /** Change how an award is split between the team's players. */
+  editPrizeSplit: money
+    .input(liveEditPrizeSplitInputSchema)
+    .output(liveEditPrizeSplitSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData()) return { awardId: input.awardId, split: input.split };
+      return idempotent(
+        ctx,
+        "operator.live.editPrizeSplit",
+        input.idempotencyKey,
+        input,
+        () =>
+          editPrizeSplit({
+            ...writeContext(ctx),
+            awardId: input.awardId,
+            split: input.split,
+          }),
+      );
+    }),
+};
+
 /** Spread into `player.live`. */
 export const liveEventPlayerProcedures = {
   /** May I (or my junior) enter, and if not: which memberships, where to join. */
@@ -640,6 +901,28 @@ export const liveEventPlayerProcedures = {
 
 /** Spread into `public.live`. */
 export const liveEventPublicProcedures = {
+  /** Final placings as the last confirmation stored them. Pollable. */
+  finalResults: publicProcedure
+    .input(liveFinalResultsInputSchema)
+    .output(liveFinalResultsSchema)
+    .query(({ input }) =>
+      guardedLive(async () =>
+        usesDemoData()
+          ? liveEventDemo.finalResults(input)
+          : loadFinalResults(input),
+      ),
+    ),
+  /** Each division's prize table and the event's total prize pool. */
+  prizes: publicProcedure
+    .input(livePublicPrizesInputSchema)
+    .output(livePublicPrizesSchema)
+    .query(({ input, ctx }) =>
+      guardedLive(async () =>
+        usesDemoData()
+          ? liveEventDemo.publicPrizes(input)
+          : loadPublicPrizes({ slug: input.slug, now: ctx.now }),
+      ),
+    ),
   /** "Members only", and which memberships qualify by name. */
   entryAccess: publicProcedure
     .input(livePublicEntryAccessInputSchema)

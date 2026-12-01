@@ -187,6 +187,22 @@ function teamRef(
   return { id: team.id, name, seed: team.seed };
 }
 
+/** A team as this audience may read it (a junior team by its short names). */
+export const teamRefOf = teamRef;
+
+/** Where the event stands: used by every reader that names the event. */
+export function eventPhase(
+  event: LiveEvent,
+): "upcoming" | "live" | "finished" | "confirmed" {
+  if (event.resultsConfirmedAt) return "confirmed";
+  if (event.finishedAt || event.session.status === "completed")
+    return "finished";
+  return event.session.status === "live" ||
+    event.session.status === "weather-hold"
+    ? "live"
+    : "upcoming";
+}
+
 /**
  * The scorekeeper as this audience may see them. A junior is "First L.";
  * a person hidden from event search is never named: capacity only.
@@ -1029,6 +1045,7 @@ export function buildDesk(
     title: event.session.title,
     status: event.session.status,
     timezone: event.session.timezone,
+    phase: eventPhase(event),
   };
   const countable = index.matches.filter(
     (match) => index.cardOf.get(match.id)!.state !== "walkover",
@@ -1166,6 +1183,7 @@ export function buildSnapshot(
       title: event.session.title,
       status: event.session.status,
       timezone: event.session.timezone,
+      phase: eventPhase(event),
       // The venue's public layout orders the court map; only when
       // spectators see courts at all.
       ...(context.showCourts && event.session.venueId

@@ -270,6 +270,12 @@ export const liveEventRefSchema = z.object({
   timezone: z.string(),
   /** The venue it is played at, for the venue's public court layout. */
   venueId: id.optional(),
+  /**
+   * LIVE-API-2. `finished`: the club marked the event finished (no scoring,
+   * no court calls). `confirmed`: its results are confirmed and final
+   * placings are stored (`public.live.finalResults`).
+   */
+  phase: z.enum(["upcoming", "live", "finished", "confirmed"]).optional(),
 });
 
 const dayEntry = z.object({

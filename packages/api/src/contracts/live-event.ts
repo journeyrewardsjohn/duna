@@ -569,6 +569,291 @@ export const liveEntryExceptionSchema = z.object({
   allowed: z.boolean(),
 });
 
+// --- 4. Finishing an event and confirming results --------------------------
+
+export const liveEventPhaseSchema = z.enum([
+  "upcoming",
+  "live",
+  /** Marked finished: no scoring claims, no court calls. */
+  "finished",
+  /** Results confirmed and locked; final placings are stored. */
+  "confirmed",
+]);
+export const liveFinishPreviewInputSchema = z.object({ sessionId: id });
+export const liveFinishPreviewSchema = z.object({
+  phase: liveEventPhaseSchema,
+  /** Blocks finishing: end or stop these matches first. */
+  inPlay: z.array(liveMatchSchema),
+  /** Never played: finishing leaves them unplayed (a decision). */
+  undecided: z.array(liveMatchSchema),
+  /** Reported but unconfirmed, disputed or stopped: block confirming. */
+  needsDecision: z.array(liveMatchSchema),
+  /** A player flagged the result as wrong and nobody has ruled: block confirming. */
+  flagged: z.array(liveMatchSchema),
+  canFinish: z.boolean(),
+  canConfirm: z.boolean(),
+  previewHash: z.string(),
+});
+export const liveFinishEventInputSchema = z.object({
+  sessionId: id,
+  previewHash: z.string().min(8).max(128),
+  /** Required to finish while matches were never played. */
+  leaveUndecided: z.boolean().default(false),
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+export const liveFinishEventSchema = z.object({
+  phase: z.enum(["finished", "confirmed"]),
+  finishedAt: dateTime,
+  leftUndecided: z.number().int().nonnegative(),
+  scorekeepersEnded: z.number().int().nonnegative(),
+});
+const placing = z.object({
+  place: z.number().int().positive(),
+  /** Shared with other teams (both losing semi-finalists, for example). */
+  tied: z.boolean(),
+  team: liveTeamSchema,
+});
+export const liveConfirmPreviewSchema = z.object({
+  phase: liveEventPhaseSchema,
+  divisions: z.array(
+    z.object({
+      id,
+      name: z.string(),
+      placings: z.array(placing),
+      /** Teams with no final place: a match of theirs was never played. */
+      unplaced: z.number().int().nonnegative(),
+    }),
+  ),
+  needsDecision: z.array(liveMatchSchema),
+  flagged: z.array(liveMatchSchema),
+  canConfirm: z.boolean(),
+  previewHash: z.string(),
+});
+export const liveConfirmResultsInputSchema = z.object({
+  sessionId: id,
+  previewHash: z.string().min(8).max(128),
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+export const liveConfirmResultsSchema = z.object({
+  phase: z.literal("confirmed"),
+  /** The version of the stored final placings. */
+  version: z.number().int().positive(),
+  confirmedAt: dateTime,
+  teamsPlaced: z.number().int().nonnegative(),
+  /** Prize awards recorded as owed. No money moved. */
+  prizeAwards: z.number().int().nonnegative(),
+  /** Awards already marked paid that this confirmation changed or removed. */
+  prizeAwardsToReview: z.number().int().nonnegative(),
+  notices: noticeSummary,
+});
+export const liveReopenResultsInputSchema = z.object({
+  sessionId: id,
+  reason: livePlainReasonSchema,
+  /** Also go back to Live, so a replayed match can be scored. */
+  resumePlay: z.boolean().default(false),
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+export const liveReopenResultsSchema = z.object({
+  phase: z.enum(["live", "finished"]),
+  /** The last confirmed version; the next confirmation writes a new one. */
+  version: z.number().int().nonnegative(),
+});
+export const liveUnpublishEventInputSchema = z.object({
+  sessionId: id,
+  reason: livePlainReasonSchema,
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+export const liveUnpublishEventSchema = z.object({
+  sessionId: id,
+  status: z.literal("draft"),
+});
+export const liveFinalResultsInputSchema = z.object({
+  slug: z.string().min(1).max(96),
+  /** The version the client already holds. */
+  version: z.string().max(60).optional(),
+});
+/**
+ * Final placings as the last confirmation stored them. Before confirmation,
+ * and while results are reopened, `divisions` is empty and `phase` says why.
+ */
+export const liveFinalResultsSchema = z.discriminatedUnion("changed", [
+  z.object({ changed: z.literal(false), version: z.string() }),
+  z.object({
+    changed: z.literal(true),
+    version: z.string(),
+    phase: liveEventPhaseSchema,
+    /** Raised by every confirmation. */
+    resultsVersion: z.number().int().nonnegative(),
+    confirmedAt: dateTime.optional(),
+    divisions: z.array(
+      z.object({ id, name: z.string(), placings: z.array(placing) }),
+    ),
+  }),
+]);
+
+// --- 5. Prize money (advanced, adult divisions only) ------------------------
+
+const bps = z.number().int().min(0).max(10_000);
+const money = z.number().int().min(0).max(100_000_000);
+const placeRange = z.object({
+  from: z.number().int().min(1).max(256),
+  to: z.number().int().min(1).max(256),
+});
+export const livePrizeInputSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("none") }),
+  z.object({
+    mode: z.literal("fixed"),
+    /** What each team finishing in the row gets, in cents. */
+    places: z
+      .array(placeRange.extend({ amountMinor: money }))
+      .min(1)
+      .max(32),
+  }),
+  z.object({
+    mode: z.literal("percent_of_fees"),
+    /** The share of the division's collected entry fees, in basis points. */
+    poolShareBps: z.number().int().min(1).max(10_000),
+    /** Each row's share of the pool, in basis points; they add up to 10000. */
+    places: z
+      .array(placeRange.extend({ shareBps: bps }))
+      .min(1)
+      .max(32),
+  }),
+]);
+const prizeRow = z.object({
+  from: z.number().int().positive(),
+  to: z.number().int().positive(),
+  /** What one team finishing in this row gets, in cents. */
+  amountMinor: z.number().int().nonnegative(),
+  shareBps: bps.optional(),
+});
+/** A division's prize table: numbers the club chose to publish. */
+export const liveDivisionPrizeSchema = z.object({
+  divisionId: id,
+  name: z.string(),
+  mode: z.enum(["none", "fixed", "percent_of_fees"]),
+  currency: z.string().length(3),
+  /** The division's prize pool, in cents. */
+  poolMinor: z.number().int().nonnegative(),
+  poolShareBps: z.number().int().optional(),
+  /** `projected` ("projected at N entries") until registration closes. */
+  basis: z.enum(["projected", "fixed"]).optional(),
+  entries: z.number().int().nonnegative().optional(),
+  fixedAt: dateTime.optional(),
+  table: z.array(prizeRow),
+});
+const prizeTotal = z.object({
+  /** The event's total prize pool, in cents. */
+  poolMinor: z.number().int().nonnegative(),
+  currency: z.string().length(3),
+  /** True while any division's pool is still a projection. */
+  projected: z.boolean(),
+});
+export const livePublicPrizesInputSchema = z.object({
+  slug: z.string().min(1).max(96),
+});
+export const livePublicPrizesSchema = z.object({
+  divisions: z.array(liveDivisionPrizeSchema),
+  /** Absent when prize divisions do not share one currency. */
+  total: prizeTotal.optional(),
+});
+export const liveOperatorPrizesInputSchema = z.object({ sessionId: id });
+export const livePrizeAwardSchema = z.object({
+  id,
+  divisionId: id,
+  resultsVersion: z.number().int().positive(),
+  team: liveTeamSchema,
+  place: z.number().int().positive(),
+  amountMinor: z.number().int().nonnegative(),
+  currency: z.string().length(3),
+  /** Per player; adds up to `amountMinor`. */
+  split: z.array(
+    z.object({
+      personId: id,
+      name: z.string(),
+      amountMinor: z.number().int().nonnegative(),
+    }),
+  ),
+  splitEdited: z.boolean(),
+  status: z.enum(["owed", "marked_paid", "void"]),
+  markedPaid: z
+    .object({
+      at: dateTime,
+      by: z.string().optional(),
+      /** Free text a person typed: "cash at the event". */
+      how: z.string().optional(),
+    })
+    .optional(),
+  /** Marked paid, then a later confirmation changed or removed it. */
+  paidBeforeCorrection: z.boolean(),
+});
+export const liveOperatorPrizesSchema = z.object({
+  divisions: z.array(
+    liveDivisionPrizeSchema.extend({
+      /** False for a junior division: prize money cannot be set. */
+      allowed: z.boolean(),
+      refusal: z.string().optional(),
+      /**
+       * The club's entry-fee totals behind a percentage pool (before Duna's
+       * service fee and tax; refunds taken off). `payments:read` only:
+       * absent for anyone else.
+       */
+      fees: z
+        .object({
+          entries: z.number().int().nonnegative(),
+          collectedMinor: z.number().int().nonnegative(),
+          refundedMinor: z.number().int().nonnegative(),
+          basisMinor: z.number().int().nonnegative(),
+        })
+        .optional(),
+    }),
+  ),
+  total: prizeTotal.optional(),
+  resultsVersion: z.number().int().nonnegative(),
+  resultsConfirmed: z.boolean(),
+  /** What each team is owed. `payments:read` only: absent for anyone else. */
+  awards: z.array(livePrizeAwardSchema).optional(),
+  /** Sending prize money through Duna Pay is not built. */
+  payout: z.object({ available: z.literal(false), note: z.string() }),
+});
+export const liveSetDivisionPrizesInputSchema = z.object({
+  divisionId: id,
+  prize: livePrizeInputSchema,
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+export const liveMarkPrizeAwardInputSchema = z.object({
+  awardId: id,
+  paid: z.boolean(),
+  /** How it was paid, in the person's words: "cash at the event". */
+  how: z.string().trim().min(1).max(LIVE_REASON_MAXIMUM).optional(),
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+export const liveMarkPrizeAwardSchema = z.object({
+  awardId: id,
+  status: z.enum(["owed", "marked_paid"]),
+  /** Always false: a mark is a record. */
+  moneyMoved: z.literal(false),
+});
+export const liveEditPrizeSplitInputSchema = z.object({
+  awardId: id,
+  split: z
+    .array(z.object({ personId: id, amountMinor: money }))
+    .min(1)
+    .max(12),
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+export const liveEditPrizeSplitSchema = z.object({
+  awardId: id,
+  split: z.array(z.object({ personId: id, amountMinor: money })),
+});
+
 export {
   downstreamChange as liveDownstreamChangeSchema,
   noticeSummary as liveEventNoticeSummarySchema,

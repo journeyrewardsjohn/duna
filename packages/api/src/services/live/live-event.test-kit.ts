@@ -151,7 +151,7 @@ export function moneyKeys(value: unknown, found = new Set<string>()): string[] {
   else if (value && typeof value === "object") {
     for (const [name, inner] of Object.entries(value)) {
       if (
-        /minor|amount|price|fee|paid|refund|balance|payout|currency|cost|pool|prize/i.test(
+        /minor|amount|price|fee|paid|refund|balance|payout|currency|cost|prize/i.test(
           name,
         )
       )
