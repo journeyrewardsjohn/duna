@@ -164,6 +164,15 @@ export const APP_ROUTES = {
     { listed: false, rebuilt: true },
   ),
 
+  eventDay: route(
+    "/app/events/[slug]",
+    "play",
+    "My day",
+    "lit-court",
+    "Your court, your matches in order and what comes next at an event",
+    { listed: false, rebuilt: true },
+  ),
+
   // Improve: rating and results, film, health and the player profile.
   performance: route(
     "/app/matches",

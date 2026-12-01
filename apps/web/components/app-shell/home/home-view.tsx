@@ -12,6 +12,8 @@ import {
   Notice,
   RatingRing,
   Rise,
+  StatusChip,
+  Surface,
   assignWalletArt,
   clubSummaryCard,
   type WalletCard,
@@ -602,6 +604,30 @@ export function HomeView({ data }: { readonly data: HomeData }) {
           book. <a href={APP_ROUTES.settings.path}>See what&rsquo;s needed</a>
         </Notice>
       ) : null}
+
+      {data.eventDays.map((day) => (
+        <Surface
+          aria-label={`${day.title}: your day`}
+          as="section"
+          className="live-homecard"
+          key={day.slug}
+          variant="night-court"
+        >
+          <div className="live-homecard__copy">
+            {day.live ? (
+              <StatusChip tone="live">Live now</StatusChip>
+            ) : (
+              <StatusChip>Today</StatusChip>
+            )}
+            <p className="live-homecard__event">{day.title}</p>
+            <p className="live-homecard__answer">{day.answer}</p>
+          </div>
+          <a className="live-homecard__link" href={`/app/events/${day.slug}`}>
+            {model.actingFor ? `${model.subject.firstName}'s day` : "My day"}
+            <Icon name="chevron-right" size="inline" />
+          </a>
+        </Surface>
+      ))}
 
       <div className="aph-top">
         <div className="aph-top__next">
