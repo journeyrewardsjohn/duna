@@ -4,7 +4,7 @@ import { waitForHydration } from "./gallery-hydration";
 /**
  * From ready to live, and the event-day desk (H-LIVE), in demo mode: the
  * stage rail and its one next action, each stage's confirmation, the desk
- * on the demo club's live day (the selected court, the result preview that
+ * on the demo club's live day, Golden Hour Open (the selected court, the result preview that
  * names what advances, find a player, offline), and the role rules: no
  * money on the desk for anyone, nothing to change for a coach.
  */
@@ -54,7 +54,10 @@ test.describe("From ready to live", () => {
     const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
     await expect(dialog).toContainText("This becomes public:");
     await expect(dialog).toContainText("opens for entries");
-    await expect(dialog).toContainText("Publishing can't be undone");
+    await expect(dialog).toContainText("publishing can't be undone");
+    await expect(dialog).toContainText(
+      "While nobody has entered you can unpublish it",
+    );
     await dialog.getByRole("button", { name: "Publish event" }).click();
     await expect(stage).toContainText("Stage 2 of 7: Published.");
     // Published can't be undone, and the words say what to do instead.
@@ -110,8 +113,8 @@ test.describe("Event-day desk", () => {
     await expect(page).toHaveURL(new RegExp(`/events/${live}/desk$`));
     await waitForHydration(page);
     const courts = page.getByRole("region", { name: /^Courts/ });
-    await expect(courts.getByRole("button")).toHaveCount(2);
-    await expect(courts).toContainText("1 live, 1 up next");
+    await expect(courts.getByRole("button")).toHaveCount(16);
+    await expect(courts).toContainText("4 live, 2 up next, 10 open");
     // Money is nowhere on the desk, the header included, even for the owner.
     await expect(page.locator(".ev")).not.toContainText(/\$\d/);
     await expect(page.locator(".ev")).not.toContainText("Net");
@@ -122,16 +125,16 @@ test.describe("Event-day desk", () => {
       page.getByRole("button", { name: /^Call next matches/ }),
     ).toBeVisible();
 
-    await courts.getByRole("button", { name: /Court 2/ }).click();
-    const panel = page.getByRole("region", { name: "Court 2" });
+    await courts.getByRole("button", { name: /Court 4/ }).click();
+    const panel = page.getByRole("region", { name: "Court 4" });
     await expect(panel).toContainText("Live, set 2");
     // The steppers say whose point they change and step the score.
-    const group = panel.getByRole("group", { name: /Noa Williams.* score/ });
-    await expect(group).toContainText("14");
+    const group = panel.getByRole("group", { name: /Tess Fox.* score/ });
+    await expect(group).toContainText("12");
     await group.getByRole("button", { name: /^Add a point/ }).click();
-    await expect(group).toContainText("15");
+    await expect(group).toContainText("13");
     await group.getByRole("button", { name: /^Remove a point/ }).click();
-    await expect(group).toContainText("14");
+    await expect(group).toContainText("12");
   });
 
   test("ending a match previews what advances before anything is saved", async ({
@@ -141,19 +144,19 @@ test.describe("Event-day desk", () => {
     await open(page, `/events/${live}/desk`);
     await page
       .getByRole("region", { name: /^Courts/ })
-      .getByRole("button", { name: /Court 2/ })
+      .getByRole("button", { name: /Court 4/ })
       .click();
-    const panel = page.getByRole("region", { name: "Court 2" });
-    const group = panel.getByRole("group", { name: /Noa Williams.* score/ });
+    const panel = page.getByRole("region", { name: "Court 4" });
+    const group = panel.getByRole("group", { name: /Tess Fox.* score/ });
     const add = group.getByRole("button", { name: /^Add a point/ });
-    for (let point = 14; point < 21; point += 1) await add.click();
+    for (let point = 12; point < 21; point += 1) await add.click();
     await expect(group).toContainText("21");
     await panel.getByRole("button", { name: "End match" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("21–18, 21–12");
+    await expect(dialog).toContainText("21–19, 21–14");
     await expect(dialog).toContainText("What advances");
-    // The final gets its second team: the downstream change is named.
-    await expect(dialog).toContainText(/Championship.*becomes/);
+    // The semi-final gets a team: the downstream change is named.
+    await expect(dialog).toContainText(/Semi-final \d.*becomes/);
     const record = dialog.getByRole("button", { name: "Review and record" });
     await expect(record).toBeDisabled();
     await dialog.getByLabel("Why").fill("Final score from the court.");
@@ -174,11 +177,11 @@ test.describe("Event-day desk", () => {
       await open(page, `/events/${live}/desk`);
       await page
         .getByRole("region", { name: /^Courts/ })
-        .getByRole("button", { name: /Court 2/ })
+        .getByRole("button", { name: /Court 12/ })
         .click();
       const add = page
-        .getByRole("region", { name: "Court 2" })
-        .getByRole("button", { name: /^Add a point for Noa/ });
+        .getByRole("region", { name: "Court 12" })
+        .getByRole("button", { name: /^Add a point for Juno/ });
       await add.click();
       // Right after load the panel may not have its listener yet: retry.
       await expect(async () => {
@@ -237,7 +240,7 @@ test.describe("Event-day desk", () => {
     await expect(page.getByText(/^Offline\. Showing \d/)).toBeVisible();
     await expect(
       page.getByRole("region", { name: /^Courts/ }).getByRole("button"),
-    ).toHaveCount(2);
+    ).toHaveCount(16);
     await page.context().setOffline(false);
     await expect(page.getByText(/^Offline\./)).toHaveCount(0);
   });
@@ -248,13 +251,13 @@ test.describe("Event-day desk", () => {
     await as(page, "coach");
     await open(page, `/events/${live}/desk`);
     const courts = page.getByRole("region", { name: /^Courts/ });
-    await expect(courts.getByRole("button")).toHaveCount(2);
+    await expect(courts.getByRole("button")).toHaveCount(16);
     await expect(page.locator(".ev")).not.toContainText(/\$\d/);
     await expect(
       page.getByRole("button", { name: /^Call next matches/ }),
     ).toHaveCount(0);
-    await courts.getByRole("button", { name: /Court 2/ }).click();
-    const panel = page.getByRole("region", { name: "Court 2" });
+    await courts.getByRole("button", { name: /Court 4/ }).click();
+    const panel = page.getByRole("region", { name: "Court 4" });
     await expect(panel).toContainText("Your role can't enter a result");
     await expect(panel.getByRole("button", { name: "End match" })).toHaveCount(
       0,
@@ -270,9 +273,9 @@ test.describe("Event-day desk", () => {
     await open(page, `/events/${live}/desk`);
     const courts = page.getByRole("region", { name: /^Courts/ });
     await expect(courts).toBeVisible();
-    await courts.getByRole("button", { name: /Court 2/ }).click();
+    await courts.getByRole("button", { name: /Court 4/ }).click();
     await expect(courts).toBeHidden();
-    const panel = page.getByRole("region", { name: "Court 2" });
+    const panel = page.getByRole("region", { name: "Court 4" });
     await expect(
       panel.getByRole("button", { name: "End match" }),
     ).toBeVisible();
