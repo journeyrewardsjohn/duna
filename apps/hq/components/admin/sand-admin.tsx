@@ -1,5 +1,13 @@
 "use client";
-
+import {
+  Button,
+  Checkbox,
+  Chip,
+  Field,
+  Input,
+  Select,
+  Textarea,
+} from "@duna/ui/tideline";
 import type {
   PlayerMergeFieldChoice,
   PlayerMergeFieldPlan,
@@ -7,26 +15,6 @@ import type {
   SandDataOverview,
 } from "@duna/api";
 import type { PersonSummary } from "@duna/core";
-import { Badge, Numeric } from "@duna/ui";
-import {
-  Activity,
-  ArrowLeftRight,
-  ArrowRight,
-  CheckCircle2,
-  Database,
-  GitMerge,
-  History,
-  Link2,
-  LoaderCircle,
-  Play,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  TriangleAlert,
-  Trophy,
-  UsersRound,
-} from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
 import {
   approveSandMatchAction,
@@ -45,14 +33,12 @@ import {
   smokeTestScraperAction,
   updateScraperControlAction,
   type SandActionState,
-} from "@/components/admin/sand-actions";
+} from "./sand-actions";
 import { PlayerCombobox, type PlayerComboboxOption } from "./player-combobox";
-
 const initialState: SandActionState = { status: "idle", message: "" };
 const consumerOrigin =
   process.env.NEXT_PUBLIC_DUNA_WEB_URL?.replace(/\/$/, "") ??
   "https://duna.coach";
-
 function liveTransportFailure(
   detail: Readonly<Record<string, unknown>> | undefined,
 ): string | undefined {
@@ -67,7 +53,6 @@ function liveTransportFailure(
     ? `${externalEventId}: ${message}`
     : message;
 }
-
 function playerComboboxOptions(
   players: readonly PersonSummary[],
 ): readonly PlayerComboboxOption[] {
@@ -80,97 +65,84 @@ function playerComboboxOptions(
     rating: player.rating.display,
   }));
 }
-
 function ActionFeedback({ state }: { readonly state: SandActionState }) {
   if (state.status === "idle") return null;
   return (
     <p className={`sand-action-feedback sand-action-feedback--${state.status}`}>
-      {state.status === "success" ? (
-        <CheckCircle2 aria-hidden size={15} />
-      ) : (
-        <TriangleAlert aria-hidden size={15} />
-      )}
+      {state.status === "success" ? null : null}
       {state.message}
     </p>
   );
 }
-
 function SourceImportForm() {
   const [state, action, pending] = useActionState(
     importSandSourceAction,
     initialState,
   );
   return (
-    <form action={action} className="sand-import-form">
-      <label>
-        <span>Source</span>
-        <select defaultValue="volleyball-life" name="source">
-          <option value="volleyball-life">VolleyballLife player</option>
-          <option value="bvbinfo">BVBInfo player</option>
-          <option value="fivb-12ndr">FIVB event</option>
-          <option value="avp-league">AVP League season</option>
-          <option value="avp-tournaments">AVP tournament season</option>
-        </select>
-      </label>
-      <label>
-        <span>Player ID, event tcode, or source URL</span>
-        <input
+    <form action={action}>
+      <Field label="Source">
+        <Select
+          defaultValue="volleyball-life"
+          name="source"
+          options={[
+            { value: "volleyball-life", label: "VolleyballLife player" },
+            { value: "bvbinfo", label: "BVBInfo player" },
+            { value: "fivb-12ndr", label: "FIVB event" },
+            { value: "avp-league", label: "AVP League season" },
+            { value: "avp-tournaments", label: "AVP tournament season" },
+          ]}
+        />
+      </Field>
+      <Field label="Player ID, event tcode, or source URL">
+        <Input
           name="externalId"
           placeholder="e.g. 653, MHAM2026, or 2026"
           required
         />
-      </label>
-      <button className="hq-button hq-button--primary" disabled={pending}>
-        {pending ? (
-          <LoaderCircle className="spin" size={16} />
-        ) : (
-          <Play size={16} />
-        )}
+      </Field>
+      <Button disabled={pending} variant="primary">
+        {pending ? null : null}
         Run staged import
-      </button>
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 function RefreshFivbForm() {
   const [state, action, pending] = useActionState(
     refreshFivbIndexAction,
     initialState,
   );
   return (
-    <form action={action} className="sand-mini-action">
-      <input
+    <form action={action}>
+      <Input
         aria-label="FIVB season"
-        defaultValue={new Date().getFullYear()}
+        defaultValue={String(new Date().getFullYear())}
         name="season"
         type="number"
       />
-      <button disabled={pending}>
-        <RefreshCw className={pending ? "spin" : undefined} size={15} />
+      <Button disabled={pending} variant="secondary">
         FIVB schedule + details
-      </button>
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 function RefreshRankingsForm() {
   const [state, action, pending] = useActionState(
     refreshWorldRankingsAction,
     initialState,
   );
   return (
-    <form action={action} className="sand-mini-action">
-      <button disabled={pending}>
-        <RefreshCw className={pending ? "spin" : undefined} size={15} />
+    <form action={action}>
+      <Button disabled={pending} variant="secondary">
         World rankings
-      </button>
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 function ScraperControlCard({
   control,
   source,
@@ -196,19 +168,17 @@ function ScraperControlCard({
   const latestActivity =
     control.latestRun?.completedAt ?? control.latestRun?.startedAt;
   return (
-    <article className="hq-card scraper-control-card">
-      <header className="hq-card-heading">
+    <article className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">
-            Connected source · {control.source}
-          </span>
+          <span className="td-meta">Connected source · {control.source}</span>
           <h3>{control.name}</h3>
         </div>
-        <Badge tone={control.enabled ? "positive" : "warning"}>
+        <Chip tone={control.enabled ? "positive" : "warning"}>
           {control.enabled ? "accepting requests" : "paused"}
-        </Badge>
+        </Chip>
       </header>
-      <dl className="scraper-control-card__status">
+      <dl>
         <div>
           <dt>Last completed import</dt>
           <dd>
@@ -241,7 +211,7 @@ function ScraperControlCard({
       </dl>
       {liveTransport && (
         <>
-          <p className="scraper-transport-health">
+          <p>
             Live transport: {control.liveHealth?.status ?? "idle"}
             {control.liveHealth?.checkedAt
               ? ` · checked ${new Intl.DateTimeFormat("en-US", {
@@ -252,17 +222,11 @@ function ScraperControlCard({
               ? ` · ${control.liveHealth.latencyMs} ms`
               : ""}
           </p>
-          {transportFailure && (
-            <p className="scraper-transport-error">
-              <TriangleAlert aria-hidden size={14} />
-              {transportFailure}
-            </p>
-          )}
+          {transportFailure && <p>{transportFailure}</p>}
         </>
       )}
       {adaptiveTransport && adaptiveTransport.nativeFailureStreak > 0 && (
-        <p className="scraper-transport-error">
-          <TriangleAlert aria-hidden size={14} />
+        <p>
           {adaptiveTransport.firecrawlPreferredUntil
             ? `Adaptive Firecrawl preference after ${adaptiveTransport.nativeFailureStreak} recovered native failures · native recovery probe after ${new Intl.DateTimeFormat(
                 "en-US",
@@ -277,198 +241,182 @@ function ScraperControlCard({
             : ""}
         </p>
       )}
-      <details className="scraper-control-card__settings">
+      <details>
         <summary>
           <span>Source settings</span>
           <small>Rate limits, refresh cadence, and retrieval method</small>
         </summary>
-        <form action={save} className="scraper-control-form">
+        <form action={save}>
           <input name="source" type="hidden" value={control.source} />
-          <label className="scraper-toggle">
-            <input
-              defaultChecked={control.enabled}
-              name="enabled"
-              type="checkbox"
-            />
-            <span>
-              <strong>Permit new import requests</strong>
-              <small>Pausing keeps existing Duna evidence intact.</small>
-            </span>
-          </label>
-          <label>
-            <span>Fetch method</span>
+          <Checkbox
+            defaultChecked={control.enabled}
+            name="enabled"
+            label="Permit new import requests"
+            description={
+              <>
+                <small>Pausing keeps existing Duna evidence intact.</small>
+              </>
+            }
+          />
+          <div className="adm-stack">
+            <span className="td-meta">Fetch method</span>
             {nativeOnly ? (
               <>
                 <input name="engine" type="hidden" value="native" />
-                <span className="scraper-control-static-value">
-                  Official source API
-                </span>
+                <span>Official source API</span>
               </>
             ) : (
-              <select defaultValue={control.engine} name="engine">
-                <option value="auto">Automatic</option>
-                <option value="native">Direct HTTP</option>
-                <option value="firecrawl">Firecrawl</option>
-              </select>
+              <Select
+                defaultValue={control.engine}
+                name="engine"
+                options={[
+                  { value: "auto", label: "Automatic" },
+                  { value: "native", label: "Direct HTTP" },
+                  { value: "firecrawl", label: "Firecrawl" },
+                ]}
+              />
             )}
-          </label>
-          <label>
-            <span>Delay between requests (ms)</span>
-            <input
-              defaultValue={control.minRequestIntervalMs}
-              min={250}
+          </div>
+          <Field label="Delay between requests (ms)">
+            <Input
+              defaultValue={String(control.minRequestIntervalMs)}
+              min="250"
               name="minRequestIntervalMs"
               type="number"
             />
-          </label>
-          <label>
-            <span>Hourly request cap</span>
-            <input
-              defaultValue={control.maxRequestsPerHour}
-              min={1}
+          </Field>
+          <Field label="Hourly request cap">
+            <Input
+              defaultValue={String(control.maxRequestsPerHour)}
+              min="1"
               name="maxRequestsPerHour"
               type="number"
             />
-          </label>
+          </Field>
           {playerCadence && (
             <>
-              <label>
-                <span>Refresh active linked players (hours)</span>
-                <input
-                  defaultValue={control.linkedPlayerActiveRefreshHours ?? ""}
-                  min={1}
+              <Field label="Refresh active linked players (hours)">
+                <Input
+                  defaultValue={String(
+                    control.linkedPlayerActiveRefreshHours ?? "",
+                  )}
+                  min="1"
                   name="linkedPlayerActiveRefreshHours"
                   type="number"
                 />
-              </label>
-              <label>
-                <span>Refresh inactive linked players (hours)</span>
-                <input
-                  defaultValue={control.linkedPlayerIdleRefreshHours ?? ""}
-                  min={1}
+              </Field>
+              <Field label="Refresh inactive linked players (hours)">
+                <Input
+                  defaultValue={String(
+                    control.linkedPlayerIdleRefreshHours ?? "",
+                  )}
+                  min="1"
                   name="linkedPlayerIdleRefreshHours"
                   type="number"
                 />
-              </label>
-              <label>
-                <span>Active-player window (days)</span>
-                <input
-                  defaultValue={control.activePlayerWindowDays ?? ""}
-                  min={1}
+              </Field>
+              <Field label="Active-player window (days)">
+                <Input
+                  defaultValue={String(control.activePlayerWindowDays ?? "")}
+                  min="1"
                   name="activePlayerWindowDays"
                   type="number"
                 />
-              </label>
+              </Field>
             </>
           )}
           {fivbCadence && (
             <>
-              <label>
-                <span>Event-detail refresh cadence (minutes)</span>
-                <input
-                  defaultValue={control.activeEventRefreshMinutes ?? ""}
-                  min={5}
+              <Field label="Event-detail refresh cadence (minutes)">
+                <Input
+                  defaultValue={String(control.activeEventRefreshMinutes ?? "")}
+                  min="5"
                   name="activeEventRefreshMinutes"
                   type="number"
                 />
-              </label>
-              <label>
-                <span>Completed-event grace period (hours)</span>
-                <input
-                  defaultValue={control.completedEventGraceHours ?? ""}
-                  min={0}
+              </Field>
+              <Field label="Completed-event grace period (hours)">
+                <Input
+                  defaultValue={String(control.completedEventGraceHours ?? "")}
+                  min="0"
                   name="completedEventGraceHours"
                   type="number"
                 />
-              </label>
+              </Field>
             </>
           )}
           {liveTransport && (
             <>
-              <label className="scraper-toggle">
-                <input
-                  defaultChecked={control.liveTransportEnabled}
-                  name="liveTransportEnabled"
-                  type="checkbox"
-                />
-                <span>
-                  <strong>Enable Duna live refresh health checks</strong>
-                  <small>
-                    Monitors the official live transport without changing source
-                    evidence.
-                  </small>
-                </span>
-              </label>
-              <label>
-                <span>Official live refresh cadence (seconds)</span>
-                <input
-                  defaultValue={control.liveRefreshSeconds ?? 60}
-                  min={60}
+              <Checkbox
+                defaultChecked={control.liveTransportEnabled}
+                name="liveTransportEnabled"
+                label="Enable Duna live refresh health checks"
+                description={
+                  <>
+                    <small>
+                      Monitors the official live transport without changing
+                      source evidence.
+                    </small>
+                  </>
+                }
+              />
+              <Field label="Official live refresh cadence (seconds)">
+                <Input
+                  defaultValue={String(control.liveRefreshSeconds ?? 60)}
+                  min="60"
                   name="liveRefreshSeconds"
                   type="number"
                 />
-              </label>
-              <label>
-                <span>REST fallback cadence (seconds)</span>
-                <input
-                  defaultValue={control.liveRestFallbackSeconds ?? 30}
-                  min={15}
+              </Field>
+              <Field label="REST fallback cadence (seconds)">
+                <Input
+                  defaultValue={String(control.liveRestFallbackSeconds ?? 30)}
+                  min="15"
                   name="liveRestFallbackSeconds"
                   type="number"
                 />
-              </label>
+              </Field>
             </>
           )}
           {!liveTransport && (
             <input name="liveTransportEnabled" type="hidden" value="false" />
           )}
-          <label>
-            <span>Firecrawl cache lifetime (seconds)</span>
-            <input
-              defaultValue={control.firecrawlCacheTtlSeconds ?? ""}
-              min={0}
+          <Field label="Firecrawl cache lifetime (seconds)">
+            <Input
+              defaultValue={String(control.firecrawlCacheTtlSeconds ?? "")}
+              min="0"
               name="firecrawlCacheTtlSeconds"
               type="number"
             />
-          </label>
-          <label className="scraper-toggle">
-            <input
-              defaultChecked={control.firecrawlChangeTracking}
-              name="firecrawlChangeTracking"
-              type="checkbox"
-            />
-            <span>
-              <strong>Use Firecrawl change tracking</strong>
-              <small>Requests only changed pages where supported.</small>
-            </span>
-          </label>
-          <button className="hq-button hq-button--primary" disabled={saving}>
-            {saving ? (
-              <LoaderCircle className="spin" size={16} />
-            ) : (
-              <ShieldCheck size={16} />
-            )}
+          </Field>
+          <Checkbox
+            defaultChecked={control.firecrawlChangeTracking}
+            name="firecrawlChangeTracking"
+            label="Use Firecrawl change tracking"
+            description={
+              <>
+                <small>Requests only changed pages where supported.</small>
+              </>
+            }
+          />
+          <Button disabled={saving} variant="primary">
+            {saving ? null : null}
             Save source settings
-          </button>
+          </Button>
           <ActionFeedback state={saveState} />
         </form>
       </details>
-      <form action={smoke} className="sand-mini-action">
+      <form action={smoke}>
         <input name="source" type="hidden" value={control.source} />
-        <button disabled={smoking || !control.enabled}>
-          {smoking ? (
-            <LoaderCircle className="spin" size={15} />
-          ) : (
-            <Activity size={15} />
-          )}
+        <Button disabled={smoking || !control.enabled} variant="secondary">
+          {smoking ? null : null}
           Check connection
-        </button>
+        </Button>
         <ActionFeedback state={smokeState} />
       </form>
     </article>
   );
 }
-
 function ScraperControls({
   controls,
   sources,
@@ -477,7 +425,7 @@ function ScraperControls({
   readonly sources: SandDataOverview["sources"];
 }) {
   return (
-    <section className="scraper-control-grid">
+    <section className="adm-grid">
       {controls.map((control) => (
         <ScraperControlCard
           control={control}
@@ -488,7 +436,6 @@ function ScraperControls({
     </section>
   );
 }
-
 function MatchReview({
   match,
 }: {
@@ -508,10 +455,10 @@ function MatchReview({
       .map((participant) => participant.name)
       .join(" / ");
   return (
-    <article className="sand-match-row">
+    <article>
       <header>
         <div>
-          <Badge
+          <Chip
             tone={
               match.importState === "ready"
                 ? "positive"
@@ -521,7 +468,7 @@ function MatchReview({
             }
           >
             {match.importState}
-          </Badge>
+          </Chip>
           <small>{match.source}</small>
         </div>
         <time>
@@ -535,32 +482,38 @@ function MatchReview({
         </time>
       </header>
       <h3>{match.title}</h3>
-      <div className="sand-match-teams">
+      <div>
         <strong>{side("A")}</strong>
         <span>
           {match.sets.map((set) => `${set.a}–${set.b}`).join(" · ") || "TBD"}
         </span>
         <strong>{side("B")}</strong>
       </div>
-      <div className="sand-match-actions">
+      <div className="adm-actions">
         {match.importState === "ready" && (
           <form action={approve}>
             <input name="importedMatchId" type="hidden" value={match.id} />
-            <input name="reason" placeholder="Approval reason" required />
-            <button disabled={approving}>
-              <ShieldCheck size={15} /> Approve + rate
-            </button>
+            <Input name="reason" placeholder="Approval reason" required />
+            <Button disabled={approving} variant="secondary">
+              Approve + rate
+            </Button>
           </form>
         )}
         <form action={decide}>
           <input name="importedMatchId" type="hidden" value={match.id} />
-          <select defaultValue="excluded" name="decision">
-            <option value="excluded">Exclude</option>
-            <option value="duplicate">Duplicate</option>
-            <option value="rejected">Reject</option>
-          </select>
-          <input name="reason" placeholder="Review reason" required />
-          <button disabled={deciding}>Save review</button>
+          <Select
+            defaultValue="excluded"
+            name="decision"
+            options={[
+              { value: "excluded", label: "Exclude" },
+              { value: "duplicate", label: "Duplicate" },
+              { value: "rejected", label: "Reject" },
+            ]}
+          />
+          <Input name="reason" placeholder="Review reason" required />
+          <Button disabled={deciding} variant="secondary">
+            Save review
+          </Button>
         </form>
       </div>
       <ActionFeedback state={approval} />
@@ -568,7 +521,6 @@ function MatchReview({
     </article>
   );
 }
-
 function HistoryDisputeReview({
   dispute,
 }: {
@@ -579,12 +531,10 @@ function HistoryDisputeReview({
     initialState,
   );
   return (
-    <article className="sand-history-dispute">
+    <article>
       <header>
         <span>
-          <Badge tone="warning">
-            {dispute.reasonCode.replaceAll("-", " ")}
-          </Badge>
+          <Chip tone="warning">{dispute.reasonCode.replaceAll("-", " ")}</Chip>
           <small>
             Reported by {dispute.reporterName} ·{" "}
             {new Intl.DateTimeFormat("en-US", {
@@ -593,32 +543,37 @@ function HistoryDisputeReview({
             }).format(new Date(dispute.createdAt))}
           </small>
         </span>
-        <Badge>{dispute.matchStatus}</Badge>
+        <Chip>{dispute.matchStatus}</Chip>
       </header>
       <h3>{dispute.title}</h3>
       <p>{dispute.details ?? "No additional player note was provided."}</p>
       <form action={action}>
         <input name="disputeId" type="hidden" value={dispute.id} />
-        <select defaultValue="upheld" name="decision">
-          <option value="upheld">Confirm inaccurate · keep excluded</option>
-          <option value="rejected">Evidence is accurate · restore</option>
-        </select>
-        <input
+        <Select
+          defaultValue="upheld"
+          name="decision"
+          options={[
+            {
+              value: "upheld",
+              label: "Confirm inaccurate \u00B7 keep excluded",
+            },
+            { value: "rejected", label: "Evidence is accurate \u00B7 restore" },
+          ]}
+        />
+        <Input
           name="resolutionNotes"
           placeholder="Evidence reviewed and why"
           required
         />
-        <button disabled={pending}>
-          <ShieldCheck size={15} /> Resolve + rebuild ratings
-        </button>
+        <Button disabled={pending} variant="secondary">
+          Resolve + rebuild ratings
+        </Button>
       </form>
       <ActionFeedback state={state} />
     </article>
   );
 }
-
 export type SandDataTool = "overview" | "sources" | "reviews";
-
 export function SandDataPanel({
   data,
   tool = "overview",
@@ -628,64 +583,63 @@ export function SandDataPanel({
 }) {
   const ready = data.matches.filter((match) => match.importState === "ready");
   return (
-    <div className="sand-admin-layout">
-      <nav aria-label="Sand data operations" className="sand-admin-jump-nav">
+    <div>
+      <nav aria-label="Sand data operations">
         <a
           aria-current={tool === "overview" ? "page" : undefined}
           className={tool === "overview" ? "active" : undefined}
           href="/admin/sand-data?tool=overview"
         >
-          <Activity aria-hidden size={16} /> Overview
+          Overview
         </a>
         <a
           aria-current={tool === "sources" ? "page" : undefined}
           className={tool === "sources" ? "active" : undefined}
           href="/admin/sand-data?tool=sources"
         >
-          <Database aria-hidden size={16} /> Sources + settings
+          Sources + settings
         </a>
         <a
           aria-current={tool === "reviews" ? "page" : undefined}
           className={tool === "reviews" ? "active" : undefined}
           href="/admin/sand-data?tool=reviews"
         >
-          <ShieldCheck aria-hidden size={16} /> Evidence reviews
+          Evidence reviews
         </a>
       </nav>
 
       {tool === "overview" && (
         <>
-          <section className="sand-admin-metrics" aria-label="Sand data status">
+          <section aria-label="Sand data status" className="adm-grid">
             <article>
               <small>Ready for a decision</small>
-              <Numeric>{ready.length}</Numeric>
+              <span className="td-num">{ready.length}</span>
               <span>complete, mapped matches only</span>
             </article>
             <article>
               <small>Player mappings to resolve</small>
-              <Numeric>{data.mappings.length}</Numeric>
+              <span className="td-num">{data.mappings.length}</span>
               <span>resolve in Player mapping</span>
             </article>
             <article>
               <small>Accuracy flags</small>
-              <Numeric>{data.historyDisputes.length}</Numeric>
+              <span className="td-num">{data.historyDisputes.length}</span>
               <span>kept out of ratings until resolved</span>
             </article>
             <article>
               <small>Source coverage</small>
-              <Numeric>
+              <span className="td-num">
                 {data.controls.filter((control) => control.enabled).length}
-              </Numeric>
+              </span>
               <span>of {data.controls.length} sources accepting requests</span>
             </article>
           </section>
-          <section className="hq-card sand-workflow-card">
-            <header className="hq-card-heading">
+          <section className="adm-card">
+            <header className="adm-card__head">
               <div>
-                <span className="hq-eyebrow">What SuperAdmin does here</span>
+                <span className="td-meta">What SuperAdmin does here</span>
                 <h2>Protect the integrity of the rating record</h2>
               </div>
-              <ShieldCheck aria-hidden size={20} />
             </header>
             <p>
               This is an exception desk, not a manual review of every imported
@@ -731,35 +685,34 @@ export function SandDataPanel({
 
       {tool === "sources" && (
         <>
-          <section className="hq-card sand-command-card">
-            <header className="hq-card-heading">
+          <section className="adm-card">
+            <header className="adm-card__head">
               <div>
-                <span className="hq-eyebrow">Targeted source intake</span>
+                <span className="td-meta">Targeted source intake</span>
                 <h2>Run an import</h2>
               </div>
-              <Database aria-hidden size={20} />
             </header>
             <p>
               Use this for a specific player, event, or season. Imports stay
               staged until their evidence passes the automatic quality gates.
             </p>
             <SourceImportForm />
-            <div className="sand-refresh-row">
+            <div>
               <RefreshFivbForm />
               <RefreshRankingsForm />
             </div>
           </section>
-          <section className="sand-source-section">
-            <header className="sand-section-heading">
+          <section>
+            <header>
               <div>
-                <span className="hq-eyebrow">Connected sources</span>
+                <span className="td-meta">Connected sources</span>
                 <h2>Health, provenance, and settings</h2>
                 <p>
                   Each source owns its own freshness and recent activity. Open
                   settings only when you need to adjust how it is retrieved.
                 </p>
               </div>
-              <Badge>{data.controls.length}</Badge>
+              <Chip>{data.controls.length}</Chip>
             </header>
             <ScraperControls controls={data.controls} sources={data.sources} />
           </section>
@@ -768,13 +721,12 @@ export function SandDataPanel({
 
       {tool === "reviews" && (
         <>
-          <section className="hq-card sand-review-intro">
-            <header className="hq-card-heading">
+          <section className="adm-card">
+            <header className="adm-card__head">
               <div>
-                <span className="hq-eyebrow">Evidence decision desk</span>
+                <span className="td-meta">Evidence decision desk</span>
                 <h2>Review only material exceptions</h2>
               </div>
-              <ShieldCheck aria-hidden size={20} />
             </header>
             <p>
               Only complete, mapped matches appear here. Approving one admits
@@ -783,15 +735,15 @@ export function SandDataPanel({
               identities to Player mapping instead.
             </p>
           </section>
-          <section className="hq-card sand-match-queue">
-            <header className="hq-card-heading">
+          <section className="adm-card">
+            <header className="adm-card__head">
               <div>
-                <span className="hq-eyebrow">Rating-impacting evidence</span>
+                <span className="td-meta">Rating-impacting evidence</span>
                 <h2>Imported match decisions</h2>
               </div>
-              <Badge tone={ready.length ? "warning" : "positive"}>
+              <Chip tone={ready.length ? "warning" : "positive"}>
                 {ready.length}
-              </Badge>
+              </Chip>
             </header>
             <p>
               Only complete, mapped records can be approved. Use a review note
@@ -803,24 +755,20 @@ export function SandDataPanel({
               ))}
             </div>
             {ready.length === 0 && (
-              <p className="hq-empty">
+              <p className="adm-quiet adm-empty">
                 There are no imported matches needing review.
               </p>
             )}
           </section>
-          <section className="hq-card sand-match-queue">
-            <header className="hq-card-heading">
+          <section className="adm-card">
+            <header className="adm-card__head">
               <div>
-                <span className="hq-eyebrow">
-                  Player-reported evidence issue
-                </span>
+                <span className="td-meta">Player-reported evidence issue</span>
                 <h2>Match accuracy reviews</h2>
               </div>
-              <Badge
-                tone={data.historyDisputes.length ? "warning" : "positive"}
-              >
+              <Chip tone={data.historyDisputes.length ? "warning" : "positive"}>
                 {data.historyDisputes.length}
-              </Badge>
+              </Chip>
             </header>
             <p>
               These are appeals about evidence already visible to players. A
@@ -833,7 +781,9 @@ export function SandDataPanel({
               ))}
             </div>
             {data.historyDisputes.length === 0 && (
-              <p className="hq-empty">No accuracy appeals are waiting.</p>
+              <p className="adm-quiet adm-empty">
+                No accuracy appeals are waiting.
+              </p>
             )}
           </section>
         </>
@@ -841,7 +791,6 @@ export function SandDataPanel({
     </div>
   );
 }
-
 function MappingReview({
   mapping,
   players,
@@ -883,15 +832,15 @@ function MappingReview({
         }
       : undefined;
   return (
-    <article className="mapping-review">
-      <span className="mapping-review__avatar">
+    <article>
+      <span>
         {mapping.displayName
           .split(/\s+/)
           .map((part) => part[0])
           .join("")
           .slice(0, 2)}
       </span>
-      <div className="mapping-review__identity">
+      <div>
         <small>{mapping.source}</small>
         <strong>{mapping.displayName}</strong>
         <span>
@@ -905,7 +854,7 @@ function MappingReview({
           </span>
         )}
       </div>
-      <ArrowRight aria-hidden size={18} />
+
       <form action={action}>
         <input name="externalProfileId" type="hidden" value={mapping.id} />
         <PlayerCombobox
@@ -919,32 +868,31 @@ function MappingReview({
           suggestedOption={suggestedOption}
         />
         {suggestedName && (
-          <small className="mapping-review__suggestion">
+          <small>
             Suggested from matching source evidence:{" "}
             <strong>{suggestedName}</strong> ·{" "}
             {((mapping.mappingScoreBps ?? 0) / 100).toFixed(0)}% confidence
           </small>
         )}
         {!suggestedName && ambiguityCount > 1 && (
-          <small className="mapping-review__suggestion">
+          <small>
             {ambiguityCount} possible name matches found. Search to choose the
             correct player.
           </small>
         )}
-        <input
+        <Input
           name="reason"
           placeholder="Review note, e.g. confirmed name and source history"
           required
         />
-        <button disabled={pending}>
-          <Link2 size={15} /> Confirm mapping
-        </button>
+        <Button disabled={pending} variant="secondary">
+          Confirm mapping
+        </Button>
         <ActionFeedback state={state} />
       </form>
     </article>
   );
 }
-
 function AvpRosterAssignment({
   data,
   players,
@@ -966,13 +914,12 @@ function AvpRosterAssignment({
   const rosterListId = "avp-source-roster-names";
   if (data.avpTeams.length === 0) return null;
   return (
-    <section className="hq-card avp-roster-admin">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Seasonal AVP moderation</span>
+          <span className="td-meta">Seasonal AVP moderation</span>
           <h2>Team roster assignments</h2>
         </div>
-        <UsersRound size={20} />
       </header>
       <p>
         Choose the season and source roster name, then search Duna directly.
@@ -980,31 +927,26 @@ function AvpRosterAssignment({
         player; ambiguous surnames remain here for review.
       </p>
       <form action={action}>
-        <label>
-          <span>Season team</span>
-          <select
+        <Field label="Season team">
+          <Select
             name="team"
-            onChange={(event) => {
-              setSelectedTeamKey(event.target.value);
+            onValueChange={(value) => {
+              setSelectedTeamKey(value ?? "");
               setDisplayName("");
             }}
             required
             value={selectedTeamKey}
-          >
-            <option value="">Choose a team</option>
-            {data.avpTeams.map((team) => (
-              <option
-                key={team.key}
-                value={`${team.season}|${team.gender}|${team.teamName}`}
-              >
-                {team.season} · {team.teamName} · {team.gender}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Source roster name</span>
-          <input
+            options={[
+              { value: "", label: "Choose a team" },
+              ...data.avpTeams.map((team) => ({
+                value: String(`${team.season}|${team.gender}|${team.teamName}`),
+                label: ` ${team.season} \u00B7 ${team.teamName} \u00B7 ${team.gender} `,
+              })),
+            ]}
+          />
+        </Field>
+        <Field label="Source roster name">
+          <Input
             disabled={!selectedTeam}
             list={rosterListId}
             name="displayName"
@@ -1015,7 +957,7 @@ function AvpRosterAssignment({
                 : "Choose a season team first"
             }
             required
-            value={displayName}
+            value={String(displayName)}
           />
           <datalist id={rosterListId}>
             {(selectedTeam?.players ?? []).map((player) => (
@@ -1025,68 +967,60 @@ function AvpRosterAssignment({
               />
             ))}
           </datalist>
-        </label>
+        </Field>
         <PlayerCombobox
           initialOptions={playerComboboxOptions(players)}
           searchHint={displayName}
         />
-        <label>
-          <span>Assignment</span>
-          <select
+        <Field label="Assignment">
+          <Select
             name="role"
-            onChange={(event) =>
-              setRole(event.target.value as "starter" | "substitute")
+            onValueChange={(value) =>
+              setRole((value ?? "") as "starter" | "substitute")
             }
             value={role}
-          >
-            <option value="starter">Season roster</option>
-            <option value="substitute">Substitute</option>
-          </select>
-        </label>
-        <label>
-          <span>Replaces</span>
-          <select
+            options={[
+              { value: "starter", label: "Season roster" },
+              { value: "substitute", label: "Substitute" },
+            ]}
+          />
+        </Field>
+        <Field label="Replaces">
+          <Select
             disabled={role !== "substitute" || !selectedTeam}
             name="replacesExternalPersonId"
             required={role === "substitute"}
-          >
-            <option value="">No replacement</option>
-            {(selectedTeam?.players ?? []).map((player) => (
-              <option
-                key={player.externalPersonId}
-                value={player.externalPersonId}
-              >
-                {player.displayName}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Starts</span>
+            options={[
+              { value: "", label: "No replacement" },
+              ...(selectedTeam?.players ?? []).map((player) => ({
+                value: String(player.externalPersonId),
+                label: ` ${player.displayName} `,
+              })),
+            ]}
+          />
+        </Field>
+        <Field label="Starts">
           <input name="effectiveFrom" type="date" />
-        </label>
-        <label>
-          <span>Ends</span>
+        </Field>
+        <Field label="Ends">
           <input name="effectiveTo" type="date" />
-        </label>
-        <label className="avp-roster-admin__reason">
-          <span>Review note</span>
-          <input
+        </Field>
+        <Field label="Review note">
+          <Input
             name="reason"
             placeholder="Why this season mapping is correct"
             required
           />
-        </label>
-        <button className="hq-button hq-button--primary" disabled={pending}>
-          {pending ? <LoaderCircle className="spin" size={16} /> : null}
+        </Field>
+        <Button disabled={pending} variant="primary">
+          {pending ? null : null}
           Save season assignment
-        </button>
+        </Button>
         <ActionFeedback state={state} />
       </form>
     </section>
   );
 }
-
 function LinkedMappingEditor({
   mapping,
   players,
@@ -1106,8 +1040,8 @@ function LinkedMappingEditor({
       }
     : undefined;
   return (
-    <article className="linked-mapping-row">
-      <div className="linked-mapping-row__source">
+    <article>
+      <div>
         <small>{mapping.source}</small>
         <strong>{mapping.displayName}</strong>
         <span>
@@ -1121,7 +1055,7 @@ function LinkedMappingEditor({
             `source ID ${mapping.externalPersonId}`}
         </span>
       </div>
-      <ArrowRight aria-hidden size={18} />
+
       <form action={action}>
         <input name="externalProfileId" type="hidden" value={mapping.id} />
         <PlayerCombobox
@@ -1130,25 +1064,20 @@ function LinkedMappingEditor({
           label="Mapped Duna player"
           searchHint={mapping.displayName}
         />
-        <input
+        <Input
           name="reason"
           placeholder="Reason for changing this mapping"
           required
         />
-        <button disabled={pending}>
-          {pending ? (
-            <LoaderCircle className="spin" size={15} />
-          ) : (
-            <RefreshCw size={15} />
-          )}
+        <Button disabled={pending} variant="secondary">
+          {pending ? null : null}
           Save change
-        </button>
+        </Button>
         <ActionFeedback state={state} />
       </form>
     </article>
   );
 }
-
 function LinkedMappingHistory({
   data,
   players,
@@ -1187,46 +1116,43 @@ function LinkedMappingHistory({
   }, [data.linkedMappings, query, season]);
   const visible = filtered.slice(0, 40);
   return (
-    <section className="hq-card linked-mapping-history">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Editable identity history</span>
+          <span className="td-meta">Editable identity history</span>
           <h2>Linked player mappings</h2>
         </div>
-        <History size={20} />
       </header>
       <p>
         Review past source links by season and change the canonical Duna player
         at any time. Corrections update imported matches and future roster
         refreshes with an audit record.
       </p>
-      <div className="linked-mapping-history__filters">
-        <label>
-          <span>Find a mapping</span>
-          <input
+      <div>
+        <Field label="Find a mapping">
+          <Input
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Source name, Duna player, handle, or team…"
             type="search"
-            value={query}
+            value={String(query)}
           />
-        </label>
-        <label>
-          <span>Season</span>
-          <select
-            onChange={(event) => setSeason(event.target.value)}
+        </Field>
+        <Field label="Season">
+          <Select
+            onValueChange={(value) => setSeason(value ?? "")}
             value={season}
-          >
-            <option value="all">All seasons</option>
-            {seasons.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Badge>{filtered.length} mappings</Badge>
+            options={[
+              { value: "all", label: "All seasons" },
+              ...seasons.map((year) => ({
+                value: String(year),
+                label: ` ${year} `,
+              })),
+            ]}
+          />
+        </Field>
+        <Chip>{filtered.length} mappings</Chip>
       </div>
-      <div className="linked-mapping-history__list">
+      <div>
         {visible.map((mapping) => (
           <LinkedMappingEditor
             key={`${mapping.id}:${mapping.personId ?? "unlinked"}`}
@@ -1236,10 +1162,12 @@ function LinkedMappingHistory({
         ))}
       </div>
       {filtered.length === 0 && (
-        <p className="hq-empty">No saved mappings match these filters.</p>
+        <p className="adm-quiet adm-empty">
+          No saved mappings match these filters.
+        </p>
       )}
       {filtered.length > visible.length && (
-        <small className="linked-mapping-history__more">
+        <small>
           Showing the 40 most recently updated matches. Narrow the search or
           season to find an older mapping.
         </small>
@@ -1247,7 +1175,6 @@ function LinkedMappingHistory({
     </section>
   );
 }
-
 function ProfileClaimReview({
   claim,
 }: {
@@ -1258,12 +1185,12 @@ function ProfileClaimReview({
     initialState,
   );
   return (
-    <article className="profile-claim-review">
+    <article>
       <header>
         <span>
-          <Badge tone={claim.professionalClaim ? "warning" : "neutral"}>
+          <Chip tone={claim.professionalClaim ? "warning" : "neutral"}>
             {claim.professionalClaim ? "professional claim" : "profile claim"}
-          </Badge>
+          </Chip>
           <small>{claim.verificationTier}</small>
         </span>
         <time>
@@ -1272,40 +1199,33 @@ function ProfileClaimReview({
           )}
         </time>
       </header>
-      <div className="profile-claim-review__identities">
+      <div>
         <span>
           <small>Signed-in identity</small>
           <strong>{claim.subject.displayName}</strong>
           <em>@{claim.subject.handle}</em>
         </span>
-        <ArrowRight aria-hidden size={17} />
+
         <span>
           <small>Public profile requested</small>
           <strong>{claim.target.displayName}</strong>
           <em>@{claim.target.handle}</em>
         </span>
       </div>
-      <div className="profile-claim-review__checks">
+      <div>
         <span className={claim.nameMatched ? "is-pass" : undefined}>
-          <CheckCircle2 aria-hidden size={13} /> Exact legal name
+          Exact legal name
         </span>
         {claim.birthDateMatched ? (
-          <span className="is-pass">
-            <CheckCircle2 aria-hidden size={13} /> Birth date matched
-          </span>
+          <span>Birth date matched</span>
         ) : (
-          <span>
-            <TriangleAlert aria-hidden size={13} /> Partner birth date
-            unavailable
-          </span>
+          <span>Partner birth date unavailable</span>
         )}
         {claim.worldRanking ? (
-          <span className="is-pass">
-            <Trophy aria-hidden size={13} /> World #{claim.worldRanking.rank}
-          </span>
+          <span>World #{claim.worldRanking.rank}</span>
         ) : null}
       </div>
-      <div className="profile-claim-review__sources">
+      <div>
         {claim.officialSourceProfiles.map((source) => (
           <a
             href={source.profileUrl}
@@ -1317,41 +1237,37 @@ function ProfileClaimReview({
               <strong>{source.sourceName}</strong>
               <small>{source.displayName}</small>
             </span>
-            <Link2 aria-hidden size={14} />
           </a>
         ))}
       </div>
       <form action={action}>
         <input name="jobId" type="hidden" value={claim.jobId} />
-        <select defaultValue="approved" name="decision">
-          <option value="approved">Approve + consolidate history</option>
-          <option value="rejected">Reject + reopen profile</option>
-        </select>
-        <label>
-          <input name="officialProfileMatched" type="checkbox" />
-          <span>
-            I compared the official profile page to the signed-in identity
-          </span>
-        </label>
-        <input
+        <Select
+          defaultValue="approved"
+          name="decision"
+          options={[
+            { value: "approved", label: "Approve + consolidate history" },
+            { value: "rejected", label: "Reject + reopen profile" },
+          ]}
+        />
+        <Checkbox
+          name="officialProfileMatched"
+          label="I compared the official profile page to the signed-in identity"
+        />
+        <Input
           name="reason"
           placeholder="Evidence reviewed and why this decision is safe"
           required
         />
-        <button disabled={pending}>
-          {pending ? (
-            <LoaderCircle className="spin" size={14} />
-          ) : (
-            <ShieldCheck size={14} />
-          )}
+        <Button disabled={pending} variant="secondary">
+          {pending ? null : null}
           Save reviewed decision
-        </button>
+        </Button>
         <ActionFeedback state={state} />
       </form>
     </article>
   );
 }
-
 function mergeValueLabel(
   field: PlayerMergeFieldPlan,
   value: PlayerMergeFieldPlan["sourceValue"],
@@ -1374,7 +1290,6 @@ function mergeValueLabel(
   }
   return String(value);
 }
-
 function MergeFieldControl({
   choice,
   field,
@@ -1389,39 +1304,36 @@ function MergeFieldControl({
   readonly targetName: string;
 }) {
   return (
-    <article className="player-merge-field">
+    <article>
       <div>
         <small>{field.group}</small>
         <strong>{field.label}</strong>
       </div>
-      <label>
-        <span className="sr-only">Value to keep for {field.label}</span>
-        <select
-          aria-label={`Value to keep for ${field.label}`}
-          onChange={(event) =>
-            onChange(event.target.value as PlayerMergeFieldChoice)
-          }
-          value={choice}
-        >
-          <option value="target">
-            {targetName}: {mergeValueLabel(field, field.targetValue)}
-          </option>
-          <option value="source">
-            {sourceName}: {mergeValueLabel(field, field.sourceValue)}
-          </option>
-          {field.kind === "collection" ? (
-            <option value="combine">Combine unique items</option>
-          ) : null}
-          <option value="discard">Discard this field</option>
-        </select>
-      </label>
-      <small className="player-merge-field__suggestion">
-        <Sparkles aria-hidden size={12} /> Duna suggests {field.suggestedChoice}
-      </small>
+      <Select
+        aria-label={`Value to keep for ${field.label}`}
+        onValueChange={(value) =>
+          onChange((value ?? "target") as PlayerMergeFieldChoice)
+        }
+        options={[
+          {
+            value: "target",
+            label: `${targetName}: ${mergeValueLabel(field, field.targetValue)}`,
+          },
+          {
+            value: "source",
+            label: `${sourceName}: ${mergeValueLabel(field, field.sourceValue)}`,
+          },
+          ...(field.kind === "collection"
+            ? [{ value: "combine", label: "Combine unique items" }]
+            : []),
+          { value: "discard", label: "Discard this field" },
+        ]}
+        value={choice}
+      />
+      <small>Duna suggests {field.suggestedChoice}</small>
     </article>
   );
 }
-
 function PlayerMergeReview({
   preview,
 }: {
@@ -1454,14 +1366,12 @@ function PlayerMergeReview({
     ["Duplicate matches", preview.impact.duplicateImportedMatches],
   ] as const;
   return (
-    <div className="player-merge-review">
-      <section className="player-merge-recommendation">
+    <div>
+      <section>
         <div>
-          <span className="player-merge-recommendation__icon">
-            <Sparkles aria-hidden size={18} />
-          </span>
+          <span></span>
           <div>
-            <span className="hq-eyebrow">Duna merge intelligence</span>
+            <span className="td-meta">Duna merge intelligence</span>
             <h3>Keep {preview.plan.target.displayName} as canonical</h3>
             <p>
               Merge {preview.plan.source.displayName} into this identity with{" "}
@@ -1469,35 +1379,31 @@ function PlayerMergeReview({
             </p>
           </div>
         </div>
-        <Badge tone={preview.plan.canMerge ? "positive" : "warning"}>
+        <Chip tone={preview.plan.canMerge ? "positive" : "warning"}>
           {preview.plan.canMerge ? "ready to review" : "blocked"}
-        </Badge>
+        </Chip>
       </section>
-      <div className="player-merge-profile-pair">
+      <div>
         <article>
           <small>Duplicate profile</small>
           <strong>{preview.plan.source.displayName}</strong>
           <span>@{preview.plan.source.handle}</span>
-          <Badge>{preview.plan.source.profileClaimStatus}</Badge>
+          <Chip>{preview.plan.source.profileClaimStatus}</Chip>
         </article>
-        <ArrowRight aria-hidden size={20} />
-        <article className="is-canonical">
+
+        <article>
           <small>Canonical survivor</small>
           <strong>{preview.plan.target.displayName}</strong>
           <span>@{preview.plan.target.handle}</span>
-          <Badge tone="positive">
-            {preview.plan.target.profileClaimStatus}
-          </Badge>
+          <Chip tone="positive">{preview.plan.target.profileClaimStatus}</Chip>
         </article>
       </div>
-      <ul className="player-merge-reasons">
+      <ul>
         {preview.plan.reasons.map((reason) => (
-          <li key={reason}>
-            <CheckCircle2 aria-hidden size={14} /> {reason}
-          </li>
+          <li key={reason}>{reason}</li>
         ))}
       </ul>
-      <div className="player-merge-impact">
+      <div>
         {impact.map(([label, value]) => (
           <span key={label}>
             <strong>{value}</strong>
@@ -1506,8 +1412,7 @@ function PlayerMergeReview({
         ))}
       </div>
       {preview.plan.blockers.length > 0 ? (
-        <div className="player-merge-blockers">
-          <TriangleAlert aria-hidden size={18} />
+        <div>
           <div>
             <strong>Merge blocked</strong>
             {preview.plan.blockers.map((blocker) => (
@@ -1516,7 +1421,7 @@ function PlayerMergeReview({
           </div>
         </div>
       ) : (
-        <form action={action} className="player-merge-resolution">
+        <form action={action}>
           <input
             name="sourcePersonId"
             type="hidden"
@@ -1535,19 +1440,19 @@ function PlayerMergeReview({
           <section>
             <header>
               <div>
-                <span className="hq-eyebrow">Conflicts requiring a choice</span>
+                <span className="td-meta">Conflicts requiring a choice</span>
                 <h3>
                   {conflicts.length
                     ? `${conflicts.length} field conflict${conflicts.length === 1 ? "" : "s"}`
                     : "No conflicting fields"}
                 </h3>
               </div>
-              <Badge tone={conflicts.length ? "warning" : "positive"}>
+              <Chip tone={conflicts.length ? "warning" : "positive"}>
                 {conflicts.length ? "review" : "resolved"}
-              </Badge>
+              </Chip>
             </header>
             {conflicts.length ? (
-              <div className="player-merge-fields">
+              <div className="adm-fields">
                 {conflicts.map((field) => (
                   <MergeFieldControl
                     choice={choices[field.key] ?? field.suggestedChoice}
@@ -1565,18 +1470,18 @@ function PlayerMergeReview({
                 ))}
               </div>
             ) : (
-              <p className="hq-empty">
+              <p className="adm-quiet adm-empty">
                 Every populated field has one clear value or an identical value.
               </p>
             )}
           </section>
           {automatic.length > 0 ? (
-            <details className="player-merge-automatic">
+            <details>
               <summary>
                 Review {automatic.length} automatically filled or combined
                 fields
               </summary>
-              <div className="player-merge-fields">
+              <div className="adm-fields">
                 {automatic.map((field) => (
                   <MergeFieldControl
                     choice={choices[field.key] ?? field.suggestedChoice}
@@ -1595,8 +1500,7 @@ function PlayerMergeReview({
               </div>
             </details>
           ) : null}
-          <section className="player-merge-rescore">
-            <RefreshCw aria-hidden size={19} />
+          <section>
             <div>
               <strong>De-duplicate, then rescore</strong>
               <p>
@@ -1608,42 +1512,29 @@ function PlayerMergeReview({
               </p>
             </div>
           </section>
-          <label className="player-merge-reason">
-            <span>Merge reason</span>
-            <textarea
+          <Field label="Merge reason">
+            <Textarea
               minLength={10}
               name="reason"
               placeholder="Evidence reviewed and why these are the same player"
               required
               rows={3}
             />
-          </label>
-          <label className="player-merge-confirmation">
-            <input required type="checkbox" />
-            <span>
-              I reviewed the canonical survivor, field conflicts, duplicate
-              matches, and rating replay impact.
-            </span>
-          </label>
-          <button
-            className="hq-button hq-button--primary"
-            disabled={pending}
-            type="submit"
-          >
-            {pending ? (
-              <LoaderCircle className="spin" size={16} />
-            ) : (
-              <GitMerge size={16} />
-            )}
+          </Field>
+          <Checkbox
+            required
+            label="I reviewed the canonical survivor, field conflicts, duplicate matches, and rating replay impact."
+          />
+          <Button disabled={pending} type="submit" variant="primary">
+            {pending ? null : null}
             Merge profiles + rescore
-          </button>
+          </Button>
           <ActionFeedback state={state} />
         </form>
       )}
     </div>
   );
 }
-
 function PlayerMergeWorkspace({
   initialPlayer,
   players,
@@ -1660,20 +1551,19 @@ function PlayerMergeWorkspace({
     ? options.find((option) => option.id === initialPlayer.id)
     : undefined;
   return (
-    <section className="hq-card player-merge-workspace" id="profile-merge">
-      <header className="hq-card-heading">
+    <section id="profile-merge" className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Map, compare, merge</span>
+          <span className="td-meta">Map, compare, merge</span>
           <h2>Merge duplicate player profiles</h2>
         </div>
-        <GitMerge aria-hidden size={21} />
       </header>
       <p>
         Search for two profiles. Duna recommends the canonical survivor, fills
         empty fields, combines unique evidence, and asks only about real
         conflicts before any data changes.
       </p>
-      <form action={action} className="player-merge-picker">
+      <form action={action}>
         <PlayerCombobox
           currentOption={initialOption}
           initialOptions={options}
@@ -1682,25 +1572,17 @@ function PlayerMergeWorkspace({
           name="profileAId"
           placeholder="Search the first player…"
         />
-        <ArrowLeftRight aria-hidden size={20} />
+
         <PlayerCombobox
           initialOptions={options}
           label="Profile B"
           name="profileBId"
           placeholder="Search the possible duplicate…"
         />
-        <button
-          className="hq-button hq-button--primary"
-          disabled={pending}
-          type="submit"
-        >
-          {pending ? (
-            <LoaderCircle className="spin" size={16} />
-          ) : (
-            <Sparkles size={16} />
-          )}
+        <Button disabled={pending} type="submit" variant="primary">
+          {pending ? null : null}
           Preview intelligent merge
-        </button>
+        </Button>
       </form>
       <ActionFeedback state={state} />
       {state.mergePreview ? (
@@ -1712,7 +1594,6 @@ function PlayerMergeWorkspace({
     </section>
   );
 }
-
 export function PlayerMappingPanel({
   data,
   players,
@@ -1738,30 +1619,29 @@ export function PlayerMappingPanel({
       )
     : [];
   return (
-    <div className="player-mapping-workspace">
-      <section className="hq-card player-directory-search">
-        <header className="hq-card-heading">
+    <div>
+      <section className="adm-card">
+        <header className="adm-card__head">
           <div>
-            <span className="hq-eyebrow">Canonical player directory</span>
+            <span className="td-meta">Canonical player directory</span>
             <h2>Find the right Duna identity</h2>
           </div>
-          <Badge>{players.length} results</Badge>
+          <Chip>{players.length} results</Chip>
         </header>
         <form action="/admin/player-mapping" method="get">
-          <Search aria-hidden size={18} />
-          <input
+          <Input
             aria-label="Search Duna players"
-            defaultValue={query}
+            defaultValue={String(query)}
             name="q"
             placeholder="Search name, handle, or email…"
             type="search"
           />
-          <button className="hq-button hq-button--primary" type="submit">
+          <Button type="submit" variant="primary">
             Search players
-          </button>
+          </Button>
         </form>
-        <div className="player-directory-browser">
-          <div className="player-directory-results">
+        <div>
+          <div>
             {players.map((player) => (
               <article
                 className={
@@ -1769,7 +1649,7 @@ export function PlayerMappingPanel({
                 }
                 key={player.id}
               >
-                <span className="player-directory-results__avatar">
+                <span>
                   {player.avatarUrl ? (
                     <img alt="" src={player.avatarUrl} />
                   ) : (
@@ -1786,30 +1666,31 @@ export function PlayerMappingPanel({
                   <strong>{player.rating.display.toFixed(2)}</strong>
                   <small>{player.rating.confidence}</small>
                 </span>
-                <Badge tone={player.isProfessional ? "positive" : "neutral"}>
+                <Chip tone={player.isProfessional ? "positive" : "neutral"}>
                   {player.isProfessional
                     ? "pro"
                     : (player.profileClaimStatus ?? "player")}
-                </Badge>
-                <button
+                </Chip>
+                <Button
                   aria-label={`Inspect ${player.displayName}`}
                   onClick={() => setSelectedPlayerId(player.id)}
                   type="button"
+                  variant="secondary"
                 >
-                  Inspect <ArrowRight aria-hidden size={14} />
-                </button>
+                  Inspect
+                </Button>
               </article>
             ))}
             {players.length === 0 && (
-              <p className="hq-empty">
+              <p className="adm-quiet adm-empty">
                 No Duna players match “{query}”. Try a broader name or handle.
               </p>
             )}
           </div>
           {selectedPlayer ? (
-            <aside className="player-directory-inspector">
+            <aside>
               <header>
-                <span className="player-directory-results__avatar">
+                <span>
                   {selectedPlayer.avatarUrl ? (
                     <img alt="" src={selectedPlayer.avatarUrl} />
                   ) : (
@@ -1840,25 +1721,24 @@ export function PlayerMappingPanel({
                   <dd>{possibleIssues.length}</dd>
                 </div>
               </dl>
-              <div className="player-directory-inspector__actions">
+              <div className="adm-actions">
                 <a
                   href={`${consumerOrigin}/players/${selectedPlayer.handle}`}
                   rel="noreferrer"
                   target="_blank"
                 >
-                  <Link2 aria-hidden size={14} /> Public profile
+                  Public profile
                 </a>
-                <button
+                <Button
                   onClick={() =>
                     void navigator.clipboard.writeText(selectedPlayer.id)
                   }
                   type="button"
+                  variant="secondary"
                 >
                   Copy person ID
-                </button>
-                <a href="#profile-merge">
-                  <GitMerge aria-hidden size={14} /> Compare + merge
-                </a>
+                </Button>
+                <a href="#profile-merge">Compare + merge</a>
               </div>
               <section>
                 <h4>Connected records</h4>
@@ -1874,7 +1754,6 @@ export function PlayerMappingPanel({
                         <strong>{mapping.source}</strong>
                         <small>{mapping.displayName}</small>
                       </span>
-                      <ArrowRight aria-hidden size={13} />
                     </a>
                   ) : (
                     <span key={mapping.id}>
@@ -1888,11 +1767,7 @@ export function PlayerMappingPanel({
                 ) : null}
               </section>
               {possibleIssues.length > 0 ? (
-                <a
-                  className="player-directory-inspector__issue"
-                  href="#external-player-mapping"
-                >
-                  <TriangleAlert aria-hidden size={14} />
+                <a href="#external-player-mapping">
                   Review {possibleIssues.length} unresolved record
                   {possibleIssues.length === 1 ? "" : "s"} with this name
                 </a>
@@ -1904,17 +1779,15 @@ export function PlayerMappingPanel({
 
       <PlayerMergeWorkspace initialPlayer={selectedPlayer} players={players} />
 
-      <section className="hq-card profile-claim-queue">
-        <header className="hq-card-heading">
+      <section className="adm-card">
+        <header className="adm-card__head">
           <div>
-            <span className="hq-eyebrow">Identity ownership</span>
+            <span className="td-meta">Identity ownership</span>
             <h2>Profile claims requiring review</h2>
           </div>
-          <Badge
-            tone={data.profileClaimReviews.length ? "warning" : "positive"}
-          >
+          <Chip tone={data.profileClaimReviews.length ? "warning" : "positive"}>
             {data.profileClaimReviews.length}
-          </Badge>
+          </Chip>
         </header>
         <p>
           Professional claims require exact identity data plus a manual
@@ -1927,7 +1800,7 @@ export function PlayerMappingPanel({
           ))}
         </div>
         {data.profileClaimReviews.length === 0 ? (
-          <p className="hq-empty">No profile claims are waiting.</p>
+          <p className="adm-quiet adm-empty">No profile claims are waiting.</p>
         ) : null}
       </section>
 
@@ -1937,15 +1810,15 @@ export function PlayerMappingPanel({
         <LinkedMappingHistory data={data} players={players} />
       </div>
 
-      <section className="hq-card mapping-queue" id="external-player-mapping">
-        <header className="hq-card-heading">
+      <section id="external-player-mapping" className="adm-card">
+        <header className="adm-card__head">
           <div>
-            <span className="hq-eyebrow">One player, one identity</span>
+            <span className="td-meta">One player, one identity</span>
             <h2>External player mapping</h2>
           </div>
-          <Badge tone={data.mappings.length ? "warning" : "positive"}>
+          <Chip tone={data.mappings.length ? "warning" : "positive"}>
             {data.mappings.length}
-          </Badge>
+          </Chip>
         </header>
         <p>
           Duna now reuses exact source IDs and unique historical name matches.
@@ -1962,13 +1835,14 @@ export function PlayerMappingPanel({
           ))}
         </div>
         {data.mappings.length === 0 && (
-          <p className="hq-empty">Every discovered player is resolved.</p>
+          <p className="adm-quiet adm-empty">
+            Every discovered player is resolved.
+          </p>
         )}
       </section>
     </div>
   );
 }
-
 function RatingEvaluationForm() {
   const [state, action, pending] = useActionState(
     evaluateRatingAction,
@@ -1976,28 +1850,25 @@ function RatingEvaluationForm() {
   );
   return (
     <form action={action}>
-      <button className="hq-button hq-button--primary" disabled={pending}>
-        <Activity size={16} /> Run walk-forward backtest
-      </button>
+      <Button disabled={pending} variant="primary">
+        Run walk-forward backtest
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 function RatingConfigurationForm() {
   const [state, action, pending] = useActionState(
     saveRatingConfigurationAction,
     initialState,
   );
   return (
-    <form action={action} className="rating-config-form">
-      <label>
-        <span>Configuration name</span>
-        <input defaultValue="Duna Sand Rating" name="name" required />
-      </label>
-      <label>
-        <span>Parameters</span>
-        <textarea
+    <form action={action}>
+      <Field label="Configuration name">
+        <Input defaultValue="Duna Sand Rating" name="name" required />
+      </Field>
+      <Field label="Parameters">
+        <Textarea
           defaultValue={JSON.stringify(
             {
               weakLinkAlpha: 0.62,
@@ -2013,31 +1884,29 @@ function RatingConfigurationForm() {
           name="parameters"
           rows={10}
         />
-      </label>
-      <label>
-        <span>Lab notes</span>
-        <textarea
+      </Field>
+      <Field label="Lab notes">
+        <Textarea
           name="notes"
           placeholder="What changed and what the evaluation showed"
           rows={3}
         />
-      </label>
-      <label>
-        <span>Review reason</span>
-        <input name="reason" required />
-      </label>
-      <label className="sand-check">
-        <input name="activate" type="checkbox" value="true" />
-        <span>Activate after saving (super-admin only)</span>
-      </label>
-      <button className="hq-button hq-button--primary" disabled={pending}>
+      </Field>
+      <Field label="Review reason">
+        <Input name="reason" required />
+      </Field>
+      <Checkbox
+        name="activate"
+        value="true"
+        label="Activate after saving (super-admin only)"
+      />
+      <Button disabled={pending} variant="primary">
         Save immutable version
-      </button>
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
   const latest = data.evaluations[0];
   const latestBacktest = data.backtests[0];
@@ -2045,17 +1914,17 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
     (model) => model.modelId === latestBacktest.championModelId,
   );
   return (
-    <div className="ratings-lab">
-      <section className="ratings-lab__metrics">
+    <div>
+      <section className="adm-grid">
         <article>
           <small>Prediction accuracy</small>
-          <Numeric>
+          <span className="td-num">
             {champion
               ? `${(champion.accuracy * 100).toFixed(1)}%`
               : latest
                 ? `${(latest.predictionAccuracy * 100).toFixed(1)}%`
                 : "—"}
-          </Numeric>
+          </span>
           <span>
             {latestBacktest?.matchesProcessed ?? latest?.sampleSize ?? 0}{" "}
             pre-match forecasts
@@ -2063,60 +1932,62 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
         </article>
         <article>
           <small>Brier score</small>
-          <Numeric>
+          <span className="td-num">
             {champion
               ? champion.brierScore.toFixed(4)
               : latest
                 ? latest.brierScore.toFixed(3)
                 : "—"}
-          </Numeric>
+          </span>
           <span>lower is better</span>
         </article>
         <article>
           <small>Configuration</small>
-          <Numeric>
+          <span className="td-num">
             {data.configurations.find((config) => config.active)?.version ??
               "—"}
-          </Numeric>
+          </span>
           <span>active version</span>
         </article>
         <article>
           <small>Players replayed</small>
-          <Numeric>{latestBacktest?.playersProcessed ?? 0}</Numeric>
+          <span className="td-num">
+            {latestBacktest?.playersProcessed ?? 0}
+          </span>
           <span>{latestBacktest?.methodologyVersion ?? "run pending"}</span>
         </article>
         <article>
           <small>TruVolley correlation</small>
-          <Numeric>
+          <span className="td-num">
             {data.truVolleyBenchmark.correlation === undefined
               ? "—"
               : data.truVolleyBenchmark.correlation.toFixed(3)}
-          </Numeric>
+          </span>
           <span>{data.truVolleyBenchmark.sampleSize} private comparisons</span>
         </article>
         <article>
           <small>Mean rating difference</small>
-          <Numeric>
+          <span className="td-num">
             {data.truVolleyBenchmark.meanAbsoluteDifference === undefined
               ? "—"
               : data.truVolleyBenchmark.meanAbsoluteDifference.toFixed(2)}
-          </Numeric>
+          </span>
           <span>Sand Rating vs TruVolley</span>
         </article>
       </section>
-      <section className="hq-card ratings-evaluation-card">
-        <header className="hq-card-heading">
+      <section className="adm-card">
+        <header className="adm-card__head">
           <div>
-            <span className="hq-eyebrow">Private benchmark</span>
+            <span className="td-meta">Private benchmark</span>
             <h2>Where Sand Rating differs</h2>
           </div>
-          <Badge>super-admin only</Badge>
+          <Chip>super-admin only</Chip>
         </header>
         <p>
           TruVolley is an evaluation signal only. It is never shown to players
           or used as a target label for a public rating.
         </p>
-        <div className="sand-benchmark-table">
+        <div>
           {data.truVolleyBenchmark.players.map((player) => (
             <article key={player.personId}>
               <span>
@@ -2125,7 +1996,7 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
               </span>
               <span>Sand {player.sandRating.toFixed(2)}</span>
               <span>TruVolley {player.truVolleyRating.toFixed(2)}</span>
-              <Badge
+              <Chip
                 tone={
                   Math.abs(player.sandRating - player.truVolleyRating) >= 0.75
                     ? "warning"
@@ -2133,7 +2004,7 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
                 }
               >
                 {(player.sandRating - player.truVolleyRating).toFixed(2)}
-              </Badge>
+              </Chip>
             </article>
           ))}
           {data.truVolleyBenchmark.players.length === 0 && (
@@ -2143,13 +2014,12 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
           )}
         </div>
       </section>
-      <section className="hq-card ratings-evaluation-card">
-        <header className="hq-card-heading">
+      <section className="adm-card">
+        <header className="adm-card__head">
           <div>
-            <span className="hq-eyebrow">Prediction quality</span>
+            <span className="td-meta">Prediction quality</span>
             <h2>Chronological model challenge</h2>
           </div>
-          <Activity size={20} />
         </header>
         <p>
           Every probability is captured before its match is learned. Baselines,
@@ -2158,7 +2028,7 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
         </p>
         <RatingEvaluationForm />
         {latestBacktest ? (
-          <div className="rating-backtest-admin-table">
+          <div>
             <header>
               <span>Model</span>
               <span>Accuracy</span>
@@ -2179,10 +2049,14 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
                   <strong>{model.label}</strong>
                   <small>{model.family}</small>
                 </span>
-                <Numeric>{(model.accuracy * 100).toFixed(1)}%</Numeric>
-                <Numeric>{model.brierScore.toFixed(4)}</Numeric>
-                <Numeric>{model.logLoss.toFixed(4)}</Numeric>
-                <Numeric>{model.areaUnderRocCurve.toFixed(3)}</Numeric>
+                <span className="td-num">
+                  {(model.accuracy * 100).toFixed(1)}%
+                </span>
+                <span className="td-num">{model.brierScore.toFixed(4)}</span>
+                <span className="td-num">{model.logLoss.toFixed(4)}</span>
+                <span className="td-num">
+                  {model.areaUnderRocCurve.toFixed(3)}
+                </span>
               </article>
             ))}
             <footer>
@@ -2202,7 +2076,7 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
             </footer>
           </div>
         ) : latest ? (
-          <div className="calibration-bars">
+          <div>
             {latest.calibration.map((bucket) => (
               <div key={`${bucket.lowerBound}-${bucket.upperBound}`}>
                 <span>
@@ -2220,23 +2094,23 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
           </div>
         ) : null}
       </section>
-      <section className="hq-card ratings-config-card">
-        <header className="hq-card-heading">
+      <section className="adm-card">
+        <header className="adm-card__head">
           <div>
-            <span className="hq-eyebrow">Versioned controls</span>
+            <span className="td-meta">Versioned controls</span>
             <h2>Rating configuration</h2>
           </div>
-          <Badge>super-admin</Badge>
+          <Chip>super-admin</Chip>
         </header>
         <RatingConfigurationForm />
       </section>
-      <section className="hq-card ratings-version-list">
-        <header className="hq-card-heading">
+      <section className="adm-card">
+        <header className="adm-card__head">
           <div>
-            <span className="hq-eyebrow">Change history</span>
+            <span className="td-meta">Change history</span>
             <h2>Model versions</h2>
           </div>
-          <Badge>{data.configurations.length}</Badge>
+          <Chip>{data.configurations.length}</Chip>
         </header>
         {data.configurations.map((configuration) => (
           <article key={configuration.id}>
@@ -2246,9 +2120,9 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
               </strong>
               <small>{configuration.algorithmVersion}</small>
             </span>
-            <Badge tone={configuration.active ? "positive" : "neutral"}>
+            <Chip tone={configuration.active ? "positive" : "neutral"}>
               {configuration.active ? "active" : "archived"}
-            </Badge>
+            </Chip>
           </article>
         ))}
       </section>

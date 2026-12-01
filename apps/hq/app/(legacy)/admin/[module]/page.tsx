@@ -4,7 +4,6 @@ import { AdminPanel } from "@/components/admin-panels";
 import { adminModules, type AdminModule } from "@/components/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import type { ProfessionalTourTool } from "@/components/pro-tour-admin-controls";
-import type { SandDataTool } from "@/components/sand-admin-controls";
 import { getServerCaller } from "@/lib/api";
 
 const professionalTourTools = new Set<ProfessionalTourTool>([
@@ -19,15 +18,10 @@ const professionalTourTools = new Set<ProfessionalTourTool>([
   "sources",
 ]);
 
-const sandDataTools = new Set<SandDataTool>(["overview", "sources", "reviews"]);
-
 /** The admin tools still on the older design (a separate package rebuilds them). */
 const legacyAdminTools = new Set<string>([
-  "sand-data",
   "pro-tour",
   "player-intelligence",
-  "player-mapping",
-  "ratings-lab",
   "predictions",
   "video",
   "vision",
@@ -93,23 +87,15 @@ export default async function AdminModulePage({
   const proTourTool = professionalTourTools.has(tool as ProfessionalTourTool)
     ? (tool as ProfessionalTourTool)
     : undefined;
-  const sandDataTool = sandDataTools.has(tool as SandDataTool)
-    ? (tool as SandDataTool)
-    : undefined;
   const item = adminModules.find((entry) => entry.slug === module);
   // The rest of Duna Admin is on the new shell (app/(next)/admin).
   if (!item || !legacyAdminTools.has(module)) notFound();
   const caller = await getServerCaller();
-  const needsSandData = [
-    "sand-data",
-    "pro-tour",
-    "player-mapping",
-    "ratings-lab",
-  ].includes(module);
+  const needsSandData = module === "pro-tour";
   const result = await Promise.all([
     caller.admin.overview(),
     needsSandData ? caller.admin.sandData() : Promise.resolve(undefined),
-    module === "player-mapping" || module === "pro-tour"
+    module === "pro-tour"
       ? caller.admin.players({ query: q, limit: 40 })
       : Promise.resolve([]),
     module === "video"
@@ -180,7 +166,6 @@ export default async function AdminModulePage({
         playerSearchQuery={q}
         proEventId={event}
         proTourTool={proTourTool}
-        sandDataTool={sandDataTool}
         playerIntelligence={result.playerIntelligence}
         playerIntelligenceDetail={result.playerIntelligenceDetail}
         playerIntelligenceGender={gender}

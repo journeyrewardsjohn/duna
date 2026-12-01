@@ -51,7 +51,7 @@ import {
   optimizeImageUpload,
 } from "@/lib/media-storage";
 import { AddressEntry, type AddressValue } from "./place-address-fields";
-import { PlayerCombobox, type PlayerComboboxOption } from "./player-combobox";
+import { PlayerCombobox, type PlayerComboboxOption } from "./admin/player-combobox";
 import {
   eventBroadcastCoverage,
   filterProfessionalEvents,

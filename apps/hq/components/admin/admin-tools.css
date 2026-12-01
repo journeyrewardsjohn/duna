@@ -134,6 +134,193 @@
       font-family: var(--td-font-mono);
     }
 
+    /* ---------- Converted consoles: plain elements, token styled ---------- */
+
+    .adm-tool {
+      display: grid;
+      gap: var(--td-space-5);
+      min-width: 0;
+
+      :where(form, section, article, details, fieldset) {
+        min-width: 0;
+      }
+
+      :where(form) {
+        display: grid;
+        gap: var(--td-space-3);
+      }
+
+      :where(h2, h3, h4) {
+        margin: 0;
+        font: var(--td-type-label);
+      }
+
+      :where(p) {
+        margin-block: 0;
+        font: var(--td-type-body);
+        overflow-wrap: anywhere;
+      }
+
+      :where(small) {
+        color: var(--td-text-3);
+        font: var(--td-type-meta);
+      }
+
+      :where(dl) {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+        gap: var(--td-space-3);
+        margin: 0;
+      }
+
+      :where(dt) {
+        color: var(--td-text-3);
+        font: var(--td-type-meta);
+      }
+
+      :where(dd) {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+
+      :where(ul, ol) {
+        margin: 0;
+        padding-inline-start: var(--td-space-5);
+      }
+
+      :where(summary) {
+        cursor: pointer;
+        font: var(--td-type-label);
+      }
+
+      :where(details) {
+        display: grid;
+        gap: var(--td-space-3);
+      }
+
+      :where(table) {
+        display: block;
+        width: 100%;
+        overflow-x: auto;
+        border-collapse: collapse;
+        font: var(--td-type-body);
+      }
+
+      :where(th, td) {
+        padding: var(--td-space-2) var(--td-space-3);
+        border-block-end: 1px solid var(--td-line);
+        text-align: start;
+        vertical-align: top;
+      }
+
+      :where(th) {
+        color: var(--td-text-3);
+        font: var(--td-type-meta);
+        white-space: nowrap;
+      }
+
+      :where(article) {
+        display: grid;
+        gap: var(--td-space-2);
+      }
+
+      :where(code) {
+        font-family: var(--td-font-mono);
+        overflow-wrap: anywhere;
+      }
+
+      :where(img) {
+        max-width: 100%;
+        height: auto;
+        border-radius: var(--td-radius-md);
+      }
+    }
+
+    .adm-card {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+    }
+
+    .adm-card__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: start;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+      min-width: 0;
+
+      > div {
+        display: grid;
+        gap: var(--td-space-1);
+        min-width: 0;
+      }
+    }
+
+    .adm-combo {
+      position: relative;
+      display: grid;
+      gap: var(--td-space-1);
+      min-width: 0;
+    }
+
+    .adm-combo__control {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+
+      > .td-input {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+    }
+
+    .adm-combo__menu {
+      position: absolute;
+      inset-inline: 0;
+      inset-block-start: 100%;
+      z-index: 3;
+      display: grid;
+      max-height: 18rem;
+      overflow: auto;
+    }
+
+    .adm-tool :where(nav) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+
+      a {
+        padding: var(--td-space-2) var(--td-space-3);
+        border: 1px solid var(--td-line);
+        border-radius: var(--td-radius-pill);
+        color: var(--td-text);
+        font: var(--td-type-label);
+        text-decoration: none;
+
+        &[aria-current="page"],
+        &.active {
+          border-color: var(--td-text);
+        }
+
+        &:focus-visible {
+          box-shadow: var(--td-focus-ring);
+          outline: none;
+        }
+      }
+    }
+
+    .adm-grid > article {
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+    }
+
     @media (max-width: 52rem) {
       .adm-split {
         grid-template-columns: minmax(0, 1fr);

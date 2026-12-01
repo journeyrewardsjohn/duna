@@ -41,12 +41,6 @@ import { OrganizationPlanControls } from "./organization-plan-controls";
 import { OrganizationVideoAllowanceControls } from "./organization-video-allowance-controls";
 import { OrganizationAccessControls } from "./organization-access-controls";
 import {
-  PlayerMappingPanel,
-  RatingsLabPanel,
-  SandDataPanel,
-  type SandDataTool,
-} from "./sand-admin-controls";
-import {
   ProfessionalTourAdminPanel,
   type ProfessionalTourTool,
 } from "./pro-tour-admin-controls";
@@ -517,7 +511,6 @@ export function AdminPanel({
   playerSearchQuery,
   proEventId,
   proTourTool,
-  sandDataTool,
   playerIntelligence,
   playerIntelligenceDetail,
   playerIntelligenceGender,
@@ -533,7 +526,6 @@ export function AdminPanel({
   readonly playerSearchQuery?: string;
   readonly proEventId?: string;
   readonly proTourTool?: ProfessionalTourTool;
-  readonly sandDataTool?: SandDataTool;
   readonly playerIntelligence?: PlayerIntelligenceAdmin;
   readonly playerIntelligenceDetail?: PlayerIntelligenceDetail;
   readonly playerIntelligenceGender?: "men" | "women";
@@ -595,9 +587,7 @@ export function AdminPanel({
         <Badge>{module}</Badge>
       </section>
 
-      {module === "sand-data" && sandData ? (
-        <SandDataPanel data={sandData} tool={sandDataTool} />
-      ) : module === "pro-tour" && sandData ? (
+      {module === "pro-tour" && sandData ? (
         <ProfessionalTourAdminPanel
           data={sandData}
           initialEventId={proEventId}
@@ -612,14 +602,6 @@ export function AdminPanel({
           query={playerSearchQuery}
           status={playerIntelligenceStatus}
         />
-      ) : module === "player-mapping" && sandData ? (
-        <PlayerMappingPanel
-          data={sandData}
-          players={playerDirectory}
-          query={playerSearchQuery}
-        />
-      ) : module === "ratings-lab" && sandData ? (
-        <RatingsLabPanel data={sandData} />
       ) : module === "predictions" && predictions ? (
         <PredictionAdminControls overview={predictions} />
       ) : module === "video" && video ? (

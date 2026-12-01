@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, LoaderCircle, Search, Sparkles, X } from "lucide-react";
+import { Icon } from "@duna/ui/icons";
+import { Chip } from "@duna/ui/tideline";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 export interface PlayerComboboxOption {
@@ -174,12 +175,14 @@ export function PlayerCombobox({
   const listId = `${generatedId}-listbox`;
 
   return (
-    <div className="player-combobox">
-      <label htmlFor={generatedId}>{label}</label>
+    <div className="adm-combo">
+      <label className="td-field__label" htmlFor={generatedId}>
+        {label}
+      </label>
       <input name={name} type="hidden" value={selected?.id ?? ""} />
-      <span className="player-combobox__control">
-        <Search aria-hidden size={16} />
+      <span className="adm-combo__control">
         <input
+          className="td-input"
           aria-autocomplete="list"
           aria-controls={listId}
           aria-expanded={open}
@@ -226,11 +229,9 @@ export function PlayerCombobox({
           value={query}
         />
         {loading ? (
-          <LoaderCircle
-            aria-label="Searching players"
-            className="spin"
-            size={16}
-          />
+          <span className="td-meta" role="status">
+            Searching players
+          </span>
         ) : selected ? (
           <button
             aria-label={`Clear ${selected.displayName}`}
@@ -243,16 +244,21 @@ export function PlayerCombobox({
             }}
             type="button"
           >
-            <X aria-hidden size={14} />
+            <Icon name="close" size="inline" />
           </button>
         ) : null}
       </span>
       {open && (
-        <div className="player-combobox__menu" id={listId} role="listbox">
+        <div
+          className="td-popup td-listbox adm-combo__menu"
+          id={listId}
+          role="listbox"
+        >
           {options.map((option, index) => (
             <button
               aria-selected={selected?.id === option.id}
-              className={highlighted === index ? "is-highlighted" : undefined}
+              className="td-option"
+              data-highlighted={highlighted === index ? "" : undefined}
               key={option.id}
               onMouseDown={(event) => event.preventDefault()}
               onMouseEnter={() => setHighlighted(index)}
@@ -277,19 +283,19 @@ export function PlayerCombobox({
                 </small>
               </span>
               {option.id === suggestedOption?.id ? (
-                <em>
-                  <Sparkles aria-hidden size={12} /> Suggested
+                <Chip tone="info">
+                  Suggested
                   {suggestedConfidence !== undefined
                     ? ` ${suggestedConfidence}%`
                     : ""}
-                </em>
+                </Chip>
               ) : selected?.id === option.id ? (
-                <Check aria-hidden size={15} />
+                <Icon name="check" size="inline" />
               ) : null}
             </button>
           ))}
           {!loading && options.length === 0 && (
-            <small className="player-combobox__empty">
+            <small className="td-meta">
               {normalizedQuery.length < 2
                 ? "Type at least two characters to search every Duna player."
                 : "No player matches this search."}
@@ -298,7 +304,7 @@ export function PlayerCombobox({
         </div>
       )}
       {selected && (
-        <small className="player-combobox__selected">
+        <small className="td-meta">
           Selected: <strong>{selected.displayName}</strong> · @{selected.handle}
         </small>
       )}
