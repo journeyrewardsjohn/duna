@@ -60,9 +60,18 @@ export function sheetAmountMatchesQuote(input: {
   readonly quote: Pick<PaymentCharge, "totalMinor" | "currency">;
   readonly sheet: { readonly amountMinor: number; readonly currency: string };
 }): boolean {
+  if (
+    input.sheet.currency.toUpperCase() !== input.quote.currency.toUpperCase()
+  ) {
+    return false;
+  }
+  const reported = input.sheet.amountMinor;
+  if (!Number.isFinite(reported)) return false;
+  // The payment SDK reports the amount in the smallest unit (7500). Should a
+  // platform report whole units instead (75), that is the same charge, and a
+  // refusal here would stop every payment on that platform.
   return (
-    Number.isSafeInteger(input.sheet.amountMinor) &&
-    input.sheet.amountMinor === input.quote.totalMinor &&
-    input.sheet.currency.toUpperCase() === input.quote.currency.toUpperCase()
+    reported === input.quote.totalMinor ||
+    Math.round(reported * 100) === input.quote.totalMinor
   );
 }

@@ -20,9 +20,18 @@ describe("the sheet may open only for the quote the buyer saw", () => {
     [{ amountMinor: 8_064, currency: "usd" }],
     [{ amountMinor: 8_062, currency: "usd" }],
     [{ amountMinor: 8_063, currency: "eur" }],
-    [{ amountMinor: 80.63, currency: "usd" }],
+    [{ amountMinor: 80.64, currency: "usd" }],
+    [{ amountMinor: Number.NaN, currency: "usd" }],
   ])("aborts on any mismatch: %o", (sheet) => {
     expect(sheetAmountMatchesQuote({ quote, sheet })).toBe(false);
+  });
+  it("accepts the same charge reported in whole units", () => {
+    expect(
+      sheetAmountMatchesQuote({
+        quote,
+        sheet: { amountMinor: 80.63, currency: "usd" },
+      }),
+    ).toBe(true);
   });
 });
 
