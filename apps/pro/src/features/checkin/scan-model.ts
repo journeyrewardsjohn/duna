@@ -129,56 +129,6 @@ function words(slug: string | undefined): string {
   return (slug ?? "").replaceAll(/[-_]+/g, " ").trim();
 }
 
-export interface MemberAnswer {
-  readonly accepted: boolean;
-  readonly duplicate: boolean;
-  readonly reason?: string;
-  readonly playerName?: string;
-  readonly activity?: { readonly title: string };
-}
-
-/** A Duna Membership or Member ID, checked in to today's activity. */
-export function memberResult(answer: MemberAnswer): ScanResult {
-  const mode = "player-check-in" as const;
-  const who = answer.playerName ?? "This member";
-  if (answer.accepted)
-    return {
-      mode,
-      outcome: "accepted",
-      headline: answer.playerName ?? "Member checked in",
-      detail: `${answer.activity?.title ?? "Today's activity"} · check-in recorded`,
-    };
-  if (answer.duplicate || answer.reason === "already-checked-in")
-    return {
-      mode,
-      outcome: "already",
-      headline: "Already checked in",
-      detail: `${who} was checked in earlier${
-        answer.activity ? ` for ${answer.activity.title}` : ""
-      }. Nothing changed.`,
-    };
-  if (answer.reason === "not-registered-today")
-    return {
-      mode,
-      outcome: "wrong",
-      headline: "Not booked here today",
-      detail: `${who} has nothing booked at this club today. No entry granted.`,
-    };
-  if (answer.reason === "member-not-found")
-    return {
-      mode,
-      outcome: "wrong",
-      headline: "Membership not found here",
-      detail: "This membership is not known to this club. No entry granted.",
-    };
-  return {
-    mode,
-    outcome: "refused",
-    headline: answer.playerName ?? "Membership not valid here",
-    detail: `${words(answer.reason) || "Not eligible"} · no entry granted`,
-  };
-}
-
 export interface RegistrationAnswer {
   readonly accepted: boolean;
   readonly duplicate: boolean;

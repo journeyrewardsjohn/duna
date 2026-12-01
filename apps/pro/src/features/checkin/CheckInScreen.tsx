@@ -65,7 +65,6 @@ import {
   failureResult,
   ledgerEntry,
   ledgerTotals,
-  memberResult,
   mismatchResult,
   notLiveResult,
   outcomeOf,

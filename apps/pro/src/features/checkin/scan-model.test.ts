@@ -7,7 +7,6 @@ import {
   failureResult,
   ledgerEntry,
   ledgerTotals,
-  memberResult,
   mismatchResult,
   notLiveResult,
   outcomeOf,
@@ -74,6 +73,7 @@ describe("a result is an icon, words and its own haptic", () => {
   const outcomes: ScanOutcome[] = [
     "accepted",
     "already",
+    "blocked",
     "wrong",
     "refused",
     "pending",
@@ -83,8 +83,8 @@ describe("a result is an icon, words and its own haptic", () => {
       expect(OUTCOME_LOOK[outcome].icon).toBeTruthy();
       expect(OUTCOME_LOOK[outcome].label.length).toBeGreaterThan(3);
     }
-    expect(new Set(outcomes.map((o) => OUTCOME_LOOK[o].label)).size).toBe(5);
-    expect(new Set(outcomes.map((o) => OUTCOME_LOOK[o].icon)).size).toBe(5);
+    expect(new Set(outcomes.map((o) => OUTCOME_LOOK[o].label)).size).toBe(6);
+    expect(new Set(outcomes.map((o) => OUTCOME_LOOK[o].icon)).size).toBe(6);
   });
 
   it("checked in, already checked in and not for here feel different", () => {
@@ -104,58 +104,6 @@ describe("a result is an icon, words and its own haptic", () => {
 });
 
 describe("what Duna's answer means", () => {
-  it("a member: checked in, already, not booked here, not found, not eligible", () => {
-    expect(
-      memberResult({
-        accepted: true,
-        duplicate: false,
-        playerName: "Ana Diaz",
-        activity: { title: "Serve clinic" },
-      }),
-    ).toEqual({
-      mode: "player-check-in",
-      outcome: "accepted",
-      headline: "Ana Diaz",
-      detail: "Serve clinic · check-in recorded",
-    });
-    expect(
-      memberResult({
-        accepted: false,
-        duplicate: true,
-        playerName: "Ana Diaz",
-      }),
-    ).toMatchObject({
-      outcome: "already",
-      headline: "Already checked in",
-      detail: "Ana Diaz was checked in earlier. Nothing changed.",
-    });
-    expect(
-      memberResult({
-        accepted: false,
-        duplicate: false,
-        reason: "not-registered-today",
-        playerName: "Ana Diaz",
-      }),
-    ).toMatchObject({ outcome: "wrong", headline: "Not booked here today" });
-    expect(
-      memberResult({
-        accepted: false,
-        duplicate: false,
-        reason: "member-not-found",
-      }).outcome,
-    ).toBe("wrong");
-    expect(
-      memberResult({
-        accepted: false,
-        duplicate: false,
-        reason: "not-eligible",
-      }),
-    ).toMatchObject({
-      outcome: "refused",
-      detail: "not eligible · no entry granted",
-    });
-  });
-
   it("a registration: checked in, already, not confirmed", () => {
     const base = {
       playerName: "Kai Ward",

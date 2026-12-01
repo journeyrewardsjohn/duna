@@ -240,7 +240,6 @@ export function CheckInCard({
     }, 200);
     return () => window.clearInterval(timer);
     // `auto` is the same match for as long as `autoKey` is the same id.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoKey, seconds]);
 
   if (view.kind === "idle") {
