@@ -101,11 +101,6 @@ export type ShellAction =
       readonly personId?: string;
       readonly subject?: string;
       readonly origin?: OpenOrigin;
-      /**
-       * Accepted and ignored: every open is pushed now. Health still passes
-       * it; drop it there when that package next changes.
-       */
-      readonly push?: boolean;
       readonly nonce?: number;
     }
   /** Back in a tab (the tab showing when none is given). */

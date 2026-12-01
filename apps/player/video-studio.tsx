@@ -1,9 +1,4 @@
 import { MEMBERSHIP_PLANS, type PersonSummary } from "@duna/core";
-import {
-  mobileControl,
-  mobileGrid,
-  resolveDunaMobileTokens,
-} from "@duna/ui/mobile";
 import type { DunaTheme } from "@duna/ui/tokens";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
@@ -125,7 +120,29 @@ import {
 } from "@duna/expo-background-upload";
 import { PlayerPickerModal, type MobileSocialPalette } from "./player-social";
 import { startDunaLiveActivity } from "./live-activities";
-import { DunaIcon, type DunaIconName } from "./duna-icon";
+import { DunaIcon } from "./duna-icon";
+import { DunaTextInput } from "./src/features/score/duna-text";
+import {
+  EmptyState,
+  ErrorState,
+  Glass,
+  Icon,
+  LoadingState,
+  Numerals,
+  Rise,
+  StatusChip,
+  Surface,
+  Text as TideText,
+  ThemeOverride,
+  Title,
+  nativeTokens,
+  useHaptics,
+  useTheme,
+  withAlpha,
+  type GlyphName,
+  type NativeColors,
+  type NativeTokens,
+} from "@duna/ui/native";
 import type { ProvisionalParticipant } from "./score-upload";
 import {
   acknowledgeLegacyVisionConsentRevocation,
@@ -739,35 +756,40 @@ function CaptureSettingTile({
   styles: setupStyles,
   value,
 }: {
-  readonly icon: DunaIconName;
+  readonly icon: GlyphName;
   readonly label: string;
   readonly onPress: () => void;
   readonly styles: RecordingSetupStyles;
   readonly value: string;
 }) {
+  const haptics = useHaptics();
   return (
     <Pressable
       accessibilityHint={`Opens ${label.toLowerCase()} choices`}
       accessibilityLabel={`${label}, ${value}`}
       accessibilityRole="button"
-      onPress={onPress}
-      style={setupStyles.settingTile}
+      onPress={() => {
+        haptics.selection();
+        onPress();
+      }}
+      style={({ pressed }) => [
+        setupStyles.settingTile,
+        pressed && setupStyles.pressed,
+      ]}
     >
       <View style={setupStyles.settingTileHeader}>
         <View style={setupStyles.settingIcon}>
-          <DunaIcon color={setupStyles.iconColor.color} name={icon} />
+          <Icon name={icon} size="control" />
         </View>
-        <DunaIcon
-          color={setupStyles.mutedIconColor.color}
-          name="chevron-right"
-          size={18}
-        />
+        <Icon name="chevron-right" size="inline" tone="text-3" />
       </View>
       <View style={setupStyles.settingCopy}>
-        <Text style={setupStyles.settingLabel}>{label}</Text>
-        <Text numberOfLines={1} style={setupStyles.settingValue}>
+        <TideText tone="text-2" variant="phone-meta">
+          {label}
+        </TideText>
+        <TideText numberOfLines={1} variant="phone-body" weight={600}>
           {value}
-        </Text>
+        </TideText>
       </View>
     </Pressable>
   );
@@ -788,7 +810,7 @@ function RecordingChoiceSheet({
   readonly onSelect: (value: string) => void;
   readonly options: readonly {
     readonly detail: string;
-    readonly icon: DunaIconName;
+    readonly icon: GlyphName;
     readonly label: string;
     readonly value: string;
   }[];
@@ -797,6 +819,8 @@ function RecordingChoiceSheet({
   readonly value: string;
   readonly visible: boolean;
 }) {
+  const haptics = useHaptics();
+  const { colors } = useTheme();
   return (
     <Modal
       animationType="slide"
@@ -806,7 +830,11 @@ function RecordingChoiceSheet({
       transparent
       visible={visible}
     >
-      <Pressable onPress={onClose} style={setupStyles.sheetBackdrop}>
+      <Pressable
+        accessibilityLabel="Close options"
+        onPress={onClose}
+        style={setupStyles.sheetBackdrop}
+      >
         <Pressable
           accessibilityViewIsModal
           onPress={(event) => event.stopPropagation()}
@@ -814,21 +842,25 @@ function RecordingChoiceSheet({
         >
           <View style={setupStyles.sheetHandle} />
           <View style={setupStyles.sheetHeader}>
-            <View style={styles.flex}>
-              <Text style={setupStyles.sheetTitle}>{title}</Text>
-              <Text style={setupStyles.sheetDescription}>{description}</Text>
+            <View style={setupStyles.flex}>
+              <TideText accessibilityRole="header" variant="phone-heading">
+                {title}
+              </TideText>
+              <TideText tone="text-2" variant="phone-meta">
+                {description}
+              </TideText>
             </View>
             <Pressable
               accessibilityLabel="Close options"
+              accessibilityRole="button"
               hitSlop={10}
-              onPress={onClose}
+              onPress={() => {
+                haptics.selection();
+                onClose();
+              }}
               style={setupStyles.sheetClose}
             >
-              <DunaIcon
-                color={setupStyles.iconColor.color}
-                name="close"
-                size={20}
-              />
+              <Icon name="close" size="control" />
             </Pressable>
           </View>
           <View style={setupStyles.sheetOptionList}>
@@ -836,31 +868,31 @@ function RecordingChoiceSheet({
               const selected = option.value === value;
               return (
                 <Pressable
+                  accessibilityLabel={`${option.label}. ${option.detail}`}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
                   key={option.value}
                   onPress={() => {
+                    haptics.selection();
                     onSelect(option.value);
                     onClose();
                   }}
-                  style={[
+                  style={({ pressed }) => [
                     setupStyles.sheetOption,
                     selected && setupStyles.sheetOptionSelected,
+                    pressed && setupStyles.pressed,
                   ]}
                 >
                   <View style={setupStyles.sheetOptionIcon}>
-                    <DunaIcon
-                      color={setupStyles.iconColor.color}
-                      name={option.icon}
-                    />
+                    <Icon name={option.icon} size="control" />
                   </View>
-                  <View style={styles.flex}>
-                    <Text style={setupStyles.sheetOptionTitle}>
+                  <View style={setupStyles.flex}>
+                    <TideText variant="phone-body" weight={600}>
                       {option.label}
-                    </Text>
-                    <Text style={setupStyles.sheetOptionDetail}>
+                    </TideText>
+                    <TideText tone="text-2" variant="phone-meta">
                       {option.detail}
-                    </Text>
+                    </TideText>
                   </View>
                   <View
                     style={[
@@ -869,11 +901,10 @@ function RecordingChoiceSheet({
                     ]}
                   >
                     {selected && (
-                      <DunaIcon
-                        color={setupStyles.selectedIconColor.color}
+                      <Icon
+                        color={colors["on-action"]}
                         name="check"
-                        size={14}
-                        strokeWidth={2.25}
+                        size="chip"
                       />
                     )}
                   </View>
@@ -897,7 +928,6 @@ function CaptureSetupForm({
   onContinue,
   onCreateMatch,
   onYoutubeConnectionsChanged,
-  theme,
 }: {
   readonly broadcast?: VideoStudioData["broadcast"];
   readonly client?: DunaApiClient;
@@ -916,13 +946,11 @@ function CaptureSetupForm({
   const [disconnectingYoutubeId, setDisconnectingYoutubeId] =
     useState<string>();
   const [youtubeNotice, setYoutubeNotice] = useState<string>();
-  const tokens = useMemo(
-    () => resolveDunaMobileTokens(theme, "athletic"),
-    [theme],
-  );
+  const { colors, tokens } = useTheme();
+  const haptics = useHaptics();
   const setupStyles = useMemo(
-    () => createRecordingSetupStyles(tokens),
-    [tokens],
+    () => createRecordingSetupStyles(colors, tokens),
+    [colors, tokens],
   );
   const associationRequired =
     form.category === "event" || form.category === "match";
@@ -1066,13 +1094,13 @@ function CaptureSetupForm({
           options: [
             {
               detail: "Best for a full court and Duna Vision",
-              icon: "rotate" as const,
+              icon: "layout" as const,
               label: "Landscape",
               value: "landscape",
             },
             {
               detail: "Best for vertical and social viewing",
-              icon: "video" as const,
+              icon: "film" as const,
               label: "Portrait",
               value: "portrait",
             },
@@ -1123,7 +1151,7 @@ function CaptureSetupForm({
               ? [
                   {
                     detail: "Only you can find it",
-                    icon: "lock" as const,
+                    icon: "key" as const,
                     label: "Private",
                     value: "private",
                   },
@@ -1131,13 +1159,13 @@ function CaptureSetupForm({
               : [
                   {
                     detail: "Only you can find it",
-                    icon: "lock" as const,
+                    icon: "key" as const,
                     label: "Private",
                     value: "private",
                   },
                   {
                     detail: "Eligible for Duna pages",
-                    icon: "eye" as const,
+                    icon: "users" as const,
                     label: "Public",
                     value: "public",
                   },
@@ -1154,13 +1182,13 @@ function CaptureSetupForm({
           options: [
             {
               detail: "Record court sound",
-              icon: "microphone" as const,
+              icon: "whistle" as const,
               label: "Audio on",
               value: "on",
             },
             {
               detail: "Record video only",
-              icon: "microphone" as const,
+              icon: "whistle" as const,
               label: "Audio off",
               value: "off",
             },
@@ -1172,6 +1200,11 @@ function CaptureSetupForm({
         return undefined;
     }
   })();
+
+  const switchColors = {
+    thumbColor: colors.surface,
+    trackColor: { false: colors["line-strong"], true: colors.action },
+  } as const;
 
   return (
     <KeyboardAvoidingView
@@ -1186,74 +1219,103 @@ function CaptureSetupForm({
           style={[
             setupStyles.header,
             {
-              minHeight: mobileGrid[12] + insets.top,
+              minHeight: 56 + insets.top,
               paddingTop: insets.top,
             },
           ]}
         >
           <Pressable
+            accessibilityLabel="Cancel setup"
             accessibilityRole="button"
             hitSlop={10}
-            onPress={onCancel}
+            onPress={() => {
+              haptics.selection();
+              onCancel();
+            }}
             style={setupStyles.headerAction}
           >
-            <Text style={setupStyles.headerActionText}>Cancel</Text>
+            <TideText variant="phone-body" weight={600}>
+              Cancel
+            </TideText>
           </Pressable>
-          <Text style={setupStyles.headerTitle}>Duna Video</Text>
+          <TideText
+            style={setupStyles.headerTitle}
+            variant="phone-body"
+            weight={600}
+          >
+            {mode === "live" ? "Go live" : "Record"}
+          </TideText>
           <Pressable
             accessibilityLabel="Open recording details"
-            onPress={() => setSheet("more")}
+            accessibilityRole="button"
+            onPress={() => {
+              haptics.selection();
+              setSheet("more");
+            }}
             style={setupStyles.headerIconButton}
           >
-            <DunaIcon color={tokens.text1} name="settings" size={23} />
+            <Icon name="more" size="control" />
           </Pressable>
         </View>
 
         <ScrollView
-          contentContainerStyle={setupStyles.content}
+          contentContainerStyle={[setupStyles.content, { paddingBottom: 160 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={setupStyles.heroCopy}>
-            <Text style={setupStyles.eyebrow}>STEP 1 OF 2 · SETUP</Text>
-            <Text style={setupStyles.displayTitle}>
-              {mode === "live"
-                ? "Set up your live stream."
-                : "Set up your recording."}
-            </Text>
-            <Text style={setupStyles.intro}>
-              Connect a game, confirm the camera essentials, then Duna will walk
-              you through court alignment.
-            </Text>
-          </View>
+          <Rise>
+            <Surface
+              radius="card"
+              style={setupStyles.intro}
+              variant="first-light"
+            >
+              <Title>
+                {mode === "live"
+                  ? "Set up your live stream"
+                  : "Set up your recording"}
+              </Title>
+              <TideText tone="text-2" variant="phone-body">
+                Pick the game and check the camera essentials. Next, Duna helps
+                you line up the court.
+              </TideText>
+            </Surface>
+          </Rise>
 
           <View style={setupStyles.section}>
-            <Text style={setupStyles.sectionLabel}>
-              What are you capturing?
-            </Text>
-            <View style={setupStyles.segmentedControl}>
+            <TideText accessibilityRole="header" variant="phone-heading">
+              What are you filming?
+            </TideText>
+            <View
+              accessibilityRole="radiogroup"
+              style={setupStyles.segmentedControl}
+            >
               {(["practice", "event", "match", "social"] as const).map(
                 (category) => {
                   const selected = form.category === category;
+                  const label = category[0]!.toUpperCase() + category.slice(1);
                   return (
                     <Pressable
+                      accessibilityLabel={label}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: selected }}
                       key={category}
-                      onPress={() => changeCategory(category)}
+                      onPress={() => {
+                        haptics.selection();
+                        changeCategory(category);
+                      }}
                       style={[
                         setupStyles.segment,
                         selected && setupStyles.segmentSelected,
                       ]}
                     >
-                      <Text
-                        style={[
-                          setupStyles.segmentText,
-                          selected && setupStyles.segmentTextSelected,
-                        ]}
+                      <TideText
+                        maxFontSizeMultiplier={1.6}
+                        tone={selected ? "text" : "text-2"}
+                        variant="phone-meta"
+                        weight={selected ? 600 : 500}
                       >
-                        {category[0]!.toUpperCase() + category.slice(1)}
-                      </Text>
+                        {label}
+                      </TideText>
                     </Pressable>
                   );
                 },
@@ -1270,8 +1332,11 @@ function CaptureSetupForm({
           />
 
           <View style={setupStyles.section}>
-            <Text style={setupStyles.sectionLabel}>Recording name</Text>
-            <TextInput
+            <TideText accessibilityRole="header" variant="phone-heading">
+              Name
+            </TideText>
+            <DunaTextInput
+              accessibilityLabel="Recording name"
               autoCapitalize="sentences"
               maxLength={180}
               onChangeText={(title) => onChange({ ...form, title })}
@@ -1280,7 +1345,6 @@ function CaptureSetupForm({
                   ? "Choose a game or add a name"
                   : "Morning practice · Court 2"
               }
-              placeholderTextColor={tokens.text3}
               style={setupStyles.nameInput}
               value={form.title}
             />
@@ -1288,7 +1352,7 @@ function CaptureSetupForm({
 
           <View style={setupStyles.settingGrid}>
             <CaptureSettingTile
-              icon="rotate"
+              icon="layout"
               label="Orientation"
               onPress={() => setSheet("orientation")}
               styles={setupStyles}
@@ -1304,7 +1368,7 @@ function CaptureSetupForm({
               value={courtValue}
             />
             <CaptureSettingTile
-              icon="lock"
+              icon="key"
               label="Visibility"
               onPress={() => setSheet("privacy")}
               styles={setupStyles}
@@ -1313,7 +1377,7 @@ function CaptureSetupForm({
               }
             />
             <CaptureSettingTile
-              icon="microphone"
+              icon="whistle"
               label="Audio"
               onPress={() => setSheet("audio")}
               styles={setupStyles}
@@ -1325,46 +1389,43 @@ function CaptureSetupForm({
             <View style={setupStyles.destinationSection}>
               <View style={setupStyles.destinationHeading}>
                 <View style={setupStyles.detailsIcon}>
-                  <DunaIcon color={tokens.text1} name="video" />
+                  <Icon name="signal-angle" size="control" />
                 </View>
-                <View style={styles.flex}>
-                  <Text style={setupStyles.sectionLabel}>
-                    Simulcast to YouTube
-                  </Text>
-                  <Text style={setupStyles.destinationIntro}>
-                    Duna stays the primary stream. Choose every YouTube channel
-                    that should receive this match.
-                  </Text>
+                <View style={setupStyles.flex}>
+                  <TideText accessibilityRole="header" variant="phone-heading">
+                    Also stream to YouTube
+                  </TideText>
+                  <TideText tone="text-2" variant="phone-meta">
+                    Duna stays the main stream. Choose every YouTube channel
+                    that should get this match.
+                  </TideText>
                 </View>
               </View>
 
               {!broadcast?.preferredProvider ? (
-                <Text style={setupStyles.disclosureText}>
-                  YouTube simulcast becomes available when a Duna live provider
-                  is connected.
-                </Text>
+                <TideText tone="text-2" variant="phone-meta">
+                  YouTube becomes available when Duna Live is set up for your
+                  account.
+                </TideText>
               ) : (
                 <>
                   {broadcast.youtube.dunaChannel && (
                     <View style={setupStyles.advancedToggle}>
-                      <View style={styles.flex}>
-                        <Text style={setupStyles.advancedToggleTitle}>
+                      <View style={setupStyles.flex}>
+                        <TideText variant="phone-body" weight={600}>
                           {broadcast.youtube.dunaChannel.channelTitle}
-                        </Text>
-                        <Text style={setupStyles.advancedToggleBody}>
+                        </TideText>
+                        <TideText tone="text-2" variant="phone-meta">
                           Duna’s official YouTube channel
-                        </Text>
+                        </TideText>
                       </View>
                       <Switch
                         accessibilityLabel={`Simulcast to ${broadcast.youtube.dunaChannel.channelTitle}`}
-                        onValueChange={(simulcastToDunaYoutube) =>
-                          onChange({ ...form, simulcastToDunaYoutube })
-                        }
-                        thumbColor={tokens.surface1}
-                        trackColor={{
-                          false: tokens.hairlineStrong,
-                          true: tokens.buttonPrimaryBackground,
+                        onValueChange={(simulcastToDunaYoutube) => {
+                          haptics.selection();
+                          onChange({ ...form, simulcastToDunaYoutube });
                         }}
+                        {...switchColors}
                         value={form.simulcastToDunaYoutube}
                       />
                     </View>
@@ -1379,24 +1440,32 @@ function CaptureSetupForm({
                         key={connection.id}
                         style={setupStyles.advancedToggle}
                       >
-                        <View style={styles.flex}>
-                          <Text style={setupStyles.advancedToggleTitle}>
+                        <View style={setupStyles.flex}>
+                          <TideText variant="phone-body" weight={600}>
                             {connection.channelTitle}
-                          </Text>
-                          <Text style={setupStyles.advancedToggleBody}>
+                          </TideText>
+                          <TideText
+                            tone={
+                              connection.status === "error"
+                                ? "danger"
+                                : "text-2"
+                            }
+                            variant="phone-meta"
+                          >
                             {connection.scope === "organization"
                               ? "Organization YouTube channel"
                               : "Your YouTube channel"}
                             {connection.status === "error"
                               ? " · Reconnect required"
                               : ""}
-                          </Text>
+                          </TideText>
                         </View>
                         <View style={setupStyles.destinationControls}>
                           <Switch
                             accessibilityLabel={`Simulcast to ${connection.channelTitle}`}
                             disabled={connection.status === "error"}
-                            onValueChange={(enabled) =>
+                            onValueChange={(enabled) => {
+                              haptics.selection();
                               onChange({
                                 ...form,
                                 youtubeConnectionIds: enabled
@@ -1409,13 +1478,9 @@ function CaptureSetupForm({
                                   : form.youtubeConnectionIds.filter(
                                       (id) => id !== connection.id,
                                     ),
-                              })
-                            }
-                            thumbColor={tokens.surface1}
-                            trackColor={{
-                              false: tokens.hairlineStrong,
-                              true: tokens.buttonPrimaryBackground,
+                              });
                             }}
+                            {...switchColors}
                             value={selected}
                           />
                           {(connection.scope === "personal" ||
@@ -1425,20 +1490,20 @@ function CaptureSetupForm({
                               accessibilityLabel={`Disconnect ${connection.channelTitle}`}
                               accessibilityRole="button"
                               disabled={Boolean(disconnectingYoutubeId)}
-                              hitSlop={mobileGrid[2]}
+                              hitSlop={8}
                               onPress={() => disconnectYoutube(connection)}
                               style={setupStyles.youtubeDisconnectButton}
                             >
                               {disconnectingYoutubeId === connection.id ? (
                                 <ActivityIndicator
-                                  color={tokens.text3}
+                                  color={colors["text-3"]}
                                   size="small"
                                 />
                               ) : (
-                                <DunaIcon
-                                  color={tokens.text3}
+                                <Icon
                                   name="close"
-                                  size={17}
+                                  size="inline"
+                                  tone="text-3"
                                 />
                               )}
                             </Pressable>
@@ -1451,50 +1516,47 @@ function CaptureSetupForm({
                   {broadcast.youtube.linkingConfigured && (
                     <View style={setupStyles.youtubeActions}>
                       <Pressable
+                        accessibilityLabel="Link your YouTube channel"
                         accessibilityRole="button"
                         disabled={linkingYoutube}
-                        onPress={() => void connectYoutube("personal")}
+                        onPress={() => {
+                          haptics.selection();
+                          void connectYoutube("personal");
+                        }}
                         style={setupStyles.youtubeLinkButton}
                       >
                         {linkingYoutube ? (
-                          <ActivityIndicator
-                            color={tokens.text1}
-                            size="small"
-                          />
+                          <ActivityIndicator color={colors.text} size="small" />
                         ) : (
-                          <DunaIcon
-                            color={tokens.text1}
-                            name="plus"
-                            size={19}
-                          />
+                          <Icon name="plus" size="control" />
                         )}
-                        <Text style={setupStyles.youtubeLinkButtonText}>
+                        <TideText variant="phone-body" weight={600}>
                           Link your YouTube
-                        </Text>
+                        </TideText>
                       </Pressable>
                       {broadcast.youtube.canManageOrganizationConnections && (
                         <Pressable
+                          accessibilityLabel="Link your organization's YouTube channel"
                           accessibilityRole="button"
                           disabled={linkingYoutube}
-                          onPress={() => void connectYoutube("organization")}
+                          onPress={() => {
+                            haptics.selection();
+                            void connectYoutube("organization");
+                          }}
                           style={setupStyles.youtubeLinkButton}
                         >
-                          <DunaIcon
-                            color={tokens.text1}
-                            name="plus"
-                            size={19}
-                          />
-                          <Text style={setupStyles.youtubeLinkButtonText}>
+                          <Icon name="plus" size="control" />
+                          <TideText variant="phone-body" weight={600}>
                             Link organization channel
-                          </Text>
+                          </TideText>
                         </Pressable>
                       )}
                     </View>
                   )}
                   {youtubeNotice && (
-                    <Text style={setupStyles.disclosureText}>
+                    <TideText tone="text-2" variant="phone-meta">
                       {youtubeNotice}
-                    </Text>
+                    </TideText>
                   )}
                 </>
               )}
@@ -1502,57 +1564,84 @@ function CaptureSetupForm({
           )}
 
           <Pressable
+            accessibilityHint="Venue, net height and sharing choices"
+            accessibilityLabel={`Recording details. ${netValue}${form.venue?.name ? `, ${form.venue.name}` : ""}`}
             accessibilityRole="button"
-            onPress={() => setSheet("more")}
-            style={setupStyles.detailsRow}
+            onPress={() => {
+              haptics.selection();
+              setSheet("more");
+            }}
+            style={({ pressed }) => [
+              setupStyles.detailsRow,
+              pressed && setupStyles.pressed,
+            ]}
           >
             <View style={setupStyles.detailsIcon}>
-              <DunaIcon color={tokens.text1} name="settings" />
+              <Icon name="more" size="control" />
             </View>
-            <View style={styles.flex}>
-              <Text style={setupStyles.detailsTitle}>Recording details</Text>
-              <Text style={setupStyles.detailsBody}>
+            <View style={setupStyles.flex}>
+              <TideText variant="phone-body" weight={600}>
+                Recording details
+              </TideText>
+              <TideText tone="text-2" variant="phone-meta">
                 {netValue}
                 {form.venue?.name ? ` · ${form.venue.name}` : " · Add venue"}
-              </Text>
+              </TideText>
             </View>
-            <DunaIcon color={tokens.text3} name="chevron-right" size={19} />
+            <Icon name="chevron-right" size="inline" tone="text-3" />
           </Pressable>
 
           <View style={setupStyles.aiNote}>
-            <DunaIcon color={tokens.gold} name="sparkles" size={22} />
-            <Text style={setupStyles.aiNoteText}>
-              Duna guides orientation, court alignment, scoreboard, and Watch
-              scoring on the next step.
-            </Text>
+            <Icon name="highlight" size="inline" tone="text-2" />
+            <TideText
+              style={setupStyles.flex}
+              tone="text-2"
+              variant="phone-meta"
+            >
+              On the next step Duna guides orientation, court lines, the
+              scoreboard and Watch scoring.
+            </TideText>
           </View>
         </ScrollView>
 
         <View style={setupStyles.footer}>
           {!valid && (
-            <Text style={setupStyles.validationText}>
+            <TideText
+              style={setupStyles.validationText}
+              tone="text-2"
+              variant="phone-meta"
+            >
               {associationRequired && !form.association
                 ? `Choose the ${form.category} this recording belongs to.`
                 : "Add a recording name to continue."}
-            </Text>
+            </TideText>
           )}
           <Pressable
+            accessibilityLabel="Continue to camera guide"
             accessibilityRole="button"
+            accessibilityState={{ disabled: !valid }}
             disabled={!valid}
-            onPress={onContinue}
-            style={[
+            onPress={() => {
+              haptics.confirmed(0);
+              onContinue();
+            }}
+            style={({ pressed }) => [
               setupStyles.continueButton,
               !valid && setupStyles.continueButtonDisabled,
+              pressed && setupStyles.pressed,
             ]}
           >
-            <Text style={setupStyles.continueText}>
+            <TideText
+              style={{ color: colors["on-action"] }}
+              variant="phone-body"
+              weight={600}
+            >
               Continue to camera guide
-            </Text>
-            <DunaIcon
-              color={tokens.buttonPrimaryForeground}
-              name="arrow-right"
-              size={24}
-              strokeWidth={2}
+            </TideText>
+            <Icon
+              color={colors["on-action"]}
+              name="chevron-right"
+              size="control"
             />
           </Pressable>
         </View>
@@ -1579,6 +1668,7 @@ function CaptureSetupForm({
           visible={sheet === "more"}
         >
           <Pressable
+            accessibilityLabel="Close recording details"
             onPress={() => setSheet(undefined)}
             style={setupStyles.sheetBackdrop}
           >
@@ -1588,20 +1678,26 @@ function CaptureSetupForm({
               style={setupStyles.sheetTall}
             >
               <View style={setupStyles.sheetHandle} />
-              <View style={setupStyles.sheetHeader}>
-                <View style={styles.flex}>
-                  <Text style={setupStyles.sheetTitle}>Recording details</Text>
-                  <Text style={setupStyles.sheetDescription}>
-                    These choices are remembered. Vision learning consent is
-                    intentionally asked for every video.
-                  </Text>
+              <View style={[setupStyles.sheetHeader, setupStyles.sheetInset]}>
+                <View style={setupStyles.flex}>
+                  <TideText accessibilityRole="header" variant="phone-heading">
+                    Recording details
+                  </TideText>
+                  <TideText tone="text-2" variant="phone-meta">
+                    These choices are remembered. Duna Vision learning is asked
+                    for every video.
+                  </TideText>
                 </View>
                 <Pressable
                   accessibilityLabel="Close recording details"
-                  onPress={() => setSheet(undefined)}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    haptics.selection();
+                    setSheet(undefined);
+                  }}
                   style={setupStyles.sheetClose}
                 >
-                  <DunaIcon color={tokens.text1} name="close" size={20} />
+                  <Icon name="close" size="control" />
                 </Pressable>
               </View>
               <ScrollView
@@ -1610,13 +1706,15 @@ function CaptureSetupForm({
                 showsVerticalScrollIndicator={false}
               >
                 <View style={setupStyles.section}>
-                  <Text style={setupStyles.sectionLabel}>Recording name</Text>
-                  <TextInput
+                  <TideText variant="phone-meta" weight={600}>
+                    Name
+                  </TideText>
+                  <DunaTextInput
+                    accessibilityLabel="Recording name"
                     autoCapitalize="sentences"
                     maxLength={180}
                     onChangeText={(title) => onChange({ ...form, title })}
                     placeholder="AVP qualifier · Court 2"
-                    placeholderTextColor={tokens.text3}
                     style={setupStyles.nameInput}
                     value={form.title}
                   />
@@ -1630,8 +1728,13 @@ function CaptureSetupForm({
                 />
 
                 <View style={setupStyles.section}>
-                  <Text style={setupStyles.sectionLabel}>Net height</Text>
-                  <View style={setupStyles.inlineChoices}>
+                  <TideText variant="phone-meta" weight={600}>
+                    Net height
+                  </TideText>
+                  <View
+                    accessibilityRole="radiogroup"
+                    style={setupStyles.inlineChoices}
+                  >
                     {[
                       { label: "Men · 2.43m", value: 2.43 },
                       { label: "Women · 2.24m", value: 2.24 },
@@ -1640,95 +1743,114 @@ function CaptureSetupForm({
                       const selected = form.netHeightMeters === option.value;
                       return (
                         <Pressable
+                          accessibilityLabel={option.label}
                           accessibilityRole="radio"
                           accessibilityState={{ checked: selected }}
                           key={option.value}
-                          onPress={() =>
+                          onPress={() => {
+                            haptics.selection();
                             onChange({
                               ...form,
                               netHeightMeters: option.value,
-                            })
-                          }
+                            });
+                          }}
                           style={[
                             setupStyles.inlineChoice,
                             selected && setupStyles.inlineChoiceSelected,
                           ]}
                         >
-                          <Text
-                            style={[
-                              setupStyles.inlineChoiceText,
-                              selected && setupStyles.inlineChoiceTextSelected,
-                            ]}
+                          <TideText
+                            style={
+                              selected ? { color: colors["on-action"] } : null
+                            }
+                            variant="phone-body"
+                            weight={selected ? 600 : 500}
                           >
                             {option.label}
-                          </Text>
+                          </TideText>
+                          {selected && (
+                            <Icon
+                              color={colors["on-action"]}
+                              name="check"
+                              size="inline"
+                            />
+                          )}
                         </Pressable>
                       );
                     })}
                   </View>
-                  <Text style={setupStyles.disclosureText}>
-                    Junior heights vary by age and division. Confirm the event
+                  <TideText tone="text-2" variant="phone-meta">
+                    Junior heights vary by age and division. Check the event
                     setting when it differs.
-                  </Text>
+                  </TideText>
                 </View>
 
                 {mode === "live" && (
                   <View style={setupStyles.advancedToggle}>
-                    <View style={styles.flex}>
-                      <Text style={setupStyles.advancedToggleTitle}>
+                    <View style={setupStyles.flex}>
+                      <TideText variant="phone-body" weight={600}>
                         Public live stream
-                      </Text>
-                      <Text style={setupStyles.advancedToggleBody}>
+                      </TideText>
+                      <TideText tone="text-2" variant="phone-meta">
                         Turn off to make this stream link-only.
-                      </Text>
+                      </TideText>
                     </View>
                     <Switch
-                      onValueChange={(isPublic) =>
+                      accessibilityLabel="Public live stream"
+                      onValueChange={(isPublic) => {
+                        haptics.selection();
                         onChange({
                           ...form,
                           liveVisibility: isPublic ? "public" : "link-only",
-                        })
-                      }
-                      thumbColor={tokens.surface1}
-                      trackColor={{
-                        false: tokens.hairlineStrong,
-                        true: tokens.buttonPrimaryBackground,
+                        });
                       }}
+                      {...switchColors}
                       value={form.liveVisibility === "public"}
                     />
                   </View>
                 )}
 
                 <View style={setupStyles.advancedToggle}>
-                  <View style={styles.flex}>
-                    <Text style={setupStyles.advancedToggleTitle}>
+                  <View style={setupStyles.flex}>
+                    <TideText variant="phone-body" weight={600}>
                       Help improve Duna Vision
-                    </Text>
-                    <Text style={setupStyles.advancedToggleBody}>
-                      Share de-identified court geometry, a low-resolution setup
-                      frame, and quality signals. Your full video stays private.
-                    </Text>
+                    </TideText>
+                    <TideText tone="text-2" variant="phone-meta">
+                      Share de-identified court lines, a small setup frame and
+                      quality signals. Your full video stays private.
+                    </TideText>
                   </View>
                   <Switch
-                    onValueChange={(contributeCalibration) =>
-                      onChange({ ...form, contributeCalibration })
-                    }
-                    thumbColor={tokens.surface1}
-                    trackColor={{
-                      false: tokens.hairlineStrong,
-                      true: tokens.buttonPrimaryBackground,
+                    accessibilityLabel="Help improve Duna Vision"
+                    onValueChange={(contributeCalibration) => {
+                      haptics.selection();
+                      onChange({ ...form, contributeCalibration });
                     }}
+                    {...switchColors}
                     value={form.contributeCalibration}
                   />
                 </View>
               </ScrollView>
               <View style={setupStyles.sheetFooter}>
                 <Pressable
+                  accessibilityLabel="Done"
                   accessibilityRole="button"
-                  onPress={() => setSheet(undefined)}
-                  style={setupStyles.sheetDoneButton}
+                  onPress={() => {
+                    haptics.confirmed(0);
+                    setSheet(undefined);
+                  }}
+                  style={({ pressed }) => [
+                    setupStyles.sheetDoneButton,
+                    pressed && setupStyles.pressed,
+                  ]}
                 >
-                  <Text style={setupStyles.sheetDoneText}>Done</Text>
+                  <TideText
+                    style={{ color: colors["on-action"] }}
+                    variant="phone-body"
+                    weight={600}
+                  >
+                    Done
+                  </TideText>
                 </Pressable>
               </View>
             </Pressable>
@@ -1740,413 +1862,285 @@ function CaptureSetupForm({
 }
 
 function createRecordingSetupStyles(
-  tokens: ReturnType<typeof resolveDunaMobileTokens>,
+  colors: NativeColors,
+  tokens: NativeTokens,
 ) {
+  const card = {
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: tokens.radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+  } as const;
+  const iconTile = {
+    alignItems: "center",
+    backgroundColor: colors["surface-sunken"],
+    borderRadius: 12,
+    height: 40,
+    justifyContent: "center",
+    width: 40,
+  } as const;
+  const primary = {
+    alignItems: "center",
+    backgroundColor: colors.action,
+    borderRadius: tokens.radius.pill,
+    justifyContent: "center",
+    minHeight: 56,
+  } as const;
   return StyleSheet.create({
-    safe: { backgroundColor: tokens.ground, flex: 1 },
+    flex: { flex: 1, minWidth: 0 },
+    pressed: { opacity: 0.86, transform: [{ scale: 0.98 }] },
+    safe: { backgroundColor: colors["ground-site"], flex: 1 },
     header: {
       alignItems: "center",
-      backgroundColor: tokens.glassStrong,
-      borderBottomColor: tokens.hairline,
-      borderBottomWidth: mobileGrid.hairline,
+      backgroundColor: colors["ground-site"],
+      borderBottomColor: colors.line,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       flexDirection: "row",
-      minHeight: mobileGrid[12],
-      paddingHorizontal: mobileControl.pageInset,
+      paddingHorizontal: tokens.space["4"],
     },
     headerAction: {
       alignItems: "flex-start",
       justifyContent: "center",
-      minHeight: mobileControl.minimumTarget,
-      minWidth: mobileControl.minimumTarget,
+      minHeight: 44,
+      minWidth: 72,
     },
-    headerActionText: { color: tokens.text1, fontSize: 16, fontWeight: "500" },
-    headerTitle: {
-      color: tokens.text1,
-      flex: 1,
-      fontSize: 17,
-      fontWeight: "700",
-      textAlign: "center",
-    },
+    headerTitle: { flex: 1, textAlign: "center" },
     headerIconButton: {
-      alignItems: "center",
-      backgroundColor: tokens.surface1,
-      borderColor: tokens.hairline,
-      borderRadius: mobileControl.pillRadius,
-      borderWidth: mobileGrid.hairline,
-      height: mobileControl.iconButton,
+      alignItems: "flex-end",
+      height: 44,
       justifyContent: "center",
-      width: mobileControl.iconButton,
+      minWidth: 72,
     },
     content: {
-      gap: mobileGrid[6],
-      paddingBottom: 145,
-      paddingHorizontal: mobileControl.pageInset,
-      paddingTop: mobileGrid[6],
+      gap: tokens.space["6"],
+      paddingHorizontal: tokens.space["4"],
+      paddingTop: tokens.space["4"],
     },
-    heroCopy: { gap: mobileGrid[2] },
-    eyebrow: {
-      color: tokens.gold,
-      fontSize: 12,
-      fontWeight: "700",
-      letterSpacing: 1.1,
-    },
-    displayTitle: {
-      color: tokens.text1,
-      fontSize: 32,
-      fontWeight: "700",
-      letterSpacing: -0.8,
-      lineHeight: 37,
-    },
-    intro: { color: tokens.text3, fontSize: 16, lineHeight: 22 },
-    section: { gap: mobileGrid[2] },
-    sectionLabel: { color: tokens.text1, fontSize: 16, fontWeight: "700" },
+    intro: { gap: tokens.space["2"], padding: tokens.space["5"] },
+    section: { gap: tokens.space["3"] },
     segmentedControl: {
-      backgroundColor: tokens.inactiveFill,
-      borderRadius: mobileControl.cardRadius,
+      backgroundColor: colors["surface-sunken"],
+      borderRadius: tokens.radius.pill,
       flexDirection: "row",
-      minHeight: mobileControl.minimumTarget,
-      padding: mobileGrid.half,
+      minHeight: 48,
+      padding: 4,
     },
     segment: {
       alignItems: "center",
-      borderRadius: 17.5,
+      borderRadius: tokens.radius.pill,
       flex: 1,
       justifyContent: "center",
-      minHeight: mobileGrid[9],
-      paddingHorizontal: mobileGrid[1],
+      minHeight: 40,
+      paddingHorizontal: 4,
     },
     segmentSelected: {
-      backgroundColor: tokens.selectedFill,
-      borderColor: tokens.hairline,
-      borderWidth: mobileGrid.hairline,
+      backgroundColor: colors.surface,
+      borderColor: colors.line,
+      borderWidth: StyleSheet.hairlineWidth,
     },
-    segmentText: { color: tokens.text3, fontSize: 12, fontWeight: "500" },
-    segmentTextSelected: { color: tokens.text1, fontWeight: "700" },
     nameInput: {
-      backgroundColor: tokens.surface1,
-      borderColor: tokens.hairlineStrong,
-      borderRadius: mobileControl.nestedRadius,
-      borderWidth: mobileGrid.hairline,
-      color: tokens.text1,
-      fontSize: 16,
-      minHeight: mobileControl.minimumTarget,
-      paddingHorizontal: mobileGrid[3],
+      ...card,
+      borderColor: colors["line-strong"],
+      borderRadius: tokens.radius.field,
+      minHeight: 52,
+      paddingHorizontal: tokens.space["4"],
     },
     settingGrid: {
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: mobileGrid[2],
+      gap: tokens.space["3"],
     },
     destinationSection: {
-      backgroundColor: tokens.inactiveFill,
-      borderColor: tokens.hairline,
-      borderRadius: mobileControl.cardRadius,
-      borderWidth: mobileGrid.hairline,
-      gap: mobileGrid[3],
-      padding: mobileGrid[3],
+      ...card,
+      gap: tokens.space["3"],
+      padding: tokens.space["4"],
     },
     destinationHeading: {
       alignItems: "flex-start",
       flexDirection: "row",
-      gap: mobileGrid[3],
+      gap: tokens.space["3"],
     },
-    destinationIntro: {
-      color: tokens.text3,
-      fontSize: 13,
-      lineHeight: 18,
-      marginTop: mobileGrid[1],
-    },
-    youtubeActions: { gap: mobileGrid[2] },
+    youtubeActions: { gap: tokens.space["2"] },
     destinationControls: {
       alignItems: "center",
       flexDirection: "row",
-      gap: mobileGrid[1],
+      gap: tokens.space["1"],
     },
     youtubeDisconnectButton: {
       alignItems: "center",
-      borderRadius: mobileControl.pillRadius,
-      height: mobileControl.minimumTarget,
+      height: 44,
       justifyContent: "center",
-      width: mobileControl.minimumTarget,
+      width: 44,
     },
     youtubeLinkButton: {
       alignItems: "center",
-      backgroundColor: tokens.surface1,
-      borderColor: tokens.hairlineStrong,
-      borderRadius: mobileControl.nestedRadius,
-      borderWidth: mobileGrid.hairline,
+      borderColor: colors["line-strong"],
+      borderRadius: tokens.radius.pill,
+      borderWidth: StyleSheet.hairlineWidth,
       flexDirection: "row",
-      gap: mobileGrid[2],
+      gap: tokens.space["2"],
       justifyContent: "center",
-      minHeight: mobileControl.minimumTarget,
-      paddingHorizontal: mobileGrid[3],
-    },
-    youtubeLinkButtonText: {
-      color: tokens.text1,
-      fontSize: 14,
-      fontWeight: "700",
+      minHeight: 48,
+      paddingHorizontal: tokens.space["4"],
     },
     settingTile: {
-      alignItems: "stretch",
-      backgroundColor: tokens.inactiveFill,
-      borderColor: tokens.hairline,
-      borderRadius: mobileControl.cardRadius,
-      borderWidth: mobileGrid.hairline,
+      ...card,
       flexBasis: "47%",
       flexGrow: 1,
-      gap: mobileGrid[2],
-      minHeight: mobileGrid[12] + mobileGrid[12],
-      padding: mobileGrid[3],
+      gap: tokens.space["3"],
+      minHeight: 112,
+      padding: tokens.space["4"],
     },
     settingTileHeader: {
       alignItems: "center",
       flexDirection: "row",
       justifyContent: "space-between",
     },
-    settingIcon: {
-      alignItems: "center",
-      backgroundColor: tokens.surface1,
-      borderRadius: mobileControl.nestedRadius,
-      height: mobileGrid[9],
-      justifyContent: "center",
-      width: mobileGrid[9],
-    },
-    settingCopy: { flex: 1, gap: mobileGrid[1], minWidth: 0 },
-    settingLabel: {
-      color: tokens.text3,
-      fontSize: 12,
-      fontWeight: "700",
-      letterSpacing: 0.7,
-      textTransform: "uppercase",
-    },
-    settingValue: { color: tokens.text1, fontSize: 15, fontWeight: "500" },
+    settingIcon: iconTile,
+    settingCopy: { flex: 1, gap: 2, minWidth: 0 },
     detailsRow: {
+      ...card,
       alignItems: "center",
-      backgroundColor: tokens.surface1,
-      borderColor: tokens.hairline,
-      borderRadius: mobileControl.cardRadius,
-      borderWidth: mobileGrid.hairline,
       flexDirection: "row",
-      gap: mobileGrid[3],
-      minHeight: mobileGrid[10] + mobileGrid[5],
-      padding: mobileGrid[3],
+      gap: tokens.space["3"],
+      minHeight: 64,
+      padding: tokens.space["4"],
     },
-    detailsIcon: {
-      alignItems: "center",
-      backgroundColor: tokens.sandUnderlay,
-      borderRadius: mobileControl.nestedRadius,
-      height: mobileGrid[9],
-      justifyContent: "center",
-      width: mobileGrid[9],
-    },
-    detailsTitle: { color: tokens.text1, fontSize: 16, fontWeight: "700" },
-    detailsBody: {
-      color: tokens.text3,
-      fontSize: 13,
-      lineHeight: 18,
-      marginTop: mobileGrid[1],
-    },
+    detailsIcon: iconTile,
     aiNote: {
       alignItems: "flex-start",
       flexDirection: "row",
-      gap: mobileGrid[2],
-      paddingHorizontal: mobileGrid[2],
+      gap: tokens.space["2"],
+      paddingHorizontal: tokens.space["1"],
     },
-    aiNoteText: { color: tokens.text3, flex: 1, fontSize: 13, lineHeight: 18 },
     footer: {
-      backgroundColor: tokens.glassStrong,
-      borderTopColor: tokens.hairline,
-      borderTopWidth: mobileGrid.hairline,
+      backgroundColor: colors["ground-site"],
+      borderTopColor: colors.line,
+      borderTopWidth: StyleSheet.hairlineWidth,
       bottom: 0,
-      gap: mobileGrid[2],
+      gap: tokens.space["2"],
       left: 0,
-      paddingBottom: mobileGrid[4],
-      paddingHorizontal: mobileControl.pageInset,
-      paddingTop: mobileGrid[3],
+      paddingHorizontal: tokens.space["4"],
+      paddingBottom: tokens.space["4"],
+      paddingTop: tokens.space["3"],
       position: "absolute",
       right: 0,
     },
-    validationText: {
-      color: tokens.flareText,
-      fontSize: 12,
-      lineHeight: 15,
-      textAlign: "center",
-    },
+    validationText: { textAlign: "center" },
     continueButton: {
-      alignItems: "center",
-      backgroundColor: tokens.buttonPrimaryBackground,
-      borderRadius: mobileControl.cardRadius,
+      ...primary,
       flexDirection: "row",
-      justifyContent: "space-between",
-      minHeight: mobileControl.primaryTarget,
-      paddingHorizontal: mobileGrid[4],
+      gap: tokens.space["2"],
+      paddingHorizontal: tokens.space["5"],
     },
-    continueButtonDisabled: { opacity: 0.38 },
-    continueText: {
-      color: tokens.buttonPrimaryForeground,
-      fontSize: 16,
-      fontWeight: "700",
-    },
+    continueButtonDisabled: { opacity: 0.4 },
     sheetBackdrop: {
-      backgroundColor: tokens.scrim,
+      backgroundColor: colors.scrim,
       flex: 1,
       justifyContent: "flex-end",
     },
     sheet: {
-      backgroundColor: tokens.ground,
-      borderTopLeftRadius: mobileControl.sheetRadius,
-      borderTopRightRadius: mobileControl.sheetRadius,
-      gap: mobileGrid[4],
-      paddingBottom: mobileGrid[7],
-      paddingHorizontal: mobileControl.pageInset,
-      paddingTop: mobileGrid[2],
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: tokens.radius.panel,
+      borderTopRightRadius: tokens.radius.panel,
+      gap: tokens.space["4"],
+      paddingBottom: tokens.space["8"],
+      paddingHorizontal: tokens.space["4"],
+      paddingTop: tokens.space["2"],
     },
     sheetTall: {
-      backgroundColor: tokens.ground,
-      borderTopLeftRadius: mobileControl.sheetRadius,
-      borderTopRightRadius: mobileControl.sheetRadius,
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: tokens.radius.panel,
+      borderTopRightRadius: tokens.radius.panel,
+      gap: tokens.space["3"],
       maxHeight: "88%",
-      paddingTop: mobileGrid[2],
+      paddingTop: tokens.space["2"],
     },
+    sheetInset: { paddingHorizontal: tokens.space["4"] },
     sheetHandle: {
       alignSelf: "center",
-      backgroundColor: tokens.hairlineStrong,
-      borderRadius: mobileControl.pillRadius,
-      height: mobileGrid[1],
-      width: mobileGrid[8],
+      backgroundColor: colors["line-strong"],
+      borderRadius: tokens.radius.pill,
+      height: 4,
+      width: 36,
     },
     sheetHeader: {
       alignItems: "flex-start",
       flexDirection: "row",
-      gap: mobileGrid[3],
-    },
-    sheetTitle: { color: tokens.text1, fontSize: 24, fontWeight: "700" },
-    sheetDescription: {
-      color: tokens.text3,
-      fontSize: 14,
-      lineHeight: 20,
-      marginTop: mobileGrid[1],
+      gap: tokens.space["3"],
     },
     sheetClose: {
       alignItems: "center",
-      backgroundColor: tokens.inactiveFill,
-      borderRadius: mobileControl.pillRadius,
-      height: mobileControl.minimumTarget,
+      backgroundColor: colors["surface-sunken"],
+      borderRadius: tokens.radius.pill,
+      height: 44,
       justifyContent: "center",
-      width: mobileControl.minimumTarget,
+      width: 44,
     },
-    sheetOptionList: { gap: mobileGrid[2] },
+    sheetOptionList: { gap: tokens.space["2"] },
     sheetOption: {
+      ...card,
       alignItems: "center",
-      backgroundColor: tokens.surface1,
-      borderColor: tokens.hairline,
-      borderRadius: mobileControl.cardRadius,
-      borderWidth: mobileGrid.hairline,
+      borderRadius: tokens.radius.field,
       flexDirection: "row",
-      gap: mobileGrid[3],
-      minHeight: mobileGrid[12] + mobileGrid[3],
-      padding: mobileGrid[3],
+      gap: tokens.space["3"],
+      minHeight: 64,
+      padding: tokens.space["3"],
     },
-    sheetOptionSelected: { borderColor: tokens.buttonPrimaryBackground },
-    sheetOptionIcon: {
-      alignItems: "center",
-      backgroundColor: tokens.inactiveFill,
-      borderRadius: mobileControl.nestedRadius,
-      height: mobileGrid[9],
-      justifyContent: "center",
-      width: mobileGrid[9],
-    },
-    sheetOptionTitle: { color: tokens.text1, fontSize: 16, fontWeight: "700" },
-    sheetOptionDetail: {
-      color: tokens.text3,
-      fontSize: 13,
-      lineHeight: 18,
-      marginTop: mobileGrid[1],
-    },
+    sheetOptionSelected: { borderColor: colors.action, borderWidth: 1.5 },
+    sheetOptionIcon: iconTile,
     radio: {
       alignItems: "center",
-      borderColor: tokens.hairlineStrong,
-      borderRadius: mobileControl.pillRadius,
+      borderColor: colors["line-strong"],
+      borderRadius: tokens.radius.pill,
       borderWidth: 1.5,
-      height: mobileGrid[5],
+      height: 22,
       justifyContent: "center",
-      width: mobileGrid[5],
+      width: 22,
     },
     radioSelected: {
-      backgroundColor: tokens.buttonPrimaryBackground,
-      borderColor: tokens.buttonPrimaryBackground,
+      backgroundColor: colors.action,
+      borderColor: colors.action,
     },
-    iconColor: { color: tokens.text1 },
-    mutedIconColor: { color: tokens.text3 },
-    selectedIconColor: { color: tokens.buttonPrimaryForeground },
     advancedContent: {
-      gap: mobileGrid[5],
-      paddingBottom: mobileGrid[4],
-      paddingHorizontal: mobileControl.pageInset,
-      paddingTop: mobileGrid[4],
+      gap: tokens.space["5"],
+      paddingBottom: tokens.space["4"],
+      paddingHorizontal: tokens.space["4"],
+      paddingTop: tokens.space["2"],
     },
-    inlineChoices: { gap: mobileGrid[2] },
+    inlineChoices: { gap: tokens.space["2"] },
     inlineChoice: {
       alignItems: "center",
-      backgroundColor: tokens.surface1,
-      borderColor: tokens.hairlineStrong,
-      borderRadius: mobileControl.nestedRadius,
-      borderWidth: mobileGrid.hairline,
-      justifyContent: "center",
-      minHeight: mobileControl.minimumTarget,
-      paddingHorizontal: mobileGrid[3],
+      borderColor: colors["line-strong"],
+      borderRadius: tokens.radius.field,
+      borderWidth: StyleSheet.hairlineWidth,
+      flexDirection: "row",
+      gap: tokens.space["2"],
+      justifyContent: "space-between",
+      minHeight: 48,
+      paddingHorizontal: tokens.space["4"],
     },
     inlineChoiceSelected: {
-      backgroundColor: tokens.buttonPrimaryBackground,
-      borderColor: tokens.buttonPrimaryBackground,
+      backgroundColor: colors.action,
+      borderColor: colors.action,
     },
-    inlineChoiceText: { color: tokens.text1, fontSize: 14, fontWeight: "500" },
-    inlineChoiceTextSelected: {
-      color: tokens.buttonPrimaryForeground,
-      fontWeight: "700",
-    },
-    disclosureText: { color: tokens.text3, fontSize: 12, lineHeight: 17 },
     advancedToggle: {
+      ...card,
       alignItems: "center",
-      backgroundColor: tokens.surface1,
-      borderColor: tokens.hairline,
-      borderRadius: mobileControl.cardRadius,
-      borderWidth: mobileGrid.hairline,
+      borderRadius: tokens.radius.field,
       flexDirection: "row",
-      gap: mobileGrid[3],
-      minHeight: mobileGrid[12] + mobileGrid[4],
-      padding: mobileGrid[3],
-    },
-    advancedToggleTitle: {
-      color: tokens.text1,
-      fontSize: 15,
-      fontWeight: "700",
-    },
-    advancedToggleBody: {
-      color: tokens.text3,
-      fontSize: 12,
-      lineHeight: 17,
-      marginTop: mobileGrid[1],
+      gap: tokens.space["3"],
+      minHeight: 64,
+      padding: tokens.space["4"],
     },
     sheetFooter: {
-      borderTopColor: tokens.hairline,
-      borderTopWidth: mobileGrid.hairline,
-      paddingBottom: mobileGrid[5],
-      paddingHorizontal: mobileControl.pageInset,
-      paddingTop: mobileGrid[3],
+      borderTopColor: colors.line,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      paddingBottom: tokens.space["6"],
+      paddingHorizontal: tokens.space["4"],
+      paddingTop: tokens.space["3"],
     },
-    sheetDoneButton: {
-      alignItems: "center",
-      backgroundColor: tokens.buttonPrimaryBackground,
-      borderRadius: mobileControl.cardRadius,
-      justifyContent: "center",
-      minHeight: mobileControl.primaryTarget,
-    },
-    sheetDoneText: {
-      color: tokens.buttonPrimaryForeground,
-      fontSize: 16,
-      fontWeight: "700",
-    },
+    sheetDoneButton: primary,
   });
 }
 
@@ -3349,10 +3343,10 @@ function CourtOverlay({
     setSize({ width, height });
   };
   const color = guidance?.acceptable
-    ? palette.positive
+    ? night.positive
     : guidance?.groundPlaneDetected || geometry.mode !== "automatic"
-      ? palette.sand
-      : "rgba(255,255,255,0.82)";
+      ? brand.dune
+      : night["on-sf-muted"];
   const points = geometry.corners;
   const [topLeft, topRight, bottomRight, bottomLeft] = points;
   const centerFar = interpolatePoint(topLeft!, topRight!, 0.5);
@@ -3443,7 +3437,7 @@ function CourtOverlay({
             <>
               {alignmentCorners.map((point, index) => (
                 <CourtLine
-                  color={palette.sand}
+                  color={brand.dune}
                   dashed
                   end={alignmentCorners[(index + 1) % 4]!}
                   key={`alignment-${index}`}
@@ -3453,7 +3447,7 @@ function CourtOverlay({
                 />
               ))}
               <CourtLine
-                color={palette.sand}
+                color={brand.dune}
                 dashed
                 end={alignmentNetEnd!}
                 opacity={0.46}
@@ -3462,14 +3456,21 @@ function CourtOverlay({
               />
               <View
                 style={[
-                  styles.alignmentNetLabel,
+                  captureStyles.netLabel,
                   {
                     left: alignmentNetCenter!.x * size.width - 25,
                     top: alignmentNetCenter!.y * size.height - 13,
                   },
                 ]}
               >
-                <Text style={styles.alignmentNetLabelText}>NET</Text>
+                <TideText
+                  maxFontSizeMultiplier={1.2}
+                  style={{ color: brand.dune }}
+                  variant="micro"
+                  weight={600}
+                >
+                  Net
+                </TideText>
               </View>
             </>
           )}
@@ -3487,14 +3488,14 @@ function CourtOverlay({
             geometry.antennaPoints && (
               <>
                 <CourtLine
-                  color={palette.sand}
+                  color={brand.dune}
                   end={geometry.antennaPoints[0]}
                   size={size}
                   start={geometry.netTopLine[0]}
                   thickness={4}
                 />
                 <CourtLine
-                  color={palette.sand}
+                  color={brand.dune}
                   end={geometry.antennaPoints[1]}
                   size={size}
                   start={geometry.netTopLine[1]}
@@ -3578,27 +3579,39 @@ function CalibrationAnchor({
   );
   const display = clampedScreenPoint(point);
   const offscreen = !isCapturePointVisible(point);
+  const ring =
+    tone === "net"
+      ? brand.dune
+      : tone === "antenna"
+        ? brand.hardwood
+        : brand.salt;
   return (
     <View
       {...responder.panHandlers}
       accessibilityLabel={`${label} ${offscreen ? "outside the current frame" : "anchor"}`}
       accessibilityRole="adjustable"
       style={[
-        styles.calibrationAnchor,
-        tone === "net" && styles.calibrationAnchorNet,
-        tone === "antenna" && styles.calibrationAnchorAntenna,
-        offscreen && styles.calibrationAnchorOffscreen,
+        captureStyles.anchor,
+        { borderColor: ring },
+        offscreen && captureStyles.anchorOffscreen,
         {
           left: display.x * size.width - 27,
           top: display.y * size.height - 27,
         },
       ]}
     >
-      <View style={styles.calibrationAnchorCore} />
-      <Text style={styles.calibrationAnchorLabel}>
-        {label}
-        {offscreen ? " ↘" : ""}
-      </Text>
+      <View style={[captureStyles.anchorCore, { backgroundColor: ring }]} />
+      <View pointerEvents="none" style={captureStyles.anchorLabel}>
+        <TideText
+          maxFontSizeMultiplier={1.2}
+          numberOfLines={1}
+          style={{ color: night["on-sf"] }}
+          variant="micro"
+          weight={600}
+        >
+          {label}
+        </TideText>
+      </View>
     </View>
   );
 }
@@ -3634,174 +3647,236 @@ function CourtCalibrationEditor({
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const hasNet = Boolean(geometry.netTopLine);
+  const presets: readonly {
+    readonly label: string;
+    readonly selected?: boolean;
+    readonly disabled?: boolean;
+    readonly apply: () => void;
+  }[] = [
+    { label: "Auto detect", apply: () => onChange(automaticGeometry) },
+    {
+      label: "Near line off-screen",
+      apply: () => onChange(withNearLineOffscreen(geometry)),
+    },
+    {
+      label: "All lines visible",
+      apply: () => onChange(withFullCourtVisible(geometry)),
+    },
+    {
+      label: hasNet ? "Clear net" : "Mark net top",
+      selected: hasNet,
+      apply: () =>
+        onChange(
+          hasNet
+            ? {
+                ...geometry,
+                netTopLine: undefined,
+                antennaPoints: undefined,
+                edgeVisibility: edgeVisibility(geometry.corners),
+                mode: "manual",
+              }
+            : defaultNetTop(geometry),
+        ),
+    },
+    {
+      label: "Antennas",
+      selected: Boolean(geometry.antennaPoints),
+      disabled: !hasNet,
+      apply: () => onChange(toggleAntennas(geometry, !geometry.antennaPoints)),
+    },
+  ];
   return (
-    <View
-      onLayout={(event) => {
-        const { width, height } = event.nativeEvent.layout;
-        setSize({ width, height });
-      }}
-      style={styles.calibrationEditor}
-    >
-      <View pointerEvents="none" style={styles.calibrationEditorShade} />
-      <CourtOverlay forceVisible geometry={geometry} guidance={guidance} />
-      {size.width > 0 &&
-        geometry.corners.map((corner, index) => (
+    <ThemeOverride theme="dark">
+      <View
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          setSize({ width, height });
+        }}
+        style={captureStyles.editor}
+      >
+        <View pointerEvents="none" style={captureStyles.editorShade} />
+        <CourtOverlay forceVisible geometry={geometry} guidance={guidance} />
+        {size.width > 0 &&
+          geometry.corners.map((corner, index) => (
+            <CalibrationAnchor
+              key={`corner-${index}`}
+              label={
+                ["Far left", "Far right", "Near right", "Near left"][index]!
+              }
+              onMove={(next) =>
+                onChange(
+                  moveCourtCorner(geometry, index as CourtCornerIndex, next),
+                )
+              }
+              point={corner}
+              size={size}
+            />
+          ))}
+        {size.width > 0 &&
+          geometry.netTopLine?.map((anchor, index) => (
+            <CalibrationAnchor
+              key={`net-${index}`}
+              label={index === 0 ? "Net left" : "Net right"}
+              onMove={(next) =>
+                onChange(moveNetTopAnchor(geometry, index as 0 | 1, next))
+              }
+              point={anchor}
+              size={size}
+              tone="net"
+            />
+          ))}
+        {size.width > 0 && geometry.netTopLine && (
           <CalibrationAnchor
-            key={`corner-${index}`}
-            label={["FAR L", "FAR R", "NEAR R", "NEAR L"][index]!}
-            onMove={(next) =>
-              onChange(
-                moveCourtCorner(geometry, index as CourtCornerIndex, next),
-              )
-            }
-            point={corner}
-            size={size}
-          />
-        ))}
-      {size.width > 0 &&
-        geometry.netTopLine?.map((anchor, index) => (
-          <CalibrationAnchor
-            key={`net-${index}`}
-            label={index === 0 ? "NET L" : "NET R"}
-            onMove={(next) =>
-              onChange(moveNetTopAnchor(geometry, index as 0 | 1, next))
-            }
-            point={anchor}
+            label="Move net"
+            onMove={(next) => onChange(moveNetTopLine(geometry, next))}
+            point={interpolatePoint(
+              geometry.netTopLine[0],
+              geometry.netTopLine[1],
+              0.5,
+            )}
             size={size}
             tone="net"
           />
-        ))}
-      {size.width > 0 && geometry.netTopLine && (
-        <CalibrationAnchor
-          label="MOVE NET"
-          onMove={(next) => onChange(moveNetTopLine(geometry, next))}
-          point={interpolatePoint(
-            geometry.netTopLine[0],
-            geometry.netTopLine[1],
-            0.5,
-          )}
-          size={size}
-          tone="net"
-        />
-      )}
-      {size.width > 0 &&
-        geometry.antennaPoints?.map((anchor, index) => (
-          <CalibrationAnchor
-            key={`antenna-${index}`}
-            label={index === 0 ? "ANT L" : "ANT R"}
-            onMove={(next) =>
-              onChange(moveAntennaAnchor(geometry, index as 0 | 1, next))
-            }
-            point={anchor}
-            size={size}
-            tone="antenna"
-          />
-        ))}
-      <SafeAreaView pointerEvents="box-none" style={styles.calibrationEditorUi}>
-        <View style={styles.calibrationEditorHeader}>
-          <Pressable
-            onPress={onCancel}
-            style={styles.calibrationEditorHeaderButton}
-          >
-            <Text style={styles.calibrationEditorHeaderButtonText}>Cancel</Text>
-          </Pressable>
-          <View style={styles.calibrationEditorHeading}>
-            <Text style={styles.calibrationEditorEyebrow}>
-              COURT CALIBRATION
-            </Text>
-            <Text style={styles.calibrationEditorTitle}>
-              Match the real lines
-            </Text>
-          </View>
-          <Pressable onPress={onSave} style={styles.calibrationEditorSave}>
-            <Text style={styles.calibrationEditorSaveText}>Save</Text>
-          </Pressable>
-        </View>
-        <View style={styles.calibrationEditorBottom}>
-          <Text style={styles.calibrationEditorHelp}>
-            Drag court corners, net tape, and antenna tips. A boundary can sit
-            beyond the screen—Duna keeps its geometry without blocking capture.
-          </Text>
-          <ScrollView
-            contentContainerStyle={styles.calibrationPresetRow}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-          >
-            <Pressable
-              onPress={() => onChange(automaticGeometry)}
-              style={styles.calibrationPreset}
-            >
-              <Text style={styles.calibrationPresetText}>Auto detect</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => onChange(withNearLineOffscreen(geometry))}
-              style={styles.calibrationPreset}
-            >
-              <Text style={styles.calibrationPresetText}>
-                Near line off-screen
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => onChange(withFullCourtVisible(geometry))}
-              style={styles.calibrationPreset}
-            >
-              <Text style={styles.calibrationPresetText}>
-                All lines visible
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() =>
-                onChange(
-                  hasNet
-                    ? {
-                        ...geometry,
-                        netTopLine: undefined,
-                        antennaPoints: undefined,
-                        edgeVisibility: edgeVisibility(geometry.corners),
-                        mode: "manual",
-                      }
-                    : defaultNetTop(geometry),
-                )
+        )}
+        {size.width > 0 &&
+          geometry.antennaPoints?.map((anchor, index) => (
+            <CalibrationAnchor
+              key={`antenna-${index}`}
+              label={index === 0 ? "Antenna left" : "Antenna right"}
+              onMove={(next) =>
+                onChange(moveAntennaAnchor(geometry, index as 0 | 1, next))
               }
-              style={[
-                styles.calibrationPreset,
-                hasNet && styles.calibrationPresetSelected,
+              point={anchor}
+              size={size}
+              tone="antenna"
+            />
+          ))}
+        <SafeAreaView pointerEvents="box-none" style={captureStyles.editorUi}>
+          <View style={captureStyles.top}>
+            <Pressable
+              accessibilityLabel="Cancel court changes"
+              accessibilityRole="button"
+              onPress={() => {
+                void Haptics.selectionAsync();
+                onCancel();
+              }}
+              style={({ pressed }) => [
+                captureStyles.glassPill,
+                captureStyles.topPill,
+                pressed && captureStyles.pressed,
               ]}
             >
-              <Text style={styles.calibrationPresetText}>
-                {hasNet ? "Clear net" : "Mark net top"}
-              </Text>
+              <TideText
+                style={{ color: night["on-sf"] }}
+                variant="phone-meta"
+                weight={600}
+              >
+                Cancel
+              </TideText>
             </Pressable>
+            <View style={[captureStyles.glassPill, captureStyles.status]}>
+              <TideText
+                accessibilityRole="header"
+                maxFontSizeMultiplier={1.4}
+                numberOfLines={1}
+                style={{ color: night["on-sf"] }}
+                variant="phone-meta"
+                weight={600}
+              >
+                Match the real lines
+              </TideText>
+            </View>
             <Pressable
-              disabled={!hasNet}
-              onPress={() =>
-                onChange(toggleAntennas(geometry, !geometry.antennaPoints))
-              }
-              style={[
-                styles.calibrationPreset,
-                geometry.antennaPoints && styles.calibrationPresetSelected,
-                !hasNet && styles.disabled,
+              accessibilityLabel="Save court lines"
+              accessibilityRole="button"
+              onPress={onSave}
+              style={({ pressed }) => [
+                captureStyles.solidPill,
+                captureStyles.topPill,
+                pressed && captureStyles.pressed,
               ]}
             >
-              <Text style={styles.calibrationPresetText}>Antennas</Text>
+              <Icon color={brand["night-court"]} name="check" size="inline" />
+              <TideText
+                style={{ color: brand["night-court"] }}
+                variant="phone-meta"
+                weight={600}
+              >
+                Save
+              </TideText>
             </Pressable>
-          </ScrollView>
-          <View style={styles.calibrationEditorStatus}>
-            <Text style={styles.calibrationEditorStatusText}>
-              {visibleCornerCount(geometry)}/4 corners visible ·{" "}
-              {hasNet ? "net marked" : "net not marked"}
-            </Text>
-            <Text style={styles.calibrationEditorStatusMeta}>
-              {geometry.mode === "automatic"
-                ? "Automatic"
-                : geometry.mode === "assisted"
-                  ? "Assisted"
-                  : "Manual"}
-            </Text>
           </View>
-        </View>
-      </SafeAreaView>
-    </View>
+          <View style={[captureStyles.pane, captureStyles.editorBottom]}>
+            <TideText
+              style={{ color: night["on-sf-muted"] }}
+              variant="phone-meta"
+            >
+              Drag the court corners, net tape and antenna tips. A line can sit
+              beyond the screen; Duna keeps it without blocking recording.
+            </TideText>
+            <ScrollView
+              contentContainerStyle={captureStyles.presets}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+            >
+              {presets.map((preset) => (
+                <Pressable
+                  accessibilityLabel={preset.label}
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    disabled: Boolean(preset.disabled),
+                    selected: Boolean(preset.selected),
+                  }}
+                  disabled={preset.disabled}
+                  key={preset.label}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    preset.apply();
+                  }}
+                  style={({ pressed }) => [
+                    preset.selected
+                      ? captureStyles.solidPill
+                      : captureStyles.glassPill,
+                    preset.disabled && captureStyles.disabled,
+                    pressed && captureStyles.pressed,
+                  ]}
+                >
+                  <TideText
+                    style={{
+                      color: preset.selected
+                        ? brand["night-court"]
+                        : night["on-sf"],
+                    }}
+                    variant="phone-meta"
+                    weight={600}
+                  >
+                    {preset.label}
+                  </TideText>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <View style={captureStyles.rowBetween}>
+              <TideText
+                style={{ color: night["on-sf"] }}
+                variant="phone-meta"
+                weight={600}
+              >
+                {`${visibleCornerCount(geometry)}/4 corners visible · ${
+                  hasNet ? "net marked" : "net not marked"
+                }`}
+              </TideText>
+              <StatusChip size="sm">
+                {geometry.mode === "automatic"
+                  ? "Automatic"
+                  : geometry.mode === "assisted"
+                    ? "Assisted"
+                    : "Manual"}
+              </StatusChip>
+            </View>
+          </View>
+        </SafeAreaView>
+      </View>
+    </ThemeOverride>
   );
 }
 
@@ -5440,528 +5515,815 @@ function CaptureExperience({
     );
   }
 
-  return (
-    <View style={styles.captureRoot}>
-      {orientationLockState === "locking" ? (
-        <View style={styles.orientationLoading}>
-          <ActivityIndicator color={palette.sand} />
-          <Text style={styles.orientationLoadingText}>
-            Opening {form.orientation} recorder…
-          </Text>
-        </View>
-      ) : mode === "record" ? (
-        <View style={frameBox}>
-          <RecorderView fill style={StyleSheet.absoluteFill} />
-          <CourtOverlay geometry={courtGeometry} guidance={guidance} />
-        </View>
-      ) : (
-        <DunaVideoCaptureView
-          audioEnabled={form.hasAudio}
-          courtLengthMeters={visionSettings.courtLengthMeters}
-          courtWidthMeters={visionSettings.courtWidthMeters}
-          netHeightMeters={visionSettings.netHeightMeters}
-          preferredOrientation={form.orientation}
-          onCaptureError={(event) =>
-            reportCaptureError(event.nativeEvent.message)
-          }
-          onCaptureHealth={(event) => handleCaptureHealth(event.nativeEvent)}
-          onGuidance={(event) => handleGuidance(event.nativeEvent)}
-          onPreview={(event) =>
-            uploadPreview(
-              event.nativeEvent.jpegBase64,
-              event.nativeEvent.capturedAt,
-            )
-          }
-          onStreamState={(event) => {
-            const next = event.nativeEvent.state;
-            const wasActive = activeRef.current;
-            setStreamState(next);
-            if (event.nativeEvent.transport) {
-              setStreamTransport(event.nativeEvent.transport);
-            }
-            if (next === "connecting" || next === "live") {
-              activeRef.current = true;
-              if (next === "live") setCaptureError(undefined);
-            }
-            if (next === "stopped") {
-              activeRef.current = false;
-              setRecording(false);
-              if (wasActive && !expectedStreamStopRef.current) {
-                void finalizeInterruptedLiveStream();
-              }
-            }
-          }}
-          style={StyleSheet.absoluteFill}
+  const lowBattery = Boolean(
+    captureHealth &&
+    captureHealth.batteryPercent >= 0 &&
+    captureHealth.batteryPercent <= 3 &&
+    !captureHealth.batteryCharging,
+  );
+  const broadcasting = mode === "live" && streamState === "live";
+  const statusText =
+    captureHealth?.state === "recovering" ||
+    captureHealth?.state === "interrupted"
+      ? "Camera recovering"
+      : captureHealth?.state === "preparing"
+        ? "Starting camera"
+        : recording
+          ? "Recording"
+          : streamState === "live"
+            ? `Live · ${streamTransport?.toUpperCase() ?? "video"}`
+            : streamState === "connecting"
+              ? "Connecting"
+              : mode === "live"
+                ? "Live setup"
+                : "Camera guide";
+  const shutterDisabled =
+    !permissionsReady ||
+    busy ||
+    (!isActive && guidance?.orientationMatches === false);
+  const shutterLabel = isActive
+    ? mode === "live"
+      ? "End stream"
+      : "Stop recording"
+    : mode === "live"
+      ? guidance?.orientationMatches === false
+        ? `Rotate to ${form.orientation}`
+        : guidance?.acceptable
+          ? "Lock + go live"
+          : "Go live"
+      : guidance?.orientationMatches === false
+        ? `Rotate to ${form.orientation}`
+        : guidance?.acceptable
+          ? "Lock + record"
+          : "Record";
+  const courtHeadlineText =
+    mode === "record"
+      ? courtHeadline(guidance, form.orientation)
+      : guidance?.orientationMatches === false
+        ? `Rotate to ${form.orientation}`
+        : guidance?.foregroundObstructionLikely
+          ? "View may be obstructed"
+          : guidance?.courtDetected
+            ? "Court locked"
+            : guidance?.netDetected
+              ? "Net found · widen the frame"
+              : guidance?.groundPlaneDetected
+                ? "Ground mapped · find the net"
+                : "Map the court";
+  const signals = [
+    { label: "Ground", on: Boolean(guidance?.groundPlaneDetected) },
+    { label: "Net", on: Boolean(courtGeometry.netTopLine) },
+    {
+      label: guidance?.courtDetected
+        ? `${visibleCornerCount(courtGeometry)}/4 corners`
+        : "Court",
+      on: Boolean(guidance?.courtDetected),
+    },
+  ];
+  const noticeIcon: Record<
+    CaptureNoticeTone,
+    { name: GlyphName; color: string }
+  > = {
+    error: { name: "alert", color: night.danger },
+    info: { name: "info", color: night["on-sf"] },
+    success: { name: "check", color: night.positive },
+    warning: { name: "alert", color: night.warning },
+  };
+
+  const guidanceCard = !isActive ? (
+    <View
+      accessibilityLabel={`${courtHeadlineText}. Quality ${guidance?.qualityScore ?? 0} of 100.`}
+      style={[captureStyles.pane, captureStyles.guidance]}
+      testID="capture-guidance"
+    >
+      <View style={captureStyles.row}>
+        <Icon
+          color={guidance?.acceptable ? night.positive : night["on-sf-muted"]}
+          name={guidance?.acceptable ? "check" : "locate"}
+          size="control"
         />
-      )}
-      {mode === "live" && (
-        <CourtOverlay geometry={courtGeometry} guidance={guidance} />
-      )}
-      {!!captureNotice && (
-        <Animated.View
-          accessibilityLiveRegion="polite"
-          key={captureNotice.id}
-          pointerEvents="none"
-          style={[
-            styles.captureNoticeHost,
-            {
-              opacity: captureNoticeOpacity,
-              top: insets.top + (isLandscapeViewport ? 64 : 76),
-              transform: [{ translateY: captureNoticeTranslateY }],
-            },
+        <View style={captureStyles.flex}>
+          <TideText
+            style={{
+              color: guidance?.acceptable ? night.positive : night["on-sf"],
+            }}
+            variant="phone-body"
+            weight={600}
+          >
+            {courtHeadlineText}
+          </TideText>
+          <TideText
+            numberOfLines={2}
+            style={{ color: night["on-sf-muted"] }}
+            variant="phone-meta"
+          >
+            {guidance?.orientationMatches === false
+              ? `Rotate your phone to ${form.orientation} to start, or restart in ${guidance.deviceOrientation === "unknown" || !guidance.deviceOrientation ? "the phone's current" : guidance.deviceOrientation} mode.`
+              : (guidance?.warnings[0] ??
+                "Aim at the net and move slowly for a spatial lock.")}
+          </TideText>
+        </View>
+        <View style={captureStyles.score}>
+          <TideText
+            maxFontSizeMultiplier={1.4}
+            style={{ color: night["on-sf"] }}
+            tabular
+            variant="phone-heading"
+          >
+            {String(guidance?.qualityScore ?? 0)}
+          </TideText>
+          <TideText
+            maxFontSizeMultiplier={1.4}
+            style={{ color: night["on-sf-muted"] }}
+            variant="micro"
+          >
+            Quality
+          </TideText>
+        </View>
+      </View>
+      {guidance?.orientationMatches === false &&
+        guidance.deviceOrientation !== "unknown" &&
+        guidance.deviceOrientation && (
+          <Pressable
+            accessibilityLabel={`Restart in ${guidance.deviceOrientation}`}
+            accessibilityRole="button"
+            onPress={() => {
+              void Haptics.selectionAsync();
+              onRestartOrientation(
+                guidance.deviceOrientation as "landscape" | "portrait",
+              );
+            }}
+            style={({ pressed }) => [
+              captureStyles.solidPill,
+              pressed && captureStyles.pressed,
+            ]}
+          >
+            <Icon
+              color={brand["night-court"]}
+              name="side-switch"
+              size="inline"
+            />
+            <TideText
+              style={{ color: brand["night-court"] }}
+              variant="phone-meta"
+              weight={600}
+            >
+              Restart in {guidance.deviceOrientation}
+            </TideText>
+          </Pressable>
+        )}
+      <View style={captureStyles.signals}>
+        {signals.map((signal) => (
+          <View
+            accessibilityLabel={`${signal.label}: ${signal.on ? "found" : "not found yet"}`}
+            accessible
+            key={signal.label}
+            style={captureStyles.signal}
+          >
+            <Icon
+              color={signal.on ? night.positive : night["on-sf-muted"]}
+              name={signal.on ? "check" : "minus"}
+              size="chip"
+            />
+            <TideText
+              maxFontSizeMultiplier={1.4}
+              style={{
+                color: signal.on ? night["on-sf"] : night["on-sf-muted"],
+              }}
+              variant="phone-meta"
+              weight={600}
+            >
+              {signal.label}
+            </TideText>
+          </View>
+        ))}
+      </View>
+      <View style={captureStyles.signals}>
+        {mode === "record" && (
+          <Pressable
+            accessibilityLabel="Measure the camera's height with LiDAR"
+            accessibilityRole="button"
+            accessibilityState={{ busy: measuringHeight }}
+            disabled={measuringHeight}
+            onPress={() => void measureCameraHeight()}
+            style={({ pressed }) => [
+              captureStyles.glassPill,
+              pressed && captureStyles.pressed,
+            ]}
+          >
+            <Icon color={night["on-sf"]} name="level" size="inline" />
+            <TideText
+              style={{ color: night["on-sf"] }}
+              tabular
+              variant="phone-meta"
+              weight={600}
+            >
+              {measuringHeight
+                ? "Measuring…"
+                : guidance?.projectionSource === "lidar"
+                  ? `${guidance.cameraHeightMeters?.toFixed(1) ?? "–"} m`
+                  : "Height"}
+            </TideText>
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityLabel="Adjust the court lines"
+          accessibilityRole="button"
+          onPress={() => {
+            void Haptics.selectionAsync();
+            setCalibrationDraft(courtGeometry);
+          }}
+          style={({ pressed }) => [
+            captureStyles.glassPill,
+            pressed && captureStyles.pressed,
           ]}
         >
+          <Icon color={night["on-sf"]} name="court" size="inline" />
+          <TideText
+            style={{ color: night["on-sf"] }}
+            variant="phone-meta"
+            weight={600}
+          >
+            Adjust
+          </TideText>
+        </Pressable>
+      </View>
+      {!courtGeometry.nearLineVisible && (
+        <TideText style={{ color: night["on-sf-muted"] }} variant="phone-meta">
+          The near line is off-screen. Recording still works.
+        </TideText>
+      )}
+    </View>
+  ) : null;
+
+  const problems = (
+    <>
+      {!!captureError && !permissionsReady && !isActive && (
+        <View style={[captureStyles.pane, captureStyles.row]}>
+          <Icon color={night.danger} name="alert" size="control" />
+          <TideText
+            style={[captureStyles.flex, { color: night["on-sf"] }]}
+            variant="phone-meta"
+            weight={600}
+          >
+            {captureError}
+          </TideText>
+        </View>
+      )}
+      {mode === "live" && !!captureError && permissionsReady && !isActive && (
+        <Pressable
+          accessibilityLabel="Record with Duna instead"
+          accessibilityRole="button"
+          onPress={() => {
+            void Haptics.selectionAsync();
+            onFallbackToRecord();
+          }}
+          style={({ pressed }) => [
+            captureStyles.solidPill,
+            pressed && captureStyles.pressed,
+          ]}
+        >
+          <TideText
+            style={{ color: brand["night-court"] }}
+            variant="phone-meta"
+            weight={600}
+          >
+            Record with Duna instead
+          </TideText>
+        </Pressable>
+      )}
+    </>
+  );
+
+  const momentActions = (
+    <>
+      {isActive && visionSession && (
+        <View style={captureStyles.moments}>
+          <Pressable
+            accessibilityLabel="Save favorite moment"
+            accessibilityRole="button"
+            onPress={() => void favoriteMoment()}
+            style={({ pressed }) => [
+              captureStyles.glassPill,
+              captureStyles.momentButton,
+              pressed && captureStyles.pressed,
+            ]}
+          >
+            <Icon color={brand.dune} name="highlight" size="control" />
+            <TideText
+              style={{ color: night["on-sf"] }}
+              variant="phone-meta"
+              weight={600}
+            >
+              Moment
+            </TideText>
+          </Pressable>
+          <Pressable
+            accessibilityLabel={
+              mode === "live"
+                ? "Insert a ten second instant replay"
+                : "Mark the last ten seconds for review"
+            }
+            accessibilityRole="button"
+            accessibilityState={{ busy: replayBusy }}
+            disabled={replayBusy}
+            onPress={() => {
+              if (mode === "live") void Haptics.selectionAsync();
+              void insertInstantReplay();
+            }}
+            style={({ pressed }) => [
+              captureStyles.glassPill,
+              captureStyles.momentButton,
+              pressed && captureStyles.pressed,
+            ]}
+          >
+            {replayBusy ? (
+              <ActivityIndicator color={night["on-sf"]} size="small" />
+            ) : (
+              <Icon color={night["on-sf"]} name="undo" size="control" />
+            )}
+            <TideText
+              style={{ color: night["on-sf"] }}
+              variant="phone-meta"
+              weight={600}
+            >
+              Replay
+            </TideText>
+          </Pressable>
+          <Pressable
+            accessibilityLabel={
+              previewHidden ? "Restore screen brightness" : "Dim screen"
+            }
+            accessibilityRole="button"
+            onPress={() => {
+              void Haptics.selectionAsync();
+              setPreviewHidden((current) => {
+                dimPreview(!current);
+                return !current;
+              });
+            }}
+            style={({ pressed }) => [
+              captureStyles.glassPill,
+              captureStyles.momentButton,
+              pressed && captureStyles.pressed,
+            ]}
+          >
+            <Icon
+              color={night["on-sf"]}
+              name={previewHidden ? "full-sun" : "too-dark"}
+              size="control"
+            />
+            <TideText
+              style={{ color: night["on-sf"] }}
+              variant="phone-meta"
+              weight={600}
+            >
+              {previewHidden ? "Bright" : "Dim"}
+            </TideText>
+          </Pressable>
+        </View>
+      )}
+      {session && streamState === "live" && captureHealth?.cameraActive && (
+        <Pressable
+          accessibilityLabel="Share live link"
+          accessibilityRole="button"
+          onPress={() => {
+            void Haptics.selectionAsync();
+            void share();
+          }}
+          style={({ pressed }) => [
+            captureStyles.glassPill,
+            pressed && captureStyles.pressed,
+          ]}
+        >
+          <Icon color={night["on-sf"]} name="send" size="inline" />
+          <TideText
+            style={{ color: night["on-sf"] }}
+            variant="phone-meta"
+            weight={600}
+          >
+            Share live link
+          </TideText>
+        </Pressable>
+      )}
+    </>
+  );
+
+  const shutter = (
+    <View style={captureStyles.shutterColumn}>
+      <Pressable
+        accessibilityLabel={shutterLabel}
+        accessibilityRole="button"
+        accessibilityState={{ busy, disabled: shutterDisabled }}
+        disabled={shutterDisabled}
+        hitSlop={8}
+        onPress={() => void (isActive ? stop() : start())}
+        style={({ pressed }) => [
+          captureStyles.shutter,
+          shutterDisabled && captureStyles.disabled,
+          pressed && captureStyles.pressed,
+        ]}
+        testID="capture-shutter"
+      >
+        {busy ? (
+          <ActivityIndicator color={brand.salt} />
+        ) : (
           <View
             style={[
-              styles.captureNoticePill,
-              captureNotice.tone === "error" && styles.captureNoticePillError,
-              captureNotice.tone === "success" &&
-                styles.captureNoticePillSuccess,
-              captureNotice.tone === "warning" &&
-                styles.captureNoticePillWarning,
+              captureStyles.shutterCore,
+              isActive && captureStyles.shutterCoreStop,
+            ]}
+          />
+        )}
+      </Pressable>
+      <View style={[captureStyles.glassPill, captureStyles.shutterLabel]}>
+        <TideText
+          maxFontSizeMultiplier={1.6}
+          style={{ color: night["on-sf"] }}
+          variant="phone-meta"
+          weight={600}
+        >
+          {shutterLabel}
+        </TideText>
+      </View>
+    </View>
+  );
+
+  return (
+    <ThemeOverride theme="dark">
+      <View style={captureStyles.root}>
+        {orientationLockState === "locking" ? (
+          <View style={captureStyles.centerFill}>
+            <ActivityIndicator color={brand.dune} />
+            <TideText
+              style={{ color: night["on-sf-muted"] }}
+              variant="phone-body"
+            >
+              Opening the {form.orientation} recorder…
+            </TideText>
+          </View>
+        ) : mode === "record" ? (
+          <View style={frameBox}>
+            <RecorderView fill style={StyleSheet.absoluteFill} />
+            <CourtOverlay geometry={courtGeometry} guidance={guidance} />
+          </View>
+        ) : (
+          <DunaVideoCaptureView
+            audioEnabled={form.hasAudio}
+            courtLengthMeters={visionSettings.courtLengthMeters}
+            courtWidthMeters={visionSettings.courtWidthMeters}
+            netHeightMeters={visionSettings.netHeightMeters}
+            preferredOrientation={form.orientation}
+            onCaptureError={(event) =>
+              reportCaptureError(event.nativeEvent.message)
+            }
+            onCaptureHealth={(event) => handleCaptureHealth(event.nativeEvent)}
+            onGuidance={(event) => handleGuidance(event.nativeEvent)}
+            onPreview={(event) =>
+              uploadPreview(
+                event.nativeEvent.jpegBase64,
+                event.nativeEvent.capturedAt,
+              )
+            }
+            onStreamState={(event) => {
+              const next = event.nativeEvent.state;
+              const wasActive = activeRef.current;
+              setStreamState(next);
+              if (event.nativeEvent.transport) {
+                setStreamTransport(event.nativeEvent.transport);
+              }
+              if (next === "connecting" || next === "live") {
+                activeRef.current = true;
+                if (next === "live") setCaptureError(undefined);
+              }
+              if (next === "stopped") {
+                activeRef.current = false;
+                setRecording(false);
+                if (wasActive && !expectedStreamStopRef.current) {
+                  void finalizeInterruptedLiveStream();
+                }
+              }
+            }}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        {mode === "live" && (
+          <CourtOverlay geometry={courtGeometry} guidance={guidance} />
+        )}
+        {!!captureNotice && (
+          <Animated.View
+            accessibilityLiveRegion="polite"
+            key={captureNotice.id}
+            pointerEvents="none"
+            style={[
+              captureStyles.noticeHost,
+              {
+                opacity: captureNoticeOpacity,
+                top: insets.top + (isLandscapeViewport ? 64 : 76),
+                transform: [{ translateY: captureNoticeTranslateY }],
+              },
             ]}
           >
-            <View
-              style={[
-                styles.captureNoticeDot,
-                captureNotice.tone === "error" && styles.captureNoticeDotError,
-                captureNotice.tone === "success" &&
-                  styles.captureNoticeDotSuccess,
-                captureNotice.tone === "warning" &&
-                  styles.captureNoticeDotWarning,
-              ]}
+            <View style={[captureStyles.pane, captureStyles.notice]}>
+              <Icon
+                color={noticeIcon[captureNotice.tone].color}
+                name={noticeIcon[captureNotice.tone].name}
+                size="inline"
+              />
+              <TideText
+                numberOfLines={2}
+                style={[captureStyles.noticeText, { color: night["on-sf"] }]}
+                variant="phone-meta"
+                weight={600}
+              >
+                {captureNotice.message}
+              </TideText>
+            </View>
+          </Animated.View>
+        )}
+        {isActive && previewHidden && (
+          <View pointerEvents="none" style={captureStyles.dimmed}>
+            <Icon
+              color={night["on-sf-muted"]}
+              name={
+                captureHealth?.cameraActive === false ? "alert" : "too-dark"
+              }
+              size="nav"
             />
-            <Text numberOfLines={2} style={styles.captureNoticeText}>
-              {captureNotice.message}
-            </Text>
+            <Numerals style={{ color: night["on-sf"] }} variant="figure-xl">
+              {formatClock(elapsedSeconds)}
+            </Numerals>
+            <TideText style={{ color: night["on-sf"] }} variant="phone-heading">
+              {captureHealth?.cameraActive === false
+                ? "Camera reconnecting"
+                : mode === "live"
+                  ? "Live stream in progress"
+                  : "Recording in progress"}
+            </TideText>
+            <TideText
+              style={[
+                captureStyles.centerText,
+                { color: night["on-sf-muted"] },
+              ]}
+              variant="phone-body"
+            >
+              {captureHealth?.cameraActive === false
+                ? "Duna has paused video until the iPhone camera is working again."
+                : "The screen is dimmed to save power. The camera, Watch scoring and the remote keep working."}
+            </TideText>
           </View>
-        </Animated.View>
-      )}
-      {isActive && previewHidden && (
-        <View pointerEvents="none" style={styles.lowPowerOverlay}>
-          <View style={styles.lowPowerMark}>
-            <DunaIcon color="#ffffff" name="eye-off" size={28} />
-          </View>
-          <Text style={styles.lowPowerTimer}>
-            {formatClock(elapsedSeconds)}
-          </Text>
-          <Text style={styles.lowPowerTitle}>
-            {captureHealth?.cameraActive === false
-              ? "Camera reconnecting"
-              : mode === "live"
-                ? "Live stream in progress"
-                : "Recording in progress"}
-          </Text>
-          <Text style={styles.lowPowerBody}>
-            {captureHealth?.cameraActive === false
-              ? "Duna has paused live video until the iPhone camera is healthy again."
-              : "The screen is dimmed to save power. Camera, Watch scoring, and remote control stay active."}
-          </Text>
-        </View>
-      )}
-      <SafeAreaView
-        pointerEvents="box-none"
-        style={[
-          styles.captureChrome,
-          isLandscapeViewport && styles.captureChromeLandscape,
-        ]}
-      >
-        <View
+        )}
+        <SafeAreaView
+          pointerEvents="box-none"
           style={[
-            styles.captureTop,
-            isLandscapeViewport && styles.captureTopLandscape,
+            captureStyles.chrome,
+            isLandscapeViewport && captureStyles.chromeLandscape,
           ]}
         >
-          <Pressable
-            accessibilityLabel="Close camera guide"
-            disabled={isActive || busy}
-            onPress={() => void closeCapture()}
-            style={styles.captureClose}
-          >
-            <DunaIcon color="#ffffff" name="close" size={21} />
-          </Pressable>
-          <View style={styles.captureStatus}>
-            {isActive &&
-              (captureHealth?.cameraActive ? (
-                <View
-                  style={[
-                    styles.liveDot,
-                    mode === "record" && { backgroundColor: palette.sand },
-                  ]}
-                />
-              ) : (
-                <ActivityIndicator color={palette.sand} size="small" />
-              ))}
-            <View style={styles.captureStatusCopy}>
-              <Text style={styles.captureStatusText}>
-                {captureHealth?.state === "recovering" ||
-                captureHealth?.state === "interrupted"
-                  ? "CAMERA RECOVERING"
-                  : captureHealth?.state === "preparing"
-                    ? "STARTING CAMERA"
-                    : recording
-                      ? "RECORDING"
-                      : streamState === "live"
-                        ? `LIVE · ${streamTransport?.toUpperCase() ?? "VIDEO"}`
-                        : streamState === "connecting"
-                          ? "CONNECTING"
-                          : mode === "live"
-                            ? "LIVE SETUP"
-                            : "CAMERA GUIDE"}
-              </Text>
+          <View style={captureStyles.top}>
+            <Pressable
+              accessibilityLabel="Close camera guide"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isActive || busy }}
+              disabled={isActive || busy}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                void closeCapture();
+              }}
+              style={({ pressed }) => [
+                captureStyles.roundButton,
+                (isActive || busy) && captureStyles.disabled,
+                pressed && captureStyles.pressed,
+              ]}
+            >
+              <Icon color={night["on-sf"]} name="close" size="control" />
+            </Pressable>
+            <View
+              accessibilityLabel={[
+                statusText,
+                isActive
+                  ? lowBattery
+                    ? `Connect power, battery ${captureHealth?.batteryPercent}%`
+                    : formatClock(elapsedSeconds)
+                  : undefined,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              accessibilityLiveRegion="polite"
+              accessible
+              style={[captureStyles.glassPill, captureStyles.status]}
+            >
+              {isActive &&
+                (captureHealth?.cameraActive ? (
+                  <View
+                    style={[
+                      captureStyles.statusDot,
+                      {
+                        backgroundColor: broadcasting
+                          ? brand.solar
+                          : brand.dune,
+                      },
+                    ]}
+                  />
+                ) : (
+                  <ActivityIndicator color={brand.dune} size="small" />
+                ))}
+              <TideText
+                maxFontSizeMultiplier={1.4}
+                numberOfLines={1}
+                style={{ color: night["on-sf"] }}
+                variant="phone-meta"
+                weight={600}
+              >
+                {statusText}
+              </TideText>
               {isActive && (
-                <Text style={styles.captureStatusTimer}>
-                  {captureHealth &&
-                  captureHealth.batteryPercent >= 0 &&
-                  captureHealth.batteryPercent <= 3 &&
-                  !captureHealth.batteryCharging
-                    ? `CONNECT POWER · ${captureHealth.batteryPercent}%`
+                <TideText
+                  maxFontSizeMultiplier={1.4}
+                  style={{ color: lowBattery ? night.warning : night["on-sf"] }}
+                  tabular
+                  variant="phone-meta"
+                  weight={600}
+                >
+                  {lowBattery
+                    ? `Connect power · ${captureHealth?.batteryPercent}%`
                     : formatClock(elapsedSeconds)}
-                </Text>
+                </TideText>
               )}
             </View>
+            <Pressable
+              accessibilityHint="Shows a code another phone can scan"
+              accessibilityLabel="Connect a remote device"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !visionAccess }}
+              disabled={!visionAccess}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setShowRemote(true);
+              }}
+              style={({ pressed }) => [
+                captureStyles.glassPill,
+                captureStyles.topPill,
+                !visionAccess && captureStyles.disabled,
+                pressed && captureStyles.pressed,
+              ]}
+            >
+              <Icon color={night["on-sf"]} name="watch" size="inline" />
+              <TideText
+                maxFontSizeMultiplier={1.4}
+                style={{ color: night["on-sf"] }}
+                variant="phone-meta"
+                weight={600}
+              >
+                Remote
+              </TideText>
+            </Pressable>
           </View>
-          <Pressable
-            accessibilityLabel="Connect a remote device"
-            disabled={!visionAccess}
-            onPress={() => setShowRemote(true)}
-            style={styles.remoteButton}
-          >
-            <DunaIcon color="#ffffff" name="remote" size={19} />
-            <Text style={styles.remoteButtonText}>REMOTE</Text>
-          </Pressable>
-        </View>
-        <View
-          style={[
-            styles.captureBottom,
-            isLandscapeViewport && styles.captureBottomLandscape,
-          ]}
-        >
-          {!isActive && (
-            <View style={styles.guidanceCard}>
-              <View style={styles.guidanceTop}>
-                <View
-                  style={[
-                    styles.guidanceReadyDot,
-                    guidance?.acceptable && styles.guidanceReadyDotActive,
-                  ]}
-                />
-                <View style={styles.flex}>
-                  <Text
-                    style={[
-                      styles.guidanceGrade,
-                      guidance?.acceptable && { color: palette.positive },
+          {isLandscapeViewport ? (
+            <View style={captureStyles.bottomLandscape}>
+              <View style={[captureStyles.side, captureStyles.sideStart]}>
+                {guidanceCard}
+                {problems}
+              </View>
+              {shutter}
+              <View style={[captureStyles.side, captureStyles.sideEnd]}>
+                {momentActions}
+              </View>
+            </View>
+          ) : (
+            <View style={captureStyles.bottom}>
+              {guidanceCard}
+              {problems}
+              {momentActions}
+              {shutter}
+            </View>
+          )}
+        </SafeAreaView>
+        {calibrationDraft && !isActive && mode === "live" && (
+          <CourtCalibrationEditor
+            automaticGeometry={automaticGeometry}
+            geometry={calibrationDraft}
+            guidance={guidance}
+            onCancel={() => setCalibrationDraft(undefined)}
+            onChange={setCalibrationDraft}
+            onSave={() => void saveCalibration()}
+          />
+        )}
+        {calibrationDraft && !isActive && mode === "record" && (
+          // Covers the controls underneath, and keeps the handles on the
+          // picture's own rectangle.
+          <View style={[StyleSheet.absoluteFill, captureStyles.editorLayer]}>
+            <View style={frameBox}>
+              <CourtCalibrationEditor
+                automaticGeometry={automaticGeometry}
+                geometry={calibrationDraft}
+                guidance={guidance}
+                onCancel={() => setCalibrationDraft(undefined)}
+                onChange={setCalibrationDraft}
+                onSave={() => void saveCalibration()}
+              />
+            </View>
+          </View>
+        )}
+        {showRemote && (
+          <View accessibilityViewIsModal style={StyleSheet.absoluteFill}>
+            <Pressable
+              accessibilityLabel="Close remote"
+              onPress={() => setShowRemote(false)}
+              style={captureStyles.remoteBackdrop}
+            >
+              <Pressable
+                onPress={(event) => event.stopPropagation()}
+                style={captureStyles.remoteCard}
+              >
+                <View style={[captureStyles.rowTop, captureStyles.wide]}>
+                  <TideText
+                    accessibilityRole="header"
+                    style={[captureStyles.flex, { color: night["on-sf"] }]}
+                    variant="phone-heading"
+                  >
+                    Scan to control this camera
+                  </TideText>
+                  <Pressable
+                    accessibilityLabel="Close remote"
+                    accessibilityRole="button"
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setShowRemote(false);
+                    }}
+                    style={({ pressed }) => [
+                      captureStyles.roundButton,
+                      pressed && captureStyles.pressed,
                     ]}
                   >
-                    {mode === "record"
-                      ? courtHeadline(guidance, form.orientation)
-                      : guidance?.orientationMatches === false
-                        ? `Rotate to ${form.orientation}`
-                        : guidance?.foregroundObstructionLikely
-                          ? "View may be obstructed"
-                          : guidance?.courtDetected
-                            ? "Court locked"
-                            : guidance?.netDetected
-                              ? "Net found · widen the frame"
-                              : guidance?.groundPlaneDetected
-                                ? "Ground mapped · find the net"
-                                : "Map the court"}
-                  </Text>
-                  <Text numberOfLines={2} style={styles.guidanceWarning}>
-                    {guidance?.orientationMatches === false
-                      ? `Rotate your phone to ${form.orientation} to start, or restart in ${guidance.deviceOrientation === "unknown" || !guidance.deviceOrientation ? "the phone's current" : guidance.deviceOrientation} mode.`
-                      : (guidance?.warnings[0] ??
-                        "Aim at the net and move slowly for a spatial lock.")}
-                  </Text>
-                </View>
-                <Text style={styles.guidanceScore}>
-                  {guidance?.qualityScore ?? 0}
-                </Text>
-              </View>
-              {guidance?.orientationMatches === false &&
-                guidance.deviceOrientation !== "unknown" &&
-                guidance.deviceOrientation && (
-                  <Pressable
-                    onPress={() =>
-                      onRestartOrientation(
-                        guidance.deviceOrientation as "landscape" | "portrait",
-                      )
-                    }
-                    style={styles.orientationRestartButton}
-                  >
-                    <Text style={styles.orientationRestartButtonText}>
-                      Restart in {guidance.deviceOrientation}
-                    </Text>
+                    <Icon color={night["on-sf"]} name="close" size="control" />
                   </Pressable>
-                )}
-              <View style={styles.guidanceSignals}>
-                <View style={styles.guidanceSignal}>
-                  <Text style={styles.guidanceSignalText}>
-                    {guidance?.groundPlaneDetected ? "● Ground" : "○ Ground"}
-                  </Text>
                 </View>
-                <View style={styles.guidanceSignal}>
-                  <Text style={styles.guidanceSignalText}>
-                    {courtGeometry.netTopLine ? "● Net" : "○ Net"}
-                  </Text>
-                </View>
-                <View style={styles.guidanceSignal}>
-                  <Text style={styles.guidanceSignalText}>
-                    {guidance?.courtDetected
-                      ? `${visibleCornerCount(courtGeometry)}/4 corners`
-                      : "○ Court"}
-                  </Text>
-                </View>
-                {mode === "record" && (
-                  <Pressable
-                    accessibilityLabel="Measure the camera's height with LiDAR"
-                    disabled={measuringHeight}
-                    onPress={() => void measureCameraHeight()}
-                    style={styles.guidanceAdjustCompact}
-                  >
-                    <Text style={styles.guidanceAdjustCompactText}>
-                      {measuringHeight
-                        ? "Measuring…"
-                        : guidance?.projectionSource === "lidar"
-                          ? `${guidance.cameraHeightMeters?.toFixed(1) ?? "–"} m`
-                          : "Height"}
-                    </Text>
-                  </Pressable>
-                )}
-                <Pressable
-                  onPress={() => {
-                    void Haptics.selectionAsync();
-                    setCalibrationDraft(courtGeometry);
-                  }}
-                  style={styles.guidanceAdjustCompact}
+                <TideText
+                  style={[captureStyles.wide, { color: night["on-sf-muted"] }]}
+                  variant="phone-meta"
                 >
-                  <Text style={styles.guidanceAdjustCompactText}>Adjust</Text>
-                </Pressable>
-              </View>
-              {!courtGeometry.nearLineVisible && (
-                <Text style={styles.partialCourtNote}>
-                  Near line is off-screen; capture still works.
-                </Text>
-              )}
-            </View>
-          )}
-          {!!captureError && !permissionsReady && !isActive && (
-            <View style={styles.captureError}>
-              <Text style={styles.captureErrorText}>{captureError}</Text>
-            </View>
-          )}
-          {mode === "live" &&
-            !!captureError &&
-            permissionsReady &&
-            !isActive && (
-              <Pressable
-                onPress={onFallbackToRecord}
-                style={styles.captureFallbackButton}
-              >
-                <Text style={styles.captureFallbackButtonText}>
-                  Record with Duna instead
-                </Text>
-              </Pressable>
-            )}
-          {isActive && visionSession && (
-            <View style={styles.captureMomentActions}>
-              <Pressable
-                accessibilityLabel="Save favorite moment"
-                onPress={() => void favoriteMoment()}
-                style={styles.favoriteMomentButton}
-              >
-                <DunaIcon color={palette.sand} name="star" size={21} />
-                <Text style={styles.favoriteMomentText}>Moment</Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel="Insert a ten second instant replay"
-                disabled={replayBusy}
-                onPress={() => void insertInstantReplay()}
-                style={styles.favoriteMomentButton}
-              >
-                {replayBusy ? (
-                  <ActivityIndicator color="#ffffff" size="small" />
+                  A trusted iPhone or iPad can watch the preview, run the score,
+                  insert replays, show sponsor graphics, and start or end this{" "}
+                  {mode === "live" ? "live stream" : "recording"}. The link
+                  expires by itself.
+                </TideText>
+                {visionAccess ? (
+                  <View style={captureStyles.qrFrame}>
+                    <QRCode
+                      backgroundColor="#ffffff"
+                      color={brand["night-court"]}
+                      size={214}
+                      value={visionAccess.appUrl}
+                    />
+                  </View>
                 ) : (
-                  <DunaIcon color="#ffffff" name="rotate" size={21} />
+                  <ActivityIndicator color={brand.dune} size="large" />
                 )}
-                <Text style={styles.favoriteMomentText}>Replay</Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel={
-                  previewHidden ? "Restore screen brightness" : "Dim screen"
-                }
-                onPress={() =>
-                  setPreviewHidden((current) => {
-                    dimPreview(!current);
-                    return !current;
-                  })
-                }
-                style={styles.favoriteMomentButton}
-              >
-                <DunaIcon
-                  color="#ffffff"
-                  name={previewHidden ? "eye" : "eye-off"}
-                  size={21}
-                />
-                <Text style={styles.favoriteMomentText}>
-                  {previewHidden ? "Bright" : "Dim"}
-                </Text>
-              </Pressable>
-            </View>
-          )}
-          {session && streamState === "live" && captureHealth?.cameraActive && (
-            <Pressable onPress={() => void share()} style={styles.sharePill}>
-              <Text style={styles.sharePillText}>Share live link</Text>
-            </Pressable>
-          )}
-          <Pressable
-            disabled={
-              !permissionsReady ||
-              busy ||
-              (!isActive && guidance?.orientationMatches === false)
-            }
-            onPress={() => void (isActive ? stop() : start())}
-            style={[
-              styles.captureButton,
-              isActive && styles.captureButtonStop,
-              (!permissionsReady ||
-                busy ||
-                (!isActive && guidance?.orientationMatches === false)) &&
-                styles.disabled,
-            ]}
-          >
-            {busy ? (
-              <ActivityIndicator color="#ffffff" />
-            ) : (
-              <>
-                <View
-                  style={[
-                    styles.captureButtonCore,
-                    isActive && styles.captureButtonCoreStop,
-                  ]}
-                />
-                <Text style={styles.captureButtonText}>
-                  {isActive
-                    ? mode === "live"
-                      ? "End stream"
-                      : "Stop recording"
-                    : mode === "live"
-                      ? guidance?.orientationMatches === false
-                        ? `Rotate to ${form.orientation}`
-                        : guidance?.acceptable
-                          ? "Lock + go live"
-                          : "Go live"
-                      : guidance?.orientationMatches === false
-                        ? `Rotate to ${form.orientation}`
-                        : guidance?.acceptable
-                          ? "Lock + record"
-                          : "Record"}
-                </Text>
-              </>
-            )}
-          </Pressable>
-        </View>
-      </SafeAreaView>
-      {calibrationDraft && !isActive && mode === "live" && (
-        <CourtCalibrationEditor
-          automaticGeometry={automaticGeometry}
-          geometry={calibrationDraft}
-          guidance={guidance}
-          onCancel={() => setCalibrationDraft(undefined)}
-          onChange={setCalibrationDraft}
-          onSave={() => void saveCalibration()}
-        />
-      )}
-      {calibrationDraft && !isActive && mode === "record" && (
-        // Covers the controls underneath, and keeps the handles on the
-        // picture's own rectangle.
-        <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]}>
-          <View style={frameBox}>
-            <CourtCalibrationEditor
-              automaticGeometry={automaticGeometry}
-              geometry={calibrationDraft}
-              guidance={guidance}
-              onCancel={() => setCalibrationDraft(undefined)}
-              onChange={setCalibrationDraft}
-              onSave={() => void saveCalibration()}
-            />
-          </View>
-        </View>
-      )}
-      {showRemote && (
-        <View accessibilityViewIsModal style={StyleSheet.absoluteFill}>
-          <Pressable
-            onPress={() => setShowRemote(false)}
-            style={styles.remoteBackdrop}
-          >
-            <Pressable
-              onPress={(event) => event.stopPropagation()}
-              style={styles.remoteCard}
-            >
-              <View style={styles.remoteCardHeader}>
-                <View style={styles.flex}>
-                  <Text style={styles.remoteEyebrow}>DUNA VISION REMOTE</Text>
-                  <Text style={styles.remoteTitle}>
-                    Scan to control this camera
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => setShowRemote(false)}
-                  style={styles.remoteClose}
+                <StatusChip
+                  tone={visionSession?.remoteConnected ? "ok" : "neutral"}
                 >
-                  <Text style={styles.remoteCloseText}>×</Text>
-                </Pressable>
-              </View>
-              <Text style={styles.remoteBody}>
-                A trusted iPhone or iPad can watch the preview, run the score,
-                insert replays, take sponsor graphics, and start or end this{" "}
-                {mode === "live" ? "live stream" : "recording"}. The link
-                expires automatically.
-              </Text>
-              {visionAccess ? (
-                <View style={styles.qrFrame}>
-                  <QRCode
-                    backgroundColor="#ffffff"
-                    color={palette.navy}
-                    size={214}
-                    value={visionAccess.appUrl}
-                  />
-                </View>
-              ) : (
-                <ActivityIndicator color={palette.aqua} size="large" />
-              )}
-              <View style={styles.remoteConnectionRow}>
-                <View
-                  style={[
-                    styles.remoteStatusDot,
-                    visionSession?.remoteConnected &&
-                      styles.remoteStatusDotLive,
-                  ]}
-                />
-                <Text style={styles.remoteConnectionText}>
                   {visionSession?.remoteConnected
                     ? "Remote is connected"
                     : "Waiting for a remote device"}
-                </Text>
-              </View>
-              {!!visionAccess && (
-                <Pressable
-                  onPress={() =>
-                    void Share.share({
-                      message: `Control ${form.title} in the Duna app: ${visionAccess.appUrl}\n\nBrowser fallback: ${visionAccess.remoteUrl}`,
-                      url: visionAccess.appUrl,
-                    })
-                  }
-                  style={styles.remoteShareButton}
-                >
-                  <Text style={styles.remoteShareText}>Share secure link</Text>
-                </Pressable>
-              )}
+                </StatusChip>
+                {!!visionAccess && (
+                  <Pressable
+                    accessibilityLabel="Share secure link"
+                    accessibilityRole="button"
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      void Share.share({
+                        message: `Control ${form.title} in the Duna app: ${visionAccess.appUrl}\n\nBrowser fallback: ${visionAccess.remoteUrl}`,
+                        url: visionAccess.appUrl,
+                      });
+                    }}
+                    style={({ pressed }) => [
+                      captureStyles.solidPill,
+                      captureStyles.wide,
+                      pressed && captureStyles.pressed,
+                    ]}
+                  >
+                    <Icon
+                      color={brand["night-court"]}
+                      name="send"
+                      size="control"
+                    />
+                    <TideText
+                      style={{ color: brand["night-court"] }}
+                      variant="phone-body"
+                      weight={600}
+                    >
+                      Share secure link
+                    </TideText>
+                  </Pressable>
+                )}
+              </Pressable>
             </Pressable>
-          </Pressable>
-        </View>
-      )}
-    </View>
+          </View>
+        )}
+      </View>
+    </ThemeOverride>
   );
 }
 
@@ -6880,9 +7242,64 @@ function VideoCard({
   readonly metric?: VideoMetric;
   readonly onPress: () => void;
 }) {
+  const { colors, tokens } = useTheme();
+  const haptics = useHaptics();
+  const isLive = video.status === "live";
+  const meta = [
+    video.owner.displayName,
+    video.match?.label ?? video.event?.title,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const detail = metric
+    ? `${metric.views} views · ${formatDuration(metric.watchedSeconds)} watched`
+    : `${video.recordingVisibility === "public" ? "Public" : "Private"} · ${
+        video.source === "live"
+          ? "Duna Live"
+          : video.source === "upload"
+            ? "Uploaded"
+            : "Duna archive"
+      }`;
+  const length = video.durationSeconds
+    ? formatDuration(video.durationSeconds)
+    : isLive
+      ? undefined
+      : video.status[0]!.toUpperCase() + video.status.slice(1);
   return (
-    <Pressable onPress={onPress} style={styles.videoCard}>
-      <View style={styles.videoThumb}>
+    <Pressable
+      accessibilityHint="Plays the video"
+      accessibilityLabel={[
+        video.title,
+        isLive ? "Live now" : length,
+        meta,
+        detail,
+      ]
+        .filter(Boolean)
+        .join(". ")}
+      accessibilityRole="button"
+      onPress={() => {
+        haptics.confirmed(0);
+        onPress();
+      }}
+      style={({ pressed }) => [
+        filmStyles.videoCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.line,
+          borderRadius: tokens.radius.card,
+        },
+        pressed && filmStyles.pressed,
+      ]}
+    >
+      <View
+        style={[
+          filmStyles.videoThumb,
+          {
+            backgroundColor: tokens.brand["night-court"],
+            borderRadius: tokens.radius.field,
+          },
+        ]}
+      >
         {video.posterUrl && (
           <Image
             accessibilityIgnoresInvertColors
@@ -6891,45 +7308,56 @@ function VideoCard({
             style={StyleSheet.absoluteFill}
           />
         )}
-        <View style={styles.videoPlay}>
-          <Text style={styles.videoPlayText}>▶</Text>
+        <View
+          style={[
+            filmStyles.videoPlay,
+            { backgroundColor: colors["float-fill"] },
+          ]}
+        >
+          <Icon
+            color={tokens.brand["night-court"]}
+            name="media-play"
+            size="inline"
+          />
         </View>
-        {video.status === "live" && (
-          <View style={styles.liveBadge}>
-            <View style={styles.liveBadgeDot} />
-            <Text style={styles.liveBadgeText}>LIVE</Text>
+        {isLive && (
+          <View style={filmStyles.videoLive}>
+            <StatusChip size="sm" tone="live">
+              Live
+            </StatusChip>
           </View>
         )}
-        <Text style={styles.videoThumbMeta}>
-          {video.durationSeconds
-            ? formatDuration(video.durationSeconds)
-            : video.status.toUpperCase()}
-        </Text>
-      </View>
-      <View style={styles.videoCardBody}>
-        <Text numberOfLines={2} style={styles.videoTitle}>
-          {video.title}
-        </Text>
-        <Text numberOfLines={1} style={styles.videoMeta}>
-          {video.owner.displayName}
-          {video.match ? ` · ${video.match.label}` : ""}
-          {!video.match && video.event ? ` · ${video.event.title}` : ""}
-        </Text>
-        {metric ? (
-          <Text style={styles.metricLine}>
-            {metric.views} views · {formatDuration(metric.watchedSeconds)}{" "}
-            watched
-          </Text>
-        ) : (
-          <Text style={styles.videoPrivacy}>
-            {video.recordingVisibility === "public" ? "Public" : "Private"} ·{" "}
-            {video.source === "live" && video.liveProvider === "cloudflare"
-              ? "Cloudflare Stream"
-              : video.source === "upload"
-                ? "Duna Cloud"
-                : "Duna archive"}
-          </Text>
+        {length && (
+          <View
+            style={[
+              filmStyles.videoDuration,
+              { backgroundColor: colors["photo-wash"] },
+            ]}
+          >
+            <TideText
+              maxFontSizeMultiplier={1.4}
+              style={{ color: colors["on-sf"] }}
+              tabular
+              variant="micro"
+              weight={600}
+            >
+              {length}
+            </TideText>
+          </View>
         )}
+      </View>
+      <View style={filmStyles.videoBody}>
+        <TideText numberOfLines={2} variant="phone-body" weight={600}>
+          {video.title}
+        </TideText>
+        {!!meta && (
+          <TideText numberOfLines={1} tone="text-2" variant="phone-meta">
+            {meta}
+          </TideText>
+        )}
+        <TideText numberOfLines={1} tone="text-3" variant="phone-meta">
+          {detail}
+        </TideText>
       </View>
     </Pressable>
   );
@@ -8170,332 +8598,631 @@ export function VideoStudioScreen({
     setTimeout(() => onCreateMatch?.(), 280);
   };
 
+  const { colors, tokens } = useTheme();
+  const haptics = useHaptics();
+  const insets = useSafeAreaInsets();
+
   if (!active) return null;
+
+  const pad = tokens.space["4"];
+  const onSurface = { color: colors["on-sf"] };
+  const onSurfaceMuted = { color: colors["on-sf-muted"] };
+  const recordDisabled = !isIos || !client;
+  const liveDisabled = !isIos || !client || !canBroadcast;
+  const liveReason = !isIos
+    ? "Live starts on iPhone first."
+    : canBroadcast
+      ? "Stream to people who are not at the court."
+      : "Live needs Premium+. Recording is included.";
+  const liveCount = studio?.liveNow.length ?? 0;
+  const videoCount = studio?.videos.length ?? 0;
 
   return (
     <>
-      <ScrollView
-        contentContainerStyle={styles.screen}
-        showsVerticalScrollIndicator={false}
+      <View
+        style={[filmStyles.root, { backgroundColor: colors["ground-site"] }]}
+        testID="film-screen"
       >
-        <View style={styles.hero}>
-          <View style={styles.heroTop}>
-            <View style={styles.liveMark}>
-              <View style={styles.liveMarkCore} />
-            </View>
-            <View style={styles.flex}>
-              <Text style={styles.eyebrow}>DUNA VIDEO</Text>
-              <Text style={styles.heroTitle}>
-                Your game, live and on record.
-              </Text>
-            </View>
-          </View>
-          <Text style={styles.heroBody}>
-            Choose how you want to capture. Both Duna recording and live mode
-            keep Apple Watch scoring, favorite moments, overlays, and the remote
-            camera preview in sync.
-          </Text>
-          {entitlement?.kind === "complimentary" && (
-            <View style={styles.complimentaryBadge}>
-              <Text style={styles.complimentaryText}>
-                ✦ Complimentary Premium+
-              </Text>
-            </View>
-          )}
-          {!isIos && (
-            <Text style={styles.iosNote}>
-              Live capture launches on iPhone first. You can import an MP4 from
-              this device library, then keep Duna open while its foreground
-              upload runs.
-            </Text>
-          )}
-          <View style={styles.captureChoiceStack}>
-            <Pressable
-              disabled={!isIos || !client}
-              onPress={recordNew}
-              style={[
-                styles.captureChoiceCard,
-                styles.captureChoiceCardRecord,
-                (!isIos || !client) && styles.disabled,
-              ]}
-            >
-              <View style={styles.captureChoiceIcon}>
-                <View style={styles.captureChoiceRecordCore} />
-              </View>
-              <View style={styles.captureChoiceCopy}>
-                <View style={styles.captureChoiceHeading}>
-                  <Text style={styles.captureChoiceTitle}>
-                    Record with Duna
-                  </Text>
-                  <Text style={styles.captureChoiceBadge}>PRIVATE FIRST</Text>
-                </View>
-                <Text style={styles.captureChoiceBody}>
-                  Save full-quality video on this iPhone while your Watch
-                  scores, marks highlights, and checks the camera. Duna uploads
-                  when the connection you allow is available.
-                </Text>
-              </View>
-            </Pressable>
-            <Pressable
-              disabled={!isIos || !client || !canBroadcast}
-              onPress={() => void openLive()}
-              style={[
-                styles.captureChoiceCard,
-                styles.captureChoiceCardLive,
-                (!isIos || !client || !canBroadcast) && styles.disabled,
-              ]}
-            >
-              <View style={styles.captureChoiceIconLive}>
-                <View style={styles.liveButtonDot} />
-              </View>
-              <View style={styles.captureChoiceCopy}>
-                <View style={styles.captureChoiceHeading}>
-                  <Text style={styles.captureChoiceTitleLight}>Go Live</Text>
-                  <Text style={styles.captureChoiceBadgeLight}>
-                    {canBroadcast ? "PREMIUM+" : "PLAN REQUIRED"}
-                  </Text>
-                </View>
-                <Text style={styles.captureChoiceBodyLight}>
-                  Broadcast now with the same Watch controls and decide who can
-                  watch live and after the match.
-                </Text>
-              </View>
-            </Pressable>
-          </View>
-          <Pressable
-            disabled={!client}
-            onPress={() => void chooseLibrary()}
-            style={[styles.libraryButton, !client && styles.disabled]}
+        <ScrollView
+          contentContainerStyle={{
+            gap: tokens.space["6"],
+            paddingBottom: insets.bottom + 112,
+          }}
+          showsVerticalScrollIndicator={false}
+          style={filmStyles.root}
+        >
+          <Surface
+            radius="none"
+            style={{
+              gap: tokens.space["5"],
+              paddingBottom: tokens.space["6"],
+              paddingLeft: insets.left + pad,
+              paddingRight: insets.right + pad,
+              paddingTop: tokens.space["6"],
+            }}
+            testID="film-hero"
+            variant="night-court"
           >
-            <Text style={styles.libraryButtonText}>
-              Upload an existing video
-            </Text>
-            <Text style={styles.libraryButtonMeta}>
-              From your device library
-            </Text>
-          </Pressable>
-        </View>
-
-        {preparedVideo && !detailsMode && (
-          <View style={styles.readyImportCard}>
-            <View style={styles.readyImportIcon}>
-              <Text style={styles.readyImportIconText}>✓</Text>
-            </View>
-            <View style={styles.flex}>
-              <Text style={styles.readyImportTitle}>
-                {leftOnDevice
-                  ? leftOnDevice.recovered
-                    ? "Recording recovered"
-                    : "Recording waiting to upload"
-                  : "Video ready to review"}
-              </Text>
-              <Text style={styles.readyImportBody}>
-                {leftOnDevice
-                  ? leftOnDevice.recovered
-                    ? `Duna closed while you were recording. ${formatClock(leftOnDevice.durationSeconds)} of video was saved on this iPhone. Add its details to upload it.`
-                    : `${formatClock(leftOnDevice.durationSeconds)} of video is on this iPhone and has not been uploaded. Add its details to upload it.`
-                  : `Add optional court and player hints, then ${
-                      isIos
-                        ? "Duna uploads in the background."
-                        : "keep Duna open while its foreground upload runs."
-                    }`}
-              </Text>
-            </View>
-            {leftOnDevice && (
-              <Pressable
-                accessibilityLabel="Delete this recording"
-                onPress={discardLeftRecording}
-                style={styles.readyImportAction}
-              >
-                <Text style={styles.readyImportActionText}>Delete</Text>
-              </Pressable>
+            <Rise>
+              <View style={{ gap: tokens.space["2"] }}>
+                <Title style={onSurface}>Record your game</Title>
+                <TideText style={onSurfaceMuted} variant="phone-body">
+                  Film on this iPhone while your Watch keeps the score and marks
+                  moments. Duna uploads when your connection allows.
+                </TideText>
+              </View>
+            </Rise>
+            {entitlement?.kind === "complimentary" && (
+              <StatusChip size="sm">Complimentary Premium+</StatusChip>
             )}
-            <Pressable
-              onPress={() => setDetailsMode("upload")}
-              style={styles.readyImportAction}
-            >
-              <Text style={styles.readyImportActionText}>
-                {leftOnDevice ? "Upload" : "Review"}
-              </Text>
-            </Pressable>
-          </View>
-        )}
-
-        {(offlineDrafts.length > 0 || offlineNotice) && (
-          <View style={styles.offlineQueueCard}>
-            <View style={styles.offlineQueueIcon}>
-              <Text style={styles.offlineQueueIconText}>⇅</Text>
-            </View>
-            <View style={styles.flex}>
-              <Text style={styles.offlineQueueTitle}>
-                {offlineDrafts.length > 0
-                  ? `${offlineDrafts.length} video${offlineDrafts.length === 1 ? "" : "s"} safely on this device`
-                  : "Duna Cloud sync"}
-              </Text>
-              <Text style={styles.offlineQueueBody}>
-                {offlineNotice ??
-                  (networkPreferences.allowCellularUploads
-                    ? isIos
-                      ? "Duna will use Wi‑Fi or cellular data to finish the upload."
-                      : "Keep Duna open to use Wi‑Fi or cellular data for this upload."
-                    : isIos
-                      ? "Duna will start uploading automatically on Wi‑Fi."
-                      : "Keep Duna open and connect to Wi‑Fi to continue this upload.")}
-              </Text>
-            </View>
-            {offlineDrafts.length > 0 && (
-              <View style={styles.offlineQueueActions}>
-                <Pressable
-                  accessibilityLabel="Retry saved video uploads"
-                  onPress={() => void flushOfflineUploads()}
-                  style={styles.offlineQueueAction}
+            {!isIos && (
+              <TideText style={onSurfaceMuted} variant="phone-meta">
+                Recording starts on iPhone first. Upload a video from this
+                device and keep Duna open while it uploads.
+              </TideText>
+            )}
+            <Rise delay={90}>
+              <Pressable
+                accessibilityHint="Opens the recording setup"
+                accessibilityLabel="Record a game"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: recordDisabled }}
+                disabled={recordDisabled}
+                onPress={() => {
+                  haptics.confirmed(0);
+                  recordNew();
+                }}
+                style={({ pressed }) => [
+                  filmStyles.record,
+                  {
+                    backgroundColor: tokens.brand.salt,
+                    borderRadius: tokens.radius.card,
+                    gap: tokens.space["4"],
+                    padding: tokens.space["4"],
+                  },
+                  recordDisabled && filmStyles.disabled,
+                  pressed && filmStyles.pressed,
+                ]}
+                testID="film-record"
+              >
+                <View
+                  style={[
+                    filmStyles.recordMark,
+                    { borderColor: tokens.brand["night-court"] },
+                  ]}
                 >
-                  <Text style={styles.offlineQueueActionText}>Sync now</Text>
+                  <View
+                    style={[
+                      filmStyles.recordCore,
+                      { backgroundColor: tokens.brand["night-court"] },
+                    ]}
+                  />
+                </View>
+                <View style={filmStyles.flex}>
+                  <TideText
+                    style={{ color: tokens.brand["night-court"] }}
+                    variant="phone-heading"
+                  >
+                    Record
+                  </TideText>
+                  <TideText
+                    style={{ color: tokens.brand["night-court"] }}
+                    variant="phone-meta"
+                  >
+                    Full quality, private until you share it
+                  </TideText>
+                </View>
+                <Icon
+                  color={tokens.brand["night-court"]}
+                  name="chevron-right"
+                  size="control"
+                />
+              </Pressable>
+            </Rise>
+            <Rise delay={180}>
+              <View style={{ gap: tokens.space["2"] }}>
+                <Pressable
+                  accessibilityHint="Choose a video from your library"
+                  accessibilityLabel="Upload a video"
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !client }}
+                  disabled={!client}
+                  onPress={() => {
+                    haptics.confirmed(0);
+                    void chooseLibrary();
+                  }}
+                  style={({ pressed }) => [
+                    !client && filmStyles.disabled,
+                    pressed && filmStyles.pressed,
+                  ]}
+                  testID="film-upload"
+                >
+                  <Glass variant="compact">
+                    <View style={[filmStyles.row, { gap: tokens.space["3"] }]}>
+                      <Icon
+                        color={colors["on-sf"]}
+                        name="film"
+                        size="control"
+                      />
+                      <View style={filmStyles.flex}>
+                        <TideText
+                          style={onSurface}
+                          variant="phone-body"
+                          weight={600}
+                        >
+                          Upload a video
+                        </TideText>
+                        <TideText style={onSurfaceMuted} variant="phone-meta">
+                          From your library
+                        </TideText>
+                      </View>
+                      <Icon
+                        color={colors["on-sf-muted"]}
+                        name="chevron-right"
+                        size="inline"
+                      />
+                    </View>
+                  </Glass>
                 </Pressable>
                 <Pressable
-                  accessibilityLabel="Cancel saved video upload"
-                  onPress={() =>
-                    void cancelOfflineVideoDraft(offlineDrafts[0]!).catch(
-                      (reason) => setError(displayError(reason)),
-                    )
+                  accessibilityHint={
+                    liveDisabled ? liveReason : "Opens the live stream setup"
                   }
-                  style={styles.offlineQueueCancel}
+                  accessibilityLabel="Go live"
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: liveDisabled }}
+                  disabled={liveDisabled}
+                  onPress={() => {
+                    haptics.confirmed(0);
+                    void openLive();
+                  }}
+                  style={({ pressed }) => [
+                    filmStyles.row,
+                    filmStyles.quietAction,
+                    { gap: tokens.space["3"] },
+                    pressed && filmStyles.pressed,
+                  ]}
+                  testID="film-go-live"
                 >
-                  <Text style={styles.offlineQueueCancelText}>Cancel</Text>
+                  <Icon
+                    color={
+                      liveDisabled ? colors["on-sf-muted"] : colors["on-sf"]
+                    }
+                    name="signal-angle"
+                    size="control"
+                  />
+                  <View style={filmStyles.flex}>
+                    <TideText
+                      style={liveDisabled ? onSurfaceMuted : onSurface}
+                      variant="phone-body"
+                      weight={600}
+                    >
+                      Go live
+                    </TideText>
+                    <TideText style={onSurfaceMuted} variant="phone-meta">
+                      {liveReason}
+                    </TideText>
+                  </View>
+                  {!liveDisabled && (
+                    <Icon
+                      color={colors["on-sf-muted"]}
+                      name="chevron-right"
+                      size="inline"
+                    />
+                  )}
                 </Pressable>
               </View>
-            )}
-          </View>
-        )}
+            </Rise>
+          </Surface>
 
-        {!!error && (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorText}>{error}</Text>
-            {!!client && (
-              <Pressable onPress={() => void load()}>
-                <Text style={styles.textAction}>Try again</Text>
-              </Pressable>
+          <View
+            style={{
+              gap: tokens.space["6"],
+              paddingLeft: insets.left + pad,
+              paddingRight: insets.right + pad,
+            }}
+          >
+            {preparedVideo && !detailsMode && (
+              <Rise>
+                <View
+                  style={[
+                    filmStyles.card,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.line,
+                      borderRadius: tokens.radius.card,
+                      gap: tokens.space["3"],
+                      padding: tokens.space["4"],
+                    },
+                  ]}
+                  testID="film-ready"
+                >
+                  <View style={[filmStyles.rowTop, { gap: tokens.space["3"] }]}>
+                    <View
+                      style={[
+                        filmStyles.badgeIcon,
+                        { backgroundColor: colors["positive-wash"] },
+                      ]}
+                    >
+                      <Icon name="check" size="control" tone="positive" />
+                    </View>
+                    <View style={[filmStyles.flex, { gap: tokens.space["1"] }]}>
+                      <TideText variant="phone-body" weight={600}>
+                        {leftOnDevice
+                          ? leftOnDevice.recovered
+                            ? "Recording recovered"
+                            : "Recording waiting to upload"
+                          : "Video ready to review"}
+                      </TideText>
+                      <TideText tone="text-2" variant="phone-meta">
+                        {leftOnDevice
+                          ? leftOnDevice.recovered
+                            ? `Duna closed while you were recording. ${formatClock(leftOnDevice.durationSeconds)} of video was saved on this iPhone. Add its details to upload it.`
+                            : `${formatClock(leftOnDevice.durationSeconds)} of video is on this iPhone and has not been uploaded. Add its details to upload it.`
+                          : `Add optional court and player hints, then ${
+                              isIos
+                                ? "Duna uploads in the background."
+                                : "keep Duna open while it uploads."
+                            }`}
+                      </TideText>
+                    </View>
+                  </View>
+                  <View style={[filmStyles.row, { gap: tokens.space["2"] }]}>
+                    <Pressable
+                      accessibilityLabel={
+                        leftOnDevice
+                          ? "Upload this recording"
+                          : "Review this video"
+                      }
+                      accessibilityRole="button"
+                      onPress={() => {
+                        haptics.confirmed(0);
+                        setDetailsMode("upload");
+                      }}
+                      style={({ pressed }) => [
+                        filmStyles.button,
+                        filmStyles.flex,
+                        {
+                          backgroundColor: colors.action,
+                          borderRadius: tokens.radius.pill,
+                        },
+                        pressed && filmStyles.pressed,
+                      ]}
+                    >
+                      <TideText
+                        style={{ color: colors["on-action"] }}
+                        variant="phone-body"
+                        weight={600}
+                      >
+                        {leftOnDevice ? "Upload" : "Review"}
+                      </TideText>
+                    </Pressable>
+                    {leftOnDevice && (
+                      <Pressable
+                        accessibilityLabel="Delete this recording"
+                        accessibilityRole="button"
+                        onPress={() => {
+                          haptics.selection();
+                          discardLeftRecording();
+                        }}
+                        style={({ pressed }) => [
+                          filmStyles.button,
+                          {
+                            borderColor: colors.line,
+                            borderRadius: tokens.radius.pill,
+                            borderWidth: StyleSheet.hairlineWidth,
+                            paddingHorizontal: tokens.space["5"],
+                          },
+                          pressed && filmStyles.pressed,
+                        ]}
+                      >
+                        <TideText
+                          tone="danger"
+                          variant="phone-body"
+                          weight={600}
+                        >
+                          Delete
+                        </TideText>
+                      </Pressable>
+                    )}
+                  </View>
+                </View>
+              </Rise>
             )}
-          </View>
-        )}
-        {loading && (
-          <ActivityIndicator color={palette.aqua} style={styles.loader} />
-        )}
 
-        <View style={styles.usageCard}>
-          <View style={styles.sectionHeading}>
-            <View>
-              <Text style={styles.eyebrow}>THIS MONTH</Text>
-              <Text style={styles.sectionTitle}>Video allowance</Text>
-            </View>
-            <Text style={styles.usagePlan}>
-              {studio?.quotaScope.label ?? entitlement?.label ?? "Duna Player"}
-            </Text>
-          </View>
-          <View style={styles.usageRow}>
-            <View style={styles.usageLabels}>
-              <Text style={styles.usageTitle}>Live streaming</Text>
-              <Text style={styles.usageValue}>
-                {formatDuration(liveUsed)} of {formatDuration(liveLimit)}
-              </Text>
-            </View>
-            <View style={styles.progressTrack}>
+            {(offlineDrafts.length > 0 || offlineNotice) && (
+              <Rise>
+                <View
+                  style={[
+                    filmStyles.card,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.line,
+                      borderRadius: tokens.radius.card,
+                      gap: tokens.space["3"],
+                      padding: tokens.space["4"],
+                    },
+                  ]}
+                  testID="film-upload-queue"
+                >
+                  <View style={[filmStyles.rowTop, { gap: tokens.space["3"] }]}>
+                    <View
+                      style={[
+                        filmStyles.badgeIcon,
+                        { backgroundColor: colors["surface-sunken"] },
+                      ]}
+                    >
+                      <Icon name="clock" size="control" />
+                    </View>
+                    <View style={[filmStyles.flex, { gap: tokens.space["1"] }]}>
+                      <TideText variant="phone-body" weight={600}>
+                        {offlineDrafts.length > 0
+                          ? `${offlineDrafts.length} video${offlineDrafts.length === 1 ? "" : "s"} safely on this device`
+                          : "Uploads"}
+                      </TideText>
+                      <TideText tone="text-2" variant="phone-meta">
+                        {offlineNotice ??
+                          (networkPreferences.allowCellularUploads
+                            ? isIos
+                              ? "Duna will use Wi‑Fi or cellular data to finish the upload."
+                              : "Keep Duna open to use Wi‑Fi or cellular data for this upload."
+                            : isIos
+                              ? "Duna will start uploading automatically on Wi‑Fi."
+                              : "Keep Duna open and connect to Wi‑Fi to continue this upload.")}
+                      </TideText>
+                    </View>
+                  </View>
+                  {offlineDrafts.length > 0 && (
+                    <View style={[filmStyles.row, { gap: tokens.space["2"] }]}>
+                      <Pressable
+                        accessibilityLabel="Retry saved video uploads"
+                        accessibilityRole="button"
+                        onPress={() => {
+                          haptics.confirmed(0);
+                          void flushOfflineUploads();
+                        }}
+                        style={({ pressed }) => [
+                          filmStyles.button,
+                          filmStyles.flex,
+                          {
+                            backgroundColor: colors["surface-sunken"],
+                            borderRadius: tokens.radius.pill,
+                          },
+                          pressed && filmStyles.pressed,
+                        ]}
+                      >
+                        <Icon name="undo" size="inline" />
+                        <TideText variant="phone-body" weight={600}>
+                          Sync now
+                        </TideText>
+                      </Pressable>
+                      <Pressable
+                        accessibilityLabel="Cancel saved video upload"
+                        accessibilityRole="button"
+                        onPress={() => {
+                          haptics.selection();
+                          void cancelOfflineVideoDraft(offlineDrafts[0]!).catch(
+                            (reason) => setError(displayError(reason)),
+                          );
+                        }}
+                        style={({ pressed }) => [
+                          filmStyles.button,
+                          { paddingHorizontal: tokens.space["5"] },
+                          pressed && filmStyles.pressed,
+                        ]}
+                      >
+                        <TideText
+                          tone="text-2"
+                          variant="phone-body"
+                          weight={600}
+                        >
+                          Cancel
+                        </TideText>
+                      </Pressable>
+                    </View>
+                  )}
+                </View>
+              </Rise>
+            )}
+
+            {!!error && (
+              <ErrorState
+                compact
+                onRetry={client ? () => void load() : undefined}
+                style={[
+                  filmStyles.card,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.line,
+                    borderRadius: tokens.radius.card,
+                  },
+                ]}
+                text={error}
+                title="Film could not load"
+              />
+            )}
+            <LoadingState
+              label="Loading your film"
+              loading={loading}
+              skeleton="card"
+              count={2}
+            />
+
+            <Rise delay={120}>
               <View
                 style={[
-                  styles.progressFill,
-                  { width: `${livePercent * 100}%` },
+                  filmStyles.card,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.line,
+                    borderRadius: tokens.radius.card,
+                    gap: tokens.space["4"],
+                    padding: tokens.space["4"],
+                  },
                 ]}
-              />
-            </View>
-          </View>
-          <View style={styles.usageRow}>
-            <View style={styles.usageLabels}>
-              <Text style={styles.usageTitle}>Uploaded video</Text>
-              <Text style={styles.usageValue}>
-                {formatDuration(uploadUsed)} of {formatDuration(uploadLimit)}
-              </Text>
-            </View>
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFillSand,
-                  { width: `${uploadPercent * 100}%` },
-                ]}
-              />
-            </View>
-            <Text style={styles.usageFootnote}>
-              Upload and live allowances reset monthly. Existing videos remain
-              in your cloud library.
-            </Text>
-          </View>
-        </View>
+                testID="film-allowance"
+              >
+                <View
+                  style={[filmStyles.rowBetween, { gap: tokens.space["3"] }]}
+                >
+                  <TideText accessibilityRole="header" variant="phone-heading">
+                    This month
+                  </TideText>
+                  <TideText
+                    numberOfLines={1}
+                    tone="text-2"
+                    variant="phone-meta"
+                  >
+                    {studio?.quotaScope.label ??
+                      entitlement?.label ??
+                      "Duna Player"}
+                  </TideText>
+                </View>
+                {[
+                  {
+                    label: "Recorded and uploaded",
+                    used: uploadUsed,
+                    limit: uploadLimit,
+                    percent: uploadPercent,
+                    fill: colors.action,
+                  },
+                  {
+                    label: "Live",
+                    used: liveUsed,
+                    limit: liveLimit,
+                    percent: livePercent,
+                    fill: colors.sun,
+                  },
+                ].map((usage) => (
+                  <View
+                    accessibilityLabel={`${usage.label}: ${formatDuration(usage.used)} of ${formatDuration(usage.limit)} used`}
+                    accessible
+                    key={usage.label}
+                    style={{ gap: tokens.space["2"] }}
+                  >
+                    <View
+                      style={[
+                        filmStyles.rowBetween,
+                        { gap: tokens.space["3"] },
+                      ]}
+                    >
+                      <TideText variant="phone-meta" weight={600}>
+                        {usage.label}
+                      </TideText>
+                      <TideText tabular tone="text-2" variant="phone-meta">
+                        {`${formatDuration(usage.used)} of ${formatDuration(usage.limit)}`}
+                      </TideText>
+                    </View>
+                    <View
+                      style={[
+                        filmStyles.track,
+                        { backgroundColor: colors["surface-sunken"] },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          filmStyles.track,
+                          {
+                            backgroundColor: usage.fill,
+                            width: `${usage.percent * 100}%`,
+                          },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                ))}
+                <TideText tone="text-2" variant="phone-meta">
+                  Allowances reset each month. Videos you already have stay in
+                  your library.
+                </TideText>
+              </View>
+            </Rise>
 
-        <View style={styles.section}>
-          <View style={styles.sectionHeading}>
-            <View>
-              <Text style={styles.eyebrow}>WATCH NOW</Text>
-              <Text style={styles.sectionTitle}>Live around Duna</Text>
-            </View>
-            <Text style={styles.countBadge}>{studio?.liveNow.length ?? 0}</Text>
-          </View>
-          {studio?.liveNow.map((video) => (
-            <VideoCard
-              key={video.id}
-              onPress={() => setSelectedVideo(video)}
-              video={video}
-            />
-          ))}
-          {!loading && (studio?.liveNow.length ?? 0) === 0 && (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>
-                No public streams right now.
-              </Text>
-              <Text style={styles.emptyBody}>
-                Public event and match streams will appear here. Link-only
-                streams stay out of discovery.
-              </Text>
-            </View>
-          )}
-        </View>
+            <Rise delay={200}>
+              <View style={{ gap: tokens.space["3"] }} testID="film-archive">
+                <View
+                  style={[filmStyles.rowBetween, { gap: tokens.space["3"] }]}
+                >
+                  <TideText accessibilityRole="header" variant="phone-heading">
+                    Your videos
+                  </TideText>
+                  {videoCount > 0 && (
+                    <TideText tabular tone="text-2" variant="phone-meta">
+                      {String(videoCount)}
+                    </TideText>
+                  )}
+                </View>
+                {studio?.videos.map((video) => (
+                  <VideoCard
+                    key={video.id}
+                    metric={metricByVideo.get(video.id)}
+                    onPress={() => setSelectedVideo(video)}
+                    video={video}
+                  />
+                ))}
+                {!loading && videoCount === 0 && (
+                  <EmptyState
+                    compact
+                    style={[
+                      filmStyles.card,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.line,
+                        borderRadius: tokens.radius.card,
+                      },
+                    ]}
+                    text="Practice recordings start private. You choose later which ones go on your profile."
+                    title="No videos yet"
+                  />
+                )}
+              </View>
+            </Rise>
 
-        <View style={styles.section}>
-          <View style={styles.sectionHeading}>
-            <View>
-              <Text style={styles.eyebrow}>YOUR ARCHIVE</Text>
-              <Text style={styles.sectionTitle}>Videos and performance</Text>
-            </View>
-            <Text style={styles.countBadge}>{studio?.videos.length ?? 0}</Text>
-          </View>
-          {studio?.videos.map((video) => (
-            <VideoCard
-              key={video.id}
-              metric={metricByVideo.get(video.id)}
-              onPress={() => setSelectedVideo(video)}
-              video={video}
-            />
-          ))}
-          {!loading && (studio?.videos.length ?? 0) === 0 && (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>
-                Your video archive is empty.
-              </Text>
-              <Text style={styles.emptyBody}>
-                Practice uploads begin private. You decide later which videos
-                become part of your public profile.
-              </Text>
-            </View>
-          )}
-        </View>
+            <Rise delay={260}>
+              <View style={{ gap: tokens.space["3"] }} testID="film-live-now">
+                <View
+                  style={[filmStyles.rowBetween, { gap: tokens.space["3"] }]}
+                >
+                  <TideText accessibilityRole="header" variant="phone-heading">
+                    Live around Duna
+                  </TideText>
+                  {liveCount > 0 && (
+                    <StatusChip size="sm" tone="live">
+                      {`${liveCount} live`}
+                    </StatusChip>
+                  )}
+                </View>
+                {studio?.liveNow.map((video) => (
+                  <VideoCard
+                    key={video.id}
+                    onPress={() => setSelectedVideo(video)}
+                    video={video}
+                  />
+                ))}
+                {!loading && liveCount === 0 && (
+                  <TideText tone="text-2" variant="phone-meta">
+                    No public streams right now. Public event and match streams
+                    appear here; link-only streams stay private.
+                  </TideText>
+                )}
+              </View>
+            </Rise>
 
-        <View style={styles.analyticsDisclosure}>
-          <Text style={styles.analyticsTitle}>Analytics you can trust</Text>
-          <Text style={styles.analyticsBody}>
-            Duna reports high-confidence ground position and an analytics
-            quality grade. Monocular height and apex values remain estimates
-            with confidence—not centimeter-perfect claims.
-          </Text>
-        </View>
-      </ScrollView>
+            <View style={[filmStyles.rowTop, { gap: tokens.space["2"] }]}>
+              <Icon name="info" size="inline" tone="text-3" />
+              <TideText
+                style={filmStyles.flex}
+                tone="text-2"
+                variant="phone-meta"
+              >
+                Ground position and the analysis quality grade are reliable.
+                Height and jump values from one camera are estimates, shown with
+                their confidence.
+              </TideText>
+            </View>
+          </View>
+        </ScrollView>
+      </View>
 
       <Modal
         animationType={captureMode ? "fade" : "slide"}
@@ -8679,151 +9406,336 @@ export function VideoStudioScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  screen: { gap: 18, padding: 18, paddingBottom: 120 },
-  hero: {
-    backgroundColor: palette.navy,
-    borderRadius: 24,
-    gap: 16,
-    overflow: "hidden",
-    padding: 20,
-  },
-  heroTop: { alignItems: "center", flexDirection: "row", gap: 14 },
-  liveMark: {
+/**
+ * The camera screen always sits on Night court, whatever the app theme, so
+ * its chrome reads the dark palette directly. Panes are the system's solid
+ * glass, made denser so text stays legible over bright sand.
+ */
+const night = nativeTokens.color.dark;
+const brand = nativeTokens.brand;
+const cameraGlass = withAlpha(night["glass-solid"], 0.84);
+
+const captureStyles = StyleSheet.create({
+  root: { backgroundColor: night["sf-night-court-base"], flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
+  row: { alignItems: "center", flexDirection: "row", gap: 12 },
+  rowTop: { alignItems: "flex-start", flexDirection: "row", gap: 12 },
+  rowBetween: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.13)",
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "space-between",
+  },
+  centerFill: {
+    alignItems: "center",
+    flex: 1,
+    gap: 12,
+    justifyContent: "center",
+  },
+  centerText: { maxWidth: 390, textAlign: "center" },
+  disabled: { opacity: 0.45 },
+  pressed: { opacity: 0.8 },
+  wide: { alignSelf: "stretch" },
+  pane: {
+    backgroundColor: cameraGlass,
+    borderColor: night["glass-edge"],
+    borderRadius: nativeTokens.radius.card,
+    borderWidth: 1,
+    padding: 14,
+  },
+  glassPill: {
+    alignItems: "center",
+    backgroundColor: cameraGlass,
+    borderColor: night["glass-edge"],
+    borderRadius: 999,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 6,
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: 14,
+  },
+  solidPill: {
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: brand.salt,
+    borderRadius: 999,
+    flexDirection: "row",
+    gap: 6,
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: 16,
+  },
+  roundButton: {
+    alignItems: "center",
+    backgroundColor: cameraGlass,
+    borderColor: night["glass-edge"],
     borderRadius: 24,
+    borderWidth: 1,
     height: 48,
     justifyContent: "center",
     width: 48,
   },
-  liveMarkCore: {
-    backgroundColor: palette.live,
-    borderRadius: 7,
-    height: 14,
-    width: 14,
+  chrome: {
+    flex: 1,
+    justifyContent: "space-between",
+    paddingBottom: 20,
+    paddingHorizontal: 16,
+    zIndex: 5,
   },
+  chromeLandscape: { paddingBottom: 12, paddingHorizontal: 20 },
+  top: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "space-between",
+    paddingTop: 8,
+  },
+  topPill: { minHeight: 48 },
+  status: { flexShrink: 1, gap: 8, minHeight: 48, paddingHorizontal: 16 },
+  statusDot: { borderRadius: 5, height: 10, width: 10 },
+  bottom: { alignItems: "center", gap: 12 },
+  bottomLandscape: {
+    alignItems: "flex-end",
+    flexDirection: "row",
+    gap: 16,
+  },
+  side: { flex: 1, gap: 8, minWidth: 0 },
+  sideStart: { alignItems: "flex-start", maxWidth: 420 },
+  sideEnd: { alignItems: "flex-end" },
+  guidance: { alignSelf: "stretch", gap: 10 },
+  score: { alignItems: "center", minWidth: 44 },
+  signals: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  signal: {
+    alignItems: "center",
+    backgroundColor: night["glass-fill"],
+    borderRadius: 999,
+    flexDirection: "row",
+    gap: 4,
+    minHeight: 32,
+    paddingHorizontal: 10,
+  },
+  moments: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    justifyContent: "center",
+  },
+  momentButton: { minHeight: 52, paddingHorizontal: 16 },
+  shutterColumn: { alignItems: "center", gap: 8 },
+  shutter: {
+    alignItems: "center",
+    backgroundColor: night["photo-wash"],
+    borderColor: brand.salt,
+    borderRadius: 44,
+    borderWidth: 4,
+    height: 88,
+    justifyContent: "center",
+    width: 88,
+  },
+  shutterCore: {
+    backgroundColor: brand.salt,
+    borderRadius: 33,
+    height: 66,
+    width: 66,
+  },
+  shutterCoreStop: { borderRadius: 8, height: 32, width: 32 },
+  shutterLabel: { minHeight: 32, paddingHorizontal: 12 },
+  noticeHost: {
+    alignItems: "center",
+    left: 16,
+    position: "absolute",
+    right: 16,
+    zIndex: 15,
+  },
+  notice: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 10,
+    maxWidth: 540,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  noticeText: { flexShrink: 1, textAlign: "center" },
+  dimmed: {
+    alignItems: "center",
+    backgroundColor: night["sf-night-court-base"],
+    bottom: 0,
+    gap: 10,
+    justifyContent: "center",
+    left: 0,
+    paddingHorizontal: 30,
+    position: "absolute",
+    right: 0,
+    top: 0,
+    zIndex: 4,
+  },
+  editorLayer: { zIndex: 20 },
+  editor: {
+    bottom: 0,
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0,
+    zIndex: 20,
+  },
+  editorShade: {
+    backgroundColor: night["photo-wash-soft"],
+    bottom: 0,
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0,
+  },
+  editorUi: {
+    flex: 1,
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  editorBottom: { gap: 10 },
+  presets: { gap: 8, paddingRight: 12 },
+  anchor: {
+    alignItems: "center",
+    backgroundColor: night["photo-wash-soft"],
+    borderRadius: 27,
+    borderWidth: 2,
+    height: 54,
+    justifyContent: "center",
+    position: "absolute",
+    width: 54,
+    zIndex: 24,
+  },
+  anchorOffscreen: { borderStyle: "dashed" },
+  anchorCore: { borderRadius: 5, height: 10, width: 10 },
+  anchorLabel: {
+    backgroundColor: cameraGlass,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    position: "absolute",
+    top: 56,
+  },
+  netLabel: {
+    alignItems: "center",
+    backgroundColor: cameraGlass,
+    borderColor: night["glass-edge"],
+    borderRadius: 999,
+    borderWidth: 1,
+    minWidth: 50,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    position: "absolute",
+  },
+  remoteBackdrop: {
+    alignItems: "center",
+    backgroundColor: night.scrim,
+    flex: 1,
+    justifyContent: "center",
+    padding: 20,
+  },
+  remoteCard: {
+    alignItems: "center",
+    backgroundColor: night["surface-raised"],
+    borderColor: night["glass-edge"],
+    borderRadius: nativeTokens.radius.panel,
+    borderWidth: 1,
+    gap: 16,
+    maxWidth: 420,
+    padding: 20,
+    width: "100%",
+  },
+  qrFrame: {
+    backgroundColor: "#ffffff",
+    borderRadius: nativeTokens.radius.card,
+    padding: 16,
+  },
+});
+
+/** The Film screen's own layout (colours come from the theme at render). */
+const filmStyles = StyleSheet.create({
+  root: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
+  row: { alignItems: "center", flexDirection: "row" },
+  rowTop: { alignItems: "flex-start", flexDirection: "row" },
+  rowBetween: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  disabled: { opacity: 0.45 },
+  pressed: { opacity: 0.86, transform: [{ scale: 0.98 }] },
+  record: { alignItems: "center", flexDirection: "row", minHeight: 76 },
+  recordMark: {
+    alignItems: "center",
+    borderRadius: 22,
+    borderWidth: 2,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+  },
+  recordCore: { borderRadius: 13, height: 26, width: 26 },
+  quietAction: { minHeight: 52, paddingHorizontal: 4 },
+  card: { borderWidth: StyleSheet.hairlineWidth },
+  badgeIcon: {
+    alignItems: "center",
+    borderRadius: 12,
+    height: 40,
+    justifyContent: "center",
+    width: 40,
+  },
+  button: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 6,
+    justifyContent: "center",
+    minHeight: 48,
+    paddingHorizontal: 16,
+  },
+  track: { borderRadius: 999, height: 8, overflow: "hidden" },
+  videoCard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    gap: 12,
+    minHeight: 96,
+    overflow: "hidden",
+    padding: 8,
+  },
+  videoThumb: {
+    alignItems: "center",
+    aspectRatio: 16 / 10,
+    justifyContent: "center",
+    overflow: "hidden",
+    width: 128,
+  },
+  videoPlay: {
+    alignItems: "center",
+    borderRadius: 18,
+    height: 36,
+    justifyContent: "center",
+    width: 36,
+  },
+  videoLive: { left: 6, position: "absolute", top: 6 },
+  videoDuration: {
+    borderRadius: 999,
+    bottom: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    position: "absolute",
+    right: 6,
+  },
+  videoBody: { flex: 1, gap: 4, justifyContent: "center", minWidth: 0 },
+});
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
   eyebrow: {
     color: palette.aqua,
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 1.6,
   },
-  heroTitle: {
-    color: "#ffffff",
-    fontSize: 25,
-    fontWeight: "800",
-    letterSpacing: -0.7,
-    lineHeight: 29,
-  },
-  heroBody: { color: "#dfe5e4", fontSize: 14, lineHeight: 21 },
-  complimentaryBadge: {
-    alignSelf: "flex-start",
-    backgroundColor: "rgba(212,183,124,0.16)",
-    borderColor: "rgba(212,183,124,0.5)",
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  complimentaryText: { color: palette.sand, fontSize: 12, fontWeight: "800" },
-  iosNote: { color: palette.sand, fontSize: 12, lineHeight: 18 },
-  captureChoiceStack: { gap: 10 },
-  captureChoiceCard: {
-    alignItems: "center",
-    borderRadius: 18,
-    flexDirection: "row",
-    gap: 13,
-    minHeight: 112,
-    padding: 15,
-  },
-  captureChoiceCardRecord: {
-    backgroundColor: "#ffffff",
-    borderColor: "rgba(61,102,114,0.45)",
-    borderWidth: 1,
-  },
-  captureChoiceCardLive: { backgroundColor: palette.live },
-  captureChoiceIcon: {
-    alignItems: "center",
-    backgroundColor: palette.aquaSoft,
-    borderRadius: 25,
-    height: 50,
-    justifyContent: "center",
-    width: 50,
-  },
-  captureChoiceIconLive: {
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.2)",
-    borderRadius: 25,
-    height: 50,
-    justifyContent: "center",
-    width: 50,
-  },
-  captureChoiceRecordCore: {
-    backgroundColor: palette.aqua,
-    borderRadius: 11,
-    height: 22,
-    width: 22,
-  },
-  liveButtonDot: {
-    backgroundColor: "#ffffff",
-    borderRadius: 9,
-    height: 18,
-    width: 18,
-  },
-  captureChoiceCopy: { flex: 1, gap: 6 },
-  captureChoiceHeading: {
-    alignItems: "center",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  captureChoiceTitle: { color: palette.ink, fontSize: 17, fontWeight: "900" },
-  captureChoiceTitleLight: {
-    color: "#ffffff",
-    fontSize: 17,
-    fontWeight: "900",
-  },
-  captureChoiceBadge: {
-    backgroundColor: palette.aquaSoft,
-    borderRadius: 10,
-    color: palette.navy,
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.7,
-    overflow: "hidden",
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-  },
-  captureChoiceBadgeLight: {
-    backgroundColor: "rgba(255,255,255,0.2)",
-    borderRadius: 10,
-    color: "#ffffff",
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.7,
-    overflow: "hidden",
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-  },
-  captureChoiceBody: { color: palette.muted, fontSize: 12, lineHeight: 16 },
-  captureChoiceBodyLight: {
-    color: "rgba(255,255,255,0.88)",
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  libraryButton: {
-    borderColor: "rgba(255,255,255,0.36)",
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 2,
-    minHeight: 54,
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-  },
-  libraryButtonText: { color: "#ffffff", fontSize: 13, fontWeight: "800" },
-  libraryButtonMeta: { color: "rgba(255,255,255,0.65)", fontSize: 12 },
   disabled: { opacity: 0.42 },
   errorCard: {
     alignItems: "center",
@@ -8837,116 +9749,6 @@ const styles = StyleSheet.create({
   },
   errorText: { color: palette.danger, flex: 1, fontSize: 12, lineHeight: 17 },
   textAction: { color: palette.aqua, fontSize: 12, fontWeight: "800" },
-  loader: { marginVertical: 10 },
-  offlineQueueAction: {
-    alignItems: "center",
-    borderColor: "rgba(61,102,114,0.28)",
-    borderRadius: 12,
-    borderWidth: 1,
-    justifyContent: "center",
-    minHeight: 40,
-    paddingHorizontal: 11,
-  },
-  offlineQueueActionText: {
-    color: palette.aqua,
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  offlineQueueActions: { gap: 6 },
-  offlineQueueCancel: {
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 28,
-    paddingHorizontal: 8,
-  },
-  offlineQueueCancelText: {
-    color: palette.danger,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  offlineQueueBody: {
-    color: "#526d65",
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: 3,
-  },
-  offlineQueueCard: {
-    alignItems: "center",
-    backgroundColor: "#edf4f0",
-    borderColor: "#b9d7c7",
-    borderRadius: 17,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: 11,
-    padding: 13,
-  },
-  offlineQueueIcon: {
-    alignItems: "center",
-    backgroundColor: "#d5eadf",
-    borderRadius: 18,
-    height: 36,
-    justifyContent: "center",
-    width: 36,
-  },
-  offlineQueueIconText: {
-    color: palette.positive,
-    fontSize: 18,
-    fontWeight: "900",
-  },
-  offlineQueueTitle: { color: palette.navy, fontSize: 13, fontWeight: "900" },
-  readyImportCard: {
-    alignItems: "center",
-    backgroundColor: "#eaf1f4",
-    borderColor: "#b9d0d8",
-    borderRadius: 17,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: 11,
-    padding: 13,
-  },
-  readyImportIcon: {
-    alignItems: "center",
-    backgroundColor: "#d6e5e9",
-    borderRadius: 18,
-    height: 36,
-    justifyContent: "center",
-    width: 36,
-  },
-  readyImportIconText: { color: palette.aqua, fontSize: 16, fontWeight: "900" },
-  readyImportTitle: { color: palette.navy, fontSize: 13, fontWeight: "900" },
-  readyImportBody: {
-    color: "#526d75",
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: 3,
-  },
-  readyImportAction: {
-    alignItems: "center",
-    borderColor: "rgba(61,102,114,0.3)",
-    borderRadius: 11,
-    borderWidth: 1,
-    justifyContent: "center",
-    minHeight: 38,
-    paddingHorizontal: 10,
-  },
-  readyImportActionText: {
-    color: palette.aqua,
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  usageCard: {
-    backgroundColor: palette.depth,
-    borderColor: palette.line,
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 17,
-    padding: 18,
-  },
-  sectionHeading: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
   sectionTitle: {
     color: palette.ink,
     fontSize: 20,
@@ -8964,7 +9766,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  usageRow: { gap: 7 },
   usageLabels: {
     alignItems: "center",
     flexDirection: "row",
@@ -8988,8 +9789,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     height: 7,
   },
-  usageFootnote: { color: palette.muted, fontSize: 12, lineHeight: 15 },
-  section: { gap: 11 },
   countBadge: {
     backgroundColor: palette.aquaSoft,
     borderRadius: 12,
@@ -9002,69 +9801,6 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     textAlign: "center",
   },
-  videoCard: {
-    backgroundColor: palette.depth,
-    borderColor: palette.line,
-    borderRadius: 17,
-    borderWidth: 1,
-    flexDirection: "row",
-    minHeight: 110,
-    overflow: "hidden",
-  },
-  videoThumb: {
-    alignItems: "center",
-    backgroundColor: palette.navy,
-    justifyContent: "center",
-    position: "relative",
-    width: 128,
-  },
-  videoPlay: {
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.18)",
-    borderColor: "rgba(255,255,255,0.55)",
-    borderRadius: 20,
-    borderWidth: 1,
-    height: 40,
-    justifyContent: "center",
-    width: 40,
-  },
-  videoPlayText: { color: "#ffffff", fontSize: 14, marginLeft: 2 },
-  liveBadge: {
-    alignItems: "center",
-    backgroundColor: palette.live,
-    borderRadius: 8,
-    flexDirection: "row",
-    gap: 4,
-    left: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    position: "absolute",
-    top: 8,
-  },
-  liveBadgeDot: {
-    backgroundColor: "#ffffff",
-    borderRadius: 3,
-    height: 6,
-    width: 6,
-  },
-  liveBadgeText: { color: "#ffffff", fontSize: 12, fontWeight: "900" },
-  videoThumbMeta: {
-    bottom: 7,
-    color: "rgba(255,255,255,0.8)",
-    fontSize: 12,
-    position: "absolute",
-    right: 8,
-  },
-  videoCardBody: { flex: 1, gap: 6, justifyContent: "center", padding: 13 },
-  videoTitle: {
-    color: palette.ink,
-    fontSize: 14,
-    fontWeight: "800",
-    lineHeight: 18,
-  },
-  videoMeta: { color: palette.muted, fontSize: 12 },
-  videoPrivacy: { color: palette.aqua, fontSize: 12, fontWeight: "700" },
-  metricLine: { color: palette.positive, fontSize: 12, fontWeight: "700" },
   emptyCard: {
     backgroundColor: "#f2efe8",
     borderRadius: 16,
@@ -9073,14 +9809,6 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { color: palette.ink, fontSize: 13, fontWeight: "800" },
   emptyBody: { color: palette.muted, fontSize: 12, lineHeight: 17 },
-  analyticsDisclosure: {
-    backgroundColor: "#eef5f4",
-    borderRadius: 18,
-    gap: 6,
-    padding: 17,
-  },
-  analyticsTitle: { color: palette.positive, fontSize: 13, fontWeight: "800" },
-  analyticsBody: { color: "#48645a", fontSize: 12, lineHeight: 17 },
   modalSafe: { backgroundColor: palette.canvas, flex: 1 },
   quickMatchSafe: { backgroundColor: palette.canvas, flex: 1 },
   quickMatchHeader: {
@@ -9578,63 +10306,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   secondaryButtonText: { color: palette.aqua, fontSize: 12, fontWeight: "800" },
-  captureRoot: { backgroundColor: "#050708", flex: 1 },
-  captureNoticeHost: {
-    alignItems: "center",
-    left: 16,
-    position: "absolute",
-    right: 16,
-    zIndex: 15,
-  },
-  captureNoticePill: {
-    alignItems: "center",
-    backgroundColor: "rgba(4,10,13,0.94)",
-    borderColor: "rgba(140,236,229,0.42)",
-    borderRadius: 18,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: 10,
-    maxWidth: 540,
-    minHeight: 46,
-    minWidth: 230,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.32,
-    shadowRadius: 14,
-  },
-  captureNoticePillError: { borderColor: "rgba(248,113,113,0.58)" },
-  captureNoticePillSuccess: { borderColor: "rgba(74,222,128,0.5)" },
-  captureNoticePillWarning: { borderColor: "rgba(233,199,127,0.58)" },
-  captureNoticeDot: {
-    backgroundColor: "#57d8d0",
-    borderRadius: 5,
-    height: 10,
-    width: 10,
-  },
-  captureNoticeDotError: { backgroundColor: "#f87171" },
-  captureNoticeDotSuccess: { backgroundColor: "#4ade80" },
-  captureNoticeDotWarning: { backgroundColor: palette.sand },
-  captureNoticeText: {
-    color: "#ffffff",
-    flexShrink: 1,
-    fontSize: 13,
-    fontWeight: "700",
-    lineHeight: 17,
-    textAlign: "center",
-  },
-  orientationLoading: {
-    alignItems: "center",
-    flex: 1,
-    gap: 12,
-    justifyContent: "center",
-  },
-  orientationLoadingText: {
-    color: "rgba(255,255,255,0.82)",
-    fontSize: 13,
-    fontWeight: "700",
-  },
   dynamicCourtLine: {
     borderTopWidth: 2,
     height: 2,
@@ -9647,604 +10318,12 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: "3%",
   },
-  alignmentNetLabel: {
-    alignItems: "center",
-    backgroundColor: "rgba(3,8,11,0.68)",
-    borderColor: "rgba(212,183,124,0.58)",
-    borderRadius: 9,
-    borderWidth: 1,
-    minWidth: 50,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    position: "absolute",
-  },
-  alignmentNetLabelText: {
-    color: palette.sand,
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.9,
-  },
-  calibrationEditor: {
-    bottom: 0,
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: 0,
-    zIndex: 20,
-  },
-  calibrationEditorShade: {
-    backgroundColor: "rgba(0,0,0,0.2)",
-    bottom: 0,
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: 0,
-  },
-  calibrationEditorUi: {
-    flex: 1,
-    justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  calibrationEditorHeader: {
-    alignItems: "center",
-    backgroundColor: "rgba(3,9,12,0.82)",
-    borderColor: "rgba(255,255,255,0.2)",
-    borderRadius: 18,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: 10,
-    minHeight: 62,
-    padding: 9,
-  },
-  calibrationEditorHeaderButton: {
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 44,
-    minWidth: 58,
-  },
-  calibrationEditorHeaderButtonText: {
-    color: "rgba(255,255,255,0.78)",
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  calibrationEditorHeading: { alignItems: "center", flex: 1 },
-  calibrationEditorEyebrow: {
-    color: palette.sand,
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 1.1,
-  },
-  calibrationEditorTitle: { color: "#ffffff", fontSize: 15, fontWeight: "900" },
-  calibrationEditorSave: {
-    alignItems: "center",
-    backgroundColor: palette.aqua,
-    borderRadius: 13,
-    justifyContent: "center",
-    minHeight: 44,
-    minWidth: 58,
-  },
-  calibrationEditorSaveText: {
-    color: "#ffffff",
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  calibrationEditorBottom: {
-    backgroundColor: "rgba(3,9,12,0.88)",
-    borderColor: "rgba(255,255,255,0.22)",
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 10,
-    padding: 13,
-  },
-  calibrationEditorHelp: {
-    color: "rgba(255,255,255,0.82)",
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  calibrationPresetRow: { gap: 8, paddingRight: 12 },
-  calibrationPreset: {
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.1)",
-    borderColor: "rgba(255,255,255,0.2)",
-    borderRadius: 14,
-    borderWidth: 1,
-    justifyContent: "center",
-    minHeight: 46,
-    paddingHorizontal: 13,
-  },
-  calibrationPresetSelected: {
-    backgroundColor: "rgba(61,102,114,0.22)",
-    borderColor: palette.aqua,
-  },
-  calibrationPresetText: { color: "#ffffff", fontSize: 12, fontWeight: "800" },
-  calibrationEditorStatus: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  calibrationEditorStatusText: {
-    color: palette.sand,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  calibrationEditorStatusMeta: {
-    color: "rgba(255,255,255,0.6)",
-    fontSize: 12,
-  },
-  calibrationAnchor: {
-    alignItems: "center",
-    backgroundColor: "rgba(201,169,106,0.24)",
-    borderColor: palette.sand,
-    borderRadius: 27,
-    borderWidth: 2,
-    height: 54,
-    justifyContent: "center",
-    position: "absolute",
-    width: 54,
-    zIndex: 24,
-  },
-  calibrationAnchorNet: {
-    backgroundColor: "rgba(61,102,114,0.24)",
-    borderColor: palette.aqua,
-  },
-  calibrationAnchorAntenna: {
-    backgroundColor: "rgba(232,104,58,0.25)",
-    borderColor: palette.sand,
-  },
-  calibrationAnchorOffscreen: { borderStyle: "dashed" },
-  calibrationAnchorCore: {
-    backgroundColor: "#ffffff",
-    borderRadius: 5,
-    height: 10,
-    width: 10,
-  },
-  calibrationAnchorLabel: {
-    color: "#ffffff",
-    fontSize: 12,
-    fontWeight: "900",
-    marginTop: 2,
-  },
-  courtOverlay: {
-    bottom: "24%",
-    left: "8%",
-    position: "absolute",
-    right: "8%",
-    top: "18%",
-  },
-  courtOutline: {
-    borderRadius: 6,
-    borderWidth: 2,
-    flex: 1,
-    overflow: "hidden",
-    position: "relative",
-    transform: [{ perspective: 700 }, { rotateX: "18deg" }],
-  },
-  netLine: {
-    height: 2,
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: "50%",
-  },
-  centerMark: {
-    height: "100%",
-    left: "50%",
-    opacity: 0.35,
-    position: "absolute",
-    width: 1,
-  },
-  safeMargin: {
-    borderStyle: "dashed",
-    borderWidth: 1,
-    bottom: "7%",
-    left: "5%",
-    position: "absolute",
-    right: "5%",
-    top: "7%",
-  },
-  horizon: {
-    height: 1,
-    left: "-5%",
-    opacity: 0.5,
-    position: "absolute",
-    right: "-5%",
-    top: "-9%",
-  },
-  captureChrome: {
-    flex: 1,
-    justifyContent: "space-between",
-    paddingBottom: 22,
-    paddingHorizontal: 16,
-    zIndex: 5,
-  },
-  captureChromeLandscape: { paddingBottom: 12, paddingHorizontal: 22 },
-  captureTop: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingTop: 8,
-  },
-  captureTopLandscape: { paddingTop: 2 },
-  captureClose: {
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.56)",
-    borderColor: "rgba(255,255,255,0.18)",
-    borderRadius: 25,
-    borderWidth: 1,
-    height: 50,
-    justifyContent: "center",
-    width: 50,
-  },
-  remoteButton: {
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.56)",
-    borderColor: "rgba(255,255,255,0.28)",
-    borderRadius: 25,
-    borderWidth: 1,
-    gap: 2,
-    height: 50,
-    justifyContent: "center",
-    width: 65,
-  },
-  remoteButtonText: {
-    color: "#ffffff",
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  captureStatus: {
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.58)",
-    borderColor: "rgba(255,255,255,0.18)",
-    borderRadius: 20,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: 8,
-    minHeight: 50,
-    paddingHorizontal: 15,
-    paddingVertical: 7,
-  },
-  captureStatusCopy: { alignItems: "center", gap: 1 },
-  captureStatusText: {
-    color: "#ffffff",
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.9,
-  },
-  captureStatusTimer: {
-    color: "rgba(255,255,255,0.8)",
-    fontSize: 13,
-    fontVariant: ["tabular-nums"],
-    fontWeight: "500",
-    letterSpacing: 0.4,
-  },
   liveDot: {
     backgroundColor: palette.live,
     borderRadius: 4,
     height: 8,
     width: 8,
   },
-  lowPowerOverlay: {
-    alignItems: "center",
-    backgroundColor: "#111315",
-    bottom: 0,
-    gap: 10,
-    justifyContent: "center",
-    left: 0,
-    paddingHorizontal: 30,
-    position: "absolute",
-    right: 0,
-    top: 0,
-    zIndex: 4,
-  },
-  lowPowerMark: {
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.08)",
-    borderColor: "rgba(255,255,255,0.14)",
-    borderRadius: 30,
-    borderWidth: 1,
-    height: 60,
-    justifyContent: "center",
-    marginBottom: 5,
-    width: 60,
-  },
-  lowPowerTimer: {
-    color: "#ffffff",
-    fontSize: 32,
-    fontVariant: ["tabular-nums"],
-    fontWeight: "700",
-    letterSpacing: -0.8,
-  },
-  lowPowerTitle: {
-    color: "#ffffff",
-    fontSize: 20,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  lowPowerBody: {
-    color: "rgba(255,255,255,0.62)",
-    fontSize: 14,
-    lineHeight: 20,
-    maxWidth: 390,
-    textAlign: "center",
-  },
-  captureBottom: { alignItems: "center", gap: 12 },
-  captureBottomLandscape: {
-    alignItems: "flex-start",
-    alignSelf: "stretch",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    justifyContent: "space-between",
-  },
-  guidanceCard: {
-    alignSelf: "stretch",
-    backgroundColor: "rgba(4,10,13,0.78)",
-    borderColor: "rgba(255,255,255,0.2)",
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 5,
-    padding: 13,
-  },
-  orientationWarning: {
-    alignItems: "center",
-    backgroundColor: "rgba(201,169,106,0.15)",
-    borderColor: "rgba(201,169,106,0.7)",
-    borderRadius: 13,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 7,
-    padding: 11,
-  },
-  orientationWarningIcon: {
-    color: palette.sand,
-    fontSize: 24,
-    fontWeight: "900",
-  },
-  orientationWarningTitle: {
-    color: "#ffffff",
-    fontSize: 13,
-    fontWeight: "800",
-    textTransform: "capitalize",
-  },
-  orientationWarningBody: {
-    color: "rgba(255,255,255,0.72)",
-    fontSize: 12,
-    lineHeight: 14,
-    marginTop: 2,
-  },
-  guidanceTop: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 9,
-    justifyContent: "space-between",
-  },
-  guidanceReadyDot: {
-    backgroundColor: "rgba(255,255,255,0.25)",
-    borderRadius: 6,
-    height: 12,
-    width: 12,
-  },
-  guidanceReadyDotActive: { backgroundColor: palette.positive },
-  guidanceGrade: {
-    color: palette.sand,
-    flex: 1,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  guidanceScore: { color: "#ffffff", fontSize: 12, fontWeight: "800" },
-  guidanceWarning: { color: "#ffffff", fontSize: 13, fontWeight: "700" },
-  guidanceNote: {
-    color: "rgba(255,255,255,0.66)",
-    fontSize: 12,
-    lineHeight: 14,
-  },
-  calibrationGuide: {
-    backgroundColor: "rgba(255,255,255,0.07)",
-    borderColor: "rgba(255,255,255,0.16)",
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 7,
-    marginTop: 3,
-    padding: 10,
-  },
-  calibrationGuideHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  calibrationGuideEyebrow: {
-    color: palette.sand,
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 0.9,
-  },
-  calibrationGuideState: {
-    color: "rgba(255,255,255,0.62)",
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 0.6,
-  },
-  calibrationGuidePrompt: {
-    color: "#ffffff",
-    fontSize: 12,
-    fontWeight: "700",
-    lineHeight: 17,
-  },
-  calibrationGuideSteps: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-  },
-  calibrationGuideStep: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 4,
-  },
-  calibrationGuideMark: {
-    color: "rgba(255,255,255,0.45)",
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  calibrationGuideMarkDone: { color: palette.positive },
-  calibrationGuideMarkActive: { color: palette.sand },
-  calibrationGuideStepText: {
-    color: "rgba(255,255,255,0.64)",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  calibrationGuideStepTextActive: { color: "#ffffff" },
-  guidanceSignals: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    marginTop: 3,
-  },
-  guidanceSignal: {
-    backgroundColor: "rgba(255,255,255,0.1)",
-    borderRadius: 9,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-  },
-  guidanceSignalText: {
-    color: "rgba(255,255,255,0.85)",
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  guidanceAdjustCompact: {
-    alignItems: "center",
-    borderColor: "rgba(201,169,106,0.7)",
-    borderRadius: 9,
-    borderWidth: 1,
-    justifyContent: "center",
-    minHeight: 28,
-    paddingHorizontal: 10,
-  },
-  guidanceAdjustCompactText: {
-    color: palette.sand,
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  adjustCalibrationButton: {
-    alignItems: "center",
-    borderColor: "rgba(201,169,106,0.66)",
-    borderRadius: 12,
-    borderWidth: 1,
-    justifyContent: "center",
-    marginTop: 3,
-    minHeight: 44,
-  },
-  adjustCalibrationButtonText: {
-    color: palette.sand,
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  partialCourtNote: {
-    color: palette.sand,
-    fontSize: 12,
-    lineHeight: 13,
-    marginTop: 2,
-  },
-  orientationRestartButton: {
-    alignItems: "center",
-    alignSelf: "stretch",
-    borderColor: "rgba(255,255,255,0.38)",
-    borderRadius: 12,
-    borderWidth: 1,
-    justifyContent: "center",
-    minHeight: 48,
-    paddingHorizontal: 16,
-  },
-  orientationRestartButtonText: {
-    color: "#ffffff",
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  captureError: {
-    alignSelf: "stretch",
-    backgroundColor: "rgba(130,25,25,0.82)",
-    borderRadius: 12,
-    padding: 10,
-  },
-  captureErrorText: { color: "#ffffff", fontSize: 12, textAlign: "center" },
-  captureFallbackButton: {
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.96)",
-    borderRadius: 11,
-    justifyContent: "center",
-    marginTop: 9,
-    minHeight: 44,
-  },
-  captureFallbackButtonText: {
-    color: "#7f1d1d",
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  sharePill: {
-    backgroundColor: "rgba(255,255,255,0.92)",
-    borderRadius: 18,
-    paddingHorizontal: 15,
-    paddingVertical: 9,
-  },
-  sharePillText: { color: palette.navy, fontSize: 12, fontWeight: "800" },
-  captureMomentActions: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 8,
-  },
-  favoriteMomentButton: {
-    alignItems: "center",
-    backgroundColor: "rgba(4,10,13,0.82)",
-    borderColor: "rgba(255,255,255,0.28)",
-    borderRadius: 25,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: 7,
-    minHeight: 50,
-    paddingHorizontal: 15,
-  },
-  favoriteMomentText: { color: "#ffffff", fontSize: 12, fontWeight: "800" },
-  remoteStatusPill: {
-    alignItems: "center",
-    backgroundColor: "rgba(4,10,13,0.82)",
-    borderColor: "rgba(255,255,255,0.2)",
-    borderRadius: 25,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: 7,
-    minHeight: 50,
-    paddingHorizontal: 15,
-  },
-  remoteStatusDot: {
-    backgroundColor: "#98a2b3",
-    borderRadius: 4,
-    height: 8,
-    width: 8,
-  },
-  remoteStatusDotLive: { backgroundColor: palette.positive },
-  remoteStatusText: { color: "#ffffff", fontSize: 12, fontWeight: "800" },
-  captureButton: {
-    alignItems: "center",
-    backgroundColor: "rgba(232,104,58,0.94)",
-    borderColor: "#ffffff",
-    borderRadius: 32,
-    borderWidth: 2,
-    flexDirection: "row",
-    gap: 10,
-    minHeight: 62,
-    paddingHorizontal: 20,
-  },
-  captureButtonStop: { backgroundColor: "rgba(20,24,30,0.9)" },
-  captureButtonCore: {
-    backgroundColor: "#ffffff",
-    borderRadius: 12,
-    height: 24,
-    width: 24,
-  },
-  captureButtonCoreStop: { borderRadius: 4, height: 20, width: 20 },
-  captureButtonText: { color: "#ffffff", fontSize: 13, fontWeight: "900" },
   visionScoreboard: {
     backgroundColor: "rgba(5,9,13,0.9)",
     borderColor: "rgba(255,255,255,0.24)",
@@ -10342,69 +10421,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     marginTop: 1,
   },
-  remoteBackdrop: {
-    alignItems: "center",
-    backgroundColor: "rgba(2,5,8,0.76)",
-    flex: 1,
-    justifyContent: "center",
-    padding: 20,
-  },
-  remoteCard: {
-    backgroundColor: palette.canvas,
-    borderRadius: 24,
-    gap: 16,
-    maxWidth: 430,
-    padding: 22,
-    width: "100%",
-  },
-  remoteCardHeader: { alignItems: "flex-start", flexDirection: "row", gap: 12 },
-  remoteEyebrow: {
-    color: palette.aqua,
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 1.3,
-  },
-  remoteTitle: {
-    color: palette.ink,
-    fontSize: 21,
-    fontWeight: "900",
-    letterSpacing: -0.4,
-    marginTop: 4,
-  },
-  remoteClose: {
-    alignItems: "center",
-    backgroundColor: "#e9e8e3",
-    borderRadius: 17,
-    height: 34,
-    justifyContent: "center",
-    width: 34,
-  },
-  remoteCloseText: { color: palette.ink, fontSize: 23, lineHeight: 25 },
-  remoteBody: { color: palette.muted, fontSize: 12, lineHeight: 18 },
-  qrFrame: {
-    alignItems: "center",
-    alignSelf: "center",
-    backgroundColor: "#ffffff",
-    borderColor: palette.line,
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 14,
-  },
-  remoteConnectionRow: {
-    alignItems: "center",
-    alignSelf: "center",
-    flexDirection: "row",
-    gap: 8,
-  },
-  remoteConnectionText: { color: palette.ink, fontSize: 12, fontWeight: "800" },
-  remoteShareButton: {
-    alignItems: "center",
-    backgroundColor: palette.aqua,
-    borderRadius: 14,
-    justifyContent: "center",
-    minHeight: 48,
-  },
-  remoteShareText: { color: "#ffffff", fontSize: 13, fontWeight: "900" },
   reviewContent: {
     alignItems: "stretch",
     gap: 18,
@@ -11050,33 +11066,6 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   visionAnalysisNotice: { color: "#b9d9ca", fontSize: 12, lineHeight: 15 },
-  uploadOverlay: {
-    alignItems: "center",
-    backgroundColor: "rgba(10,20,28,0.92)",
-    bottom: 0,
-    justifyContent: "center",
-    left: 0,
-    padding: 32,
-    position: "absolute",
-    right: 0,
-    top: 0,
-  },
-  uploadOverlayTitle: {
-    color: "#ffffff",
-    fontSize: 20,
-    fontWeight: "800",
-    marginTop: 16,
-  },
-  uploadOverlayBody: { color: "#d0d5dd", fontSize: 12, marginTop: 6 },
-  uploadTrack: {
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderRadius: 5,
-    height: 8,
-    marginTop: 18,
-    overflow: "hidden",
-    width: "100%",
-  },
-  uploadFill: { backgroundColor: "#d4b77c", height: 8 },
   importedCalibrationScene: { backgroundColor: "#07151a", flex: 1 },
   importedCalibrationImage: {
     height: "100%",
@@ -11084,44 +11073,4 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
     width: "100%",
   },
-  sheetBackdrop: {
-    backgroundColor: "rgba(4,10,16,0.56)",
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  sheet: {
-    backgroundColor: palette.canvas,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    gap: 12,
-    padding: 20,
-    paddingBottom: 38,
-  },
-  sheetHandle: {
-    alignSelf: "center",
-    backgroundColor: "#cbd0d8",
-    borderRadius: 3,
-    height: 5,
-    marginBottom: 4,
-    width: 42,
-  },
-  sheetTitle: { color: palette.ink, fontSize: 22, fontWeight: "800" },
-  sheetBody: { color: palette.muted, fontSize: 12, lineHeight: 18 },
-  sheetActionPrimary: {
-    backgroundColor: palette.aqua,
-    borderRadius: 15,
-    gap: 3,
-    padding: 15,
-  },
-  sheetActionPrimaryText: { color: "#ffffff", fontSize: 13, fontWeight: "800" },
-  sheetAction: {
-    backgroundColor: "#ffffff",
-    borderColor: palette.line,
-    borderRadius: 15,
-    borderWidth: 1,
-    gap: 3,
-    padding: 15,
-  },
-  sheetActionText: { color: palette.ink, fontSize: 13, fontWeight: "800" },
-  sheetActionMeta: { color: "#98a2b3", fontSize: 12 },
 });

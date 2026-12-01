@@ -22,6 +22,11 @@
  *  - `map-style`: the neutral "map look" glyph (the system's layers stack) for
  *    the single icon button that switches between map and satellite. The look
  *    you switch to is drawn by `map` and `satellite`.
+ *
+ * Five more are drawn here for film (30 November 2026), on the same grid and
+ * stroke, because the published set has none and the film screens were using
+ * stand-ins: `record` (a ring with its centre), `microphone`, `upload`,
+ * `delete` (a bin) and `eye` (visible, watching).
  */
 
 /** A closed circle as an arc path. */
@@ -109,9 +114,25 @@ export const glyphGroups = {
       disc(12, 12, 2),
     ),
   },
-  /** Media controls. */
+  /** Media controls: playing, recording and handling a clip. */
   media: {
     "media-play": line("M7 4.5V19.5L19.5 12Z"),
+    record: line(disc(12, 12, 8.5), disc(12, 12, 3)),
+    microphone: line(
+      "M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z",
+      "M5.5 11a6.5 6.5 0 0 0 13 0",
+      "M12 17.5V21M8.5 21h7",
+    ),
+    upload: line("M12 15.5V3.5M7 8.5l5-5 5 5", "M4 15v5h16v-5"),
+    delete: line(
+      "M4 6.5h16M9.5 6.5v-3h5v3",
+      "M6 6.5l1 14h10l1-14",
+      "M10 10.5v6M14 10.5v6",
+    ),
+    eye: line(
+      "M2.5 12C5 7.5 8.3 5.5 12 5.5s7 2 9.5 6.5c-2.5 4.5-5.8 6.5-9.5 6.5s-7-2-9.5-6.5z",
+      disc(12, 12, 3),
+    ),
   },
   /** Light states: always paired with a text label, never colour alone. */
   light: {

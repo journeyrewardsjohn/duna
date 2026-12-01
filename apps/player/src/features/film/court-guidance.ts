@@ -129,16 +129,40 @@ function nearCorner(far: CourtPoint, near: CourtPoint): CapturePoint {
   });
 }
 
-function ends(
-  line: readonly CourtPoint[],
-): { readonly near: CourtPoint; readonly far: CourtPoint } | undefined {
-  const first = line[0];
-  const second = line[1];
-  if (!first || !second) return undefined;
-  // Further down the frame is nearer the camera.
-  return first.y >= second.y
-    ? { near: first, far: second }
-    : { near: second, far: first };
+interface SidelineEnds {
+  readonly near: CourtPoint;
+  readonly far: CourtPoint;
+}
+
+/**
+ * Both sidelines with their ends named the same way: the two "near" ends
+ * are on one end line and the two "far" ends on the other. The engine sends
+ * each sideline from one end line to the other in the same order, so the
+ * two are only ever turned round together. Deciding each on its own (by
+ * which end is lower in the frame) would pair the wrong ends on a court
+ * seen from a corner, where one sideline runs away up the frame and the
+ * other across it.
+ */
+function sidelineEnds(
+  court: CourtObservation,
+): { readonly left: SidelineEnds; readonly right: SidelineEnds } | undefined {
+  const [leftFirst, leftSecond] = court.leftSideline;
+  const [rightFirst, rightSecond] = court.rightSideline;
+  if (!leftFirst || !leftSecond || !rightFirst || !rightSecond) {
+    return undefined;
+  }
+  // Further down the frame is nearer the camera, judged over both lines.
+  const firstIsNear =
+    leftFirst.y + rightFirst.y >= leftSecond.y + rightSecond.y;
+  return firstIsNear
+    ? {
+        left: { near: leftFirst, far: leftSecond },
+        right: { near: rightFirst, far: rightSecond },
+      }
+    : {
+        left: { near: leftSecond, far: leftFirst },
+        right: { near: rightSecond, far: rightFirst },
+      };
 }
 
 /** Far-left, far-right, near-right, near-left; undefined without sidelines. */
@@ -147,9 +171,9 @@ export function courtCorners(
 ):
   | readonly [CapturePoint, CapturePoint, CapturePoint, CapturePoint]
   | undefined {
-  const left = ends(court.leftSideline);
-  const right = ends(court.rightSideline);
-  if (!left || !right) return undefined;
+  const sidelines = sidelineEnds(court);
+  if (!sidelines) return undefined;
+  const { left, right } = sidelines;
   return [
     bounded(left.far),
     bounded(right.far),

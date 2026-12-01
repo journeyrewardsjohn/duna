@@ -29,11 +29,12 @@ export type TabKey = "find" | "play" | "improve" | "connect";
 export type RoutePresentation = "pane" | "tab" | "window";
 
 /**
- * A brand ground a rebuilt screen opens on (M-P8). The shell draws the
- * route's Back row on it and gives the status bar light text while the
- * route is what the bar sits over; the screen's own band continues below.
+ * The brand ground a rebuilt screen opens on (M-P8, M-LOOK): Night court,
+ * the one dark ground of the app. The shell draws the route's Back row on it
+ * and gives the status bar light text while the route is what the bar sits
+ * over; the screen's own band continues below.
  */
-export type RouteBand = "night-court" | "tidewater";
+export type RouteBand = "night-court";
 
 export interface RouteDefinition {
   readonly tab: TabKey;
@@ -115,7 +116,7 @@ export const ROUTES = {
     "Coaches",
     "coach",
     "Lessons, clinics and coaches to book",
-    { legacy: false, ownTitle: true, band: "tidewater" },
+    { legacy: false, ownTitle: true, band: "night-court" },
   ),
   // Play: Home is the tab's root; plans and results live here.
   plans: route(
@@ -207,7 +208,7 @@ export const ROUTES = {
     "Training",
     "whistle",
     "Programs, practice and coaching notes",
-    { legacy: false, ownTitle: true, band: "tidewater" },
+    { legacy: false, ownTitle: true, band: "night-court" },
   ),
   // The profile (M-P5): the person first, then four named sections.
   you: route(

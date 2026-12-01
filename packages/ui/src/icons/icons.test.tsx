@@ -91,6 +91,11 @@ describe("the name list", () => {
       "satellite",
       "map-style",
       "media-play",
+      "record",
+      "microphone",
+      "upload",
+      "delete",
+      "eye",
     ]) {
       expect(glyphNames, name).toContain(name);
     }

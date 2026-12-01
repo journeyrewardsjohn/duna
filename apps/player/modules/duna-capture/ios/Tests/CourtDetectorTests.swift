@@ -173,6 +173,95 @@ final class CourtDetectorTests: XCTestCase {
     XCTAssertLessThan(solution?.confidence ?? 0, CourtDetectionTap.reportableConfidence)
   }
 
+  /// A scene filmed from outside the near-left corner of the court, looking
+  /// across it. `standOff`: how far the corner is in front of the phone,
+  /// metres. `turn`: degrees the court's length is turned from straight
+  /// ahead; about -27 puts the court's diagonal straight ahead.
+  private func cornerScene(
+    seed: UInt64,
+    turn: Double,
+    standOff: Double = 2.2,
+    cameraHeight: Double = 1.6,
+    pitch: Double = 6
+  ) -> SyntheticScene {
+    var scene = SyntheticScene()
+    scene.seed = seed
+    scene.cameraHeight = cameraHeight
+    scene.pitch = pitch
+    scene.yaw = turn
+    scene.players = 2
+    // Put the near-left corner a little ahead of the camera.
+    scene.centre = SIMD2(0, 0)
+    let corner = scene.pose.ground(
+      SIMD3(-scene.size.width / 2, 0, -scene.size.length / 2)
+    )
+    let wanted = SIMD2(-0.2, standOff + 0.6)
+    scene.centre = wanted - SIMD2(corner.x, corner.z)
+    return scene
+  }
+
+  func testFilmedFromACorner() {
+    let scene = cornerScene(seed: 91, turn: -27)
+    let solution = assertFound(scene, name: "corner")
+    XCTAssertEqual(solution?.netSeen, true)
+  }
+
+  func testFilmedFromACornerOfAFullCourtWithMeasuredHeight() {
+    var scene = cornerScene(seed: 92, turn: -32, cameraHeight: 1.8)
+    scene.size = .full
+    scene.centre = SIMD2(0, 0)
+    let corner = scene.pose.ground(SIMD3(-scene.size.width / 2, 0, -scene.size.length / 2))
+    scene.centre = SIMD2(-0.2, 2.8) - SIMD2(corner.x, corner.z)
+    let solution = assertFound(
+      scene, name: "corner-full", measuredHeight: scene.cameraHeight
+    )
+    XCTAssertEqual(solution?.size, .full)
+  }
+
+  /// Corner placements at random: how far the court is turned, how far out
+  /// and how high the phone is, how much it looks down.
+  func testRandomSetupsFromACorner() {
+    var random = SeededRandom(seed: 4242)
+    let trials = 16
+    var found = 0
+    var confidentlyWrong = 0
+    var misses: [String] = []
+    let only = ProcessInfo.processInfo.environment["DUNA_COURT_ONLY"].flatMap(Int.init)
+    for trial in 0..<trials {
+      let scene = cornerScene(
+        seed: UInt64(5000 + trial),
+        turn: random.range(-48, -8),
+        standOff: random.range(1.2, 3.5),
+        cameraHeight: random.range(1.2, 2.4),
+        pitch: random.range(3, 12)
+      )
+      if let only, only != trial { continue }
+      let label =
+        "#\(trial) camera \(String(format: "%.2f", scene.cameraHeight)) m, tilt \(String(format: "%.1f", scene.pitch))°, turned \(String(format: "%.0f", scene.yaw))°, centre \(String(format: "%.1f right %.1f out", scene.centre.x, scene.centre.y))"
+      guard let solution = detect(scene, name: "corner-\(trial)") else {
+        misses.append(label + " -> nothing")
+        continue
+      }
+      let error = miss(scene, solution)
+      let right = error.centre < 0.7 && error.height < 0.08 && error.yaw < 3
+      if right, solution.confidence >= CourtDetectionTap.reportableConfidence {
+        found += 1
+      } else {
+        if !right, solution.confidence >= CourtDetectionTap.detectionConfidence {
+          confidentlyWrong += 1
+        }
+        misses.append(
+          label
+            + " -> centre \(String(format: "%.1f right %.1f out", solution.centre.x, solution.centre.y)), camera \(String(format: "%.2f", solution.cameraHeight)) m, turned \(String(format: "%.1f", atan2(solution.axis.x, solution.axis.y) * 180 / .pi))°, sidelines \(solution.sidelinesSeen) far \(solution.farEndLineSeen) near \(solution.nearEndLineSeen), confidence \(String(format: "%.2f", solution.confidence))"
+        )
+      }
+    }
+    print("COURT-CORNER found \(found)/\(trials); confidently wrong \(confidentlyWrong)")
+    misses.forEach { print("COURT-CORNER miss \($0)") }
+    XCTAssertGreaterThanOrEqual(found, Int(Double(trials) * 0.7))
+    XCTAssertLessThanOrEqual(confidentlyWrong, 1)
+  }
+
   /// Many randomly generated set-ups from behind the end line, which is how
   /// matches are filmed. Camera height, tilt, distance, sideways position,
   /// court turn, crowding, buried stretches and a buried far line all vary.
