@@ -62,6 +62,8 @@ export const liveDemoEvent = {
     organizationId: demoOrganization.id,
   },
   autoAssignCourts: false,
+  scoreAccess: "anyone_signed_in",
+  resultsVersion: 0,
   courts: [
     { id: liveDemoIds.courtOne, name: "Court 1" },
     { id: liveDemoIds.courtTwo, name: "Court 2" },
@@ -74,6 +76,7 @@ export const liveDemoEvent = {
       version: 1,
       format: "single-elimination",
       advancePerPool: 0,
+      junior: false,
       teams: [
         {
           id: one,

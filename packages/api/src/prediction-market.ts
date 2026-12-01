@@ -239,6 +239,16 @@ export function nextPredictionMarketLocksAt(input: {
     : input.currentLocksAt;
 }
 
+/** A division with an age cap or a junior flag (as Duna Live reads it). */
+function juniorDivisionSettings(settings: Record<string, unknown>): boolean {
+  return (
+    settings.junior === true ||
+    settings.juniors === true ||
+    (typeof settings.ageMaximum === "number" &&
+      Number.isFinite(settings.ageMaximum))
+  );
+}
+
 export async function loadPublicMatchPredictionDefinition(
   matchId: string,
 ): Promise<PredictionMarketDefinition | undefined> {
@@ -249,6 +259,7 @@ export async function loadPublicMatchPredictionDefinition(
       .select({
         match: matches,
         divisionName: divisions.name,
+        divisionSettings: divisions.settings,
         sessionId: sessions.id,
         sessionTitle: sessions.title,
         sessionSlug: sessions.slug,
@@ -295,9 +306,11 @@ export async function loadPublicMatchPredictionDefinition(
       ),
     )
     .where(inArray(teamMembers.teamId, [row.match.teamAId, row.match.teamBId]));
-  // No question exists for a match outside a competitive event or with a
-  // junior on it: reading, picking and discovery all stop here.
+  // No question exists for a match outside a competitive event, in a junior
+  // division or with a junior on it: reading, picking and discovery all
+  // stop here.
   if (
+    juniorDivisionSettings(row.divisionSettings) ||
     !matchPicksAllowed({
       eventKind: row.eventKind,
       anyJunior: memberRows.some((member) => member.isMinor),
@@ -394,11 +407,23 @@ export async function loadPublicEventTeamPredictionDefinitions(
   )[0];
   if (!eventRow) return undefined;
   const { eventKind, ...event } = eventRow;
-  const matchRows = await database
-    .select({ teamAId: matches.teamAId, teamBId: matches.teamBId })
-    .from(matches)
-    .innerJoin(divisions, eq(matches.divisionId, divisions.id))
-    .where(eq(divisions.sessionId, event.id));
+  // "Who wins it" is offered on a competitive event only.
+  if (!matchPicksAllowed({ eventKind, anyJunior: false })) {
+    return { event, entries: [] };
+  }
+  const matchRows = (
+    await database
+      .select({
+        teamAId: matches.teamAId,
+        teamBId: matches.teamBId,
+        divisionSettings: divisions.settings,
+      })
+      .from(matches)
+      .innerJoin(divisions, eq(matches.divisionId, divisions.id))
+      .where(eq(divisions.sessionId, event.id))
+  )
+    // LIVE-API-2: no picks on a junior division.
+    .filter((match) => !juniorDivisionSettings(match.divisionSettings));
   const teamIds = [
     ...new Set(
       matchRows.flatMap((match) =>
@@ -432,34 +457,32 @@ export async function loadPublicEventTeamPredictionDefinitions(
       )
       .where(inArray(teamMembers.teamId, teamIds)),
   ]);
-  // "Who wins it" follows the same rule as a match: a competitive event,
-  // and no junior on any team in it.
-  if (
-    !matchPicksAllowed({
-      eventKind,
-      anyJunior: memberRows.some((member) => member.isMinor),
-    })
-  ) {
-    return { event, entries: [] };
-  }
-  const candidates = teamRows.map((team) => {
-    const members = memberRows.filter((member) => member.teamId === team.id);
-    const label =
-      members.map((member) => member.displayName).join(" / ") ||
-      team.name ||
-      "Team pending";
-    const rated = members.flatMap((member) =>
-      member.rating === null ? [] : [member.rating],
-    );
-    return {
-      externalTeamId: team.id,
-      label,
-      averageRating:
-        rated.length > 0
-          ? rated.reduce((sum, value) => sum + value, 0) / rated.length
-          : undefined,
-    };
-  });
+  // Nor on a team a junior plays in.
+  const juniorTeams = new Set(
+    memberRows
+      .filter((member) => member.isMinor)
+      .map((member) => member.teamId),
+  );
+  const candidates = teamRows
+    .filter((team) => !juniorTeams.has(team.id))
+    .map((team) => {
+      const members = memberRows.filter((member) => member.teamId === team.id);
+      const label =
+        members.map((member) => member.displayName).join(" / ") ||
+        team.name ||
+        "Team pending";
+      const rated = members.flatMap((member) =>
+        member.rating === null ? [] : [member.rating],
+      );
+      return {
+        externalTeamId: team.id,
+        label,
+        averageRating:
+          rated.length > 0
+            ? rated.reduce((sum, value) => sum + value, 0) / rated.length
+            : undefined,
+      };
+    });
   const ratedValues = candidates.flatMap((candidate) =>
     candidate.averageRating === undefined ? [] : [candidate.averageRating],
   );
@@ -2395,6 +2418,166 @@ export async function settleResolvedPredictionMarkets(input?: {
     if (result.settled) settled += 1;
   }
   return { settled };
+}
+
+/**
+ * A settled match market is settled again because the club corrected the
+ * result (Duna Live), or set it aside for a replay (`void`).
+ *
+ * Free-play credits only. Each position is moved from what it was paid to
+ * what it is owed now: a new winner's position is paid its shares, the
+ * earlier winner's payout is taken back, and a voided market returns what
+ * each position cost. A balance never goes below zero: credits already
+ * spent are not chased, and the shortfall is written on the ledger row.
+ *
+ * Safe to repeat: a position already at its target moves nothing, so
+ * correcting twice ends where correcting once to the final value does.
+ * A market that never settled is left for the ordinary settlement.
+ */
+export async function resettleMatchPredictionMarket(input: {
+  readonly matchId: string;
+  readonly outcome:
+    | { readonly kind: "winner"; readonly side: PredictionSide }
+    | { readonly kind: "void" };
+  readonly actorPersonId?: string;
+  readonly reason: string;
+  readonly requestId?: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<{ readonly resettled: boolean; readonly positions: number }> {
+  if (!isDatabaseConfigured()) return { resettled: false, positions: 0 };
+  const database = getTransactionalDatabase();
+  const now = input.now;
+  return database.transaction(async (transaction) => {
+    const [market] = await transaction
+      .select()
+      .from(predictionMarkets)
+      .where(
+        and(
+          eq(predictionMarkets.subjectType, "match"),
+          eq(predictionMarkets.subjectId, input.matchId),
+        ),
+      )
+      .limit(1);
+    if (!market) return { resettled: false, positions: 0 };
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${market.id}))`,
+    );
+    const target = input.outcome.kind === "void" ? "void" : input.outcome.side;
+    if (market.status !== "settled" && market.status !== "void") {
+      // Never settled: nothing was paid. A voided match closes its market.
+      if (target !== "void") return { resettled: false, positions: 0 };
+    } else if (
+      (market.status === "void" && target === "void") ||
+      (market.status === "settled" && market.resolvedSide === target)
+    ) {
+      return { resettled: false, positions: 0 };
+    }
+    const positions = await transaction
+      .select()
+      .from(predictionPositions)
+      .where(eq(predictionPositions.marketId, market.id));
+    let moved = 0;
+    for (const position of positions) {
+      if (position.sharesMicros < 1 && position.costMicros < 1) continue;
+      const owed =
+        target === "void"
+          ? position.costMicros
+          : predictionSettlementPayoutMicros({
+              positionSide: position.side as PredictionSide,
+              resolvedSide: target,
+              sharesMicros: position.sharesMicros,
+            });
+      // An open position was never paid.
+      const paid = position.status === "open" ? 0 : position.payoutMicros;
+      const delta = owed - paid;
+      const status = target === "void" ? "void" : owed > 0 ? "won" : "lost";
+      if (delta !== 0) {
+        const [account] = await transaction
+          .select({ available: predictionCreditAccounts.cachedAvailableMicros })
+          .from(predictionCreditAccounts)
+          .where(eq(predictionCreditAccounts.id, position.accountId))
+          .limit(1);
+        const available = account?.available ?? 0;
+        // Never below zero: credits already used are not taken back.
+        const applied = delta < 0 ? -Math.min(available, -delta) : delta;
+        if (applied !== 0) {
+          await transaction.insert(predictionCreditLedger).values({
+            accountId: position.accountId,
+            personId: position.personId,
+            deltaMicros: applied,
+            kind: "admin-adjustment",
+            marketId: market.id,
+            positionId: position.id,
+            idempotencyKey: `prediction-market:${market.id}:resettle:${now.getTime()}:${target}:${position.id}`,
+            note:
+              target === "void"
+                ? `The result of ${market.title} was set aside: credits returned`
+                : `The result of ${market.title} was corrected`,
+            metadata: {
+              nonCash: true,
+              correction: true,
+              target,
+              owedMicros: owed,
+              previouslyPaidMicros: paid,
+              ...(applied !== delta
+                ? { shortfallMicros: Math.abs(delta - applied) }
+                : {}),
+            },
+            occurredAt: now,
+            createdAt: now,
+          });
+          await transaction
+            .update(predictionCreditAccounts)
+            .set({
+              cachedAvailableMicros: sql`${predictionCreditAccounts.cachedAvailableMicros} + ${applied}`,
+              updatedAt: now,
+            })
+            .where(eq(predictionCreditAccounts.id, position.accountId));
+        }
+      }
+      if (delta !== 0 || position.status !== status) {
+        await transaction
+          .update(predictionPositions)
+          .set({ payoutMicros: owed, status, updatedAt: now })
+          .where(eq(predictionPositions.id, position.id));
+        moved += 1;
+      }
+    }
+    const finalPrice =
+      target === "yes"
+        ? PREDICTION_PRICE_SCALE
+        : target === "no"
+          ? 0
+          : market.lastYesPriceBps;
+    await transaction
+      .update(predictionMarkets)
+      .set({
+        status: target === "void" ? "void" : "settled",
+        resolvedSide: target === "void" ? null : target,
+        settledAt: now,
+        lastYesPriceBps: finalPrice,
+        updatedAt: now,
+      })
+      .where(eq(predictionMarkets.id, market.id));
+    await transaction.insert(auditLog).values({
+      actorPersonId: input.actorPersonId,
+      actorType: input.actorPersonId ? "person" : "system",
+      action: "prediction-market.resettled",
+      entityType: "prediction-market",
+      entityId: market.id,
+      beforeHash: stableHash({
+        status: market.status,
+        resolvedSide: market.resolvedSide,
+      }),
+      afterHash: stableHash({ target, positions: moved }),
+      reason: input.reason,
+      traceId: input.requestId,
+      ipAddress: input.ipAddress,
+      createdAt: now,
+    });
+    return { resettled: true, positions: moved };
+  });
 }
 
 export async function settleDeterminedMatchPredictionMarket(input: {

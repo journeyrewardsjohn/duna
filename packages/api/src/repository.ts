@@ -24,6 +24,10 @@ import {
 import { priceConsumerOrder, type PricedOrderItem } from "@duna/pricing";
 import { isDatabaseConfigured } from "@duna/db";
 import { databaseRepository } from "./database-repository";
+import {
+  isLiveDemoClassic,
+  liveDemoClassicSummary,
+} from "./services/live/demo-classic";
 import { isLiveDemoDay, liveDemoDaySummary } from "./services/live/demo-day";
 import { membershipPlanOffers } from "./membership";
 import type {
@@ -44,7 +48,10 @@ export const demoRepository = {
       // The demo tournament day (Duna Live) is reached by its address only.
       (isLiveDemoDay({ slug })
         ? withEventLifecycle(liveDemoDaySummary())
-        : undefined),
+        : // The finished and confirmed demo event (LIVE-API-2).
+          isLiveDemoClassic({ slug })
+          ? withEventLifecycle(liveDemoClassicSummary())
+          : undefined),
     venues: () => demoVenues,
     players: (limit: number) => demoPeople.slice(0, limit),
     playerByHandle: (handle: string) =>

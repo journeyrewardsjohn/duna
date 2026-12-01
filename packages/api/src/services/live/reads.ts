@@ -17,6 +17,7 @@ import { loadLiveEvent, loadLiveVersion } from "./load";
 import {
   buildDesk,
   buildSnapshot,
+  eventPhase,
   personDay,
   personName,
   personOfPlayerKey,
@@ -43,6 +44,7 @@ function eventRef(event: LiveEvent) {
     title: event.session.title,
     status: event.session.status,
     timezone: event.session.timezone,
+    phase: eventPhase(event),
   };
 }
 

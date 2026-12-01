@@ -428,6 +428,9 @@ export function ledgerKindText(kind: string): string {
       return "Returned";
     case "settlement-payout":
       return "Pick settled";
+    // A corrected or set-aside result moved the pick to what it is owed now.
+    case "admin-adjustment":
+      return "Result corrected";
     case "share-sale":
       return "Pick sold";
     default:

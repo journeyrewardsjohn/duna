@@ -28,7 +28,48 @@ export const LIVE_POLICY = {
   searchLimit: 20,
   /** A director's delay, in minutes. */
   maximumDelayMinutes: 240,
+  /**
+   * LIVE-API-2. Who may keep score when the club has not chosen: any
+   * signed-in Duna person (the owner's words, 30 November 2026).
+   */
+  defaultScoreAccess: "anyone_signed_in",
+  /**
+   * A scorekeeper who has sent nothing (no point, no heartbeat) for this
+   * many minutes can be replaced by another eligible person. The apps send
+   * a heartbeat every 30 seconds while the score sheet is open.
+   */
+  scorekeeperStaleMinutes: 3,
+  /**
+   * A final score from club staff or the officiating team stands at once.
+   * One from an entrant or another member waits for the other team to
+   * confirm it, or for the desk.
+   */
+  officialCapacities: ["staff", "officiating_team"],
+  /** A reason a person types is plain text, at most this long. */
+  reasonMaximumLength: 280,
 } as const;
+
+export type LiveScoreAccess =
+  "staff_only" | "entrants_and_officials" | "anyone_signed_in";
+export type LiveScorekeeperCapacity =
+  "staff" | "officiating_team" | "entrant" | "member";
+export type LiveScorekeeperSurface = "player" | "pro" | "hq" | "web";
+export type LiveMatchActivityKind =
+  | "scorekeeper-started"
+  | "scorekeeper-changed"
+  | "scoring-taken-over"
+  | "scorekeeper-removed"
+  | "score-overridden"
+  | "result-corrected";
+
+export interface LiveScorekeeper {
+  readonly personId: string;
+  readonly capacity: LiveScorekeeperCapacity;
+  readonly surface: LiveScorekeeperSurface;
+  readonly deviceId: string;
+  readonly claimedAt: string;
+  readonly lastSeenAt: string;
+}
 
 export type LiveErrorCode =
   | "NOT_FOUND"
@@ -122,6 +163,29 @@ export interface LiveMatch {
   readonly ratingApplied?: boolean;
   /** Sets folded from the scoring events, when there are any. */
   readonly scoredSets?: readonly (readonly [number, number])[];
+  /** The point-by-point state while the match is in play. */
+  readonly points?: {
+    readonly setIndex: number;
+    readonly serving: "A" | "B";
+    readonly setsWon: readonly [number, number];
+    /** How many entries the log holds: moves with every point and undo. */
+    readonly entries: number;
+  };
+  /** The person keeping score now, if anyone. */
+  readonly scorekeeper?: LiveScorekeeper;
+  readonly scoringLockedToStaff?: boolean;
+  /** The team the schedule assigns to officiate this match. */
+  readonly officiatingTeamId?: string;
+  readonly activity?: {
+    readonly kind: LiveMatchActivityKind;
+    readonly capacity?: LiveScorekeeperCapacity;
+    readonly at: string;
+  };
+  /** The result was corrected at this time. */
+  readonly correctedAt?: string;
+  /** Kept as played after an earlier result was corrected. */
+  readonly correctedAfterPlay?: boolean;
+  readonly replayOfMatchId?: string;
   readonly official?: LiveOfficialResult;
   readonly heat?: {
     readonly participantTeamIds: readonly string[];
@@ -140,6 +204,11 @@ export interface LiveDivision {
   readonly teams: readonly LiveTeam[];
   readonly pools: Readonly<Record<string, readonly string[]>>;
   readonly matches: readonly LiveMatch[];
+  /**
+   * A junior division: it has an age cap or a junior flag, or a junior is
+   * entered in it. No prize money, no predictions, adult scorekeepers.
+   */
+  readonly junior: boolean;
 }
 
 export interface LiveScheduleChange {
@@ -181,6 +250,11 @@ export interface LiveEvent {
     readonly venueId?: string;
   };
   readonly autoAssignCourts: boolean;
+  readonly scoreAccess: LiveScoreAccess;
+  /** `finishEvent` ran: no scoring claims, no court calls. */
+  readonly finishedAt?: string;
+  readonly resultsConfirmedAt?: string;
+  readonly resultsVersion: number;
   readonly courts: readonly { readonly id: string; readonly name: string }[];
   readonly divisions: readonly LiveDivision[];
   readonly people: Readonly<Record<string, LivePerson>>;
@@ -188,4 +262,28 @@ export interface LiveEvent {
   readonly changes: readonly LiveScheduleChange[];
   /** The latest call of each match. */
   readonly calls: readonly LiveCourtCall[];
+}
+
+/** One thing a corrected result changed for a team. */
+export type LiveCorrectionChange =
+  /** The team now plays in this match (it did not, or had another opponent). */
+  | { readonly kind: "next-match"; readonly matchId: string }
+  /** The team is no longer in this match. */
+  | { readonly kind: "removed-from"; readonly matchId: string }
+  /** This match's result was set aside: it is played again. */
+  | { readonly kind: "replay"; readonly matchId: string }
+  /** The match keeps its result although the teams would have differed. */
+  | { readonly kind: "stands"; readonly matchId: string }
+  | {
+      readonly kind: "standing";
+      readonly pool: string;
+      readonly from: number;
+      readonly to: number;
+    };
+
+export interface LiveCorrectionEffect {
+  readonly teamId: string;
+  /** `corrected`: one of the two teams of the corrected match. */
+  readonly role: "corrected" | "affected";
+  readonly changes: readonly LiveCorrectionChange[];
 }

@@ -428,6 +428,12 @@ export async function callTeamsToCourt(
       reader(transaction),
     );
     if (!event) throw new LiveError("NOT_FOUND", "This event was not found.");
+    if (event.finishedAt || event.session.status === "completed") {
+      throw new LiveError(
+        "PRECONDITION_FAILED",
+        "This event is finished, so nobody is called to a court.",
+      );
+    }
     const resolved = resolveEvent(event);
     const index = deskIndex(event, resolved, "staff");
     const desk = index.matches.find((match) => match.id === input.matchId);

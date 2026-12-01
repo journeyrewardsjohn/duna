@@ -12,8 +12,10 @@ import {
   liveCourtCalls,
   liveEventState,
   liveMatchResults,
+  liveMatchState,
   livePersonSettings,
   liveScheduleChanges,
+  liveScorekeepers,
   matches,
   people,
   programs,
@@ -30,15 +32,21 @@ import {
   type CompetitionSource,
   type ScoreEvent,
 } from "@duna/league-engine";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import type {
-  LiveCourtCall,
-  LiveDivision,
-  LiveEvent,
-  LiveMatch,
-  LiveOfficialResult,
-  LivePerson,
-  LiveTeam,
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+  LIVE_POLICY,
+  type LiveCourtCall,
+  type LiveDivision,
+  type LiveEvent,
+  type LiveMatch,
+  type LiveMatchActivityKind,
+  type LiveOfficialResult,
+  type LivePerson,
+  type LiveScoreAccess,
+  type LiveScorekeeper,
+  type LiveScorekeeperCapacity,
+  type LiveScorekeeperSurface,
+  type LiveTeam,
 } from "./types";
 
 const BRACKET_KINDS = new Set([
@@ -80,6 +88,19 @@ export function advancePerPoolOf(settings: Record<string, unknown>): number {
   return Number.isInteger(value) && value > 0 ? value : 0;
 }
 
+/**
+ * A junior division by its own settings: an age cap, or a junior flag.
+ * (A division with a junior entered in it is junior too: see the loader.)
+ */
+export function juniorBySettings(settings: Record<string, unknown>): boolean {
+  return (
+    settings.junior === true ||
+    settings.juniors === true ||
+    (typeof settings.ageMaximum === "number" &&
+      Number.isFinite(settings.ageMaximum))
+  );
+}
+
 const organizationOfSession = sql<
   string | null
 >`coalesce(${programs.organizationId}, ${eventTypes.organizationId}, ${venues.organizationId})`;
@@ -118,35 +139,69 @@ export async function loadLiveEvent(
   const found = await findLiveSession(where, database);
   if (!found) return undefined;
   const { session } = found;
-  const [divisionRows, stateRows, courtRows, changeRows, callRows] =
-    await Promise.all([
-      database
-        .select()
-        .from(divisions)
-        .where(eq(divisions.sessionId, session.id))
-        .orderBy(asc(divisions.createdAt), asc(divisions.name)),
-      database
-        .select()
-        .from(liveEventState)
-        .where(eq(liveEventState.sessionId, session.id)),
-      session.venueId
-        ? database
-            .select({ id: courts.id, name: courts.name })
-            .from(courts)
-            .where(eq(courts.venueId, session.venueId))
-        : Promise.resolve([]),
-      database
-        .select()
-        .from(liveScheduleChanges)
-        .where(eq(liveScheduleChanges.sessionId, session.id))
-        .orderBy(desc(liveScheduleChanges.createdAt))
-        .limit(400),
-      database
-        .select()
-        .from(liveCourtCalls)
-        .where(eq(liveCourtCalls.sessionId, session.id))
-        .orderBy(desc(liveCourtCalls.createdAt)),
-    ]);
+  const [
+    divisionRows,
+    stateRows,
+    courtRows,
+    changeRows,
+    callRows,
+    matchStateRows,
+    scorekeeperRows,
+  ] = await Promise.all([
+    database
+      .select()
+      .from(divisions)
+      .where(eq(divisions.sessionId, session.id))
+      .orderBy(asc(divisions.createdAt), asc(divisions.name)),
+    database
+      .select()
+      .from(liveEventState)
+      .where(eq(liveEventState.sessionId, session.id)),
+    session.venueId
+      ? database
+          .select({ id: courts.id, name: courts.name })
+          .from(courts)
+          .where(eq(courts.venueId, session.venueId))
+      : Promise.resolve([]),
+    database
+      .select()
+      .from(liveScheduleChanges)
+      .where(eq(liveScheduleChanges.sessionId, session.id))
+      .orderBy(desc(liveScheduleChanges.createdAt))
+      .limit(400),
+    database
+      .select()
+      .from(liveCourtCalls)
+      .where(eq(liveCourtCalls.sessionId, session.id))
+      .orderBy(desc(liveCourtCalls.createdAt)),
+    database
+      .select()
+      .from(liveMatchState)
+      .where(eq(liveMatchState.sessionId, session.id)),
+    database
+      .select()
+      .from(liveScorekeepers)
+      .where(
+        and(
+          eq(liveScorekeepers.sessionId, session.id),
+          isNull(liveScorekeepers.endedAt),
+        ),
+      ),
+  ]);
+  const matchStateOf = new Map(matchStateRows.map((row) => [row.matchId, row]));
+  const scorekeeperOf = new Map(
+    scorekeeperRows.map((row) => [
+      row.matchId,
+      {
+        personId: row.personId,
+        capacity: row.capacity as LiveScorekeeperCapacity,
+        surface: row.surface as LiveScorekeeperSurface,
+        deviceId: row.deviceId,
+        claimedAt: row.claimedAt.toISOString(),
+        lastSeenAt: row.lastSeenAt.toISOString(),
+      } satisfies LiveScorekeeper,
+    ]),
+  );
   const divisionIds = divisionRows.map((row) => row.id);
   const bracketRows = divisionIds.length
     ? await database
@@ -162,13 +217,18 @@ export async function loadLiveEvent(
       bracketOf.set(bracket.divisionId, bracket);
   }
   const bracketIds = [...bracketOf.values()].map((bracket) => bracket.id);
-  const matchRows = bracketIds.length
-    ? await database
-        .select()
-        .from(matches)
-        .where(inArray(matches.bracketId, bracketIds))
-        .orderBy(asc(matches.createdAt))
-    : [];
+  const matchRows = (
+    bracketIds.length
+      ? await database
+          .select()
+          .from(matches)
+          .where(inArray(matches.bracketId, bracketIds))
+          .orderBy(asc(matches.createdAt))
+      : []
+  ).filter(
+    // A result set aside for a replay: the replay's own row takes its place.
+    (row) => !(row.format as Record<string, unknown>).voided,
+  );
   const matchIds = matchRows.map((row) => row.id);
   const officialRows = matchIds.length
     ? await database
@@ -178,8 +238,12 @@ export async function loadLiveEvent(
         .orderBy(desc(liveMatchResults.revision))
     : [];
   const officialOf = new Map<string, LiveOfficialResult>();
+  const latestSeen = new Set<string>();
   for (const row of officialRows) {
-    if (officialOf.has(row.matchId)) continue;
+    if (latestSeen.has(row.matchId)) continue;
+    latestSeen.add(row.matchId);
+    // The highest revision stands; a `void` one means no result stands.
+    if (row.kind === "void" || !row.winnerTeamId) continue;
     officialOf.set(row.matchId, {
       revision: row.revision,
       kind: row.kind as LiveOfficialResult["kind"],
@@ -258,7 +322,13 @@ export async function loadLiveEvent(
           .where(inArray(liveCourtCallRecipients.callId, callIds))
       : Promise.resolve([]),
   ]);
-  const personIds = [...new Set(memberRows.map((row) => row.personId))];
+  const personIds = [
+    ...new Set([
+      ...memberRows.map((row) => row.personId),
+      // A scorekeeper may be anyone signed in: named by the same rules.
+      ...scorekeeperRows.map((row) => row.personId),
+    ]),
+  ];
   const [personRows, settingRows, registrationRows] = personIds.length
     ? await Promise.all([
         database
@@ -368,16 +438,28 @@ export async function loadLiveEvent(
           return [];
         const events = scoreEvents.get(row.id);
         let scoredSets: [number, number][] | undefined;
+        let points: LiveMatch["points"];
         if (events?.length) {
           try {
-            scoredSets = foldScore(events, {
+            const folded = foldScore(events, {
               ...standardBeachFormat,
               ...format,
-            }).sets.map((set) => [set.a, set.b]);
+            });
+            scoredSets = folded.sets.map((set) => [set.a, set.b]);
+            if (row.status === "live" || row.status === "warmup") {
+              points = {
+                setIndex: folded.setIndex,
+                serving: folded.serving,
+                setsWon: [folded.setsWon.A, folded.setsWon.B],
+                entries: events.length,
+              };
+            }
           } catch {
             scoredSets = undefined;
           }
         }
+        const extra = matchStateOf.get(row.id);
+        const scorekeeper = scorekeeperOf.get(row.id);
         const isHeat = format.kobHeat === true;
         const participants = Array.isArray(format.participantTeamIds)
           ? format.participantTeamIds.filter(
@@ -432,6 +514,35 @@ export async function loadLiveEvent(
               ? { assignedScorekeeperPersonId: row.assignedScorekeeperPersonId }
               : {}),
             ...(scoredSets ? { scoredSets } : {}),
+            ...(points ? { points } : {}),
+            ...(scorekeeper ? { scorekeeper } : {}),
+            ...(extra?.scoringLockedToStaff
+              ? { scoringLockedToStaff: true }
+              : {}),
+            ...(extra?.officiatingTeamId
+              ? { officiatingTeamId: extra.officiatingTeamId }
+              : {}),
+            ...(extra?.activityKind && extra.activityAt
+              ? {
+                  activity: {
+                    kind: extra.activityKind as LiveMatchActivityKind,
+                    ...(extra.activityCapacity
+                      ? {
+                          capacity:
+                            extra.activityCapacity as LiveScorekeeperCapacity,
+                        }
+                      : {}),
+                    at: extra.activityAt.toISOString(),
+                  },
+                }
+              : {}),
+            ...(extra?.correctedAt
+              ? { correctedAt: extra.correctedAt.toISOString() }
+              : {}),
+            ...(extra?.correctedAfterPlay ? { correctedAfterPlay: true } : {}),
+            ...(extra?.replayOfMatchId
+              ? { replayOfMatchId: extra.replayOfMatchId }
+              : {}),
             ...(official ? { official } : {}),
             ...(isHeat
               ? {
@@ -469,6 +580,11 @@ export async function loadLiveEvent(
       teams,
       pools: structure.pools,
       matches: liveMatches,
+      junior:
+        juniorBySettings(division.settings) ||
+        teams.some((team) =>
+          team.memberIds.some((personId) => peopleById[personId]?.isMinor),
+        ),
     });
   }
   const recipientsOf = new Map<string, typeof recipientRows>();
@@ -509,6 +625,16 @@ export async function loadLiveEvent(
       ...(session.venueId ? { venueId: session.venueId } : {}),
     },
     autoAssignCourts: stateRows[0]?.autoAssignCourts ?? false,
+    scoreAccess:
+      (stateRows[0]?.scoreAccess as LiveScoreAccess | undefined) ??
+      LIVE_POLICY.defaultScoreAccess,
+    ...(stateRows[0]?.finishedAt
+      ? { finishedAt: stateRows[0].finishedAt.toISOString() }
+      : {}),
+    ...(stateRows[0]?.resultsConfirmedAt
+      ? { resultsConfirmedAt: stateRows[0].resultsConfirmedAt.toISOString() }
+      : {}),
+    resultsVersion: stateRows[0]?.resultsVersion ?? 0,
     courts: [...courtRows].sort((left, right) =>
       left.name.localeCompare(right.name, "en", { numeric: true }),
     ),

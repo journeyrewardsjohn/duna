@@ -60,6 +60,12 @@ export type ScoreEvent =
       readonly setIndex: number;
       readonly a: number;
       readonly b: number;
+      /**
+       * Close the set at this score for the team ahead, even short of the
+       * target (a time cap). Without it the set stays open at this score
+       * unless the score completes it.
+       */
+      readonly final?: boolean;
       readonly occurredAt: string;
     }
   | {
@@ -211,7 +217,8 @@ export function foldScore(
         event.setIndex !== setIndex ||
         event.a < 0 ||
         event.b < 0 ||
-        event.a === event.b
+        // A level score can stand as the running score, never end a set.
+        (event.a === event.b && (event.final || !started))
       ) {
         continue;
       }
@@ -219,13 +226,17 @@ export function foldScore(
       if (!current) throw new Error("Missing current set");
       current.a = event.a;
       current.b = event.b;
-      const setWinner = setIsComplete(
-        current.a,
-        current.b,
-        format.pointTargets[setIndex] ?? Math.max(current.a, current.b),
-        format.winBy,
-        format.hardCaps[setIndex] ?? null,
-      );
+      const setWinner = event.final
+        ? event.a > event.b
+          ? "A"
+          : "B"
+        : setIsComplete(
+            current.a,
+            current.b,
+            format.pointTargets[setIndex] ?? Math.max(current.a, current.b),
+            format.winBy,
+            format.hardCaps[setIndex] ?? null,
+          );
       if (!setWinner) continue;
       current.winner = setWinner;
       setsWon[setWinner] += 1;
