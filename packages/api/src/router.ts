@@ -250,6 +250,8 @@ import {
   videoStudioSchema,
   videoSummarySchema,
   videoUploadPartUrlSchema,
+  matchCameraJoinInputSchema,
+  matchCameraJoinSchema,
   videoUploadSessionSchema,
   visionSessionSchema,
   visionSessionSettingsSchema,
@@ -533,6 +535,8 @@ import {
 import {
   abortVideoUpload,
   beginVideoUpload,
+  joinMatchAsCamera,
+  leaveMatchCamera,
   completeVideoUpload,
   createLiveVideo,
   createVideoShareLink,
@@ -562,6 +566,7 @@ import {
   updateVideoQuotaPolicy,
   VideoServiceError,
 } from "./video-service";
+import { guardedLive } from "./services/live/types";
 import {
   beginYoutubeChannelConnection,
   disconnectYoutubeChannel,
@@ -4357,6 +4362,60 @@ const playerRouter = router({
         },
       }),
     ),
+  joinMatchAsCamera: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "video-match-camera-join",
+        capacity: 6,
+        refillPerMinute: 2,
+      }),
+    )
+    .input(matchCameraJoinInputSchema)
+    .output(matchCameraJoinSchema)
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "player.joinMatchAsCamera",
+        request: input,
+        ctx,
+        execute: async () => {
+          try {
+            return await guardedLive(() =>
+              joinMatchAsCamera({
+                actor: ctx.actor!,
+                matchId: input.matchId,
+                title: input.title,
+                joinToken: input.joinToken,
+                deviceLabel: input.deviceLabel,
+                requestId: ctx.requestId,
+                ipAddress: ctx.ipAddress,
+                now: ctx.now,
+              }),
+            );
+          } catch (error) {
+            return throwDomainError(error);
+          }
+        },
+      }),
+    ),
+  leaveMatchCamera: protectedProcedure
+    .input(z.object({ videoId: z.string().uuid() }))
+    .output(z.object({ left: z.boolean() }))
+    .mutation(async ({ input, ctx }) => {
+      try {
+        return await guardedLive(() =>
+          leaveMatchCamera({
+            actor: ctx.actor!,
+            videoId: input.videoId,
+            requestId: ctx.requestId,
+            ipAddress: ctx.ipAddress,
+            now: ctx.now,
+          }),
+        );
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
   beginVideoUpload: protectedProcedure
     .use(
       rateLimitMiddleware({
@@ -4389,6 +4448,8 @@ const playerRouter = router({
           .positive()
           .max(24 * 60 * 60),
         courtCalibration: courtCalibrationSchema.optional(),
+        /** From `joinMatchAsCamera`, when this phone filmed as a camera. */
+        videoId: z.string().uuid().optional(),
         idempotencyKey: z.string().uuid(),
       }),
     )
