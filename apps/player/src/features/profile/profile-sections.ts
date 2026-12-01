@@ -21,7 +21,7 @@ export const PROFILE_SECTIONS: Readonly<
     title: "Your game",
     summary: "Rating, film, health and training",
     icon: "rating",
-    ground: "tidewater",
+    ground: "night-court",
   },
   money: {
     title: "Money and clubs",

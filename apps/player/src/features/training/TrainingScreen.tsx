@@ -1,6 +1,6 @@
 /**
  * Improve → Training (M-P8), rebuilt from the old white-and-navy screen. A
- * Tidewater band carries the one title, the phase and the Program: what it
+ * Night court band carries the one title, the phase and the Program: what it
  * is for, how far through it the player is, the next milestone, and, when a
  * practice is waiting for the player's word, the one primary action, the
  * private check-in. Below, on the reading ground: the next practice drawn on
@@ -42,7 +42,7 @@ import Svg, { Circle, Line, Rect } from "react-native-svg";
 import { usePlayerRuntime } from "../../../runtime";
 import { ScreenBand } from "../../app/ScreenBand";
 import { SectionHead, usePaneEdges } from "../../app/ui";
-import { useEntrance } from "../connect/DoorArt";
+import { useEntrance } from "../../shared/entrance";
 import { Button, Chip, useLargeText } from "../messages/parts";
 import { DunaTextInput } from "../score/duna-text";
 import { previewTraining, type TrainingEvent } from "./preview-training";
@@ -112,8 +112,8 @@ function PracticeCourt() {
       <Animated.View style={[StyleSheet.absoluteFill, layer(players)]}>
         <Svg height="100%" viewBox="0 0 240 132" width="100%">
           {[
-            [70, 98, tokens.ramp["tideblue-600"]],
-            [168, 86, tokens.ramp["tideblue-600"]],
+            [70, 98, tokens.brand["night-court"]],
+            [168, 86, tokens.brand["night-court"]],
             [76, 38, tokens.brand.hardwood],
             [166, 26, tokens.brand.hardwood],
           ].map(([x, y, fill]) => (
@@ -194,7 +194,7 @@ function LoadPath({
                 borderRadius: 4,
                 backgroundColor: week.tournament
                   ? tokens.brand.hardwood
-                  : tokens.ramp["tideblue-600"],
+                  : colors.text,
                 transform: [{ scaleY: values[index]! }],
                 transformOrigin: "50% 100%",
               }}
@@ -430,7 +430,6 @@ export function TrainingScreen() {
         testID="training-screen"
       >
         <ScreenBand
-          band="tidewater"
           line={
             program
               ? program.currentPhase
@@ -633,9 +632,7 @@ export function TrainingScreen() {
                           styles.dot,
                           {
                             backgroundColor:
-                              index === 0
-                                ? tokens.ramp["tideblue-600"]
-                                : colors.text,
+                              index === 0 ? tokens.brand.hardwood : colors.text,
                           },
                         ]}
                       />
@@ -739,22 +736,11 @@ export function TrainingScreen() {
                         styles.kind,
                         {
                           borderRadius: tokens.radius.lg,
-                          backgroundColor:
-                            event.kind === "tournament"
-                              ? tokens.brand.hardwood
-                              : event.kind === "recovery" ||
-                                  event.kind === "rest"
-                                ? tokens.brand.dune
-                                : tokens.ramp["tideblue-600"],
+                          backgroundColor: colors["surface-sunken"],
                         },
                       ]}
                     >
                       <Icon
-                        color={
-                          event.kind === "recovery" || event.kind === "rest"
-                            ? tokens.brand["night-court"]
-                            : tokens.brand.salt
-                        }
                         name={
                           event.kind === "tournament"
                             ? "trophy"

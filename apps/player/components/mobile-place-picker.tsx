@@ -584,7 +584,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   selectedMapPin: {
-    backgroundColor: "#103a63",
+    backgroundColor: "#0e1a22",
     borderColor: "#ffffff",
     borderRadius: 10,
     borderWidth: 3,
@@ -592,7 +592,7 @@ const styles = StyleSheet.create({
     width: 20,
   },
   selectedMapBadge: {
-    backgroundColor: "#103a63",
+    backgroundColor: "#0e1a22",
     borderRadius: 999,
     bottom: 9,
     left: 9,
@@ -630,7 +630,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 12,
   },
-  changeText: { color: "#103a63", fontSize: 12, fontWeight: "800" },
+  changeText: { color: "#0e1a22", fontSize: 12, fontWeight: "800" },
   results: {
     backgroundColor: "#ffffff",
     borderColor: "#d9dee6",

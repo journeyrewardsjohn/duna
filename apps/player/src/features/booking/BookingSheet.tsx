@@ -86,7 +86,7 @@ function Choice({
           borderRadius: tokens.radius.lg,
           borderColor: selected ? colors["selected-ring"] : colors.line,
           borderWidth: selected ? 2 : StyleSheet.hairlineWidth,
-          backgroundColor: selected ? colors.selected : colors.surface,
+          backgroundColor: selected ? colors["action-soft"] : colors.surface,
           padding: tokens.space["3"],
         },
       ]}

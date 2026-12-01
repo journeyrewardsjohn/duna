@@ -28,10 +28,10 @@ import {
 import { PlayerCalendarModal } from "../../../player-calendar";
 import { usePlayerRuntime } from "../../../runtime";
 import { ScreenBand } from "../../app/ScreenBand";
+import { useNightTile } from "../../shared/night-tile";
 import { useShell } from "../../app/ShellContext";
 import { SectionHead, usePaneEdges } from "../../app/ui";
 import { AvatarStack } from "../../shared/AvatarStack";
-import { DoorArt } from "../connect/DoorArt";
 import { linkedHomeEvent, shiftPreviewSchedule } from "../home/home-model";
 import { Button, Chip, useLargeText } from "../messages/parts";
 import { previewTraining } from "../training/preview-training";
@@ -245,6 +245,7 @@ function GameRow({
 }) {
   const haptics = useHaptics();
   const { colors, tokens } = useTheme();
+  const nightTile = useNightTile();
   const start = new Date(event.startsAt);
   const weekday = new Intl.DateTimeFormat("en-US", {
     weekday: "short",
@@ -294,7 +295,7 @@ function GameRow({
           styles.tile,
           {
             borderRadius: tokens.radius.lg,
-            backgroundColor: tokens.ramp["tideblue-600"],
+            backgroundColor: nightTile,
           },
         ]}
       >
@@ -456,7 +457,6 @@ export function PlansScreen() {
         testID="plans-screen"
       >
         <ScreenBand
-          band="night-court"
           line={
             loading
               ? "Loading your plans"
@@ -592,7 +592,17 @@ export function PlansScreen() {
               ]}
               testID="plans-training"
             >
-              <DoorArt kind="training" lead={200} size={48} />
+              <View
+                style={[
+                  styles.tile,
+                  {
+                    borderRadius: tokens.radius.lg,
+                    backgroundColor: colors["surface-sunken"],
+                  },
+                ]}
+              >
+                <Icon name="whistle" size="nav" />
+              </View>
               <View style={[styles.flex, { gap: tokens.space["1"] }]}>
                 <Text tone="text-2" variant="phone-meta" weight={600}>
                   {training?.programs[0]?.title ?? "Your training"}

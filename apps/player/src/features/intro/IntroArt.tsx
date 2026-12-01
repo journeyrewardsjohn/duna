@@ -44,13 +44,6 @@ export function useGroundColors(ground: IntroGround): {
         soft: "rgba(244,242,236,0.16)",
         accent: tokens.brand.dune,
       };
-    case "tidewater":
-      return {
-        fill: tokens.ramp["tideblue-600"],
-        ink: salt,
-        soft: "rgba(244,242,236,0.22)",
-        accent: tokens.brand.dune,
-      };
     case "hardwood":
       return {
         fill: tokens.brand.hardwood,
@@ -332,7 +325,7 @@ function WalletArt({ trigger, ground }: ArtProps) {
   const colors = useGroundColors(ground);
   const { tokens } = useTheme();
   const cards = [
-    { fill: tokens.ramp["tideblue-600"], ink: tokens.brand.salt, angle: -14 },
+    { fill: tokens.brand.salt, ink: tokens.brand["night-court"], angle: -14 },
     { fill: tokens.brand.hardwood, ink: tokens.brand["night-court"], angle: 0 },
     {
       fill: tokens.brand["night-court"],
@@ -396,7 +389,7 @@ function ProfileArt({ trigger, ground }: ArtProps) {
   );
   return (
     <View style={[styles.canvas, styles.center]}>
-      {tile(a, tokens.ramp["tideblue-600"], { left: 20, top: 92 })}
+      {tile(a, tokens.brand.salt, { left: 20, top: 92 })}
       {tile(b, tokens.brand.hardwood, { right: 20, top: 92 })}
       {tile(c, tokens.brand.dune, { left: 96, top: 116 })}
       <Animated.View

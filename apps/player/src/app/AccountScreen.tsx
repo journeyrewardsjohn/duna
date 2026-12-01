@@ -52,11 +52,9 @@ function OrganisationMark({ name }: { readonly name: string }) {
   const fill =
     ground === "night-court"
       ? tokens.brand["night-court"]
-      : ground === "tidewater"
-        ? tokens.ramp["tideblue-600"]
-        : ground === "hardwood"
-          ? tokens.brand.hardwood
-          : tokens.brand.dune;
+      : ground === "hardwood"
+        ? tokens.brand.hardwood
+        : tokens.brand.dune;
   const ink =
     ground === "dune" ? tokens.brand["night-court"] : tokens.brand.salt;
   return (
@@ -199,7 +197,7 @@ function AppearanceChoice({
           borderRadius: tokens.radius.xl,
           padding: tokens.space["3"],
           gap: tokens.space["2"],
-          backgroundColor: selected ? colors.selected : colors.surface,
+          backgroundColor: selected ? colors["action-soft"] : colors.surface,
           borderColor: selected ? colors.action : colors.line,
           borderWidth: selected ? 2 : StyleSheet.hairlineWidth,
         },
@@ -210,7 +208,7 @@ function AppearanceChoice({
       <AppearancePreview option={option} />
       <Text
         style={styles.centre}
-        tone={selected ? "on-selected" : "text"}
+        tone={selected ? "on-action-soft" : "text"}
         variant="phone-meta"
         weight={selected ? 600 : 500}
       >
@@ -290,7 +288,6 @@ export function AccountScreen() {
       testID="account-screen"
     >
       <ScreenBand
-        band="night-court"
         line={
           preview
             ? "Preview build: sign-in is off"
@@ -371,7 +368,7 @@ export function AccountScreen() {
                       gap: tokens.space["3"],
                       marginBottom: tokens.space["2"],
                       backgroundColor: active
-                        ? colors.selected
+                        ? colors["action-soft"]
                         : colors.surface,
                       borderColor: active ? colors.action : colors.line,
                     },
@@ -382,7 +379,7 @@ export function AccountScreen() {
                   <OrganisationMark name={organization.name} />
                   <View style={[styles.flex, { gap: tokens.space["1"] }]}>
                     <Text
-                      tone={active ? "on-selected" : "text"}
+                      tone={active ? "on-action-soft" : "text"}
                       variant="phone-body"
                       weight={600}
                     >

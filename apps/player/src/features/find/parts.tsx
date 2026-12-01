@@ -125,7 +125,7 @@ export function GroupHeader({
           onPress={onAction}
           style={styles.seeAll}
         >
-          <Text tone="link" variant="phone-meta" weight={600}>
+          <Text tone="action" variant="phone-meta" weight={600}>
             {action}
           </Text>
         </Pressable>
