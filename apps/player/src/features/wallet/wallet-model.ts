@@ -9,7 +9,9 @@
 import { formatMoney } from "@duna/core";
 import {
   assignWalletArt,
+  withClubIdentities,
   withPublishedBackgrounds,
+  type ClubIdentityLike,
   type PublishedCardBackground,
   clubSummaryCard,
   creditsFact,
@@ -175,6 +177,8 @@ export interface WalletModelInput {
   readonly passOverride?: MembershipPassData;
   /** The credential read from this phone's secure store (offline). */
   readonly savedPass?: MembershipPassData | null;
+  /** Clubs' colours and logos, for the mark on each card. */
+  readonly identities?: readonly ClubIdentityLike[];
   /** Clubs' published card backgrounds; clubs without one keep Duna's art. */
   readonly backgrounds?: readonly PublishedCardBackground[];
 }
@@ -436,7 +440,12 @@ export function buildWalletModel(input: WalletModelInput): WalletModel {
   // A junior's card is "<club>:<junior>": it wears its club's background too.
   const ordered = orderWalletCards(
     withPublishedBackgrounds(
-      cards,
+      withClubIdentities(
+        cards,
+        input.identities ?? [],
+        "native",
+        (card) => card.id.split(":")[0]!,
+      ),
       input.backgrounds ?? [],
       (card) => card.id.split(":")[0]!,
     ),

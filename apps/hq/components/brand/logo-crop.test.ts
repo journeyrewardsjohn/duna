@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   allowanceLine,
   clampCrop,
+  draftLogoSet,
+  isUntouched,
+  rescueGround,
   defaultCrop,
   logoFileProblem,
   logoPlacement,
@@ -77,6 +80,42 @@ describe("a chosen logo file", () => {
     expect(
       logoFileProblem({ type: "image/svg+xml", size: 600_000, name: "a.svg" }),
     ).toMatch(/under 500 KB/);
+  });
+});
+
+describe("a logo used as it came", () => {
+  it("is untouched until it is moved or resized (an SVG then stays a vector)", () => {
+    expect(isUntouched(defaultCrop)).toBe(true);
+    expect(isUntouched({ ...defaultCrop, zoom: 1.2 })).toBe(false);
+    expect(isUntouched({ ...defaultCrop, x: 0.01 })).toBe(false);
+  });
+});
+
+describe("the set the previews resolve from", () => {
+  it("is what would be saved: kept logos as they are, new ones as placed", () => {
+    const kept = {
+      url: "https://m.test/k.png",
+      backing: "transparent",
+    } as const;
+    expect(
+      draftLogoSet({
+        "square-light": { kind: "saved", entry: kept },
+        "wide-dark": {
+          kind: "new",
+          url: "data:image/png;base64,AA",
+          backing: "light",
+        },
+      }),
+    ).toEqual({
+      "square-light": kept,
+      "wide-dark": { url: "data:image/png;base64,AA", backing: "light" },
+    });
+    expect(draftLogoSet({})).toEqual({});
+  });
+
+  it("rescues a logo with the opposite ground", () => {
+    expect(rescueGround("light")).toBe("dark");
+    expect(rescueGround("dark")).toBe("light");
   });
 });
 

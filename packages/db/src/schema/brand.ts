@@ -98,6 +98,28 @@ export const organizationLogoVersions = pgTable(
       readonly square: Readonly<Record<string, string>>;
       readonly wide: Readonly<Record<string, string>>;
     }>(),
+    /**
+     * The slots this version filled itself (BRAND-2): which upload each came
+     * from, the ground behind it, its sizes and, for an SVG used as it came,
+     * the vector. A slot that is absent is automatic (borrowed at read).
+     */
+    slots: jsonb("slots")
+      .notNull()
+      .$type<
+        Readonly<
+          Record<
+            string,
+            {
+              readonly assetId: string;
+              readonly backing: "transparent" | "light" | "dark";
+              readonly sizes: Readonly<Record<string, string>>;
+              readonly vectorUrl?: string;
+              readonly tone?: "light" | "dark" | "mixed";
+            }
+          >
+        >
+      >()
+      .default({}),
     /** The crop the person chose, so the tool reopens where they left it. */
     crop: jsonb("crop").notNull().$type<Record<string, unknown>>().default({}),
     active: boolean("active").notNull().default(true),

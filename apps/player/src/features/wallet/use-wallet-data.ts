@@ -23,6 +23,7 @@ import {
   type WalletModel,
 } from "./wallet-model";
 import type {
+  ClubIdentityLike,
   MembershipPassData,
   PublishedCardBackground,
 } from "@duna/tideline-core";
@@ -32,6 +33,8 @@ const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 interface Sources {
   /** Clubs' published card backgrounds ([] when the read failed: Duna's art). */
   readonly backgrounds: readonly PublishedCardBackground[];
+  /** Clubs' colours and logos ([] when the read failed: monograms). */
+  readonly identities: readonly ClubIdentityLike[];
   readonly clubs: Loaded<readonly ClubSummary[]>;
   readonly family: Loaded<readonly FamilyRow[]>;
   readonly credential: Loaded<MemberCredential>;
@@ -144,8 +147,18 @@ export function useWalletData(target: string | undefined): WalletData {
           "card-backgrounds",
         )
       : null;
+    const identities = clubIds.length
+      ? await load(
+          () =>
+            client.player.brand.clubIdentities.query({
+              organizationIds: clubIds,
+            }),
+          "club-identities",
+        )
+      : null;
     setSources({
       backgrounds: backgrounds?.state === "ok" ? backgrounds.data : [],
+      identities: identities?.state === "ok" ? identities.data : [],
       clubs,
       family,
       credential,
@@ -236,6 +249,7 @@ export function useWalletData(target: string | undefined): WalletData {
       timeZone,
       savedPass,
       backgrounds: sources?.backgrounds ?? [],
+      identities: sources?.identities ?? [],
       ...(target ? { card: target } : {}),
     });
   }, [

@@ -13,7 +13,16 @@ import {
   organizationThemes,
 } from "@duna/db";
 import { log } from "@duna/observability";
-import { and, eq, isNull } from "drizzle-orm";
+import {
+  CLUB_LOGO_SLOTS,
+  logoTone,
+  partsOfSlot,
+  resolveClubLogo,
+  type ClubLogoSet,
+  type ClubLogoShape,
+  type ClubLogoSlot,
+} from "@duna/tideline-core";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import type {
   BrandAsset,
   BrandLogoGround,
@@ -48,6 +57,7 @@ export function logoVersionOf(
     squareGround: row.squareGround as BrandLogoGround,
     wideGround: row.wideGround as BrandLogoGround,
     sizes: row.sizes,
+    slots: row.slots,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -206,114 +216,220 @@ function master(
   return image;
 }
 
-/** Every size of both shapes, made on the server from the cropped masters. */
-export function deriveLogoSizes(input: {
-  readonly square: Uint8Array;
-  readonly wide: Uint8Array;
-}): {
-  readonly square: readonly { size: number; png: Uint8Array }[];
-  readonly wide: readonly { size: number; png: Uint8Array }[];
-} {
-  const square = master(
-    input.square,
-    brandLimits.squareMaster,
-    brandLimits.squareMaster,
-    "square mark",
-  );
-  const wide = master(
-    input.wide,
-    brandLimits.wideMaster.width,
-    brandLimits.wideMaster.height,
-    "wide wordmark",
-  );
-  const ratio = brandLimits.wideMaster.height / brandLimits.wideMaster.width;
+const SHAPES = {
+  square: {
+    width: brandLimits.squareMaster,
+    height: brandLimits.squareMaster,
+    sizes: brandLimits.squareSizes,
+    main: "512",
+    what: "square logo",
+  },
+  wide: {
+    width: brandLimits.wideMaster.width,
+    height: brandLimits.wideMaster.height,
+    sizes: brandLimits.wideSizes,
+    main: "800",
+    what: "horizontal logo",
+  },
+} as const;
+
+/** Every size of one shape, made on the server from its master (PNG). */
+export function deriveShapeSizes(
+  shape: ClubLogoShape,
+  bytes: Uint8Array,
+): readonly { size: number; png: Uint8Array }[] {
+  const spec = SHAPES[shape];
+  const image = master(bytes, spec.width, spec.height, spec.what);
+  const ratio = spec.height / spec.width;
+  return spec.sizes.map((size) => ({
+    size,
+    png: encodePng(resizeRgba(image, size, Math.round(size * ratio))),
+  }));
+}
+
+/** What the person chose for one slot: keep what is saved, or a new logo. */
+export type LogoSlotInput =
+  | { readonly keep: true }
+  | {
+      /** The upload this slot is made from (this club's own). */
+      readonly assetId: string;
+      readonly backing: BrandLogoGround;
+      /** The slot's picture as the person placed it (PNG, the shape's master size). */
+      readonly master: Uint8Array;
+      /** An SVG used as it came (no crop, no ground): surfaces that can, draw the vector. */
+      readonly vector?: boolean;
+    };
+
+type SlotRecord =
+  (typeof organizationLogoVersions.$inferSelect)["slots"][string];
+
+/** The set every surface resolves from, out of the slots a version filled. */
+export function logoSetOf(
+  slots: Readonly<Record<string, SlotRecord>>,
+): ClubLogoSet {
+  const set: { -readonly [K in ClubLogoSlot]?: ClubLogoSet[K] } = {};
+  for (const slot of CLUB_LOGO_SLOTS) {
+    const record = slots[slot];
+    const url = record?.sizes[SHAPES[partsOfSlot(slot).shape].main];
+    if (record && url)
+      set[slot] = {
+        url,
+        backing: record.backing,
+        ...(record.vectorUrl ? { vectorUrl: record.vectorUrl } : {}),
+        ...(record.tone ? { tone: record.tone } : {}),
+      };
+  }
+  return set;
+}
+
+/**
+ * The four older theme fields, written from the same resolver so a reader
+ * that has not moved to the set still draws the right square logo.
+ */
+export function legacyLogoFields(set: ClubLogoSet) {
+  const light = resolveClubLogo(set, {
+    shape: "square",
+    ground: "light",
+  })?.entry;
+  const dark = resolveClubLogo(set, { shape: "square", ground: "dark" })?.entry;
+  const clear = (entry?: ClubLogoSet[ClubLogoSlot]) =>
+    entry?.backing === "transparent" ? entry.url : null;
+  const tile = (entry?: ClubLogoSet[ClubLogoSlot]) =>
+    entry && entry.backing !== "transparent" ? entry.url : null;
   return {
-    square: brandLimits.squareSizes.map((size) => ({
-      size,
-      png: encodePng(resizeRgba(square, size, size)),
-    })),
-    wide: brandLimits.wideSizes.map((size) => ({
-      size,
-      png: encodePng(resizeRgba(wide, size, Math.round(size * ratio))),
-    })),
+    logoUrl: clear(light) ?? clear(dark),
+    logoDarkUrl: clear(light),
+    logoLightUrl: clear(dark),
+    markUrl: tile(light) ?? tile(dark),
   };
 }
 
 /**
- * Saves the cropped logo: makes every size, stores them, makes this the
- * club's active logo and puts the square mark on the club's theme (on the
- * club colour when its ground is transparent, as an edge-to-edge tile
- * otherwise).
+ * Saves the club's logos, all four slots in one go. A slot is kept as it
+ * is, given a new logo (its sizes are made here and stored), or left out,
+ * which makes it automatic: surfaces borrow the best logo the club has.
+ * Leaving every slot out clears the club back to its monogram.
  */
-export async function saveLogoVersion(input: {
+export async function saveLogoSet(input: {
   readonly writer: BrandWriter;
   readonly storage: BrandStorage;
-  readonly sourceAssetId: string;
-  readonly square: Uint8Array;
-  readonly wide: Uint8Array;
-  readonly squareGround: BrandLogoGround;
-  readonly wideGround: BrandLogoGround;
-  readonly crop?: Record<string, unknown>;
+  readonly slots: Partial<Record<ClubLogoSlot, LogoSlotInput>>;
   readonly persist?: boolean;
-}): Promise<BrandLogoVersion> {
+}): Promise<{
+  readonly version: BrandLogoVersion | null;
+  readonly logos: ClubLogoSet;
+}> {
   const { writer } = input;
   assertBrandEditor(writer);
   const persist = input.persist ?? true;
-  if (persist) {
-    const [source] = await getDatabase()
-      .select({ id: organizationBrandAssets.id })
+  const wanted = CLUB_LOGO_SLOTS.filter((slot) => input.slots[slot]);
+  const [current] = persist
+    ? await getDatabase()
+        .select()
+        .from(organizationLogoVersions)
+        .where(
+          and(
+            eq(organizationLogoVersions.organizationId, writer.organizationId),
+            eq(organizationLogoVersions.active, true),
+          ),
+        )
+        .limit(1)
+    : [];
+  const fresh = wanted.flatMap((slot) => {
+    const value = input.slots[slot]!;
+    return "keep" in value ? [] : [{ slot, value }];
+  });
+  const assets = new Map<string, typeof organizationBrandAssets.$inferSelect>();
+  if (persist && fresh.length) {
+    const ids = [...new Set(fresh.map((item) => item.value.assetId))];
+    const rows = await getDatabase()
+      .select()
       .from(organizationBrandAssets)
       .where(
         and(
-          eq(organizationBrandAssets.id, input.sourceAssetId),
+          inArray(organizationBrandAssets.id, ids),
           eq(organizationBrandAssets.organizationId, writer.organizationId),
+          inArray(organizationBrandAssets.kind, [
+            "logo-original",
+            "logo-improved",
+          ]),
           isNull(organizationBrandAssets.removedAt),
         ),
-      )
-      .limit(1);
-    if (!source) bad("Upload your logo again, then save.");
+      );
+    for (const row of rows) assets.set(row.id, row);
+    if (rows.length !== ids.length) bad("Upload your logo again, then save.");
   }
-  const derived = deriveLogoSizes(input);
   const id = crypto.randomUUID();
-  const put = async (shape: "square" | "wide", size: number, png: Uint8Array) =>
-    [
-      String(size),
-      (
-        await input.storage.put(
-          brandPath(writer.organizationId, "logo", id, `${shape}-${size}.png`),
-          png,
-          "image/png",
-        )
-      ).url,
-    ] as const;
-  const sizes = {
-    square: Object.fromEntries(
+  const slots: Record<string, SlotRecord> = {};
+  for (const slot of wanted) {
+    const value = input.slots[slot]!;
+    if ("keep" in value) {
+      const kept = current?.slots[slot];
+      if (kept) slots[slot] = kept;
+      continue;
+    }
+    const { shape } = partsOfSlot(slot);
+    const derived = deriveShapeSizes(shape, value.master);
+    const sizes = Object.fromEntries(
       await Promise.all(
-        derived.square.map((item) => put("square", item.size, item.png)),
+        derived.map(async (item) => [
+          String(item.size),
+          (
+            await input.storage.put(
+              brandPath(
+                writer.organizationId,
+                "logo",
+                id,
+                `${slot}-${item.size}.png`,
+              ),
+              item.png,
+              "image/png",
+            )
+          ).url,
+        ]),
       ),
-    ),
-    wide: Object.fromEntries(
-      await Promise.all(
-        derived.wide.map((item) => put("wide", item.size, item.png)),
-      ),
-    ),
-  };
-  const row = {
-    id,
-    organizationId: writer.organizationId,
-    sourceAssetId: input.sourceAssetId,
-    squareGround: input.squareGround,
-    wideGround: input.wideGround,
-    sizes,
-    crop: input.crop ?? {},
-    active: true,
-    createdByPersonId: writer.personId,
-    createdAt: writer.now,
-    replacedAt: null,
-  };
+    );
+    const asset = assets.get(value.assetId);
+    slots[slot] = {
+      assetId: value.assetId,
+      backing: value.backing,
+      sizes,
+      // Measured here, from the logo as placed: light, dark or mixed.
+      ...(value.backing === "transparent"
+        ? { tone: logoTone(decodePng(value.master)) }
+        : {}),
+      ...(value.vector &&
+      value.backing === "transparent" &&
+      asset?.contentType === "image/svg+xml"
+        ? { vectorUrl: asset.url }
+        : {}),
+    };
+  }
+  const logos = logoSetOf(slots);
+  const filled = Object.keys(slots);
+  const first = filled[0] ? slots[filled[0]]! : undefined;
+  const pick = (shape: ClubLogoShape) =>
+    slots[`${shape}-light`] ?? slots[`${shape}-dark`];
+  const row = first
+    ? {
+        id,
+        organizationId: writer.organizationId,
+        sourceAssetId: first.assetId,
+        squareGround: pick("square")?.backing ?? "transparent",
+        wideGround: pick("wide")?.backing ?? "transparent",
+        sizes: {
+          square: pick("square")?.sizes ?? {},
+          wide: pick("wide")?.sizes ?? {},
+        },
+        slots,
+        crop: {},
+        active: true,
+        createdByPersonId: writer.personId,
+        createdAt: writer.now,
+        replacedAt: null,
+      }
+    : null;
   if (persist) {
-    const mark = sizes.square["512"]!;
-    const onColour = input.squareGround === "transparent";
     await getTransactionalDatabase().transaction(async (tx) => {
       await tx
         .update(organizationLogoVersions)
@@ -324,10 +440,12 @@ export async function saveLogoVersion(input: {
             eq(organizationLogoVersions.active, true),
           ),
         );
-      await tx.insert(organizationLogoVersions).values(row);
-      const theme = onColour
-        ? { logoUrl: mark, updatedAt: writer.now }
-        : { logoUrl: null, markUrl: mark, updatedAt: writer.now };
+      if (row) await tx.insert(organizationLogoVersions).values(row);
+      const theme = {
+        ...legacyLogoFields(logos),
+        logoSet: filled.length ? logos : null,
+        updatedAt: writer.now,
+      };
       await tx
         .insert(organizationThemes)
         .values({ organizationId: writer.organizationId, ...theme })
@@ -338,18 +456,23 @@ export async function saveLogoVersion(input: {
       await tx.insert(auditLog).values(
         brandAudit(
           writer,
-          "logo.saved",
+          filled.length ? "logo.saved" : "logo.cleared",
           "organization_logo_version",
-          id,
-          "The club's logo was saved.",
+          row?.id ?? current?.id ?? writer.organizationId,
+          filled.length
+            ? "The club's logos were saved."
+            : "The club's logos were cleared.",
           {
-            sourceAssetId: input.sourceAssetId,
-            squareGround: input.squareGround,
-            wideGround: input.wideGround,
-            sizes: {
-              square: Object.keys(sizes.square),
-              wide: Object.keys(sizes.wide),
-            },
+            slots: Object.fromEntries(
+              filled.map((slot) => [
+                slot,
+                {
+                  assetId: slots[slot]!.assetId,
+                  backing: slots[slot]!.backing,
+                  vector: Boolean(slots[slot]!.vectorUrl),
+                },
+              ]),
+            ),
           },
         ),
       );
@@ -357,9 +480,10 @@ export async function saveLogoVersion(input: {
   }
   log.info("brand.logo.saved", {
     organizationId: writer.organizationId,
-    versionId: id,
+    versionId: row?.id ?? null,
+    slots: filled.length,
   });
-  return logoVersionOf(row);
+  return { version: row ? logoVersionOf(row) : null, logos };
 }
 
 /** Makes a cleaner copy of a logo. The real one asks the image service. */

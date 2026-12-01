@@ -9,7 +9,9 @@ import { brandLimits } from "./limits";
 import {
   checkLogoFile,
   createLocalLogoImprover,
-  deriveLogoSizes,
+  deriveShapeSizes,
+  legacyLogoFields,
+  logoSetOf,
 } from "./logo";
 import { decodePng, encodePng, resizeRgba, type RgbaImage } from "./png";
 import { sniffMedia } from "./sniff";
@@ -186,28 +188,98 @@ describe("checking an uploaded logo", () => {
   });
 });
 
-describe("the sizes Duna makes from a cropped logo", () => {
-  it("makes every square and wide size on the server", () => {
-    const sizes = deriveLogoSizes({
-      square: encodePng(solid(1024, 1024, [20, 40, 60, 255])),
-      wide: encodePng(solid(1200, 300, [20, 40, 60, 0])),
-    });
-    expect(sizes.square.map((item) => item.size)).toEqual([512, 256, 128, 64]);
-    expect(sizes.wide.map((item) => item.size)).toEqual([800, 400]);
-    const smallest = decodePng(sizes.square[3]!.png);
+describe("the sizes Duna makes from a logo", () => {
+  it("makes every square and horizontal size on the server", () => {
+    const square = deriveShapeSizes(
+      "square",
+      encodePng(solid(1024, 1024, [20, 40, 60, 255])),
+    );
+    const wide = deriveShapeSizes(
+      "wide",
+      encodePng(solid(1200, 300, [20, 40, 60, 0])),
+    );
+    expect(square.map((item) => item.size)).toEqual([512, 256, 128, 64]);
+    expect(wide.map((item) => item.size)).toEqual([800, 400]);
+    const smallest = decodePng(square[3]!.png);
     expect([smallest.width, smallest.height]).toEqual([64, 64]);
     expect([...smallest.data.subarray(0, 4)]).toEqual([20, 40, 60, 255]);
-    const wide = decodePng(sizes.wide[1]!.png);
-    expect([wide.width, wide.height]).toEqual([400, 100]);
+    const small = decodePng(wide[1]!.png);
+    expect([small.width, small.height]).toEqual([400, 100]);
   });
 
-  it("refuses a master that is not the expected size", () => {
+  it("refuses a master that is not the shape's size", () => {
     expect(() =>
-      deriveLogoSizes({
-        square: encodePng(solid(512, 512, [0, 0, 0, 255])),
-        wide: encodePng(solid(1200, 300, [0, 0, 0, 255])),
-      }),
+      deriveShapeSizes("square", encodePng(solid(512, 512, [0, 0, 0, 255]))),
     ).toThrow(/Crop it again/);
+    expect(() =>
+      deriveShapeSizes("wide", encodePng(solid(1024, 1024, [0, 0, 0, 255]))),
+    ).toThrow(/Crop it again/);
+  });
+});
+
+describe("the older theme fields, written from the slots", () => {
+  const entry = (
+    name: string,
+    backing: "transparent" | "light" | "dark" = "transparent",
+  ) => ({
+    url: `https://m.test/${name}.png`,
+    backing,
+  });
+
+  it("gives old readers the right square logo for each ground", () => {
+    expect(
+      legacyLogoFields({
+        "square-light": entry("sl"),
+        "square-dark": entry("sd"),
+      }),
+    ).toEqual({
+      logoUrl: "https://m.test/sl.png",
+      logoDarkUrl: "https://m.test/sl.png",
+      logoLightUrl: "https://m.test/sd.png",
+      markUrl: null,
+    });
+    // One logo on its own ground is an edge-to-edge tile everywhere.
+    expect(legacyLogoFields({ "square-light": entry("tile", "dark") })).toEqual(
+      {
+        logoUrl: null,
+        logoDarkUrl: null,
+        logoLightUrl: null,
+        markUrl: "https://m.test/tile.png",
+      },
+    );
+    expect(legacyLogoFields({})).toEqual({
+      logoUrl: null,
+      logoDarkUrl: null,
+      logoLightUrl: null,
+      markUrl: null,
+    });
+  });
+
+  it("builds the set from the slots a version filled, with the vector where it was kept", () => {
+    expect(
+      logoSetOf({
+        "wide-dark": {
+          assetId: "a",
+          backing: "transparent",
+          sizes: {
+            "800": "https://m.test/w800.png",
+            "400": "https://m.test/w400.png",
+          },
+          vectorUrl: "https://m.test/w.svg",
+        },
+        "square-light": {
+          assetId: "b",
+          backing: "light",
+          sizes: { "64": "x" },
+        },
+      }),
+    ).toEqual({
+      "wide-dark": {
+        url: "https://m.test/w800.png",
+        backing: "transparent",
+        vectorUrl: "https://m.test/w.svg",
+      },
+    });
   });
 });
 

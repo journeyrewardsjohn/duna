@@ -1,4 +1,5 @@
 import type { OrganizationSummary, PersonRole } from "@duna/core";
+import type { ClubLogoSet } from "@duna/tideline-core";
 import type { WorkspaceOption } from "@/lib/workspace-options";
 
 /**
@@ -25,6 +26,11 @@ export interface ShellSession {
     OrganizationSummary,
     "id" | "name" | "plan" | "timezone" | "stripeStatus"
   >;
+  /** The club's colour and logos, for the sidebar (absent until it has any). */
+  readonly brand?: {
+    readonly color: string | null;
+    readonly logos: ClubLogoSet;
+  };
   /** Organisations the person may switch to (empty without sign-in). */
   readonly workspaces: readonly WorkspaceOption[];
   readonly currentWorkspaceId?: string;

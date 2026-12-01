@@ -17,7 +17,9 @@ import {
   type WalletCard,
 } from "@duna/ui/tideline";
 import {
+  withClubIdentities,
   withPublishedBackgrounds,
+  type ClubIdentityLike,
   type PublishedCardBackground,
 } from "@duna/tideline-core";
 
@@ -160,6 +162,8 @@ export interface WalletModelInput {
   readonly card?: string;
   /** Overrides the pass (demo mode's sample, labelled). */
   readonly passOverride?: MembershipPassData;
+  /** Clubs' colours and logos, for the mark on each card. */
+  readonly identities?: readonly ClubIdentityLike[];
   /** Clubs' published card backgrounds; clubs without one keep Duna's art. */
   readonly backgrounds?: readonly PublishedCardBackground[];
 }
@@ -417,7 +421,10 @@ export function buildWalletModel(input: WalletModelInput): WalletModel {
   }
 
   const ordered = orderWalletCards(
-    withPublishedBackgrounds(cards, input.backgrounds ?? []),
+    withPublishedBackgrounds(
+      withClubIdentities(cards, input.identities ?? []),
+      input.backgrounds ?? [],
+    ),
   );
   const money =
     input.money === null

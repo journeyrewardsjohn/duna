@@ -22,7 +22,9 @@ vi.mock("@duna/db", async (importOriginal) => ({
   isDatabaseConfigured: () => true,
 }));
 
+import { readFileSync } from "node:fs";
 import type { PersonRole } from "@duna/core";
+import { resolveClubLogo } from "@duna/tideline-core";
 import {
   applyAllMigrations,
   createCatalogTestDatabase,
@@ -43,7 +45,8 @@ import {
   requestCardBackground,
   restoreCardBackground,
   saveLogoOriginal,
-  saveLogoVersion,
+  saveLogoSet,
+  loadClubIdentities,
   CARD_BACKGROUND_DIRECTION,
   type BrandWriter,
   type CardBackgroundProvider,
@@ -142,7 +145,24 @@ describe("the logo", () => {
     expect(await audits("brand.logo.uploaded")).toHaveLength(0);
   });
 
-  it("keeps the upload, makes every size, sets the club's mark and audits both", async () => {
+  const theme = async (organizationId = club) =>
+    (
+      await pg.query<{
+        logo_url: string | null;
+        mark_url: string | null;
+        logo_light_url: string | null;
+        logo_dark_url: string | null;
+        logo_set: Record<
+          string,
+          { url: string; backing: string; vectorUrl?: string }
+        > | null;
+      }>(
+        `select logo_url, mark_url, logo_light_url, logo_dark_url, logo_set from organization_themes where organization_id = $1`,
+        [organizationId],
+      )
+    ).rows[0]!;
+
+  it("saves one logo, makes its sizes, and every surface can resolve from it", async () => {
     const { asset } = await saveLogoOriginal({
       writer: writer(),
       storage,
@@ -155,61 +175,94 @@ describe("the logo", () => {
     });
     expect(asset.url).toContain(`brand/${club}/logo/`);
 
-    const version = await saveLogoVersion({
+    const { version, logos } = await saveLogoSet({
       writer: writer(),
       storage,
-      sourceAssetId: asset.id,
-      square: png(1024, 1024),
-      wide: png(1200, 300),
-      squareGround: "transparent",
-      wideGround: "dark",
+      slots: {
+        "square-light": {
+          assetId: asset.id,
+          backing: "transparent",
+          master: png(1024, 1024),
+        },
+      },
     });
-    expect(Object.keys(version.sizes.square).sort()).toEqual([
+    expect(Object.keys(version!.slots)).toEqual(["square-light"]);
+    expect(Object.keys(version!.slots["square-light"]!.sizes).sort()).toEqual([
       "128",
       "256",
       "512",
       "64",
     ]);
-    expect(Object.keys(version.sizes.wide).sort()).toEqual(["400", "800"]);
-    for (const url of [
-      ...Object.values(version.sizes.square),
-      ...Object.values(version.sizes.wide),
-    ])
+    for (const url of Object.values(version!.slots["square-light"]!.sizes))
       expect(await storage.head(url)).toMatchObject({
         contentType: "image/png",
       });
+    // One upload fills the other three slots at read.
+    for (const shape of ["square", "wide"] as const)
+      for (const ground of ["light", "dark"] as const)
+        expect(resolveClubLogo(logos, { shape, ground })?.from).toBe(
+          "square-light",
+        );
+    const saved = await theme();
+    expect(saved.logo_set).toEqual(logos);
+    expect(saved).toMatchObject({
+      logo_url: logos["square-light"]!.url,
+      logo_dark_url: logos["square-light"]!.url,
+      logo_light_url: logos["square-light"]!.url,
+      mark_url: null,
+    });
+    expect(await audits("brand.logo.saved")).toHaveLength(1);
+  });
 
-    const theme = await pg.query<{ logo_url: string; mark_url: string | null }>(
-      `select logo_url, mark_url from organization_themes where organization_id = $1`,
-      [club],
-    );
-    expect(theme.rows[0]?.logo_url).toBe(version.sizes.square["512"]);
-
-    // A tile ground makes it the edge-to-edge mark instead, and one logo stays active.
-    const tile = await saveLogoVersion({
+  it("keeps a slot, adds the others, keeps an SVG as a vector, and clears back to automatic", async () => {
+    const svg = await saveLogoOriginal({
+      writer: writer(),
+      storage,
+      bytes: new TextEncoder().encode(
+        '<svg viewBox="0 0 400 100"><script>x()</script><rect width="400" height="100"/></svg>',
+      ),
+    });
+    expect(svg.asset.contentType).toBe("image/svg+xml");
+    const before = (await theme()).logo_set!["square-light"]!.url;
+    const { logos, version } = await saveLogoSet({
       writer: writer(["admin"]),
       storage,
-      sourceAssetId: asset.id,
-      square: png(1024, 1024),
-      wide: png(1200, 300),
-      squareGround: "dark",
-      wideGround: "dark",
+      slots: {
+        "square-light": { keep: true },
+        "wide-light": {
+          assetId: svg.asset.id,
+          backing: "transparent",
+          master: png(1200, 300),
+          vector: true,
+        },
+        "wide-dark": {
+          assetId: svg.asset.id,
+          backing: "light",
+          master: png(1200, 300),
+          vector: true,
+        },
+      },
     });
-    const after = await pg.query<{ logo_url: string | null; mark_url: string }>(
-      `select logo_url, mark_url from organization_themes where organization_id = $1`,
-      [club],
-    );
-    expect(after.rows[0]).toEqual({
-      logo_url: null,
-      mark_url: tile.sizes.square["512"],
+    expect(logos["square-light"]!.url).toBe(before);
+    // Used as it came: the safe vector rides along. Behind a ground: the PNG only.
+    expect(logos["wide-light"]).toMatchObject({
+      backing: "transparent",
+      vectorUrl: svg.asset.url,
     });
+    expect(logos["wide-light"]!.url).toMatch(/wide-light-800\.png$/);
+    expect(logos["wide-dark"]).toEqual({
+      url: expect.stringMatching(/wide-dark-800\.png$/),
+      backing: "light",
+    });
+    const stored = [...storage.objects].find(([path]) =>
+      svg.asset.url.endsWith(path),
+    )![1];
+    expect(new TextDecoder().decode(stored.bytes)).not.toContain("script");
     const active = await pg.query(
       `select id from organization_logo_versions where organization_id = $1 and active`,
       [club],
     );
-    expect(active.rows).toEqual([{ id: tile.id }]);
-    expect(await audits("brand.logo.uploaded")).toHaveLength(1);
-    expect(await audits("brand.logo.saved")).toHaveLength(2);
+    expect(active.rows).toEqual([{ id: version!.id }]);
 
     const studio = await loadBrandStudio({
       organizationId: club,
@@ -218,28 +271,113 @@ describe("the logo", () => {
       configured: false,
     });
     expect(studio.canEdit).toBe(false);
-    expect(studio.logo.version?.id).toBe(tile.id);
-    expect(studio.logo.original?.id).toBe(asset.id);
-    expect(studio.logo.improveAvailable).toBe(false);
+    expect(studio.logo.logos).toEqual(logos);
+    expect(studio.logo.assets.map((item) => item.id)).toContain(svg.asset.id);
+    expect((await loadClubIdentities([club, otherClub]))[0]).toMatchObject({
+      organizationId: club,
+      color: "#517986",
+      logos,
+    });
+
+    // Dropping a slot makes it automatic again; dropping them all is the monogram.
+    const fewer = await saveLogoSet({
+      writer: writer(),
+      storage,
+      slots: { "square-light": { keep: true } },
+    });
+    expect(Object.keys(fewer.logos)).toEqual(["square-light"]);
+    const none = await saveLogoSet({ writer: writer(), storage, slots: {} });
+    expect(none).toEqual({ version: null, logos: {} });
+    expect(await theme()).toEqual({
+      logo_url: null,
+      mark_url: null,
+      logo_light_url: null,
+      logo_dark_url: null,
+      logo_set: null,
+    });
+    expect(await audits("brand.logo.cleared")).toHaveLength(1);
+    // Put one back for the tests below.
+    await saveLogoSet({
+      writer: writer(),
+      storage,
+      slots: {
+        "square-dark": {
+          assetId: svg.asset.id,
+          backing: "dark",
+          master: png(1024, 1024),
+        },
+      },
+    });
+    expect(await theme()).toMatchObject({
+      logo_url: null,
+      mark_url: expect.stringContaining("square-dark-512"),
+    });
   });
 
-  it("will not build a logo from another club's upload", async () => {
+  it("is for an owner or admin only, and never from another club's upload", async () => {
     const { asset } = await saveLogoOriginal({
       writer: writer(),
       storage,
       bytes: png(128, 128),
     });
+    const slots = {
+      "square-light": {
+        assetId: asset.id,
+        backing: "light" as const,
+        master: png(1024, 1024),
+      },
+    };
+    for (const role of [
+      "manager",
+      "front-desk",
+      "coach",
+      "accountant",
+    ] as const)
+      await expect(
+        saveLogoSet({ writer: writer([role]), storage, slots }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(
-      saveLogoVersion({
-        writer: writer(["owner"], otherClub),
-        storage,
-        sourceAssetId: asset.id,
-        square: png(1024, 1024),
-        wide: png(1200, 300),
-        squareGround: "light",
-        wideGround: "light",
-      }),
+      saveLogoSet({ writer: writer(["owner"], otherClub), storage, slots }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("carries a logo saved before the slots into the light-ground slots", async () => {
+    const legacy = "14000000-0000-4000-8000-0000000000d1";
+    const source = "14000000-0000-4000-8000-0000000000d2";
+    await pg.exec(`
+      INSERT INTO organizations (id, slug, name, currency, timezone) VALUES ('${legacy}', 'legacy-club', 'Legacy Club', 'USD', 'UTC');
+      INSERT INTO organization_themes (organization_id, mark_url) VALUES ('${legacy}', 'https://m.test/sq512.png');
+      INSERT INTO organization_brand_assets (id, organization_id, kind, url, content_type, bytes) VALUES ('${source}', '${legacy}', 'logo-original', 'https://m.test/o.png', 'image/png', 10);
+      INSERT INTO organization_logo_versions (organization_id, source_asset_id, square_ground, wide_ground, sizes)
+        VALUES ('${legacy}', '${source}', 'dark', 'transparent', '{"square":{"512":"https://m.test/sq512.png"},"wide":{"800":"https://m.test/w800.png"}}');
+    `);
+    // The migration's own statements, run again over a row saved the old way.
+    const migration = readFileSync(
+      new URL(
+        "../../../../db/drizzle/0135_club_logo_slots.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    for (const statement of migration
+      .split("--> statement-breakpoint")
+      .slice(2))
+      await pg.exec(statement);
+    expect((await theme(legacy)).logo_set).toEqual({
+      "square-light": { url: "https://m.test/sq512.png", backing: "dark" },
+      "wide-light": { url: "https://m.test/w800.png", backing: "transparent" },
+    });
+    const version = await pg.query<{
+      slots: Record<string, { assetId: string }>;
+    }>(
+      `select slots from organization_logo_versions where organization_id = $1`,
+      [legacy],
+    );
+    expect(version.rows[0]?.slots["wide-light"]).toMatchObject({
+      assetId: source,
+    });
+    // And the clubs saved since keep exactly what they had.
+    expect((await theme()).logo_set).toHaveProperty("square-dark");
   });
 
   it("improves a copy and keeps the original", async () => {

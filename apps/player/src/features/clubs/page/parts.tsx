@@ -37,16 +37,30 @@ export function ClubMark({
   logo,
   logoLight,
   logoDark,
+  tile,
+  source,
   size = 56,
 }: {
   readonly name: string;
   readonly color?: string;
-  readonly logo?: string;
+  readonly logo?: string | null;
   readonly logoLight?: string;
   readonly logoDark?: string;
+  /** A logo that carries its own ground: drawn edge to edge. */
+  readonly tile?: string | null;
+  readonly source?: "logo" | "tile" | "monogram";
   readonly size?: number;
 }) {
-  const model = clubMarkModel({ name, color, logo, logoLight, logoDark, size });
+  const model = clubMarkModel({
+    name,
+    color,
+    logo,
+    logoLight,
+    logoDark,
+    tile,
+    source,
+    size,
+  });
   return (
     <View
       accessibilityElementsHidden

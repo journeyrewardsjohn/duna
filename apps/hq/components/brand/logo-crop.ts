@@ -4,19 +4,24 @@
  * sees is the crop that is saved.
  */
 import { brandLimits } from "@duna/api/brand-limits";
+import {
+  CLUB_LOGO_SLOTS,
+  type ClubLogoEntry,
+  type ClubLogoSet,
+  type ClubLogoSlot,
+  type ClubLogoTone,
+} from "@duna/tideline-core";
 
 export type LogoGround = "transparent" | "light" | "dark";
 
 export const logoShapes = {
   square: {
-    label: "Square mark",
-    hint: "Your mark in the app, on cards and beside your name.",
+    label: "Square logo",
     width: brandLimits.squareMaster,
     height: brandLimits.squareMaster,
   },
   wide: {
-    label: "Wide wordmark",
-    hint: "Your full logo where there is room, like the top of your club page.",
+    label: "Horizontal logo",
     width: brandLimits.wideMaster.width,
     height: brandLimits.wideMaster.height,
   },
@@ -128,3 +133,58 @@ export function allowanceLine(allowance: {
 }): string {
   return `${allowance.left} of ${allowance.limit} left this month`;
 }
+
+/** The four slots as the screen names them. */
+export const slotLabels = {
+  "square-light": "Square, for light backgrounds",
+  "square-dark": "Square, for dark backgrounds",
+  "wide-light": "Horizontal, for light backgrounds",
+  "wide-dark": "Horizontal, for dark backgrounds",
+} as const;
+
+/** Whether a crop still shows the logo exactly as it came (nothing to rasterise by hand). */
+export const isUntouched = (crop: LogoCrop): boolean =>
+  crop.zoom === 1 && crop.x === 0 && crop.y === 0;
+
+/** A slot as the screen holds it before saving: what is saved, or a new logo placed. */
+export type SlotDraftLike =
+  | {
+      readonly kind: "saved";
+      readonly entry: ClubLogoEntry;
+    }
+  | {
+      readonly kind: "new";
+      /** The slot as it will look (a preview of the placed logo). */
+      readonly url: string;
+      readonly backing: LogoGround;
+      readonly tone?: ClubLogoTone;
+    };
+
+/**
+ * The logo set the previews resolve from while editing: exactly what would
+ * be saved, so the screen and every real surface use one rule.
+ */
+export function draftLogoSet(
+  drafts: Partial<Record<ClubLogoSlot, SlotDraftLike>>,
+): ClubLogoSet {
+  const set: { -readonly [K in ClubLogoSlot]?: ClubLogoEntry } = {};
+  for (const slot of CLUB_LOGO_SLOTS) {
+    const draft = drafts[slot];
+    if (!draft) continue;
+    set[slot] =
+      draft.kind === "saved"
+        ? draft.entry
+        : {
+            url: draft.url,
+            backing: draft.backing,
+            ...(draft.tone && draft.backing === "transparent"
+              ? { tone: draft.tone }
+              : {}),
+          };
+  }
+  return set;
+}
+
+/** The ground to put behind a logo that cannot be seen on a slot's ground. */
+export const rescueGround = (slotGround: "light" | "dark"): LogoGround =>
+  slotGround === "light" ? "dark" : "light";

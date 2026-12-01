@@ -1,4 +1,5 @@
 import { hqHref } from "@duna/core/hq-routes";
+import { clubLogoSet, clubMarkLogo } from "@duna/tideline-core";
 import { Button, EmptyFirstUse } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import {
@@ -115,8 +116,9 @@ export default async function SetupReviewPage({
         <ReviewScreen
           brand={{
             color: theme?.palette.primary ?? "#0E1A22",
-            logo: theme?.logoUrl ?? null,
-            tile: theme?.markUrl ?? null,
+            ...(({ logo, tile }) => ({ logo, tile }))(
+              clubMarkLogo(clubLogoSet(theme), theme?.palette.primary),
+            ),
           }}
           clubName={clubName}
           currency={

@@ -14,6 +14,30 @@
       padding-block-start: clamp(20px, 3vw, 40px);
     }
 
+    /* The club's horizontal logo: one per ground, the theme shows its own. */
+    .cl-wordmark {
+      display: block;
+      max-width: min(100%, 320px);
+    }
+
+    .cl-wordmark__image {
+      display: block;
+      width: auto;
+      max-width: 100%;
+      height: 64px;
+      object-fit: contain;
+      object-position: left center;
+    }
+
+    .cl-wordmark__image--dark,
+    [data-theme="dark"] .cl-wordmark__image--light {
+      display: none;
+    }
+
+    [data-theme="dark"] .cl-wordmark__image--dark {
+      display: block;
+    }
+
     .cl-hero__copy {
       display: grid;
       gap: var(--td-space-4);

@@ -7,15 +7,12 @@
  */
 @layer hq {
   .td {
-    .brand-logo,
     .brand-studio {
       display: grid;
       gap: var(--td-space-4);
       min-width: 0;
     }
 
-    .brand-logo__actions,
-    .brand-logo__bar,
     .brand-studio__bar,
     .brand-studio__now,
     .brand-studio__upload {
@@ -25,7 +22,6 @@
       gap: var(--td-space-2) var(--td-space-3);
     }
 
-    .brand-logo__bar,
     .brand-studio__bar {
       padding-block-start: var(--td-space-3);
       border-block-start: 1px solid var(--td-line);
@@ -36,65 +32,177 @@
       }
     }
 
-    .brand-logo__crops {
+    /* ------------------------------------------------ the brand section */
+
+    .brand-section,
+    .brand-section__part,
+    .brand-section__fields {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-      align-items: start;
       gap: var(--td-space-4);
+      min-width: 0;
     }
 
-    .brand-crop {
+    .brand-section {
+      gap: var(--td-space-6);
+    }
+
+    .brand-section__heading {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-18);
+    }
+
+    .brand-section__readonly {
+      margin: 0;
+      padding: var(--td-space-3) var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-subtle);
+      color: var(--td-text);
+      font: var(--td-type-body);
+    }
+
+    .brand-section__columns {
       display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+      gap: var(--td-space-6);
+    }
+
+    .brand-media-preview {
+      display: block;
+      width: 100%;
+      max-width: 20rem;
+      aspect-ratio: 16 / 9;
+      margin-block-start: var(--td-space-2);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      object-fit: cover;
+    }
+
+    /* Four slots: square and horizontal, for light and for dark. */
+    .brand-slots {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--td-space-3);
+    }
+
+    .brand-slot {
+      display: grid;
+      align-content: start;
       gap: var(--td-space-2);
       min-width: 0;
-      margin: 0;
       padding: var(--td-space-4);
       border: 1px solid var(--td-line);
       border-radius: var(--td-radius-lg);
       background: var(--td-surface);
+
+      &[data-state="automatic"] {
+        border-style: dashed;
+      }
     }
 
-    .brand-crop__title {
-      padding: 0;
+    .brand-slot__title {
+      margin: 0;
       color: var(--td-text);
       font: var(--td-type-label);
     }
 
-    .brand-crop__canvas {
-      display: block;
-      width: 100%;
-      max-width: 20rem;
-      height: auto;
-      justify-self: center;
+    /* The ground the slot is for: Salt, or Night Court, in either theme. */
+    .brand-slot__stage {
+      display: grid;
+      place-items: center;
+      height: 8.5rem;
+      padding: var(--td-space-3);
+      overflow: hidden;
       border: 1px solid var(--td-line-strong);
       border-radius: var(--td-radius-md);
+      background: var(--td-brand-salt);
+      color: var(--td-brand-night-court);
+
+      &[data-ground="dark"] {
+        background: var(--td-brand-night-court);
+        color: var(--td-brand-salt);
+      }
+    }
+
+    .brand-slot__image,
+    .brand-slot__canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+
+      &[data-borrowed] {
+        opacity: 0.72;
+      }
+    }
+
+    .brand-slot[data-shape="square"] .brand-slot__image,
+    .brand-slot[data-shape="square"] .brand-slot__canvas {
+      height: 100%;
+    }
+
+    .brand-slot__canvas {
       cursor: grab;
       touch-action: none;
-      /* A quiet checker shows what is clear, in either theme. */
-      background: repeating-conic-gradient(
-          var(--td-surface-subtle) 0% 25%,
-          var(--td-surface) 0% 50%
-        )
-        50% / 1rem 1rem;
+      outline: 1px dashed currentColor;
+      outline-offset: 2px;
 
       &:active {
         cursor: grabbing;
       }
 
       &:focus-visible {
-        outline: 2px solid var(--td-focus, var(--td-text));
-        outline-offset: 2px;
+        outline: 2px solid var(--td-focus, currentColor);
       }
     }
 
-    .brand-crop[data-shape="wide"] .brand-crop__canvas {
-      max-width: 34rem;
+    .brand-slot__empty {
+      font: var(--td-type-meta);
+      opacity: 0.7;
     }
 
-    .brand-crop__controls {
+    .brand-slot__note {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .brand-slot__auto {
+      color: var(--td-text);
+      font-weight: 600;
+    }
+
+    .brand-slot__warning {
+      margin: 0;
+      padding: var(--td-space-2) var(--td-space-3);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-subtle);
+      color: var(--td-attention);
+      font: var(--td-type-meta);
+    }
+
+    .brand-slot__actions,
+    .brand-slot__adjust,
+    .brand-preview__head {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
+    .brand-slot__adjust {
       align-items: end;
+      gap: var(--td-space-3);
+      padding-block-start: var(--td-space-2);
+      border-block-start: 1px solid var(--td-line);
+    }
+
+    .brand-preview {
+      display: grid;
       gap: var(--td-space-3);
     }
 
@@ -180,14 +288,20 @@
 
     .brand-surface__wide {
       display: block;
-      width: 100%;
-      max-width: 15rem;
-      height: auto;
+      width: auto;
+      max-width: min(100%, 15rem);
+      height: 2.75rem;
+      object-fit: contain;
+      object-position: left center;
+    }
+
+    .brand-surface__bar > .brand-surface__wide {
+      height: 2rem;
     }
 
     .brand-compare {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 12rem)) minmax(12rem, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 7rem)) minmax(9rem, 1fr);
       align-items: center;
       gap: var(--td-space-4);
       padding: var(--td-space-4);
@@ -443,7 +557,8 @@
     }
 
     @container hqs-main (max-width: 46rem) {
-      .brand-logo__crops,
+      .brand-slots,
+      .brand-section__columns,
       .brand-compare {
         grid-template-columns: minmax(0, 1fr);
       }

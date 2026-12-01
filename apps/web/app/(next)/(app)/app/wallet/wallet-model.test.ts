@@ -360,3 +360,40 @@ describe("a club's published card background on the web wallet", () => {
     );
   });
 });
+
+describe("a club's logo on its wallet card", () => {
+  it("draws the club's colour and square logo; clubs without one keep the monogram", () => {
+    const model = buildWalletModel(
+      base({
+        clubs: {
+          state: "ok",
+          data: [
+            club(),
+            club({ organizationId: "o-2", organizationName: "Tide" }),
+          ],
+        },
+        identities: [
+          {
+            organizationId: "o-1",
+            color: "#0E1A22",
+            logos: {
+              "square-dark": {
+                url: "https://m.test/sd.png",
+                backing: "transparent",
+              },
+            },
+          },
+        ],
+      }),
+    );
+    expect(model.cards.find((card) => card.id === "o-1")!.club).toMatchObject({
+      name: "Saltline Beach Club",
+      color: "#0E1A22",
+      logo: "https://m.test/sd.png",
+      source: "logo",
+    });
+    expect(model.cards.find((card) => card.id === "o-2")!.club).toEqual({
+      name: "Tide",
+    });
+  });
+});
