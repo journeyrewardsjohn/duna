@@ -1574,84 +1574,7 @@
       font-weight: 600;
     }
 
-    .site-concept-pass {
-      display: grid;
-      gap: var(--td-space-2);
-      justify-items: start;
-      width: min(360px, 100%);
-    }
-
-    .site-concept-pass__example {
-      color: var(--td-brand-salt);
-    }
-
-    .site-concept-drill {
-      width: min(380px, 100%);
-    }
-
-    .site-court {
-      display: block;
-      width: 100%;
-      height: auto;
-
-      text {
-        font: 600 12px/1 var(--td-font-ui);
-      }
-    }
-
-    .site-court__sand {
-      fill: color-mix(in srgb, var(--td-brand-dune) 14%, transparent);
-      stroke: color-mix(in srgb, var(--td-brand-salt) 50%, transparent);
-      stroke-width: 1.5;
-    }
-
-    .site-court__net {
-      stroke: var(--td-brand-salt);
-      stroke-width: 2.5;
-    }
-
-    .site-court__target {
-      fill: none;
-      stroke: var(--td-brand-dune);
-      stroke-dasharray: 4 4;
-      stroke-width: 1.5;
-    }
-
-    .site-court__note {
-      fill: var(--td-text-2);
-      font-weight: 400;
-    }
-
-    .site-court__path {
-      fill: none;
-      stroke: var(--td-brand-dune);
-      stroke-dasharray: 0.02 0.03;
-      stroke-width: 1.5;
-    }
-
-    .site-court__player circle {
-      fill: var(--td-brand-salt);
-    }
-
-    .site-court__player text,
-    .site-court__coach text {
-      fill: var(--td-brand-night-court);
-    }
-
-    .site-court__coach circle {
-      fill: var(--td-brand-dune);
-    }
-
     [data-phase="armed"] {
-      .site-court__player--a {
-        translate: 0 6px;
-      }
-
-      .site-court__player--b {
-        translate: -22px 12px;
-      }
-
-      .site-court__path,
       .site-film__trace {
         stroke-dasharray: 1;
         stroke-dashoffset: 1;
@@ -1659,64 +1582,10 @@
     }
 
     [data-phase="play"] {
-      .site-court__player--a {
-        animation: site-cross-a var(--td-duration-cross) var(--td-ease-cross)
-          backwards;
-      }
-
-      .site-court__player--b {
-        animation: site-cross-b var(--td-duration-cross) var(--td-ease-cross)
-          var(--td-stagger-rally) backwards;
-      }
-
-      .site-court__path {
-        stroke-dasharray: 1;
-        animation: site-draw var(--td-duration-rise) var(--td-ease-rise) 300ms
-          backwards;
-      }
-
-      .site-court__path--2 {
-        animation-delay: 700ms;
-      }
-
       .site-film__trace {
         stroke-dasharray: 1;
         animation: site-draw 900ms var(--td-ease-rise) backwards;
       }
-    }
-
-    .site-plan {
-      display: grid;
-      margin: 0;
-
-      li {
-        display: grid;
-        grid-template-columns: 44px minmax(0, 1fr) auto;
-        gap: var(--td-space-2);
-        padding: 6px 0;
-        border-top: 1px solid var(--site-glass-line);
-        color: var(--td-text-3);
-        font-size: 13.5px;
-        line-height: 20px;
-
-        &[aria-current="step"] {
-          color: var(--td-brand-salt);
-          font-weight: 600;
-        }
-      }
-    }
-
-    .site-concept-ask {
-      width: min(420px, 100%);
-
-      .td-proposal {
-        border-color: var(--site-glass-line);
-        background: transparent;
-      }
-    }
-
-    .site-concept-ask__outcome {
-      color: var(--td-brand-salt);
     }
 
     .site-concept-film {
@@ -2125,13 +1994,10 @@
         padding: var(--td-space-3);
       }
 
-      .site-plan li:nth-child(n + 3),
       .td-proposal__meta {
         display: none;
       }
 
-      .site-concept-drill,
-      .site-concept-ask,
       .site-concept-game {
         width: min(320px, 100%);
       }
