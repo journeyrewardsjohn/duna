@@ -25,8 +25,6 @@ declare class DunaVideoCaptureNativeModule extends NativeModule<DunaVideoCapture
   stopStream(): Promise<void>;
   updateProgramState(payloadJson: string): Promise<void>;
   insertReplay(durationSeconds: number): Promise<ReplayInsertionResult>;
-  startRecording(audioEnabled: boolean): Promise<void>;
-  stopRecording(): Promise<PreparedVideo>;
   pickVideo(): Promise<PreparedVideo | null>;
   sampleVideoFrames(
     fileUri: string,
