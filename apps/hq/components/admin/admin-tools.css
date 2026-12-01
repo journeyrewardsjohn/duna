@@ -402,6 +402,37 @@
       }
     }
 
+    .adm-tool section:not(.adm-card, .adm-grid) {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+    }
+
+    .adm-tool :is(.adm-card, .adm-grid, section) section:not(.adm-card) {
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    .adm-tool section > header {
+      display: grid;
+      gap: var(--td-space-1);
+    }
+
+    .adm-tool form > .td-btn,
+    .adm-tool form > footer > .td-btn {
+      justify-self: start;
+    }
+
+    .adm-tool div:not([class]):has(> section, > form, > article) {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
     @media (max-width: 52rem) {
       .adm-split {
         grid-template-columns: minmax(0, 1fr);
