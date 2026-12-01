@@ -1,25 +1,18 @@
 "use client";
-
+import {
+  Button,
+  Chip,
+  Field,
+  Input,
+  Select,
+  Textarea,
+} from "@duna/ui/tideline";
 import type {
   PlayerIntelligenceAdmin,
   PlayerIntelligenceDetail,
 } from "@duna/api";
-import { Badge, Numeric } from "@duna/ui";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Bot,
-  CheckCircle2,
-  ExternalLink,
-  Image as ImageIcon,
-  LoaderCircle,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  TriangleAlert,
-  UserRoundSearch,
-} from "lucide-react";
 import Image from "next/image";
+import { FormNotice } from "./tool-parts";
 import Link from "next/link";
 import { useActionState } from "react";
 import {
@@ -29,8 +22,7 @@ import {
   savePlayerIdentityAction,
   savePlayerPublicProfileAction,
   type PlayerIntelligenceActionState,
-} from "@/components/admin/player-intelligence-actions";
-
+} from "./player-intelligence-actions";
 const initialState: PlayerIntelligenceActionState = {
   status: "idle",
   message: "",
@@ -38,7 +30,6 @@ const initialState: PlayerIntelligenceActionState = {
 const consumerOrigin =
   process.env.NEXT_PUBLIC_DUNA_WEB_URL?.replace(/\/$/, "") ??
   "https://duna.coach";
-
 function flagEmoji(countryCode?: string) {
   if (!countryCode || !/^[A-Z]{2}$/i.test(countryCode)) return "◌";
   return String.fromCodePoint(
@@ -48,7 +39,6 @@ function flagEmoji(countryCode?: string) {
       .map((character) => 127397 + character.charCodeAt(0)),
   );
 }
-
 function statusTone(status: string): "positive" | "warning" | "neutral" {
   if (status === "published") return "positive";
   if (["review", "ready", "generating", "researching"].includes(status)) {
@@ -56,32 +46,23 @@ function statusTone(status: string): "positive" | "warning" | "neutral" {
   }
   return "neutral";
 }
-
 function ActionFeedback({
   state,
 }: {
   readonly state: PlayerIntelligenceActionState;
 }) {
-  if (state.status === "idle") return null;
-  return (
-    <p className={`player-intelligence-feedback is-${state.status}`}>
-      {state.status === "success" ? (
-        <CheckCircle2 aria-hidden size={16} />
-      ) : (
-        <TriangleAlert aria-hidden size={16} />
-      )}
-      {state.message}
-    </p>
-  );
+  return <FormNotice state={state} />;
 }
-
 function buildHref(
   current: {
     readonly query?: string;
     readonly gender?: "men" | "women";
     readonly status?: "all" | "not-started" | "review" | "published" | "failed";
   },
-  values: { readonly page?: number; readonly player?: string },
+  values: {
+    readonly page?: number;
+    readonly player?: string;
+  },
 ) {
   const params = new URLSearchParams();
   if (current.query) params.set("q", current.query);
@@ -94,17 +75,15 @@ function buildHref(
   const query = params.toString();
   return `/admin/player-intelligence${query ? `?${query}` : ""}`;
 }
-
 function BatchResearch() {
   const [state, action, pending] = useActionState(
     researchRankedPlayersAction,
     initialState,
   );
   return (
-    <form action={action} className="player-intelligence-batch">
+    <form action={action}>
       <input name="limit" type="hidden" value="4" />
       <div>
-        <Sparkles aria-hidden size={20} />
         <span>
           <strong>Prepare the next four research dossiers</strong>
           <small>
@@ -112,40 +91,30 @@ function BatchResearch() {
           </small>
         </span>
       </div>
-      <button className="hq-button hq-button--primary" disabled={pending}>
-        {pending ? (
-          <LoaderCircle className="spin" size={16} />
-        ) : (
-          <Bot size={16} />
-        )}
+      <Button disabled={pending} variant="primary" type="submit">
+        {pending ? null : null}
         {pending ? "Researching…" : "Research next four"}
-      </button>
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 function ResearchPlayer({ personId }: { readonly personId: string }) {
   const [state, action, pending] = useActionState(
     researchPlayerProfileAction,
     initialState,
   );
   return (
-    <form action={action} className="player-intelligence-research-one">
+    <form action={action}>
       <input name="personId" type="hidden" value={personId} />
-      <button className="hq-button hq-button--secondary" disabled={pending}>
-        {pending ? (
-          <LoaderCircle className="spin" size={16} />
-        ) : (
-          <Sparkles size={16} />
-        )}
+      <Button disabled={pending} variant="secondary" type="submit">
+        {pending ? null : null}
         {pending ? "Building dossier…" : "Research again"}
-      </button>
+      </Button>
       <ActionFeedback state={state} />
     </form>
   );
 }
-
 function metricCards(data: PlayerIntelligenceAdmin) {
   return [
     ["Ranked players", data.counts.total, "Latest top 50 women + men"],
@@ -155,7 +124,6 @@ function metricCards(data: PlayerIntelligenceAdmin) {
     ["With artwork", data.counts.withMedia, "Reviewed cutout or hero media"],
   ] as const;
 }
-
 function PlayerQueue({
   data,
   filters,
@@ -168,46 +136,51 @@ function PlayerQueue({
   };
 }) {
   return (
-    <section className="hq-card player-intelligence-queue">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Global player intelligence queue</span>
+          <span className="td-meta">Global player intelligence queue</span>
           <h2>Top 50 women + top 50 men</h2>
         </div>
-        <Badge>{data.total} results</Badge>
+        <Chip>{data.total} results</Chip>
       </header>
-      <form className="player-intelligence-filters">
-        <label className="player-intelligence-search">
-          <Search aria-hidden size={17} />
-          <input
-            defaultValue={filters.query}
+      <form>
+        <Field label="Search players">
+          <Input
+            defaultValue={String(filters.query)}
             name="q"
             placeholder="Search a ranked player"
           />
-        </label>
-        <label>
-          <span>Division</span>
-          <select defaultValue={filters.gender ?? ""} name="gender">
-            <option value="">Women + men</option>
-            <option value="women">Women</option>
-            <option value="men">Men</option>
-          </select>
-        </label>
-        <label>
-          <span>Workflow</span>
-          <select defaultValue={filters.status ?? "all"} name="status">
-            <option value="all">Every status</option>
-            <option value="not-started">Not started</option>
-            <option value="review">Needs review</option>
-            <option value="published">Published</option>
-            <option value="failed">Needs attention</option>
-          </select>
-        </label>
-        <button className="hq-button hq-button--secondary">
+        </Field>
+        <Field label="Division">
+          <Select
+            defaultValue={filters.gender ?? ""}
+            name="gender"
+            options={[
+              { value: "", label: "Women + men" },
+              { value: "women", label: "Women" },
+              { value: "men", label: "Men" },
+            ]}
+          />
+        </Field>
+        <Field label="Workflow">
+          <Select
+            defaultValue={filters.status ?? "all"}
+            name="status"
+            options={[
+              { value: "all", label: "Every status" },
+              { value: "not-started", label: "Not started" },
+              { value: "review", label: "Needs review" },
+              { value: "published", label: "Published" },
+              { value: "failed", label: "Needs attention" },
+            ]}
+          />
+        </Field>
+        <Button variant="secondary" type="submit">
           Apply filters
-        </button>
+        </Button>
       </form>
-      <div className="player-intelligence-list" role="list">
+      <div role="list">
         {data.items.map((player) => {
           const artwork = player.cutoutImageUrl ?? player.heroImageUrl;
           return (
@@ -215,8 +188,8 @@ function PlayerQueue({
               key={`${player.genderCategory}-${player.rank}`}
               role="listitem"
             >
-              <span className="player-intelligence-rank">#{player.rank}</span>
-              <span className="player-intelligence-avatar">
+              <span>#{player.rank}</span>
+              <span>
                 {artwork || player.avatarUrl ? (
                   <Image
                     alt=""
@@ -228,7 +201,7 @@ function PlayerQueue({
                   flagEmoji(player.countryCode)
                 )}
               </span>
-              <span className="player-intelligence-name">
+              <span>
                 <strong>{player.displayName}</strong>
                 <small>
                   {player.genderCategory} · {player.points.toLocaleString()} pts
@@ -238,10 +211,10 @@ function PlayerQueue({
                     : ""}
                 </small>
               </span>
-              <span className="player-intelligence-status">
-                <Badge tone={statusTone(player.researchStatus)}>
+              <span>
+                <Chip tone={statusTone(player.researchStatus)}>
                   {player.researchStatus.replaceAll("-", " ")}
-                </Badge>
+                </Chip>
                 {player.mediaStatus ? (
                   <small>Artwork: {player.mediaStatus}</small>
                 ) : (
@@ -249,62 +222,57 @@ function PlayerQueue({
                 )}
               </span>
               {player.personId ? (
-                <Link
-                  className="hq-button hq-button--secondary"
+                <Button
                   href={buildHref(filters, { player: player.personId })}
+                  variant="secondary"
                 >
-                  Review <ArrowRight size={15} />
-                </Link>
+                  Review
+                </Button>
               ) : (
-                <span className="player-intelligence-unmapped">
-                  <UserRoundSearch size={15} /> Map identity first
-                </span>
+                <span>Map identity first</span>
               )}
             </article>
           );
         })}
         {data.items.length === 0 && (
-          <div className="player-intelligence-empty">
-            <Search size={24} />
+          <div>
             <strong>No players match these filters.</strong>
             <span>Clear a filter or search by a different name.</span>
           </div>
         )}
       </div>
-      <footer className="player-intelligence-pagination">
+      <footer>
         <span>
           Page {data.page} of {data.totalPages}
         </span>
         <nav aria-label="Player intelligence pages">
           {data.page > 1 && (
-            <Link
-              className="hq-button hq-button--secondary"
+            <Button
               href={buildHref(filters, { page: data.page - 1 })}
+              variant="secondary"
             >
-              <ArrowLeft size={15} /> Previous
-            </Link>
+              Previous
+            </Button>
           )}
           {data.page < data.totalPages && (
-            <Link
-              className="hq-button hq-button--secondary"
+            <Button
               href={buildHref(filters, { page: data.page + 1 })}
+              variant="secondary"
             >
-              Next <ArrowRight size={15} />
-            </Link>
+              Next
+            </Button>
           )}
         </nav>
       </footer>
     </section>
   );
 }
-
 function profileValue<T>(
   current: T | null | undefined,
   proposed: T | undefined,
 ) {
   return current ?? proposed;
 }
-
 function linksAsText(detail: PlayerIntelligenceDetail) {
   const values = detail.profile?.links.length
     ? detail.profile.links
@@ -313,7 +281,6 @@ function linksAsText(detail: PlayerIntelligenceDetail) {
     .map((item) => `${item.label} | ${item.url} | ${item.kind}`)
     .join("\n");
 }
-
 function newsAsText(detail: PlayerIntelligenceDetail) {
   const values = detail.profile?.news.length
     ? detail.profile.news
@@ -326,7 +293,6 @@ function newsAsText(detail: PlayerIntelligenceDetail) {
     )
     .join("\n");
 }
-
 function CanonicalIdentityEditor({
   detail,
 }: {
@@ -340,23 +306,20 @@ function CanonicalIdentityEditor({
   const heightMillimeters =
     detail.person.heightMillimeters ?? proposedHeight ?? undefined;
   return (
-    <form
-      action={action}
-      className="hq-card player-intelligence-editor player-intelligence-identity"
-    >
+    <form action={action} className="adm-card">
       <input name="personId" type="hidden" value={detail.person.id} />
-      <header className="hq-card-heading">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Duna-wide source of truth</span>
+          <span className="td-meta">Duna-wide source of truth</span>
           <h2>Canonical player identity</h2>
         </div>
-        <Badge>{detail.person.profileClaimStatus.replaceAll("-", " ")}</Badge>
+        <Chip>{detail.person.profileClaimStatus.replaceAll("-", " ")}</Chip>
       </header>
-      <p className="player-intelligence-identity-note">
+      <p>
         Used by rankings, research prompts, public pages, and player alerts.
         Identity changes take effect across Duna as soon as they are saved.
       </p>
-      <section className="player-intelligence-identity-sources">
+      <section>
         {detail.ranking && (
           <div>
             <span>
@@ -395,7 +358,7 @@ function CanonicalIdentityEditor({
             </span>
             {source.profileUrl ? (
               <a href={source.profileUrl} rel="noreferrer" target="_blank">
-                {source.displayName} <ExternalLink size={14} />
+                {source.displayName}
               </a>
             ) : (
               <span>{source.displayName}</span>
@@ -404,8 +367,7 @@ function CanonicalIdentityEditor({
         ))}
       </section>
       {detail.possibleCanonicalMatches.length > 0 && (
-        <aside className="player-intelligence-identity-warning">
-          <TriangleAlert aria-hidden size={20} />
+        <aside>
           <span>
             <strong>Possible existing canonical profiles</strong>
             <small>
@@ -423,100 +385,90 @@ function CanonicalIdentityEditor({
               </Link>
             ))}
           </div>
-          <Link
-            className="hq-button hq-button--secondary"
+          <Button
             href="/admin/player-mapping#profile-merge"
+            variant="secondary"
           >
             Review merge
-          </Link>
+          </Button>
         </aside>
       )}
-      <div className="player-intelligence-form-grid">
-        <label>
-          <span>Player name</span>
-          <input
-            defaultValue={detail.person.displayName}
+      <div className="adm-fields">
+        <Field label="Player name">
+          <Input
+            defaultValue={String(detail.person.displayName)}
             maxLength={120}
             name="displayName"
             required
           />
-        </label>
-        <label>
-          <span>Duna handle</span>
-          <input
-            defaultValue={detail.person.handle}
+        </Field>
+        <Field
+          label="Duna handle"
+          hint="Claimed profiles use this in their public URL."
+        >
+          <Input
+            defaultValue={String(detail.person.handle)}
             maxLength={48}
             name="handle"
             pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
             required
           />
-          <small>Claimed profiles use this in their public URL.</small>
-        </label>
-        <label>
-          <span>Given name</span>
-          <input
-            defaultValue={detail.person.givenName ?? ""}
+        </Field>
+        <Field label="Given name">
+          <Input
+            defaultValue={String(detail.person.givenName ?? "")}
             maxLength={80}
             name="givenName"
           />
-        </label>
-        <label>
-          <span>Family name</span>
-          <input
-            defaultValue={detail.person.familyName ?? ""}
+        </Field>
+        <Field label="Family name">
+          <Input
+            defaultValue={String(detail.person.familyName ?? "")}
             maxLength={80}
             name="familyName"
           />
-        </label>
-        <label>
-          <span>Home market</span>
-          <input
-            defaultValue={detail.person.homeMarket ?? ""}
+        </Field>
+        <Field label="Home market">
+          <Input
+            defaultValue={String(detail.person.homeMarket ?? "")}
             maxLength={120}
             name="homeMarket"
             placeholder="Honolulu, Hawaii"
           />
-        </label>
-        <label>
-          <span>Height, centimeters</span>
-          <input
-            defaultValue={
-              heightMillimeters ? heightMillimeters / 10 : undefined
-            }
-            max={260}
-            min={60}
+        </Field>
+        <Field label="Height, centimeters">
+          <Input
+            defaultValue={String(
+              heightMillimeters ? heightMillimeters / 10 : undefined,
+            )}
+            max="260"
+            min="60"
             name="heightCentimeters"
             step="0.1"
             type="number"
           />
-        </label>
+        </Field>
       </div>
-      <footer className="player-intelligence-editor-footer">
-        <label>
-          <span>Identity verification note</span>
-          <input
+      <footer className="adm-actions">
+        <Field label="Identity verification note">
+          <Input
             minLength={10}
             name="reason"
             placeholder="Official source used to verify this identity"
             required
           />
-        </label>
+        </Field>
         <div>
-          <button className="hq-button hq-button--primary" disabled={pending}>
-            {pending ? (
-              <LoaderCircle className="spin" size={16} />
-            ) : (
-              <ShieldCheck size={16} />
-            )}
+          <Button disabled={pending} variant="primary" type="submit">
+            {pending ? null : null}
             {pending ? "Saving identity…" : "Save canonical identity"}
-          </button>
+          </Button>
         </div>
         <ActionFeedback state={state} />
       </footer>
     </form>
   );
 }
-
 function ProfileEditor({
   detail,
 }: {
@@ -535,87 +487,86 @@ function ProfileEditor({
     proposal?.countryCode ?? detail.ranking?.countryCode,
   );
   return (
-    <form action={action} className="hq-card player-intelligence-editor">
+    <form action={action} className="adm-card">
       <input name="personId" type="hidden" value={detail.person.id} />
-      <header className="hq-card-heading">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Reviewed Duna editorial layer</span>
+          <span className="td-meta">Reviewed Duna editorial layer</span>
           <h2>Public profile story</h2>
         </div>
-        <Badge tone={statusTone(profile?.publicationStatus ?? "draft")}>
+        <Chip tone={statusTone(profile?.publicationStatus ?? "draft")}>
           {profile?.publicationStatus ?? "draft"}
-        </Badge>
+        </Chip>
       </header>
-      <div className="player-intelligence-form-grid">
-        <label className="is-wide">
-          <span>One-line introduction</span>
-          <textarea
+      <div className="adm-fields">
+        <Field label="One-line introduction" className="adm-wide">
+          <Textarea
             defaultValue={profileValue(profile?.shortBio, proposal?.shortBio)}
             maxLength={700}
             name="shortBio"
             placeholder="The concise answer a fan or search engine needs first."
             rows={2}
           />
-        </label>
-        <label className="is-wide">
-          <span>Biography</span>
-          <textarea
+        </Field>
+        <Field label="Biography" className="adm-wide">
+          <Textarea
             defaultValue={profileValue(profile?.biography, proposal?.biography)}
             maxLength={2500}
             name="biography"
             placeholder="Verified career story, playing identity, and context."
             rows={7}
           />
-        </label>
-        <label>
-          <span>Country code</span>
-          <input defaultValue={country} maxLength={3} name="countryCode" />
-        </label>
-        <label>
-          <span>Hometown</span>
-          <input
-            defaultValue={profileValue(profile?.hometown, proposal?.hometown)}
+        </Field>
+        <Field label="Country code">
+          <Input
+            defaultValue={String(country)}
+            maxLength={3}
+            name="countryCode"
+          />
+        </Field>
+        <Field label="Hometown">
+          <Input
+            defaultValue={String(
+              profileValue(profile?.hometown, proposal?.hometown),
+            )}
             name="hometown"
           />
-        </label>
-        <label>
-          <span>College / university</span>
-          <input
-            defaultValue={profileValue(
-              profile?.collegeName,
-              proposal?.collegeName ?? detail.person.collegeName,
+        </Field>
+        <Field label="College / university">
+          <Input
+            defaultValue={String(
+              profileValue(
+                profile?.collegeName,
+                proposal?.collegeName ?? detail.person.collegeName,
+              ),
             )}
             name="collegeName"
           />
-        </label>
-        <label>
-          <span>College logo URL</span>
-          <input
-            defaultValue={profile?.collegeLogoUrl ?? ""}
+        </Field>
+        <Field label="College logo URL">
+          <Input
+            defaultValue={String(profile?.collegeLogoUrl ?? "")}
             name="collegeLogoUrl"
           />
-        </label>
-        <label>
-          <span>Playing role</span>
-          <input
-            defaultValue={profileValue(
-              profile?.playingRole,
-              proposal?.playingRole,
+        </Field>
+        <Field label="Playing role">
+          <Input
+            defaultValue={String(
+              profileValue(profile?.playingRole, proposal?.playingRole),
             )}
             name="playingRole"
             placeholder="Blocker, defender, or all-around"
           />
-        </label>
-        <label>
-          <span>Accessible image description</span>
-          <input
-            defaultValue={profile?.imageAlt ?? ""}
+        </Field>
+        <Field label="Accessible image description">
+          <Input
+            defaultValue={String(profile?.imageAlt ?? "")}
             name="imageAlt"
             placeholder={`${detail.person.displayName} playing beach volleyball`}
           />
-        </label>
+        </Field>
       </div>
-      <fieldset className="player-intelligence-stat-fields">
+      <fieldset className="adm-fields">
         <legend>Career record</legend>
         {(
           [
@@ -627,64 +578,64 @@ function ProfileEditor({
             ["bronze", "Bronze"],
           ] as const
         ).map(([key, label]) => (
-          <label key={key}>
-            <span>{label}</span>
-            <input
-              defaultValue={stats[key] ?? proposedStats[key]}
+          <Field label={<>{label}</>}>
+            <Input
+              defaultValue={String(stats[key] ?? proposedStats[key])}
               min="0"
               name={key}
               type="number"
             />
-          </label>
+          </Field>
         ))}
-        <label>
-          <span>Career earnings, minor units</span>
-          <input
-            defaultValue={stats.earningsMinor ?? proposedStats.earningsMinor}
+        <Field label="Career earnings, minor units">
+          <Input
+            defaultValue={String(
+              stats.earningsMinor ?? proposedStats.earningsMinor,
+            )}
             min="0"
             name="earningsMinor"
             type="number"
           />
-        </label>
-        <label>
-          <span>Currency</span>
-          <input
-            defaultValue={
-              stats.earningsCurrency ?? proposedStats.earningsCurrency
-            }
+        </Field>
+        <Field label="Currency">
+          <Input
+            defaultValue={String(
+              stats.earningsCurrency ?? proposedStats.earningsCurrency,
+            )}
             maxLength={3}
             name="earningsCurrency"
             placeholder="USD"
           />
-        </label>
+        </Field>
       </fieldset>
-      <div className="player-intelligence-form-grid">
-        <label className="is-wide">
-          <span>Profile links · one per line</span>
-          <textarea
+      <div className="adm-fields">
+        <Field
+          label="Profile links · one per line"
+          hint="Format: Label | URL | website, instagram, youtube, or news"
+          className="adm-wide"
+        >
+          <Textarea
             defaultValue={linksAsText(detail)}
             name="links"
             placeholder="Instagram | https://instagram.com/player | instagram"
             rows={4}
           />
-          <small>
-            Format: Label | URL | website, instagram, youtube, or news
-          </small>
-        </label>
-        <label className="is-wide">
-          <span>Recent coverage · one per line</span>
-          <textarea
+        </Field>
+        <Field
+          label="Recent coverage · one per line"
+          hint="Only add reporting that is genuinely about this player."
+          className="adm-wide"
+        >
+          <Textarea
             defaultValue={newsAsText(detail)}
             name="news"
             placeholder="Headline | https://article.com | Publisher | 2026-08-05"
             rows={4}
           />
-          <small>Only add reporting that is genuinely about this player.</small>
-        </label>
+        </Field>
       </div>
-      <section className="player-intelligence-media-urls">
+      <section>
         <header>
-          <ImageIcon size={18} />
           <span>
             <strong>Approved public artwork</strong>
             <small>
@@ -692,69 +643,62 @@ function ProfileEditor({
             </small>
           </span>
         </header>
-        <div className="player-intelligence-form-grid">
-          <label>
-            <span>Transparent player cutout</span>
-            <input
-              defaultValue={profile?.cutoutImageUrl ?? ""}
+        <div className="adm-fields">
+          <Field label="Transparent player cutout">
+            <Input
+              defaultValue={String(profile?.cutoutImageUrl ?? "")}
               name="cutoutImageUrl"
             />
-          </label>
-          <label>
-            <span>Poster / profile hero</span>
-            <input
-              defaultValue={profile?.heroImageUrl ?? ""}
+          </Field>
+          <Field label="Poster / profile hero">
+            <Input
+              defaultValue={String(profile?.heroImageUrl ?? "")}
               name="heroImageUrl"
             />
-          </label>
-          <label className="is-wide">
-            <span>Profile hero video</span>
-            <input
-              defaultValue={profile?.heroVideoUrl ?? ""}
+          </Field>
+          <Field label="Profile hero video" className="adm-wide">
+            <Input
+              defaultValue={String(profile?.heroVideoUrl ?? "")}
               name="heroVideoUrl"
             />
-          </label>
+          </Field>
         </div>
       </section>
-      <footer className="player-intelligence-editor-footer">
-        <label>
-          <span>Editorial review note</span>
-          <input
+      <footer className="adm-actions">
+        <Field label="Editorial review note">
+          <Input
             minLength={10}
             name="reason"
             placeholder="What was verified, changed, and why"
             required
           />
-        </label>
+        </Field>
         <div>
-          <button
-            className="hq-button hq-button--secondary"
+          <Button
             disabled={pending}
             name="publicationStatus"
             value="draft"
+            variant="secondary"
+            type="submit"
           >
             Save private draft
-          </button>
-          <button
-            className="hq-button hq-button--primary"
+          </Button>
+          <Button
             disabled={pending}
             name="publicationStatus"
             value="published"
+            variant="primary"
+            type="submit"
           >
-            {pending ? (
-              <LoaderCircle className="spin" size={16} />
-            ) : (
-              <ShieldCheck size={16} />
-            )}
+            {pending ? null : null}
             Publish reviewed profile
-          </button>
+          </Button>
         </div>
         <ActionFeedback state={state} />
       </footer>
     </form>
   );
 }
-
 function EvidencePanel({
   detail,
 }: {
@@ -763,17 +707,16 @@ function EvidencePanel({
   const proposal = detail.profile?.proposal;
   const evidence = proposal?.evidence ?? detail.profile?.researchEvidence ?? [];
   return (
-    <section className="hq-card player-intelligence-evidence">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Source-by-source verification</span>
+          <span className="td-meta">Source-by-source verification</span>
           <h2>Research evidence</h2>
         </div>
-        <Badge>{evidence.length}</Badge>
+        <Chip>{evidence.length}</Chip>
       </header>
       {proposal && (
-        <div className="player-intelligence-model-note">
-          <Bot size={17} />
+        <div>
           <span>
             <strong>{proposal.model}</strong>
             <small>
@@ -783,14 +726,13 @@ function EvidencePanel({
           </span>
         </div>
       )}
-      <div className="player-intelligence-evidence-list">
+      <div>
         {evidence.map((item) => (
           <a href={item.url} key={item.url} rel="noreferrer" target="_blank">
             <span>
               <strong>{item.title}</strong>
               <small>{item.description ?? new URL(item.url).hostname}</small>
             </span>
-            <ExternalLink size={15} />
           </a>
         ))}
         {evidence.length === 0 && (
@@ -801,7 +743,7 @@ function EvidencePanel({
         )}
       </div>
       {proposal?.claims.length ? (
-        <details className="player-intelligence-claims">
+        <details>
           <summary>{proposal.claims.length} field-level claims</summary>
           <div>
             {proposal.claims.map((claim, index) => (
@@ -817,7 +759,6 @@ function EvidencePanel({
     </section>
   );
 }
-
 function MediaWorkflow({
   detail,
   workflow,
@@ -835,15 +776,15 @@ function MediaWorkflow({
     (item) => item.kind === "background",
   );
   return (
-    <article className="player-media-review-card">
+    <article>
       <header>
         <span>
           <strong>Identity-faithful artwork brief</strong>
           <small>{new Date(workflow.createdAt).toLocaleString()}</small>
         </span>
-        <Badge tone={statusTone(workflow.status)}>{workflow.status}</Badge>
+        <Chip tone={statusTone(workflow.status)}>{workflow.status}</Chip>
       </header>
-      <div className="player-media-reference-grid">
+      <div className="adm-grid">
         {workflow.referenceImages.map((reference) => (
           <figure key={reference.url}>
             <Image alt="" fill sizes="120px" src={reference.url} />
@@ -860,79 +801,73 @@ function MediaWorkflow({
           {workflow.models.poster ?? "not set"}
         </small>
       </details>
-      <form action={action} className="player-media-review-form">
+      <form action={action}>
         <input name="workflowId" type="hidden" value={workflow.id} />
         <input name="personId" type="hidden" value={detail.person.id} />
-        <label>
-          <span>Transparent cutout output</span>
-          <input
-            defaultValue={cutout?.url}
+        <Field label="Transparent cutout output">
+          <Input
+            defaultValue={String(cutout?.url)}
             name="cutoutUrl"
             placeholder="https://…"
           />
-        </label>
-        <label>
-          <span>Poster / hero output</span>
-          <input
-            defaultValue={poster?.url}
+        </Field>
+        <Field label="Poster / hero output">
+          <Input
+            defaultValue={String(poster?.url)}
             name="posterUrl"
             placeholder="https://…"
           />
-        </label>
-        <label>
-          <span>Background artwork output</span>
-          <input
-            defaultValue={background?.url}
+        </Field>
+        <Field label="Background artwork output">
+          <Input
+            defaultValue={String(background?.url)}
             name="backgroundUrl"
             placeholder="https://…"
           />
-        </label>
-        <label className="is-wide">
-          <span>Review note</span>
-          <input
+        </Field>
+        <Field label="Review note" className="adm-wide">
+          <Input
             minLength={10}
             name="reason"
             placeholder="Identity fidelity, rights, composition, and publishing decision"
             required
           />
-        </label>
+        </Field>
         <footer>
-          <button
-            className="hq-button hq-button--secondary"
+          <Button
             disabled={pending}
             name="decision"
             value="review"
+            variant="secondary"
+            type="submit"
           >
             Keep in review
-          </button>
-          <button
-            className="hq-button hq-button--danger"
+          </Button>
+          <Button
             disabled={pending}
             name="decision"
             value="rejected"
+            variant="danger"
+            type="submit"
           >
             Reject
-          </button>
-          <button
-            className="hq-button hq-button--primary"
+          </Button>
+          <Button
             disabled={pending}
             name="decision"
             value="published"
+            variant="primary"
+            type="submit"
           >
-            {pending ? (
-              <LoaderCircle className="spin" size={16} />
-            ) : (
-              <ShieldCheck size={16} />
-            )}
+            {pending ? null : null}
             Approve artwork
-          </button>
+          </Button>
         </footer>
         <ActionFeedback state={state} />
       </form>
     </article>
   );
 }
-
 function PlayerDetail({
   detail,
   filters,
@@ -945,13 +880,11 @@ function PlayerDetail({
   };
 }) {
   return (
-    <section className="player-intelligence-detail">
-      <header className="player-intelligence-detail-heading">
-        <Link href={buildHref(filters, {})}>
-          <ArrowLeft size={16} /> Back to queue
-        </Link>
+    <section>
+      <header>
+        <Link href={buildHref(filters, {})}>Back to queue</Link>
         <div>
-          <span className="player-intelligence-detail-flag">
+          <span>
             {flagEmoji(
               detail.profile?.countryCode ?? detail.ranking?.countryCode,
             )}
@@ -973,35 +906,35 @@ function PlayerDetail({
         </div>
         <nav>
           <ResearchPlayer personId={detail.person.id} />
-          <a
-            className="hq-button hq-button--secondary"
+          <Button
             href={`${consumerOrigin}${detail.publicPath}`}
             rel="noreferrer"
             target="_blank"
+            variant="secondary"
           >
-            Public page <ExternalLink size={15} />
-          </a>
+            Public page
+          </Button>
         </nav>
       </header>
       <CanonicalIdentityEditor detail={detail} />
-      <div className="player-intelligence-review-layout">
+      <div>
         <ProfileEditor detail={detail} />
         <EvidencePanel detail={detail} />
       </div>
-      <section className="hq-card player-media-review-queue">
-        <header className="hq-card-heading">
+      <section className="adm-card">
+        <header className="adm-card__head">
           <div>
-            <span className="hq-eyebrow">Player-submitted references</span>
+            <span className="td-meta">Player-submitted references</span>
             <h2>Higgsfield artwork review</h2>
           </div>
-          <Badge>{detail.workflows.length}</Badge>
+          <Chip>{detail.workflows.length}</Chip>
         </header>
-        <p className="player-media-review-intro">
+        <p>
           One action photo and two or three portraits establish facial dynamics.
           Generated assets remain private until identity fidelity, image rights,
           and composition are approved here.
         </p>
-        <div className="player-media-review-list">
+        <div>
           {detail.workflows.map((workflow) => (
             <MediaWorkflow
               detail={detail}
@@ -1010,8 +943,7 @@ function PlayerDetail({
             />
           ))}
           {detail.workflows.length === 0 && (
-            <div className="player-intelligence-empty">
-              <ImageIcon size={24} />
+            <div>
               <strong>No player artwork request yet.</strong>
               <span>
                 The player can submit references from their Profile artwork
@@ -1024,7 +956,6 @@ function PlayerDetail({
     </section>
   );
 }
-
 export function PlayerIntelligenceAdminPanel({
   data,
   detail,
@@ -1040,12 +971,12 @@ export function PlayerIntelligenceAdminPanel({
 }) {
   const filters = { query, gender, status };
   return (
-    <div className="player-intelligence-admin">
-      <section className="player-intelligence-metrics">
+    <div>
+      <section className="adm-grid">
         {metricCards(data).map(([label, number, description]) => (
-          <article className="hq-card" key={label}>
+          <article key={label} className="adm-card">
             <span>{label}</span>
-            <Numeric>{number}</Numeric>
+            <span className="td-num">{number}</span>
             <small>{description}</small>
           </article>
         ))}

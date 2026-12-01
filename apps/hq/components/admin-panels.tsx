@@ -42,7 +42,6 @@ import { OrganizationVideoAllowanceControls } from "./organization-video-allowan
 import { OrganizationAccessControls } from "./organization-access-controls";
 import { VideoAdminControls } from "./video-admin-controls";
 import { VisionModelAdmin } from "./vision-model-admin";
-import { PlayerIntelligenceAdminPanel } from "./player-intelligence-admin";
 import { PredictionAdminControls } from "./prediction-admin-controls";
 
 const adminMetricIcons = [
@@ -502,23 +501,12 @@ export function AdminPanel({
   module,
   video,
   vision,
-  playerSearchQuery,
-  playerIntelligence,
-  playerIntelligenceDetail,
-  playerIntelligenceGender,
-  playerIntelligenceStatus,
   predictions,
 }: {
   readonly module: AdminModule;
   readonly overview: AdminOverviewData;
   readonly video?: AdminVideoOverview;
   readonly vision?: AdminVisionOverview;
-  readonly playerSearchQuery?: string;
-  readonly playerIntelligence?: PlayerIntelligenceAdmin;
-  readonly playerIntelligenceDetail?: PlayerIntelligenceDetail;
-  readonly playerIntelligenceGender?: "men" | "women";
-  readonly playerIntelligenceStatus?:
-    "all" | "not-started" | "review" | "published" | "failed";
   readonly predictions?: AdminPredictionOverview;
 }) {
   if (module === "overview") return null;
@@ -575,15 +563,7 @@ export function AdminPanel({
         <Badge>{module}</Badge>
       </section>
 
-      {module === "player-intelligence" && playerIntelligence ? (
-        <PlayerIntelligenceAdminPanel
-          data={playerIntelligence}
-          detail={playerIntelligenceDetail}
-          gender={playerIntelligenceGender}
-          query={playerSearchQuery}
-          status={playerIntelligenceStatus}
-        />
-      ) : module === "predictions" && predictions ? (
+      {module === "predictions" && predictions ? (
         <PredictionAdminControls overview={predictions} />
       ) : module === "video" && video ? (
         <VideoAdminControls overview={video} />
