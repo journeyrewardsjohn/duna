@@ -299,6 +299,8 @@ export function ResultScreen() {
               .then(() => {
                 haptics.confirmed(2);
                 void runtime.refresh().catch(() => undefined);
+                // The match is gone: whatever comes next takes its place.
+                shell.back("play");
                 if (andEdit) {
                   shell.addResult({
                     id: matchId,
@@ -309,8 +311,6 @@ export function ResultScreen() {
                       ? { matchType: summary.matchType }
                       : {}),
                   });
-                } else {
-                  shell.back("play");
                 }
               })
               .catch((reason: unknown) =>

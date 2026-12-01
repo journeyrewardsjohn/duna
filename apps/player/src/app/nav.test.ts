@@ -10,6 +10,11 @@ import {
   findEventMatch,
 } from "../features/event-day/match-model";
 import { previewLiveDay } from "../features/event-day/preview-event-day";
+import {
+  deepLinkNavigation,
+  internalPathTarget,
+  parsePlayerDeepLink,
+} from "./deep-links";
 import { createRouteMemory } from "./route-memory";
 import { COLD_PARENTS, coldParentProblems, coldPath } from "./route-parents";
 import { ROUTES, type RouteKey } from "./router";
@@ -89,6 +94,56 @@ describe("cold-link parents", () => {
     });
     expect(keys(state, "play")).toEqual(["eventDay", "eventMatch"]);
     expect(backPlace(state, "play")).toBe("Event day");
+  });
+});
+
+describe("links to a match", () => {
+  it("a link to an event's match opens its detail on that event's day", () => {
+    const link = parsePlayerDeepLink(
+      "duna://events/golden-hour-open/matches/match-7",
+    );
+    expect(link).toEqual({
+      kind: "event-match",
+      slug: "golden-hour-open",
+      matchId: "match-7",
+    });
+    const navigation = deepLinkNavigation(link!)!;
+    expect(navigation).toEqual({
+      type: "open",
+      route: "eventMatch",
+      targetId: "golden-hour-open",
+      subject: "match-7",
+    });
+    const cold = shellReducer(
+      initialShellState(),
+      navigation.type === "open"
+        ? { ...navigation, origin: "cold" }
+        : navigation,
+    );
+    expect(keys(cold, "play")).toEqual(["eventDay", "eventMatch"]);
+    expect(cold.stacks.play?.parent?.targetId).toBe("golden-hour-open");
+  });
+
+  it("a message's path to an event's match opens the same detail", () => {
+    expect(
+      internalPathTarget("/events/golden-hour-open/matches/match-7"),
+    ).toEqual({
+      kind: "navigate",
+      action: {
+        type: "open",
+        route: "eventMatch",
+        targetId: "golden-hour-open",
+        subject: "match-7",
+      },
+    });
+    // The event's day and a played match keep their own links.
+    expect(internalPathTarget("/events/golden-hour-open/my-day").kind).toBe(
+      "navigate",
+    );
+    expect(internalPathTarget("/matches/m1")).toEqual({
+      kind: "match",
+      matchId: "m1",
+    });
   });
 });
 
@@ -180,6 +235,18 @@ describe("Back goes where the person came from", () => {
     );
     expect(keys(across, "connect")).toEqual(["wallet", "account"]);
     expect(shellReducer(across, { type: "back" }).tab).toBe("play");
+  });
+
+  it("Find's search is Find's root: opening it leaves nothing to go back to", () => {
+    const state = run(
+      { type: "select-tab", tab: "find" },
+      { type: "open", route: "session", targetId: "s1", origin: "root" },
+      { type: "select-tab", tab: "play" },
+      { type: "open", route: "discover", intent: "find-match" },
+    );
+    expect(state.tab).toBe("find");
+    expect(keys(state, "find")).toEqual(["discover"]);
+    expect(state.stacks.find?.returnTo).toBeUndefined();
   });
 
   it("a match opened from Messages returns to Messages", () => {

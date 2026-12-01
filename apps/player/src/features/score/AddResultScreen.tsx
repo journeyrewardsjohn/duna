@@ -173,6 +173,9 @@ export function AddResultScreen({ draft }: { readonly draft?: ScoreDraft }) {
       rememberScoring(scoring);
       haptics.confirmed(2);
       void runtime.refresh().catch(() => undefined);
+      // The saved match takes this form's place: Back from it returns to
+      // where "Add a result" was started, not to a spent form.
+      shell.back("play");
       shell.open("result", { targetId: scoring.matchId });
     } catch (reason) {
       haptics.refused();

@@ -103,8 +103,8 @@ export function EdgeSwipeBack({
     widthRef.current = event.nativeEvent.layout.width;
   };
 
-  if (!enabled) return <View style={styles.fill}>{children}</View>;
-
+  // The same tree whether or not the swipe is on: a screen that becomes the
+  // one underneath (or the top again) is never remounted by this wrapper.
   return (
     <View onLayout={onLayout} style={styles.fill} testID={testID}>
       <Animated.View
@@ -123,12 +123,14 @@ export function EdgeSwipeBack({
       >
         {children}
       </Animated.View>
-      <View
-        accessible={false}
-        style={styles.edge}
-        testID="edge-swipe-back"
-        {...responder.panHandlers}
-      />
+      {enabled ? (
+        <View
+          accessible={false}
+          style={styles.edge}
+          testID="edge-swipe-back"
+          {...responder.panHandlers}
+        />
+      ) : null}
     </View>
   );
 }

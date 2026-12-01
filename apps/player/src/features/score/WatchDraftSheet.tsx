@@ -16,6 +16,7 @@ import {
 import { Card } from "../../app/ui";
 import { ActionButton } from "../find/parts";
 import { NetScoreCard } from "./NetScoreCard";
+import { CloseControl } from "../../shared/BackControl";
 
 export function WatchDraftSheet({
   onReview,
@@ -54,11 +55,15 @@ export function WatchDraftSheet({
           gap: tokens.space["4"],
         }}
       >
-        <View style={styles.mark}>
-          <Icon name="watch" size="nav" />
-          <Text family="mono" tone="text-2" variant="phone-meta">
-            SCORED ON APPLE WATCH
-          </Text>
+        <View style={styles.top}>
+          <View style={styles.mark}>
+            <Icon name="watch" size="nav" />
+            <Text family="mono" tone="text-2" variant="phone-meta">
+              SCORED ON APPLE WATCH
+            </Text>
+          </View>
+          {/* Closing keeps the score: it is offered again next time. */}
+          <CloseControl onPress={() => setDraft(null)} />
         </View>
         <Title size={24}>Your score is ready</Title>
         <Text tone="text-2" variant="phone-body">
@@ -91,5 +96,11 @@ export function WatchDraftSheet({
 }
 
 const styles = StyleSheet.create({
-  mark: { flexDirection: "row", alignItems: "center", gap: 8 },
+  top: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  mark: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
 });

@@ -294,7 +294,8 @@ describe("no dead ends (owner feedback 28 Nov)", () => {
       expect(left.window, key).toBeNull();
       expect(left.stacks[route.tab], key).toBeNull();
       // Leaving returns to where the person was, never to a default tab.
-      expect(left.tab, key).toBe("connect");
+      // (Find's search is Find's root: there is nothing to leave.)
+      expect(left.tab, key).toBe(key === "discover" ? "find" : "connect");
     }
   });
 

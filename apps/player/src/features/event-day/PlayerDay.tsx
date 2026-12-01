@@ -7,7 +7,7 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { report } from "@duna/observability";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   ErrorState,
@@ -27,7 +27,7 @@ import {
 import { usePlayerRuntime } from "../../../runtime";
 import { Button } from "../messages/parts";
 import { eventDayView } from "./day-model";
-import { useShell } from "../../app/ShellContext";
+import { RouteFocusContext, useShell } from "../../app/ShellContext";
 import { MatchLink, Section, SurfaceTopRow, TeamAvatars } from "./parts";
 import { previewSubjectDay } from "./preview-event-day";
 import { subjectKey, type DaySubject } from "./PlayerDay.subject";
@@ -122,6 +122,7 @@ export function PlayerDay({
 }) {
   const runtime = usePlayerRuntime();
   const shell = useShell();
+  const focused = useContext(RouteFocusContext);
   const { colors, tokens } = useTheme();
   const reader = runtime.publicClient ?? runtime.client;
   const preview = runtime.mode === "preview";
@@ -163,7 +164,13 @@ export function PlayerDay({
         throw reason;
       }
     },
-    { enabled: !preview && Boolean(reader), baseMs: 10_000, resetKey: key },
+    {
+      // Covered by a pushed screen, it keeps what it shows and reads again
+      // when the person comes back to it.
+      enabled: !preview && focused && Boolean(reader),
+      baseMs: 10_000,
+      resetKey: key,
+    },
   );
 
   const view = useMemo(

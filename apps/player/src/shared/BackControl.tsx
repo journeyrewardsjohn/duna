@@ -212,7 +212,6 @@ const styles = StyleSheet.create({
     minWidth: 44,
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-start",
     gap: 2,
     // The chevron's own side bearing: its stroke sits on the content edge.
     marginLeft: -6,

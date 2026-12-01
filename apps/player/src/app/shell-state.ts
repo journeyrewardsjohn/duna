@@ -208,7 +208,11 @@ export function shellReducer(
       const shown = state.stacks[definition.tab];
       let under: RouteEntry | null;
       let returnTo: ReturnPlace | undefined;
-      if (action.origin === "cold") {
+      if (action.route === "discover") {
+        // Find's search is Find's root: opening it (with an intent, from
+        // anywhere) shows the root, with nothing under it to go back to.
+        under = null;
+      } else if (action.origin === "cold") {
         under = coldStack(entry);
       } else if (
         action.origin === "root" &&

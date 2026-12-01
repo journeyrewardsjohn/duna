@@ -100,11 +100,13 @@ export function RouteHeader({
       }}
     >
       {onBack ? (
-        <BackControl
-          onPress={onBack}
-          to={backLabel ?? "the list"}
-          tone={ground ? "surface" : "ground"}
-        />
+        <View style={styles.backRow}>
+          <BackControl
+            onPress={onBack}
+            to={backLabel ?? "the list"}
+            tone={ground ? "surface" : "ground"}
+          />
+        </View>
       ) : null}
       {title ? <Title size={24}>{title}</Title> : null}
     </View>
@@ -222,6 +224,9 @@ function RouteStack({
     <View style={styles.fill}>
       {stack.map((layer, index) => {
         const definition = ROUTES[layer.key];
+        // The film studio is drawn over the whole tab by `FilmLayer`; the
+        // routes under it stay mounted here.
+        if (definition.presentation !== "pane") return null;
         const isTop = index === top;
         const shown = isTop || (peeking && index === top - 1);
         // A pushed route keeps its Back even side by side (the pane has a
@@ -403,7 +408,10 @@ export function TabRoot({
   const bandOwnsStatusBar =
     state.tab === tab && !state.window && !plan.sideBySide && !selected;
   const detail: ReactNode =
-    shown && ROUTES[shown.key].presentation === "pane" ? (
+    shown &&
+    stackOf(shown).some(
+      (entry) => ROUTES[entry.key].presentation === "pane",
+    ) ? (
       <RouteStack
         backLabel={backPlace(state, tab)}
         entry={shown}
@@ -514,4 +522,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   hidden: { opacity: 0 },
   gone: { display: "none" },
+  backRow: { flexDirection: "row" },
 });
