@@ -331,29 +331,6 @@ function correctionFacts(
   };
   const followed =
     !own && effect ? cardTeamName(context, rd, effect.teamId) : undefined;
-  if (effect.role === "corrected") {
-    const card = cardOf(correction.matchId);
-    const after = correction.after as {
-      sets?: [number, number][];
-      forfeitTeamId?: string;
-    };
-    const teamIsA = card?.sideA.team?.id === effect.teamId;
-    const opponent = teamIsA ? card?.sideB.team?.name : card?.sideA.team?.name;
-    return {
-      ...(card ? { matchLabel: card.label } : {}),
-      ...(followed ? { followedTeam: followed } : {}),
-      correction: {
-        role: "corrected",
-        ...(opponent ? { opponent } : {}),
-        ...(after.forfeitTeamId
-          ? { forfeit: true }
-          : after.sets?.length
-            ? { score: scoreWords(after.sets, teamIsA) }
-            : {}),
-        reason: correction.reason,
-      },
-    };
-  }
   const changes = effect.changes.flatMap((change): string[] => {
     if (change.kind === "standing") {
       return [
@@ -380,6 +357,30 @@ function correctionFacts(
       `Now in ${card.label}${opponent ? ` against ${opponent}` : ""}${where ? ` (${where})` : ""}.`,
     ];
   });
+  if (effect.role === "corrected") {
+    const card = cardOf(correction.matchId);
+    const after = correction.after as {
+      sets?: [number, number][];
+      forfeitTeamId?: string;
+    };
+    const teamIsA = card?.sideA.team?.id === effect.teamId;
+    const opponent = teamIsA ? card?.sideB.team?.name : card?.sideA.team?.name;
+    return {
+      ...(card ? { matchLabel: card.label } : {}),
+      ...(followed ? { followedTeam: followed } : {}),
+      correction: {
+        role: "corrected",
+        ...(opponent ? { opponent } : {}),
+        ...(after.forfeitTeamId
+          ? { forfeit: true }
+          : after.sets?.length
+            ? { score: scoreWords(after.sets, teamIsA) }
+            : {}),
+        reason: correction.reason,
+        ...(changes.length ? { changes } : {}),
+      },
+    };
+  }
   return {
     ...(followed ? { followedTeam: followed } : {}),
     correction: { role: "affected", changes },

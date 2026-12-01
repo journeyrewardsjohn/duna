@@ -342,4 +342,138 @@ export const liveAssignOfficiatingSchema = z.object({
   officiatingTeamId: id.optional(),
 });
 
-export { downstreamChange as liveDownstreamChangeSchema, liveScoreSchema };
+// --- 2. Correcting a past match ------------------------------------------
+
+const correctionChoice = z.object({
+  matchId: id,
+  /**
+   * `replay`: set that match's result aside and queue it again with the
+   * right teams. `stand`: keep its teams and result; it is marked "result
+   * corrected after play".
+   */
+  choice: z.enum(["replay", "stand"]),
+});
+export const liveCorrectionPreviewInputSchema = z.object({
+  matchId: id,
+  result: liveResultInputSchema,
+  /** One per later match already played or in play (see `needsChoice`). */
+  choices: z.array(correctionChoice).max(64).default([]),
+});
+const teamPair = z.object({
+  teamA: liveTeamSchema.optional(),
+  teamB: liveTeamSchema.optional(),
+});
+const playedState = z.enum(["not-started", "in-play", "played"]);
+const poolStanding = z.object({
+  rank: z.number().int().positive(),
+  standing: z.enum(["advances", "out", "open"]),
+});
+export const liveCorrectionPreviewSchema = z.object({
+  match: liveMatchSchema,
+  winner: liveTeamSchema,
+  winnerChanged: z.boolean(),
+  /** The result that stands today. */
+  replaces: liveScoreSchema,
+  /** Pool tables: every team whose place or standing changes. */
+  standings: z.array(
+    z.object({
+      pool: z.string(),
+      rows: z.array(
+        z.object({
+          team: liveTeamSchema,
+          before: poolStanding,
+          after: poolStanding,
+        }),
+      ),
+    }),
+  ),
+  /** Later matches that change, with whether each was already played. */
+  downstream: z.array(
+    z.object({
+      match: liveMatchSchema,
+      change: z.enum([
+        "teams-set",
+        "teams-changed",
+        "teams-cleared",
+        /** Chosen `stand`: nothing is written to it. */
+        "stands",
+        "replayed",
+      ]),
+      before: teamPair,
+      after: teamPair,
+      played: playedState,
+      choice: z.enum(["replay", "stand"]).optional(),
+    }),
+  ),
+  /**
+   * Later matches in play or played with a team that no longer belongs
+   * there, and no choice yet. Preview again with a choice for each.
+   */
+  needsChoice: z.array(
+    z.object({
+      match: liveMatchSchema,
+      played: z.enum(["in-play", "played"]),
+      /** The teams the corrected result would put there. */
+      expected: teamPair,
+    }),
+  ),
+  /** Sand Rating moved on the earlier result: reversed and re-applied. */
+  ratingWillBeRecomputed: z.boolean(),
+  /** Confirmed results must be reopened before a correction. */
+  resultsConfirmed: z.boolean(),
+  canApply: z.boolean(),
+  /** Pass back to apply exactly what was reviewed. */
+  previewHash: z.string(),
+});
+export const liveCorrectMatchResultInputSchema = z.object({
+  matchId: id,
+  result: liveResultInputSchema,
+  choices: z.array(correctionChoice).max(64).default([]),
+  previewHash: z.string().min(8).max(128),
+  /** Shown to the two teams; never public. Plain text. */
+  reason: livePlainReasonSchema,
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+const noticeSummary = z.object({
+  sent: z.number().int().nonnegative(),
+  notConfigured: z.number().int().nonnegative(),
+  skipped: z.number().int().nonnegative(),
+});
+export const liveCorrectMatchResultSchema = z.object({
+  correctionId: id,
+  match: liveMatchSchema,
+  revision: z.number().int().positive(),
+  downstream: liveCorrectionPreviewSchema.shape.downstream,
+  /** Each replay is a new match; the played one is kept, set aside. */
+  replays: z.array(z.object({ voidedMatchId: id, replayMatchId: id })),
+  ratingRecomputed: z.boolean(),
+  /** Credits-only prediction markets settled again. */
+  predictionsResettled: z.number().int().nonnegative(),
+  notices: noticeSummary,
+});
+export const liveCorrectionsInputSchema = z.object({ sessionId: id });
+/** The correction log. Staff only: it carries the reasons. */
+export const liveCorrectionsSchema = z.object({
+  corrections: z.array(
+    z.object({
+      id,
+      matchId: id,
+      match: liveMatchSchema.optional(),
+      before: liveScoreSchema,
+      after: liveScoreSchema,
+      reason: z.string(),
+      choices: z.array(correctionChoice),
+      teamsAffected: z.number().int().nonnegative(),
+      ratingRecomputed: z.boolean(),
+      predictionsResettled: z.number().int().nonnegative(),
+      correctedBy: z.string().optional(),
+      at: dateTime,
+    }),
+  ),
+});
+
+export {
+  downstreamChange as liveDownstreamChangeSchema,
+  noticeSummary as liveEventNoticeSummarySchema,
+};

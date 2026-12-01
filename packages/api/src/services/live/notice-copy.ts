@@ -63,6 +63,8 @@ export interface LiveNoticeFacts {
         readonly forfeit?: boolean;
         /** The reason the club wrote. Staff-written plain text. */
         readonly reason: string;
+        /** What else changed for this team, each a short sentence. */
+        readonly changes?: readonly string[];
       }
     | {
         readonly role: "affected";
@@ -153,7 +155,10 @@ export function liveNoticeCopy(facts: LiveNoticeFacts): {
             : (correction.score ?? "a new score");
           return {
             title: join("Result corrected", facts.matchLabel),
-            body: `Your result${correction.opponent ? ` against ${correction.opponent}` : ""} was corrected to ${to} by the club. Reason: ${correction.reason}`,
+            body: [
+              `Your result${correction.opponent ? ` against ${correction.opponent}` : ""} was corrected to ${to} by the club. Reason: ${correction.reason}`,
+              ...(correction.changes ?? []),
+            ].join(" "),
           };
         }
         return {

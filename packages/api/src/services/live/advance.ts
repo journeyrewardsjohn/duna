@@ -70,7 +70,7 @@ export interface AdvanceResult {
   }[];
 }
 
-function downstreamOf(rd: ResolvedDivision): {
+export function downstreamOf(rd: ResolvedDivision): {
   writes: DownstreamWrite[];
   blocked: { matchId: string; reason: "started" | "decided" }[];
 } {
@@ -162,7 +162,7 @@ async function ensurePlayoff(
 }
 
 /** Writes what the engine resolved. The caller holds the transaction. */
-async function writeResolution(
+export async function writeResolution(
   transaction: LiveTx,
   context: LiveWriteContext,
   sessionId: string,
@@ -199,7 +199,7 @@ async function writeResolution(
   return { written: applied, blocked };
 }
 
-async function lockDivision(transaction: LiveTx, divisionId: string) {
+export async function lockDivision(transaction: LiveTx, divisionId: string) {
   await transaction.execute(
     sql`select id from divisions where id = ${divisionId}::uuid for update`,
   );
@@ -256,14 +256,14 @@ export async function advanceDivision(
 
 // --- A director's result ----------------------------------------------------
 
-interface NormalizedResult {
+export interface NormalizedResult {
   readonly kind: "score" | "forfeit";
   readonly winnerTeamId: string;
   readonly forfeitTeamId?: string;
   readonly sets: readonly (readonly [number, number])[];
 }
 
-function normalizeResult(
+export function normalizeResult(
   match: LiveMatch,
   input: LiveResultInput,
 ): NormalizedResult {
@@ -546,6 +546,12 @@ export async function recordMatchResult(
       reader(transaction),
     );
     if (!event) throw new LiveError("NOT_FOUND", "This event was not found.");
+    if (event.resultsConfirmedAt) {
+      throw new LiveError(
+        "PRECONDITION_FAILED",
+        "This event's results are confirmed. Reopen the results before changing a match.",
+      );
+    }
     // A pool draw made before the bracket existed gets it with its first result.
     const drawn = event.divisions.find(
       (division) => division.id === divisionId,

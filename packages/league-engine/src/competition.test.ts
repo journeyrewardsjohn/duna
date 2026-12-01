@@ -828,6 +828,64 @@ describe("a result corrected after play", () => {
     expect(resolveCompetition(stands)).toEqual(resolved);
   });
 
+  it("is a score correction only: in double elimination nobody is seated twice or left without a seat", () => {
+    const bracket = generateDoubleElimination({
+      id: "de",
+      teams: teams(8),
+      variant: "true-reset",
+    });
+    let { input } = settle(fromDraw(bracket.teams, bracket.matches));
+    const decide = (
+      from: CompetitionInput,
+      matchId: string,
+      winnerTeamId: string,
+    ): CompetitionInput => ({
+      ...from,
+      matches: from.matches.map((match) =>
+        match.id === matchId
+          ? {
+              ...match,
+              state: "decided" as const,
+              result: result(winnerTeamId),
+            }
+          : match,
+      ),
+    });
+    const first = input.matches.find((m) => m.id === "de-w-r1-m1")!;
+    const second = input.matches.find((m) => m.id === "de-w-r1-m2")!;
+    ({ input } = settle(decide(input, first.id, first.teamAId!)));
+    ({ input } = settle(decide(input, second.id, second.teamAId!)));
+    ({ input } = settle(decide(input, "de-w-r2-m1", first.teamAId!)));
+    const seated = (from: CompetitionInput, teamId: string) =>
+      from.matches
+        .filter(
+          (m) =>
+            m.state === "scheduled" &&
+            (m.teamAId === teamId || m.teamBId === teamId),
+        )
+        .map((m) => m.id);
+    const dropped = seated(input, first.teamBId!);
+    expect(dropped).toHaveLength(1);
+    // The first match is corrected to its other team; the semi-final stands.
+    const stands: CompetitionInput = {
+      ...decide(input, first.id, first.teamBId!),
+      matches: decide(input, first.id, first.teamBId!).matches.map((match) =>
+        match.id === "de-w-r2-m1" ? { ...match, standsAsPlayed: true } : match,
+      ),
+    };
+    const resolved = resolveCompetition(stands);
+    expect(resolved.conflicts).toEqual([]);
+    // Nothing is re-seated: the team that dropped keeps its contenders' seat
+    // and the team that played on is not sent there as well.
+    expect(resolved.assignments).toEqual([]);
+    expect(seated(stands, first.teamBId!)).toEqual(dropped);
+    expect(seated(stands, first.teamAId!)).not.toEqual(dropped);
+    // The corrected match itself shows the corrected winner.
+    expect(resolved.matches.find((m) => m.id === first.id)!.winnerTeamId).toBe(
+      first.teamBId,
+    );
+  });
+
   it("replays a match once its result is set aside: the right teams are written", () => {
     const { input, decide } = played();
     const corrected = decide(input, "se-w-r1-m1", "t08");

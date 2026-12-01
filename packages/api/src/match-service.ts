@@ -3354,6 +3354,102 @@ export async function rebuildSandRatingProjection(input: {
   };
 }
 
+/**
+ * Duna Live: a club corrected (or set aside) the result of a match that had
+ * already moved Sand Rating. The old rated result is reversed and the new
+ * one applied by replaying the projection from the match's corrected
+ * evidence: `setScores` for a played result; none (the match no longer
+ * counts) for a forfeit or a result set aside for a replay.
+ *
+ * The projection is a function of the evidence alone, so correcting twice
+ * ends exactly where correcting once to the final value does. Does nothing
+ * for a match that never moved a rating.
+ */
+export async function reapplyCorrectedMatchRating(input: {
+  readonly actor: Pick<ApiActor, "personId">;
+  readonly corrections: readonly {
+    readonly matchId: string;
+    /** Team A first; absent when the match no longer counts. */
+    readonly setScores?: readonly { readonly a: number; readonly b: number }[];
+  }[];
+  readonly reason: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<{ readonly recomputed: boolean }> {
+  requireDatabase();
+  const database = getDatabase();
+  const ids = input.corrections.map((entry) => entry.matchId);
+  if (ids.length === 0) return { recomputed: false };
+  const rated = await database
+    .select({
+      id: matches.id,
+      ratingEvidence: matches.ratingEvidence,
+      ratingEligible: matches.ratingEligible,
+    })
+    .from(matches)
+    .where(and(inArray(matches.id, ids), isNotNull(matches.ratingAppliedAt)));
+  if (rated.length === 0) return { recomputed: false };
+  let changed = false;
+  for (const match of rated) {
+    const correction = input.corrections.find(
+      (entry) => entry.matchId === match.id,
+    )!;
+    const stored = recordValue(match.ratingEvidence);
+    if (!correction.setScores?.length) {
+      if (!match.ratingEligible) continue;
+      await database
+        .update(matches)
+        .set({ ratingEligible: false, updatedAt: input.now })
+        .where(eq(matches.id, match.id));
+      changed = true;
+      continue;
+    }
+    const setScores = correction.setScores.map((set) => ({
+      a: set.a,
+      b: set.b,
+    }));
+    // What the corrected score is worth, whoever played it.
+    const neutral = (playerId: string) => ({
+      state: createInitialRating({ playerId }),
+    });
+    const performance = rateDoublesMatch({
+      teamA: [neutral("a1"), neutral("a2")],
+      teamB: [neutral("b1"), neutral("b2")],
+      setScores,
+      verificationWeight: 1,
+    }).updates.find((update) => update.playerId === "a1")!.explanation;
+    const evidence = {
+      ...stored,
+      setScores,
+      actualTeamA: performance.actualResult,
+      pointShareTeamA: performance.pointShare,
+      marginMultiplier: performance.marginMultiplier,
+    };
+    if (match.ratingEligible && stableHash(stored) === stableHash(evidence)) {
+      continue;
+    }
+    await database
+      .update(matches)
+      .set({
+        ratingEvidence: evidence,
+        ratingEligible: true,
+        updatedAt: input.now,
+      })
+      .where(eq(matches.id, match.id));
+    changed = true;
+  }
+  if (!changed) return { recomputed: false };
+  await rebuildSandRatingProjection({
+    actor: input.actor as ApiActor,
+    reason: input.reason,
+    requestId: input.requestId,
+    ipAddress: input.ipAddress,
+    now: input.now,
+  });
+  return { recomputed: true };
+}
+
 export async function flagMatchHistoryInaccurate(input: {
   readonly actor: ApiActor;
   readonly matchId: string;

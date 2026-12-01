@@ -114,6 +114,7 @@ import {
 } from "../services/live";
 import { liveDemo } from "../services/live/demo";
 import {
+  liveCorrectionProcedures,
   liveEventOperatorProcedures,
   liveEventPublicProcedures,
   liveScoringRouter,
@@ -241,6 +242,7 @@ export const liveOperatorRouter = router({
   // LIVE-API-2 (./live-event.ts): scorekeepers, corrections, members-only
   // entry, finishing an event, prize money.
   ...liveEventOperatorProcedures,
+  ...liveCorrectionProcedures,
   /** The event-day desk. A scorer gets only their own court. No money. */
   eventDesk: read
     .input(liveDeskInputSchema)

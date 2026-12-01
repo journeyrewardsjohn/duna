@@ -28,6 +28,12 @@ import {
   liveAssignOfficiatingSchema,
   liveClaimScoringInputSchema,
   liveClaimScoringSchema,
+  liveCorrectMatchResultInputSchema,
+  liveCorrectMatchResultSchema,
+  liveCorrectionPreviewInputSchema,
+  liveCorrectionPreviewSchema,
+  liveCorrectionsInputSchema,
+  liveCorrectionsSchema,
   liveEndMatchInputSchema,
   liveEndMatchPreviewInputSchema,
   liveEndMatchPreviewSchema,
@@ -55,7 +61,18 @@ import {
 } from "../contracts/live-event";
 import { executeIdempotent } from "../idempotency";
 import { usesDemoData } from "../services/data-source";
-import { guardedLive, ownedEvent } from "../services/live";
+import {
+  LiveError,
+  deskViewer,
+  guardedLive,
+  ownedEvent,
+  writeContext,
+} from "../services/live";
+import {
+  applyCorrection,
+  loadCorrectionLog,
+  previewCorrection,
+} from "../services/live/corrections";
 import { liveEventDemo } from "../services/live/demo-event";
 import {
   assignOfficiatingTeam,
@@ -440,6 +457,85 @@ export const liveEventOperatorProcedures = {
           }),
       );
     }),
+};
+
+// --- 2. Correcting a past match ---------------------------------------------
+
+/** Spread into `operator.live`. */
+export const liveCorrectionProcedures = {
+  /** Exactly what a correction changes, and which later matches need a choice. */
+  correctMatchResultPreview: results
+    .input(liveCorrectionPreviewInputSchema)
+    .output(liveCorrectionPreviewSchema)
+    .query(({ input, ctx }) =>
+      guardedLive(async () =>
+        usesDemoData()
+          ? liveEventDemo.correctionPreview({ ...input, now: ctx.now })
+          : previewCorrection({
+              organizationId: ctx.organizationId,
+              matchId: input.matchId,
+              result: input.result,
+              choices: input.choices,
+              now: ctx.now,
+            }),
+      ),
+    ),
+  /** Apply the reviewed correction with the director's choices. */
+  correctMatchResult: results
+    .input(liveCorrectMatchResultInputSchema)
+    .output(liveCorrectMatchResultSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData())
+        return guardedLive(async () =>
+          liveEventDemo.correct({ ...input, now: ctx.now }),
+        );
+      return idempotent(
+        ctx,
+        "operator.live.correctMatchResult",
+        input.idempotencyKey,
+        input,
+        async () => {
+          const applied = await applyCorrection({
+            ...writeContext(ctx),
+            matchId: input.matchId,
+            result: input.result,
+            choices: input.choices,
+            previewHash: input.previewHash,
+            reason: input.reason,
+          });
+          return {
+            correctionId: applied.correctionId,
+            match: applied.match,
+            revision: applied.revision,
+            downstream: applied.downstream,
+            replays: [...applied.replays],
+            ratingRecomputed: applied.ratingRecomputed,
+            predictionsResettled: applied.predictionsResettled,
+            notices: applied.notices,
+          };
+        },
+      );
+    }),
+  /** The correction log, with reasons: the people who run the day. */
+  corrections: organizationProcedure("sessions:read")
+    .input(liveCorrectionsInputSchema)
+    .output(liveCorrectionsSchema)
+    .query(({ input, ctx }) =>
+      guardedLive(async () => {
+        if (deskViewer(ctx.actor).scope !== "all") {
+          throw new LiveError(
+            "FORBIDDEN",
+            "The correction log is for the people who run the event.",
+          );
+        }
+        return usesDemoData()
+          ? liveEventDemo.corrections(input)
+          : loadCorrectionLog({
+              organizationId: ctx.organizationId,
+              sessionId: input.sessionId,
+            });
+      }),
+    ),
 };
 
 /** Spread into `public.live`. */

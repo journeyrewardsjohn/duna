@@ -8,12 +8,16 @@ import {
   standardBeachFormat,
   type ScoreEvent,
 } from "@duna/league-engine";
-import { demoCard } from "./demo";
+import { demoId } from "@duna/core/demo/ids";
+import type { LiveResultInput } from "../../contracts/live";
+import { previewCorrectionOf, type CorrectionChoice } from "./corrections";
+import { demoCard, demoEvents } from "./demo";
 import { scorekeeperRef } from "./model";
 import { SCORING_HEARTBEAT_SECONDS } from "./scoring";
 import { LIVE_POLICY, LiveError } from "./types";
 
 const VERSION = "demo.2";
+const DEMO_CORRECTION = demoId("live", 3001);
 
 /** A point log that folds to the demo match's score. */
 function demoLog(matchId: string): ScoreEvent[] {
@@ -73,6 +77,85 @@ function requirePlayable(matchId: string) {
 }
 
 export const liveEventDemo = {
+  correctionPreview(input: {
+    matchId: string;
+    result: LiveResultInput;
+    choices: readonly CorrectionChoice[];
+    now: Date;
+  }) {
+    const { event } = demoCard(input.matchId);
+    return previewCorrectionOf(
+      event,
+      input.matchId,
+      input.result,
+      input.choices,
+      input.now,
+    );
+  },
+  correct(input: {
+    matchId: string;
+    result: LiveResultInput;
+    choices: readonly CorrectionChoice[];
+    now: Date;
+  }) {
+    const preview = liveEventDemo.correctionPreview(input);
+    if (preview.needsChoice.length > 0) {
+      throw new LiveError(
+        "CONFLICT",
+        `${preview.needsChoice[0]!.match.label} has been played with teams this correction changes. Choose for each such match: replay it with the right teams, or let it stand.`,
+      );
+    }
+    return {
+      correctionId: DEMO_CORRECTION,
+      match: preview.match,
+      revision: (demoCard(input.matchId).match.official?.revision ?? 0) + 1,
+      downstream: preview.downstream,
+      replays: [],
+      ratingRecomputed: false,
+      predictionsResettled: 0,
+      // The demo club never sends.
+      notices: { sent: 0, notConfigured: 0, skipped: 0 },
+    };
+  },
+  corrections(input: { sessionId: string }) {
+    const event = demoEvents().find(
+      (candidate) => candidate.session.id === input.sessionId,
+    );
+    if (!event) throw new LiveError("NOT_FOUND", "This event was not found.");
+    const corrected = event.divisions
+      .flatMap((division) => division.matches)
+      .filter((match) => match.correctedAt && match.official);
+    return {
+      corrections: corrected.map((match) => ({
+        id: DEMO_CORRECTION,
+        matchId: match.id,
+        match: demoCard(match.id).card,
+        // Illustrative: the winner was entered the wrong way round.
+        before: {
+          sets: match.official!.sets.map(
+            ([a, b]) => [b, a] as [number, number],
+          ),
+          winnerTeamId:
+            match.official!.winnerTeamId === match.teamAId
+              ? match.teamBId!
+              : match.teamAId!,
+        },
+        after: {
+          sets: match.official!.sets.map(
+            ([a, b]) => [a, b] as [number, number],
+          ),
+          winnerTeamId: match.official!.winnerTeamId,
+        },
+        reason: "The score sheet had the teams the wrong way round",
+        choices: [],
+        teamsAffected: 2,
+        ratingRecomputed: false,
+        predictionsResettled: 0,
+        correctedBy: "Dana Okafor",
+        at: match.correctedAt!,
+      })),
+    };
+  },
   scoringState(input: { matchId: string; version?: string }) {
     if (input.version === VERSION)
       return { changed: false as const, version: VERSION };

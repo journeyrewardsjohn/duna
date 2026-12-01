@@ -71,7 +71,8 @@ the audit log with its reason.
 
 A result entered at the desk does not move Sand Rating. If Sand Rating
 already moved on the earlier result, the preview says so
-(`ratingAlreadyApplied`); it is not reversed.
+(`ratingAlreadyApplied`); correcting it with `correctMatchResult` reverses
+it and applies the new result (see "Correcting a past match").
 
 Only the latest draw advances. A match of an earlier draw version is refused.
 
@@ -529,6 +530,111 @@ two teams: too noisy. The displaced scorekeeper alone gets one notice
 (`scorekeeper-displaced`, operational: not held by quiet hours), and their
 device learns it on its next heartbeat or entry (`ended`). Everyone else
 reads the change in the match's activity line.
+
+## Built: correcting a past match (LIVE-API-2, item 2)
+
+Code: `packages/api/src/services/live/corrections.ts`; the engine's "let it
+stand" in `packages/league-engine/src/competition.ts`; tables
+`live_result_corrections`, `live_match_state` (the marks) and the `void`
+result kind (migration 0129).
+
+Staff may correct the result of any decided match, a forfeit too, **until the
+event's results are confirmed**; after that the results are reopened first
+(`reopenResults`). A reason is required: plain text, at most 280 characters
+(control characters and line breaks become spaces).
+
+`operator.live.correctMatchResultPreview({ matchId, result, choices })` says
+exactly what changes:
+
+- `standings`: every team whose pool place or standing (advances / out /
+  open) changes, before and after;
+- `downstream`: every later match that changes teams, with `played`
+  (`not-started`, `in-play`, `played`);
+- `needsChoice`: later matches in play or played with a team that no longer
+  belongs there, and no choice yet;
+- `ratingWillBeRecomputed`, `resultsConfirmed`, `canApply`, `previewHash`.
+
+The rules, in this order:
+
+| Case                                                                             | What happens                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| (a) Nothing after it is affected                                                 | The correction is applied.                                                                                                                                                                                                     |
+| (b) Later matches have not started                                               | They are re-seated. Courts and times are kept.                                                                                                                                                                                 |
+| (c) A later match is in play or decided with a team that no longer belongs there | Never set aside silently. It is listed in `needsChoice` and the director chooses **per match**: `replay` or `stand`. Preview again with the choices until `needsChoice` is empty (a replay can put a still later match there). |
+
+- **`replay`** ("replay with the right teams"): the played match is kept but
+  set aside (status `cancelled`, a `void` result, `format.voided` names its
+  replay), and a **new match** takes its place in the draw: the right teams,
+  not started, no court and no time, so it is in the queue. A match in play
+  is stopped and its scorekeeper's turn ends. Whatever the set-aside result
+  had decided after it is undone.
+- **`stand`** ("let it stand"): the match keeps its teams and its result and
+  the bracket goes on from it. The correction is then a **score correction
+  only**: the team that went on keeps going on, the other team keeps the road
+  it was on (in double elimination nobody is seated twice and nobody loses
+  their seat), and the corrected match shows its corrected score. The
+  standing match is flagged `corrected.afterPlay` ("result corrected after
+  play").
+
+`operator.live.correctMatchResult({ matchId, result, choices, previewHash,
+reason, confirmed, idempotencyKey })` applies exactly what was reviewed.
+**The version check:** `previewHash` covers the division as it stood (every
+match's status, teams, result number and winner), the choices and what would
+be written. If anything in the division moved since the preview, nothing is
+written ("The division changed since you reviewed this correction. Review it
+again."). Scope: `matches:score` and `sessions:write`.
+
+| Refusal                                                                                           | Error                 |
+| ------------------------------------------------------------------------------------------------- | --------------------- |
+| The match has no result yet ("Record its result instead of correcting it.")                       | `BAD_REQUEST`         |
+| A later match still needs a choice ("… Choose for each such match: replay it … or let it stand.") | `CONFLICT`            |
+| A choice for a match the correction does not change                                               | `BAD_REQUEST`         |
+| The division moved since the preview                                                              | `CONFLICT`            |
+| Results are confirmed ("Reopen the results before correcting a match.")                           | `PRECONDITION_FAILED` |
+| A match of an earlier draw                                                                        | `CONFLICT`            |
+| A reason shorter than 3 or longer than 280 characters                                             | `BAD_REQUEST`         |
+
+**Sand Rating.** Where the corrected match had moved Sand Rating (both teams
+confirmed it), the old rated result is reversed and the new one applied: the
+match's rating evidence is rewritten to the corrected sets and the projection
+is replayed from the evidence (`reapplyCorrectedMatchRating`, the same replay
+a disputed match uses). A match corrected to a forfeit, or set aside for a
+replay, no longer counts. The projection is a function of the evidence, so
+correcting twice ends exactly where correcting once to the final value does,
+and repeating a correction changes no rating. A result entered at the desk
+never moved a rating, so there is nothing to reverse.
+
+**Predictions** (free-play credits). A settled market on the corrected match
+is settled again to the new winner: each position moves from what it was paid
+to what it is owed. A market on a match set aside for a replay is voided and
+returns what each position cost. A balance never goes below zero: credits
+already used are not chased, and the shortfall is written on the ledger row.
+Repeating a correction moves nothing.
+
+**Notices: one per person per correction, never a burst** (trigger
+`result-corrected`, operational: a correction can change where a team has to
+be).
+
+| Who                                                               | Says                                                                                                                                                                        |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The two teams of the corrected match                              | "Your result against X was corrected to 21-18, 21-19 by the club. Reason: …" and, if their own day changed, what changed                                                    |
+| Every team whose next match, opponent, seat or pool place changed | "A corrected result changed your day": "Now in Semi-final 1 against X (Court 3, 11:20 AM).", "Pool A: now 2nd (was 1st).", "… will be played again.", "… keeps its result." |
+| The verified guardian of a junior on any of those teams           | The same, starting with the junior's first name                                                                                                                             |
+| Signed-in followers of those teams                                | The same                                                                                                                                                                    |
+
+The words are built when the notice is sent, from the event as it stands
+(after any auto-assigned court). The notice row holds no text.
+
+**Readers.** A corrected match's card carries `corrected { at, afterPlay }`
+and its activity line says `result-corrected`: public pages show a small
+"corrected" mark with the time, **never the reason**. Staff read the reasons
+in `operator.live.corrections({ sessionId })` (the correction log: match,
+before, after, reason, choices, teams affected, whether Sand Rating was
+recomputed, predictions settled again, who, when); a scorer is refused.
+
+The older `recordMatchResult` still enters a first result (and still refuses
+a correction once a later match has started). Screens that correct a result
+should call `correctMatchResultPreview` / `correctMatchResult`.
 
 ## Not built
 
