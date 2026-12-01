@@ -183,9 +183,7 @@ export const hqRoutes = {
   settingsWaiverNew: "/settings/waivers/new",
   account: "/account",
 
-  // Super Admin (13 pages). Network, organizations, trust, message safety,
-  // support, ratings, payments, audit and health are on the new shell
-  // (H-LAST); the other tools are the generic module page.
+  // Duna Admin. Every page is on the design system (`app/(next)/admin`).
   admin: "/admin",
   adminOrganizations: "/admin/organizations",
   adminTrust: "/admin/trust",
@@ -200,8 +198,17 @@ export const hqRoutes = {
   /** The services a pasted live-stream link may come from (Super Admin). */
   adminStreamServices: "/admin/stream-services",
   adminVideo: "/admin/video",
-  /** Generic admin module page; prefer hqAdminModuleHref(slug). */
-  adminModule: "/admin/[module]",
+  adminFlags: "/admin/flags",
+  adminPeople: "/admin/people",
+  adminSandData: "/admin/sand-data",
+  adminProTour: "/admin/pro-tour",
+  adminPlayerIntelligence: "/admin/player-intelligence",
+  adminPlayerMapping: "/admin/player-mapping",
+  /** Redirects to Player mapping's merge section. */
+  adminProfileMerge: "/admin/profile-merge",
+  adminRatingsLab: "/admin/ratings-lab",
+  adminPredictions: "/admin/predictions",
+  adminVision: "/admin/vision",
 } as const;
 
 /** Leagues are an event type: the Events list filtered to leagues. */
@@ -224,22 +231,6 @@ export function isHqDevOnlyRoute(path: string): boolean {
     (prefix) => path === prefix || path.startsWith(`${prefix}/`),
   );
 }
-
-/** Admin module slugs served by apps/hq/app/(legacy)/admin/[module]/page.tsx. */
-export const hqAdminModuleSlugs = [
-  "flags",
-  "people",
-  "player-intelligence",
-  "player-mapping",
-  "predictions",
-  "pro-tour",
-  "profile-merge",
-  "ratings-lab",
-  "sand-data",
-  "vision",
-] as const;
-
-export type HqAdminModuleSlug = (typeof hqAdminModuleSlugs)[number];
 
 type PathSegments<T extends string> = T extends `/${infer Head}/${infer Rest}`
   ? Head | PathSegments<`/${Rest}`>
@@ -278,10 +269,6 @@ export function hqHref<N extends HqRouteName>(
       Record<string, string | readonly string[] | undefined>
     >,
   );
-}
-
-export function hqAdminModuleHref(slug: HqAdminModuleSlug): string {
-  return hqHref("adminModule", { module: slug });
 }
 
 export function fillHqTemplate(

@@ -52,36 +52,9 @@ test("HQ Today hands a task to Ask Duna and every change waits for a person", as
   ).toBe(true);
 });
 
-test("Ask Duna on a page still on the old design keeps its context, and secondary navigation stays reachable", async ({
+test("secondary navigation stays reachable from every width", async ({
   page,
 }) => {
-  const { writes } = await installAskDunaFixture(page);
-  // Duna Admin's tool consoles are the pages left on the old design (and
-  // need Duna staff): Ctrl or Cmd + J opens the floating Ask Duna there.
-  await page
-    .context()
-    .addCookies([
-      { name: "duna-demo-persona", value: "duna-staff", url: hqBaseUrl },
-    ]);
-  const legacyPath = "/admin/predictions";
-  await page.goto(`${hqBaseUrl}${legacyPath}`);
-  const floating = page.getByRole("region", { name: "Floating Ask Duna" });
-  // The shortcut listens once the page has hydrated.
-  await expect(async () => {
-    await page.keyboard.press("Control+j");
-    await expect(floating).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await floating
-    .getByRole("textbox", { name: "Ask Duna anything" })
-    .fill("Find the people who need a follow-up.");
-  await floating.getByRole("button", { name: "Send message" }).click();
-  await expect(
-    floating.getByRole("button", { name: "Approve change" }),
-  ).toBeVisible();
-  await expect(page).toHaveURL(`${hqBaseUrl}${legacyPath}`);
-  expect(
-    writes.find((row) => row.path === "conversations")?.body,
-  ).toMatchObject({ page: legacyPath });
   // The IA has no "More tools": the new shell's sidebar reaches every area
   // (club settings are in the account menu); phones keep a More sheet.
   await page.goto(hqBaseUrl);
