@@ -3,6 +3,11 @@ import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { Linking, Platform } from "react-native";
 import type { DunaApiClient } from "./mobile-api";
+import {
+  isLiveNoticeLink,
+  liveNoticeLink,
+  rememberMatchNotice,
+} from "./src/features/event-day/notice-link";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -103,17 +108,18 @@ function openMessagingResponse(
     void Linking.openURL(deepLink);
     return;
   }
-  // Duna Live notices (court changed, called to court, up soon, …) open the
-  // event's day; the shell routes the link (`deep-links.ts`).
-  if (typeof deepLink === "string" && isLiveNoticeLink(deepLink)) {
-    void Linking.openURL(deepLink);
+  // Duna Live notices open the event's day; a corrected result opens its
+  // match and confirmed results the final results (`notice-link.ts`). The
+  // shell routes the link (`deep-links.ts`).
+  const data = response.notification.request.content.data;
+  const live = liveNoticeLink(data);
+  if (live) {
+    rememberMatchNotice(data, response.notification.request.content);
+    void Linking.openURL(live);
   }
 }
 
-/** A Duna Live notice's link: `duna://events/<slug>/my-day`. */
-export function isLiveNoticeLink(link: string): boolean {
-  return /^duna:\/\/events\/[^/?#]+\/(my-day|players)(?:[/?#]|$)/.test(link);
-}
+export { isLiveNoticeLink };
 
 export function listenForMessagingNotificationResponses(
   onMessage?: () => void,
