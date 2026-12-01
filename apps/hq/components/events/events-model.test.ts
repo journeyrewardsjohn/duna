@@ -14,9 +14,7 @@ import {
   eventPermissionsFrom,
   eventRows,
   eventView,
-  feeChangePreview,
   instantToLocalInput,
-  launchSteps,
   localInputToInstant,
   nextStep,
   parseEventType,
@@ -171,7 +169,12 @@ describe("the open event", () => {
     expect(live.waitlist).toBe(2);
     expect(live.matches.some((match) => match.live)).toBe(true);
     expect(live.matches[0]!.live).toBe(true); // what is on court comes first
-    expect(live.launch.every((step) => step.done)).toBe(false); // unscheduled matches remain
+    // Its divisions are live: the stage is Live and the desk is the next place.
+    expect(live.stages?.current).toBe("live");
+    expect(live.stages?.action).toEqual({ kind: "desk" });
+    expect(view(demoEventIds.live, coach).stages?.action).toEqual({
+      kind: "desk",
+    });
     expect(live.next.kind).toBe("tab");
     expect(live.divisions[0]!.pools).toHaveLength(2);
     expect(live.divisions[0]!.rounds.map((round) => round.label)).toEqual([
@@ -212,45 +215,41 @@ describe("the open event", () => {
   });
 
   it("asks to publish a draft, and only someone who may change it", () => {
-    expect(view(demoEventIds.draftLeague).next).toEqual({ kind: "publish" });
-    expect(view(demoEventIds.draftLeague, coach).next).toEqual({
-      kind: "none",
+    expect(view(demoEventIds.draftLeague).stages?.action).toEqual({
+      kind: "publish",
     });
+    expect(view(demoEventIds.draftLeague, coach).stages?.action.kind).toBe(
+      "none",
+    );
   });
 
-  it("walks the launch: close, ready each division, then publish", () => {
+  it("walks the stages: publish, close registration, then each division", () => {
     const published = view(demoEventIds.draftLeague, owner, {
       ...emptyDemoEvents,
       published: [demoEventIds.draftLeague],
     });
-    expect(published.next).toEqual({ kind: "close-registration" });
+    expect(published.stages?.current).toBe("published");
+    expect(published.stages?.action).toEqual({ kind: "close-registration" });
     const closed = view(demoEventIds.draftLeague, owner, {
       ...emptyDemoEvents,
       published: [demoEventIds.draftLeague],
       closed: [demoEventIds.draftLeague],
     });
-    expect(closed.next).toMatchObject({ kind: "tab", tab: "brackets" });
-    const steps = launchSteps({ registrationClosed: true, divisions: [] });
-    expect(steps.map((step) => step.id)).toEqual(["close", "publish"]);
+    expect(closed.stages?.current).toBe("registration-closed");
+    expect(closed.stages?.undo).toMatchObject({
+      possible: true,
+      action: "reopen-registration",
+    });
     expect(
       nextStep({
-        status: "registration-open",
-        segment: "upcoming",
+        status: "completed",
+        segment: "past",
         competition: true,
-        launch: [
-          { id: "close", label: "Close registration", detail: "", done: true },
-          {
-            id: "publish",
-            label: "Publish and set live",
-            detail: "",
-            done: false,
-          },
-        ],
         live: false,
         refundAttention: false,
         permissions: owner,
       }),
-    ).toEqual({ kind: "publish-live" });
+    ).toEqual({ kind: "tab", tab: "notes", label: "Write a note" });
   });
 
   it("keeps a director's changes in the demo store", () => {
@@ -293,22 +292,6 @@ describe("the open event", () => {
 });
 
 describe("money and the schedule", () => {
-  it("says who gets what when a fee changes", () => {
-    const division = view(demoEventIds.live).divisions[0]!;
-    const lower = feeChangePreview(division, division.entryFeeMinor - 2_000);
-    expect(lower.refunded).toBeGreaterThan(0);
-    expect(lower.owing).toBe(0);
-    // A team that paid half gets half the difference back.
-    expect(lower.rows.some((row) => row.deltaMinor === -1_000)).toBe(true);
-    const higher = feeChangePreview(division, division.entryFeeMinor + 1_000);
-    expect(higher.owedMinor).toBeGreaterThan(0);
-    expect(
-      feeChangePreview(division, division.entryFeeMinor).rows.every(
-        (row) => row.deltaMinor === 0,
-      ),
-    ).toBe(true);
-  });
-
   it("groups matches: on court now first, then by time, unscheduled last", () => {
     const live = view(demoEventIds.live);
     const groups = scheduleGroups(live.matches, place.timeZone);

@@ -1,9 +1,12 @@
 /**
- * The event studio's pure part (H-EVENTS-2): the draft a director builds in
- * five steps (basics, divisions and fees, registration and waivers,
- * schedule, review), what it sends to `operator.createEventDraft` /
- * `updateEventDraft`, what each step still needs, the summary of what will
- * be created and the words that say what publishing makes public.
+ * The event setup's pure part (H-LIVE, on H-EVENTS-2's draft): the draft a
+ * director builds in six steps (what kind of event, divisions, spectators,
+ * where and when, registration, review and readiness), what it sends to
+ * `operator.createEventDraft` / `updateEventDraft`, what each step still
+ * needs, the summary of what will be created and the words that say what
+ * publishing makes public. The format preview is in `studio-format.ts`, the
+ * schedule preview in `studio-schedule.ts`, the readiness list in
+ * `studio-readiness.ts`.
  *
  * No prices are invented: a division's fee and a ticket's price start
  * empty and must be set (free is a choice: 0). Nothing here talks to the
@@ -48,34 +51,52 @@ export const WEEKDAYS: readonly Weekday[] = [
 ];
 
 export type StudioStep =
-  "basics" | "divisions" | "registration" | "schedule" | "review";
+  "kind" | "divisions" | "spectators" | "place" | "registration" | "review";
 
 export const STUDIO_STEPS: readonly {
   readonly id: StudioStep;
+  /** The short name in the step list. */
   readonly title: string;
+  /** The step's own heading: what the person decides here. */
+  readonly heading: string;
   readonly description: string;
 }[] = [
   {
-    id: "basics",
-    title: "Basics",
-    description: "Name, the place and the picture",
+    id: "kind",
+    title: "Kind and format",
+    heading: "What kind of event",
+    description: "Its name, how it is played and what the public page says.",
   },
   {
     id: "divisions",
-    title: "Divisions and fees",
-    description: "Who plays, how and for what fee",
+    title: "Divisions",
+    heading: "Divisions",
+    description: "Who plays, how many, and each entry fee.",
+  },
+  {
+    id: "spectators",
+    title: "Spectators",
+    heading: "Spectators",
+    description: "Free to watch, or tickets.",
+  },
+  {
+    id: "place",
+    title: "Where and when",
+    heading: "Where and when",
+    description: "The place, the courts in play, the dates and daily hours.",
   },
   {
     id: "registration",
-    title: "Registration and waivers",
-    description: "Rules, tickets, waivers and extras",
+    title: "Registration",
+    heading: "Registration",
+    description: "When entries open and close, waivers, waitlist and refunds.",
   },
   {
-    id: "schedule",
-    title: "Schedule",
-    description: "When it starts and when entries close",
+    id: "review",
+    title: "Review",
+    heading: "Review and readiness",
+    description: "What is missing, what becomes public, then publish.",
   },
-  { id: "review", title: "Review", description: "Check it, save, publish" },
 ];
 
 export const TEAM_SIZE: Readonly<Record<TeamFormat, number>> = {
@@ -853,24 +874,20 @@ export function problems(draft: StudioDraft): Problem[] {
     list.push({ step, field, message });
 
   if (draft.title.trim().length < 3)
-    add("basics", "title", "Give the event a name of at least 3 letters.");
+    add("kind", "title", "Give the event a name of at least 3 letters.");
   if (!draft.shortSummary.trim())
-    add(
-      "basics",
-      "shortSummary",
-      "Add a one-line summary for the public page.",
-    );
+    add("kind", "shortSummary", "Add a one-line summary for the public page.");
   if (!draft.location.venueName.trim())
-    add("basics", "venueName", "Say where it is.");
+    add("place", "venueName", "Say where it is.");
   if (draft.location.mode === "venue" && !draft.location.venueId)
-    add("basics", "venueId", "Choose one of your places.");
+    add("place", "venueId", "Choose one of your places.");
   if (draft.location.mode === "address" && !draft.location.address.trim())
-    add("basics", "address", "Add the address.");
+    add("place", "address", "Add the address.");
   if (
     draft.location.mode === "online" &&
     !urlPattern.test(draft.location.onlineUrl.trim())
   )
-    add("basics", "onlineUrl", "Add the link, starting with https://.");
+    add("place", "onlineUrl", "Add the link, starting with https://.");
 
   if (draft.divisions.length === 0)
     add("divisions", "divisions", "Add at least one division.");
@@ -923,16 +940,12 @@ export function problems(draft: StudioDraft): Problem[] {
     const at = `tickets.${index}`;
     const name = ticket.name.trim() || `Ticket ${index + 1}`;
     if (!ticket.name.trim())
-      add("registration", `${at}.name`, `Name ticket ${index + 1}.`);
+      add("spectators", `${at}.name`, `Name ticket ${index + 1}.`);
     if (ticket.priceMinor === null)
-      add(
-        "registration",
-        `${at}.price`,
-        `Set ${name}'s price (0 if it's free).`,
-      );
+      add("spectators", `${at}.price`, `Set ${name}'s price (0 if it's free).`);
     if (!ticket.availableOnline && !ticket.availableInPerson)
       add(
-        "registration",
+        "spectators",
         `${at}.channels`,
         `${name}: sell it online, at the desk or both.`,
       );
@@ -947,44 +960,53 @@ export function problems(draft: StudioDraft): Problem[] {
   });
   draft.features.forEach((feature, index) => {
     if (!feature.title.trim())
-      add(
-        "registration",
-        `features.${index}`,
-        `Give extra ${index + 1} a title.`,
-      );
+      add("kind", `features.${index}`, `Give extra ${index + 1} a title.`);
   });
   if (draft.rules.autoCancelLowAttendance && draft.rules.minimumAttendance < 1)
     add("registration", "minimumAttendance", "Set the fewest entries to run.");
 
   if (!isWallTime(draft.startsAt))
-    add("schedule", "startsAt", "Choose when it starts.");
-  if (!isWallTime(draft.endsAt))
-    add("schedule", "endsAt", "Choose when it ends.");
+    add("place", "startsAt", "Choose when it starts.");
+  if (!isWallTime(draft.endsAt)) add("place", "endsAt", "Choose when it ends.");
   else if (isWallTime(draft.startsAt) && draft.endsAt <= draft.startsAt)
-    add("schedule", "endsAt", "It has to end after it starts.");
+    add("place", "endsAt", "It has to end after it starts.");
   if (draft.registrationClosesAt) {
     if (!isWallTime(draft.registrationClosesAt))
-      add("schedule", "registrationClosesAt", "Choose a valid date and time.");
+      add(
+        "registration",
+        "registrationClosesAt",
+        "Choose a valid date and time.",
+      );
     else if (draft.registrationClosesAt > draft.startsAt)
       add(
-        "schedule",
+        "registration",
         "registrationClosesAt",
         "Entries have to close before it starts.",
       );
   }
   if (draft.kind === "league") {
     if (draft.recurrence.days.length === 0)
-      add("schedule", "recurrence", "Choose at least one day of the week.");
+      add("place", "recurrence", "Choose at least one day of the week.");
     draft.recurrence.days.forEach((day) => {
       if (day.endsAt <= day.startsAt)
         add(
-          "schedule",
+          "place",
           `recurrence.${day.day}`,
           `${dayWord(day.day)} has to end after it starts.`,
         );
     });
   }
-  return list;
+  // In the order of the steps, so a list of them reads front to back.
+  const order = (step: StudioStep) =>
+    STUDIO_STEPS.findIndex((entry) => entry.id === step);
+  return list
+    .map((problem, index) => ({ problem, index }))
+    .sort(
+      (left, right) =>
+        order(left.problem.step) - order(right.problem.step) ||
+        left.index - right.index,
+    )
+    .map(({ problem }) => problem);
 }
 
 export const problemsFor = (draft: StudioDraft, step: StudioStep) =>
@@ -1272,22 +1294,36 @@ export function summary(
   );
   const waivers = draft.policies.filter((policy) => policy.kind === "waiver");
   const rules = draft.rules;
+  const first = draft.divisions[0];
   return [
     {
-      step: "basics",
-      title: "Basics",
+      step: "kind",
+      title: "Kind and format",
       lines: [
         `${draft.kind === "league" ? "League" : "Tournament"}: ${draft.title.trim() || "no name yet"}`,
-        draft.location.mode === "online"
-          ? "Online"
-          : `${draft.location.venueName.trim() || "No place yet"}${courts ? `, ${courts} ${courts === 1 ? "court" : "courts"}` : ""}`,
+        ...(first
+          ? [
+              draft.divisions.every(
+                (division) =>
+                  division.format === first.format &&
+                  division.poolPlay.enabled === first.poolPlay.enabled,
+              )
+                ? first.format === "kob-qob"
+                  ? "King / Queen of the Beach"
+                  : `${first.poolPlay.enabled ? "Pool play into " : ""}${FORMAT_WORDS[first.format].toLowerCase()}`.replace(
+                      /^./,
+                      (letter) => letter.toUpperCase(),
+                    )
+                : "A format for each division",
+            ]
+          : []),
         draft.media ? "Cover picture chosen" : "No cover picture",
       ],
-      todo: todo("basics"),
+      todo: todo("kind"),
     },
     {
       step: "divisions",
-      title: "Divisions and fees",
+      title: "Divisions",
       lines: [
         `${draft.divisions.length} ${draft.divisions.length === 1 ? "division" : "divisions"}, room for ${places}`,
         ...draft.divisions.map(
@@ -1298,9 +1334,39 @@ export function summary(
       todo: todo("divisions"),
     },
     {
-      step: "registration",
-      title: "Registration and waivers",
+      step: "spectators",
+      title: "Spectators",
+      lines: draft.tickets.length
+        ? draft.tickets.map(
+            (ticket) =>
+              `${ticket.name.trim() || "Unnamed ticket"}: ${moneyWords(ticket.priceMinor, context.currency)}`,
+          )
+        : ["Free to watch"],
+      todo: todo("spectators"),
+    },
+    {
+      step: "place",
+      title: "Where and when",
       lines: [
+        draft.location.mode === "online"
+          ? "Online"
+          : `${draft.location.venueName.trim() || "No place yet"}${courts ? `, ${courts} ${courts === 1 ? "court" : "courts"}` : ""}`,
+        `${wallWords(draft.startsAt)} to ${wallWords(draft.endsAt)}`,
+        ...(draft.kind === "league"
+          ? [
+              `${draft.recurrence.interval === "weekly" ? "Every" : "Every other"} ${draft.recurrence.days.map((day) => dayWord(day.day)).join(", ") || "day still to choose"}`,
+            ]
+          : []),
+      ],
+      todo: todo("place"),
+    },
+    {
+      step: "registration",
+      title: "Registration",
+      lines: [
+        draft.registrationClosesAt
+          ? `Entries close ${wallWords(draft.registrationClosesAt)}`
+          : "Entries close when it starts",
         [
           rules.waitlistEnabled ? "Waitlist on" : "No waitlist",
           rules.approvalRequired ? "you approve each entry" : undefined,
@@ -1313,29 +1379,8 @@ export function summary(
         waivers.length
           ? `${waivers.length} ${waivers.length === 1 ? "waiver" : "waivers"} to accept`
           : "No waiver",
-        ...(draft.tickets.length
-          ? [
-              `${draft.tickets.length} ${draft.tickets.length === 1 ? "ticket" : "tickets"} for spectators`,
-            ]
-          : []),
       ],
       todo: todo("registration"),
-    },
-    {
-      step: "schedule",
-      title: "Schedule",
-      lines: [
-        `${wallWords(draft.startsAt)} to ${wallWords(draft.endsAt)}`,
-        draft.registrationClosesAt
-          ? `Entries close ${wallWords(draft.registrationClosesAt)}`
-          : "Entries close when it starts",
-        ...(draft.kind === "league"
-          ? [
-              `${draft.recurrence.interval === "weekly" ? "Every" : "Every other"} ${draft.recurrence.days.map((day) => dayWord(day.day)).join(", ") || "day still to choose"}`,
-            ]
-          : []),
-      ],
-      todo: todo("schedule"),
     },
   ];
 }
@@ -1368,6 +1413,9 @@ export function publishWords(
       (ticket) =>
         `${ticket.name.trim()} tickets at ${moneyWords(ticket.priceMinor, currency)}${ticket.quantity ? `, ${ticket.quantity} available` : ""}.`,
     ),
+    ...(draft.tickets.length
+      ? []
+      : ["Watching is free: there are no tickets."]),
     ...(waivers.length || policies.length
       ? [
           `Entrants accept ${[...waivers, ...policies].map((policy) => policy.title.trim()).join(", ")} at checkout.`,
@@ -1428,6 +1476,26 @@ export function askBrief(kind: StudioKind, words: string): string {
     "Use our places, courts and staff where they fit, ask me for anything missing (dates, divisions, entry fees, waivers),",
     "then propose a private event draft for me to review. Don't publish, charge or message anyone.",
     `My description: ${words.trim()}`,
+  ].join(" ");
+}
+
+/**
+ * The brief Ask Duna gets from one step: what the person wants there, in
+ * their words, with what the step is. Duna answers in its panel; nothing
+ * on the page changes unless the person changes it.
+ */
+export function stepBrief(
+  step: StudioStep,
+  draft: Pick<StudioDraft, "kind" | "title">,
+  words: string,
+): string {
+  const entry = STUDIO_STEPS.find((candidate) => candidate.id === step);
+  const noun = draft.kind === "league" ? "league" : "tournament";
+  return [
+    `I'm setting up a ${noun}${draft.title.trim() ? ` called "${draft.title.trim()}"` : ""} and I'm on the "${entry?.heading ?? step}" step (${entry?.description ?? ""}).`,
+    "Propose what to put in this step from what I say below, using our places, courts and past events where they fit, and ask me for anything missing.",
+    "Show it as a proposal for me to accept. Don't invent a price, and don't publish, charge or message anyone.",
+    `What I want: ${words.trim()}`,
   ].join(" ");
 }
 

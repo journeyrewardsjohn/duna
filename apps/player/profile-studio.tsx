@@ -20,6 +20,7 @@ import {
 } from "./satoshi-text";
 import type { DunaApiClient, UploadedPlayerMedia } from "./mobile-api";
 import { usePlayerRuntime } from "./runtime";
+import { CloseControl } from "./src/shared/BackControl";
 
 const palette = {
   fog: "#f7f5ef",
@@ -54,14 +55,11 @@ function SheetHeader({
         <Text style={styles.eyebrow}>{eyebrow}</Text>
         <Text style={styles.title}>{title}</Text>
       </View>
-      <Pressable
-        accessibilityLabel={`Close ${title}`}
-        accessibilityRole="button"
+      <CloseControl
+        appearance="light"
+        label={`Close ${title}`}
         onPress={onClose}
-        style={styles.close}
-      >
-        <Text style={styles.closeText}>×</Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -952,17 +950,6 @@ const styles = StyleSheet.create({
   choiceText: { color: palette.marine, fontSize: 13, fontWeight: "800" },
   choiceTextSelected: { color: palette.paper },
   choices: { flexDirection: "row", gap: 8 },
-  close: {
-    alignItems: "center",
-    backgroundColor: palette.paper,
-    borderColor: palette.line,
-    borderRadius: 24,
-    borderWidth: 1,
-    height: 48,
-    justifyContent: "center",
-    width: 48,
-  },
-  closeText: { color: palette.ink, fontSize: 29, lineHeight: 33 },
   content: { gap: 18, padding: 20, paddingBottom: 54 },
   disabled: { opacity: 0.55 },
   error: {

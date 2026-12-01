@@ -41,6 +41,7 @@ import {
   TimelineRow,
   Title,
   UpdatingLine,
+  bracketMatchLabel,
   useDelayedVisible,
   useFloatingCollapse,
   useHaptics,
@@ -66,7 +67,7 @@ import {
   type EventDayView,
 } from "./day-model";
 import { KobStanding, useKobStandings } from "./KobStanding";
-import { Section, SurfaceTopRow, TeamAvatars } from "./parts";
+import { Section, MatchLink, SurfaceTopRow, TeamAvatars } from "./parts";
 import { useEventDay } from "./use-event-day";
 
 /** The pane is wide enough for the day beside what happens next. */
@@ -270,9 +271,11 @@ function AnswerSkeleton() {
 function EntrySections({
   entry,
   many,
+  onOpenMatch,
 }: {
   readonly entry: EntryView;
   readonly many: boolean;
+  readonly onOpenMatch: (matchId: string) => void;
 }) {
   const { tokens } = useTheme();
   const prefix = many ? `${entry.division}: ` : "";
@@ -317,9 +320,20 @@ function EntrySections({
       {entry.bracket?.path.length ? (
         <Section testID="event-path" title={`${prefix}Your path`}>
           <View style={{ gap: tokens.space["2"] }}>
-            {entry.bracket.path.map((match) => (
-              <BracketMatch key={match.id} match={match} />
-            ))}
+            {entry.bracket.path.map((match) =>
+              match.status === "tbd" ? (
+                <BracketMatch key={match.id} match={match} />
+              ) : (
+                <MatchLink
+                  key={match.id}
+                  label={bracketMatchLabel(match)}
+                  onOpen={() => onOpenMatch(match.id)}
+                  testID={`path-match-${match.id}`}
+                >
+                  <BracketMatch match={match} />
+                </MatchLink>
+              ),
+            )}
           </View>
         </Section>
       ) : null}
@@ -331,6 +345,7 @@ function EntrySections({
         >
           <BracketRoundList
             label={entry.bracket.label}
+            onOpenMatch={onOpenMatch}
             rounds={entry.bracket.rounds}
           />
         </Section>
@@ -434,6 +449,10 @@ export function EventDayScreen() {
     ...(personId ? { personId } : {}),
     ...(step ? { step } : {}),
   });
+  // A match's detail is read from the event's public page, by its link name.
+  const eventSlug = data.snapshot?.event.slug ?? target;
+  const openMatch = (matchId: string) =>
+    shell.openEventMatch(eventSlug, matchId);
   const previewOffset = data.preview ? Number(offset) || 0 : 0;
   const ready = data.phase === "ready";
   useEffect(() => {
@@ -552,7 +571,6 @@ export function EventDayScreen() {
                 onPress: () =>
                   shell.open("eventPlayers", {
                     targetId: data.snapshot?.event.slug ?? target,
-                    push: true,
                   }),
               }
             : undefined
@@ -621,19 +639,25 @@ export function EventDayScreen() {
     >
       <View>
         {view.rows.map((row, index) => (
-          <TimelineRow
-            detail={row.detail}
+          <MatchLink
             key={row.id}
-            last={index === view.rows.length - 1}
-            state={row.state}
-            status={
-              <StatusChip size="sm" tone={row.status.tone}>
-                {row.status.text}
-              </StatusChip>
-            }
-            time={row.time}
-            title={row.title}
-          />
+            label={`${row.time}. ${row.title}. ${row.detail}. ${row.status.text}.`}
+            onOpen={() => openMatch(row.id)}
+            testID={`day-match-${row.id}`}
+          >
+            <TimelineRow
+              detail={row.detail}
+              last={index === view.rows.length - 1}
+              state={row.state}
+              status={
+                <StatusChip size="sm" tone={row.status.tone}>
+                  {row.status.text}
+                </StatusChip>
+              }
+              time={row.time}
+              title={row.title}
+            />
+          </MatchLink>
         ))}
       </View>
       {self && data.day ? (
@@ -671,6 +695,7 @@ export function EventDayScreen() {
           entry={item}
           key={item.id}
           many={view.entries.length > 1}
+          onOpenMatch={openMatch}
         />
       ))}
     </>

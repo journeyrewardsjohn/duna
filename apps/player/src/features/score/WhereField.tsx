@@ -13,6 +13,7 @@ import { usePlayerRuntime } from "../../../runtime";
 import { IconButton, Row } from "../../app/ui";
 import { usePlaces } from "../find/use-places";
 import type { ChosenPlace } from "./where-types";
+import { CloseControl } from "../../shared/BackControl";
 
 export type { ChosenPlace } from "./where-types";
 
@@ -111,7 +112,7 @@ export function WhereField({
           <Text accessibilityRole="header" variant="phone-heading">
             Where did you play?
           </Text>
-          <IconButton icon="close" label="Close" onPress={close} />
+          <CloseControl onPress={close} />
         </View>
         <View style={{ padding: tokens.space["4"], flex: 1 }}>
           <WherePicker

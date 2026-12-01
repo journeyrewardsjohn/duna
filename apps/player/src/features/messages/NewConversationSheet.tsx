@@ -22,8 +22,9 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { DunaTextInput } from "../score/duna-text";
 import { threadKind } from "./messages-model";
-import { Button, Chip, HeaderButton, PrincipalMark } from "./parts";
+import { Button, Chip, PrincipalMark } from "./parts";
 import { KIND_ICONS } from "./ThreadList";
+import { CloseControl } from "../../shared/BackControl";
 
 export function NewConversationSheet({
   visible,
@@ -127,7 +128,7 @@ export function NewConversationSheet({
           >
             {chosen.length > 1 ? "New group" : "New message"}
           </Text>
-          <HeaderButton icon="close" label="Close" onPress={onClose} />
+          <CloseControl onPress={onClose} />
         </View>
         <View
           style={[

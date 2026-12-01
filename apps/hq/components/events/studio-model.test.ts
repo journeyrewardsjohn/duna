@@ -118,8 +118,8 @@ describe("what each step still needs", () => {
     });
     const open = problems(draft);
     expect(open.map((problem) => [problem.step, problem.field])).toEqual([
-      ["basics", "title"],
-      ["basics", "shortSummary"],
+      ["kind", "title"],
+      ["kind", "shortSummary"],
       ["divisions", "divisions.0.fee"],
     ]);
     expect(open[2]!.message).toBe("Set Open's entry fee (0 if it's free).");
@@ -180,16 +180,18 @@ describe("what each step still needs", () => {
       ],
       recurrence: { ...draft.recurrence, days: [] },
     }).map((problem) => problem.field);
+    // In the order of the steps: divisions, spectators, where and when,
+    // registration.
     expect(open).toEqual([
       "divisions.0.maximumTeams",
       "divisions.0.rating",
       "divisions.0.pools",
       "tickets.0.price",
       "tickets.0.channels",
-      "policies.0",
       "endsAt",
-      "registrationClosesAt",
       "recurrence",
+      "policies.0",
+      "registrationClosesAt",
     ]);
   });
 });
@@ -292,16 +294,21 @@ describe("the summary and what publishing makes public", () => {
     const draft = filled();
     const sections = summary(draft, { currency: "USD", venues });
     expect(sections.map((section) => [section.title, section.todo])).toEqual([
-      ["Basics", 0],
-      ["Divisions and fees", 0],
-      ["Registration and waivers", 0],
-      ["Schedule", 0],
+      ["Kind and format", 0],
+      ["Divisions", 0],
+      ["Spectators", 0],
+      ["Where and when", 0],
+      ["Registration", 0],
     ]);
+    expect(sections[0]!.lines[1]).toBe(
+      "Pool play into true double elimination",
+    );
+    expect(sections[2]!.lines).toEqual(["Free to watch"]);
     expect(sections[1]!.lines).toEqual([
       "1 division, room for 16",
       "Open: $80 a team",
     ]);
-    expect(sections[3]!.lines[0]).toBe(
+    expect(sections[3]!.lines[1]).toBe(
       "Sat, Dec 12, 9:00 AM to Sat, Dec 12, 5:00 PM",
     );
   });
@@ -323,6 +330,7 @@ describe("the summary and what publishing makes public", () => {
     expect(publishWords(draft, "USD")).toEqual([
       "The public page for Harbor Doubles Classic with its summary, place and dates.",
       "Open: open to enter, $80 a team, up to 16 teams.",
+      "Watching is free: there are no tickets.",
       "Entrants accept Participation waiver at checkout.",
       "Entries close Thu, Dec 10, 8:00 PM.",
     ]);

@@ -33,6 +33,7 @@ import {
   canPayForEveryone,
   unpaidAdditionalPlayers,
 } from "./booking-payment-state";
+import { CloseControl } from "./src/shared/BackControl";
 
 export type ManagedBooking = {
   readonly id: string;
@@ -639,16 +640,14 @@ export function BookingManagementModal({
                 {cancelled ? "Booking cancelled" : statusLabel}
               </Text>
             </View>
-            <Pressable
-              accessibilityLabel="Close booking"
+            <CloseControl
+              appearance="light"
+              label="Close booking"
               onPress={() => {
                 if (cancelled) void onUpdated();
                 onClose();
               }}
-              style={styles.close}
-            >
-              <Text style={styles.closeText}>×</Text>
-            </Pressable>
+            />
           </View>
           <ScrollView
             contentContainerStyle={styles.content}
@@ -1891,15 +1890,6 @@ const styles = StyleSheet.create({
     minHeight: 50,
   },
   cancelText: { color: "#a54032", fontSize: 15, fontWeight: "800" },
-  close: {
-    alignItems: "center",
-    backgroundColor: "#ffffff",
-    borderRadius: 24,
-    height: 48,
-    justifyContent: "center",
-    width: 48,
-  },
-  closeText: { color: "#111719", fontSize: 30, lineHeight: 34 },
   confirm: {
     backgroundColor: "#f5e7e2",
     borderRadius: 16,

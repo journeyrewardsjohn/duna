@@ -8,8 +8,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { report } from "@duna/observability";
 import { useLivePoll } from "@duna/ui/native";
 import * as Network from "expo-network";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { usePlayerRuntime } from "../../../runtime";
+import { RouteFocusContext } from "../../app/ShellContext";
 import { loadDayCache, saveDayCache, showingAsOf } from "./day-cache";
 import { detectCourtChange, type CourtChange } from "./day-model";
 import { previewLiveDay, type PreviewScenario } from "./preview-event-day";
@@ -88,6 +96,7 @@ export function useEventDay(input: {
   const { target, personId, step } = input;
   const runtime = usePlayerRuntime();
   const preview = runtime.mode === "preview";
+  const focused = useContext(RouteFocusContext);
   const [held, setHeld] = useState<Held>({ sync: "updating", failed: false });
   const [courtChange, setCourtChange] = useState<CourtChange | null>(null);
   const shown = useRef<Held>(held);
@@ -268,7 +277,10 @@ export function useEventDay(input: {
   );
 
   const { refresh } = useLivePoll(poll, {
-    enabled: !preview && Boolean(runtime.publicClient ?? runtime.client),
+    // Covered by a pushed screen, the day keeps what it shows and is read
+    // again (at once) when the person comes back to it.
+    enabled:
+      !preview && focused && Boolean(runtime.publicClient ?? runtime.client),
     resetKey: `${target}:${personId ?? "me"}`,
   });
 

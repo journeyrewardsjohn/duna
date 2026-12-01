@@ -30,13 +30,14 @@ import { dunaWebUrl } from "../../../mobile-api";
 import { SectionHead } from "../../app/ui";
 import { PersonAvatar } from "../../shared/PersonAvatar";
 import { CrestBackdrop } from "../connect/DoorArt";
-import { Button, Chip, HeaderButton } from "../messages/parts";
+import { Button, Chip } from "../messages/parts";
 import {
   coachExperienceLabel,
   coachServicePrice,
   coachSupportsVirtual,
   type MobileCoach,
 } from "./coach-format";
+import { CloseControl } from "../../shared/BackControl";
 
 type Session = MobileCoach["upcomingSessions"][number];
 
@@ -116,10 +117,8 @@ function CoachHead({
           >
             {`@${coach.handle}`}
           </Text>
-          <HeaderButton
-            icon="close"
+          <CloseControl
             label="Close coach profile"
-            onDark
             onPress={onClose}
             testID="coach-profile-close"
           />

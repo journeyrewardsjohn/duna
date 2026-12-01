@@ -38,7 +38,8 @@ import {
   threadKind,
   type ReportCategory,
 } from "./messages-model";
-import { Button, HeaderButton, PrincipalMark } from "./parts";
+import { Button, PrincipalMark } from "./parts";
+import { CloseControl } from "../../shared/BackControl";
 
 function SheetHead({
   title,
@@ -57,7 +58,7 @@ function SheetHead({
       >
         {title}
       </Text>
-      <HeaderButton icon="close" label="Close" onPress={onClose} />
+      <CloseControl onPress={onClose} />
     </View>
   );
 }

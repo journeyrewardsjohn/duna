@@ -19,11 +19,8 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  closeRegistrationAction,
   entrantsLinkAction,
   messageEntrantsAction,
-  publishEventAction,
-  publishLiveAction,
 } from "@/app/(next)/(hq)/events/actions";
 import { unwrap } from "../money/money-action-result";
 import type { EventCapabilities } from "./events-capabilities";
@@ -31,6 +28,17 @@ import type { EventPermissions, EventStatus, NextStep } from "./events-model";
 
 export const failed = (event: string) => (error: unknown) =>
   void report(error, { event });
+
+/** Short lines inside a confirmation's sentence (which is one paragraph). */
+export function Lines({ items }: { readonly items: readonly string[] }) {
+  return (
+    <span className="ev-lines">
+      {items.map((item) => (
+        <span key={item}>{item}</span>
+      ))}
+    </span>
+  );
+}
 
 interface HeaderView {
   readonly id: string;
@@ -43,9 +51,10 @@ interface HeaderView {
 }
 
 /**
- * The open event's actions: on Overview, the one next step as the primary
- * button (publish, close registration, publish and set live, or the tab
- * where the work is); everywhere, Message entrants and the public page.
+ * The open event's header actions: Message entrants and the public page
+ * everywhere; on Overview, when the event's stage has no action of its own
+ * (a finished or simple event), the place to go next. The stage's action
+ * is under the header (`event-stages.tsx`).
  */
 export function EventHeaderActions({
   view,
@@ -86,256 +95,22 @@ export function EventHeaderActions({
   );
 }
 
+/** Where to go when the event's stage has no action of its own. */
 function NextStepButton({ view }: { readonly view: HeaderView }) {
   const router = useRouter();
-  const confirm = useConfirm();
   const next = view.next;
   if (next.kind === "none") return null;
-  if (next.kind === "tab") {
-    return (
-      <Button
-        href={`/events/${view.id}/${next.tab}`}
-        onClick={(event) => {
-          event.preventDefault();
-          router.push(`/events/${view.id}/${next.tab}`);
-        }}
-        variant="primary"
-      >
-        {next.label}
-      </Button>
-    );
-  }
-  if (next.kind === "close-registration") {
-    return (
-      <CloseRegistration
-        eventId={view.id}
-        primary
-        teams={view.entries}
-        title={view.title}
-      />
-    );
-  }
-  if (next.kind === "publish-live") {
-    return <PublishLive eventId={view.id} primary title={view.title} />;
-  }
   return (
-    <>
-      <Button
-        onClick={() =>
-          void confirm
-            .run({
-              tier: "confirm",
-              title: `Publish ${view.title}?`,
-              description:
-                "Its public page goes up and registration opens. Players can find it and enter.",
-              verb: "Publish event",
-              cancelLabel: "Not yet",
-              agentConfirm: `Publishes ${view.title} and opens registration`,
-              perform: async ({ idempotencyKey }) =>
-                unwrap(
-                  await publishEventAction({
-                    sessionId: view.id,
-                    idempotencyKey,
-                  }),
-                ),
-              success: `${view.title} is published`,
-              report: failed("hq.events.publish_failed"),
-            })
-            .then((outcome) => {
-              if (outcome.status === "done") router.refresh();
-            })
-        }
-        variant="primary"
-      >
-        Publish event
-      </Button>
-      {confirm.dialog}
-    </>
-  );
-}
-
-/** Close registration: a note for the record, then a confirmation. */
-export function CloseRegistration({
-  eventId,
-  title,
-  teams,
-  primary = false,
-}: {
-  readonly eventId: string;
-  readonly title: string;
-  readonly teams: number;
-  readonly primary?: boolean;
-}) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState(
-    "Director closed registration to begin final seeding.",
-  );
-  const inline = useConfirm({ presentation: "inline" });
-  return (
-    <>
-      <Button
-        onClick={() => setOpen(true)}
-        variant={primary ? "primary" : "secondary"}
-      >
-        Close registration
-      </Button>
-      <Dialog {...inline.hostProps} onOpenChange={setOpen} open={open}>
-        <DialogContent
-          description="New entries and roster changes stop at once. Kept with the event's history."
-          title="Close registration"
-        >
-          <ConfirmSlot confirm={inline}>
-            <div className="ev-form">
-              <Field
-                hint="Kept with the event's history."
-                label="Note for the record"
-              >
-                <Textarea
-                  maxLength={500}
-                  onChange={(event) => setReason(event.target.value)}
-                  rows={2}
-                  value={reason}
-                />
-              </Field>
-            </div>
-            <DialogActions>
-              <DialogClose>Not yet</DialogClose>
-              <Button
-                disabled={reason.trim().length < 3}
-                onClick={() =>
-                  void inline
-                    .run({
-                      tier: "confirm",
-                      title: `Close registration for ${title}?`,
-                      description:
-                        "Checkout stops and nobody can change a team after this.",
-                      affected: `${teams} ${teams === 1 ? "entry stays" : "entries stay"} in the field as they are.`,
-                      verb: "Close registration",
-                      cancelLabel: "Keep it open",
-                      agentConfirm: `Closes registration for ${title}`,
-                      perform: async ({ idempotencyKey }) =>
-                        unwrap(
-                          await closeRegistrationAction({
-                            sessionId: eventId,
-                            reason,
-                            idempotencyKey,
-                          }),
-                        ),
-                      success: "Registration is closed",
-                      report: failed("hq.events.close_failed"),
-                    })
-                    .then((outcome) => {
-                      if (outcome.status === "done") {
-                        setOpen(false);
-                        router.refresh();
-                      }
-                    })
-                }
-                variant="primary"
-              >
-                Review and close
-              </Button>
-            </DialogActions>
-          </ConfirmSlot>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-/** Publish and set live: the message the field receives, then a confirmation. */
-export function PublishLive({
-  eventId,
-  title,
-  primary = false,
-  disabled = false,
-}: {
-  readonly eventId: string;
-  readonly title: string;
-  readonly primary?: boolean;
-  readonly disabled?: boolean;
-}) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState(
-    "The official pools and match schedule are live. Check your first match and court before play begins.",
-  );
-  const inline = useConfirm({ presentation: "inline" });
-  return (
-    <>
-      <Button
-        disabled={disabled}
-        onClick={() => setOpen(true)}
-        variant={primary ? "primary" : "secondary"}
-      >
-        Publish and set live
-      </Button>
-      <Dialog {...inline.hostProps} onOpenChange={setOpen} open={open}>
-        <DialogContent
-          description="Pools, the draw, courts and match times become public, and every entrant is told."
-          title="Publish and set live"
-        >
-          <ConfirmSlot confirm={inline}>
-            <div className="ev-form">
-              <Field
-                error={
-                  message.trim().length < 10
-                    ? "Write at least 10 characters."
-                    : undefined
-                }
-                label="Message to the field"
-              >
-                <Textarea
-                  maxLength={500}
-                  onChange={(event) => setMessage(event.target.value)}
-                  rows={3}
-                  value={message}
-                />
-              </Field>
-            </div>
-            <DialogActions>
-              <DialogClose>Not yet</DialogClose>
-              <Button
-                disabled={message.trim().length < 10}
-                onClick={() =>
-                  void inline
-                    .run({
-                      tier: "confirm",
-                      title: `Publish ${title} and set it live?`,
-                      description:
-                        "The official field, pools, draw, courts and match times appear on the event's public page and in players' apps.",
-                      affected: "Every entrant is told, with your message.",
-                      verb: "Publish and set live",
-                      cancelLabel: "Not yet",
-                      agentConfirm: `Publishes ${title}'s field and schedule and tells every entrant`,
-                      perform: async ({ idempotencyKey }) =>
-                        unwrap(
-                          await publishLiveAction({
-                            sessionId: eventId,
-                            message,
-                            idempotencyKey,
-                          }),
-                        ),
-                      success: `${title} is live`,
-                      report: failed("hq.events.publish_live_failed"),
-                    })
-                    .then((outcome) => {
-                      if (outcome.status === "done") {
-                        setOpen(false);
-                        router.refresh();
-                      }
-                    })
-                }
-                variant="primary"
-              >
-                Review and publish
-              </Button>
-            </DialogActions>
-          </ConfirmSlot>
-        </DialogContent>
-      </Dialog>
-    </>
+    <Button
+      href={`/events/${view.id}/${next.tab}`}
+      onClick={(event) => {
+        event.preventDefault();
+        router.push(`/events/${view.id}/${next.tab}`);
+      }}
+      variant="primary"
+    >
+      {next.label}
+    </Button>
   );
 }
 
@@ -356,6 +131,7 @@ export function MessageEntrants({
   readonly people: readonly { hasPhone: boolean; hasEmail: boolean }[];
   readonly capabilities: EventCapabilities;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [channel, setChannel] = useState<"sms" | "email" | "duna">(
     capabilities.messageEntrants ? "duna" : "sms",
@@ -390,7 +166,7 @@ export function MessageEntrants({
               >
                 {capabilities.messageEntrants ? (
                   <RadioOption
-                    description="Each entrant hears from the club in Duna, the way they chose."
+                    description="Duna drafts it for every entrant. You review and send it in the Inbox."
                     label="Send through Duna"
                     value="duna"
                   />
@@ -434,11 +210,11 @@ export function MessageEntrants({
                       channel === "duna"
                         ? {
                             tier: "confirm",
-                            title: `Send to ${reach} ${reach === 1 ? "entrant" : "entrants"}?`,
+                            title: `Draft this for ${reach} ${reach === 1 ? "entrant" : "entrants"}?`,
                             description: body.trim(),
-                            affected: `Everyone entered in ${title}.`,
-                            verb: `Send to ${reach}`,
-                            agentConfirm: `Sends a message to ${reach} entrants of ${title}`,
+                            affected: `Everyone entered in ${title}. Nothing is sent yet: the draft opens as a Send review in the Inbox, where you send it. Consent, quiet hours and the guardian rule apply there.`,
+                            verb: "Create the Send review",
+                            agentConfirm: `Drafts a message to ${reach} entrants of ${title} for review in the Inbox`,
                             perform: async ({ idempotencyKey }) =>
                               unwrap(
                                 await messageEntrantsAction({
@@ -447,7 +223,7 @@ export function MessageEntrants({
                                   idempotencyKey,
                                 }),
                               ),
-                            success: "Message sent",
+                            success: "The Send review is in the Inbox",
                             report: failed("hq.events.message_failed"),
                           }
                         : {
@@ -475,7 +251,9 @@ export function MessageEntrants({
                           },
                     )
                     .then((outcome) => {
-                      if (outcome.status === "done") setOpen(false);
+                      if (outcome.status !== "done") return;
+                      setOpen(false);
+                      if (channel === "duna") router.push("/inbox");
                     })
                 }
                 variant="primary"

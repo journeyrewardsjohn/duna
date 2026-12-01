@@ -1,3 +1,4 @@
+import { formatMoney } from "@duna/core";
 import { hqHref } from "@duna/core/hq-routes";
 import { Icon } from "@duna/ui/icons";
 import {
@@ -13,15 +14,22 @@ import type { ReactNode } from "react";
 import { AccessDeniedState } from "@/lib/access-state";
 import { ShellPage } from "../shell/shell-context";
 import { EventHeaderActions } from "./event-actions";
+import { EventStages, type StageFacts } from "./event-stages";
 import { EventSubNav } from "./event-subnav";
 import { loadEvent, type EventLoad } from "./events-data";
-import { KIND_ICON, type EventTab, type EventView } from "./events-model";
+import {
+  instantToLocalInput,
+  KIND_ICON,
+  type EventTab,
+  type EventView,
+} from "./events-model";
 
 type Loaded = Extract<EventLoad, { state: "ok" }>;
 
 const tabWords: Readonly<Record<EventTab, string>> = {
   overview: "Overview",
   entries: "Divisions and entries",
+  desk: "Event-day desk",
   schedule: "Schedule and courts",
   brackets: "Brackets and results",
   money: "Money",
@@ -52,6 +60,13 @@ export function eventTabs(loaded: Loaded): SubNavItem[] {
     },
   ];
   if (view.competition) {
+    if (view.stages?.current === "live") {
+      tabs.push({
+        id: "desk",
+        label: "Event-day desk",
+        href: eventTabHref(view.id, "desk"),
+      });
+    }
     tabs.push(
       {
         id: "schedule",
@@ -128,7 +143,55 @@ export async function eventPage(
   return { kind: "ok", loaded: load };
 }
 
-function facts(view: EventView, loaded: Loaded) {
+function stageFacts(view: EventView, loaded: Loaded): StageFacts {
+  const money = loaded.context.permissions.money;
+  return {
+    id: view.id,
+    title: view.title,
+    publish: {
+      title: view.title,
+      when: view.when,
+      ...(view.venue ? { venue: view.venue } : {}),
+      divisions: view.divisions.map((division) => ({
+        name: division.name,
+        // An event's fees are money: named only for people who may see it.
+        ...(money
+          ? {
+              fee:
+                division.entryFeeMinor > 0
+                  ? formatMoney(division.entryFeeMinor, view.currency)
+                  : "no fee",
+            }
+          : {}),
+      })),
+      ...(view.registrationClosesAt
+        ? {
+            closesAt: new Intl.DateTimeFormat("en-US", {
+              timeZone: view.timeZone,
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+            }).format(new Date(view.registrationClosesAt)),
+          }
+        : {}),
+    },
+    players: view.attendees.filter(
+      (attendee) =>
+        attendee.status !== "cancelled" && attendee.status !== "refunded",
+    ).length,
+    entries: view.entries,
+    divisions: view.divisions.length,
+    matches: view.matches.length,
+    localStartsAt: instantToLocalInput(view.startsAt, view.timeZone),
+    localEndsAt: instantToLocalInput(view.endsAt, view.timeZone),
+    capacity: view.capacity,
+    timeZone: view.timeZone,
+  };
+}
+
+function facts(view: EventView, loaded: Loaded, tab: EventTab) {
   const list: { label: string; value: string; numeric?: boolean }[] = [
     { label: "When", value: view.when },
     ...(view.venue ? [{ label: "Where", value: view.venue }] : []),
@@ -148,7 +211,8 @@ function facts(view: EventView, loaded: Loaded) {
       value: `${view.checkedIn} of ${view.entries}`,
     });
   }
-  if (view.money && loaded.context.permissions.money) {
+  // The event-day desk never shows money, to anyone.
+  if (view.money && loaded.context.permissions.money && tab !== "desk") {
     list.push({ label: "Net", value: view.money.net, numeric: true });
   }
   return list;
@@ -189,7 +253,10 @@ export function EventScreen({
           <EventHeaderActions
             capabilities={context.capabilities}
             permissions={context.permissions}
-            primary={tab === "overview"}
+            primary={
+              tab === "overview" &&
+              (view.stages?.action.kind ?? "none") === "none"
+            }
             publicUrl={
               view.publicPath
                 ? `${context.publicBase}${view.publicPath}`
@@ -223,7 +290,7 @@ export function EventScreen({
         ]
           .filter(Boolean)
           .join(" ")}
-        facts={facts(view, loaded)}
+        facts={facts(view, loaded, tab)}
         mark={
           <span className="ev-mark" data-live={view.live || undefined}>
             <Icon name={KIND_ICON[view.kind]} size="nav" />
@@ -239,7 +306,15 @@ export function EventScreen({
         }
         title={view.title}
       />
-      {view.live ? (
+      {view.stages ? (
+        <EventStages
+          compact={tab === "desk"}
+          facts={stageFacts(view, loaded)}
+          primary={tab === "overview"}
+          stages={view.stages}
+        />
+      ) : null}
+      {view.live && tab !== "desk" ? (
         <section aria-label="Live now" className="ev-live">
           <span className="ev-live__word">
             <span aria-hidden className="ev-live__dot" />
@@ -262,7 +337,9 @@ export function EventScreen({
               </span>
             ) : null}
           </p>
-          {tab !== "schedule" && view.competition ? (
+          {view.competition && view.stages?.current === "live" ? (
+            <Link href={eventTabHref(view.id, "desk")}>Event-day desk</Link>
+          ) : tab !== "schedule" && view.competition ? (
             <Link href={eventTabHref(view.id, "schedule")}>
               Courts and matches
             </Link>
