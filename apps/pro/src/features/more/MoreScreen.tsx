@@ -1,14 +1,35 @@
-import { useProRuntime } from "../../../runtime";
+/**
+ * Club tools (opened from the account): the organisation, the two things a
+ * coach reaches for (Get paid, Create), then every operations, business and
+ * organisation tool as a row with its Tideline icon. A tool opens a sheet
+ * with what the app already holds for it and one action; Calendar and
+ * Messages open at once. Sign out asks first.
+ *
+ * What the menu lists and shows is `club-tools-model.ts`.
+ */
 import { useState } from "react";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { demoOrganization } from "@duna/core/demo";
-import { ScrollView, View, Pressable, Modal } from "react-native";
-import { SatoshiText as Text } from "../../../satoshi-text";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { styles } from "../../legacy/styles";
-import { Header } from "../../shared/Header";
-import { PageTitle } from "../../shared/PageTitle";
-import { BrandMark } from "../../app/brand";
-import { Pill } from "../../shared/Pill";
+import {
+  AdaptiveSheet,
+  CloseControl,
+  EmptyState,
+  Rally,
+  Text,
+  useTheme,
+} from "@duna/ui/native";
+import { useProRuntime } from "../../../runtime";
+import { initialsOf } from "../../app/TopBar";
+import { Card, Row, SectionHead, StatusChip } from "../../app/ui";
+import { PaneScroll } from "../availability/parts";
+import { ActionButton } from "../session/parts";
+import {
+  CLUB_TOOL_SECTIONS,
+  clubTool,
+  clubToolRows,
+  type ClubToolKey,
+  type ClubToolTarget,
+} from "./club-tools-model";
 
 export function MoreScreen({
   onCalendar,
@@ -30,320 +51,234 @@ export function MoreScreen({
   readonly onVideo: () => void;
 }) {
   const { dashboard, signOut, workspace } = useProRuntime();
-  const [selectedMenu, setSelectedMenu] = useState<string>();
+  const { colors, tokens } = useTheme();
+  const [selected, setSelected] = useState<ClubToolKey | null>(null);
   const organization = dashboard?.organization ?? demoOrganization;
-  const organizationInitials = organization.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-  const sections = [
-    [
-      "OPERATIONS",
-      [
-        "Calendar",
-        "Products + services",
-        "Events + leagues",
-        "Coach video",
-        "Messages",
-        "Reports",
-      ],
-    ],
-    [
-      "BUSINESS",
-      [
-        "Money + tax",
-        "Memberships + credits",
-        "Retail + inventory",
-        "Coach payroll support",
-      ],
-    ],
-    [
-      "ORGANIZATION",
-      [
-        "Venues + courts",
-        "Team + roles",
-        "Policies + waivers",
-        "Integrations",
-        "Billing + plan",
-        "Account + privacy",
-        "Delete my account",
-      ],
-    ],
-  ] as const;
-  const detailRows: readonly {
-    readonly title: string;
-    readonly meta: string;
-  }[] =
-    selectedMenu === "Products + services"
-      ? (workspace?.catalog.map((item) => ({
-          title: item.title,
-          meta: `${item.type} · ${item.status} · ${item.variants.length} option${item.variants.length === 1 ? "" : "s"}`,
-        })) ?? [])
-      : selectedMenu === "Events + leagues"
-        ? (workspace?.sessions
-            .filter((session) =>
-              ["tournament", "league", "pickup"].includes(session.kind),
-            )
-            .map((session) => ({
-              title: session.title,
-              meta: `${session.kind} · ${session.status}`,
-            })) ?? [])
-        : selectedMenu === "Messages"
-          ? [
-              {
-                title: `${workspace?.people.filter((person) => person.email || person.phoneE164).length ?? 0} reachable people`,
-                meta: "Open People to choose a player, guardian, or staff member and use the device messenger.",
-              },
-            ]
-          : selectedMenu === "Reports"
-            ? (workspace?.productPerformance.map((item) => ({
-                title:
-                  workspace.catalog.find(
-                    (product) => product.id === item.catalogItemId,
-                  )?.title ?? "Product performance",
-                // Margins reach only roles with club money (PRIV-2).
-                meta: `${item.paidPurchases} sales · ${item.uniqueCustomers} customers${item.grossMarginBps !== undefined ? ` · ${(item.grossMarginBps / 100).toFixed(1)}% margin` : item.netSalesMinor !== undefined ? " · margin pending" : ""}`,
-              })) ?? [])
-            : selectedMenu === "Memberships + credits"
-              ? (workspace?.ratePlans.map((plan) => ({
-                  title: plan.name,
-                  meta: `${plan.currency} ${(plan.baseAmountMinor / 100).toFixed(2)} · ${plan.rateUnitMinutes} min`,
-                })) ?? [])
-              : selectedMenu === "Retail + inventory"
-                ? (workspace?.inventory.map((item) => ({
-                    title: `${item.itemTitle} · ${item.variantTitle}`,
-                    meta: `${item.quantityOnHand - item.quantityReserved} available · ${item.locationName}`,
-                  })) ?? [])
-                : selectedMenu === "Coach payroll support" ||
-                    selectedMenu === "Team + roles"
-                  ? (workspace?.staff.map((person) => ({
-                      title: person.displayName,
-                      meta: `${person.role} · ${person.compensationModel.replaceAll("-", " ")} · ${person.active ? "active" : "inactive"}`,
-                    })) ?? [])
-                  : selectedMenu === "Venues + courts"
-                    ? (workspace?.venues.map((venue) => ({
-                        title: venue.name,
-                        meta: `${venue.courts.length} court${venue.courts.length === 1 ? "" : "s"} · ${venue.status}`,
-                      })) ?? [])
-                    : selectedMenu === "Money + tax"
-                      ? [
-                          {
-                            title: `Reconciliation · ${workspace?.ledger.reconciliationStatus.replaceAll("-", " ") ?? "not started"}`,
-                            meta: `${workspace?.ledger.postedJournalCount ?? 0} posted journals · ${workspace?.ledger.draftJournalCount ?? 0} drafts`,
-                          },
-                          {
-                            title: `Stripe Tax · ${workspace?.organization.taxRegistrationStatus.replaceAll("-", " ") ?? "not configured"}`,
-                            meta: workspace?.organization.stripeChargesEnabled
-                              ? "Card payments are enabled."
-                              : "Card payments need organization setup.",
-                          },
-                        ]
-                      : selectedMenu
-                        ? [
-                            {
-                              title: selectedMenu,
-                              meta:
-                                selectedMenu === "Delete my account"
-                                  ? "Account deletion is a protected, reviewable request. Duna will never trigger it from a menu tap."
-                                  : "This organization setting is available here without leaving Duna Pro. Changes that affect members require explicit confirmation.",
-                            },
-                          ]
-                        : [];
-
-  const detailAction = () => {
-    const item = selectedMenu;
-    setSelectedMenu(undefined);
-    if (!item) return;
-    if (
-      [
-        "Products + services",
-        "Memberships + credits",
-        "Retail + inventory",
-      ].includes(item)
-    ) {
-      onCreate();
-    } else if (item === "Events + leagues") {
-      onTournament();
-    } else if (item === "Coach video") {
-      onVideo();
-    } else if (item === "Venues + courts") {
-      onCalendar();
-    } else if (item === "Money + tax") {
-      onMoney();
-    } else if (item === "Coach payroll support") {
-      onGetPaid();
-    } else if (
-      ["Messages", "Team + roles", "Policies + waivers"].includes(item)
-    ) {
-      onPeople();
-    }
+  const go: Readonly<Record<ClubToolTarget, () => void>> = {
+    calendar: onCalendar,
+    create: onCreate,
+    courts: onTournament,
+    film: onVideo,
+    messages: onMessages,
+    money: onMoney,
+    getPaid: onGetPaid,
+    people: onPeople,
   };
-  const detailActionLabel = selectedMenu
-    ? [
-        "Products + services",
-        "Memberships + credits",
-        "Retail + inventory",
-      ].includes(selectedMenu)
-      ? "Create natively"
-      : selectedMenu === "Events + leagues"
-        ? "Open tournament desk"
-        : selectedMenu === "Coach video"
-          ? "Open video"
-          : selectedMenu === "Venues + courts"
-            ? "Open schedule"
-            : selectedMenu === "Money + tax"
-              ? "Open Money"
-              : selectedMenu === "Coach payroll support"
-                ? "Open Get Paid"
-                : ["Messages", "Team + roles", "Policies + waivers"].includes(
-                      selectedMenu,
-                    )
-                  ? "Open People"
-                  : undefined
-    : undefined;
+  const tool = selected ? clubTool(selected) : null;
+  const rows = selected ? clubToolRows(selected, workspace) : [];
+
+  const confirmSignOut = () => {
+    if (!signOut) return;
+    Alert.alert(
+      "Sign out of Duna Pro?",
+      "Saved data for your organisations is removed from this device. You can sign back in at any time.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Sign out",
+          style: "destructive",
+          onPress: () => void signOut(),
+        },
+      ],
+    );
+  };
+
   return (
-    <>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <Header />
-        <PageTitle eyebrow="EVERYTHING ELSE" title="More." />
-        <View style={styles.moreQuickActions}>
-          <Pressable onPress={onGetPaid} style={styles.moreQuickPrimary}>
-            <Text style={styles.moreQuickIcon}>)))</Text>
-            <Text style={styles.moreQuickPrimaryText}>Get Paid</Text>
-          </Pressable>
-          <Pressable onPress={onCreate} style={styles.moreQuickSecondary}>
-            <Text style={styles.moreQuickIconAlt}>＋</Text>
-            <Text style={styles.moreQuickSecondaryText}>Create</Text>
-          </Pressable>
-        </View>
-        <View style={styles.organizationCard}>
-          <View style={styles.orgAvatar}>
-            <Text style={styles.orgAvatarText}>{organizationInitials}</Text>
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.orgName}>{organization.name}</Text>
-            <Text style={styles.metaText}>
-              {organization.plan} plan · {organization.memberCount} people ·{" "}
-              {workspace?.venues.length ?? organization.venueCount} venues
-            </Text>
-          </View>
-          <Text style={styles.chevron}>›</Text>
-        </View>
-        {sections.map((section) => (
-          <View key={section[0]}>
-            <Text style={styles.menuEyebrow}>{section[0]}</Text>
-            <View style={styles.menuCard}>
-              {section[1].map((item) => (
-                <Pressable
-                  key={item}
-                  onPress={() => {
-                    if (item === "Calendar") {
-                      onCalendar();
-                      return;
-                    }
-                    if (item === "Messages") {
-                      onMessages();
-                      return;
-                    }
-                    setSelectedMenu(item);
-                  }}
-                  style={styles.menuRow}
-                >
-                  <Text style={styles.menuIcon}>{item.charAt(0)}</Text>
-                  <Text style={styles.rowTitle}>{item}</Text>
-                  <Text style={styles.chevron}>›</Text>
-                </Pressable>
-              ))}
+    <View style={styles.fill}>
+      <PaneScroll gap={24} testID="club-tools">
+        <Card>
+          <View style={styles.identity}>
+            <View style={[styles.mark, { backgroundColor: tokens.brand.dune }]}>
+              <Text
+                maxFontSizeMultiplier={1.2}
+                style={{ color: tokens.brand["night-court"] }}
+                variant="phone-body"
+                weight={600}
+              >
+                {initialsOf(organization.name)}
+              </Text>
+            </View>
+            <View style={styles.flex}>
+              <Text variant="phone-heading">{organization.name}</Text>
+              <Text tone="text-2" variant="phone-meta">
+                {`${organization.plan} plan · ${organization.memberCount} people · ${workspace?.venues.length ?? organization.venueCount} venues`}
+              </Text>
             </View>
           </View>
+          <View style={styles.actions}>
+            <ActionButton
+              icon="tap-to-pay"
+              kind="primary"
+              label="Get paid"
+              onPress={onGetPaid}
+              style={styles.grow}
+              testID="club-tools-get-paid"
+            />
+            <ActionButton
+              icon="plus"
+              label="Create"
+              onPress={onCreate}
+              style={styles.grow}
+              testID="club-tools-create"
+            />
+          </View>
+        </Card>
+        {CLUB_TOOL_SECTIONS.map((section) => (
+          <View key={section.title} style={styles.block}>
+            <SectionHead title={section.title} />
+            <Card style={styles.list}>
+              <Rally>
+                {section.tools.map((item) => (
+                  <Row
+                    icon={item.icon}
+                    key={item.key}
+                    onPress={() =>
+                      item.direct ? go[item.direct]() : setSelected(item.key)
+                    }
+                    testID={`club-tool-${item.key}`}
+                    title={item.title}
+                  />
+                ))}
+              </Rally>
+            </Card>
+          </View>
         ))}
-        <View style={styles.proNote}>
-          <BrandMark />
-          <Text style={styles.metaText}>
+        <View style={styles.block}>
+          <Text tone="text-2" variant="phone-meta">
             Duna Pro keeps core workflows available in the field. Drafts and
             score events persist on-device, then sync when a connection returns.
           </Text>
-          <Pill tone="positive">Offline ready</Pill>
+          <StatusChip
+            icon="check"
+            label="Offline ready"
+            tone="positive"
+            wash="positive-wash"
+          />
         </View>
-        {signOut && (
-          <Pressable
-            onPress={() => void signOut()}
-            style={styles.signOutButton}
-          >
-            <Text style={styles.signOutText}>Sign out of Duna Pro</Text>
-          </Pressable>
-        )}
-      </ScrollView>
-      <Modal
-        animationType="slide"
-        onRequestClose={() => setSelectedMenu(undefined)}
-        presentationStyle="pageSheet"
-        visible={Boolean(selectedMenu)}
+        {signOut ? (
+          <ActionButton
+            hint="Asks before signing out"
+            icon="key"
+            kind="danger"
+            label="Sign out of Duna Pro"
+            onPress={confirmSignOut}
+            testID="club-tools-sign-out"
+          />
+        ) : null}
+      </PaneScroll>
+      <AdaptiveSheet
+        accessibilityLabel={tool?.title ?? "Club tool"}
+        kind="dialog"
+        onClose={() => setSelected(null)}
+        testID="club-tool-sheet"
+        visible={Boolean(tool)}
       >
-        <SafeAreaView edges={["top", "bottom"]} style={styles.peopleModalSafe}>
-          <View style={styles.peopleModalHeader}>
-            <View style={styles.flex}>
-              <Text style={styles.eyebrow}>NATIVE OPERATIONS</Text>
-              <Text numberOfLines={2} style={styles.peopleModalTitle}>
-                {selectedMenu}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityLabel="Close operations"
-              onPress={() => setSelectedMenu(undefined)}
-              style={styles.peopleModalClose}
+        <View style={[styles.head, { paddingHorizontal: tokens.space["4"] }]}>
+          <Text
+            accessibilityRole="header"
+            style={styles.flex}
+            variant="phone-heading"
+          >
+            {tool?.title ?? ""}
+          </Text>
+          <CloseControl
+            onPress={() => setSelected(null)}
+            testID="club-tool-close"
+          />
+        </View>
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: tokens.space["4"],
+            paddingBottom: tokens.space["6"],
+            gap: tokens.space["4"],
+          }}
+        >
+          <Text tone="text-2" variant="phone-meta">
+            Built for quick decisions in the field. Deeper records stay
+            structured and reviewable inside the same Duna data model.
+          </Text>
+          {rows.length ? (
+            <View
+              style={[
+                styles.rows,
+                {
+                  borderColor: colors.line,
+                  borderRadius: tokens.radius.lg,
+                },
+              ]}
             >
-              <Text style={styles.peopleModalCloseText}>×</Text>
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={styles.moreDetailContent}>
-            <Text style={styles.moreDetailLead}>
-              Built for quick decisions in the field. Deeper records stay
-              structured and reviewable inside the same Duna data model.
-            </Text>
-            <View style={styles.moreDetailList}>
-              {detailRows.map((row, index) => (
+              {rows.map((row, index) => (
                 <View
                   key={`${row.title}:${index}`}
-                  style={styles.moreDetailRow}
+                  style={[
+                    styles.detailRow,
+                    index
+                      ? {
+                          borderTopColor: colors.line,
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                        }
+                      : null,
+                  ]}
                 >
-                  <View style={styles.moreDetailMark}>
-                    <Text style={styles.moreDetailMarkText}>
-                      {row.title.charAt(0)}
-                    </Text>
-                  </View>
-                  <View style={styles.flex}>
-                    <Text style={styles.rowTitle}>{row.title}</Text>
-                    <Text style={styles.moreDetailMeta}>{row.meta}</Text>
-                  </View>
-                </View>
-              ))}
-              {detailRows.length === 0 && (
-                <View style={styles.moreDetailEmpty}>
-                  <Text style={styles.rowTitle}>Nothing here yet.</Text>
-                  <Text style={styles.metaText}>
-                    Use the native action below to create the first record.
+                  <Text variant="phone-body" weight={600}>
+                    {row.title}
+                  </Text>
+                  <Text tone="text-2" variant="phone-meta">
+                    {row.meta}
                   </Text>
                 </View>
-              )}
+              ))}
             </View>
-            {detailActionLabel && (
-              <Pressable
-                onPress={detailAction}
-                style={styles.peopleInviteSubmit}
-              >
-                <Text style={styles.peopleInviteSubmitText}>
-                  {detailActionLabel}
-                </Text>
-              </Pressable>
-            )}
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-    </>
+          ) : (
+            <EmptyState
+              compact
+              text={
+                tool?.action
+                  ? "Use the action below to create the first record."
+                  : "Records show here once your club has some."
+              }
+              title="Nothing here yet"
+            />
+          )}
+          {tool?.action ? (
+            <ActionButton
+              kind="primary"
+              label={tool.action.label}
+              onPress={() => {
+                const target = tool.action!.target;
+                setSelected(null);
+                go[target]();
+              }}
+              testID="club-tool-action"
+            />
+          ) : null}
+        </ScrollView>
+      </AdaptiveSheet>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  flex: { flex: 1, gap: 2 },
+  grow: { flexGrow: 1, flexBasis: "40%" },
+  block: { gap: 8 },
+  list: { gap: 0, paddingHorizontal: 0, paddingVertical: 4 },
+  identity: { flexDirection: "row", alignItems: "center", gap: 12 },
+  mark: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 8,
+  },
+  rows: { borderWidth: StyleSheet.hairlineWidth },
+  detailRow: { padding: 12, gap: 2 },
+});

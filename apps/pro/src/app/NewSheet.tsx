@@ -5,9 +5,15 @@
  * open Duo and iPad (AdaptiveSheet decides by width class).
  */
 import { ScrollView, StyleSheet, View } from "react-native";
-import { AdaptiveSheet, Text, useTheme, type GlyphName } from "@duna/ui/native";
+import {
+  AdaptiveSheet,
+  CloseControl,
+  Text,
+  useTheme,
+  type GlyphName,
+} from "@duna/ui/native";
 import type { RouteKey } from "./router";
-import { IconButton, Row } from "./ui";
+import { Row } from "./ui";
 
 export const NEW_ACTIONS: readonly {
   readonly route: RouteKey;
@@ -74,7 +80,7 @@ export function NewSheet({
         <Text accessibilityRole="header" variant="phone-heading">
           Create
         </Text>
-        <IconButton icon="close" label="Close" onPress={onClose} />
+        <CloseControl onPress={onClose} />
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: tokens.space["6"] }}>
         {NEW_ACTIONS.map((action) => (

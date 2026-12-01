@@ -41,7 +41,7 @@ const TONES: Readonly<
 > = {
   positive: { ink: "positive", wash: "positive-wash", icon: "check" },
   attention: { ink: "attention", wash: "attention-wash", icon: "alert" },
-  info: { ink: "info", wash: "info-wash", icon: "info" },
+  info: { ink: "text-2", wash: "surface-sunken", icon: "info" },
   danger: { ink: "danger", wash: "danger-wash", icon: "alert" },
   neutral: { ink: "text-2", wash: "surface-sunken", icon: "info" },
 };
@@ -173,7 +173,7 @@ export function FreshLine({
         onPress={onRetry}
         style={styles.link}
       >
-        <Text tone="link" variant="phone-meta" weight={600}>
+        <Text tone="action" variant="phone-meta" weight={600}>
           Try again
         </Text>
       </Pressable>

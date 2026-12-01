@@ -12,6 +12,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Icon, type GlyphName } from "@duna/ui/native";
+import { WindowBand } from "./src/app/Band";
 import {
   SatoshiText as Text,
   SatoshiTextInput as TextInput,
@@ -22,38 +24,33 @@ type CreateKind = "session" | "service" | "good" | "plan";
 
 const createOptions: readonly {
   kind: CreateKind;
-  icon: string;
+  icon: GlyphName;
   title: string;
   body: string;
-  accent: string;
 }[] = [
   {
     kind: "session",
-    icon: "▦",
+    icon: "schedule",
     title: "Session",
     body: "Put a lesson, clinic, or open play on the calendar.",
-    accent: "#3d6672",
   },
   {
     kind: "service",
-    icon: "◎",
+    icon: "lesson",
     title: "Service",
     body: "Create something players can book with you.",
-    accent: "#3d7d66",
   },
   {
     kind: "good",
-    icon: "◇",
+    icon: "ball",
     title: "Good",
     body: "Photograph, stock, and optionally sell an item.",
-    accent: "#b4653d",
   },
   {
     kind: "plan",
-    icon: "✦",
+    icon: "member-card",
     title: "Plan",
     body: "Start a membership, credit pack, or bundle.",
-    accent: "#745aa6",
   },
 ];
 
@@ -603,12 +600,17 @@ export function OperatorCreateScreen({
 
   if (createdTitle) {
     return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
+      <SafeAreaView edges={["bottom"]} style={styles.safe}>
+        <WindowBand
+          closeTestID="create-close"
+          onClose={onClose}
+          title="Create"
+        />
         <View style={styles.successPage}>
           <View style={styles.successIcon}>
-            <Text style={styles.successIconText}>✓</Text>
+            <Icon color="#2f6b3a" name="check" size="nav" />
           </View>
-          <Text style={styles.successEyebrow}>DRAFT CREATED</Text>
+          <Text style={styles.successEyebrow}>Draft created</Text>
           <Text style={styles.successTitle}>{createdTitle}</Text>
           <Text style={styles.successBody}>
             It is saved privately and ready for any final details before you
@@ -631,20 +633,23 @@ export function OperatorCreateScreen({
   }
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
-      <View style={styles.topbar}>
-        <Pressable
-          onPress={kind ? () => (step ? setStep(step - 1) : reset()) : onClose}
-          style={styles.topButton}
-        >
-          <Text style={styles.topButtonText}>{kind ? "‹ Back" : "Close"}</Text>
-        </Pressable>
-        <Text style={styles.topTitle}>Create</Text>
-        <View style={styles.topButton} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.safe}>
+      <WindowBand
+        back={
+          kind
+            ? {
+                to: step ? `Step ${step}` : "Create",
+                onPress: () => (step ? setStep(step - 1) : reset()),
+              }
+            : undefined
+        }
+        backTestID="create-back"
+        closeTestID="create-close"
+        onClose={kind ? undefined : onClose}
+        title="Create"
+      />
       {!kind ? (
         <ScrollView contentContainerStyle={styles.hub}>
-          <Text style={styles.hubEyebrow}>BIG JOBS, FEWER STEPS</Text>
           <Text style={styles.hubTitle}>What are you making?</Text>
           <Text style={styles.hubBody}>
             Start it here. Duna keeps the advanced settings out of your way
@@ -661,19 +666,14 @@ export function OperatorCreateScreen({
                 }}
                 style={styles.optionCard}
               >
-                <View
-                  style={[
-                    styles.optionIcon,
-                    { backgroundColor: option.accent },
-                  ]}
-                >
-                  <Text style={styles.optionIconText}>{option.icon}</Text>
+                <View style={styles.optionIcon}>
+                  <Icon color="#0E1A22" name={option.icon} size="nav" />
                 </View>
                 <Text style={styles.optionTitle}>{option.title}</Text>
                 <Text style={styles.optionBody}>{option.body}</Text>
-                <Text style={[styles.optionArrow, { color: option.accent }]}>
-                  →
-                </Text>
+                <View style={styles.optionArrow}>
+                  <Icon color="#766f61" name="chevron-right" size="control" />
+                </View>
               </Pressable>
             ))}
           </View>
@@ -692,7 +692,7 @@ export function OperatorCreateScreen({
                 />
               ))}
             </View>
-            <Text style={styles.stepEyebrow}>STEP {step + 1} OF 3</Text>
+            <Text style={styles.stepEyebrow}>Step {step + 1} of 3</Text>
             <Text style={styles.stepTitle}>
               {step === 0
                 ? kind === "good"
@@ -735,7 +735,7 @@ export function OperatorCreateScreen({
                                 style={styles.photoThumbnail}
                               />
                               <View style={styles.photoRemove}>
-                                <Text style={styles.photoRemoveText}>×</Text>
+                                <Icon color="#fff" name="close" size="chip" />
                               </View>
                             </Pressable>
                           ))}
@@ -1026,7 +1026,7 @@ export function OperatorCreateScreen({
             )}
             {step === 1 && kind !== "session" && (
               <View style={styles.storyCard}>
-                <Text style={styles.storyCardEyebrow}>OFFER STORY</Text>
+                <Text style={styles.storyCardEyebrow}>Offer story</Text>
                 <Text style={styles.storyCardTitle}>
                   Help players understand the value.
                 </Text>
@@ -1116,7 +1116,7 @@ export function OperatorCreateScreen({
                   />
                 )}
                 <View style={styles.reviewCard}>
-                  <Text style={styles.reviewEyebrow}>READY TO SAVE</Text>
+                  <Text style={styles.reviewEyebrow}>Ready to save</Text>
                   <Text style={styles.reviewTitle}>{title || "Untitled"}</Text>
                   <Text style={styles.reviewBody}>
                     {kind === "session"
@@ -1129,7 +1129,7 @@ export function OperatorCreateScreen({
                   </Text>
                   <View style={styles.draftPill}>
                     <Text style={styles.draftPillText}>
-                      SAVES AS PRIVATE DRAFT
+                      Saves as private draft
                     </Text>
                   </View>
                 </View>
@@ -1169,26 +1169,7 @@ export function OperatorCreateScreen({
 const styles = StyleSheet.create({
   safe: { backgroundColor: "#f6f5f1", flex: 1 },
   flex: { flex: 1 },
-  topbar: {
-    alignItems: "center",
-    borderBottomColor: "#e7e4dc",
-    borderBottomWidth: 1,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    minHeight: 58,
-    paddingHorizontal: 16,
-  },
-  topButton: { justifyContent: "center", minHeight: 48, minWidth: 72 },
-  topButtonText: { color: "#3d6672", fontSize: 15, fontWeight: "800" },
-  topTitle: { color: "#1b1b19", fontSize: 17, fontWeight: "900" },
   hub: { padding: 20, paddingBottom: 60 },
-  hubEyebrow: {
-    color: "#3d6672",
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 1.1,
-    marginTop: 14,
-  },
   hubTitle: {
     color: "#1b1b19",
     fontSize: 36,
@@ -1215,12 +1196,12 @@ const styles = StyleSheet.create({
   },
   optionIcon: {
     alignItems: "center",
-    borderRadius: 14,
+    backgroundColor: "#ECE8DF",
+    borderRadius: 23,
     height: 46,
     justifyContent: "center",
     width: 46,
   },
-  optionIconText: { color: "#fff", fontSize: 22, fontWeight: "900" },
   optionTitle: {
     color: "#1b1b19",
     fontSize: 21,
@@ -1234,22 +1215,15 @@ const styles = StyleSheet.create({
     marginTop: 5,
     maxWidth: "84%",
   },
-  optionArrow: {
-    fontSize: 24,
-    fontWeight: "900",
-    position: "absolute",
-    right: 20,
-    top: 64,
-  },
+  optionArrow: { position: "absolute", right: 20, top: 64 },
   form: { padding: 20, paddingBottom: 130 },
   progressRow: { flexDirection: "row", gap: 6, marginTop: 8 },
   progress: { backgroundColor: "#dfe3e8", borderRadius: 4, flex: 1, height: 5 },
-  progressOn: { backgroundColor: "#3d6672" },
+  progressOn: { backgroundColor: "#0E1A22" },
   stepEyebrow: {
-    color: "#3d6672",
+    color: "#0E1A22",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1,
     marginTop: 26,
   },
   stepTitle: {
@@ -1270,13 +1244,12 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   storyCardEyebrow: {
-    color: "#143d6b",
+    color: "#0E1A22",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1.1,
   },
   storyCardTitle: {
-    color: "#143d6b",
+    color: "#0E1A22",
     fontSize: 22,
     fontWeight: "900",
     letterSpacing: -0.4,
@@ -1327,9 +1300,9 @@ const styles = StyleSheet.create({
     minWidth: 88,
     paddingHorizontal: 16,
   },
-  choiceSelected: { backgroundColor: "#edece6", borderColor: "#3d6672" },
+  choiceSelected: { backgroundColor: "#edece6", borderColor: "#0E1A22" },
   choiceText: { color: "#766f61", fontSize: 13, fontWeight: "800" },
-  choiceTextSelected: { color: "#3d6672" },
+  choiceTextSelected: { color: "#0E1A22" },
   toggle: {
     alignItems: "center",
     backgroundColor: "#fff",
@@ -1392,14 +1365,13 @@ const styles = StyleSheet.create({
     top: 3,
     width: 20,
   },
-  photoRemoveText: { color: "#fff", fontSize: 15, fontWeight: "900" },
   photoEmpty: {
     alignItems: "center",
     aspectRatio: 4 / 3,
-    backgroundColor: "#eef3f8",
+    backgroundColor: "#ECE8DF",
     justifyContent: "center",
   },
-  photoEmptyIcon: { color: "#3d6672", fontSize: 36 },
+  photoEmptyIcon: { color: "#0E1A22", fontSize: 36 },
   photoEmptyText: {
     color: "#766f61",
     fontSize: 13,
@@ -1415,9 +1387,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     minHeight: 52,
   },
-  photoButtonText: { color: "#3d6672", fontSize: 12, fontWeight: "900" },
+  photoButtonText: { color: "#0E1A22", fontSize: 12, fontWeight: "900" },
   inlineSetup: {
-    backgroundColor: "#eef3f8",
+    backgroundColor: "#ECE8DF",
     borderRadius: 19,
     gap: 14,
     padding: 16,
@@ -1438,7 +1410,6 @@ const styles = StyleSheet.create({
     color: "#e7c37f",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1,
   },
   reviewTitle: {
     color: "#fff",
@@ -1465,7 +1436,6 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 0.7,
   },
   error: {
     backgroundColor: "#fff0f0",
@@ -1488,7 +1458,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     alignItems: "center",
-    backgroundColor: "#3d6672",
+    backgroundColor: "#0E1A22",
     borderRadius: 16,
     justifyContent: "center",
     minHeight: 58,
@@ -1510,12 +1480,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     width: 84,
   },
-  successIconText: { color: "#2f6b3a", fontSize: 40, fontWeight: "900" },
   successEyebrow: {
     color: "#2f6b3a",
     fontSize: 12,
     fontWeight: "900",
-    letterSpacing: 1.2,
     marginTop: 24,
   },
   successTitle: {
@@ -1551,5 +1519,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     minHeight: 54,
   },
-  secondaryButtonText: { color: "#3d6672", fontSize: 12, fontWeight: "900" },
+  secondaryButtonText: { color: "#0E1A22", fontSize: 12, fontWeight: "900" },
 });

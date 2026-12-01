@@ -15,6 +15,7 @@ import * as Crypto from "expo-crypto";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
+  BackControl,
   ErrorState,
   Icon,
   isScoringPreview,
@@ -194,7 +195,7 @@ function EndMatchSheet({
                 setSets((current) => [...current, ["", ""]]);
               }}
             >
-              <Text tone="link" variant="phone-meta" weight={600}>
+              <Text tone="action" variant="phone-meta" weight={600}>
                 Add a set
               </Text>
             </Pressable>
@@ -208,7 +209,7 @@ function EndMatchSheet({
                 setSets((current) => current.slice(0, -1));
               }}
             >
-              <Text tone="link" variant="phone-meta" weight={600}>
+              <Text tone="action" variant="phone-meta" weight={600}>
                 Remove the last set
               </Text>
             </Pressable>
@@ -323,23 +324,12 @@ export function ScoreSheetScreen({
     onClose();
   };
   const top = (
-    <Pressable
-      accessibilityLabel="Back to Courts"
-      accessibilityRole="button"
-      hitSlop={8}
+    <BackControl
       onPress={onClose}
-      style={styles.back}
       testID="score-back"
-    >
-      <Icon color={colors["on-sf"]} name="chevron-left" size="control" />
-      <Text
-        style={{ color: colors["on-sf"] }}
-        variant="phone-body"
-        weight={600}
-      >
-        Courts
-      </Text>
-    </Pressable>
+      to="Courts"
+      tone="surface"
+    />
   );
   const endSheet =
     desk && match && names ? (
@@ -377,19 +367,9 @@ export function ScoreSheetScreen({
             gap: tokens.space["4"],
           }}
         >
-          <Pressable
-            accessibilityLabel="Back to Courts"
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={onClose}
-            style={styles.back}
-            testID="score-back"
-          >
-            <Icon name="chevron-left" size="control" />
-            <Text variant="phone-body" weight={600}>
-              Courts
-            </Text>
-          </Pressable>
+          <View style={styles.back}>
+            <BackControl onPress={onClose} testID="score-back" to="Courts" />
+          </View>
           <Title size={24}>Score sheet</Title>
           {!matchId ? (
             <ErrorState
@@ -504,14 +484,7 @@ export function ScoreSheetScreen({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center" },
-  back: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    minHeight: 44,
-    marginLeft: -6,
-    paddingRight: 8,
-  },
+  back: { alignSelf: "flex-start" },
   byHand: {
     flexDirection: "row",
     alignItems: "center",

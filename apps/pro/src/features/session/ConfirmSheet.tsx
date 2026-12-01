@@ -8,10 +8,15 @@
  * reference. A person always presses the verb: nothing here confirms itself.
  */
 import { ScrollView, StyleSheet, View } from "react-native";
-import { AdaptiveSheet, Text, useHaptics, useTheme } from "@duna/ui/native";
+import {
+  AdaptiveSheet,
+  Text,
+  useHaptics,
+  useTheme,
+  CloseControl,
+} from "@duna/ui/native";
 import * as Crypto from "expo-crypto";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { IconButton } from "../../app/ui";
 import { classifyFailure, type Failure } from "./failure";
 import { ActionButton, Notice } from "./parts";
 
@@ -165,11 +170,7 @@ export function ConfirmSheet({
         >
           {title}
         </Text>
-        <IconButton
-          icon="close"
-          label="Close"
-          onPress={busy ? () => undefined : onClose}
-        />
+        <CloseControl onPress={busy ? () => undefined : onClose} />
       </View>
       <ScrollView
         contentContainerStyle={{
