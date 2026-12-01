@@ -179,16 +179,21 @@ export function ProTourScreen() {
   const preview = runtime.mode === "preview";
 
   const events = useMemo<readonly ListedEvent[]>(() => {
-    const listed: readonly ListedEvent[] = coverage?.events ?? [];
-    if (listed.length || !preview) return sortProEvents(listed);
-    // The preview has no account and may have no connection: its example.
+    const listed: readonly ListedEvent[] = sortProEvents(
+      coverage?.events ?? [],
+    );
+    if (!preview || listed.some((event) => event.live)) return listed;
+    // The preview has no account: when nothing real is in play it leads
+    // with Duna's own example, so an event in play can be looked at.
     const example = previewTourEvent(Date.now(), PREVIEW_TOUR_SLUG);
     return [
       {
         ...example,
+        name: `${example.name} (example)`,
         liveMatchCount: 1,
         currentRound: "Semifinals",
       },
+      ...listed,
     ];
   }, [coverage?.events, preview]);
 

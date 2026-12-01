@@ -188,7 +188,9 @@ export function ProMatchScreen() {
           testID="pro-match-band"
           title={view.title}
         >
-          <StatusChip tone={view.status.tone}>{view.status.text}</StatusChip>
+          <StatusChip tone={view.status.tone}>
+            {view.state === "scheduled" ? "Not started" : view.status.text}
+          </StatusChip>
           <Rise>
             <TourGlass style={{ gap: 0 }} testID="pro-match-score">
               <View accessibilityLabel={view.sentence} accessible>

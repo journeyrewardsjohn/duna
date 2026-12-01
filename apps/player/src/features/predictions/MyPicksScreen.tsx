@@ -289,11 +289,7 @@ export function MyPicksScreen() {
               ) : null}
 
               {view.settled.length ? (
-                <Section
-                  note={view.record ?? undefined}
-                  testID="my-picks-settled"
-                  title="Settled"
-                >
+                <Section testID="my-picks-settled" title="Settled">
                   <View style={{ gap: tokens.space["3"] }}>
                     {view.settled.map((row) => (
                       <PickRowCard

@@ -11,7 +11,7 @@ import { startDunaLiveActivity } from "../../../live-activities";
 import { usePlayerRuntime } from "../../../runtime";
 import { displayError } from "../../shared/display-error";
 import { rememberLiveActivityToken } from "../../shared/live-activity-token";
-import type { TourEvent, TourMatch } from "./tour-model";
+import { knownTeam, type TourEvent, type TourMatch } from "./tour-model";
 
 const MATCH_KEY = "duna.followed-pro-match";
 const EVENTS_KEY = "duna.followed-pro-events";
@@ -191,8 +191,12 @@ export function useTourFollow(event: TourEvent | undefined): TourFollow {
     ...(followedMatchId ? { followedMatchId } : {}),
     followingEvent: Boolean(eventId && followedEventIds.includes(eventId)),
     ...(notice ? { notice } : {}),
+    // A match whose teams are not known yet has nothing to follow.
     canFollowMatch: (match) =>
-      Platform.OS === "ios" && match.status !== "completed",
+      Platform.OS === "ios" &&
+      match.status !== "completed" &&
+      knownTeam(match.teamA) &&
+      knownTeam(match.teamB),
     followMatch,
     followEvent,
   };

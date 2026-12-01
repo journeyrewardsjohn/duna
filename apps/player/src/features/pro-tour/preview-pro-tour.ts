@@ -525,7 +525,7 @@ export function previewWalletPicks(
   const markets = previewTourMarkets(event);
   return Object.values(markets).flatMap((entry) =>
     entry.viewer.positions.map((position, index) => ({
-      id: `${entry.id.slice(0, -1)}${index + 1}`,
+      id: `${entry.id}:${position.side}:${index}`,
       marketId: entry.id,
       title: entry.title,
       selectedLabel: position.side === "yes" ? entry.yesLabel : entry.noLabel,

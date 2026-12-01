@@ -307,7 +307,8 @@ export function tourMatchView(
     const sets = match.sets.map((set) => set[key]);
     return {
       key: team.key,
-      name: team.label,
+      // A side nobody has reached yet is said in words, not as "TBD".
+      name: knownTeam(team) ? team.label : "To be decided",
       players: team.players.map((player) => player.name),
       ...(team.seed !== undefined ? { seed: team.seed } : {}),
       ...(team.countryCode ? { countryCode: team.countryCode } : {}),
