@@ -218,12 +218,26 @@ struct SyntheticScene {
       let pitFar = halfLength + 3.4
       func strip(_ l0: Double, _ l1: Double, _ a0: Double, _ a1: Double, _ r: Double, _ g: Double, _ b: Double) {
         // Subdivide along the court so the part behind the lens is dropped.
-        // Pieces overlap a little so no seam shows between them.
+        // Small pieces, so that only the pieces beside or behind the lens
+        // are dropped (from a corner the sand runs past the camera). They
+        // overlap a little so no seam shows between them.
         var along = a0
         while along < a1 {
           let end = min(a1, along + 0.5)
           let lap = min(a1, end + 0.08)
-          fill([court(l0, along), court(l1, along), court(l1, lap), court(l0, lap)], r, g, b)
+          var lateral = l0
+          while lateral < l1 {
+            let edge = min(l1, lateral + 1.0)
+            let overlap = min(l1, edge + 0.08)
+            fill(
+              [
+                court(lateral, along), court(overlap, along),
+                court(overlap, lap), court(lateral, lap),
+              ],
+              r, g, b
+            )
+            lateral = edge
+          }
           along = end
         }
       }

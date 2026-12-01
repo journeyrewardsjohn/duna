@@ -114,17 +114,45 @@ describe("court corners", () => {
     expect(corners?.[2]).toEqual({ x: 0.9, y: 0.9 });
   });
 
-  it("orders each sideline by which end is nearer, whatever order it arrives in", () => {
+  it("turns both sidelines round together when they arrive far end first", () => {
     const corners = courtCorners(
       court({
         leftSideline: [
           { x: 0.4, y: 0.5 },
           { x: 0.1, y: 0.9 },
         ],
+        rightSideline: [
+          { x: 0.6, y: 0.5 },
+          { x: 0.9, y: 0.9 },
+        ],
       }),
     );
     expect(corners?.[0]).toEqual({ x: 0.4, y: 0.5 });
+    expect(corners?.[1]).toEqual({ x: 0.6, y: 0.5 });
+    expect(corners?.[2]).toEqual({ x: 0.9, y: 0.9 });
     expect(corners?.[3]).toEqual({ x: 0.1, y: 0.9 });
+  });
+
+  it("keeps the same end line's corners together on a court seen from a corner", () => {
+    // The near sideline runs away up the frame; the far one runs across it
+    // and is higher at its "near" end than the near sideline's far end.
+    const corners = courtCorners(
+      court({
+        leftSideline: [
+          { x: 0.2, y: 0.95 },
+          { x: 0.05, y: 0.55 },
+        ],
+        rightSideline: [
+          { x: 0.95, y: 0.7 },
+          { x: 0.6, y: 0.5 },
+        ],
+      }),
+    );
+    // Far-left, far-right, near-right, near-left.
+    expect(corners?.[0]).toEqual({ x: 0.05, y: 0.55 });
+    expect(corners?.[1]).toEqual({ x: 0.6, y: 0.5 });
+    expect(corners?.[2]).toEqual({ x: 0.95, y: 0.7 });
+    expect(corners?.[3]).toEqual({ x: 0.2, y: 0.95 });
   });
 
   it("gives nothing without both sidelines", () => {
