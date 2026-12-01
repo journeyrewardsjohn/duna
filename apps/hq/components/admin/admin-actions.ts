@@ -17,6 +17,8 @@ async function run<T>(
   action: string,
   path: string,
   perform: (caller: Awaited<ReturnType<typeof getServerCaller>>) => Promise<T>,
+  /** Refusals whose message the API wrote for people, beyond BAD_REQUEST. */
+  said?: readonly string[],
 ): Promise<SetupResult<T>> {
   const { requestId } = await getServerContext();
   try {
@@ -42,9 +44,16 @@ async function run<T>(
     log.warn("hq.admin.action_failed", { action, code });
     return {
       ok: false,
-      code: code === "BAD_REQUEST" ? "invalid" : "failed",
+      code:
+        code === "BAD_REQUEST"
+          ? "invalid"
+          : code === "CONFLICT"
+            ? "conflict"
+            : "failed",
       message:
-        code === "BAD_REQUEST" && error instanceof Error && error.message
+        (code === "BAD_REQUEST" || (said && said.includes(code))) &&
+        error instanceof Error &&
+        error.message
           ? error.message
           : "Something went wrong on our side. Nothing was changed; try again.",
       reference: requestId,
@@ -106,4 +115,69 @@ export async function reviewGuardianAction(input: {
     });
     return { minorId: input.minorId };
   });
+}
+
+const uuid = (value: string) =>
+  /^[0-9a-f-]{36}$/i.test(value) ? value : crypto.randomUUID();
+/** The stream list's refusals are written for the person reading them. */
+const streamHostRefusals = ["CONFLICT", "NOT_FOUND"] as const;
+
+/** Allows stream links from a host. The person has confirmed it. */
+export async function addStreamHostAction(input: {
+  readonly hostPattern: string;
+  readonly service: string;
+  readonly mode: "embed" | "open-outside";
+  readonly embedTemplate?: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<
+  SetupResult<{ readonly hostPattern: string; readonly changed: boolean }>
+> {
+  return run(
+    "streamHosts.add",
+    "/admin/stream-services",
+    async (caller) => {
+      const result = await caller.admin.streamHosts.add({
+        hostPattern: input.hostPattern,
+        service: input.service,
+        mode: input.mode,
+        embedTemplate: input.mode === "embed" ? input.embedTemplate : undefined,
+        reason: input.reason.trim(),
+        confirmed: true,
+        idempotencyKey: uuid(input.idempotencyKey),
+      });
+      return { hostPattern: result.hostPattern, changed: result.changed };
+    },
+    streamHostRefusals,
+  );
+}
+
+/** Turns a host off or on, or removes it. The person has confirmed it. */
+export async function changeStreamHostAction(input: {
+  readonly id: string;
+  readonly to: "on" | "off" | "removed";
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<SetupResult<{ readonly hostPattern: string }>> {
+  return run(
+    `streamHosts.${input.to}`,
+    "/admin/stream-services",
+    async (caller) => {
+      const base = {
+        id: input.id,
+        reason: input.reason.trim(),
+        confirmed: true as const,
+        idempotencyKey: uuid(input.idempotencyKey),
+      };
+      const result =
+        input.to === "removed"
+          ? await caller.admin.streamHosts.remove(base)
+          : await caller.admin.streamHosts.setActive({
+              ...base,
+              active: input.to === "on",
+            });
+      return { hostPattern: result.hostPattern };
+    },
+    streamHostRefusals,
+  );
 }

@@ -21,10 +21,7 @@ export default async function EventOverviewPage({
       loaded={loaded}
       tab="overview"
     >
-      <EventOverview
-        permissions={loaded.context.permissions}
-        view={loaded.view}
-      />
+      <EventOverview view={loaded.view} />
     </EventScreen>
   );
 }

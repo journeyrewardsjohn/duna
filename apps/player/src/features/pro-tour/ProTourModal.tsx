@@ -49,6 +49,7 @@ import { MobilePredictionMarketSheet } from "../predictions/MobilePredictionMark
 import { MobileTournamentMarkets } from "../predictions/MobileTournamentMarkets";
 import { ProTourMatchCard } from "./ProTourMatchCard";
 import { styles } from "../../legacy/styles";
+import { BackControl, CloseControl } from "../../shared/BackControl";
 
 function ProTourSectionTitle({
   eyebrow,
@@ -946,13 +947,11 @@ export function ProTourModal({
           {selectedSlug ? (
             <>
               <View style={styles.proMobileDetailHeader}>
-                <Pressable
-                  accessibilityLabel="Back to Pro Tour events"
+                <BackControl
+                  appearance="light"
                   onPress={backToEvents}
-                  style={styles.proMobileHeaderButton}
-                >
-                  <Text style={styles.proMobileHeaderButtonText}>‹</Text>
-                </Pressable>
+                  to="Pro Tour"
+                />
                 <View style={styles.proMobileDetailHeaderCopy}>
                   <Text style={styles.proMobileDetailHeaderEyebrow}>
                     {event?.live || selectedSummary?.live
@@ -966,13 +965,11 @@ export function ProTourModal({
                     {event?.name ?? selectedSummary?.name ?? "Event"}
                   </Text>
                 </View>
-                <Pressable
-                  accessibilityLabel="Close Pro Tour"
+                <CloseControl
+                  appearance="light"
+                  label="Close Pro Tour"
                   onPress={handleClose}
-                  style={styles.proMobileHeaderButton}
-                >
-                  <Text style={styles.proMobileHeaderCloseText}>×</Text>
-                </Pressable>
+                />
               </View>
 
               {event && (
@@ -1166,13 +1163,11 @@ export function ProTourModal({
                   </Text>
                   <Text style={styles.proMobileHubTitle}>Pro Tour</Text>
                 </View>
-                <Pressable
-                  accessibilityLabel="Close Pro Tour"
+                <CloseControl
+                  appearance="light"
+                  label="Close Pro Tour"
                   onPress={handleClose}
-                  style={styles.proMobileHeaderButton}
-                >
-                  <Text style={styles.proMobileHeaderCloseText}>×</Text>
-                </Pressable>
+                />
               </View>
               <ScrollView
                 contentContainerStyle={styles.proMobileHubContent}

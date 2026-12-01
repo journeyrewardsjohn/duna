@@ -18,6 +18,7 @@ import { selectionHaptic, successHaptic } from "../../shared/haptics";
 import { mobilePredictionPercent } from "./prediction-format";
 import { MobilePredictionChart } from "./MobilePredictionChart";
 import { styles } from "../../legacy/styles";
+import { CloseControl } from "../../shared/BackControl";
 
 export function MobilePredictionMarketSheet({
   client,
@@ -124,13 +125,11 @@ export function MobilePredictionMarketSheet({
               {market.title}
             </Text>
           </View>
-          <Pressable
-            accessibilityLabel="Close prediction market"
+          <CloseControl
+            appearance="light"
+            label="Close prediction market"
             onPress={onClose}
-            style={styles.proMobileHeaderButton}
-          >
-            <Text style={styles.proMobileHeaderCloseText}>×</Text>
-          </Pressable>
+          />
         </View>
         <ScrollView
           contentContainerStyle={styles.mobilePredictionSheetContent}

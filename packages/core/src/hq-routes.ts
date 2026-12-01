@@ -84,6 +84,7 @@ export const hqRoutes = {
   eventCreate: "/events/create",
   event: "/events/[sessionId]",
   eventEntries: "/events/[sessionId]/entries",
+  eventDesk: "/events/[sessionId]/desk",
   eventSchedule: "/events/[sessionId]/schedule",
   eventBrackets: "/events/[sessionId]/brackets",
   eventMoney: "/events/[sessionId]/money",
@@ -196,6 +197,8 @@ export const hqRoutes = {
   adminMessagingSafety: "/admin/messaging-safety",
   adminOrganization: "/admin/organizations/[organizationId]",
   adminSupport: "/admin/support",
+  /** The services a pasted live-stream link may come from (Super Admin). */
+  adminStreamServices: "/admin/stream-services",
   adminVideo: "/admin/video",
   /** Generic admin module page; prefer hqAdminModuleHref(slug). */
   adminModule: "/admin/[module]",

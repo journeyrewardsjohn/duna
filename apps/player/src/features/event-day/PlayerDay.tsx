@@ -7,7 +7,7 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { report } from "@duna/observability";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   ErrorState,
@@ -27,7 +27,8 @@ import {
 import { usePlayerRuntime } from "../../../runtime";
 import { Button } from "../messages/parts";
 import { eventDayView } from "./day-model";
-import { Section, SurfaceTopRow, TeamAvatars } from "./parts";
+import { RouteFocusContext, useShell } from "../../app/ShellContext";
+import { MatchLink, Section, SurfaceTopRow, TeamAvatars } from "./parts";
 import { previewSubjectDay } from "./preview-event-day";
 import { subjectKey, type DaySubject } from "./PlayerDay.subject";
 
@@ -120,6 +121,8 @@ export function PlayerDay({
   readonly topInset?: number;
 }) {
   const runtime = usePlayerRuntime();
+  const shell = useShell();
+  const focused = useContext(RouteFocusContext);
   const { colors, tokens } = useTheme();
   const reader = runtime.publicClient ?? runtime.client;
   const preview = runtime.mode === "preview";
@@ -161,7 +164,13 @@ export function PlayerDay({
         throw reason;
       }
     },
-    { enabled: !preview && Boolean(reader), baseMs: 10_000, resetKey: key },
+    {
+      // Covered by a pushed screen, it keeps what it shows and reads again
+      // when the person comes back to it.
+      enabled: !preview && focused && Boolean(reader),
+      baseMs: 10_000,
+      resetKey: key,
+    },
   );
 
   const view = useMemo(
@@ -338,19 +347,25 @@ export function PlayerDay({
           <Section title="Today">
             <View>
               {today.map((row, index) => (
-                <TimelineRow
-                  detail={row.detail}
+                <MatchLink
                   key={row.id}
-                  last={index === today.length - 1}
-                  state={row.state}
-                  status={
-                    <StatusChip size="sm" tone={row.status.tone}>
-                      {row.status.text}
-                    </StatusChip>
-                  }
-                  time={row.time}
-                  title={row.title}
-                />
+                  label={`${row.time}. ${row.title}. ${row.detail}. ${row.status.text}.`}
+                  onOpen={() => shell.openEventMatch(slug, row.id)}
+                  testID={`player-match-${row.id}`}
+                >
+                  <TimelineRow
+                    detail={row.detail}
+                    last={index === today.length - 1}
+                    state={row.state}
+                    status={
+                      <StatusChip size="sm" tone={row.status.tone}>
+                        {row.status.text}
+                      </StatusChip>
+                    }
+                    time={row.time}
+                    title={row.title}
+                  />
+                </MatchLink>
               ))}
             </View>
           </Section>
@@ -381,19 +396,25 @@ export function PlayerDay({
           <Section title="Results">
             <View>
               {results.map((row, index) => (
-                <TimelineRow
-                  detail={row.detail}
+                <MatchLink
                   key={row.id}
-                  last={index === results.length - 1}
-                  state="done"
-                  status={
-                    <StatusChip size="sm" tone={row.status.tone}>
-                      {row.status.text}
-                    </StatusChip>
-                  }
-                  time={row.time}
-                  title={row.title}
-                />
+                  label={`${row.time}. ${row.title}. ${row.detail}. ${row.status.text}.`}
+                  onOpen={() => shell.openEventMatch(slug, row.id)}
+                  testID={`player-result-${row.id}`}
+                >
+                  <TimelineRow
+                    detail={row.detail}
+                    last={index === results.length - 1}
+                    state="done"
+                    status={
+                      <StatusChip size="sm" tone={row.status.tone}>
+                        {row.status.text}
+                      </StatusChip>
+                    }
+                    time={row.time}
+                    title={row.title}
+                  />
+                </MatchLink>
               ))}
             </View>
           </Section>

@@ -44,6 +44,12 @@ export type PlayerDeepLink =
       /** `players`: the event's player search. */
       readonly view: "day" | "players";
     }
+  /** A match of an event (M-NAV): `duna://events/<slug>/matches/<id>`. */
+  | {
+      readonly kind: "event-match";
+      readonly slug: string;
+      readonly matchId: string;
+    }
   | {
       readonly kind: "live-activity";
       readonly tab: LiveActivityDestination;
@@ -100,6 +106,16 @@ export function parsePlayerDeepLink(
   if (courtVenueId) return { kind: "court", venueId: courtVenueId };
   if (url === "duna://find" || url?.startsWith("duna://find?")) {
     return { kind: "find" };
+  }
+  const eventMatch =
+    url?.match(/^duna:\/\/events\/([^/?#]+)\/matches\/([^/?#]+)/) ??
+    url?.match(/^https?:\/\/[^/]+\/events\/([^/?#]+)\/matches\/([^/?#]+)/);
+  if (eventMatch?.[1] && eventMatch[2]) {
+    return {
+      kind: "event-match",
+      slug: eventMatch[1],
+      matchId: eventMatch[2],
+    };
   }
   // Every Duna Live notice (event live, up soon, court changed, time
   // changed, called to court, result and next) links to the event's day.
@@ -163,11 +179,21 @@ export function deepLinkNavigation(link: PlayerDeepLink): ShellAction | null {
     case "find":
       return { type: "open", route: "discover" };
     case "event-day":
-      // Back from the day returns to Play (its tab's root).
+      // Opened cold, the day sits on Play and the search on the day
+      // (`route-parents.ts`); opened warm, Back returns to where the
+      // person was.
       return {
         type: "open",
         route: link.view === "players" ? "eventPlayers" : "eventDay",
         targetId: safeDecode(link.slug),
+      };
+    case "event-match":
+      // Opened cold, the match sits on its event's day.
+      return {
+        type: "open",
+        route: "eventMatch",
+        targetId: safeDecode(link.slug),
+        subject: safeDecode(link.matchId),
       };
     case "booking":
       // The booking opens as a sheet over Plans.
@@ -221,6 +247,17 @@ export function internalPathTarget(href: string): InternalPathTarget {
       return { kind: "browser" };
     }
   }
+  const liveMatch = path.match(/^\/events\/([^/?#]+)\/matches\/([^/?#]+)/);
+  if (liveMatch?.[1] && liveMatch[2])
+    return {
+      kind: "navigate",
+      action: {
+        type: "open",
+        route: "eventMatch",
+        targetId: safeDecode(liveMatch[1]),
+        subject: safeDecode(liveMatch[2]),
+      },
+    };
   const liveDay = path.match(
     /^\/events\/([^/?#]+)\/(my-day|players)(?:[/?#]|$)/,
   );

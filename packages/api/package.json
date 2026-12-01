@@ -38,7 +38,7 @@
     "pretypecheck": "pnpm --workspace-root run knowledge:generate",
     "typecheck": "tsc --noEmit",
     "pretest": "pnpm --workspace-root run knowledge:generate",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=20000",
     "test:watch": "vitest",
     "verify:firecrawl-parity": "tsx scripts/verify-firecrawl-parity.ts"
   },

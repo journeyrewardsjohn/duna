@@ -24,6 +24,7 @@ import {
 import { priceConsumerOrder, type PricedOrderItem } from "@duna/pricing";
 import { isDatabaseConfigured } from "@duna/db";
 import { databaseRepository } from "./database-repository";
+import { isLiveDemoDay, liveDemoDaySummary } from "./services/live/demo-day";
 import { membershipPlanOffers } from "./membership";
 import type {
   DunaRepository,
@@ -39,7 +40,11 @@ export const demoRepository = {
     eventBySlug: (slug: string) =>
       mutableEvents
         .filter((event) => event.slug === slug)
-        .map((event) => withEventLifecycle(event))[0],
+        .map((event) => withEventLifecycle(event))[0] ??
+      // The demo tournament day (Duna Live) is reached by its address only.
+      (isLiveDemoDay({ slug })
+        ? withEventLifecycle(liveDemoDaySummary())
+        : undefined),
     venues: () => demoVenues,
     players: (limit: number) => demoPeople.slice(0, limit),
     playerByHandle: (handle: string) =>
@@ -52,7 +57,11 @@ export const demoRepository = {
       player: demoPlayer,
       metrics: playerMetrics,
       bookings: demoBookings,
-      events: mutableEvents.map((event) => withEventLifecycle(event)),
+      events: [
+        ...mutableEvents.map((event) => withEventLifecycle(event)),
+        // The demo player is entered in the demo tournament day.
+        withEventLifecycle(liveDemoDaySummary()),
+      ],
       feed: demoFeed,
       recentMatches: mutableMatches.slice(0, 3),
       walletBalanceMinor: demoWalletBalanceMinor(),

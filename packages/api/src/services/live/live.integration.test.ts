@@ -1507,6 +1507,26 @@ describe("E. reads", () => {
     expect(hiddenDraw.divisions.map((d) => d.name)).not.toContain("Women");
   });
 
+  it("names the venue on the snapshot and finds a match's public event, never a draft's", async () => {
+    const snapshot = await api().public.live.snapshot({ slug: live.slug });
+    if (!snapshot.changed) throw new Error("expected a snapshot");
+    expect(snapshot.event.venueId).toBe(live.venue);
+    const match = snapshot.divisions[0]!.matches[0]!;
+    await expect(
+      api().public.live.matchEvent({ matchId: match.id }),
+    ).resolves.toEqual({ slug: live.slug, divisionId: match.divisionId });
+    await expect(
+      api().public.live.matchEvent({ matchId: crypto.randomUUID() }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    // An event the public cannot see yet does not give its address away.
+    await pg.query(`update sessions set status = 'draft' where id = $1`, [
+      live.session,
+    ]);
+    await expect(
+      api().public.live.matchEvent({ matchId: match.id }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
   it("stores a signed-in person's follows and sends them nothing they did not ask for", async () => {
     const fan = api(person(live.spectator)).player.live;
     await expect(

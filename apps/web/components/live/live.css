@@ -1,0 +1,761 @@
+/*
+ * Duna Live on the web (SITE-LIVE): the event's live pages and "my day".
+ * Layout only, from Tideline tokens; every surface, chip, table, bracket and
+ * floating part is a design-system component. White page, one dark button a
+ * view, Solar only where a match is in play (the kit's live tone).
+ */
+@layer site {
+  /* White is the page (Tideline 5, rule 1). */
+  body.td.site:has(.live-page, .live-ground) {
+    --td-ground: var(--td-ground-site);
+    background: var(--td-ground-site);
+  }
+
+  .live-page {
+    padding-block: var(--td-space-6) var(--td-space-16);
+  }
+
+  /* Room for whatever floats on a phone, so the last line is never covered. */
+  @media (max-width: 759.98px) {
+    :is(.live-page, .live-ground):has(.live-fab) {
+      padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* The floating action is the one dark button: the site's thumb bar and
+       the page's own primary button step back. */
+    body.td.site:has(.live-page, .live-fab) .site-thumb,
+    .live-inpage-action {
+      display: none;
+    }
+
+    /* The court notice floats clear of the action under it. */
+    .live-myday__notice.td-npill.td-floating {
+      bottom: calc(166px + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  @media (min-width: 760px) {
+    .td-fab.live-fab {
+      display: none;
+    }
+  }
+
+  /* The site's link colour (a later layer) reaches the icon's stroke; the
+     label is already held by the kit. */
+  .td-fab--primary.live-fab .td-fab__icon {
+    color: var(--td-on-action);
+  }
+
+  /* A clock time stays on one line in the day's first column. */
+  :is(.live-page, .live-myday) .td-timeline__time {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+
+  .live-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--td-space-3);
+    padding-block-end: var(--td-space-5);
+  }
+
+  .td-section-headline.live-head__title {
+    font-size: clamp(32px, 5vw, 56px);
+    overflow-wrap: anywhere;
+  }
+
+  .live-head__meta {
+    margin: 0;
+    color: var(--td-text-2);
+  }
+
+  /* ---------- Section index ---------- */
+
+  .live-index {
+    position: sticky;
+    inset-block-start: var(--site-header-height, 68px);
+    z-index: 5;
+    border-bottom: 1px solid var(--td-line);
+    background: var(--td-ground-site);
+  }
+
+  .live-index__list {
+    display: flex;
+    gap: var(--td-space-6);
+    margin-block: 0;
+    padding-block: 0;
+    overflow-x: auto;
+    list-style: none;
+    scrollbar-width: none;
+  }
+
+  .live-index__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--td-size-target);
+    border-bottom: 2px solid transparent;
+    color: var(--td-text-2);
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover {
+      color: var(--td-text);
+    }
+
+    &[aria-current="page"] {
+      border-bottom-color: var(--td-text);
+      color: var(--td-text);
+    }
+  }
+
+  .live-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-4);
+    padding-block-start: var(--td-space-8);
+  }
+
+  .live-h2 {
+    margin: 0;
+    font: 500 24px/1.2 var(--td-font-ui);
+    letter-spacing: -0.01em;
+  }
+
+  .live-h3 {
+    margin: 0;
+    font: 600 16px/1.3 var(--td-font-ui);
+  }
+
+  .live-lead {
+    max-width: 62ch;
+    margin: 0;
+    color: var(--td-text-2);
+  }
+
+  .live-meta {
+    margin: 0;
+    color: var(--td-text-3);
+    font-size: 14px;
+  }
+
+  /* The state line keeps its height, so nothing moves when it speaks. */
+  .live-sync {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    margin: 0;
+
+    .td-sync {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+  }
+
+  .live-divisions ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--td-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .live-divisions__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--td-size-target);
+    padding-inline: var(--td-space-4);
+    border: 1px solid var(--td-line);
+    border-radius: var(--td-radius-pill);
+    color: var(--td-text-2);
+    font-weight: 500;
+    text-decoration: none;
+
+    &:hover {
+      border-color: var(--td-line-strong);
+      color: var(--td-text);
+    }
+
+    &[aria-current="true"] {
+      border-color: transparent;
+      background: var(--td-surface-sunken);
+      color: var(--td-text);
+    }
+  }
+
+  /* ---------- Event page: hero, live panel, host ---------- */
+
+  .live-hero {
+    padding-block-start: var(--td-space-4);
+  }
+
+  .live-hero__photo {
+    aspect-ratio: 4 / 5;
+    width: 100%;
+    max-height: min(72svh, 620px);
+
+    @media (min-width: 760px) {
+      aspect-ratio: 21 / 9;
+    }
+
+    .td-photowash__content {
+      gap: var(--td-space-3);
+      padding: var(--td-space-5);
+
+      @media (min-width: 760px) {
+        padding: var(--td-space-10);
+      }
+    }
+  }
+
+  .live-hero__photo--plain {
+    display: flex;
+    align-items: flex-end;
+    padding: var(--td-space-5);
+
+    @media (min-width: 760px) {
+      padding: var(--td-space-10);
+    }
+  }
+
+  .live-hero__caption {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--td-space-3);
+  }
+
+  .live-hero :is(.td-section-headline) {
+    overflow-wrap: anywhere;
+  }
+
+  .live-hero__meta {
+    margin: 0;
+    color: var(--td-on-sf-muted);
+    font-size: 17px;
+  }
+
+  .live-now-wrap {
+    padding-block-start: var(--td-space-3);
+  }
+
+  .live-now {
+    display: grid;
+    gap: var(--td-space-5);
+    align-items: center;
+    padding: var(--td-space-5);
+
+    @media (min-width: 900px) {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+      padding: var(--td-space-8);
+    }
+  }
+
+  .live-now__copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--td-space-2);
+  }
+
+  .live-now__title {
+    margin: 0;
+    font: 500 22px/1.2 var(--td-font-ui);
+    letter-spacing: -0.01em;
+  }
+
+  .live-now__lead,
+  .live-now__note {
+    margin: 0;
+    color: var(--td-on-sf-muted);
+    font-size: 14px;
+  }
+
+  .live-now__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--td-space-1);
+    min-height: var(--td-size-target);
+    font-weight: 500;
+  }
+
+  .live-now__score,
+  .live-now__next {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-2);
+  }
+
+  .live-now__team {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--td-space-4);
+    font-weight: 500;
+  }
+
+  .live-now__name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .live-now__sets {
+    display: inline-flex;
+    gap: var(--td-space-4);
+    font: 500 22px/1.2 var(--td-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .live-now__past {
+    color: var(--td-on-sf-muted);
+  }
+
+  .live-now__next-label {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .live-now__next-teams {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .live-host {
+    display: flex;
+    align-items: center;
+    gap: var(--td-space-3);
+    padding-block: var(--td-space-4);
+
+    p {
+      margin: 0;
+    }
+  }
+
+  .live-glance {
+    padding-block: var(--td-space-8) var(--td-space-4);
+  }
+
+  .live-glance__copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--td-space-4);
+  }
+
+  /* ---------- Bracket, pools, courts, schedule ---------- */
+
+  .live-bracket,
+  .live-courts,
+  .live-subject {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-8);
+    min-width: 0;
+  }
+
+  .live-bracket__section,
+  .live-path,
+  .live-pool,
+  .live-block,
+  .live-block__entry {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-3);
+    min-width: 0;
+  }
+
+  .live-path__list {
+    display: grid;
+    gap: var(--td-space-3);
+    max-width: 460px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The tree scrolls inside itself on a middling screen, never the page. */
+  .live-bracket .td-bracket {
+    max-width: 100%;
+  }
+
+  .live-pools {
+    display: grid;
+    gap: var(--td-space-8);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  }
+
+  .live-pool .td-pool,
+  .live-block .td-pool {
+    width: 100%;
+  }
+
+  .live-courts__map {
+    padding: var(--td-space-5);
+  }
+
+  .live-courts__grid {
+    display: grid;
+    gap: var(--td-space-3);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    .td-courtcard {
+      height: 100%;
+    }
+  }
+
+  .live-schedule__v {
+    color: var(--td-text-3);
+  }
+
+  .live-schedule__mine .td-timeline__title {
+    font-weight: 600;
+  }
+
+  .live-schedule .td-timeline__row {
+    scroll-margin-top: calc(var(--site-header-height, 68px) + 64px);
+  }
+
+  /* ---------- Find a player ---------- */
+
+  .live-search {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-3);
+    max-width: 720px;
+  }
+
+  .live-hits {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .live-hit {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--td-space-2) var(--td-space-3);
+    align-items: center;
+    min-height: var(--td-size-target-primary, 56px);
+    padding-block: var(--td-space-3);
+    border-bottom: 1px solid var(--td-line);
+    text-decoration: none;
+
+    > .td-statuschip {
+      grid-column: 2 / 3;
+      justify-self: start;
+    }
+
+    > svg {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+      color: var(--td-text-3);
+    }
+
+    @media (min-width: 620px) {
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+
+      > .td-statuschip {
+        grid-column: auto;
+      }
+
+      > svg {
+        grid-column: auto;
+        grid-row: auto;
+      }
+    }
+  }
+
+  .live-hit__who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .live-hit__name {
+    font-weight: 600;
+  }
+
+  .live-hit__team {
+    color: var(--td-text-2);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .live-search-plain {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--td-space-2);
+    align-items: center;
+    max-width: 720px;
+
+    input {
+      flex: 1 1 200px;
+      min-height: var(--td-size-target);
+      padding-inline: var(--td-space-3);
+      border: 1px solid var(--td-border-control);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface);
+      color: var(--td-text);
+      font: inherit;
+    }
+
+    button {
+      min-height: var(--td-size-target);
+      padding-inline: var(--td-space-4);
+      border: 1px solid var(--td-line-strong);
+      border-radius: var(--td-radius-pill);
+      background: transparent;
+      color: var(--td-text);
+      font: inherit;
+      font-weight: 500;
+    }
+  }
+
+  /* ---------- Follow ---------- */
+
+  .live-follow {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--td-space-2);
+  }
+
+  .live-follow__note {
+    margin: 0;
+    color: var(--td-text-2);
+    font-size: 14px;
+  }
+
+  .live-follow__error {
+    margin: 0;
+    color: var(--td-danger-text, var(--td-text));
+    font-size: 14px;
+  }
+
+  /* ---------- A player's day ---------- */
+
+  .live-rightnow {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--td-space-3);
+    padding: var(--td-space-5);
+
+    @media (min-width: 760px) {
+      padding: var(--td-space-8);
+    }
+  }
+
+  .live-rightnow__answer {
+    margin: 0;
+  }
+
+  .live-rightnow__where {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--td-space-2) var(--td-space-4);
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .live-rightnow__court {
+    font: 300 clamp(40px, 9vw, 64px) / 1 var(--td-font-ui);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .live-subject__team {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-2);
+  }
+
+  .live-subject__teamline {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- My day (the signed-in app) ---------- */
+
+  .live-app {
+    max-width: none;
+  }
+
+  .live-myday {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-8);
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+
+    @media (min-width: 760px) {
+      padding-bottom: var(--td-space-8);
+    }
+  }
+
+  .live-myday__hero {
+    display: grid;
+    gap: var(--td-space-5);
+    align-items: center;
+    padding: var(--td-space-5);
+
+    @media (min-width: 900px) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      padding: var(--td-space-10);
+    }
+  }
+
+  .live-myday__answer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--td-space-2);
+    min-width: 0;
+  }
+
+  .live-myday__event {
+    margin: 0;
+    color: var(--td-on-sf-muted);
+    font-size: 14px;
+  }
+
+  .live-myday__title {
+    margin: 0;
+    font: 500 22px/1.2 var(--td-font-brand);
+    letter-spacing: -0.01em;
+  }
+
+  /* The answer: a court number is Geist, never Jost (contract R2). */
+  .live-myday__court {
+    margin: 0;
+    font: 300 clamp(64px, 17vw, 128px) / 1 var(--td-font-ui);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+  }
+
+  .live-myday__when {
+    margin: 0;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .live-myday__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--td-space-2);
+    min-height: var(--td-size-target);
+    align-items: center;
+  }
+
+  .live-myday__up {
+    font-weight: 500;
+  }
+
+  .live-myday__hero .live-sync .td-chip {
+    --td-chip-ink: var(--td-on-sf);
+  }
+
+  .live-myday__body {
+    display: grid;
+    gap: var(--td-space-8);
+    align-items: start;
+
+    @media (min-width: 900px) {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: var(--td-space-12);
+    }
+  }
+
+  .live-myday__side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-8);
+    min-width: 0;
+  }
+
+  @media (min-width: 760px) {
+    .live-myday .td-fab.live-fab {
+      display: inline-flex;
+    }
+  }
+
+  /* ---------- The player home card ---------- */
+
+  .live-homecard {
+    display: grid;
+    gap: var(--td-space-3);
+    align-items: center;
+    padding: var(--td-space-5);
+
+    @media (min-width: 760px) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: var(--td-space-6);
+    }
+  }
+
+  .live-homecard__copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--td-space-1);
+    min-width: 0;
+  }
+
+  .live-homecard__event {
+    margin: 0;
+    color: var(--td-on-sf-muted);
+    font-size: 14px;
+  }
+
+  .live-homecard__answer {
+    margin: 0;
+    font: 500 22px/1.25 var(--td-font-ui);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .live-homecard__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--td-space-1);
+    min-height: var(--td-size-target);
+    font-weight: 500;
+  }
+
+  /* ---------- Loading: the shape of the answer ---------- */
+
+  .live-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--td-space-4);
+
+    .td-skel {
+      display: block;
+      border-radius: var(--td-radius-md);
+    }
+
+    .td-skel.live-skeleton__panel {
+      border-radius: var(--td-radius-panel);
+    }
+  }
+
+  .live-skeleton__panel {
+    width: 100%;
+    height: 320px;
+    border-radius: var(--td-radius-panel);
+  }
+
+  .live-skeleton__row {
+    width: 100%;
+    height: 72px;
+  }
+}

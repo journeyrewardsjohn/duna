@@ -197,6 +197,8 @@ export const liveEventRefSchema = z.object({
   title: z.string(),
   status: z.string(),
   timezone: z.string(),
+  /** The venue it is played at, for the venue's public court layout. */
+  venueId: id.optional(),
 });
 
 const dayEntry = z.object({
@@ -329,6 +331,13 @@ export const liveSnapshotSchema = z.discriminatedUnion("changed", [
     ),
   }),
 ]);
+
+/** Which public event a match belongs to (an old match address finds its page). */
+export const liveMatchEventInputSchema = z.object({ matchId: id });
+export const liveMatchEventSchema = z.object({
+  slug: z.string(),
+  divisionId: id,
+});
 
 // --- The desk -------------------------------------------------------------
 
@@ -675,3 +684,9 @@ export const liveChangeFeeSchema = z.object({
     underpaidMinor: z.number().int().nonnegative(),
   }),
 });
+
+/** The inferred answers, for the screens that render them. */
+export type LiveSnapshotAnswer = z.infer<typeof liveSnapshotSchema>;
+export type LiveEventDay = z.infer<typeof liveEventDaySchema>;
+export type LivePlayerEventDay = z.infer<typeof livePlayerEventDaySchema>;
+export type LiveEventPlayers = z.infer<typeof liveEventPlayersSchema>;

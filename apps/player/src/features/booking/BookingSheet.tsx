@@ -35,6 +35,7 @@ import {
   type Participant,
   type PaymentMethod,
 } from "./booking-machine";
+import { CloseControl } from "../../shared/BackControl";
 
 export type BookingSheetMode = "book" | "waitlist" | "cancel";
 
@@ -636,17 +637,7 @@ export function BookingSheet({
           <Text accessibilityRole="header" variant="phone-heading">
             {title}
           </Text>
-          {!busy ? (
-            <Pressable
-              accessibilityLabel="Close"
-              accessibilityRole="button"
-              hitSlop={12}
-              onPress={onClose}
-              style={styles.close}
-            >
-              <Icon name="close" size="control" />
-            </Pressable>
-          ) : null}
+          {!busy ? <CloseControl onPress={onClose} /> : null}
         </View>
         {body}
       </ScrollView>
@@ -660,12 +651,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-  },
-  close: {
-    minHeight: 44,
-    minWidth: 44,
-    alignItems: "center",
-    justifyContent: "center",
   },
   choice: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 52 },
   line: { gap: 2 },
