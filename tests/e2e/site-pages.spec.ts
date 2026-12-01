@@ -15,8 +15,8 @@ import { ORGANIZATION_PLANS } from "../../packages/core/src/organization-plans";
 import { expectAccessible } from "./personas/support/a11y";
 
 /**
- * The marketing pages on the Duna Design System (SITE-2,
- * docs/design/website.md §2.6–2.8, §3.4–3.7): clubs, coaches, pricing, the
+ * The marketing pages in Tideline 5 (SITE-V2, the approved site board;
+ * docs/design/tideline-5.md): clubs, coaches, pricing, the
  * apps, Sand Rating and the Pro Tour. Each renders with one h1 at desktop and
  * 375 px with no sideways scroll and no legacy stylesheet; reduced motion
  * shows end states; the pricing page prints exactly the plan tables; every
@@ -48,23 +48,29 @@ const PAGES: readonly FirstScreen[] = [
   {
     path: "/run-your-club",
     h1: "Run the whole club from one place.",
-    cta: (page: Page) =>
-      page
-        .getByRole("main")
-        .getByRole("link", { name: "Start your club free" }),
+    // On a phone the floating action is the page's dark button.
+    cta: (page: Page, viewport: Viewport) =>
+      viewport === PHONE
+        ? page.getByRole("main").getByRole("link", { name: "Start free" })
+        : page
+            .getByRole("main")
+            .getByRole("link", { name: "Start your club free" })
+            .first(),
   },
   {
     path: "/coaches",
     h1: "Your coaching day, in your pocket.",
-    cta: (page: Page) =>
-      page
-        .getByRole("main")
-        .getByRole("link", { name: "Start coaching on Duna" })
-        .first(),
+    cta: (page: Page, viewport: Viewport) =>
+      viewport === PHONE
+        ? page.getByRole("main").getByRole("link", { name: "Start coaching" })
+        : page
+            .getByRole("main")
+            .getByRole("link", { name: "Start coaching on Duna" })
+            .first(),
   },
   {
     path: "/pricing",
-    h1: "Simple to start. Clear as you grow.",
+    h1: "Free to start, on both sides of the net.",
     cta: (page: Page) => page.getByRole("radio", { name: "Yearly" }),
   },
   {
@@ -99,10 +105,14 @@ const FIRST_SCREENS: readonly FirstScreen[] = [
   {
     path: "/",
     h1: "Meet you at the net.",
-    cta: (page: Page) =>
-      page
-        .getByRole("search", { name: "Find a game" })
-        .getByRole("button", { name: "Search" }),
+    cta: (page: Page, viewport: Viewport) =>
+      viewport === PHONE
+        ? page
+            .getByRole("search", { name: "Find a game" })
+            .getByRole("button", { name: /^Search:/ })
+        : page
+            .getByRole("search", { name: "Find a game" })
+            .getByRole("button", { name: "Find a game" }),
   },
   ...PAGES,
 ];

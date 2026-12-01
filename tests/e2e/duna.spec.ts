@@ -94,8 +94,8 @@ test("mobile public navigation opens as a full-screen product sheet", async ({
     { width: 1024, height: 768 },
   ]) {
     await page.setViewportSize(viewport);
-    // A page still on the legacy header (the home page moved to app/(next)).
-    await page.goto("/rankings");
+    // A page still on the legacy header (home and rankings are in app/(next)).
+    await page.goto("/avp");
     await page.getByRole("button", { name: "Open navigation menu" }).click();
 
     const sheet = page.getByRole("dialog", {
@@ -181,7 +181,7 @@ test("public rankings and rating evidence stay open and responsive", async ({
   await expect(
     page
       .getByRole("navigation", { name: "Ranking system" })
-      .getByRole("link", { name: /Duna Sand Rating/ }),
+      .getByRole("link", { name: "Sand Rating", exact: true }),
   ).toHaveAttribute("href", "/rankings?view=duna&gender=women");
   await expectNoHorizontalOverflow(page);
 
@@ -269,7 +269,7 @@ test("light mode starts cleanly and the dark choice persists", async ({
   page,
 }) => {
   // The legacy header carries the theme control (home is in app/(next)).
-  await page.goto("/rankings");
+  await page.goto("/avp");
   const mobileMenu = page.getByRole("button", {
     name: "Open navigation menu",
   });

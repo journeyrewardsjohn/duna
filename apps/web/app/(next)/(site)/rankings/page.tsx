@@ -45,7 +45,6 @@ interface RankingsCountryOption {
   readonly href: string;
 }
 type WorldRow = PublicWorldRankings["world"][Gender][number];
-type DunaRow = PublicWorldRankings["duna"][Gender][number];
 
 function rankingHref(
   view: RankingView,

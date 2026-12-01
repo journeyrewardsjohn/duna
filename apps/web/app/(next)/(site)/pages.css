@@ -1541,7 +1541,7 @@
     .site-pplan__amount {
       margin: 0;
       font: 300 clamp(56px, 5.2vw, 72px) / 1 var(--td-font-ui);
-      letter-spacing: -0.04em;
+      letter-spacing: -0.03em;
 
       small {
         margin-inline-start: 6px;

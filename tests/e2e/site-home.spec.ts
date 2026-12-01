@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible } from "./personas/support/a11y";
 
 /**
- * The public site shell and home page on the Duna Design System (SITE-1,
- * docs/design/website.md §3.1, docs/design/web-shell.md): one h1 at every
- * width, the Where · When · What search reaching discovery with the
+ * The public site shell and home page in Tideline 5 (SITE-V2, the approved
+ * site board; docs/design/tideline-5.md, docs/design/web-shell.md): one h1 at
+ * every width, the Where · When · What search reaching discovery with the
  * parameters it reads, the remembered audience, end states under reduced
  * motion, no legacy stylesheet in the new document, and an accessibility scan.
  */
@@ -77,12 +77,11 @@ test.describe("Home page and site shell", () => {
         page.getByRole("search", { name: "Find a game" }),
       ).toBeVisible();
       for (const heading of [
-        "From finding a game to knowing your level.",
-        "Played somewhere we don’t know yet?",
-        "The same game, from the other side of the net.",
-        "Free to start, on both sides of the net.",
-        "Two apps. One game.",
-        "Better by the next rally.",
+        "Coming up on Duna",
+        "Book the last hour of light.",
+        "Three ways onto the sand",
+        "Follow every point from the sand.",
+        "Run a club, or coach?",
       ]) {
         await expect(
           page.getByRole("heading", { level: 2, name: heading }),
@@ -125,7 +124,10 @@ test.describe("Home page and site shell", () => {
     await expect(page.getByRole("button", { name: /^Where/ })).toContainText(
       "Hermosa Beach",
     );
-    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page
+      .getByRole("search", { name: "Find a game" })
+      .getByRole("button", { name: "Find a game", exact: true })
+      .click();
     await page.waitForURL(/\/discover\?/);
     const url = new URL(page.url());
     expect(url.searchParams.get("where")).toBe("place");
@@ -180,7 +182,8 @@ test.describe("Home page and site shell", () => {
   test("the phone search is a full-screen sheet", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
-    await page.getByRole("button", { name: /^When/ }).click();
+    // On a phone the dock is one line that says the search in words.
+    await page.getByRole("button", { name: /^Search:/ }).click();
     const sheet = page.getByRole("dialog", { name: "Find a game" });
     await expect(sheet).toBeVisible();
     const box = await sheet.boundingBox();
@@ -233,11 +236,14 @@ test.describe("Home page and site shell", () => {
     await expect(menu).toBeVisible();
     for (const name of [
       "Find a game",
-      "Add a score",
+      "Events",
       "For clubs",
       "For coaches",
-      "Pro Tour",
       "Pricing",
+      "Add a score",
+      "Sand Rating",
+      "Pro Tour",
+      "Get the app",
     ]) {
       await expect(
         menu.getByRole("navigation").getByRole("link", { name, exact: true }),
@@ -262,9 +268,9 @@ test.describe("Home page and site shell", () => {
     await expect(
       page.locator('[data-phase="armed"], [data-phase="play"]'),
     ).toHaveCount(0);
-    await expect(
-      page.getByText("Set won by Kai / Rio, 21–17").first(),
-    ).toBeAttached();
+    // The panels' examples are in the server's HTML, at rest.
+    await expect(page.getByText("Golden hour today")).toBeVisible();
+    await expect(page.getByText("Live on Court 1")).toBeVisible();
     await expect(page.locator(".site-photo__video")).toHaveCount(0);
     const longest = await page.evaluate(() =>
       Math.max(
@@ -322,6 +328,64 @@ test.describe("Home page and site shell", () => {
     const response = await request.get("/players", { maxRedirects: 0 });
     expect(response.status()).toBe(301);
     expect(response.headers().location).toMatch(/\/$/);
+  });
+
+  test("the phone floats one action, which opens the search, and it never covers the last line", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const action = page
+      .getByRole("link", { name: "Find a game" })
+      .and(page.locator(".site-fab"));
+    await expect(action).toBeVisible();
+    await expect(action).not.toHaveAttribute("data-collapsed", "");
+    // The label folds away after the first scroll and returns at the top.
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await expect(action).toHaveAttribute("data-collapsed", "");
+    // At the end of the page the footer's last line sits above the button.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const [button, lastLine] = await Promise.all([
+      action.boundingBox(),
+      page.locator(".site-footer__base > :last-child").boundingBox(),
+    ]);
+    expect(lastLine!.y + lastLine!.height).toBeLessThanOrEqual(button!.y);
+    await action.click();
+    await expect(
+      page.getByRole("dialog", { name: "Find a game" }),
+    ).toBeVisible();
+    // Under the sheet the floating action steps aside.
+    await expect(action).toBeHidden();
+    // From 760 px the page's own button is in view; nothing floats.
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(page.locator(".site-fab")).toBeHidden();
+  });
+
+  test("the events index answers, and an unknown event is a real 404", async ({
+    page,
+    request,
+  }) => {
+    const response = await page.goto("/events");
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Events on the sand.",
+    );
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      /\/events$/,
+    );
+    // Cards when events are listed, one plain panel when none are.
+    await expect(
+      page.locator(".site-cardgrid, .site-nothing").first(),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("contentinfo")
+        .getByRole("link", { name: "Events", exact: true }),
+    ).toHaveAttribute("href", "/events");
+    const missing = await request.get("/events/no-such-event-slug");
+    expect(missing.status()).toBe(404);
   });
 
   test("passes the accessibility scan", async ({ page }) => {

@@ -66,7 +66,7 @@ export const staticPublicPages = [
       "Book a court by the light: each court shows its free hours and when golden hour starts.",
       "Three ways onto the sand: join a game, book a court, or train with a coach.",
       "Follow events live: on event day a tournament page updates scores, courts and brackets as points are called.",
-      "Played somewhere Duna doesn't know yet? Add the court and your score at /add-score, no account needed.",
+      "Played somewhere Duna doesn't know yet? Add the court and your score at /add-score, no account needed, and see where your Sand Rating starts (how it works: /sand-rating).",
       "For clubs and coaches: bookings, programs, memberships and payments in one place. See /run-your-club, Duna Pro for coaches at /coaches, and the plans at /pricing.",
     ],
   },

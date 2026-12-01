@@ -8,6 +8,7 @@ import {
   StatusChip,
   Surface,
 } from "@duna/ui/tideline";
+import Image from "next/image";
 import Link from "@/components/site/site-link";
 import { ArrowLink, LinkButton } from "../link-button";
 import { siteLinks } from "../links";
@@ -161,13 +162,26 @@ function spotsText(session: RailSession): string {
 /** One listed game, clinic or event: its photograph, when, what and where. */
 export function SessionCard({ session }: { readonly session: RailSession }) {
   const price = priceText(session.price);
+  const art = cardArt(session);
   return (
     <Link className="site-gcard" href={session.href}>
       <PhotoWash
-        alt=""
         className="site-gcard__photo"
+        image={
+          art.startsWith("/") ? (
+            // Duna's own library: sized for the card by the optimiser.
+            <Image
+              alt=""
+              fill
+              sizes="(max-width: 899px) 248px, 25vw"
+              src={art}
+            />
+          ) : (
+            // The organiser's own upload: a plain lazy image in a fixed frame.
+            <img alt="" decoding="async" loading="lazy" src={art} />
+          )
+        }
         ratio="4 / 5"
-        src={cardArt(session)}
         wash="none"
       />
       <span className="site-gcard__when">

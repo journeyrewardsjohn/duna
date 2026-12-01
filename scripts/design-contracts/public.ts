@@ -106,9 +106,23 @@ export const publicWeb: SurfaceContract = {
     {
       kind: "includes",
       file: "apps/web/components/site/site-shell.tsx",
-      values: ['href="#main"', "<SiteHeader", "<SiteFooter", "<ThumbBar"],
+      values: ['href="#main"', "<SiteHeader", "<SiteFooter"],
+      message: "The site shell keeps its skip link, header and footer",
+    },
+    {
+      // Tideline 5: on a phone the page's one dark button floats.
+      kind: "includes",
+      file: "apps/web/components/site/site-fab.tsx",
+      values: ["<FloatingAction", 'className="site-fab"'],
       message:
-        "The site shell keeps its skip link, header, footer and phone thumb bar",
+        "The site's phone action is the design system's FloatingAction (docs/design/tideline-5.md)",
+    },
+    {
+      kind: "includes",
+      file: "apps/web/app/(next)/(site)/events/page.tsx",
+      values: ['canonical: "/events"', "ItemList"],
+      message:
+        "The events index keeps its canonical address and item list (the footer links to it)",
     },
     {
       kind: "includes",
@@ -157,6 +171,16 @@ export const publicWeb: SurfaceContract = {
       "apps/web/components/pro-tour-browser.tsx",
       "apps/web/components/pro-player-discovery.tsx",
       "apps/web/components/rating-backtest-chart.tsx",
+      // SITE-V2: the last marketing pages left (legacy), and the first
+      // rebuild's parts the approved board replaced.
+      "apps/web/app/(legacy)/about/page.tsx",
+      "apps/web/app/(legacy)/safety/page.tsx",
+      "apps/web/app/(legacy)/rankings/page.tsx",
+      "apps/web/components/editorial-page.tsx",
+      "apps/web/components/rankings-country-filter.tsx",
+      "apps/web/components/site/thumb-bar.tsx",
+      "apps/web/components/site/net-line.tsx",
+      "apps/web/components/site/home/story-scroller.tsx",
     ].map((path) => ({ kind: "absent" as const, path })),
     {
       kind: "includes",
@@ -248,11 +272,10 @@ export const publicWeb: SurfaceContract = {
         '"--duna-font-brand"',
         '"--duna-font-ui"',
         '"--duna-font-mono"',
-        'weight: "500"',
         'display: "swap"',
       ],
       message:
-        "apps/web/app/fonts.ts must expose Jost 500, Geist and Geist Mono as the --duna-font-* variables the Tideline font tokens read",
+        "apps/web/app/fonts.ts must expose Jost (the variable face: Light for site headlines, Medium for titles), Geist and Geist Mono as the --duna-font-* variables the Tideline font tokens read",
     },
     {
       kind: "includes",
