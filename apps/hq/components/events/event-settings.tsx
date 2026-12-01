@@ -21,7 +21,8 @@ import {
 } from "@/app/(next)/(hq)/events/actions";
 import { unwrap } from "../money/money-action-result";
 import { PageSection } from "../shell/page-header";
-import { CloseRegistration, failed } from "./event-actions";
+import { failed } from "./event-actions";
+import { CloseRegistration } from "./event-stages";
 import {
   instantToLocalInput,
   isCompetitionKind,

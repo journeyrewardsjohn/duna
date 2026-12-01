@@ -1,11 +1,7 @@
 "use server";
 
-import { log } from "@duna/observability";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import type { MoneyActionResult } from "@/components/money/money-action-result";
-import { isNotConfiguredAnswer } from "@/components/money/money-data";
-import type { EventCapability } from "@/components/events/events-capabilities";
 import {
   DEMO_EVENTS_COOKIE,
   isDemoEventId,
@@ -14,15 +10,21 @@ import {
   serializeDemoEvents,
   type DemoEventsStore,
 } from "@/components/events/events-demo";
+import { previewWords } from "@/components/events/desk-model";
 import { localInputToInstant } from "@/components/events/events-model";
 import {
   DRAW_FORMATS,
   type DrawFormat,
 } from "@/components/events/division-model";
 import type { StudioPayload } from "@/components/events/studio-model";
-import { getHqSession } from "@/components/shell/hq-session";
-import { getServerCaller, getServerContext } from "@/lib/api";
-import { isPermissionDenied } from "@/lib/permission-denied";
+import {
+  eventKey,
+  isDemoClub,
+  NotAvailableYet,
+  runEventAction,
+  type EventActionResult,
+} from "@/components/events/events-action-run";
+import { getServerCaller } from "@/lib/api";
 
 /**
  * Events' changes (H-EVENTS). Each is a person's confirmed action from the
@@ -34,113 +36,10 @@ import { isPermissionDenied } from "@/lib/permission-denied";
  * cookie in the person's own browser, so the workspace shows it.
  */
 
-type Result<T> = MoneyActionResult<T>;
-
-function codeOf(error: unknown): string | undefined {
-  const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === "string" ? code : undefined;
-}
-
-const plainCodes = new Set([
-  "BAD_REQUEST",
-  "CONFLICT",
-  "PRECONDITION_FAILED",
-  "NOT_FOUND",
-  "TOO_MANY_REQUESTS",
-]);
-
-const deniedWords = {
-  change:
-    "Your role can't change this event. Nothing was changed; the club's owner or a director can.",
-  money:
-    "Your role can't return money. Nothing was changed; the club's owner can.",
-  read: "Your role can't see this. Nothing was changed; the club's owner can.",
-} as const;
-
-/** A change the API cannot make yet, or the demo club cannot keep. */
-class NotAvailableYet extends Error {}
-
-function needsApi(capability: EventCapability, words: string): never {
-  log.info("hq.events.needs_api", { capability });
-  throw new NotAvailableYet(words);
-}
-
-async function run<T>(
-  action: string,
-  sessionId: string | undefined,
-  perform: () => Promise<T>,
-  options: {
-    readonly read?: boolean;
-    readonly denied?: keyof typeof deniedWords;
-  } = {},
-): Promise<Result<T>> {
-  const { requestId } = await getServerContext();
-  try {
-    const data = await perform();
-    if (!options.read) {
-      revalidatePath("/events");
-      if (sessionId) revalidatePath(`/events/${sessionId}`, "layout");
-    }
-    log.info(
-      options.read ? "hq.events.read_succeeded" : "hq.events.action_succeeded",
-      { action },
-    );
-    return { ok: true, data };
-  } catch (error) {
-    if (error instanceof NotAvailableYet) {
-      return {
-        ok: false,
-        code: "not-configured",
-        message: error.message,
-        reference: requestId,
-      };
-    }
-    if (isPermissionDenied(error)) {
-      log.info("hq.events.action_denied", { action });
-      return {
-        ok: false,
-        code: "denied",
-        message:
-          deniedWords[options.denied ?? (options.read ? "read" : "change")],
-        reference: requestId,
-      };
-    }
-    if (isNotConfiguredAnswer(error)) {
-      return {
-        ok: false,
-        code: "not-configured",
-        message:
-          "This isn't set up in this environment yet. Nothing was changed.",
-        reference: requestId,
-      };
-    }
-    const code = codeOf(error);
-    log.warn("hq.events.action_failed", { action, code: code ?? "unknown" });
-    const said =
-      code && plainCodes.has(code) && error instanceof Error && error.message
-        ? error.message
-        : undefined;
-    return {
-      ok: false,
-      code: "failed",
-      message: said
-        ? /Nothing was/.test(said)
-          ? said
-          : `${said} Nothing was changed.`
-        : "Something went wrong on our side. Nothing was changed; try again.",
-      reference: requestId,
-    };
-  }
-}
-
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const key = (value: string) =>
-  uuidPattern.test(value) ? value : crypto.randomUUID();
-
-async function isDemo() {
-  return (await getHqSession()).demo;
-}
+type Result<T> = EventActionResult<T>;
+const run = runEventAction;
+const key = eventKey;
+const isDemo = isDemoClub;
 
 async function updateDemo(change: (store: DemoEventsStore) => DemoEventsStore) {
   const jar = await cookies();
@@ -497,37 +396,100 @@ export async function moveMatchAction(input: {
   });
 }
 
+function finishedSets(sets: readonly (readonly [number, number])[]) {
+  const played = sets.filter(
+    ([home, away]) =>
+      Number.isInteger(home) &&
+      Number.isInteger(away) &&
+      home >= 0 &&
+      away >= 0 &&
+      home !== away,
+  );
+  if (played.length === 0) {
+    throw Object.assign(new Error("Enter at least one finished set."), {
+      code: "BAD_REQUEST",
+    });
+  }
+  return played.slice(0, 5).map(([home, away]) => [home, away] as [number, number]);
+}
+
+export interface ResultReview {
+  readonly headline: string;
+  readonly downstream: readonly string[];
+  readonly blocked: readonly string[];
+  readonly notes: readonly string[];
+  readonly canConfirm: boolean;
+  readonly previewHash: string;
+}
+
+/**
+ * What a result changes before it is saved: who wins and every later match
+ * whose teams it sets, changes or clears (`recordMatchResultPreview`).
+ */
+export async function reviewResultAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly sets: readonly (readonly [number, number])[];
+  readonly timeZone: string;
+}): Promise<Result<ResultReview>> {
+  return run(
+    "review_result",
+    undefined,
+    async () => {
+      const sets = finishedSets(input.sets);
+      if ((await isDemo()) && isDemoEventId(input.sessionId)) {
+        return {
+          headline: "The result updates the standings and the bracket.",
+          downstream: [],
+          blocked: [],
+          notes: ["The demo club keeps this result in your browser only."],
+          canConfirm: true,
+          previewHash: "demo-preview",
+        };
+      }
+      const caller = await getServerCaller();
+      const preview = await caller.operator.live.recordMatchResultPreview({
+        matchId: input.matchId,
+        result: { kind: "score", sets },
+      });
+      return {
+        ...previewWords(preview, input.timeZone),
+        canConfirm: preview.canConfirm,
+        previewHash: preview.previewHash,
+      };
+    },
+    { read: true },
+  );
+}
+
+/** Saves exactly the reviewed result; the bracket advances with it. */
 export async function recordResultAction(input: {
   readonly sessionId: string;
   readonly matchId: string;
   readonly sets: readonly (readonly [number, number])[];
+  readonly previewHash: string;
+  readonly reason: string;
   readonly idempotencyKey: string;
 }): Promise<Result<{ id: string }>> {
   return run("record_result", input.sessionId, async () => {
-    const sets = input.sets.filter(
-      ([home, away]) =>
-        Number.isInteger(home) &&
-        Number.isInteger(away) &&
-        home >= 0 &&
-        away >= 0 &&
-        home !== away,
-    );
-    if (sets.length === 0) {
-      throw Object.assign(new Error("Enter at least one finished set."), {
-        code: "BAD_REQUEST",
-      });
-    }
+    const sets = finishedSets(input.sets);
     if ((await isDemo()) && isDemoEventId(input.sessionId)) {
       await updateDemo((store) => ({
         ...store,
-        results: { ...store.results, [input.matchId]: sets.slice(0, 5) },
+        results: { ...store.results, [input.matchId]: sets },
       }));
       return { id: input.matchId };
     }
-    return needsApi(
-      "recordResult",
-      "Entering a result from HQ isn't available yet; scores come in as matches are scored courtside. Nothing was changed.",
-    );
+    const caller = await getServerCaller();
+    const result = await caller.operator.live.recordMatchResult({
+      matchId: input.matchId,
+      result: { kind: "score", sets },
+      previewHash: input.previewHash,
+      reason: reasonOf(input.reason, "Director entered the result in HQ."),
+      confirmed: true,
+      idempotencyKey: key(input.idempotencyKey),
+    });
+    return { id: result.match.id };
   });
 }
 
@@ -606,12 +568,84 @@ export async function cancelEventAction(input: {
   );
 }
 
+export interface FeeReview {
+  readonly currency: string;
+  readonly currentFeeMinor: number;
+  readonly entrants: readonly {
+    readonly team: string;
+    readonly payer: string;
+    readonly paidMinor: number;
+    /** Positive: paid more than the new fee. Negative: less. */
+    readonly differenceMinor: number;
+    readonly state: "paid" | "unpaid" | "complimentary" | "refunded";
+  }[];
+  readonly overpaidMinor: number;
+  readonly underpaidMinor: number;
+  readonly previewHash: string;
+}
+
+/** Who paid what against the new fee. Owners and directors only. */
+export async function reviewFeeAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly feeMinor: number;
+}): Promise<Result<FeeReview>> {
+  return run(
+    "review_fee",
+    undefined,
+    async () => {
+      if (!Number.isInteger(input.feeMinor) || input.feeMinor < 0) {
+        throw Object.assign(new Error("Enter a fee of zero or more."), {
+          code: "BAD_REQUEST",
+        });
+      }
+      if ((await isDemo()) && isDemoEventId(input.sessionId)) {
+        return {
+          currency: "USD",
+          currentFeeMinor: input.feeMinor,
+          entrants: [],
+          overpaidMinor: 0,
+          underpaidMinor: 0,
+          previewHash: "demo-preview",
+        };
+      }
+      const caller = await getServerCaller();
+      const preview = await caller.operator.live.changeDivisionFeePreview({
+        divisionId: input.divisionId,
+        entryFeeMinor: input.feeMinor,
+      });
+      return {
+        currency: preview.currency,
+        currentFeeMinor: preview.currentFeeMinor,
+        entrants: preview.entrants.map((entry) => ({
+          team: entry.teamName,
+          payer: entry.payerName,
+          paidMinor: entry.paidMinor,
+          differenceMinor: entry.differenceMinor,
+          state: entry.state,
+        })),
+        overpaidMinor: preview.totals.overpaidMinor,
+        underpaidMinor: preview.totals.underpaidMinor,
+        previewHash: preview.previewHash,
+      };
+    },
+    { read: true, denied: "money" },
+  );
+}
+
+/**
+ * Changes the fee for entries from now on. No money moves: the answer says
+ * how many entrants paid more or less than the new fee, for a person to
+ * refund or collect.
+ */
 export async function changeFeeAction(input: {
   readonly sessionId: string;
   readonly divisionId: string;
   readonly feeMinor: number;
+  readonly previewHash: string;
+  readonly reason: string;
   readonly idempotencyKey: string;
-}): Promise<Result<{ id: string }>> {
+}): Promise<Result<{ id: string; overpaid: number; underpaid: number }>> {
   return run(
     "change_fee",
     input.sessionId,
@@ -626,12 +660,22 @@ export async function changeFeeAction(input: {
           ...store,
           fees: { ...store.fees, [input.divisionId]: input.feeMinor },
         }));
-        return { id: input.divisionId };
+        return { id: input.divisionId, overpaid: 0, underpaid: 0 };
       }
-      return needsApi(
-        "changeFee",
-        "Changing a fee after people entered isn't available yet; set fees in the event studio before entries open. Nothing was changed.",
-      );
+      const caller = await getServerCaller();
+      const result = await caller.operator.live.changeDivisionFee({
+        divisionId: input.divisionId,
+        entryFeeMinor: input.feeMinor,
+        previewHash: input.previewHash,
+        reason: reasonOf(input.reason, "Director changed the entry fee."),
+        confirmed: true,
+        idempotencyKey: key(input.idempotencyKey),
+      });
+      return {
+        id: result.divisionId,
+        overpaid: result.toSettle.overpaidEntrants,
+        underpaid: result.toSettle.underpaidEntrants,
+      };
     },
     { denied: "money" },
   );
@@ -781,11 +825,17 @@ export async function shareNoteAction(input: {
 
 /* ───────────────────────────── Messaging ───────────────────────────── */
 
+/**
+ * Hands the text to Concierge as a Send review for everyone entered.
+ * Nothing is sent: a person confirms that review in the Inbox, where
+ * consent, quiet hours, blocks and the guardian rule apply.
+ */
 export async function messageEntrantsAction(input: {
   readonly sessionId: string;
+  readonly divisionId?: string;
   readonly body: string;
   readonly idempotencyKey: string;
-}): Promise<Result<{ id: string }>> {
+}): Promise<Result<{ conversationId: string }>> {
   return run("message_entrants", input.sessionId, async () => {
     if (input.body.trim().length < 2) {
       throw Object.assign(new Error("Write the message first."), {
@@ -797,10 +847,14 @@ export async function messageEntrantsAction(input: {
         "The demo club doesn't send messages. Nothing was sent.",
       );
     }
-    return needsApi(
-      "messageEntrants",
-      "Duna can't send to every entrant from here yet. Nothing was sent; use your own Messages or email app.",
-    );
+    const caller = await getServerCaller();
+    const result = await caller.operator.live.messageEntrants({
+      sessionId: input.sessionId,
+      ...(input.divisionId ? { divisionId: input.divisionId } : {}),
+      text: input.body.trim().slice(0, 4_000),
+      kind: "conversation",
+    });
+    return { conversationId: result.conversationId };
   });
 }
 

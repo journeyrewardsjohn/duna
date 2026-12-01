@@ -17,13 +17,16 @@ function routerPaths(): string[] {
   return Object.keys(definition?.procedures ?? {});
 }
 
-const actionsSource = () =>
+const source = (file: string) =>
   readFileSync(
     fileURLToPath(
-      new URL("../../app/(next)/(hq)/events/actions.ts", import.meta.url),
+      new URL(`../../app/(next)/(hq)/events/${file}`, import.meta.url),
     ),
     "utf8",
   );
+/** The event workspace's actions and the event-day desk's. */
+const actionsSource = () =>
+  ["actions.ts", "live-actions.ts"].map(source).join("\n");
 
 describe("events capability switches", () => {
   it("turns a feature on only when its procedure exists", () => {
@@ -33,8 +36,10 @@ describe("events capability switches", () => {
       changeFee: false,
     });
     const on = capabilitiesFrom([
-      "operator.events.recordMatchResult",
-      "operator.events.changeDivisionFee.preview",
+      "operator.live.recordMatchResult",
+      "operator.live.changeDivisionFee",
+      // A longer name is another procedure, not this one.
+      "operator.live.messageEntrantsPreview",
     ]);
     expect(on.recordResult).toBe(true);
     expect(on.changeFee).toBe(true);
@@ -47,46 +52,40 @@ describe("events capability switches", () => {
     expect(demoCapabilities.messageEntrants).toBe(false);
   });
 
-  it("never has a switch on while its action still answers “needs API”", () => {
-    const source = actionsSource();
-    const pattern = /needsApi\(\s*"(\w+)"/g;
-    // The pattern recognises a waiting action, across lines too.
-    expect([
-      ...'needsApi(\n  "changeFee", "…")'.matchAll(pattern),
-    ]).toHaveLength(1);
-    const waiting = [...source.matchAll(pattern)].map(
-      (match) => match[1] as EventCapability,
-    );
-    expect(waiting.length).toBeGreaterThan(0);
-    for (const capability of waiting) {
-      expect(Object.keys(EVENT_CAPABILITY_PROCEDURES)).toContain(capability);
-    }
-    const paths = routerPaths();
-    expect(paths).toContain("operator.sessionDetail");
-    const live = capabilitiesFrom(paths);
-    for (const capability of waiting) {
-      expect(
-        live[capability],
-        `${capability} is on (its procedure exists) but its action still answers "needs API": wire the action to ${EVENT_CAPABILITY_PROCEDURES[capability]}`,
-      ).toBe(false);
-    }
-    // And every switch that is on is wired: its action calls the procedure.
+  it("has every switch on against today's router, each wired to its procedure", () => {
+    const text = actionsSource();
+    // No action answers "needs API" any more: the three procedures landed.
+    expect(text).not.toMatch(/needsApi\(/);
+    const live = capabilitiesFrom(routerPaths());
+    expect(live).toEqual({
+      messageEntrants: true,
+      recordResult: true,
+      changeFee: true,
+    });
     for (const [capability, path] of Object.entries(
       EVENT_CAPABILITY_PROCEDURES,
     ) as [EventCapability, string][]) {
-      if (!live[capability]) continue;
       expect(
-        source,
+        text,
         `${capability} is on: an action must call ${path}`,
       ).toContain(`caller.${path}(`);
     }
+    // A result and a fee change are saved only with the hash of the review
+    // the person read: the server refuses anything that moved since.
+    expect(text).toContain("caller.operator.live.recordMatchResultPreview(");
+    expect(text).toContain("caller.operator.live.changeDivisionFeePreview(");
+    expect(text.match(/previewHash: input\.previewHash/g)!.length).toBe(3);
   });
 
   it("calls only procedures the API router serves", () => {
     const paths = new Set(routerPaths());
     const called = [
       ...new Set(
-        [...actionsSource().matchAll(/caller\.(operator\.[\w.]+)\(/g)].map(
+        [
+          ...actionsSource().matchAll(
+            /caller\.((?:operator|public)\.[\w.]+)\(/g,
+          ),
+        ].map(
           (match) => match[1]!,
         ),
       ),

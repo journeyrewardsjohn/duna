@@ -1,30 +1,30 @@
 /**
- * Events' capability switches: one per feature whose backend procedure has
- * not landed yet. A feature is offered (its button, its row action) only
- * when its procedure exists in the API router, so nothing in production
- * leads to a dead end, and each turns on by itself when a backend package
- * adds the procedure. Demo mode keeps them on: its changes live in the
- * person's own browser. Pure: the server reads the router's procedure paths
- * and passes them in (`events-data.ts`).
+ * Events' capability switches: one per feature that is offered only when
+ * its procedure exists in the API router, so nothing in production leads to
+ * a dead end. All three are Duna Live procedures (`operator.live.*`,
+ * docs/product/duna-live.md) and are served today; a switch goes off by
+ * itself if a deployment's router does not have the procedure. Demo mode
+ * keeps them on: its changes live in the person's own browser. Pure: the
+ * server reads the router's procedure paths and passes them in
+ * (`events-data.ts`).
  *
- * The guard test (`events-capabilities.test.ts`) fails if a switch is on
- * while its server action still answers "needs API".
+ * The guard test (`events-capabilities.test.ts`) fails if a switch names a
+ * procedure the router does not serve.
  */
 export const EVENT_CAPABILITY_PROCEDURES = {
   /**
-   * Duna sends one message to every entrant (with consent and quiet hours).
-   * Until it lands, "Message entrants" opens the person's own Messages or
-   * email app with the entrants who gave a number or an address.
+   * Duna drafts one message to every entrant as a Concierge Send review; a
+   * person sends it there (consent, quiet hours and the guardian rule
+   * apply). The person's own Messages or email app stays as another way.
    */
-  messageEntrants: "operator.events.messageEntrants",
-  /** Enter or correct a match result from HQ (courtside scoring sends them today). */
-  recordResult: "operator.events.recordMatchResult",
+  messageEntrants: "operator.live.messageEntrants",
+  /** Enter or correct a match result from HQ, after a preview of what advances. */
+  recordResult: "operator.live.recordMatchResult",
   /**
-   * Change a division's entry fee after people entered, with the
-   * difference refunded or charged per entrant. The fee is set in the
-   * event studio before anyone enters.
+   * Change a division's entry fee after people entered. No money moves:
+   * the answer lists who paid more or less than the new fee.
    */
-  changeFee: "operator.events.changeDivisionFee",
+  changeFee: "operator.live.changeDivisionFee",
 } as const;
 
 export type EventCapability = keyof typeof EVENT_CAPABILITY_PROCEDURES;

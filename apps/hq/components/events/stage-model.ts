@@ -1,0 +1,345 @@
+/**
+ * From ready to live (H-LIVE): the stages an event passes through, where it
+ * is now, the one next action, and whether the stage it is in can still be
+ * undone. Pure: `eventView` builds it from what the server answered, the
+ * header draws it, and the tests pin the order and the undo rules.
+ *
+ * Each stage is reached by a person's confirmed action that an existing
+ * procedure performs (`publishSession`, `closeEventRegistration`,
+ * `finalizeDivisionSeeding` / `finalizeDivisionDraw`,
+ * `updateDivisionMatchSchedule`, `publishTournamentLive`). A stage can be
+ * undone only while the next one does not depend on it; the words say when
+ * it cannot and why.
+ */
+
+export type StageId =
+  | "draft"
+  | "published"
+  | "registration-closed"
+  | "seeded"
+  | "scheduled"
+  | "live"
+  | "finished";
+
+export const STAGE_ORDER: readonly StageId[] = [
+  "draft",
+  "published",
+  "registration-closed",
+  "seeded",
+  "scheduled",
+  "live",
+  "finished",
+];
+
+export const STAGE_LABEL: Readonly<Record<StageId, string>> = {
+  draft: "Draft",
+  published: "Published",
+  "registration-closed": "Registration closed",
+  seeded: "Seeded and drawn",
+  scheduled: "Scheduled",
+  live: "Live",
+  finished: "Finished",
+};
+
+export interface StageDivision {
+  readonly id: string;
+  readonly name: string;
+  readonly confirmed: number;
+  readonly seedsFinal: boolean;
+  readonly hasBracket: boolean;
+  readonly drawFinal: boolean;
+  readonly live: boolean;
+  readonly scheduled: number;
+  readonly matchCount: number;
+}
+
+export interface StageInput {
+  readonly status: string;
+  /** The event's time has passed. */
+  readonly past: boolean;
+  /** A tournament or league with divisions. */
+  readonly competition: boolean;
+  readonly registrationClosed: boolean;
+  readonly divisions: readonly StageDivision[];
+  /** People entered and not cancelled or refunded. */
+  readonly players: number;
+  readonly entries: number;
+  readonly canChange: boolean;
+}
+
+export type StageAction =
+  | { readonly kind: "publish" }
+  | { readonly kind: "close-registration" }
+  | {
+      readonly kind: "division";
+      readonly divisionId: string;
+      readonly label: string;
+    }
+  | { readonly kind: "schedule"; readonly label: string }
+  | { readonly kind: "go-live" }
+  | { readonly kind: "desk" }
+  | { readonly kind: "none"; readonly why?: string };
+
+export type StageUndo =
+  | {
+      readonly possible: true;
+      readonly words: string;
+      /** The control that undoes it, when undoing is one action. */
+      readonly action?: "reopen-registration";
+      /** Where the work is redone, when undoing means changing it. */
+      readonly tab?: "brackets" | "schedule";
+    }
+  | { readonly possible: false; readonly words: string };
+
+export interface Stage {
+  readonly id: StageId;
+  readonly label: string;
+  readonly state: "done" | "current" | "upcoming";
+  /** What this stage means for this event, in a sentence. */
+  readonly detail: string;
+}
+
+export interface StagesView {
+  readonly stages: readonly Stage[];
+  readonly current: StageId;
+  /** "Stage 3 of 7: Registration closed." */
+  readonly summary: string;
+  readonly action: StageAction;
+  /** Whether the stage the event is in can still be undone. */
+  readonly undo: StageUndo;
+}
+
+const plural = (count: number, one: string, many = `${one}s`) =>
+  `${count} ${count === 1 ? one : many}`;
+
+const seeded = (division: StageDivision) =>
+  division.seedsFinal && division.hasBracket && division.drawFinal;
+const scheduled = (division: StageDivision) =>
+  division.matchCount > 0 && division.scheduled === division.matchCount;
+
+/** The stages this kind of event has: only competitions seed and schedule. */
+export function stageIds(competition: boolean): readonly StageId[] {
+  return competition
+    ? STAGE_ORDER
+    : ["draft", "published", "registration-closed", "live", "finished"];
+}
+
+/** The furthest stage reached; a stage is reached only after the one before. */
+export function currentStage(input: StageInput): StageId {
+  if (input.status === "completed" || (input.past && input.status !== "draft"))
+    return "finished";
+  if (input.status === "draft") return "draft";
+  const { divisions } = input;
+  if (input.competition) {
+    if (divisions.length > 0 && divisions.every((division) => division.live))
+      return "live";
+    if (!input.registrationClosed) return "published";
+    if (divisions.length === 0 || !divisions.every(seeded))
+      return "registration-closed";
+    if (!divisions.every(scheduled)) return "seeded";
+    return "scheduled";
+  }
+  if (input.status === "live") return "live";
+  return input.registrationClosed ? "registration-closed" : "published";
+}
+
+function detailOf(id: StageId, input: StageInput): string {
+  const { divisions } = input;
+  switch (id) {
+    case "draft":
+      return "Private. Only your team can see it.";
+    case "published":
+      return "The public page is up and registration is open.";
+    case "registration-closed":
+      return "No new entries or roster changes.";
+    case "seeded": {
+      const ready = divisions.filter(seeded).length;
+      return divisions.length
+        ? `${ready} of ${plural(divisions.length, "division")} seeded and drawn.`
+        : "Seeds and the draw for each division.";
+    }
+    case "scheduled": {
+      const total = divisions.reduce((sum, d) => sum + d.matchCount, 0);
+      const placed = divisions.reduce((sum, d) => sum + d.scheduled, 0);
+      return total
+        ? `${placed} of ${plural(total, "match", "matches")} have a court and a time.`
+        : "A court and a time for every match.";
+    }
+    case "live":
+      return input.competition
+        ? "Pools, the draw, courts and times are public. The desk is on."
+        : "Play is in progress.";
+    case "finished":
+      return "Results are final.";
+  }
+}
+
+function actionOf(current: StageId, input: StageInput): StageAction {
+  if (current === "finished") return { kind: "none" };
+  // Reading the desk needs no right to change the event.
+  if (current === "live")
+    return input.competition ? { kind: "desk" } : { kind: "none" };
+  if (!input.canChange)
+    return {
+      kind: "none",
+      why: "Your role can't move this event to its next stage. The club's owner or a director can.",
+    };
+  switch (current) {
+    case "draft":
+      return { kind: "publish" };
+    case "published":
+      return input.competition
+        ? { kind: "close-registration" }
+        : { kind: "none" };
+    case "registration-closed": {
+      if (!input.competition) return { kind: "none" };
+      const pending = input.divisions.find((division) => !seeded(division));
+      return pending
+        ? {
+            kind: "division",
+            divisionId: pending.id,
+            label: `Seed and draw ${pending.name}`,
+          }
+        : {
+            kind: "none",
+            why: "Add a division before seeding. Divisions are set in the event's setup.",
+          };
+    }
+    case "seeded": {
+      const pending = input.divisions.find((division) => !scheduled(division));
+      return {
+        kind: "schedule",
+        label: pending ? `Schedule ${pending.name}` : "Schedule matches",
+      };
+    }
+    case "scheduled":
+      return { kind: "go-live" };
+  }
+}
+
+function undoOf(current: StageId, input: StageInput): StageUndo {
+  switch (current) {
+    case "draft":
+      return {
+        possible: true,
+        words: "Nothing is public yet. Change anything in the event's setup.",
+      };
+    case "published":
+      return {
+        possible: false,
+        words:
+          "Publishing can't be undone: the public page is up and people may have entered. To take the event down, cancel it in Settings; entrants are refunded.",
+      };
+    case "registration-closed": {
+      const final = input.divisions.filter((division) => division.seedsFinal);
+      return final.length
+        ? {
+            possible: false,
+            words: `Registration can't reopen: seeds are final for ${final.map((division) => division.name).join(", ")}, and they depend on the field staying as it is.`,
+          }
+        : {
+            possible: true,
+            action: "reopen-registration",
+            words:
+              "Registration can reopen until a division's seeds are final.",
+          };
+    }
+    case "seeded":
+      return {
+        possible: true,
+        tab: "brackets",
+        words:
+          "Seeds and the draw can be redone until the event goes live. A new draw replaces the matches and their times.",
+      };
+    case "scheduled":
+      return {
+        possible: true,
+        tab: "schedule",
+        words:
+          "Courts and times can be moved until the event goes live. Nobody has been told yet.",
+      };
+    case "live":
+      return {
+        possible: false,
+        words: `Going live can't be undone: ${plural(input.players, "player")} ${input.players === 1 ? "was" : "were"} told. Courts and times now change on the desk, and the teams affected are told each time.`,
+      };
+    case "finished":
+      return {
+        possible: false,
+        words:
+          "Results are final. A correction is made from Brackets and results, with a reason.",
+      };
+  }
+}
+
+/** Where the event is, the one next action, and whether it can be undone. */
+export function eventStages(input: StageInput): StagesView {
+  const ids = stageIds(input.competition);
+  const reached = currentStage(input);
+  // A simple event has no seeding or scheduling stage to be in.
+  const current = ids.includes(reached) ? reached : "registration-closed";
+  const index = ids.indexOf(current);
+  const stages = ids.map((id, position) => ({
+    id,
+    label: STAGE_LABEL[id],
+    state:
+      position < index
+        ? ("done" as const)
+        : position === index
+          ? ("current" as const)
+          : ("upcoming" as const),
+    detail: detailOf(id, input),
+  }));
+  return {
+    stages,
+    current,
+    summary: `Stage ${index + 1} of ${ids.length}: ${STAGE_LABEL[current]}.`,
+    action: actionOf(current, input),
+    undo: undoOf(current, input),
+  };
+}
+
+/* ───────────────────── What each confirmation says ───────────────────── */
+
+export interface PublishFacts {
+  readonly title: string;
+  readonly when: string;
+  readonly venue?: string;
+  readonly divisions: readonly { readonly name: string; readonly fee?: string }[];
+  readonly closesAt?: string;
+}
+
+/**
+ * What publishing makes public, one line each. Fees are named only for
+ * people who may see money (the caller leaves `fee` out otherwise): the
+ * public page shows them to everyone once it is up.
+ */
+export function publishRestates(facts: PublishFacts): readonly string[] {
+  return [
+    `The public page for ${facts.title}: ${facts.when}${facts.venue ? `, at ${facts.venue}` : ""}.`,
+    ...(facts.divisions.length
+      ? facts.divisions.map(
+          (division) =>
+            `${division.name} opens for entries${division.fee ? ` at ${division.fee}` : ", at the fee you set"}.`,
+        )
+      : ["Registration opens."]),
+    facts.closesAt
+      ? `Entries close ${facts.closesAt}.`
+      : "Entries stay open until you close registration or it starts.",
+  ];
+}
+
+/** Who going live tells, and what it turns on. */
+export function goLiveNotifies(input: {
+  readonly players: number;
+  readonly divisions: number;
+  readonly matches: number;
+}): { readonly affected: string; readonly description: string } {
+  return {
+    affected:
+      input.players > 0
+        ? `${plural(input.players, "player gets", "players get")} their first court and time. The verified guardian of each junior gets the same notice; a junior without one is not sent anything.`
+        : "Nobody is entered, so nobody is told.",
+    description: `Pools, the draw, courts and times for ${plural(input.matches, "match", "matches")} in ${plural(input.divisions, "division")} appear on the public page and in players' apps, and the event-day desk turns on. This can't be undone.`,
+  };
+}

@@ -9,6 +9,7 @@ import {
   DialogContent,
   EmptyFirstUse,
   Field,
+  Notice,
   Input,
   NumberInput,
   Select,
@@ -22,6 +23,8 @@ import { useMemo, useState } from "react";
 import {
   moveMatchAction,
   recordResultAction,
+  reviewResultAction,
+  type ResultReview,
 } from "@/app/(next)/(hq)/events/actions";
 import { unwrap } from "../money/money-action-result";
 import { PageSection } from "../shell/page-header";
@@ -193,6 +196,7 @@ export function EventSchedule({
         eventId={view.id}
         match={scoring}
         onClose={() => setScoring(null)}
+        timeZone={view.timeZone}
       />
     </div>
   );
@@ -326,10 +330,12 @@ export function MoveMatch({
 export function RecordResult({
   match,
   eventId,
+  timeZone,
   onClose,
 }: {
   readonly match: MatchView | null;
   readonly eventId: string;
+  readonly timeZone: string;
   readonly onClose: () => void;
 }) {
   const router = useRouter();
@@ -342,8 +348,12 @@ export function RecordResult({
     ],
   );
   const [seeded, setSeeded] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState<string>();
   if (match && seeded !== match.id) {
     setSeeded(match.id);
+    setReason(match.done ? "" : "Final score from the court.");
+    setProblem(undefined);
     setSets(
       [0, 1, 2].map((index) =>
         match.sets[index]
@@ -405,19 +415,61 @@ export function RecordResult({
                   </Field>
                 </div>
               ))}
+              <Field hint="Kept in the audit log with the result." label="Why">
+                <Textarea
+                  maxLength={500}
+                  onChange={(event) => setReason(event.target.value)}
+                  rows={2}
+                  value={reason}
+                />
+              </Field>
+              {problem ? <Notice tone="warning">{problem}</Notice> : null}
             </div>
             <DialogActions>
               <DialogClose>Cancel</DialogClose>
               <Button
-                disabled={played.length === 0}
-                onClick={() =>
+                disabled={played.length === 0 || reason.trim().length < 3}
+                onClick={async () => {
+                  // The server says what this result changes before it is saved.
+                  let review: ResultReview;
+                  try {
+                    review = unwrap(
+                      await reviewResultAction({
+                        sessionId: eventId,
+                        matchId: match.id,
+                        sets: played,
+                        timeZone,
+                      }),
+                    );
+                  } catch (error) {
+                    setProblem(
+                      error instanceof Error
+                        ? error.message
+                        : "The result couldn't be checked. Nothing was changed.",
+                    );
+                    return;
+                  }
+                  setProblem(
+                    review.canConfirm ? undefined : review.blocked.join(" "),
+                  );
+                  if (!review.canConfirm) return;
                   void inline
                     .run({
                       tier: "confirm",
                       title: `Record ${played.map(([a, b]) => `${a}–${b}`).join(", ")}?`,
-                      description: `${match.teamA} v ${match.teamB}. The result updates the standings and the bracket.`,
+                      description: `${match.teamA} v ${match.teamB}. ${review.headline}`,
+                      consequence:
+                        review.downstream.length || review.notes.length ? (
+                          <ul className="ev-desk__lines">
+                            {[...review.downstream, ...review.notes].map(
+                              (line) => (
+                                <li key={line}>{line}</li>
+                              ),
+                            )}
+                          </ul>
+                        ) : undefined,
                       affected:
-                        "Both teams and everyone following the event see it.",
+                        "Both teams are told the result and what is next. Everyone following the event sees it.",
                       verb: "Record result",
                       agentConfirm: `Records ${played.map(([a, b]) => `${a}-${b}`).join(", ")} for ${match.label}`,
                       perform: async ({ idempotencyKey }) =>
@@ -426,6 +478,8 @@ export function RecordResult({
                             sessionId: eventId,
                             matchId: match.id,
                             sets: played,
+                            previewHash: review.previewHash,
+                            reason,
                             idempotencyKey,
                           }),
                         ),
@@ -437,8 +491,8 @@ export function RecordResult({
                         close();
                         router.refresh();
                       }
-                    })
-                }
+                    });
+                }}
                 variant="primary"
               >
                 Review
