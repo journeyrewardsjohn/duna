@@ -167,7 +167,7 @@ function WidgetCard({
     return (
       <View style={styles.widget}>
         <Text style={styles.widgetEyebrow}>
-          POLL · {widget.closed ? "ENDED" : "OPEN"}
+          Poll · {widget.closed ? "ended" : "open"}
         </Text>
         <Text style={styles.widgetTitle}>{widget.title}</Text>
         <View style={styles.pollOptions}>

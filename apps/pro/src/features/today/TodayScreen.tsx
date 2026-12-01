@@ -22,7 +22,6 @@ import {
 import {
   EmptyState,
   ErrorState,
-  Glass,
   Icon,
   LoadingState,
   Rally,
@@ -38,7 +37,7 @@ import { countdownParts, formatCountdown } from "@duna/tideline-core";
 import type { ReactNode } from "react";
 import { TodayLiveCard } from "../live/TodayLiveCard";
 import { AtRiskGroup, useOpenSession } from "../session";
-import { RootBand } from "../../app/Band";
+import { BandGlass, RootBand } from "../../app/Band";
 import { useShell } from "../../app/ShellContext";
 import { PreviewNotice, TopBar } from "../../app/TopBar";
 import { actionColumnsFor, type DayArrangement } from "../../app/layout-plan";
@@ -295,7 +294,7 @@ function UpNextCard({
   );
   if (onBand) {
     return (
-      <Glass
+      <BandGlass
         style={[
           {
             paddingVertical: tokens.space["4"],
@@ -307,7 +306,7 @@ function UpNextCard({
         testID="today-up-next"
       >
         {body}
-      </Glass>
+      </BandGlass>
     );
   }
   return (
@@ -361,7 +360,7 @@ function DayComplete({
     </>
   );
   return onBand ? (
-    <Glass
+    <BandGlass
       style={{
         paddingVertical: tokens.space["4"],
         paddingHorizontal: tokens.space["4"],
@@ -370,7 +369,7 @@ function DayComplete({
       testID="today-day-complete"
     >
       {body}
-    </Glass>
+    </BandGlass>
   ) : (
     <Card testID="today-day-complete">{body}</Card>
   );
@@ -415,14 +414,14 @@ function UpNextBlock({
     />
   );
   return onBand ? (
-    <Glass
+    <BandGlass
       style={{
         paddingVertical: tokens.space["2"],
         paddingHorizontal: tokens.space["2"],
       }}
     >
       {empty}
-    </Glass>
+    </BandGlass>
   ) : (
     empty
   );

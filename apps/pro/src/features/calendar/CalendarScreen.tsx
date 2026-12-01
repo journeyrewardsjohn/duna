@@ -886,7 +886,7 @@ export function CalendarScreen({
                     ))}
                   </View>
                   <Text style={styles.calendarFieldLabel}>
-                    {blockResourceType === "court" ? "COURT" : "COACH"}
+                    {blockResourceType === "court" ? "Court" : "Coach"}
                   </Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     <View style={styles.calendarOptionRow}>

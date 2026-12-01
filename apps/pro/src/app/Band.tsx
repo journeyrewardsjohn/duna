@@ -9,8 +9,8 @@
  *   a line, the preview notice and whatever the tab puts first, on glass.
  *   It sits first inside the root's scroll and runs to the top and side
  *   edges of the pane.
- * - `GlassIcon`, `GlassIconButton`, `GlassDoor`, `GlassButton`: the glass
- *   parts. They live here because glass is only ever drawn on this ground.
+ * - `BandGlass`, `GlassIcon`, `GlassIconButton`, `GlassDoor`, `GlassButton`:
+ *   the glass parts. They live here because glass is only ever drawn on this ground.
  */
 import { useState, type ReactNode } from "react";
 import {
@@ -36,6 +36,7 @@ import {
   Title,
   useHaptics,
   useTheme,
+  type GlassProps,
   type GlyphName,
 } from "@duna/ui/native";
 import { usePaneEdges } from "./ui";
@@ -139,6 +140,15 @@ export function Band({
       </View>
     </ThemeOverride>
   );
+}
+
+/**
+ * A glass pane on the band. Screens draw glass through this, never `Glass`
+ * directly, so glass is only ever placed where a band is (off one it is the
+ * solid fill and warns in development: see `Glass`).
+ */
+export function BandGlass(props: GlassProps) {
+  return <Glass {...props} />;
 }
 
 /** A band's one Jost title, the line under it and the action beside it. */

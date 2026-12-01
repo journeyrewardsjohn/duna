@@ -38,9 +38,9 @@ const mist = "#a9b4b8";
 const warning = "#f4794c";
 
 function eta(value?: number, status?: string) {
-  if (status === "arrived") return "HERE";
+  if (status === "arrived") return "Here";
   if (value === undefined) return "—";
-  return `${Math.max(0, value)} MIN`;
+  return `${Math.max(0, value)} min`;
 }
 
 function statusColor(status?: string) {

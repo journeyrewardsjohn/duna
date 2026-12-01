@@ -6,7 +6,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import {
-  Glass,
   Icon,
   Rise,
   StatusChip,
@@ -15,6 +14,7 @@ import {
   useTheme,
 } from "@duna/ui/native";
 import { useProRuntime } from "../../../runtime";
+import { BandGlass } from "../../app/Band";
 import { useShell } from "../../app/ShellContext";
 import { clubEventsToday, type ClubEventReach } from "./desk-model";
 import { previewDeskEvent } from "./preview-desk";
@@ -62,7 +62,7 @@ export function TodayLiveCard() {
         style={({ pressed }) => (pressed ? PRESSED : null)}
         testID="today-live-card"
       >
-        <Glass
+        <BandGlass
           style={{
             paddingVertical: tokens.space["4"],
             paddingHorizontal: tokens.space["4"],
@@ -99,7 +99,7 @@ export function TodayLiveCard() {
             </View>
             <Icon color={colors["on-sf"]} name="chevron-right" size="nav" />
           </View>
-        </Glass>
+        </BandGlass>
       </Pressable>
     </Rise>
   );

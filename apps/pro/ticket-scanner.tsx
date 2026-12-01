@@ -584,7 +584,7 @@ export function TicketScannerScreen({
         )}
 
         <View style={styles.manual}>
-          <Text style={styles.sectionLabel}>CAMERA TROUBLE?</Text>
+          <Text style={styles.sectionLabel}>Camera trouble?</Text>
           <TextInput
             autoCapitalize={mode === "player-check-in" ? "characters" : "none"}
             onChangeText={setManualValue}

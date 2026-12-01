@@ -22,7 +22,6 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   AdaptiveScaffold,
-  Glass,
   LoadingState,
   Rise,
   Text,
@@ -30,7 +29,7 @@ import {
 } from "@duna/ui/native";
 import type { ResolvedLayout } from "@duna/ui/native/layout";
 import { useProRuntime } from "../../../runtime";
-import { RootBand } from "../../app/Band";
+import { BandGlass, RootBand } from "../../app/Band";
 import { useShell } from "../../app/ShellContext";
 import { PreviewNotice, TopBar } from "../../app/TopBar";
 import { Card, Row, SectionHead } from "../../app/ui";
@@ -188,7 +187,7 @@ function PayOnBand({
   return (
     <Rise delay={80}>
       <View style={styles.block}>
-        <Glass style={pane} testID="earnings-pay-card">
+        <BandGlass style={pane} testID="earnings-pay-card">
           <Text tone="text-2" variant="phone-meta" weight={600}>
             How you're paid
           </Text>
@@ -206,8 +205,8 @@ function PayOnBand({
               .filter(Boolean)
               .join(" · ")}
           </Text>
-        </Glass>
-        <Glass style={pane} testID="earnings-so-far">
+        </BandGlass>
+        <BandGlass style={pane} testID="earnings-so-far">
           <Text tone="text-2" variant="phone-meta" weight={600}>
             {page.goal ? soFarLabel(page.goal.period) : "This period so far"}
           </Text>
@@ -230,7 +229,7 @@ function PayOnBand({
               ? "Worked out by Duna from the sessions you've delivered so far. Your club's approved pay run is the final figure."
               : "Duna doesn't estimate pay on the phone. Your club's approved pay run is the final figure."}
           </Text>
-        </Glass>
+        </BandGlass>
       </View>
     </Rise>
   );

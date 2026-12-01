@@ -1,6 +1,6 @@
 /**
  * Courts (M-LIVE): running a live event from the sand, replacing the old
- * tournament desk. A Tide band says how the day stands (live, delayed,
+ * tournament desk. A Night court band says how the day stands (live, delayed,
  * minutes behind); below, one row per court, filtered to what needs the
  * person: assign the ready match to an open court, call the teams, move,
  * delay, forfeit, enter a score. "Next free court" proposals come as a card

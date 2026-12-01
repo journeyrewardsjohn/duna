@@ -603,7 +603,7 @@ export function SessionNotesScreen({
           />
         </View>
 
-        <Text style={styles.sectionLabel}>WHO CAN SEE IT?</Text>
+        <Text style={styles.sectionLabel}>Who can see it?</Text>
         <Pressable
           onPress={() => setVisibility("private")}
           style={[
