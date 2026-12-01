@@ -47,7 +47,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
 import { DunaTextInput } from "../score/duna-text";
-import { Chip, HeaderButton, SpaceSwitch } from "./parts";
+import { Chip, SpaceSwitch } from "./parts";
+import { CloseControl } from "../../shared/BackControl";
 
 type Card = PlayerDunaAiResponse["cards"][number];
 type ApprovalCard = Extract<Card, { readonly kind: "approval" }>;
@@ -701,13 +702,11 @@ function AskDuna({
           },
         ]}
       >
-        <HeaderButton
-          hint="Returns to where you were"
-          icon="close"
+        <CloseControl
           label="Close Duna AI"
-          onDark
           onPress={onClose}
           testID="ask-duna-close"
+          tone="surface"
         />
         <SpaceSwitch
           onChange={(space) => {

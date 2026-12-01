@@ -19,11 +19,12 @@ import {
 } from "@duna/ui/native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlayerRuntime } from "../../../runtime";
-import { IconButton, Row } from "../../app/ui";
+import { Row } from "../../app/ui";
 import { ActionButton } from "../find/parts";
 import { Field } from "./parts";
 import { checkAddedPerson } from "./people-rules";
 import type { LivePerson, LiveSide, TeamSide } from "./scoring-machine";
+import { SheetTopRow } from "../../shared/BackControl";
 
 export interface Candidate {
   readonly personId: string;
@@ -138,11 +139,16 @@ export function PersonChooser({
       onClose={onClose}
       visible={visible}
     >
-      <View style={[styles.head, { paddingHorizontal: tokens.space["4"] }]}>
-        <Text accessibilityRole="header" variant="phone-heading">
-          {adding ? "Add by name" : title}
-        </Text>
-        <IconButton icon="close" label="Close" onPress={onClose} />
+      <View style={{ paddingHorizontal: tokens.space["4"] }}>
+        <SheetTopRow
+          back={
+            adding
+              ? { to: "People", onPress: () => setAdding(false) }
+              : undefined
+          }
+          onClose={onClose}
+          title={title}
+        />
       </View>
       <ScrollView
         contentContainerStyle={{
@@ -197,11 +203,6 @@ export function PersonChooser({
                 onChoose(checked.person);
               }}
               testID="add-person"
-            />
-            <ActionButton
-              kind="quiet"
-              label="Back to people"
-              onPress={() => setAdding(false)}
             />
           </>
         ) : (
@@ -402,12 +403,6 @@ export function LineupEditor({
 }
 
 const styles = StyleSheet.create({
-  head: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 8,
-  },
   flex: { flex: 1 },
   slots: { gap: 8 },
   slot: {

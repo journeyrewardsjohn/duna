@@ -52,6 +52,7 @@ import {
   useLargeText,
 } from "./parts";
 import type { MessagesModel } from "./use-messages";
+import { CloseControl } from "../../shared/BackControl";
 
 export const KIND_ICONS: Readonly<Record<ThreadKind, GlyphName>> = {
   club: "venue",
@@ -238,13 +239,11 @@ export function ThreadList({
         ]}
       >
         <View style={styles.bandTop}>
-          <HeaderButton
-            hint="Returns to where you were"
-            icon="close"
+          <CloseControl
             label="Close Messages"
-            onDark
             onPress={onClose}
             testID="messages-close"
+            tone="surface"
           />
           <SpaceSwitch
             onChange={(space) => {

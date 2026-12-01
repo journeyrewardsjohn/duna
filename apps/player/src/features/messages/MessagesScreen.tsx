@@ -10,9 +10,10 @@
 import { StyleSheet, View } from "react-native";
 import { AdaptiveScaffold, Icon, Text, useTheme } from "@duna/ui/native";
 import { useRegionLayout } from "@duna/ui/native/layout";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { shellPlan } from "../../app/layout-plan";
 import { RouteEntryContext, useShell } from "../../app/ShellContext";
+import { useRouteMemory } from "../../app/use-route-memory";
 import { NewConversationSheet } from "./NewConversationSheet";
 import { ThreadList } from "./ThreadList";
 import { ThreadView } from "./ThreadView";
@@ -48,13 +49,24 @@ export function MessagesScreen() {
     entry?.conversationId && entry.conversationId !== "support"
       ? entry.conversationId
       : undefined;
+  // The open thread is remembered for this open of Messages: a match or a
+  // booking opened from a thread covers Messages, and Back returns to the
+  // thread, not to the list.
+  const [thread, rememberThread] = useRouteMemory<string | null>(
+    "thread",
+    conversationId ?? null,
+  );
   const model = useMessages({
-    initialConversationId: conversationId,
-    initialSupport: entry?.conversationId === "support",
+    initialConversationId: thread ?? undefined,
+    initialSupport: entry?.conversationId === "support" && !thread,
     onUnreadCountChange: shell.setUnreadMessages,
   });
+  const selectedId = model.selectedId ?? null;
+  useEffect(() => {
+    if (selectedId !== thread) rememberThread(selectedId);
+  }, [rememberThread, selectedId, thread]);
   const [composing, setComposing] = useState(false);
-  const close = () => shell.dispatch({ type: "close-window" });
+  const close = () => shell.closeWindow();
   const openAi = () => shell.open("ai");
 
   return (

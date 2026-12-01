@@ -107,7 +107,12 @@ describe("shell reducer", () => {
   it("opens a route in its own tab and switches to that tab", () => {
     const state = run({ type: "open", route: "coaches", nonce: 1 });
     expect(state.tab).toBe("find");
-    expect(state.stacks.find).toEqual({ key: "coaches", nonce: 1 });
+    // Opened from Play: Back returns there.
+    expect(state.stacks.find).toEqual({
+      key: "coaches",
+      nonce: 1,
+      returnTo: { tab: "play" },
+    });
     expect(isRouteActive(state, "coaches")).toBe(true);
   });
 
@@ -288,8 +293,9 @@ describe("no dead ends (owner feedback 28 Nov)", () => {
           : shellReducer(opened, { type: "back", tab: route.tab });
       expect(left.window, key).toBeNull();
       expect(left.stacks[route.tab], key).toBeNull();
-      if (route.presentation === "window")
-        expect(left.tab, key).toBe("connect");
+      // Leaving returns to where the person was, never to a default tab.
+      // (Find's search is Find's root: there is nothing to leave.)
+      expect(left.tab, key).toBe(key === "discover" ? "find" : "connect");
     }
   });
 
@@ -313,14 +319,12 @@ describe("pushed routes (M-LIVE)", () => {
       type: "open",
       route: "eventPlayers",
       targetId: "golden-hour-open",
-      push: true,
     });
     state = shellReducer(state, {
       type: "open",
       route: "eventPlayer",
       targetId: "golden-hour-open",
       subject: "player:pk1",
-      push: true,
     });
     expect(state.stacks.play).toMatchObject({
       key: "eventPlayer",
@@ -333,16 +337,6 @@ describe("pushed routes (M-LIVE)", () => {
     expect(state.stacks.play?.key).toBe("eventDay");
     state = shellReducer(state, { type: "back", tab: "play" });
     expect(state.stacks.play).toBeNull();
-  });
-
-  it("an open without push replaces what the tab shows", () => {
-    let state = shellReducer(initialShellState(), {
-      type: "open",
-      route: "eventDay",
-      targetId: "a",
-    });
-    state = shellReducer(state, { type: "open", route: "plans" });
-    expect(state.stacks.play?.parent).toBeUndefined();
   });
 
   it("carries a junior's id to the event day", () => {

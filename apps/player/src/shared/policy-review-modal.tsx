@@ -12,6 +12,7 @@ import { colors } from "./palette";
 import { successHaptic } from "./haptics";
 import { Pill } from "./Pill";
 import { styles } from "../legacy/styles";
+import { CloseControl } from "./BackControl";
 
 export interface MobilePolicyReviewDocument {
   readonly id: string;
@@ -144,14 +145,11 @@ export function PolicyReviewModal({
     >
       <SafeAreaView edges={["top", "bottom"]} style={styles.policyReviewSafe}>
         <View style={styles.policyReviewHeader}>
-          <Pressable
-            accessibilityLabel="Close policy review"
-            hitSlop={12}
+          <CloseControl
+            appearance="light"
+            label="Close policy review"
             onPress={onClose}
-            style={styles.policyReviewClose}
-          >
-            <Text style={styles.policyReviewCloseText}>‹</Text>
-          </Pressable>
+          />
           <View style={styles.policyReviewHeading}>
             <Text style={styles.policyReviewEyebrow}>
               {policy.kind === "waiver" ? "WAIVER REVIEW" : "POLICY REVIEW"}

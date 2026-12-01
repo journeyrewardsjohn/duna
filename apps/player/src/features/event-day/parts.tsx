@@ -18,6 +18,7 @@ import { RouteChromeContext } from "../../app/ShellContext";
 import { PersonAvatar } from "../../shared/PersonAvatar";
 import { clockText, courtNumber } from "./day-model";
 import type { PlayerStatus } from "./types";
+import { BackControl } from "../../shared/BackControl";
 
 const PRESSED = { opacity: 0.72 } as const;
 
@@ -45,25 +46,12 @@ export function SurfaceTopRow({
     <View style={styles.top}>
       {chrome.ownsStatusBar ? <StatusBar style="light" /> : null}
       {chrome.onBack ? (
-        <Pressable
-          accessibilityHint={`Returns to ${chrome.backLabel}`}
-          accessibilityLabel={`Back to ${chrome.backLabel}`}
-          accessibilityRole="button"
-          hitSlop={8}
+        <BackControl
           onPress={chrome.onBack}
-          style={({ pressed }) => [styles.back, pressed ? PRESSED : null]}
           testID="event-back"
-        >
-          <Icon color={colors["on-sf"]} name="chevron-left" size="control" />
-          <Text
-            maxFontSizeMultiplier={1.6}
-            style={{ color: colors["on-sf"] }}
-            variant="phone-body"
-            weight={600}
-          >
-            {chrome.backLabel}
-          </Text>
-        </Pressable>
+          to={chrome.backLabel}
+          tone="surface"
+        />
       ) : (
         <View />
       )}
@@ -98,6 +86,39 @@ export function SurfaceTopRow({
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * A match row that opens the match (M-NAV): every row of a day, a schedule
+ * and a bracket path is one. `label` is what VoiceOver reads for the row.
+ */
+export function MatchLink({
+  label,
+  onOpen,
+  testID,
+  children,
+}: {
+  readonly label: string;
+  readonly onOpen: () => void;
+  readonly testID?: string;
+  readonly children: ReactNode;
+}) {
+  const haptics = useHaptics();
+  return (
+    <Pressable
+      accessibilityHint="Opens the match"
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      onPress={() => {
+        haptics.selection();
+        onOpen();
+      }}
+      style={({ pressed }) => (pressed ? PRESSED : null)}
+      testID={testID}
+    >
+      {children}
+    </Pressable>
   );
 }
 
@@ -234,14 +255,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     minHeight: 44,
-  },
-  back: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    minHeight: 44,
-    marginLeft: -6,
-    paddingRight: 8,
   },
   action: {
     flexDirection: "row",

@@ -35,6 +35,7 @@ import {
   SatoshiTextInput as TextInput,
 } from "./satoshi-text";
 import { VideoPlayerModal } from "./video-studio";
+import { CloseControl } from "./src/shared/BackControl";
 
 type MatchJournal = Awaited<
   ReturnType<DunaApiClient["player"]["matchJournal"]["query"]>
@@ -532,15 +533,11 @@ export function NativeMatchDetails({
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <Pressable
-              accessibilityLabel="Back"
-              accessibilityRole="button"
+            <CloseControl
+              appearance="light"
+              label="Close film and notes"
               onPress={onClose}
-              style={styles.backButton}
-            >
-              <DunaIcon color={tokens.text1} name="arrow-left" size={20} />
-              <Text style={styles.backText}>Recent matches</Text>
-            </Pressable>
+            />
             <View style={styles.verifiedPill}>
               <DunaIcon color={styles.gainColor.color} name="check" size={14} />
               <Text style={styles.verifiedText}>

@@ -8,6 +8,7 @@ import { SatoshiText as Text } from "../../../satoshi-text";
 import { colors } from "../../shared/palette";
 import { selectionHaptic } from "../../shared/haptics";
 import { styles } from "../../legacy/styles";
+import { CloseControl } from "../../shared/BackControl";
 
 function organizationRoleLabel(role: string): string {
   if (role === "owner" || role === "admin") return "Admin";
@@ -161,14 +162,11 @@ export function MemberOrganizationCard({
               <Text style={styles.eyebrow}>PLAYER + TEAM IDENTITY</Text>
               <Text style={styles.organizationModalTitle}>Your Duna.</Text>
             </View>
-            <Pressable
-              accessibilityLabel="Close organization switcher"
-              accessibilityRole="button"
+            <CloseControl
+              appearance="light"
+              label="Close organization switcher"
               onPress={() => setOpen(false)}
-              style={styles.coachModalClose}
-            >
-              <Text style={styles.closeText}>×</Text>
-            </Pressable>
+            />
           </View>
           <ScrollView
             contentContainerStyle={styles.organizationModalContent}

@@ -241,10 +241,13 @@ export function BracketMatch({
 export function BracketRoundList({
   rounds,
   label,
+  onOpenMatch,
 }: {
   readonly rounds: readonly BracketRoundData[];
   /** Names the bracket: "Coed AA bracket". */
   readonly label: string;
+  /** Makes each match with known teams a button that opens its detail. */
+  readonly onOpenMatch?: (matchId: string) => void;
 }) {
   const { colors, tokens } = useTheme();
   const haptics = useHaptics();
@@ -287,9 +290,26 @@ export function BracketRoundList({
           );
         })}
       </View>
-      {round?.matches.map((match) => (
-        <BracketMatch key={match.id} match={match} roundName={round.name} />
-      ))}
+      {round?.matches.map((match) =>
+        onOpenMatch && match.status !== "tbd" ? (
+          <Pressable
+            accessibilityHint="Opens the match"
+            accessibilityLabel={bracketMatchLabel(match, round.name)}
+            accessibilityRole="button"
+            key={match.id}
+            onPress={() => {
+              haptics.selection();
+              onOpenMatch(match.id);
+            }}
+            style={({ pressed }) => (pressed ? { opacity: 0.72 } : null)}
+            testID={`bracket-match-${match.id}`}
+          >
+            <BracketMatch match={match} roundName={round.name} />
+          </Pressable>
+        ) : (
+          <BracketMatch key={match.id} match={match} roundName={round.name} />
+        ),
+      )}
     </View>
   );
 }
