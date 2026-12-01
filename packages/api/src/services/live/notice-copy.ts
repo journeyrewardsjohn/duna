@@ -14,7 +14,17 @@ export type LiveNoticeTrigger =
   | "result-next"
   | "result-corrected"
   | "final-placing"
-  | "scorekeeper-displaced";
+  | "scorekeeper-displaced"
+  /** STREAMS-2, to the event's desk staff: a stream was reported. */
+  | "stream-reported"
+  /** STREAMS-2, to the event's desk staff: enough reports hid a stream. */
+  | "stream-hidden";
+
+/** Notices to the club's own staff: they also reach the Pro app. */
+export const STAFF_TRIGGERS: ReadonlySet<LiveNoticeTrigger> = new Set([
+  "stream-reported",
+  "stream-hidden",
+]);
 
 /** Court moves, time moves and calls are operational: quiet hours do not hold them. */
 export const OPERATIONAL_TRIGGERS: ReadonlySet<LiveNoticeTrigger> = new Set([
@@ -24,6 +34,9 @@ export const OPERATIONAL_TRIGGERS: ReadonlySet<LiveNoticeTrigger> = new Set([
   // A corrected result can change where a team has to be next.
   "result-corrected",
   "scorekeeper-displaced",
+  // The desk has something to decide during its own event.
+  "stream-reported",
+  "stream-hidden",
 ]);
 
 export interface LiveNoticeFacts {
@@ -147,6 +160,18 @@ export function liveNoticeCopy(facts: LiveNoticeFacts): {
                   : `Someone else took over the score of ${what} after this device went quiet.`,
         };
       }
+      // No reason, no reporter and nothing about the stream's content: the
+      // desk's queue holds those.
+      case "stream-reported":
+        return {
+          title: "A stream was reported",
+          body: `A viewer reported a stream on ${versus(facts) || "a match"}${facts.court ? ` (${facts.court})` : ""}. Open the event's streams to keep or remove it.`,
+        };
+      case "stream-hidden":
+        return {
+          title: "A reported stream is hidden",
+          body: `Several viewers reported a stream on ${versus(facts) || "a match"}${facts.court ? ` (${facts.court})` : ""}. It is hidden until you keep or remove it.`,
+        };
       case "result-corrected": {
         const correction = facts.correction;
         if (correction?.role === "corrected") {

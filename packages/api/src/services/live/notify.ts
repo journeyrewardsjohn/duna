@@ -51,6 +51,7 @@ import {
   type ResolvedDivision,
 } from "./model";
 import {
+  STAFF_TRIGGERS,
   decideLiveNotice,
   liveNoticeCopy,
   type LiveNoticeFacts,
@@ -535,12 +536,15 @@ export async function deliverLiveNotices(input: {
           id: messagingPushDevices.id,
           personId: messagingPushDevices.personId,
           token: messagingPushDevices.expoPushToken,
+          app: messagingPushDevices.app,
         })
         .from(messagingPushDevices)
         .where(
           and(
             inArray(messagingPushDevices.personId, personIds),
-            eq(messagingPushDevices.app, "player"),
+            // Staff notices also reach the Pro app; everyone else's go to
+            // the Player only.
+            inArray(messagingPushDevices.app, ["player", "pro"]),
             eq(messagingPushDevices.enabled, true),
             isNull(messagingPushDevices.disabledAt),
           ),
@@ -568,7 +572,10 @@ export async function deliverLiveNotices(input: {
   const blocked = new Set(blocks.map((row) => row.personId));
   const muted = new Set(mutes.map((row) => row.personId));
   const preferenceOf = new Map(preferences.map((row) => [row.personId, row]));
-  const devicesOf = new Map<string, { id: string; token: string }[]>();
+  const devicesOf = new Map<
+    string,
+    { id: string; token: string; app: string }[]
+  >();
   for (const device of devices) {
     const list = devicesOf.get(device.personId) ?? [];
     list.push(device);
@@ -619,6 +626,7 @@ export async function deliverLiveNotices(input: {
     key: string;
     message: ExpoPushMessage;
     deviceId: string;
+    app: "player" | "pro";
   }[] = [];
   const skippedBy = new Map<string, string[]>();
   for (const row of queued) {
@@ -634,7 +642,10 @@ export async function deliverLiveNotices(input: {
             timezone: preference.timezone,
           })
         : false;
-    const targets = devicesOf.get(row.personId) ?? [];
+    const staffNotice = STAFF_TRIGGERS.has(row.trigger as LiveNoticeTrigger);
+    const targets = (devicesOf.get(row.personId) ?? []).filter(
+      (device) => staffNotice || device.app === "player",
+    );
     const decision = decideLiveNotice(row.trigger as LiveNoticeTrigger, {
       hasAccount: person?.status === "active" && person.claim === "claimed",
       isMinor: person?.isMinor ?? false,
@@ -665,6 +676,7 @@ export async function deliverLiveNotices(input: {
         rowId: row.id,
         key: row.dedupeKey,
         deviceId: device.id,
+        app: device.app === "pro" ? "pro" : "player",
         message: {
           to: device.token,
           title: copy.title,
@@ -680,7 +692,13 @@ export async function deliverLiveNotices(input: {
               ? { callId: row.dedupeKey.split(":").at(-1) }
               : {}),
             deepLink: `duna://events/${event.session.slug}/my-day`,
-            url,
+            // A staff notice opens the match it is about.
+            url:
+              staffNotice && row.matchId
+                ? canonicalPublicWebUrl(
+                    `/events/${event.session.slug}/matches/${row.matchId}`,
+                  )
+                : url,
           },
         },
       });
@@ -690,12 +708,22 @@ export async function deliverLiveNotices(input: {
     await settle(ids, { status: "skipped", skipReason: reason });
   }
   if (outgoing.length > 0) {
-    const outcomes = await withProviderCall("push", "live-notice", () =>
-      sendExpoPushMessages(
-        "player",
-        outgoing.map((entry) => entry.message),
-      ),
-    );
+    const outcomes: Awaited<ReturnType<typeof sendExpoPushMessages>>[number][] =
+      [];
+    for (const app of ["player", "pro"] as const) {
+      const indexes = outgoing.flatMap((entry, index) =>
+        entry.app === app ? [index] : [],
+      );
+      if (indexes.length === 0) continue;
+      const sent = await withProviderCall("push", "live-notice", () =>
+        sendExpoPushMessages(
+          app,
+          indexes.map((index) => outgoing[index]!.message),
+        ),
+      );
+      for (const [position, outcome] of sent.entries())
+        outcomes[indexes[position]!] = outcome;
+    }
     const okRows = new Set<string>();
     const errorOf = new Map<string, string>();
     const deadDevices: string[] = [];

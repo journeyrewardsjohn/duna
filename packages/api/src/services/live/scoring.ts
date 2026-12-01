@@ -156,7 +156,7 @@ export async function loadScoringVersion(
                   from live_scorekeepers k where k.match_id = m.id), 0) as keeper_at,
       coalesce((select (extract(epoch from s.updated_at) * 1000)::bigint
                   from live_match_state s where s.match_id = m.id), 0) as state_at,
-      ${streamsStampSql}
+      ${streamsStampSql()}
     from matches m
     where m.id = ${matchId}::uuid
     limit 1`);
