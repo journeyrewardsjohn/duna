@@ -12,6 +12,7 @@
  * Arrival: a Rise, and a success haptic when the check-in lands. Nothing
  * here stores a position.
  */
+import { ScrollView, StyleSheet, View } from "react-native";
 import type {
   ArrivalCommitment,
   CheckInSelf,
@@ -34,7 +35,6 @@ import {
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
 import { usePlayerRuntime } from "../../../runtime";
 import { useShell } from "../../app/ShellContext";
 import { CloseControl } from "../../shared/BackControl";

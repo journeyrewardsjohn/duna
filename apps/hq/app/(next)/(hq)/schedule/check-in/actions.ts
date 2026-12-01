@@ -132,7 +132,11 @@ export async function searchCheckInPeopleAction(
 }
 
 export async function saveCheckInSettingsAction(input: {
-  readonly autoConfirm: boolean;
+  readonly autoConfirm?: boolean;
+  /** Members' own phones check them in when at the club (ARRIVAL). */
+  readonly arrivalCheckIn?: boolean;
+  /** Members check in from their phone with a tap, no location. */
+  readonly selfCheckIn?: boolean;
   readonly idempotencyKey: string;
 }): Promise<Result<CheckInSettings>> {
   return run("settings", async () =>

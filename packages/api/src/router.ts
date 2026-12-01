@@ -88,10 +88,7 @@ import {
   addScorePublicRouter,
 } from "./routers/add-score";
 import { checkInOperatorRouter, checkInPlayerRouter } from "./routers/check-in";
-import {
-  arrivalOperatorRouter,
-  arrivalPlayerRouter,
-} from "./routers/arrival";
+import { arrivalOperatorRouter, arrivalPlayerRouter } from "./routers/arrival";
 import { invitesPlayerRouter } from "./routers/invites";
 import { lessonsPlayerRouter } from "./routers/lessons";
 import {

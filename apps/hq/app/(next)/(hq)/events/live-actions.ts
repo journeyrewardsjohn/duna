@@ -1,5 +1,6 @@
 "use server";
 
+import type { EventDeskArrivals } from "@duna/api";
 import { cookies } from "next/headers";
 import {
   eventKey,
@@ -58,6 +59,28 @@ export async function deskAction(input: {
       const caller = await getServerCaller();
       return caller.operator.live.eventDesk({
         sessionId: await liveSession(input.sessionId),
+      });
+    },
+    { read: true },
+  );
+}
+
+/**
+ * Team arrivals for the desk (ARRIVAL): per division, the teams here, on
+ * the way and not yet. The desk and the director only; no money, and no
+ * position of anyone.
+ */
+export async function teamArrivalsAction(input: {
+  readonly sessionId: string;
+}): Promise<Result<EventDeskArrivals>> {
+  return runEventAction(
+    "team_arrivals",
+    undefined,
+    async () => {
+      const caller = await getServerCaller();
+      return caller.operator.arrival.eventDesk({
+        sessionId: await liveSession(input.sessionId),
+        at: new Date().toISOString(),
       });
     },
     { read: true },

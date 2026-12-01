@@ -13,6 +13,7 @@
  * Night Court ground (the Duna Live look), no blue. "Not now" is always
  * there and is never argued with.
  */
+import { ScrollView, StyleSheet, Switch, View } from "react-native";
 import type { LocationSwitch, LocationSwitches } from "@duna/core";
 import {
   AdaptiveSheet,
@@ -27,7 +28,6 @@ import {
   type GlyphName,
 } from "@duna/ui/native";
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Switch, View } from "react-native";
 import { CloseControl } from "../../shared/BackControl";
 import { Button } from "../messages/parts";
 import { openSystemSettings } from "./arrival-device";

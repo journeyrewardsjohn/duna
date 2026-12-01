@@ -5,6 +5,7 @@
  * "Check in" or a location switch goes through here, so the system is never
  * asked before Duna's own screen has said why.
  */
+import { AppState, Platform } from "react-native";
 import type {
   ArrivalCommitment,
   ArrivalToday,
@@ -27,7 +28,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AppState, Platform } from "react-native";
 import { usePlayerRuntime } from "../../../runtime";
 import {
   askAlways,

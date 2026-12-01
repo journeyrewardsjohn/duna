@@ -3,8 +3,8 @@
  * in to today. A small card above the tab bar, shown once on this device and
  * never again, whatever the answer. It does not block anything.
  */
-import { Rise, Text, useHaptics, useTheme } from "@duna/ui/native";
 import { Pressable, StyleSheet, View } from "react-native";
+import { Rise, Text, useHaptics, useTheme } from "@duna/ui/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CloseControl } from "../../shared/BackControl";
 

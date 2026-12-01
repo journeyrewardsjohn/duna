@@ -934,7 +934,16 @@ export async function loadWhoIsComing(input: {
     endsAt: roster.endsAt.toISOString(),
     ...(roster.placeName ? { placeName: roster.placeName } : {}),
     summary: summarizeArrivals(entries),
-    people: entries.map(({ name: _name, ...entry }) => entry),
+    people: entries.map((entry) => ({
+      personId: entry.personId,
+      displayName: entry.displayName,
+      isJunior: entry.isJunior,
+      state: entry.state,
+      ...(entry.etaMinutes !== undefined
+        ? { etaMinutes: entry.etaMinutes }
+        : {}),
+      checkedIn: entry.checkedIn,
+    })),
     asOf: input.now.toISOString(),
   };
 }

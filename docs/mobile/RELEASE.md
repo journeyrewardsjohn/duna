@@ -80,20 +80,20 @@ Every string says what the person gets and when; none is a plugin default
 (`Allow $(PRODUCT_NAME) …`). Checked with
 `npx expo config --type introspect --json` in each app.
 
-| Key                      | Duna                                                                                      | Duna Pro                                          |
-| ------------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Camera                   | Recording with Duna Vision, profile photos, an optional live broadcast                    | Check-in code scanning, product and member photos |
-| Microphone               | Only for a recording with sound or a live broadcast you choose                            | Only for a voice note or a live coaching session  |
-| Photo library (read)     | Profile photos and videos added to your private film archive                              | Photos chosen for products and member media       |
-| Location when in use     | Nearby courts, clubs and games; Share trip ETA                                            | Card readers; the optional arrival reminder       |
-| Location always          | Only after Share trip ETA; stops 30 minutes after the start                               | Only after the arrival reminder; same window      |
-| Motion                   | Phone tilt while recording (level court, upright overlay); not stored                     | not used                                          |
-| Contacts                 | Only the contacts you pick (partners, a one-time invitation)                              | not used                                          |
-| Calendars (full access)  | Adds the bookings you choose to sync; reads events you approve                            | Reads calendars you approve; never writes         |
-| Reminders                | removed (not used)                                                                        | removed (not used)                                |
-| Health read / update     | Reads only the categories you choose; does not write (checked by `verify:mobile-runtime`) | not used (no HealthKit in Pro)                    |
-| Bluetooth, local network | not used                                                                                  | Card readers for in-person payments               |
-| Face ID                  | removed (secure storage does not use biometrics)                                          | removed                                           |
+| Key                      | Duna                                                                                            | Duna Pro                                          |
+| ------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Camera                   | Recording with Duna Vision, profile photos, an optional live broadcast                          | Check-in code scanning, product and member photos |
+| Microphone               | Only for a recording with sound or a live broadcast you choose                                  | Only for a voice note or a live coaching session  |
+| Photo library (read)     | Profile photos and videos added to your private film archive                                    | Photos chosen for products and member media       |
+| Location when in use     | Arrival check-in, minutes away for the coach, nearby courts and games (docs/product/arrival.md) | Card readers; the optional arrival reminder       |
+| Location always          | Asked on its own step after Duna's screen: today's booked places and low-power moves only       | Only after the arrival reminder; same window      |
+| Motion                   | Phone tilt while recording (level court, upright overlay); not stored                           | not used                                          |
+| Contacts                 | Only the contacts you pick (partners, a one-time invitation)                                    | not used                                          |
+| Calendars (full access)  | Adds the bookings you choose to sync; reads events you approve                                  | Reads calendars you approve; never writes         |
+| Reminders                | removed (not used)                                                                              | removed (not used)                                |
+| Health read / update     | Reads only the categories you choose; does not write (checked by `verify:mobile-runtime`)       | not used (no HealthKit in Pro)                    |
+| Bluetooth, local network | not used                                                                                        | Card readers for in-person payments               |
+| Face ID                  | removed (secure storage does not use biometrics)                                                | removed                                           |
 
 ### Icons and splash
 
@@ -172,7 +172,8 @@ operating system's cryptography only (`expo-crypto` hashing, Keychain through
    the table above, plus the widget and Watch bundle ids.
 2. **App Privacy** labels. Duna: Contact Info (name, email, phone: account),
    Health & Fitness (Health: only categories the player chooses, not used for
-   advertising), Location (precise: nearby courts, Share trip ETA), Contacts
+   advertising), Location (precise: check-in by arrival, not stored; coarse: nearby
+   suggestions; see `docs/product/arrival.md`), Contacts
    (only those picked), Photos or Videos and Audio Data (recordings the player
    makes), User Content (messages, match results, photos), Identifiers (user
    id), Purchases. Duna Pro: Contact Info, Location, Photos or Videos, Audio
@@ -184,8 +185,10 @@ operating system's cryptography only (`expo-crypto` hashing, Keychain through
 4. **Review notes** (one per app): a production demo account (item 63; agents
    never create one); HealthKit is read only and offered in the United States
    with a guardian's consent for juniors (`docs/HEALTH_PRIVACY.md`); background
-   location runs only after "Share trip ETA" / the arrival reminder and stops 30
-   minutes after the start; Live Activities show next-up and live scores; live
+   location in Duna is asked for only after two in-app screens (Account ›
+   Location) and covers the day's booked places and low-power moves
+   (`docs/product/arrival.md`); in Duna Pro it runs only after the coach
+   chooses to share their own ETA and stops 30 minutes after the start; Live Activities show next-up and live scores; live
    broadcasting is optional; Duna Pro's Bluetooth and local network are for card
    readers, and Tap to Pay is shown as unavailable until Apple grants it.
 5. **Screenshots.** iPhone 6.9-inch (1320 × 2868), iPad 13-inch (2064 × 2752),

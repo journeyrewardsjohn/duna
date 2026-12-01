@@ -4,8 +4,8 @@
  * the button opens the check-in sheet; otherwise the card says to see the
  * desk, and offers Duna's "why" screen when location is simply off.
  */
-import { Icon, Rise, Text, useTheme } from "@duna/ui/native";
 import { StyleSheet, View } from "react-native";
+import { Icon, Rise, Text, useTheme } from "@duna/ui/native";
 import { Button } from "../messages/parts";
 import { clockTime } from "./arrival-model";
 import { useArrival } from "./ArrivalContext";

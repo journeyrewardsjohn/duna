@@ -301,14 +301,15 @@ stay on the desk. Registration codes and spectator tickets are unchanged.
 
 ## Self check-in: `player.checkIn.self`
 
-The seam for the arrival package (prompts by location, ETAs, Live
-Activities). The server procedure is built and tested; **no app screen calls
-it yet**.
+A member checks themselves in from their own phone: the Player app's arrival
+sheet calls it ([arrival.md](arrival.md)), by arrival (with the phone's
+position) or, where a club allows it, by a tap alone.
 
 ```
-input   { organizationId, target?, placeId?, at, idempotencyKey }
+input   { organizationId, target?, placeId?, at, arrival?, forPersonId?,
+          idempotencyKey }
 output  { status: "checked-in" | "already-checked-in" | "choose" | "refused",
-          target?, title?, checkedInAt?, matches[], todo[] }
+          target?, title?, checkedInAt?, by?, matches[], todo[] }
 ```
 
 It runs the same matching and the same writers as the desk, as the member,
@@ -328,10 +329,16 @@ most important first:
 | `TOO_LATE`          | `target`                            | Nothing                                                       |
 | `ASK_THE_DESK`      |                                     | A junior's own account: a coach or the desk checks juniors in |
 
-`placeId` and `at` are hints: the server does not verify where the phone is.
-That is why self check-in is a club setting (`selfCheckIn`), **off by
-default**; the arrival package turns location into the trigger and should
-add its own proof before a club is asked to turn it on.
+| `NOT_AT_THE_PLACE` | | Checks in on arriving, or at the desk |
+| `LOCATION_NOT_FRESH` | | Tries again outdoors, or at the desk |
+
+Two club settings decide the way in: `arrivalCheckIn` (**on** by default:
+`arrival` carries the phone's position, which the server checks against the
+place and then drops) and `selfCheckIn` (a tap alone, **off** by default:
+`placeId` and `at` are hints the server cannot verify). A junior checks in
+by arrival only, and only when arrival check-in is on for them; a verified
+guardian may do it from their own phone with `forPersonId`. The checks and
+their limits are in [arrival.md](arrival.md).
 
 ## NFC (not built)
 
@@ -364,7 +371,7 @@ for the clubs that ask. Nothing in the contract has to change to add it.
 | Window                         | 60 minutes before the start to the end                                                                                                         |
 | Listed as too early / too late | Starts within 6 hours / ended within 2 hours                                                                                                   |
 | Auto-confirm                   | Off; 3-second countdown when a club turns it on                                                                                                |
-| Self check-in                  | Off                                                                                                                                            |
+| Self check-in                  | By arrival on (within 150 m, position checked by the server); by a tap alone off                                                               |
 | Code refresh                   | 30-second windows; "fresh" for 90 seconds; stale codes still resolve                                                                           |
 | Scan time accepted             | Up to 24 hours old (a kept scan), 5 minutes ahead                                                                                              |
 | Scanner speed                  | Every character within 50 ms of the last                                                                                                       |

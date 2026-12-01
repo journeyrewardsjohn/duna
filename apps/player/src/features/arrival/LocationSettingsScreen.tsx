@@ -6,6 +6,7 @@
  * screen before the phone asks anything; turning one off is immediate and
  * deletes what it shared.
  */
+import { ScrollView, StyleSheet, Switch, View } from "react-native";
 import type { LocationPreference } from "@duna/api";
 import type { LocationSwitch } from "@duna/core";
 import {
@@ -19,7 +20,6 @@ import {
   useHaptics,
   useTheme,
 } from "@duna/ui/native";
-import { ScrollView, StyleSheet, Switch, View } from "react-native";
 import { ScreenBand } from "../../app/ScreenBand";
 import { SectionHead, usePaneEdges } from "../../app/ui";
 import { Button, Chip } from "../messages/parts";

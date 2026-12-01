@@ -11,11 +11,11 @@
  * minutes, never a position; the coach's own trip to a calendar session is
  * the earlier opt-in and is unchanged.
  */
+import { Platform, StyleSheet, View } from "react-native";
 import type { WhoIsComing } from "@duna/api";
 import { report } from "@duna/observability";
 import * as Location from "expo-location";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
 import { summarizeArrivals } from "@duna/core";
 import { Icon, Rise, Text, useHaptics, useTheme } from "@duna/ui/native";
 import {
