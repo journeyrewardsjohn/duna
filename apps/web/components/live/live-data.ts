@@ -4,7 +4,13 @@ import { cache } from "react";
 import { load, type Loaded } from "@/components/club/load";
 import { pageViewer } from "@/components/club/viewer";
 import { getServerCaller } from "@/lib/api";
-import type { LiveDay, LivePlayerDay, LiveSnapshot } from "./live-model";
+import {
+  liveMatches,
+  type LiveDay,
+  type LivePlayerDay,
+  type LiveSnapshot,
+} from "./live-model";
+import type { TrailData } from "./points";
 
 /**
  * The event's live answer (`public.live.snapshot`): there, missing (no draw
@@ -88,4 +94,28 @@ export async function loadSubjectDay(
     "web.live.player_day",
     { slug, kind: subject.kind },
   );
+}
+
+/**
+ * The run of play of the match the event page leads with, read with the
+ * page so the trail is there before any script. A failed read leaves the
+ * trail out: the score itself is in the snapshot.
+ */
+export async function loadLeadTrail(
+  snapshot: LiveSnapshot,
+): Promise<{ matchId: string; trail: TrailData } | undefined> {
+  const lead = liveMatches(snapshot)[0];
+  if (!lead?.points) return undefined;
+  const caller = await getServerCaller();
+  const watch = await caller.public.live
+    .matchScoring({ matchId: lead.id })
+    .catch(() => undefined);
+  if (!watch?.changed) return undefined;
+  return {
+    matchId: lead.id,
+    trail: {
+      points: watch.points.map((point) => ({ winner: point.winner })),
+      set: watch.score.sets[watch.score.setIndex] ?? watch.score.sets.at(-1),
+    },
+  };
 }

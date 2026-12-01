@@ -18,7 +18,11 @@ import {
   discoveryHref,
 } from "@/components/site/search/search-query";
 import { eventJsonLd } from "@/components/event/structured-data";
-import { loadLiveViewer, loadSnapshot } from "@/components/live/live-data";
+import {
+  loadLeadTrail,
+  loadLiveViewer,
+  loadSnapshot,
+} from "@/components/live/live-data";
 import { siteOgImage } from "@/components/site/og";
 import { getServerCaller, getServerContext } from "@/lib/api";
 import {
@@ -191,10 +195,13 @@ export default async function EventRoute({
     ...(conditions ? { conditions } : {}),
     ...(nearbyHref ? { nearbyHref } : {}),
   };
-  const liveViewer =
+  const [liveViewer, leadTrail] =
     snapshot.status === "ok"
-      ? await loadLiveViewer(snapshot.value.snapshot.event.id)
-      : undefined;
+      ? await Promise.all([
+          loadLiveViewer(snapshot.value.snapshot.event.id),
+          loadLeadTrail(snapshot.value.snapshot),
+        ])
+      : [undefined, undefined];
   return (
     <>
       <script
@@ -210,6 +217,7 @@ export default async function EventRoute({
             ? {
                 snapshot: snapshot.value.snapshot,
                 version: snapshot.value.version,
+                ...(leadTrail ? { leadTrail } : {}),
                 viewer: {
                   signedIn: liveViewer.signedIn,
                   entrant: liveViewer.entrant,

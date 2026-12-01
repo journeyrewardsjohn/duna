@@ -10,7 +10,6 @@ import {
   DayTimeline,
   EmptyState,
   Glass,
-  NumberRoll,
   PoolTable,
   StatusChip,
   Surface,
@@ -23,6 +22,10 @@ import type { LiveMatchCard } from "@duna/api";
 import {
   bracketSections,
   clock,
+  correctedWords,
+  matchHref,
+  scorekeeperLine,
+  servingWords,
   courtLabel,
   courtsShown,
   liveMatches,
@@ -40,6 +43,7 @@ import {
   type LiveDivisionView,
 } from "./live-model";
 import { useLive, type LiveFollow, type LiveSync } from "./live-provider";
+import { BoardLine, PointTrail, useMatchTrail, type TrailData } from "./points";
 
 /**
  * The page's data state in words, under content that stays on screen:
@@ -77,6 +81,24 @@ export function LiveSyncNote({
 export function EventSyncNote() {
   const { sync } = useLive();
   return <LiveSyncNote sync={sync} />;
+}
+
+/** The small mark of a corrected result, with its time. Never a reason. */
+export function CorrectedMark({
+  match,
+  timeZone,
+}: {
+  readonly match: Pick<LiveMatchCard, "corrected">;
+  readonly timeZone: string;
+}) {
+  const words = correctedWords(match, timeZone);
+  if (!words) return null;
+  return (
+    <span className="live-corrected">
+      <Icon name="info" size="chip" />
+      {words}
+    </span>
+  );
 }
 
 function useDivision(
@@ -150,50 +172,26 @@ export function FollowButton(props: {
   return <FollowControl follow={follow} {...props} />;
 }
 
-function ScoreLine({
-  match,
-  side,
-  index,
-}: {
-  readonly match: LiveMatchCard;
-  readonly side: LiveMatchCard["sideA"];
-  readonly index: 0 | 1;
-}) {
-  const sets = match.score?.sets ?? [];
-  return (
-    <span className="live-now__team">
-      <span className="live-now__name">{sideName(side)}</span>
-      <span className="live-now__sets">
-        {sets.map((set, setIndex) =>
-          setIndex === sets.length - 1 ? (
-            <NumberRoll
-              announce
-              className="live-now__point"
-              key={setIndex}
-              label={`${sideName(side)}, set ${setIndex + 1}`}
-              value={set[index]}
-            />
-          ) : (
-            <span className="live-now__past td-num" key={setIndex}>
-              {set[index]}
-            </span>
-          ),
-        )}
-      </span>
-    </span>
-  );
-}
-
 /**
  * Event day: the Night court panel under the photograph, with the match in
  * play on glass. The only Solar on the page is its "Live" chip. Rendered on
  * the server with the score at request time; the digits roll as points land.
  */
-export function LiveNowPanel() {
+export function LiveNowPanel({
+  initialTrail,
+}: {
+  /** The lead match's run of play as the server rendered it. */
+  readonly initialTrail?: {
+    readonly matchId: string;
+    readonly trail: TrailData;
+  };
+}) {
   const { snapshot, slug, timeZone } = useLive();
   const playing = liveMatches(snapshot);
   const lead = playing[0];
+  const trail = useMatchTrail(lead?.id, lead?.points?.entries, initialTrail);
   if (!lead) return null;
+  const keeper = scorekeeperLine(lead.scorekeeper);
   const next = snapshot.divisions
     .find((division) => division.id === lead.divisionId)
     ?.matches.filter((match) => match.bracket !== "pool" && !matchIsOver(match))
@@ -217,19 +215,38 @@ export function LiveNowPanel() {
           Scores update as points are called.
           {playing.length > 1 ? ` ${playing.length} matches are in play.` : ""}
         </p>
-        <Link
-          className="live-now__link"
-          href={`/events/${slug}/courts`}
-          prefetch={false}
-        >
-          {courtsShown(snapshot) ? "All courts" : "All matches"}
-          <Icon name="chevron-right" size="inline" />
-        </Link>
+        <p className="live-now__links">
+          <Link
+            className="live-now__link"
+            href={matchHref(slug, lead.id)}
+            prefetch={false}
+          >
+            Point by point
+            <Icon name="chevron-right" size="inline" />
+          </Link>
+          <Link
+            className="live-now__link"
+            href={`/events/${slug}/courts`}
+            prefetch={false}
+          >
+            {courtsShown(snapshot) ? "All courts" : "All matches"}
+            <Icon name="chevron-right" size="inline" />
+          </Link>
+        </p>
       </div>
-      <Glass className="live-now__score">
-        <ScoreLine index={0} match={lead} side={lead.sideA} />
-        <ScoreLine index={1} match={lead} side={lead.sideB} />
+      <Glass className="live-now__score" data-match={lead.id}>
+        <BoardLine index={0} match={lead} />
+        <BoardLine index={1} match={lead} />
+        <PointTrail
+          data={trail}
+          names={[sideName(lead.sideA), sideName(lead.sideB)]}
+        />
         <p className="live-now__note">{matchNote(lead)}</p>
+        {keeper ? (
+          <p className="live-now__note" data-scorekeeper>
+            {keeper}
+          </p>
+        ) : null}
       </Glass>
       {next && next.id !== lead.id ? (
         <Glass className="live-now__next">
@@ -409,7 +426,7 @@ export function LiveCourts({
   /** Court ids in the venue layout's order, when the venue has a layout. */
   readonly layoutOrder?: readonly string[];
 }) {
-  const { snapshot, timeZone, follow } = useLive();
+  const { snapshot, slug, timeZone, follow } = useLive();
   if (!courtsShown(snapshot)) {
     const playing = liveMatches(snapshot);
     return (
@@ -490,9 +507,33 @@ export function LiveCourts({
                 court={courtLabel(entry.court.name)}
                 look={on ? "default" : "open"}
                 note={
-                  on
-                    ? `${on.divisionName}, ${on.label}${entry.next ? `. Next: ${matchTeams(entry.next)}` : ""}`
-                    : entry.next
+                  on ? (
+                    <>
+                      {`${on.divisionName}, ${on.label}`}
+                      {[servingWords(on), scorekeeperLine(on.scorekeeper)]
+                        .filter(Boolean)
+                        .map((words) => (
+                          <span className="live-courts__line" key={words}>
+                            {words}
+                          </span>
+                        ))}
+                      {entry.next ? (
+                        <span className="live-courts__line">
+                          Next: {matchTeams(entry.next)}
+                        </span>
+                      ) : null}
+                      <Link
+                        className="live-courts__line"
+                        href={matchHref(slug, on.id)}
+                        prefetch={false}
+                      >
+                        {on.state === "live" ? "Point by point" : "Match"}
+                        <span className="td-sr">
+                          {`: ${matchTeams(on)}, ${entry.court.name}`}
+                        </span>
+                      </Link>
+                    </>
+                  ) : entry.next
                       ? `${matchTeams(entry.next)}. ${entry.next.divisionName}, ${entry.next.label}`
                       : "Nothing planned here yet"
                 }
@@ -520,7 +561,7 @@ export function LiveSchedule({
 }: {
   readonly divisionId: string | undefined;
 }) {
-  const { timeZone, follow } = useLive();
+  const { slug, timeZone, follow } = useLive();
   const division = useDivision(divisionId);
   if (!division) return null;
   const matches = division.matches
@@ -557,6 +598,7 @@ export function LiveSchedule({
           ? "live"
           : match.state === "called" ||
               match.state === "stopped" ||
+              match.state === "result-pending" ||
               match.delayedMinutes
             ? "warn"
             : "neutral";
@@ -574,7 +616,26 @@ export function LiveSchedule({
           <TimelineRow
             className={mine ? "live-schedule__mine" : undefined}
             data-match={match.id}
-            detail={[match.court?.name, match.label].filter(Boolean).join(", ")}
+            detail={
+              <>
+                {[match.court?.name, match.label].filter(Boolean).join(", ")}
+                {(live
+                  ? [servingWords(match), scorekeeperLine(match.scorekeeper)]
+                  : []
+                )
+                  .filter(Boolean)
+                  .map((words) => (
+                    <span className="live-schedule__line" key={words}>
+                      {words}
+                    </span>
+                  ))}
+                {match.corrected ? (
+                  <span className="live-schedule__line" data-corrected>
+                    <CorrectedMark match={match} timeZone={timeZone} />
+                  </span>
+                ) : null}
+              </>
+            }
             id={`match-${match.id}`}
             key={match.id}
             state={over ? "done" : live ? "now" : "upcoming"}
@@ -584,11 +645,15 @@ export function LiveSchedule({
               match.heat ? (
                 matchTeams(match)
               ) : (
-                <>
+                <Link
+                  className="live-schedule__match"
+                  href={matchHref(slug, match.id)}
+                  prefetch={false}
+                >
                   {sideName(match.sideA)}
                   <span className="live-schedule__v"> v </span>
                   {sideName(match.sideB)}
-                </>
+                </Link>
               )
             }
           />

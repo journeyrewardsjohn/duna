@@ -20,6 +20,7 @@ import { EventFloatingAction } from "@/components/live/event-fab";
 import type { LiveSnapshot } from "@/components/live/live-model";
 import { LiveProvider } from "@/components/live/live-provider";
 import { EventSyncNote, LiveNowPanel } from "@/components/live/live-views";
+import type { TrailData } from "@/components/live/points";
 import { ArrowLink, LinkButton } from "@/components/site/link-button";
 import type { PageAction } from "../club/action-bar";
 import { allInNote, allInPrice, priceWords } from "../club/offers";
@@ -70,6 +71,8 @@ function plain(markdown: string): string {
 export interface EventLive {
   readonly snapshot: LiveSnapshot;
   readonly version: string;
+  /** The run of play of the match the live panel leads with. */
+  readonly leadTrail?: { readonly matchId: string; readonly trail: TrailData };
   readonly viewer: {
     readonly signedIn: boolean;
     readonly entrant: boolean;
@@ -248,7 +251,7 @@ export function EventPage({
         >
           {phase === "live" ? (
             <div className="site-wrap live-now-wrap">
-              <LiveNowPanel />
+              <LiveNowPanel initialTrail={live.leadTrail} />
               <EventSyncNote />
             </div>
           ) : null}
