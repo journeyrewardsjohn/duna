@@ -336,6 +336,7 @@ export const liveStreamsOperatorProcedures = {
             ...meta(ctx),
             actor: ctx.actor,
             streamId: input.streamId,
+            organizationId: ctx.organizationId,
           }),
       );
     }),

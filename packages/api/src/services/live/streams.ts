@@ -794,10 +794,17 @@ export async function endStream(
 
 /** Remove a stream: your own, or any stream of the event for the club. */
 export async function removeStream(
-  input: WriteMeta & { readonly actor: ApiActor; readonly streamId: string },
+  input: WriteMeta & {
+    readonly actor: ApiActor;
+    readonly streamId: string;
+    /** From HQ: the club the caller is working in must own the event. */
+    readonly organizationId?: string;
+  },
 ) {
   return getTransactionalDatabase().transaction(async (transaction) => {
     const row = await ownedStream(transaction, input.streamId);
+    if (input.organizationId && row.organizationId !== input.organizationId)
+      throw new LiveError("NOT_FOUND", "This stream was not found.");
     const as = await mayChange(input.actor, row, reader(transaction));
     if (row.status === "removed") return { removed: true };
     await transaction
