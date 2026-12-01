@@ -139,6 +139,127 @@ test.describe("Duna Admin (staff)", () => {
   });
 });
 
+test.describe("Duna Admin: stream services (staff)", () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(
+      testInfo.project.name === "tablet",
+      "Desktop and phone cover the admin layouts.",
+    );
+  });
+
+  test("lists the accepted hosts, refuses a hostile link in the tester, and adds a host only after a confirmation", async ({
+    page,
+  }, testInfo) => {
+    await asStaff(page);
+    await page.goto(`${hq}/admin/stream-services`);
+    await expect(
+      page.getByRole("navigation", { name: "Duna administration" }),
+    ).toBeVisible();
+
+    // The list: service, host, how it plays, who added it, on or off.
+    const table = page.getByRole("table", { name: "Stream services" });
+    const row = (host: string) =>
+      table.locator("tbody tr").filter({
+        has: page.getByText(host, { exact: true }),
+      });
+    await expect(row("youtu.be")).toContainText("YouTube");
+    await expect(row("youtu.be")).toContainText("Plays in the page");
+    await expect(row("youtu.be")).toContainText("Duna's first list");
+    await expect(row("youtu.be")).toContainText("On");
+    await expect(row("*.cloudflarestream.com")).toContainText(
+      "Cloudflare Stream",
+    );
+    await expect(row("tv.volleyballworld.com")).toContainText("Opens outside");
+    await expect(row("www.avp.com")).toContainText("AVP");
+    // No change without a reason.
+    await expect(
+      page.getByRole("button", { name: "Remove youtu.be" }),
+    ).toBeDisabled();
+
+    // The tester runs the same check a pasted link gets. The field answers
+    // once the page has hydrated, so type until the verdict appears.
+    const link = page.getByLabel("Stream link");
+    const verdict = page.getByRole("status", { name: "Verdict" });
+    await expect(async () => {
+      await link.fill("");
+      await link.fill("https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ");
+      await expect(verdict).toContainText("Refused", { timeout: 1500 });
+    }).toPass({ timeout: 20_000 });
+    await expect(verdict).toContainText(
+      "Links from that site aren't accepted.",
+    );
+    await expect(verdict).toContainText("host-not-allowed");
+    await link.fill("https://youtube.com@evil.example/watch?v=dQw4w9WgXcQ");
+    await expect(verdict).toContainText("credentials");
+    await link.fill("javascript:alert(1)//https://youtube.com/");
+    await expect(verdict).toContainText("not-https");
+    await link.fill("https://youtu.be/dQw4w9WgXcQ?t=5");
+    await expect(verdict).toContainText("Accepted");
+    await expect(verdict).toContainText("YouTube");
+    await expect(verdict).toContainText(
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+    );
+
+    // Add a host: refused shapes are said in the form; a real one asks first.
+    // A new host each run, so a retry never meets its own leftover.
+    const host = `e2e-${testInfo.project.name}-${Date.now().toString(36)}.example.org`;
+    const add = page.getByRole("button", { name: "Add host" });
+    await expect(add).toBeDisabled();
+    await expect(
+      page.getByText(
+        "Links from this host will be shown to players and to juniors' guardians.",
+      ),
+    ).toBeVisible();
+    await page
+      .getByLabel("Host", { exact: true })
+      .fill("https://evil.example/x");
+    await expect(page.getByText(/Enter the host only/)).toBeVisible();
+    await page.getByLabel("Host", { exact: true }).fill(host);
+    await page.getByLabel("Service name").fill("Example Streams");
+    await page
+      .getByLabel("Reason for adding")
+      .fill("The league streams its finals on this service.");
+    await add.click();
+    // Each part of the page asks in its own dialog: find it by its question.
+    const dialog = page.getByRole("alertdialog", {
+      name: `Allow stream links from ${host}?`,
+    });
+    await expect(dialog).toContainText(
+      "Links from this host will be shown to players and to juniors' guardians.",
+    );
+    await dialog.getByRole("button", { name: "Not yet" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row(host)).toHaveCount(0);
+    await add.click();
+    await dialog.getByRole("button", { name: "Allow this host" }).click();
+    await expect(page.getByText(`${host} added`)).toBeVisible();
+    await expect(row(host)).toContainText("Example Streams");
+    await expect(row(host)).toContainText("Opens outside");
+    // One question at a time: the next waits until this one has closed.
+    await expect(dialog).toBeHidden();
+
+    // Removing says what stops, and asks first.
+    await page
+      .getByLabel("Reason for a change")
+      .fill("Added by the browser test; taking it off again.");
+    await page.getByRole("button", { name: `Remove ${host}` }).click();
+    const removal = page.getByRole("alertdialog", {
+      name: `Remove ${host} from the list?`,
+    });
+    await expect(removal).toContainText(
+      "existing streams from it stop showing",
+    );
+    await removal.getByRole("button", { name: "Remove this host" }).click();
+    await expect(page.getByText(`${host} removed`)).toBeVisible();
+    await expect(row(host)).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true);
+  });
+});
+
 test("search opens with Cmd K or Ctrl K in the admin frame and in the shell", async ({
   page,
 }, testInfo) => {
@@ -181,6 +302,7 @@ test.describe("Duna Admin refuses people who are not staff", () => {
     "/admin/payments",
     "/admin/audit",
     "/admin/health",
+    "/admin/stream-services",
   ];
 
   for (const persona of [undefined, "club-owner"]) {
@@ -206,6 +328,8 @@ test.describe("Duna Admin refuses people who are not staff", () => {
           "Minor-safety report",
           "payout.reconciled",
           "Payment webhooks",
+          "youtube-nocookie.com",
+          "cloudflarestream.com",
         ]) {
           expect(html, `${path} leaks ${secret}`).not.toContain(secret);
         }

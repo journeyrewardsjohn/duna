@@ -325,6 +325,7 @@ test.describe("HQ route walk as Duna staff (demo mode)", () => {
     "/admin/payments",
     "/admin/audit",
     "/admin/health",
+    "/admin/stream-services",
   ]) {
     test(`staff route ${path}`, async ({ page }) => {
       await page

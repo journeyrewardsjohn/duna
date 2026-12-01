@@ -9,7 +9,6 @@
  * `useShell()` and `useContext(RouteEntryContext)` instead.
  */
 import type { ReactNode } from "react";
-import { HealthScreen } from "../../health-screen";
 import { PlansScreen } from "../features/calendar/PlansScreen";
 import { EventDayScreen } from "../features/event-day/EventDayScreen";
 import { EventMatchScreen } from "../features/event-day/EventMatchScreen";
@@ -17,6 +16,11 @@ import { EventPlayerScreen } from "../features/event-day/EventPlayerScreen";
 import { FindPlayerScreen } from "../features/event-day/FindPlayerScreen";
 import { TrainingScreen } from "../features/training/TrainingScreen";
 import { FindCoachScreen } from "../features/coaches/FindCoachScreen";
+import {
+  HealthDetailScreen,
+  healthDetail,
+} from "../features/health/HealthDetailScreen";
+import { HealthScreen } from "../features/health/HealthScreen";
 import { CourtTimesScreen } from "../features/find/CourtTimesScreen";
 import { SessionDetailScreen } from "../features/find/SessionDetailScreen";
 import { PredictionPortfolioScreen } from "../features/predictions/PredictionPortfolioScreen";
@@ -75,7 +79,16 @@ export const SCREENS = {
   // The film studio stays mounted for the whole session (uploads and the
   // capture session survive switching tabs); `TabRoot` renders it.
   video: () => null,
-  health: () => <HealthScreen theme="light" />,
+  // Health (M-HEALTH): "How ready am I today?"; a signal's detail is the
+  // same route pushed with a `subject` (sleep, recovery, load, readiness).
+  health: (entry) => {
+    const detail = healthDetail(entry.subject);
+    return detail ? (
+      <HealthDetailScreen detail={detail} key={detail} />
+    ) : (
+      <HealthScreen />
+    );
+  },
   training: () => <TrainingScreen />,
   you: () => <ProfileScreen />,
   // Messages (M-P6): its list and threads; reads the route entry itself.
