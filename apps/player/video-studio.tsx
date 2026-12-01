@@ -65,6 +65,7 @@ import {
   cameraJoinNotice,
   createMatchCameraSession,
   parseStoredMatchCamera,
+  startCameraCheckIn,
   type CameraCode,
 } from "./src/features/film/match-camera";
 import {
@@ -4067,6 +4068,19 @@ function CaptureExperience({
     );
     return () => clearTimeout(timer);
   }, [cameraCode]);
+  // A broadcast that is on its match as a camera says so once a minute, so
+  // the match does not keep showing it live after the phone has gone.
+  const liveCameraVideoId = session?.matchCamera?.joined
+    ? session.video.id
+    : undefined;
+  useEffect(() => {
+    if (!liveCameraVideoId) return;
+    return startCameraCheckIn(liveCameraVideoId, {
+      touch: (input) => client.player.touchMatchCamera.mutate(input),
+      every: (run, ms) => setInterval(run, ms),
+      cancel: (timer) => clearInterval(timer as ReturnType<typeof setInterval>),
+    });
+  }, [client, liveCameraVideoId]);
   const createCameraCode = async () => {
     if (!cameraMatch || cameraCode.kind === "creating") return;
     setCameraCode({ kind: "creating" });
@@ -7986,6 +8000,13 @@ export function VideoStudioScreen({
                   : AsyncStorage.removeItem(matchCameraKey)
               ).catch(() => undefined);
             },
+            checkIn: (videoId) =>
+              startCameraCheckIn(videoId, {
+                touch: (input) => client.player.touchMatchCamera.mutate(input),
+                every: (run, ms) => setInterval(run, ms),
+                cancel: (timer) =>
+                  clearInterval(timer as ReturnType<typeof setInterval>),
+              }),
           })
         : undefined,
     [client],
