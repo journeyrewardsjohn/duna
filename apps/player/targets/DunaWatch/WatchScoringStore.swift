@@ -178,6 +178,25 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
     WKInterfaceDevice.current().play(.success)
   }
 
+  /// Asks the phone for a replay of the last ten seconds. While broadcasting
+  /// live the phone plays it into the stream; while recording it marks the
+  /// moment so it is one tap away when the film is reviewed.
+  func requestReplay() {
+    guard isVisionActive else {
+      sentNotice = "Start Duna Vision on iPhone"
+      WKInterfaceDevice.current().play(.failure)
+      return
+    }
+    sentNotice = captureMode == "live" ? "Replay sent" : "Marked for replay"
+    emitVisionEvent(
+      eventID: UUID().uuidString,
+      eventType: "review-marker",
+      label: "Watch asked for a replay of the last 10 seconds",
+      eventPayload: ["command": "watch-replay", "durationSeconds": 10]
+    )
+    WKInterfaceDevice.current().play(.success)
+  }
+
   func flagLastRallyForReview() {
     guard isVisionActive else {
       sentNotice = "Start Duna Vision on iPhone"

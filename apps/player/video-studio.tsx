@@ -5025,6 +5025,30 @@ function CaptureExperience({
         sessionId,
         events: timeline,
       });
+      // A replay asked for from the Watch. The marker is already on the
+      // timeline; while broadcasting live the replay is also played into
+      // the stream, and while recording the phone says what was marked.
+      for (const event of applicable) {
+        if (
+          event.eventType !== "review-marker" ||
+          event.payload?.command !== "watch-replay" ||
+          !activeRef.current
+        ) {
+          continue;
+        }
+        const seconds =
+          typeof event.payload.durationSeconds === "number"
+            ? event.payload.durationSeconds
+            : 10;
+        if (mode === "live") {
+          void VideoCapture?.insertReplay(seconds).catch(() => undefined);
+        } else {
+          showCaptureNotice(
+            `Watch marked the last ${seconds} seconds for replay.`,
+            "success",
+          );
+        }
+      }
       const latest = applicable.at(-1);
       if (latest) {
         scoreUpdatedAtRef.current = latest.occurredAt;
@@ -5088,7 +5112,7 @@ function CaptureExperience({
         throw error;
       }
     },
-    [client, matchId, showCaptureNotice],
+    [client, matchId, mode, showCaptureNotice],
   );
 
   useEffect(() => {
