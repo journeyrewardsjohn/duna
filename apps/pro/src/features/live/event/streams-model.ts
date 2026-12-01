@@ -23,16 +23,26 @@ export interface StreamActions {
   /** Every person with a desk reads the event's streams (`sessions:read`). */
   readonly view: boolean;
   /**
-   * Add the club's stream, remove any, decide a report, change the setting
-   * and make a camera code as the club (`sessions:write`).
+   * Add a stream by link as the club. The server lets every active staff
+   * member of the event's club do this (`isStreamStaff`,
+   * packages/api/src/services/live/streams.ts): a coach, a scorekeeper and
+   * an accountant included. A person holding a desk in Pro is signed in to
+   * that club, so everyone with a desk adds. Staff who do not moderate are
+   * capped per person by the server, which says so in its own words.
+   */
+  readonly add: boolean;
+  /**
+   * Moderate: remove any stream, decide a report, change the setting and
+   * make a camera code as the club (`sessions:write`).
    */
   readonly manage: boolean;
 }
 
 /**
- * What this person is offered. A coach and a scorekeeper read streams and
- * change none, whatever else an answer carried; the server refuses a write
- * this should not have offered.
+ * What this person is offered. Everyone with a desk reads the streams and
+ * adds one by link. A coach and a scorekeeper moderate nothing, whatever
+ * else an answer carried; the server refuses a write this should not have
+ * offered.
  */
 export function streamActions(
   viewer: Pick<EventViewer, "can" | "role">,
@@ -40,20 +50,35 @@ export function streamActions(
   const role = roleSlug(viewer.role);
   const manage =
     viewer.can.assignCourts && role !== "coach" && role !== "scorekeeper";
-  return { view: true, manage };
+  return { view: true, add: true, manage };
+}
+
+/**
+ * Which procedure an add goes through: the desk's own (`operator.live.
+ * addClubStream`, `sessions:write`) for a person who moderates, the one
+ * every signed-in person has (`player.live.streams.add`, where the server
+ * finds the staff member and adds "From the club") for the rest.
+ */
+export function addRoute(actions: StreamActions): "desk" | "staff" | null {
+  return actions.manage ? "desk" : actions.add ? "staff" : null;
 }
 
 export const STREAM_COPY = {
   row: {
     title: "Streams",
     manage: "Who is filming each match, reports, and camera codes.",
+    add: "Who is filming each match. Add a stream by link.",
     read: "Who is filming each match.",
   },
   empty: "No one is filming a match at this event yet.",
   emptyManage: "Add the club's stream by link, or make a camera code.",
+  emptyAdd: "Add a stream of a match by link.",
   emptyRead: "Streams show here as soon as one is added.",
   readOnly:
     "You can see this event's streams. A director, a manager or the front desk changes them.",
+  addOnly:
+    "You can add a stream by link as the club. A director, a manager or the front desk removes streams, decides reports and makes camera codes.",
+  addStream: "Add a stream",
   reports: "Reported streams",
   matches: "On the matches",
   setting: "Who adds streams",
@@ -66,6 +91,8 @@ export const STREAM_COPY = {
     "Paste the link to a stream or a video of this match. Duna only links to it: the video stays with the service it is on.",
   addingAs:
     "You're adding this as the club. It shows as “From the club”, and the club can remove any stream.",
+  addingAsStaff:
+    "You're adding this as the club. It shows as “From the club” with your name. The desk can remove it.",
   codeText:
     "Another phone scans this code with its camera and films this match as a second camera, invited by the club. It works for this match only.",
   codeOnce:

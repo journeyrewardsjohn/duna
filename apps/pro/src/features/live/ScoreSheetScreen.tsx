@@ -241,12 +241,15 @@ export function ScoreSheetScreen({
   matchId,
   sessionId,
   endFirst = false,
+  returnTo = "Courts",
   onClose,
 }: {
   readonly matchId?: string;
   readonly sessionId?: string;
   /** Open straight on "End match" (a director's "End match" on a court). */
   readonly endFirst?: boolean;
+  /** Where Back leads, by name: "Courts", or "Courtside" from the scorer. */
+  readonly returnTo?: string;
   readonly onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -327,7 +330,7 @@ export function ScoreSheetScreen({
     <BackControl
       onPress={onClose}
       testID="score-back"
-      to="Courts"
+      to={returnTo}
       tone="surface"
     />
   );
@@ -368,12 +371,12 @@ export function ScoreSheetScreen({
           }}
         >
           <View style={styles.back}>
-            <BackControl onPress={onClose} testID="score-back" to="Courts" />
+            <BackControl onPress={onClose} testID="score-back" to={returnTo} />
           </View>
           <Title size={24}>Score sheet</Title>
           {!matchId ? (
             <ErrorState
-              text="Go back and choose a match from Courts."
+              text={`Go back and choose a match from ${returnTo}.`}
               title="No match chosen"
             />
           ) : !match ? (
@@ -438,7 +441,7 @@ export function ScoreSheetScreen({
   return (
     <View style={styles.fill}>
       <ScoreSheet
-        doneLabel="Back to Courts"
+        doneLabel={`Back to ${returnTo}`}
         insets={insets}
         onDone={done}
         sheet={sheet}
