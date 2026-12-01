@@ -810,9 +810,13 @@
 
     .site-nothing {
       display: grid;
-      gap: var(--td-space-3);
+      gap: var(--td-space-4);
       justify-items: start;
-      padding: var(--td-space-6);
+      padding: var(--td-space-8) var(--td-space-6);
+
+      @media (min-width: 900px) {
+        padding: 56px;
+      }
 
       p {
         max-width: 56ch;
@@ -1791,6 +1795,16 @@
           width: auto;
         }
       }
+    }
+
+    /* The same cards as a wrapping grid (the events index). */
+    .site-cardgrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+      gap: var(--td-space-8) var(--td-space-6);
+      margin: 0;
+      padding: 0;
+      list-style: none;
     }
 
     .site-gcard {

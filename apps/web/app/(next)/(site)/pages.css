@@ -1268,6 +1268,197 @@
       }
     }
 
+    /* ---------- Words: About, Safety ---------- */
+
+    .site-prose {
+      max-width: calc(720px + var(--site-gutter) * 2);
+      padding-block-start: var(--td-space-12);
+      color: var(--td-text-2);
+      font-size: 17px;
+      line-height: 1.6;
+
+      h2 {
+        margin: var(--td-space-10) 0 var(--td-space-3);
+        color: var(--td-text);
+        font: 400 clamp(24px, 2.4vw, 32px) / 1.15 var(--td-font-brand);
+        letter-spacing: -0.02em;
+
+        &:first-child {
+          margin-block-start: 0;
+        }
+      }
+
+      p {
+        margin: 0 0 var(--td-space-4);
+      }
+
+      blockquote {
+        margin: var(--td-space-10) 0 0;
+        padding-inline-start: var(--td-space-5);
+        border-inline-start: 2px solid var(--td-text);
+        color: var(--td-text);
+        font: 400 clamp(22px, 2.2vw, 28px) / 1.25 var(--td-font-brand);
+        letter-spacing: -0.02em;
+      }
+    }
+
+    /* ---------- Rankings ---------- */
+
+    .site-ranktools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-3) var(--td-space-4);
+      align-items: center;
+    }
+
+    /* Two or three choices as links on a tonal track (works without script). */
+    .site-seglinks {
+      display: inline-flex;
+      gap: 2px;
+      padding: 4px;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface-sunken);
+
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        padding: 0 var(--td-space-4);
+        border-radius: var(--td-radius-pill);
+        color: var(--td-text-2);
+        font: 500 14px/1 var(--td-font-ui);
+        text-decoration: none;
+        white-space: nowrap;
+
+        &[aria-current="page"] {
+          background: var(--td-surface);
+          box-shadow: var(--td-shadow-xs);
+          color: var(--td-text);
+        }
+
+        &:focus-visible {
+          box-shadow: var(--td-focus-ring);
+          outline: none;
+        }
+      }
+    }
+
+    .site-rankfilter {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      align-items: center;
+      margin-inline-start: auto;
+      font-size: 14px;
+
+      label {
+        color: var(--td-text-2);
+      }
+
+      select {
+        max-width: 220px;
+        min-height: 44px;
+        padding: 0 var(--td-space-3);
+        border: 1px solid var(--td-border-control);
+        border-radius: var(--td-radius-field);
+        background: var(--td-surface);
+        color: var(--td-text);
+        font: inherit;
+
+        &:focus-visible {
+          box-shadow: var(--td-focus-ring);
+          outline: none;
+        }
+      }
+
+      @media (max-width: 759.98px) {
+        margin-inline-start: 0;
+      }
+    }
+
+    .site-rankhead {
+      display: grid;
+      gap: var(--td-space-1);
+    }
+
+    .site-ranklist {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--td-line);
+      list-style: none;
+    }
+
+    .site-rank {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto auto 20px;
+      gap: var(--td-space-4);
+      align-items: center;
+      min-height: 68px;
+      padding: var(--td-space-3) 0;
+      border-bottom: 1px solid var(--td-line);
+      color: var(--td-text);
+      text-decoration: none;
+
+      &:is(a):hover b {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+
+      &:focus-visible {
+        border-radius: var(--td-radius-xs);
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+
+      small {
+        display: block;
+        color: var(--td-text-2);
+        font-size: 13px;
+      }
+
+      @media (max-width: 639.98px) {
+        grid-template-columns: 32px minmax(0, 1fr) auto 20px;
+        gap: var(--td-space-3);
+
+        .site-rank__move {
+          display: none;
+        }
+      }
+    }
+
+    .site-rank__n {
+      color: var(--td-text-2);
+      font: 300 clamp(22px, 2.4vw, 28px) / 1 var(--td-font-ui);
+    }
+
+    .site-rank__who {
+      min-width: 0;
+
+      b {
+        display: block;
+        overflow: hidden;
+        font-weight: 500;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .site-rank__fig {
+      text-align: end;
+
+      .td-num {
+        font-weight: 500;
+      }
+    }
+
+    .site-rank__move {
+      min-width: 88px;
+      color: var(--td-text-2);
+      font-size: 13px;
+      text-align: end;
+    }
+
     /* ---------- Pricing ---------- */
 
     .site-notice {
