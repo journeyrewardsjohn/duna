@@ -330,7 +330,9 @@ test("public event creation carries a clean starter into guided HQ", async ({
   await expect(page.getByText("5%", { exact: true })).toBeVisible();
   await expect(page.getByText(/separate 7.5% service fee/)).toBeVisible();
   await page.getByRole("radio", { name: /League/ }).check();
-  await page.getByLabel("Name").fill("Hermosa Moonlight League");
+  await page
+    .getByRole("textbox", { name: "Name" })
+    .fill("Hermosa Moonlight League");
   await page
     .getByLabel("One-line summary")
     .fill("Six weeks of balanced teams and live standings.");

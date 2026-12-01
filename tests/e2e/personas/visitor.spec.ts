@@ -55,7 +55,8 @@ test.describe("VI-1 Arrive and choose an audience", () => {
 test.describe("VI-2 Look around without an account", () => {
   test("VI-2.1 Discover play without signing in", async ({ page }) => {
     await page.goto("/discover");
-    await expectPageReady(page, "Find a game");
+    // The headline states what was found, in words from real counts.
+    await expectPageReady(page, /\bon Duna\b|\bnear\b/);
     await expect(page.getByRole("button", { name: /^Where:/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /^When:/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /^What:/ })).toBeVisible();

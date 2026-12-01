@@ -262,6 +262,7 @@ export function OfferingPage({
           <div className="of-price">
             <span className="of-price__value club-num">
               {offeringPriceLine(price)}
+              {price.card ? " all-in" : ""}
             </span>
             {allInNote(price.card) ? (
               <span className="site-meta">{allInNote(price.card)}</span>
