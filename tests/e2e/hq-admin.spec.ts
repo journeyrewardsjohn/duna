@@ -338,6 +338,50 @@ test.describe("Feature flags (Super Admin)", () => {
   });
 });
 
+/** The tool consoles: each page's one title, then its data or the plain "didn't load". */
+const consolePages = [
+  ["/admin/people", "People"],
+  ["/admin/sand-data", "Sand data"],
+  ["/admin/pro-tour", "Pro tour"],
+  ["/admin/player-intelligence", "Player profiles"],
+  ["/admin/player-mapping", "Player mapping"],
+  ["/admin/ratings-lab", "Ratings lab"],
+  ["/admin/predictions", "Predictions"],
+  ["/admin/video", "Video and Premium"],
+  ["/admin/vision", "Vision models"],
+  ["/admin/ask-duna", "Ask Duna"],
+] as const;
+
+test.describe("Duna Admin tool consoles (staff)", () => {
+  for (const [path, title] of consolePages) {
+    test(`${path} opens on the new Duna Admin and fits the screen`, async ({
+      page,
+    }) => {
+      await asStaff(page);
+      await page.goto(`${hq}${path}`);
+      await expect(
+        page.getByRole("navigation", { name: "Duna administration" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { level: 1, name: title }),
+      ).toBeVisible();
+      // Not the old design: no old shell, no floating Ask Duna surface.
+      await expect(page.locator(".hq-page, .ask-duna-floating")).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      ).toBe(true);
+    });
+  }
+
+  test("profile merge is now a section of player mapping", async ({ page }) => {
+    await asStaff(page);
+    await page.goto(`${hq}/admin/profile-merge`);
+    await expect(page).toHaveURL(/\/admin\/player-mapping#profile-merge$/);
+  });
+});
+
 test.describe("Duna Admin refuses people who are not staff", () => {
   test.beforeEach(({}, testInfo) => {
     test.skip(
@@ -358,6 +402,18 @@ test.describe("Duna Admin refuses people who are not staff", () => {
     "/admin/health",
     "/admin/stream-services",
     "/admin/flags",
+    // The tool consoles (H-ADMIN).
+    "/admin/people",
+    "/admin/sand-data",
+    "/admin/pro-tour",
+    "/admin/player-intelligence",
+    "/admin/player-mapping",
+    "/admin/ratings-lab",
+    "/admin/predictions",
+    "/admin/video",
+    "/admin/vision",
+    "/admin/ask-duna",
+    "/admin/organizations/10000000-0000-4000-8000-000000000001",
   ];
 
   for (const persona of [undefined, "club-owner"]) {

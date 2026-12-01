@@ -537,6 +537,7 @@ import {
   beginVideoUpload,
   joinMatchAsCamera,
   leaveMatchCamera,
+  touchMatchCamera,
   completeVideoUpload,
   createLiveVideo,
   createVideoShareLink,
@@ -4404,6 +4405,35 @@ const playerRouter = router({
         },
       }),
     ),
+  touchMatchCamera: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        // One a minute for each camera; a person may run a few at once.
+        id: "video-match-camera-touch",
+        capacity: 12,
+        refillPerMinute: 8,
+      }),
+    )
+    .input(z.object({ videoId: z.string().uuid() }))
+    .output(
+      z.object({
+        touched: z.boolean(),
+        status: z.enum(["live", "ended", "removed", "none"]),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      try {
+        return await guardedLive(() =>
+          touchMatchCamera({
+            actor: ctx.actor!,
+            videoId: input.videoId,
+            now: ctx.now,
+          }),
+        );
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
   leaveMatchCamera: protectedProcedure
     .input(z.object({ videoId: z.string().uuid() }))
     .output(z.object({ left: z.boolean() }))

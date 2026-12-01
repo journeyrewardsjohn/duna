@@ -116,6 +116,7 @@ import {
   CAPTURE_PATH,
   endStream,
   removeStream,
+  touchStream,
 } from "./services/live/streams";
 import { canonicalPublicWebUrl } from "./public-web-url";
 
@@ -2474,6 +2475,29 @@ export async function joinMatchAsCamera(input: {
     streamId: attached.stream.id,
     byline: attached.stream.byline,
   };
+}
+
+/**
+ * "This camera is still filming." The recorder and the broadcaster send it
+ * every minute from the moment they join a match; a camera that goes quiet
+ * for five minutes reads as ended (the streams service's rule).
+ * `touched: false` tells the phone its angle is no longer live there.
+ */
+export async function touchMatchCamera(input: {
+  readonly actor: ApiActor;
+  readonly videoId: string;
+  readonly now: Date;
+}): Promise<{
+  readonly touched: boolean;
+  readonly status: "live" | "ended" | "removed" | "none";
+}> {
+  requireDatabase();
+  return touchStream({
+    actor: input.actor,
+    videoId: input.videoId,
+    now: input.now,
+    trustedCapture: CAPTURE_PATH,
+  });
 }
 
 /**

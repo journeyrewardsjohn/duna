@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { askConversationId, installAskDunaFixture } from "../ask-duna-fixture";
 
 const hqBaseUrl =
@@ -6,50 +6,11 @@ const hqBaseUrl =
   `http://127.0.0.1:${process.env.PLAYWRIGHT_HQ_PORT ?? "3001"}`;
 
 /**
- * Duna Admin's tool consoles (here Predictions) are the pages left on the
- * old design, and the only ones with the floating surface: Ctrl or Cmd + J
- * opens it, and once open its own launcher brings it back. They need Duna
- * staff, so these tests sign in as the test-only staff persona.
+ * Ask Duna lives in the docked panel of the HQ shell. The floating surface
+ * the old Duna Admin consoles used was deleted with them (H-ADMIN): the
+ * drafts, files, review and approval flows it tested are the docked
+ * panel's, covered below and in hq-creation / hq-focus / court-availability.
  */
-async function asStaff(page: Page) {
-  await page
-    .context()
-    .addCookies([
-      { name: "duna-demo-persona", value: "duna-staff", url: hqBaseUrl },
-    ]);
-}
-
-async function openFloating(page: Page) {
-  const launcher = floatingReturnTarget(page);
-  if (await launcher.isVisible()) {
-    await launcher.click();
-    return;
-  }
-  // The shortcut listens once the page has hydrated.
-  const floating = page.getByRole("region", { name: "Floating Ask Duna" });
-  await expect(async () => {
-    await page.keyboard.press("Control+j");
-    await expect(floating).toBeVisible({ timeout: 1000 });
-  }).toPass();
-}
-
-function floatingReturnTarget(page: Page) {
-  return page.getByRole("button", { name: "Open Ask Duna", exact: true });
-}
-
-/**
- * Minimised, focus returns to the floating launcher on phones and tablets.
- * On a desktop the old shell hides that launcher in favour of its header
- * button, which the immersive studio also hides (a gap on the last
- * old-design page, reported in H-DRILL): there, Ctrl or Cmd + J reopens.
- */
-async function expectReturnTarget(page: Page) {
-  if ((page.viewportSize()?.width ?? 1440) <= 1100) {
-    await expect(floatingReturnTarget(page)).toBeFocused();
-  } else {
-    await expect(floatingReturnTarget(page)).toBeHidden();
-  }
-}
 
 test("Ask Duna opens product links within HQ and still reviews external links", async ({
   page,
@@ -79,7 +40,7 @@ test("Ask Duna opens product links within HQ and still reviews external links", 
   expect(context.pages()).toHaveLength(initialTabs);
 });
 
-test("HQ assistant deep links open Ask Duna in the new shell and the floating surface on older pages", async ({
+test("HQ assistant deep links open Ask Duna in the docked panel", async ({
   page,
 }) => {
   await installAskDunaFixture(page);
@@ -91,155 +52,6 @@ test("HQ assistant deep links open Ask Duna in the new shell and the floating su
   await expect(
     docked.getByRole("textbox", { name: "Ask Duna anything" }),
   ).toBeVisible();
-  await asStaff(page);
-  // Duna Admin's tool consoles are still on the old design: the
-  // legacy floating surface opens there (the drill editor, Marketing and the
-  // event studio moved to the new shell).
-  await page.goto(`${hqBaseUrl}/admin/predictions`);
-  await expect(
-    page.getByRole("region", { name: "Floating Ask Duna" }),
-  ).toBeHidden();
-  await openFloating(page);
-  await expect(page).toHaveURL(`${hqBaseUrl}/admin/predictions`);
-  await expect(
-    page.getByRole("region", { name: "Floating Ask Duna" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("textbox", { name: "Ask Duna anything" }),
-  ).toBeFocused();
-});
-
-test("Floating Ask Duna keeps drafts, files and reviewed conversations across HQ pages", async ({
-  page,
-}, testInfo) => {
-  const { writes, turns } = await installAskDunaFixture(page);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await asStaff(page);
-  // Duna Admin's tool consoles are legacy pages that offer the
-  // floating surface at every width (the drill editor and Marketing moved
-  // to the new shell; creation flows hide its phone button).
-  await page.goto(`${hqBaseUrl}/admin/predictions`);
-  const floating = page.getByRole("region", { name: "Floating Ask Duna" });
-  const input = floating.getByRole("textbox", { name: "Ask Duna anything" });
-  await expect(floating).toBeHidden();
-  expect(writes).toHaveLength(0);
-  await openFloating(page);
-  await expect(floating).toBeVisible();
-  await input.fill("Help plan next week");
-  await floating.locator('input[type="file"]').setInputFiles({
-    name: "courts.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("Two courts available"),
-  });
-  // Minimised and reopened, the draft and the file are still there.
-  await floating.getByRole("button", { name: "Minimize Ask Duna" }).click();
-  await expect(floating).toBeHidden();
-  await openFloating(page);
-  await expect(input).toHaveValue("Help plan next week");
-  await expect(floating.getByText("courts.txt", { exact: true })).toBeVisible();
-  await expect(floating.locator(".ask-duna-context")).toContainText(
-    "Predictions",
-  );
-  await page.screenshot({
-    path: testInfo.outputPath("floating-ask-duna.png"),
-    style: "nextjs-portal { display: none; }",
-  });
-  const box = await floating.boundingBox();
-  expect(box!.x).toBeGreaterThanOrEqual(0);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  expect(box!.y + box!.height).toBeLessThan(page.viewportSize()!.height);
-  await floating.getByRole("button", { name: "Send message" }).click();
-  await expect(
-    floating.getByText("Ready for your review", { exact: true }),
-  ).toBeVisible();
-  await expect(page).toHaveURL(`${hqBaseUrl}/admin/predictions`);
-  expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
-  expect(writes.find((row) => row.path === "conversations")?.body.page).toBe(
-    "/admin/predictions",
-  );
-  expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(0);
-  await floating.getByRole("button", { name: "Minimize Ask Duna" }).click();
-  await expect(floating).toBeHidden();
-  await expectReturnTarget(page);
-  await expect(page).toHaveURL(`${hqBaseUrl}/admin/predictions`);
-  await openFloating(page);
-  await expect(input).toBeEnabled();
-  await input.fill("Use the people on this page");
-  await floating.getByRole("button", { name: "Send message" }).click();
-  await expect
-    .poll(() =>
-      turns.some((turn) =>
-        JSON.stringify(turn.message).includes(
-          "Current Duna page: /admin/predictions",
-        ),
-      ),
-    )
-    .toBe(true);
-  await floating.getByRole("button", { name: "Approve change" }).click();
-  await expect(
-    floating.getByText("Action receipt", { exact: true }),
-  ).toBeVisible();
-  expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(1);
-  // The theme follows the device ("Match device").
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect(floating).toHaveCSS("background-color", "rgb(23, 38, 47)");
-  await page.screenshot({
-    path: testInfo.outputPath("floating-ask-duna-thread-dark.png"),
-    style: "nextjs-portal { display: none; }",
-  });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth + 1,
-    ),
-  ).toBe(true);
-  // Expanding carries the conversation to the docked panel on Today (Ask
-  // Duna has no page of its own on the new shell), receipt and all.
-  await floating.getByRole("link", { name: "Expand conversation" }).click();
-  await expect(page).toHaveURL(
-    `${hqBaseUrl}/?duna=ask&conversation=${askConversationId}`,
-  );
-  const docked = page.getByRole("complementary", { name: "Ask Duna" });
-  await expect(docked).toBeVisible();
-  // The docked panel shows the reviewed change as applied (its receipt).
-  await expect(docked.getByText("Applied", { exact: true })).toBeVisible();
-  await expect(docked.getByText("Add Court 2 to your venue")).toBeVisible();
-  expect(writes.filter((row) => row.path === "conversations")).toHaveLength(1);
-  expect(writes.filter((row) => row.path.endsWith("/review"))).toHaveLength(1);
-  expect(errors).toEqual([]);
-});
-
-test("Floating Ask Duna respects protected pages and its menus dismiss accessibly", async ({
-  page,
-}) => {
-  await installAskDunaFixture(page);
-  await asStaff(page);
-  await page.goto(`${hqBaseUrl}/admin/predictions`);
-  const floating = page.getByRole("region", { name: "Floating Ask Duna" });
-  await expect(floating).toBeHidden();
-  await openFloating(page);
-  await expect(floating).toBeVisible();
-  await expect(floating.locator(".ask-duna-context")).toContainText(
-    "Predictions",
-  );
-  await floating.getByRole("button", { name: "Duna Medium" }).click();
-  await page.keyboard.press("Escape");
-  await expect(floating.getByRole("dialog")).toHaveCount(0);
-  await expect(
-    floating.getByRole("textbox", { name: "Ask Duna anything" }),
-  ).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(floating).toBeHidden();
-  await expectReturnTarget(page);
-  // Somebody who is not Duna staff gets no admin page and no floating surface.
-  await page.context().clearCookies();
-  await page.goto(`${hqBaseUrl}/admin/predictions`);
-  await expect(
-    page.getByRole("heading", {
-      name: "Platform administration access required.",
-    }),
-  ).toBeVisible();
-  await expect(floating).toBeHidden();
 });
 
 test("Ask Duna composer supports references, files, effort and accessible responsive themes", async ({

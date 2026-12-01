@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { getAdminAccess } from "@/components/admin/admin-access";
 import { AdminFrame } from "@/components/admin/admin-frame";
 import "@/components/admin/admin.css";
+import "@/components/admin/admin-tools.css";
 
 export const metadata: Metadata = {
   title: { default: "Duna Admin", template: "%s · Duna Admin" },

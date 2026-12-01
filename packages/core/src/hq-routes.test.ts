@@ -1,20 +1,9 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  hqAdminModuleSlugs,
-  hqHref,
-  hqLeaguesPath,
-  hqRoutes,
-  isHqDevOnlyRoute,
-} from "./hq-routes";
+import { hqHref, hqLeaguesPath, hqRoutes, isHqDevOnlyRoute } from "./hq-routes";
 
 const hqApp = resolve(import.meta.dirname, "../../../apps/hq/app");
-// HQ has two root layouts (docs/design/hq-shell.md): rebuilt pages live in
-// (next), pages not yet rebuilt in (legacy). Neither group is in the URL.
-const hqRootGroups = ["(legacy)", "(next)"] as const;
-const servedBy = (...path: string[]) =>
-  hqRootGroups.some((group) => existsSync(join(hqApp, group, ...path)));
 
 function pageTemplates(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
@@ -46,19 +35,6 @@ describe("HQ route map", () => {
     const unmapped = [...filesystem].filter((t) => !templates.includes(t));
     expect(unmapped).toEqual([]);
     expect(filesystem.size).toBe(templates.length);
-  });
-
-  it("only lists admin module slugs that HQ still serves and that have no page of their own", () => {
-    const sources = [
-      readFileSync(join(hqApp, "../components/navigation.ts"), "utf8"),
-      readFileSync(join(hqApp, "(legacy)/admin/[module]/page.tsx"), "utf8"),
-    ].join("\n");
-    for (const slug of hqAdminModuleSlugs) {
-      expect(sources, slug).toContain(`"${slug}"`);
-    }
-    for (const slug of hqAdminModuleSlugs) {
-      expect(servedBy("admin", slug, "page.tsx"), slug).toBe(false);
-    }
   });
 
   it("fails for an entry whose page.tsx does not exist", () => {

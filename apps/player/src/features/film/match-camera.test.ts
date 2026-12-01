@@ -4,6 +4,7 @@ import {
   cameraJoinNotice,
   createMatchCameraSession,
   parseStoredMatchCamera,
+  startCameraCheckIn,
   type MatchCamera,
   type MatchCameraDeps,
 } from "./match-camera";
@@ -266,5 +267,171 @@ describe("the code the first phone shows", () => {
       false,
     );
     expect(cameraCodeIsLive({ kind: "none" }, new Date())).toBe(false);
+  });
+});
+
+describe("telling the match this camera is still filming", () => {
+  function clock() {
+    let tick: (() => void) | undefined;
+    let cancelled = 0;
+    return {
+      every: (run: () => void, ms: number) => {
+        expect(ms).toBe(60_000);
+        tick = run;
+        return "timer";
+      },
+      cancel: () => {
+        cancelled += 1;
+        tick = undefined;
+      },
+      minute: async () => {
+        tick?.();
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      },
+      cancelled: () => cancelled,
+      running: () => tick !== undefined,
+    };
+  }
+
+  it("checks in every minute while the camera is live", async () => {
+    const time = clock();
+    const touched: string[] = [];
+    startCameraCheckIn("video-1", {
+      touch: async ({ videoId }) => {
+        touched.push(videoId);
+        return { touched: true, status: "live" };
+      },
+      every: time.every,
+      cancel: time.cancel,
+    });
+    expect(touched).toEqual([]);
+    await time.minute();
+    await time.minute();
+    expect(touched).toEqual(["video-1", "video-1"]);
+    expect(time.running()).toBe(true);
+  });
+
+  it("stops by itself once the match says the angle is no longer live", async () => {
+    const time = clock();
+    const gone: string[] = [];
+    let calls = 0;
+    startCameraCheckIn("video-1", {
+      touch: async () => {
+        calls += 1;
+        return { touched: false, status: "ended" };
+      },
+      every: time.every,
+      cancel: time.cancel,
+      onGone: (status) => gone.push(status),
+    });
+    await time.minute();
+    await time.minute();
+    expect(calls).toBe(1);
+    expect(gone).toEqual(["ended"]);
+    expect(time.running()).toBe(false);
+  });
+
+  it("keeps checking in after the match noticed a quiet spell, so the camera comes back", async () => {
+    const time = clock();
+    const gone: string[] = [];
+    const answers = [
+      { touched: false, status: "lost-signal" },
+      { touched: true, status: "live" },
+      { touched: false, status: "removed" },
+    ];
+    let calls = 0;
+    startCameraCheckIn("video-1", {
+      touch: async () => answers[calls++]!,
+      every: time.every,
+      cancel: time.cancel,
+      onGone: (status) => gone.push(status),
+    });
+    await time.minute();
+    expect(time.running()).toBe(true);
+    await time.minute();
+    expect(time.running()).toBe(true);
+    await time.minute();
+    expect(calls).toBe(3);
+    expect(gone).toEqual(["removed"]);
+    expect(time.running()).toBe(false);
+  });
+
+  it("keeps trying after a failed call, and never throws", async () => {
+    const time = clock();
+    let calls = 0;
+    startCameraCheckIn("video-1", {
+      touch: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error("no signal");
+        return { touched: true, status: "live" };
+      },
+      every: time.every,
+      cancel: time.cancel,
+    });
+    await time.minute();
+    await time.minute();
+    expect(calls).toBe(2);
+    expect(time.running()).toBe(true);
+  });
+
+  it("does not pile up calls when one is slow, and stops when told", async () => {
+    const time = clock();
+    let calls = 0;
+    const stop = startCameraCheckIn("video-1", {
+      touch: () => {
+        calls += 1;
+        return new Promise(() => undefined);
+      },
+      every: time.every,
+      cancel: time.cancel,
+    });
+    await time.minute();
+    await time.minute();
+    expect(calls).toBe(1);
+    stop();
+    stop();
+    expect(time.cancelled()).toBe(1);
+  });
+
+  it("runs from joining a match until the recording is queued, and not for a restored reservation", async () => {
+    const running = new Set<string>();
+    const deps = {
+      join: async () => ({
+        joined: true as const,
+        videoId: "video-1",
+        streamId: "stream-1",
+        byline: "",
+      }),
+      leave: async () => undefined,
+      newKey: () => "k",
+      now: () => new Date("2026-12-05T17:00:00.000Z"),
+      save: () => undefined,
+      checkIn: (videoId: string) => {
+        running.add(videoId);
+        return () => running.delete(videoId);
+      },
+    };
+    const session = createMatchCameraSession(deps);
+    await session.join({ matchId: MATCH, title: "Court 1" });
+    expect([...running]).toEqual(["video-1"]);
+    session.take(MATCH);
+    expect([...running]).toEqual([]);
+
+    await session.join({ matchId: MATCH, title: "Court 1" });
+    session.leave();
+    expect([...running]).toEqual([]);
+
+    const restarted = createMatchCameraSession(deps);
+    restarted.restore({
+      matchId: MATCH,
+      videoId: "video-9",
+      streamId: "stream-9",
+      byline: "",
+      joinedAt: "2026-12-05T16:30:00.000Z",
+    });
+    expect([...running]).toEqual([]);
+    expect(restarted.take(MATCH)).toBe("video-9");
   });
 });
