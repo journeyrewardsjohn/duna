@@ -13,6 +13,7 @@ import { stableHash } from "../../canonical";
 import type { ApiActor } from "../../context";
 import type { LiveResultInput } from "../../contracts/live";
 import { previewResultOf } from "./advance";
+import { liveDemoClassic } from "./demo-classic";
 import { liveDemoDay } from "./demo-day";
 import {
   buildDesk,
@@ -37,8 +38,8 @@ const VERSION = "demo.1";
  * operator procedures are written against) and a whole tournament day in
  * play today (`demo-day.ts`).
  */
-function demoEvents(): readonly LiveEvent[] {
-  return [liveDemoEvent, liveDemoDay()];
+export function demoEvents(): readonly LiveEvent[] {
+  return [liveDemoEvent, liveDemoDay(), liveDemoClassic()];
 }
 
 const refOf = (event: LiveEvent) => ({
@@ -58,6 +59,28 @@ function requireEvent(where: { sessionId?: string; slug?: string }): LiveEvent {
   );
   if (!event) throw new LiveError("NOT_FOUND", "This event was not found.");
   return event;
+}
+
+export function demoCard(
+  matchId: string,
+  audience: "public" | "player" | "staff" = "staff",
+) {
+  for (const event of demoEvents()) {
+    const resolved = resolveEvent(event);
+    const rd = resolved.find((candidate) =>
+      candidate.division.matches.some((match) => match.id === matchId),
+    );
+    const match = rd?.division.matches.find((m) => m.id === matchId);
+    if (rd && match) {
+      return {
+        event,
+        rd,
+        card: matchCard(cardContext(event, audience), rd, match),
+        match,
+      };
+    }
+  }
+  throw new LiveError("NOT_FOUND", "This match was not found.");
 }
 
 function card(matchId: string) {

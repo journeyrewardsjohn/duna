@@ -58,6 +58,53 @@ export const liveScoreSchema = z.object({
   provisional: z.boolean().optional(),
 });
 
+export const liveScoreAccessSchema = z.enum([
+  "staff_only",
+  "entrants_and_officials",
+  "anyone_signed_in",
+]);
+/** In what capacity someone keeps score. */
+export const liveScorekeeperCapacitySchema = z.enum([
+  /** Club staff who may score. */
+  "staff",
+  /** A member of the team the schedule assigns to officiate this match. */
+  "officiating_team",
+  /** A player in the match. */
+  "entrant",
+  /** Any other signed-in Duna person. */
+  "member",
+]);
+export const liveScorekeeperSurfaceSchema = z.enum([
+  "player",
+  "pro",
+  "hq",
+  "web",
+]);
+/**
+ * Who is keeping score. `displayName` follows the event's naming rules (a
+ * junior is "First L.") and is absent for a person hidden from event
+ * search: show the capacity alone. The last three fields reach staff only.
+ */
+export const liveScorekeeperSchema = z.object({
+  displayName: z.string().optional(),
+  capacity: liveScorekeeperCapacitySchema,
+  surface: liveScorekeeperSurfaceSchema.optional(),
+  claimedAt: dateTime.optional(),
+  lastSeenAt: dateTime.optional(),
+});
+export const liveMatchActivitySchema = z.object({
+  kind: z.enum([
+    "scorekeeper-started",
+    "scorekeeper-changed",
+    "scoring-taken-over",
+    "scorekeeper-removed",
+    "score-overridden",
+    "result-corrected",
+  ]),
+  capacity: liveScorekeeperCapacitySchema.optional(),
+  at: dateTime,
+});
+
 export const liveMatchSchema = z.object({
   id,
   divisionId: id,
@@ -93,6 +140,30 @@ export const liveMatchSchema = z.object({
       at: dateTime,
     })
     .optional(),
+  /**
+   * Point by point, while the match is in play: `score.sets` holds the
+   * points of every set so far (the last one is the set in play).
+   */
+  points: z
+    .object({
+      setIndex: z.number().int().nonnegative(),
+      serving: z.enum(["A", "B"]),
+      setsWon: z.tuple([z.number().int(), z.number().int()]),
+      /** Entries in the point log: moves with every point and undo. */
+      entries: z.number().int().nonnegative(),
+    })
+    .optional(),
+  scorekeeper: liveScorekeeperSchema.optional(),
+  /** Only club staff may keep score of this match (staff answers only). */
+  scoringLockedToStaff: z.boolean().optional(),
+  /** The match's public activity line: the latest change, without names. */
+  activity: liveMatchActivitySchema.optional(),
+  /**
+   * The result was corrected. `afterPlay`: this match was played with
+   * teams an earlier correction would have changed, and its result was
+   * kept ("result corrected after play"). The reason is never public.
+   */
+  corrected: z.object({ at: dateTime, afterPlay: z.boolean() }).optional(),
 });
 export type LiveMatchCard = z.infer<typeof liveMatchSchema>;
 

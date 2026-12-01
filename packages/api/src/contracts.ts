@@ -6774,6 +6774,8 @@ export const scoreEventSchema = z.discriminatedUnion("type", [
     setIndex: z.number().int().nonnegative(),
     a: z.number().int().nonnegative(),
     b: z.number().int().nonnegative(),
+    /** Close the set at this score for the team ahead (a time cap). */
+    final: z.boolean().optional(),
     occurredAt: z.iso.datetime(),
   }),
   z.object({

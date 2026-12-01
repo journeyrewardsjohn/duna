@@ -9,5 +9,7 @@ export * from "./notice-copy";
 export * from "./notify";
 export * from "./playoff";
 export * from "./reads";
+export * from "./scorekeeper";
+export * from "./scoring";
 export * from "./types";
 export { writeContext, ownedEvent, ownedMatch, ownedDivision } from "./store";

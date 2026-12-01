@@ -58,6 +58,12 @@ export interface CompetitionMatch {
   readonly scheduledAt?: string;
   /** King / Queen of the Beach team heat. */
   readonly heat?: CompetitionHeat;
+  /**
+   * "Let it stand": the match was played (or is in play) with the teams
+   * written on it and a director kept that after an earlier result was
+   * corrected. Its teams are a fact; its sources are no longer read.
+   */
+  readonly standsAsPlayed?: boolean;
 }
 
 export interface PoolRule {
@@ -476,6 +482,9 @@ export function resolveCompetition(
   const isReal = (match: CompetitionMatch) => staticReal.get(match.id) === 2;
 
   // Dynamic resolution.
+  const standsAsPlayed = (match: CompetitionMatch) =>
+    match.standsAsPlayed === true &&
+    (match.state === "live" || match.state === "decided");
   const outcomes = new Map<string, { winner: Tri; loser: Tri }>();
   const slots = new Map<string, { a: Slot; b: Slot }>();
   const pending: Tri = { kind: "pending" };
@@ -509,10 +518,14 @@ export function resolveCompetition(
   function slotsOf(match: CompetitionMatch, seen: Set<string>) {
     const cached = slots.get(match.id);
     if (cached) return cached;
-    const value = {
-      a: slotOf(match.sideA, seen),
-      b: slotOf(match.sideB, seen),
-    };
+    const written = (teamId: string | undefined): Slot =>
+      teamId ? { kind: "team", teamId } : { kind: "bye" };
+    const value = standsAsPlayed(match)
+      ? { a: written(match.teamAId), b: written(match.teamBId) }
+      : {
+          a: slotOf(match.sideA, seen),
+          b: slotOf(match.sideB, seen),
+        };
     slots.set(match.id, value);
     return value;
   }
@@ -961,7 +974,20 @@ export function resolveCompetition(
       const won = lastDecided.winnerTeamId === teamId;
       const side =
         match.teamAId === teamId ? "a" : match.teamBId === teamId ? "b" : "a";
-      const outcome = branch(match, side, won ? "win" : "lose");
+      let outcome = branch(match, side, won ? "win" : "lose");
+      if (won && outcome.kind === "match") {
+        // The next match stood as played without this team (a result
+        // corrected after play): the team finishes where a loss here ends.
+        const target = byId.get(outcome.matchId);
+        if (
+          target &&
+          standsAsPlayed(target) &&
+          target.teamAId !== teamId &&
+          target.teamBId !== teamId
+        ) {
+          outcome = branch(match, side, "lose");
+        }
+      }
       if (outcome.kind === "place") {
         status = won ? "finished" : "eliminated";
         place = outcome.place;

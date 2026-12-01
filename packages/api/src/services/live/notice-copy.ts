@@ -11,13 +11,19 @@ export type LiveNoticeTrigger =
   | "court-changed"
   | "time-changed"
   | "called-to-court"
-  | "result-next";
+  | "result-next"
+  | "result-corrected"
+  | "final-placing"
+  | "scorekeeper-displaced";
 
 /** Court moves, time moves and calls are operational: quiet hours do not hold them. */
 export const OPERATIONAL_TRIGGERS: ReadonlySet<LiveNoticeTrigger> = new Set([
   "court-changed",
   "time-changed",
   "called-to-court",
+  // A corrected result can change where a team has to be next.
+  "result-corrected",
+  "scorekeeper-displaced",
 ]);
 
 export interface LiveNoticeFacts {
@@ -44,6 +50,31 @@ export interface LiveNoticeFacts {
     | { readonly kind: "place"; readonly place: number; readonly tied: boolean }
     | { readonly kind: "champion" }
     | { readonly kind: "waiting" };
+  /** `scorekeeper-displaced`: how this person's turn ended. */
+  readonly displaced?:
+    "taken_over" | "removed" | "replaced_stale" | "locked_to_staff";
+  /** `result-corrected`: one notice per person per correction. */
+  readonly correction?:
+    | {
+        readonly role: "corrected";
+        readonly opponent?: string;
+        /** "21-18, 21-19", or absent for a forfeit. */
+        readonly score?: string;
+        readonly forfeit?: boolean;
+        /** The reason the club wrote. Staff-written plain text. */
+        readonly reason: string;
+      }
+    | {
+        readonly role: "affected";
+        /** What changed for this team, each a short sentence. */
+        readonly changes: readonly string[];
+      };
+  /** `final-placing`. */
+  readonly placing?: {
+    readonly place: number;
+    readonly tied: boolean;
+    readonly division: string;
+  };
 }
 
 function versus(facts: LiveNoticeFacts): string {
@@ -100,6 +131,47 @@ export function liveNoticeCopy(facts: LiveNoticeFacts): {
             : "Go to your court now",
           body: versus(facts),
         };
+      case "scorekeeper-displaced": {
+        const what = versus(facts) || "your match";
+        return {
+          title: "You are no longer keeping score",
+          body:
+            facts.displaced === "taken_over"
+              ? `The club took over scoring of ${what}.`
+              : facts.displaced === "removed"
+                ? `The club removed you as scorekeeper of ${what}.`
+                : facts.displaced === "locked_to_staff"
+                  ? `The club now keeps the score of ${what} itself.`
+                  : `Someone else took over the score of ${what} after this device went quiet.`,
+        };
+      }
+      case "result-corrected": {
+        const correction = facts.correction;
+        if (correction?.role === "corrected") {
+          const to = correction.forfeit
+            ? "a forfeit"
+            : (correction.score ?? "a new score");
+          return {
+            title: join("Result corrected", facts.matchLabel),
+            body: `Your result${correction.opponent ? ` against ${correction.opponent}` : ""} was corrected to ${to} by the club. Reason: ${correction.reason}`,
+          };
+        }
+        return {
+          title: "A corrected result changed your day",
+          body: correction?.changes.length
+            ? correction.changes.join(" ")
+            : "Open the event for your matches.",
+        };
+      }
+      case "final-placing": {
+        const placing = facts.placing;
+        return {
+          title: facts.eventTitle,
+          body: placing
+            ? `Results are confirmed. You finished ${ordinal(placing.place)}${placing.tied ? " (shared)" : ""} in ${placing.division}.`
+            : "Results are confirmed. Open the event for the final placings.",
+        };
+      }
       case "result-next": {
         const title = facts.followedTeam
           ? `${facts.followedTeam} ${facts.won ? "won" : "lost"}`

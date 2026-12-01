@@ -749,6 +749,105 @@ describe("a corrected result", () => {
   });
 });
 
+describe("a result corrected after play", () => {
+  const result = (winnerTeamId: string) => ({
+    winnerTeamId,
+    sets: [
+      { a: 21, b: 18 },
+      { a: 21, b: 18 },
+    ],
+  });
+  /** Eight teams: quarter-final 1 decided for t01, semi-final 1 played by it. */
+  function played() {
+    const bracket = generateSingleElimination({ id: "se", teams: teams(8) });
+    let { input } = settle(fromDraw(bracket.teams, bracket.matches));
+    const decide = (
+      from: CompetitionInput,
+      matchId: string,
+      winnerTeamId: string,
+    ): CompetitionInput => ({
+      ...from,
+      matches: from.matches.map((match) =>
+        match.id === matchId
+          ? {
+              ...match,
+              state: "decided" as const,
+              result: result(winnerTeamId),
+            }
+          : match,
+      ),
+    });
+    for (const [matchId, winner] of [
+      ["se-w-r1-m1", "t01"],
+      ["se-w-r1-m2", "t04"],
+      ["se-w-r1-m3", "t02"],
+      ["se-w-r1-m4", "t03"],
+    ] as const) {
+      ({ input } = settle(decide(input, matchId, winner)));
+    }
+    ({ input } = settle(decide(input, "se-w-r2-m1", "t01")));
+    return { input, decide };
+  }
+
+  it("lets a played match stand: its teams are a fact and the bracket goes on from it", () => {
+    const { input, decide } = played();
+    // Quarter-final 1 is corrected to t08. The semi-final was played by t01.
+    const corrected = decide(input, "se-w-r1-m1", "t08");
+    expect(resolveCompetition(corrected).conflicts).toEqual([
+      {
+        matchId: "se-w-r2-m1",
+        reason: "decided",
+        expectedTeamAId: "t08",
+        expectedTeamBId: "t04",
+      },
+    ]);
+    const stands: CompetitionInput = {
+      ...corrected,
+      matches: corrected.matches.map((match) =>
+        match.id === "se-w-r2-m1" ? { ...match, standsAsPlayed: true } : match,
+      ),
+    };
+    const resolved = resolveCompetition(stands);
+    expect(resolved.conflicts).toEqual([]);
+    expect(resolved.assignments).toEqual([]);
+    const semi = resolved.matches.find((m) => m.id === "se-w-r2-m1")!;
+    expect(semi.slotA).toEqual({ kind: "team", teamId: "t01" });
+    expect(semi.winnerTeamId).toBe("t01");
+    // The final still waits for t01, who played and won the semi-final.
+    const final = resolved.matches.find((m) => m.id === "se-w-r3-m1")!;
+    expect(final.slotA).toEqual({ kind: "team", teamId: "t01" });
+    // t08 won the corrected match but did not play on: it finishes where
+    // a quarter-final loss ends, not waiting for a match that is over.
+    expect(resolved.paths.t08).toMatchObject({
+      status: "finished",
+      place: 5,
+      placeTied: true,
+    });
+    expect(resolved.paths.t01?.status).toBe("playing");
+    // Resolving again changes nothing.
+    expect(resolveCompetition(stands)).toEqual(resolved);
+  });
+
+  it("replays a match once its result is set aside: the right teams are written", () => {
+    const { input, decide } = played();
+    const corrected = decide(input, "se-w-r1-m1", "t08");
+    const replay: CompetitionInput = {
+      ...corrected,
+      matches: corrected.matches.map((match) =>
+        match.id === "se-w-r2-m1"
+          ? { ...match, state: "scheduled" as const, result: undefined }
+          : match,
+      ),
+    };
+    const resolved = resolveCompetition(replay);
+    expect(resolved.conflicts).toEqual([]);
+    expect(resolved.assignments).toEqual([
+      { matchId: "se-w-r2-m1", teamAId: "t08", teamBId: "t04" },
+      { matchId: "se-w-r3-m1", teamAId: null, teamBId: null },
+    ]);
+  });
+});
+
 describe("courts", () => {
   const desk = (
     id: string,

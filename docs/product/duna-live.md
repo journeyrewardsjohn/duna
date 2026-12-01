@@ -356,6 +356,180 @@ The public pages and the signed-in player's day, in `apps/web`
 - A scorer sees only their court and only the score sheet. No money is read
   or shown; the walk-in sheet takes the cash amount a person typed.
 
+## Built: scorekeepers and point-by-point scoring (LIVE-API-2, item 1)
+
+Code: `packages/api/src/services/live/scorekeeper.ts` (who keeps score),
+`scoring.ts` (the entries), router `routers/live-event.ts`, contract
+`contracts/live-event.ts`, tables `live_scorekeepers` and `live_match_state`,
+column `live_event_state.score_access` (migration 0129).
+
+**One scorekeeper.** A match of an event's current draw has at most one
+scorekeeper at a time: a signed-in person, never an anonymous one. The row
+records who, when (`claimedAt`, `lastSeenAt`), the surface (`player`, `pro`,
+`hq`, `web`) and the capacity:
+
+| Capacity           | Who                                                                    |
+| ------------------ | ---------------------------------------------------------------------- |
+| `staff`            | Club staff with `matches:score` (in HQ or Pro, or signed in to Player) |
+| `officiating_team` | A player of the team assigned to officiate the match                   |
+| `entrant`          | A player in the match                                                  |
+| `member`           | Any other signed-in Duna person                                        |
+
+The officiating assignment did not exist: `operator.live.assignOfficiatingTeam`
+adds it (a team of the same event that is not playing the match).
+
+**Who may keep score** is the event's setting (`setScoreAccess`):
+
+| `scoreAccess`            | Staff | Officiating team | Entrant | Member |
+| ------------------------ | ----- | ---------------- | ------- | ------ |
+| `staff_only`             | yes   | no               | no      | no     |
+| `entrants_and_officials` | yes   | yes              | yes     | no     |
+| `anyone_signed_in`       | yes   | yes              | yes     | yes    |
+
+The default is `anyone_signed_in` (the owner's words). In a junior division
+(an age cap or a junior flag in its settings, or a junior entered in it) a
+`member` scorekeeper must be an adult account; a junior playing or officiating
+may keep score. A match the club locked (`lockScoringToStaff`) takes staff
+only, whatever the event says.
+
+**One point log, one device.** Every entry goes to the existing point log
+(`rally_events`) through the match service's `appendMatchEvents`, and the
+scorekeeper's device is the match's scoring device
+(`matches.authoritative_device_id`). There is no second scoring path:
+
+- `operator.startMatchScoring`, `operator.appendMatchEvents` and
+  `player.appendMatchEvents` now pass through the same gate for an event's
+  match: starting is a claim, and the first sender to a match nobody is
+  scoring becomes its scorekeeper if the event's rule allows it. Their
+  refusals keep their old error type (`DEVICE_MISMATCH` for "someone else is
+  scoring").
+- **Callers that must move** to `player.live.scoring.*`: the Pro score sheet
+  (`apps/pro/src/features/live`, today on `operator.startMatchScoring` /
+  `appendMatchEvents`), the Player "Keep score" flow and the web scorer at
+  `/app/score/live` (today on `player.appendMatchEvents`). Until they move
+  they work, but cannot say which surface they are (recorded as `pro` and
+  `player`), cannot show who holds a match, and cannot end a set on a time
+  cap.
+
+**Staleness.** A scorekeeper who has sent nothing (no entry, no heartbeat)
+for **3 minutes** (`LIVE_POLICY.scorekeeperStaleMinutes`) can be replaced by
+any eligible person. The apps send `heartbeat` every 30 seconds while the
+score sheet is open.
+
+**Whose final score stands.** A final score from `staff` or
+`officiating_team` stands at once and the bracket moves. One from an
+`entrant` or a `member` leaves the match "result pending": the other team
+confirms it, or the desk decides (`LIVE_POLICY.officialCapacities`).
+
+### Procedures: `player.live.scoring` (any signed-in person)
+
+| Procedure         | Input                                                                | Answer                                                                                             |
+| ----------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `state`           | `matchId`, `deviceId?`, `version?`                                   | The score sheet: card, format, point log, score, next numbers, `you`, `claim`. Pollable by version |
+| `claim`           | `matchId`, `deviceId`, `surface`, `initialServer?`, `idempotencyKey` | Capacity, whether it started the match, whether it replaced someone                                |
+| `release`         | `matchId`, `idempotencyKey`                                          | `released`; the match stays in play                                                                |
+| `heartbeat`       | `matchId`, `deviceId`                                                | `scorekeeper`, and `ended { reason, at }` once the turn is over                                    |
+| `recordPoint`     | `matchId`, `deviceId`, `surface`, `entries[]`, `idempotencyKey`      | The score after it. Entries are points, timeouts and undos from the device's queue, oldest first   |
+| `undo`            | `matchId`, `deviceId`, `surface`, `eventId`, `occurredAt`, key       | Takes back the last point, timeout or retirement                                                   |
+| `endSet`          | same                                                                 | Closes the set in play at its score for the team ahead (a time cap)                                |
+| `endMatchPreview` | `matchId`, `how` (`point` + winner, `set`, or `retirement` + side)   | Whether that ends the match, the final score, `standsAtOnce`, and what advances                    |
+| `endMatch`        | `matchId`, `deviceId`, `surface`, `eventId`, `how`, `confirmed`, key | A retirement, or closing the last set at its score. The winning point ends a match by itself       |
+
+`endMatchPreview` uses the existing result preview; ending a match uses the
+existing advancement (the hook after the last entry).
+
+### Procedures: `operator.live` (the club)
+
+Scope: `matches:score` **and** `sessions:write`, the pair that records
+results (Owner, Director, Manager). A coach, the front desk, a scorekeeper
+and an accountant are refused. `setScoreAccess` and `assignOfficiatingTeam`
+need `sessions:write` (the front desk too).
+
+| Procedure               | Input                                                         | What it does                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `takeOverScoring`       | `matchId`, `deviceId`, `surface`, `reason?`, `confirmed`, key | Staff become the scorekeeper, whoever was                                                                                                             |
+| `removeScorekeeper`     | `matchId`, `reason`, `confirmed`, key                         | Ends the scorekeeper's turn; nobody scores until someone claims                                                                                       |
+| `lockScoringToStaff`    | `matchId`, `locked`, `reason`, `confirmed`, key               | Staff only for this match; a scorekeeper who is not staff is removed                                                                                  |
+| `overrideScore`         | `matchId`, `target`, `reason`, `confirmed`, key               | `current-set { a, b }`: an entry in the point log in the staff member's name. `result { result, previewHash }`: the director's result, ends the match |
+| `setScoreAccess`        | `sessionId`, `access`, `confirmed`, key                       | Applies to claims from now on; a scorekeeper already keeping score stays until removed                                                                |
+| `assignOfficiatingTeam` | `matchId`, `teamId?`, key                                     | Sets or clears the officiating team                                                                                                                   |
+
+Every one is audited (`match.scoring_taken_over`, `match.scorekeeper_removed`,
+`match.scoring_locked_to_staff`, `match.score_overridden`,
+`event.score_access_changed`, `match.officiating_team_assigned`) and
+idempotent: the same key returns the same answer, and repeating the change
+with a new key writes nothing more.
+
+After a takeover, a removal or a lock the earlier scorekeeper's **unsent
+entries can only be put aside**: their device is refused with the words to
+show. After a `current-set` override the scorekeeper keeps their turn and
+their device reloads the log (its next entry carries the new `nextSequence`).
+
+### Refusals
+
+`state.claim.refusal` says it before a person tries; a refused write carries
+the same words.
+
+| Refusal                       | Error                 | Words                                                                                                 |
+| ----------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `taken`                       | `CONFLICT`            | "Mara Lewis is keeping score of this match." (hidden: "Someone else … (a player in the match).")      |
+| `locked_to_staff`             | `FORBIDDEN`           | "The club has locked this match: only club staff keep its score."                                     |
+| `staff_only`                  | `FORBIDDEN`           | "At this event only club staff keep score."                                                           |
+| `entrants_and_officials_only` | `FORBIDDEN`           | "At this event the score is kept by the players in the match, the officiating team or club staff."    |
+| `adult_required`              | `FORBIDDEN`           | "In a junior division, a scorekeeper who is not playing, officiating or club staff must be an adult." |
+| `match_not_playable`          | `CONFLICT`            | "This match cannot be scored now: it needs both teams and must not be decided yet."                   |
+| `event_finished`              | `PRECONDITION_FAILED` | "This event is finished, so scoring is closed."                                                       |
+| (a turn that ended)           | `CONFLICT`            | "The club took over scoring of this match. Entries not sent from this device can only be put aside."  |
+| (another of your devices)     | `CONFLICT`            | "This match is being scored from your other device. That device's score stands; …"                    |
+| (not signed in)               | `UNAUTHORIZED`        |                                                                                                       |
+
+### A scorekeeper's turn
+
+| From    | Event                                           | To       | `ended.reason`    |
+| ------- | ----------------------------------------------- | -------- | ----------------- |
+| nobody  | `claim` by an eligible person                   | keeping  |                   |
+| keeping | `claim` again, same device                      | keeping  | (heartbeat only)  |
+| keeping | `claim` by the same person on another device    | keeping  | (device moves)    |
+| keeping | `release`                                       | nobody   | `released`        |
+| keeping | silent 3 minutes, then another person's `claim` | replaced | `replaced_stale`  |
+| keeping | `takeOverScoring`                               | replaced | `taken_over`      |
+| keeping | `removeScorekeeper`                             | nobody   | `removed`         |
+| keeping | `lockScoringToStaff` (scorekeeper not staff)    | nobody   | `locked_to_staff` |
+| keeping | the final entry, or a result override           | nobody   | `match_ended`     |
+| keeping | `finishEvent`                                   | nobody   | `event_finished`  |
+
+### Readers
+
+- Every match card (`liveMatchSchema`: the public snapshot, the desk, a
+  player's day, search) now carries, all optional:
+  - `points { setIndex, serving, setsWon, entries }` while the match is in
+    play (`score.sets` already holds the points of every set, the last one
+    being the set in play);
+  - `scorekeeper { displayName?, capacity }`: a junior is "First L."; a
+    person hidden from event search has **no** `displayName` (show the
+    capacity alone). Staff answers add `surface`, `claimedAt`, `lastSeenAt`;
+  - `activity { kind, capacity?, at }`: the match's public activity line
+    (`scorekeeper-started`, `scorekeeper-changed`, `scoring-taken-over`,
+    `scorekeeper-removed`, `score-overridden`, `result-corrected`), never a
+    name;
+  - `scoringLockedToStaff` (staff answers only).
+- `public.live.matchScoring({ matchId, version? })`: one match point by
+  point: the card, the score and the last 40 points won. Never who sent a
+  point.
+- **Polling.** The contract is unchanged: 5 s on event day with the version
+  held. The event's version moves with every point (as before) and with
+  every scorekeeper change. `matchScoring` and `scoring.state` have their own
+  version: an unchanged poll is one query (`{ changed: false }`). No
+  realtime channel.
+
+### Notices
+
+A scorekeeper starting, changing or being taken over is **not** sent to the
+two teams: too noisy. The displaced scorekeeper alone gets one notice
+(`scorekeeper-displaced`, operational: not held by quiet hours), and their
+device learns it on its next heartbeat or entry (`ended`). Everyone else
+reads the change in the match's activity line.
+
 ## Not built
 
 - The HQ desk.

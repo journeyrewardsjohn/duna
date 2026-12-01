@@ -15,7 +15,9 @@
 import {
   conciergeOrganizationMutes,
   getDatabase,
+  liveFinalResults,
   liveNotifications,
+  liveResultCorrections,
   liveTeamFollows,
   messages,
   messagingBlocks,
@@ -41,6 +43,7 @@ import {
   cardContext,
   deskIndex,
   matchCard,
+  ordinal,
   personName,
   playersOfMatch,
   resolveEvent,
@@ -53,7 +56,21 @@ import {
   type LiveNoticeFacts,
   type LiveNoticeTrigger,
 } from "./notice-copy";
-import { LIVE_POLICY, type LiveEvent } from "./types";
+import {
+  LIVE_POLICY,
+  type LiveCorrectionEffect,
+  type LiveEvent,
+} from "./types";
+
+/** What the newer notices are built from, loaded once per delivery. */
+interface NoticeExtras {
+  readonly corrections: ReadonlyMap<
+    string,
+    typeof liveResultCorrections.$inferSelect
+  >;
+  /** `${version}:${divisionId}:${teamId}` to the stored placing. */
+  readonly placings: ReadonlyMap<string, { place: number; tied: boolean }>;
+}
 
 export interface NoticeSummary {
   readonly sent: number;
@@ -152,6 +169,7 @@ function factsFor(
   resolved: readonly ResolvedDivision[],
   row: typeof liveNotifications.$inferSelect,
   followedTeamIds: ReadonlySet<string>,
+  extras: NoticeExtras,
 ): LiveNoticeFacts {
   const trigger = row.trigger as LiveNoticeTrigger;
   const junior = row.guardianOfPersonId
@@ -162,12 +180,38 @@ function factsFor(
     eventTitle: event.session.title,
     ...(junior ? { forName: personName(junior, "player").split(" ")[0] } : {}),
   };
+  if (trigger === "final-placing") {
+    // `final-placing:<version>:<divisionId>`
+    const [, version, divisionId] = row.dedupeKey.split(":");
+    const division = resolved.find(
+      (candidate) => candidate.division.id === divisionId,
+    );
+    const subject = row.guardianOfPersonId ?? row.personId;
+    const team = division?.division.teams.find((candidate) =>
+      candidate.memberIds.includes(subject),
+    );
+    const placing = team
+      ? extras.placings.get(`${version}:${divisionId}:${team.id}`)
+      : undefined;
+    return {
+      ...base,
+      ...(placing && division
+        ? { placing: { ...placing, division: division.division.name } }
+        : {}),
+    };
+  }
   const rd = row.matchId
     ? resolved.find((candidate) =>
         candidate.division.matches.some((match) => match.id === row.matchId),
       )
     : undefined;
   const match = rd?.division.matches.find((m) => m.id === row.matchId);
+  if (trigger === "result-corrected") {
+    return {
+      ...base,
+      ...correctionFacts(event, resolved, row, followedTeamIds, extras),
+    };
+  }
   if (!rd || !match) return base;
   const context = cardContext(event, "player");
   const card = matchCard(context, rd, match);
@@ -230,8 +274,13 @@ function factsFor(
         )?.name
       : undefined;
   const time = clock(card.scheduledAt, event.session.timezone);
+  const displaced =
+    trigger === "scorekeeper-displaced"
+      ? (row.dedupeKey.split(":")[1] as LiveNoticeFacts["displaced"])
+      : undefined;
   return {
     ...base,
+    ...(displaced ? { displaced } : {}),
     matchLabel: card.label,
     ...(names ? { teams: names } : {}),
     ...(card.court ? { court: card.court.name } : {}),
@@ -241,6 +290,113 @@ function factsFor(
     ...(next ? { next } : {}),
     ...(followedName ? { followedTeam: followedName } : {}),
   };
+}
+
+/** "21-18, 21-19" as the given team reads it (their points first). */
+function scoreWords(
+  sets: readonly (readonly [number, number])[],
+  teamIsA: boolean,
+): string {
+  return sets.map(([a, b]) => (teamIsA ? `${a}-${b}` : `${b}-${a}`)).join(", ");
+}
+
+/** The facts of a "result corrected" notice for one person. */
+function correctionFacts(
+  event: LiveEvent,
+  resolved: readonly ResolvedDivision[],
+  row: typeof liveNotifications.$inferSelect,
+  followedTeamIds: ReadonlySet<string>,
+  extras: NoticeExtras,
+): Partial<LiveNoticeFacts> {
+  const correction = extras.corrections.get(row.dedupeKey.split(":")[1] ?? "");
+  if (!correction) return {};
+  const rd = resolved.find(
+    (candidate) => candidate.division.id === correction.divisionId,
+  );
+  if (!rd) return {};
+  const effects = correction.effects as unknown as LiveCorrectionEffect[];
+  const subject = row.guardianOfPersonId ?? row.personId;
+  const own = effects.find((effect) =>
+    rd.teams.get(effect.teamId)?.memberIds.includes(subject),
+  );
+  const effect =
+    own ??
+    effects.find((candidate) => followedTeamIds.has(candidate.teamId)) ??
+    undefined;
+  if (!effect) return {};
+  const context = cardContext(event, "player");
+  const cardOf = (matchId: string) => {
+    const found = rd.division.matches.find((m) => m.id === matchId);
+    return found ? matchCard(context, rd, found) : undefined;
+  };
+  const followed =
+    !own && effect ? cardTeamName(context, rd, effect.teamId) : undefined;
+  if (effect.role === "corrected") {
+    const card = cardOf(correction.matchId);
+    const after = correction.after as {
+      sets?: [number, number][];
+      forfeitTeamId?: string;
+    };
+    const teamIsA = card?.sideA.team?.id === effect.teamId;
+    const opponent = teamIsA ? card?.sideB.team?.name : card?.sideA.team?.name;
+    return {
+      ...(card ? { matchLabel: card.label } : {}),
+      ...(followed ? { followedTeam: followed } : {}),
+      correction: {
+        role: "corrected",
+        ...(opponent ? { opponent } : {}),
+        ...(after.forfeitTeamId
+          ? { forfeit: true }
+          : after.sets?.length
+            ? { score: scoreWords(after.sets, teamIsA) }
+            : {}),
+        reason: correction.reason,
+      },
+    };
+  }
+  const changes = effect.changes.flatMap((change): string[] => {
+    if (change.kind === "standing") {
+      return [
+        `Pool ${change.pool}: now ${ordinal(change.to)} (was ${ordinal(change.from)}).`,
+      ];
+    }
+    const card = cardOf(change.matchId);
+    if (!card) return [];
+    if (change.kind === "removed-from") return [`No longer in ${card.label}.`];
+    if (change.kind === "replay")
+      return [`${card.label} will be played again.`];
+    if (change.kind === "stands") return [`${card.label} keeps its result.`];
+    const opponent =
+      card.sideA.team?.id === effect.teamId
+        ? card.sideB.team?.name
+        : card.sideA.team?.name;
+    const where = [
+      card.court?.name,
+      clock(card.scheduledAt, event.session.timezone),
+    ]
+      .filter(Boolean)
+      .join(", ");
+    return [
+      `Now in ${card.label}${opponent ? ` against ${opponent}` : ""}${where ? ` (${where})` : ""}.`,
+    ];
+  });
+  return {
+    ...(followed ? { followedTeam: followed } : {}),
+    correction: { role: "affected", changes },
+  };
+}
+
+function cardTeamName(
+  context: ReturnType<typeof cardContext>,
+  rd: ResolvedDivision,
+  teamId: string,
+): string | undefined {
+  for (const match of rd.division.matches) {
+    const card = matchCard(context, rd, match);
+    if (card.sideA.team?.id === teamId) return card.sideA.team.name;
+    if (card.sideB.team?.id === teamId) return card.sideB.team.name;
+  }
+  return rd.teams.get(teamId)?.name;
 }
 
 /**
@@ -424,6 +580,38 @@ export async function deliverLiveNotices(input: {
     followsOf.set(follow.personId, set);
   }
   const resolved = resolveEvent(event);
+  const correctionIds = [
+    ...new Set(
+      queued
+        .filter((row) => row.trigger === "result-corrected")
+        .map((row) => row.dedupeKey.split(":")[1])
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const wantsPlacings = queued.some((row) => row.trigger === "final-placing");
+  const [correctionRows, placingRows] = await Promise.all([
+    correctionIds.length
+      ? database
+          .select()
+          .from(liveResultCorrections)
+          .where(inArray(liveResultCorrections.id, correctionIds))
+      : Promise.resolve([]),
+    wantsPlacings
+      ? database
+          .select()
+          .from(liveFinalResults)
+          .where(eq(liveFinalResults.sessionId, input.sessionId))
+      : Promise.resolve([]),
+  ]);
+  const extras: NoticeExtras = {
+    corrections: new Map(correctionRows.map((row) => [row.id, row])),
+    placings: new Map(
+      placingRows.map((row) => [
+        `${row.version}:${row.divisionId}:${row.teamId}`,
+        { place: row.place, tied: row.tied },
+      ]),
+    ),
+  };
   const url = canonicalPublicWebUrl(`/events/${event.session.slug}/my-day`);
   const outgoing: {
     rowId: string;
@@ -463,7 +651,13 @@ export async function deliverLiveNotices(input: {
       continue;
     }
     const copy = liveNoticeCopy(
-      factsFor(event, resolved, row, followsOf.get(row.personId) ?? new Set()),
+      factsFor(
+        event,
+        resolved,
+        row,
+        followsOf.get(row.personId) ?? new Set(),
+        extras,
+      ),
     );
     for (const device of targets) {
       outgoing.push({

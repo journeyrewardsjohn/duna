@@ -74,6 +74,8 @@ describe("who a notice reaches", () => {
     expect([...OPERATIONAL_TRIGGERS].sort()).toEqual([
       "called-to-court",
       "court-changed",
+      "result-corrected",
+      "scorekeeper-displaced",
       "time-changed",
     ]);
   });
@@ -170,6 +172,89 @@ describe("the words of a notice", () => {
         followedTeam: "Park / Reyes",
       }).title,
     ).toBe("Park / Reyes lost · Quarter-final 2");
+  });
+
+  it("tells a displaced scorekeeper how their turn ended", () => {
+    expect(
+      liveNoticeCopy({
+        ...match,
+        trigger: "scorekeeper-displaced",
+        displaced: "taken_over",
+      }),
+    ).toEqual({
+      title: "You are no longer keeping score",
+      body: "The club took over scoring of Ortega / Lim vs Park / Reyes · Quarter-final 2.",
+    });
+    expect(
+      liveNoticeCopy({
+        ...match,
+        trigger: "scorekeeper-displaced",
+        displaced: "replaced_stale",
+      }).body,
+    ).toBe(
+      "Someone else took over the score of Ortega / Lim vs Park / Reyes · Quarter-final 2 after this device went quiet.",
+    );
+  });
+
+  it("says what a correction changed: the new score and the reason to the two teams, the change to the others", () => {
+    expect(
+      liveNoticeCopy({
+        ...match,
+        trigger: "result-corrected",
+        correction: {
+          role: "corrected",
+          opponent: "Park / Reyes",
+          score: "21-18, 21-19",
+          reason: "The score sheet had the teams the wrong way round",
+        },
+      }),
+    ).toEqual({
+      title: "Result corrected · Quarter-final 2",
+      body: "Your result against Park / Reyes was corrected to 21-18, 21-19 by the club. Reason: The score sheet had the teams the wrong way round",
+    });
+    expect(
+      liveNoticeCopy({
+        ...match,
+        trigger: "result-corrected",
+        correction: {
+          role: "corrected",
+          forfeit: true,
+          reason: "Entered on the wrong match",
+        },
+      }).body,
+    ).toBe(
+      "Your result was corrected to a forfeit by the club. Reason: Entered on the wrong match",
+    );
+    expect(
+      liveNoticeCopy({
+        trigger: "result-corrected",
+        eventTitle: "Golden Hour Open",
+        correction: {
+          role: "affected",
+          changes: [
+            "Now in Semi-final 1 against Ortega / Lim (Court 3, 11:20 AM).",
+            "Pool A: now 2nd (was 1st).",
+          ],
+        },
+      }),
+    ).toEqual({
+      title: "A corrected result changed your day",
+      body: "Now in Semi-final 1 against Ortega / Lim (Court 3, 11:20 AM). Pool A: now 2nd (was 1st).",
+    });
+  });
+
+  it("gives each entrant their final place once results are confirmed", () => {
+    expect(
+      liveNoticeCopy({
+        trigger: "final-placing",
+        eventTitle: "Golden Hour Open",
+        placing: { place: 3, tied: true, division: "Open" },
+        forName: "Juno",
+      }),
+    ).toEqual({
+      title: "Golden Hour Open",
+      body: "Juno: Results are confirmed. You finished 3rd (shared) in Open.",
+    });
   });
 
   it("tells a guardian which junior it is about, and never leaves a body empty", () => {

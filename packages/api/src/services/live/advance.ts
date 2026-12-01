@@ -33,6 +33,7 @@ import {
   matchLabel,
   resolveDivision,
   standingResult,
+  type LiveAudience,
   type ResolvedDivision,
 } from "./model";
 import { matchRowFormat, playoffMatchesFor } from "./playoff";
@@ -418,8 +419,8 @@ function simulate(
   };
 }
 
-function describe(simulation: Simulation) {
-  const staff = cardContext(simulation.afterEvent, "staff");
+function describe(simulation: Simulation, audience: LiveAudience = "staff") {
+  const staff = cardContext(simulation.afterEvent, audience);
   const afterDivision = simulation.afterEvent.divisions.find(
     (division) => division.id === simulation.after.division.id,
   )!;
@@ -466,10 +467,11 @@ export function previewResultOf(
   matchId: string,
   result: LiveResultInput,
   now: Date,
+  audience: LiveAudience = "staff",
 ) {
   const simulation = simulate(event, matchId, result, now);
   const current = standingResult(simulation.match);
-  const described = describe(simulation);
+  const described = describe(simulation, audience);
   return {
     ...described,
     ...(current

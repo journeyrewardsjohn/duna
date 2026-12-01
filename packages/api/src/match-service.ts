@@ -58,6 +58,13 @@ import { stableHash } from "./canonical";
 import type { ApiActor } from "./context";
 import { publishMatchLiveActivity } from "./live-activities";
 import { onMatchScoreSubmitted, onMatchVerified } from "./services/live/hooks";
+import {
+  claimScoring,
+  endScorekeeperForMatch,
+  loadScoringContext,
+  scorekeeperGate,
+} from "./services/live/scorekeeper";
+import { LiveError, type LiveScorekeeperSurface } from "./services/live/types";
 import { canonicalPublicWebUrl } from "./public-web-url";
 import { sendTransactionalEmail } from "./resend";
 import { sendTemplateSms } from "./sent";
@@ -281,6 +288,28 @@ function requireDatabase(): void {
     throw new MatchServiceError(
       "DATABASE_REQUIRED",
       "Match scoring requires the connected Duna database.",
+    );
+  }
+}
+
+/**
+ * Duna Live decides who keeps score of an event's match (LIVE-API-2). Its
+ * refusals reach the older scoring procedures in their own error type.
+ */
+async function withScorekeeperRules<T>(execute: () => Promise<T>): Promise<T> {
+  try {
+    return await execute();
+  } catch (error) {
+    if (!(error instanceof LiveError)) throw error;
+    throw new MatchServiceError(
+      error.code === "NOT_FOUND"
+        ? "MATCH_NOT_FOUND"
+        : error.code === "FORBIDDEN"
+          ? "PARTICIPANT_REQUIRED"
+          : error.code === "CONFLICT"
+            ? "DEVICE_MISMATCH"
+            : "MATCH_NOT_SCORABLE",
+      error.message,
     );
   }
 }
@@ -756,10 +785,35 @@ async function assertOperatorMatch(
   return match;
 }
 
+/** The weather at the start of a match, captured once and never replaced. */
+export async function storeMatchStartWeather(input: {
+  readonly matchId: string;
+  readonly venueId?: string;
+  readonly now: Date;
+}): Promise<void> {
+  const weatherSnapshot = await captureStoredMatchWeather({
+    venueId: input.venueId,
+    matchTime: input.now,
+    now: input.now,
+  }).catch(() => undefined);
+  if (!weatherSnapshot) return;
+  await getDatabase()
+    .update(matches)
+    .set({
+      weatherSnapshot,
+      weatherCapturedAt: input.now,
+      updatedAt: input.now,
+    })
+    .where(and(eq(matches.id, input.matchId), isNull(matches.weatherSnapshot)))
+    .catch(() => undefined);
+}
+
 export async function startOperatorMatchScoring(input: {
   readonly actor: ApiActor;
   readonly matchId: string;
   readonly deviceId: string;
+  /** Where the scorekeeper is working from (Duna Live records it). */
+  readonly surface?: LiveScorekeeperSurface;
   readonly initialServer: "A" | "B";
   readonly requestId: string;
   readonly ipAddress?: string;
@@ -773,6 +827,31 @@ export async function startOperatorMatchScoring(input: {
     );
   }
   const match = await assertOperatorMatch(input.actor, input.matchId);
+  if (await loadScoringContext(input.matchId)) {
+    // A match of an event: the one way in is the scorekeeper claim.
+    await withScorekeeperRules(() =>
+      claimScoring({
+        actor: input.actor,
+        matchId: input.matchId,
+        deviceId: input.deviceId,
+        surface: input.surface ?? "pro",
+        initialServer: input.initialServer,
+        mode: "claim",
+        requestId: input.requestId,
+        ...(input.ipAddress ? { ipAddress: input.ipAddress } : {}),
+        now: input.now,
+      }),
+    );
+    await storeMatchStartWeather({
+      matchId: input.matchId,
+      venueId: match.venueId,
+      now: input.now,
+    });
+    return loadMatchScoringState({
+      actor: input.actor,
+      matchId: input.matchId,
+    });
+  }
   if (match.status === "live") {
     if (match.authoritativeDeviceId !== input.deviceId) {
       throw new MatchServiceError(
@@ -2364,6 +2443,14 @@ export async function appendMatchEvents(input: {
   readonly matchId: string;
   readonly deviceId: string;
   readonly events: readonly ScoreEventEnvelope[];
+  /** Where the entries come from (Duna Live records it on a first entry). */
+  readonly surface?: LiveScorekeeperSurface;
+  /**
+   * Club staff correcting the score of a match they are not keeping: the
+   * entry is theirs, whichever device is the scoring device. Only Duna
+   * Live's `overrideScore` passes this, after its own role check.
+   */
+  readonly staffOverride?: boolean;
   readonly requestId: string;
   readonly ipAddress?: string;
   readonly now: Date;
@@ -2373,18 +2460,38 @@ export async function appendMatchEvents(input: {
 }> {
   requireDatabase();
   const database = getDatabase();
+  // A match of an event: Duna Live's scorekeeper rule is the authority
+  // (one scorekeeper, on one device). Any other match keeps the older rule.
+  const gate = input.staffOverride
+    ? ("override" as const)
+    : await withScorekeeperRules(() =>
+        scorekeeperGate({
+          actor: input.actor,
+          matchId: input.matchId,
+          deviceId: input.deviceId,
+          surface: input.surface ?? "player",
+          requestId: input.requestId,
+          ...(input.ipAddress ? { ipAddress: input.ipAddress } : {}),
+          now: input.now,
+        }),
+      );
   const participation = await matchParticipants(input.matchId);
-  await assertMatchAuthority({
-    actor: input.actor,
-    ...participation,
-  });
+  if (gate === "not-event") {
+    await assertMatchAuthority({
+      actor: input.actor,
+      ...participation,
+    });
+  }
   if (participation.match.status !== "live") {
     throw new MatchServiceError(
       "MATCH_NOT_SCORABLE",
       "This match is no longer accepting score events.",
     );
   }
-  if (participation.match.authoritativeDeviceId !== input.deviceId) {
+  if (
+    !input.staffOverride &&
+    participation.match.authoritativeDeviceId !== input.deviceId
+  ) {
     throw new MatchServiceError(
       "DEVICE_MISMATCH",
       "This device is not authoritative for the match.",
@@ -2556,11 +2663,20 @@ export async function appendMatchEvents(input: {
       matchId: input.matchId,
       requestId: input.requestId,
       now: input.now,
+      ...(input.staffOverride ? { official: true } : {}),
     });
+    if (gate !== "not-event") {
+      await endScorekeeperForMatch({
+        matchId: input.matchId,
+        reason: "match_ended",
+        now: input.now,
+      });
+    }
   }
   const scoring = await loadMatchScoringState({
     actor: input.actor,
     matchId: input.matchId,
+    ...(gate === "not-event" ? {} : { bypassAuthority: true }),
   });
   await publishMatchLiveActivity(scoring, input.now).catch(() => undefined);
   return {
