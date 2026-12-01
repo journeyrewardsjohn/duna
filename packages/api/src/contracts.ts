@@ -2956,6 +2956,9 @@ export const videoAssociationOptionSchema = z.object({
   type: z.enum(["event", "match"]),
   id: z.string().uuid(),
   eventId: z.string().uuid().optional(),
+  // A match's event as it appears in links (`/events/<slug>/matches/<id>`),
+  // so a phone filming the match can invite a second camera to it.
+  eventSlug: z.string().optional(),
   title: z.string(),
   subtitle: z.string(),
   associated: z.boolean(),
