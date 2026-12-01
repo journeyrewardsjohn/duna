@@ -37,6 +37,8 @@ export const liveDemoDayIds = {
   coed: id(1002),
   women: id(1003),
   juniors: id(1004),
+  /** LIVE-API-2: members only, with prize money; played out this morning. */
+  men: id(1005),
   court: (n: number) => id(1100 + n),
   team: (division: number, seed: number) => id(1200 + division * 20 + seed),
   person: (division: number, seed: number, member: 0 | 1) =>
@@ -119,6 +121,25 @@ const WOMEN: readonly Pair[] = [
     ["Cora", "Stein"],
   ],
 ];
+const MEN: readonly Pair[] = [
+  [
+    ["Rafa", "Moreno"],
+    ["Jonah", "Whitfield"],
+  ],
+  [
+    ["Caleb", "Ito"],
+    ["Marcus", "Dane"],
+  ],
+  [
+    ["Owen", "Farrell"],
+    ["Luca", "Brandt"],
+  ],
+  [
+    ["Emeka", "Obi"],
+    ["Tobias", "Lind"],
+  ],
+];
+
 const JUNIORS: readonly Pair[] = [
   [
     ["Juno", "Reyes"],
@@ -457,12 +478,80 @@ function bracketDivision(input: {
   } satisfies LiveDivision;
 }
 
+function menDivision(teams: readonly LiveTeam[], anchor: number) {
+  const division = bracketDivision({
+    division: 3,
+    divisionId: liveDemoDayIds.men,
+    bracketId: id(1015),
+    key: "men",
+    name: "Men's Open",
+    teams,
+    anchor,
+    plans: {
+      "1.1": {
+        play: decided([21, 18], [21, 19]),
+        at: -330,
+        correctedAt: -280,
+      },
+      "1.2": { play: decided([17, 21], [21, 19], [15, 12]), at: -330 },
+      "2.1": { play: decided([21, 19], [18, 21], [15, 13]), at: -270 },
+    },
+  });
+  // A played bracket: each later match holds the teams that reached it.
+  const winnerOf = new Map<string, string>();
+  return {
+    ...division,
+    matches: division.matches.map((match): LiveMatch => {
+      const seat = (
+        side: LiveMatch["sideA"],
+        written: string | undefined,
+      ): string | undefined =>
+        side.kind === "winner" ? winnerOf.get(side.matchId) : written;
+      const teamAId = seat(match.sideA, match.teamAId);
+      const teamBId = seat(match.sideB, match.teamBId);
+      const sets = match.official?.sets ?? MEN_FINAL;
+      const wonA =
+        sets.filter(([a, b]) => a > b).length >
+        sets.filter(([a, b]) => b > a).length;
+      const winnerTeamId = (wonA ? teamAId : teamBId)!;
+      winnerOf.set(match.logicalId, winnerTeamId);
+      const at = match.scheduledAt!;
+      const done = new Date(Date.parse(at) + 40 * 60_000).toISOString();
+      return {
+        ...match,
+        ...(teamAId ? { teamAId } : {}),
+        ...(teamBId ? { teamBId } : {}),
+        status: "complete",
+        winnerTeamId,
+        startedAt: match.startedAt ?? at,
+        completedAt: match.completedAt ?? done,
+        official: match.official
+          ? { ...match.official, winnerTeamId }
+          : {
+              revision: 1,
+              kind: "scorer",
+              winnerTeamId,
+              sets,
+              recordedAt: done,
+            },
+      };
+    }),
+  } satisfies LiveDivision;
+}
+
+const MEN_FINAL: Sets = [
+  [21, 19],
+  [18, 21],
+  [15, 13],
+];
+
 /** The demo tournament day, with its times set around `now`. */
 export function liveDemoDay(now: number = Date.now()): LiveEvent {
   const anchor = Math.floor(now / TEN_MINUTES) * TEN_MINUTES;
   const coed = roster(0, COED, false);
   const women = roster(1, WOMEN, false);
   const juniors = roster(2, JUNIORS, true);
+  const men = roster(3, MEN, false);
   return {
     session: {
       id: liveDemoDayIds.session,
@@ -531,11 +620,17 @@ export function liveDemoDay(now: number = Date.now()): LiveEvent {
           "2.1": { play: later, court: 12, at: 110 },
         },
       }),
+      // LIVE-API-2. A members-only division with prize money, played out
+      // before the other courts started (so it holds no court now). Its
+      // first semi-final was corrected once: correcting it again would
+      // change who played the final, which is the replay-or-stand choice.
+      menDivision(men.teams, anchor),
     ],
     people: {
       ...coed.people,
       ...women.people,
       ...juniors.people,
+      ...men.people,
       [liveDemoDayIds.staff]: {
         id: liveDemoDayIds.staff,
         givenName: "Dana",

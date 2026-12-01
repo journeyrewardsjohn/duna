@@ -636,6 +636,63 @@ The older `recordMatchResult` still enters a first result (and still refuses
 a correction once a later match has started). Screens that correct a result
 should call `correctMatchResultPreview` / `correctMatchResult`.
 
+## Built: members-only entry (LIVE-API-2, item 3)
+
+Code: `packages/api/src/services/live/entry-access.ts`; tables
+`live_entry_access` and `live_entry_exceptions` (migration 0129).
+
+An event, and each division of it, has an entry rule:
+
+- `access`: `everyone` (the default) or `members_only`;
+- `tierIds`: optional, the membership plans that qualify. Empty means any of
+  the club's memberships;
+- `teamRule`: `every_player` (the default: every player on a team must
+  qualify) or `captain_only`.
+
+**A division's rule overrides the event's.** A division without a rule of
+its own follows the event (`inherited`).
+
+A person qualifies with a membership of **this club** that is `active` or
+`trialing`, whose period has not ended and that is not paused, in one of the
+chosen plans if the rule names any; or when staff let them in from the desk.
+
+**Where it is enforced** (on the server; a screen that hides the button is
+not the control):
+
+| Moment             | Where                                                                                               | What happens                                                                                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry              | `evaluateRegistrationForSession` (every checkout and registration passes through it)                | A non-member is refused (`INELIGIBLE`)                                                                                                                  |
+| Team completion    | The same check when a player claims a place on a team (`claimTeamEntry`, a teammate's own checkout) | Refused, unless the rule is `captain_only`                                                                                                              |
+| Team confirmation  | `reconcileDivisionSelection`                                                                        | A team is given a place only when every player on its roster qualifies (`captain_only`: its captain). Until then it waits, with the reason on the entry |
+| Waitlist promotion | `reconcileDivisionSelection`                                                                        | A waiting team is passed over while a player does not qualify; it keeps its place in the line                                                           |
+
+**After entry.** A team that is confirmed stays confirmed: a membership that
+lapses later does not remove it, and the rule is not re-checked for it.
+
+**The refusal** names the memberships that qualify and where to join, never
+a price: "This division is for members of Golden Hour Beach Club: every
+player needs a membership. A Founders membership qualifies. Join on the
+club's page." Its details carry `membersOnly { memberships, joinPath }`
+(`joinPath` is the club's public page, `/clubs/<slug>`).
+
+### Procedures
+
+| Procedure                           | Scope            | Input                                                                                                                          | Answer                                                                                                                   |
+| ----------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `public.live.entryAccess`           | none             | `slug`                                                                                                                         | The club (name, `joinPath`), the event's rule and every division's: "Members only" and which memberships qualify by name |
+| `player.live.entryAccess`           | signed in        | `sessionId`, `divisionId?`, `personId?` (a junior the caller is a verified guardian of)                                        | `allowed`, and when not: the words, the memberships, `joinPath`                                                          |
+| `operator.live.entryAccess`         | `sessions:read`  | `sessionId`                                                                                                                    | The rules with their plan ids, the club's memberships to choose from (names), the desk exceptions                        |
+| `operator.live.setEntryAccess`      | `sessions:write` | `sessionId`, `divisionId?`, `rule`: `{ access, tierIds, teamRule }` or `{ inherit: true }` (a division only), `confirmed`, key | The rules as they now stand                                                                                              |
+| `operator.live.allowNonMemberEntry` | `sessions:write` | `sessionId`, `personId`, `allowed`, `reason`, `confirmed`, key                                                                 | Lets a named non-member enter this event (or takes that back; a team already in stays in)                                |
+
+Refusals: a plan that is not one of this club's current memberships
+(`BAD_REQUEST`, "Choose from this club's current memberships."); `inherit`
+on the event (`BAD_REQUEST`); another club's event (`NOT_FOUND`). Each change
+is audited once (`event.entry_access_changed`, `event.non_member_allowed`,
+`event.non_member_allowance_removed`); repeating it writes nothing.
+
+No answer here carries money: a membership is named, never priced.
+
 ## Not built
 
 - The HQ desk.

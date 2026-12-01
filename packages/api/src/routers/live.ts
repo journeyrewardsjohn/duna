@@ -115,6 +115,8 @@ import {
 import { liveDemo } from "../services/live/demo";
 import {
   liveCorrectionProcedures,
+  liveEntryAccessProcedures,
+  liveEventPlayerProcedures,
   liveEventOperatorProcedures,
   liveEventPublicProcedures,
   liveScoringRouter,
@@ -243,6 +245,7 @@ export const liveOperatorRouter = router({
   // entry, finishing an event, prize money.
   ...liveEventOperatorProcedures,
   ...liveCorrectionProcedures,
+  ...liveEntryAccessProcedures,
   /** The event-day desk. A scorer gets only their own court. No money. */
   eventDesk: read
     .input(liveDeskInputSchema)
@@ -607,6 +610,7 @@ export const liveOperatorRouter = router({
 export const livePlayerRouter = router({
   /** LIVE-API-2: keep score of a match, by the event's rule. */
   scoring: liveScoringRouter,
+  ...liveEventPlayerProcedures,
   /** My matches in order with court, time, results and what happens next. */
   eventDay: protectedProcedure
     .input(liveEventDayInputSchema)

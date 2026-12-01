@@ -1679,6 +1679,7 @@ export async function startEventCheckout(input: {
             sessionId: event.id,
             divisionId: input.divisionId,
             subjectPersonId,
+            entryRole: joiningTeam ? "teammate" : "captain",
             requestId: input.requestId,
             ipAddress: input.ipAddress,
             now: input.now,
@@ -1836,6 +1837,7 @@ export async function startEventCheckout(input: {
               divisionId: input.divisionId,
               subjectPersonId,
               inviteCodes: [],
+              entryRole: joiningTeam ? "teammate" : "captain",
               now: input.now,
             });
   const existingOrder = await database.query.orders.findFirst({
@@ -2875,6 +2877,9 @@ export async function claimTeamEntry(input: {
       divisionId: record.divisionId,
       subjectPersonId: input.actor.personId,
       inviteCodes: [],
+      // Team completion: every player who takes a place is checked
+      // (unless the club chose "captain only").
+      entryRole: "teammate",
       now: input.now,
     });
     const person = await database.query.people.findFirst({

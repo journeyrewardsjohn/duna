@@ -473,6 +473,102 @@ export const liveCorrectionsSchema = z.object({
   ),
 });
 
+// --- 3. Members-only entry -------------------------------------------------
+
+export const liveEntryAccessLevelSchema = z.enum(["everyone", "members_only"]);
+/** Who on a team must be a member. Default: every player. */
+export const liveEntryTeamRuleSchema = z.enum(["every_player", "captain_only"]);
+const entryRule = z.object({
+  access: liveEntryAccessLevelSchema,
+  /** Chosen plans narrow it; otherwise any of the club's memberships. */
+  narrowed: z.boolean(),
+  /** The memberships that qualify, by name. Never a price. */
+  memberships: z.array(z.string()),
+  teamRule: liveEntryTeamRuleSchema,
+});
+const entryClub = z.object({
+  name: z.string(),
+  /** The club's public page: where a person joins. */
+  joinPath: z.string(),
+});
+const divisionEntryRule = entryRule.extend({
+  divisionId: id,
+  name: z.string(),
+  /** No rule of its own: it follows the event's. */
+  inherited: z.boolean(),
+});
+export const livePublicEntryAccessInputSchema = z.object({
+  slug: z.string().min(1).max(96),
+});
+/** "Members only", and which memberships qualify. Public; no money. */
+export const livePublicEntryAccessSchema = z.object({
+  club: entryClub,
+  event: entryRule,
+  divisions: z.array(divisionEntryRule),
+});
+export const liveMyEntryAccessInputSchema = z.object({
+  sessionId: id,
+  divisionId: id.optional(),
+  /** A junior the caller is a verified guardian of. Omit for yourself. */
+  personId: id.optional(),
+});
+export const liveMyEntryAccessSchema = z.object({
+  access: liveEntryAccessLevelSchema,
+  allowed: z.boolean(),
+  teamRule: liveEntryTeamRuleSchema,
+  /** When not allowed: the words, the memberships, where to join. */
+  message: z.string().optional(),
+  memberships: z.array(z.string()).optional(),
+  joinPath: z.string().optional(),
+});
+export const liveOperatorEntryAccessInputSchema = z.object({ sessionId: id });
+export const liveOperatorEntryAccessSchema = z.object({
+  club: entryClub,
+  event: entryRule.extend({ tierIds: z.array(id) }),
+  divisions: z.array(divisionEntryRule.extend({ tierIds: z.array(id) })),
+  /** The club's memberships a rule can be narrowed to. Names only. */
+  memberships: z.array(z.object({ id, name: z.string() })),
+  /** Non-members staff let in from the desk. */
+  exceptions: z.array(
+    z.object({
+      personId: id,
+      name: z.string(),
+      reason: z.string(),
+      at: dateTime,
+    }),
+  ),
+});
+export const liveSetEntryAccessInputSchema = z.object({
+  sessionId: id,
+  /** Omit for the event's rule. A division's rule overrides it. */
+  divisionId: id.optional(),
+  rule: z.union([
+    /** A division follows the event's rule again. */
+    z.object({ inherit: z.literal(true) }),
+    z.object({
+      access: liveEntryAccessLevelSchema,
+      /** Membership plans to narrow it to; empty for any membership. */
+      tierIds: z.array(id).max(50).default([]),
+      teamRule: liveEntryTeamRuleSchema.default("every_player"),
+    }),
+  ]),
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+export const liveEntryExceptionInputSchema = z.object({
+  sessionId: id,
+  personId: id,
+  /** False takes the allowance back (a team already in stays in). */
+  allowed: z.boolean(),
+  reason: livePlainReasonSchema,
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+export const liveEntryExceptionSchema = z.object({
+  personId: id,
+  allowed: z.boolean(),
+});
+
 export {
   downstreamChange as liveDownstreamChangeSchema,
   noticeSummary as liveEventNoticeSummarySchema,

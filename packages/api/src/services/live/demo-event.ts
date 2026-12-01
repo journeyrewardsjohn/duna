@@ -8,13 +8,15 @@ import {
   standardBeachFormat,
   type ScoreEvent,
 } from "@duna/league-engine";
+import { demoOrganization } from "@duna/core/demo";
 import { demoId } from "@duna/core/demo/ids";
 import type { LiveResultInput } from "../../contracts/live";
 import { previewCorrectionOf, type CorrectionChoice } from "./corrections";
 import { demoCard, demoEvents } from "./demo";
+import { liveDemoDayIds } from "./demo-day";
 import { scorekeeperRef } from "./model";
 import { SCORING_HEARTBEAT_SECONDS } from "./scoring";
-import { LIVE_POLICY, LiveError } from "./types";
+import { LIVE_POLICY, LiveError, type LiveEvent } from "./types";
 
 const VERSION = "demo.2";
 const DEMO_CORRECTION = demoId("live", 3001);
@@ -76,7 +78,93 @@ function requirePlayable(matchId: string) {
   return found;
 }
 
+/**
+ * Members-only entry in the demo: on the demo day the Men's Open is for
+ * members; everything else is open. The membership names are illustrative.
+ */
+const DEMO_MEMBERSHIPS = [
+  { id: demoId("live", 3101), name: "Club membership" },
+  { id: demoId("live", 3102), name: "Founders" },
+];
+const DEMO_CLUB = {
+  name: demoOrganization.name,
+  joinPath: `/clubs/${demoOrganization.slug}`,
+};
+const demoMembersOnly = (divisionId: string) =>
+  divisionId === liveDemoDayIds.men;
+
+function demoEntryRules(event: LiveEvent) {
+  const open = {
+    access: "everyone" as const,
+    narrowed: false,
+    memberships: [] as string[],
+    teamRule: "every_player" as const,
+  };
+  return {
+    club: DEMO_CLUB,
+    event: open,
+    divisions: event.divisions.map((division) => ({
+      divisionId: division.id,
+      name: division.name,
+      ...(demoMembersOnly(division.id)
+        ? {
+            access: "members_only" as const,
+            narrowed: false,
+            memberships: DEMO_MEMBERSHIPS.map((tier) => tier.name),
+            teamRule: "every_player" as const,
+            inherited: false,
+          }
+        : { ...open, inherited: true }),
+    })),
+  };
+}
+
+function demoEvent(where: { sessionId?: string; slug?: string }): LiveEvent {
+  const event = demoEvents().find(
+    (candidate) =>
+      candidate.session.id === where.sessionId ||
+      candidate.session.slug === where.slug,
+  );
+  if (!event) throw new LiveError("NOT_FOUND", "This event was not found.");
+  return event;
+}
+
 export const liveEventDemo = {
+  publicEntryAccess(input: { slug: string }) {
+    return demoEntryRules(demoEvent(input));
+  },
+  myEntryAccess(input: { sessionId: string; divisionId?: string }) {
+    demoEvent(input);
+    const membersOnly = input.divisionId
+      ? demoMembersOnly(input.divisionId)
+      : false;
+    return {
+      access: membersOnly ? ("members_only" as const) : ("everyone" as const),
+      // The demo player is not a member of the demo club.
+      allowed: !membersOnly,
+      teamRule: "every_player" as const,
+      ...(membersOnly
+        ? {
+            message: `This division is for members of ${DEMO_CLUB.name}: every player needs a membership. Any ${DEMO_CLUB.name} membership qualifies (${DEMO_MEMBERSHIPS.map((tier) => tier.name).join(", ")}). Join on the club's page.`,
+            memberships: DEMO_MEMBERSHIPS.map((tier) => tier.name),
+            joinPath: DEMO_CLUB.joinPath,
+          }
+        : {}),
+    };
+  },
+  operatorEntryAccess(input: { sessionId: string }) {
+    const rules = demoEntryRules(demoEvent(input));
+    return {
+      club: rules.club,
+      event: { ...rules.event, tierIds: [] },
+      divisions: rules.divisions.map((division) => ({
+        ...division,
+        tierIds: [],
+      })),
+      memberships: DEMO_MEMBERSHIPS,
+      exceptions: [],
+    };
+  },
   correctionPreview(input: {
     matchId: string;
     result: LiveResultInput;

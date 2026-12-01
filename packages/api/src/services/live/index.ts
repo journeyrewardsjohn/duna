@@ -2,6 +2,7 @@
 export * from "./advance";
 export * from "./corrections";
 export * from "./courts";
+export * from "./entry-access";
 export * from "./hooks";
 export * from "./hq";
 export * from "./load";

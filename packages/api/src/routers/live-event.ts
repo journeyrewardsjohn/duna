@@ -38,6 +38,15 @@ import {
   liveEndMatchPreviewInputSchema,
   liveEndMatchPreviewSchema,
   liveEndSetInputSchema,
+  liveEntryExceptionInputSchema,
+  liveEntryExceptionSchema,
+  liveMyEntryAccessInputSchema,
+  liveMyEntryAccessSchema,
+  liveOperatorEntryAccessInputSchema,
+  liveOperatorEntryAccessSchema,
+  livePublicEntryAccessInputSchema,
+  livePublicEntryAccessSchema,
+  liveSetEntryAccessInputSchema,
   liveLockScoringInputSchema,
   liveLockScoringSchema,
   liveMatchScoringInputSchema,
@@ -74,6 +83,13 @@ import {
   previewCorrection,
 } from "../services/live/corrections";
 import { liveEventDemo } from "../services/live/demo-event";
+import {
+  loadMyEntryAccess,
+  loadOperatorEntryAccess,
+  loadPublicEntryAccess,
+  setEntryAccess,
+  setEntryException,
+} from "../services/live/entry-access";
 import {
   assignOfficiatingTeam,
   setScoreAccess,
@@ -538,8 +554,103 @@ export const liveCorrectionProcedures = {
     ),
 };
 
+// --- 3. Members-only entry ----------------------------------------------------
+
+/** Spread into `operator.live`. */
+export const liveEntryAccessProcedures = {
+  /** The rules, the club's memberships to choose from, the desk exceptions. */
+  entryAccess: organizationProcedure("sessions:read")
+    .input(liveOperatorEntryAccessInputSchema)
+    .output(liveOperatorEntryAccessSchema)
+    .query(({ input, ctx }) =>
+      guardedLive(async () =>
+        usesDemoData()
+          ? liveEventDemo.operatorEntryAccess(input)
+          : loadOperatorEntryAccess({
+              organizationId: ctx.organizationId,
+              sessionId: input.sessionId,
+            }),
+      ),
+    ),
+  /** Everyone or members only, for the event or for one division. */
+  setEntryAccess: manage
+    .input(liveSetEntryAccessInputSchema)
+    .output(liveOperatorEntryAccessSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData())
+        return guardedLive(async () =>
+          liveEventDemo.operatorEntryAccess(input),
+        );
+      return idempotent(
+        ctx,
+        "operator.live.setEntryAccess",
+        input.idempotencyKey,
+        input,
+        () =>
+          setEntryAccess({
+            ...meta(ctx),
+            organizationId: ctx.organizationId,
+            actorPersonId: ctx.actor.personId,
+            sessionId: input.sessionId,
+            ...(input.divisionId ? { divisionId: input.divisionId } : {}),
+            rule: input.rule,
+          }),
+      );
+    }),
+  /** From the desk: let a named non-member enter this event. */
+  allowNonMemberEntry: manage
+    .input(liveEntryExceptionInputSchema)
+    .output(liveEntryExceptionSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData())
+        return { personId: input.personId, allowed: input.allowed };
+      return idempotent(
+        ctx,
+        "operator.live.allowNonMemberEntry",
+        input.idempotencyKey,
+        input,
+        () =>
+          setEntryException({
+            ...meta(ctx),
+            organizationId: ctx.organizationId,
+            actorPersonId: ctx.actor.personId,
+            sessionId: input.sessionId,
+            personId: input.personId,
+            allowed: input.allowed,
+            reason: input.reason,
+          }),
+      );
+    }),
+};
+
+/** Spread into `player.live`. */
+export const liveEventPlayerProcedures = {
+  /** May I (or my junior) enter, and if not: which memberships, where to join. */
+  entryAccess: protectedProcedure
+    .input(liveMyEntryAccessInputSchema)
+    .output(liveMyEntryAccessSchema)
+    .query(({ input, ctx }) =>
+      guardedLive(async () =>
+        usesDemoData()
+          ? liveEventDemo.myEntryAccess(input)
+          : loadMyEntryAccess({ actor: ctx.actor, ...input, now: ctx.now }),
+      ),
+    ),
+};
+
 /** Spread into `public.live`. */
 export const liveEventPublicProcedures = {
+  /** "Members only", and which memberships qualify by name. */
+  entryAccess: publicProcedure
+    .input(livePublicEntryAccessInputSchema)
+    .output(livePublicEntryAccessSchema)
+    .query(({ input }) =>
+      guardedLive(async () =>
+        usesDemoData()
+          ? liveEventDemo.publicEntryAccess(input)
+          : loadPublicEntryAccess(input),
+      ),
+    ),
   /** Point by point for one match. Unchanged costs one query. */
   matchScoring: publicProcedure
     .input(liveMatchScoringInputSchema)
