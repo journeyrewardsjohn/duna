@@ -220,7 +220,9 @@ export function EventMatchScreen() {
   useEffect(() => {
     if (!preview) return;
     const now = Date.now();
-    const snapshots = PREVIEWS.map(
+    // A preview link can name the day's state ("pending", "confirmed").
+    const asked = PREVIEWS.find((scenario) => scenario === entry?.prompt);
+    const snapshots = (asked ? [asked, ...PREVIEWS] : PREVIEWS).map(
       (scenario) => previewLiveDay(scenario, now).snapshot,
     );
     setLoad({
@@ -290,6 +292,14 @@ export function EventMatchScreen() {
   useEffect(() => {
     if (preview && match && inPlay) setPoints(previewMatchPoints(match));
   }, [inPlay, match, preview]);
+  // Preview: the corrected match opens as its notice would open it.
+  useEffect(() => {
+    if (preview && match?.corrected && entry?.prompt === "notice")
+      setNotice({
+        title: "Result corrected · Pool B, match 3",
+        body: "Your result against Stone / Reyes was corrected to 19-21 by the club. Reason: the score was entered for the wrong team. Pool B: now 2nd (was 1st). Now in Semi-final 2 against Noa Williams / Kai Ortega (Court 2, 11:20 AM).",
+      });
+  }, [entry?.prompt, match?.corrected, preview]);
 
   // May this person keep score, and who holds it: asked again whenever the
   // event moves. Signed out, nothing is asked and nothing is offered.

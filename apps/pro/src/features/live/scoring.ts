@@ -70,7 +70,8 @@ const START: ScoreEvent = {
 /** Preview builds: the sheet in one of its states, staff keeping score. */
 export function previewScoring(scenario: ScoringPreview, match: ScoringMatch) {
   return createPreviewScoring<ScoreEvent, MatchFormat>(scenario, {
-    match: { ...match, state: "live" },
+    // Who holds the match is the scenario's to say, not the card's.
+    match: { ...match, state: "live", scorekeeper: undefined },
     format: standardBeachFormat,
     engine: scoreEngine,
     capacity: "staff",

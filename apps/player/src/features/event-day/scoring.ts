@@ -78,7 +78,8 @@ export function previewScoring(
   >[1]["downstream"],
 ) {
   return createPreviewScoring<ScoreEvent, MatchFormat>(scenario, {
-    match: { ...match, state: "live" },
+    // Who holds the match is the scenario's to say, not the card's.
+    match: { ...match, state: "live", scorekeeper: undefined },
     format: standardBeachFormat,
     engine: scoreEngine,
     capacity,

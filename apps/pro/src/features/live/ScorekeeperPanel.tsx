@@ -5,9 +5,9 @@
  * in plain words that say what the other person will see, takes a reason and
  * is kept in the audit log. Only people who record results see the actions.
  */
+import { StyleSheet, View } from "react-native";
 import { Icon, StatusChip, Text, useLivePoll, useTheme } from "@duna/ui/native";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
 import { useProRuntime } from "../../../runtime";
 import { loadDeviceId } from "../courtside/device-id";
 import { peekDevParam } from "../dev/dev-params";

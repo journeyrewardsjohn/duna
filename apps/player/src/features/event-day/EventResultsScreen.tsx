@@ -116,7 +116,7 @@ function PrizeTable({ table }: { readonly table: PrizeTableView }) {
                 </Text>
               ) : null}
             </View>
-            <Numerals>{row.amount}</Numerals>
+            <Numerals variant="phone-body">{row.amount}</Numerals>
           </View>
         ))}
       </View>
@@ -161,7 +161,11 @@ function Placings({
               },
             ]}
           >
-            <Numerals style={styles.place} tone={own ? "text" : "text-2"}>
+            <Numerals
+              style={styles.place}
+              tone={own ? "text" : "text-2"}
+              variant="phone-heading"
+            >
               {String(placing.place)}
             </Numerals>
             <View style={styles.flex}>
@@ -186,7 +190,11 @@ function Placings({
             {placing.place === 1 ? (
               <Icon name="trophy" size="control" tone="text-2" />
             ) : null}
-            {amount ? <Numerals tone="text-2">{amount}</Numerals> : null}
+            {amount ? (
+              <Numerals tone="text-2" variant="phone-body">
+                {amount}
+              </Numerals>
+            ) : null}
           </View>
         );
       })}
