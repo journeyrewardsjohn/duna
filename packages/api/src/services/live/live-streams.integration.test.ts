@@ -52,7 +52,8 @@ import {
 } from "./live-event.test-support";
 import { live, seedTournament } from "./live.test-support";
 import { STREAM_POLICY } from "./stream-rules";
-import { CAPTURE_PATH, attachStream } from "./streams";
+import { liveNoticeCopy } from "./notice-copy";
+import { CAPTURE_PATH, attachStream, touchStream } from "./streams";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
@@ -242,21 +243,85 @@ describe("1. who may add a stream, decided on the server", () => {
     });
   });
 
-  it("a coach and a scorer are not 'the club' for streams: without Premium they are refused", async () => {
+  it("any active staff member of the event's club adds as the club; only the event's write scope is uncapped or uses the desk's procedure", async () => {
     const match = await womenOne();
-    for (const actor of [coach, scorer]) {
+    await pg.query(
+      `insert into organization_memberships (organization_id, person_id, role)
+       values ($1, $2, 'scorekeeper'), ($1, $3, 'accountant')`,
+      [live.org, live.scorer, live.accountant],
+    );
+    // In the Player a staff member carries no club context: the membership
+    // row says they are the club's.
+    const staff = [
+      personActor(live.coach),
+      personActor(live.scorer),
+      personActor(live.accountant),
+    ];
+    for (const [index, actor] of staff.entries()) {
+      expect(await streams(actor).options({ matchId: match.id })).toMatchObject(
+        { relation: "club", allowed: true, moderator: false },
+      );
+      const stream = await added(actor, match.id, video(index + 1));
+      expect(stream).toMatchObject({
+        relation: "club",
+        fan: false,
+        byline: "From the club",
+      });
+    }
+    // Signed in to the club (HQ, Pro) is the same, and still not the desk.
+    expect(await streams(coach).options({ matchId: match.id })).toMatchObject({
+      relation: "club",
+      moderator: false,
+    });
+    await expect(
+      api(coach).operator.live.addClubStream({
+        matchId: match.id,
+        url: video(9),
+        confirmed: true,
+        idempotencyKey: key(),
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    // Staff who do not run the event keep the per-person cap; the desk does not.
+    const other = await womenTwo();
+    const cory = personActor(live.coach);
+    await added(cory, other.id, video(11));
+    await added(cory, other.id, video(12));
+    expect(await add(cory, other.id, video(13))).toMatchObject({
+      added: false,
+      refusal: "person_limit",
+    });
+    for (const n of [14, 15, 16]) await added(owner, other.id, video(n));
+
+    // A coach does not mint a second-camera code as the club.
+    expect(
+      await streams(cory).mintJoinToken({
+        matchId: match.id,
+        confirmed: true,
+        idempotencyKey: key(),
+      }),
+    ).toMatchObject({ minted: false, refusal: "not_allowed" });
+  });
+
+  it("another club's staff are not this event's club: without Premium they are refused", async () => {
+    const match = await womenOne();
+    await pg.query(
+      `insert into organization_memberships (organization_id, person_id, role)
+       values ($1, $2, 'owner')`,
+      [live.otherOrg, live.spectator],
+    );
+    const rival = {
+      ...staffActor(live.spectator, "owner"),
+      organizationId: live.otherOrg,
+    };
+    for (const actor of [rival, fan]) {
+      expect(await streams(actor).options({ matchId: match.id })).toMatchObject(
+        { relation: "fan", allowed: false, refusal: "premium_required" },
+      );
       expect(await add(actor, match.id, video(1))).toMatchObject({
         added: false,
         refusal: "premium_required",
       });
-      await expect(
-        api(actor).operator.live.addClubStream({
-          matchId: match.id,
-          url: video(1),
-          confirmed: true,
-          idempotencyKey: key(),
-        }),
-      ).rejects.toMatchObject({ code: "FORBIDDEN" });
     }
     expect(await stored()).toEqual([]);
   });
@@ -554,6 +619,7 @@ describe("4. junior matches", () => {
         "added_by_person_id",
         "capture_live_input_ref",
         "capture_ref",
+        "capture_touched_at",
         "created_at",
         "device_label",
         "ended_at",
@@ -841,6 +907,253 @@ describe("7. reports", () => {
       { resolution: "kept" },
       { resolution: "removed" },
     ]);
+  });
+});
+
+describe("7b. the desk is told about a reported stream", () => {
+  const report = (actor: ApiActor, streamId: string, at = now) =>
+    streams(actor, at).report({
+      streamId,
+      reason: "inappropriate",
+      idempotencyKey: key(),
+    });
+
+  it("one notice per stream to each of the desk's staff, a second when three reports hide it, and nothing to the reporter", async () => {
+    await pg.query(
+      `insert into organization_memberships (organization_id, person_id, role)
+       values ($1, $2, 'front-desk'), ($1, $3, 'scorekeeper')`,
+      [live.org, live.desk, live.scorer],
+    );
+    const match = await womenOne();
+    const stream = await added(player, match.id, video(1));
+    await report(fan, stream.id, later(1));
+    // The owner and the front desk run the event; a coach and a scorer do not.
+    const first = await t.notices("stream-reported");
+    expect(first.map((row) => row.person_id).sort()).toEqual(
+      [live.owner, live.desk].sort(),
+    );
+    expect(first[0]).toMatchObject({
+      dedupe_key: `stream-reported:${stream.id}`,
+      match_id: match.id,
+      // Push has no production values in tests: recorded, not pretended.
+      status: "not-configured",
+    });
+    // A second and a repeated report: no new notice.
+    await report(opponent, stream.id, later(2));
+    await report(fan, stream.id, later(2));
+    expect(await t.notices("stream-reported")).toHaveLength(2);
+    expect(await t.notices("stream-hidden")).toEqual([]);
+    // The third different reporter hides it: one more notice each.
+    await report(guardian, stream.id, later(3));
+    const hidden = await t.notices("stream-hidden");
+    expect(hidden.map((row) => row.person_id).sort()).toEqual(
+      [live.owner, live.desk].sort(),
+    );
+    expect(await t.notices("stream-reported")).toHaveLength(2);
+    // Nobody who reported, and nobody else, was sent anything.
+    const told = new Set((await t.notices()).map((row) => row.person_id));
+    expect([...told].sort()).toEqual([live.owner, live.desk].sort());
+    // Kept, then reported three times again: still one of each per stream.
+    await club("front-desk", later(4)).resolveStreamReports({
+      streamId: stream.id,
+      decision: "keep",
+      confirmed: true,
+      idempotencyKey: key(),
+    });
+    await premium(live.spectator);
+    for (const actor of [fan, opponent, guardian])
+      await report(actor, stream.id, later(5));
+    expect(await t.notices()).toHaveLength(4);
+  });
+
+  it("a staff member who reports is not told about their own report; the words name the match and nothing else", async () => {
+    const match = await womenOne();
+    const stream = await added(player, match.id, video(1));
+    expect(await report(owner, stream.id, later(1))).toEqual({
+      reported: true,
+      hidden: false,
+    });
+    expect(await t.notices()).toEqual([]);
+    for (const trigger of ["stream-reported", "stream-hidden"] as const) {
+      const copy = liveNoticeCopy({
+        trigger,
+        eventTitle: "Pier Open",
+        matchLabel: "Round 1",
+        teams: ["Ortega / Lim", "Haas / Brandt"],
+        court: "Court 4",
+      });
+      expect(`${copy.title} ${copy.body}`).toContain("Ortega / Lim");
+      expect(`${copy.title} ${copy.body}`).not.toMatch(
+        /inappropriate|not_this_match|Rosa|reason/i,
+      );
+    }
+  });
+});
+
+describe("8b. a Duna camera that goes quiet", () => {
+  const meta = (at = now) => ({ requestId: crypto.randomUUID(), now: at });
+  async function videoOf(personId: string) {
+    const id = crypto.randomUUID();
+    await pg.query(
+      `insert into videos (id, owner_person_id, source, category, title)
+       values ($1, $2, 'live', 'practice', 'Court camera')`,
+      [id, personId],
+    );
+    return id;
+  }
+  const capture = (
+    actor: ApiActor,
+    matchId: string,
+    videoId: string,
+    at = now,
+    liveInputId?: string,
+  ) =>
+    attachStream({
+      ...meta(at),
+      actor,
+      matchId,
+      source: {
+        kind: "duna_capture",
+        videoId,
+        ...(liveInputId ? { liveInputId } : {}),
+      },
+      trustedCapture: CAPTURE_PATH,
+    });
+  const touch = (actor: ApiActor, videoId: string, at: Date) =>
+    touchStream({ actor, videoId, now: at, trustedCapture: CAPTURE_PATH });
+
+  it("stays live while its recorder touches it, and reads as ended everywhere five minutes after the last touch", async () => {
+    const match = await womenOne();
+    const mine = await videoOf(player.personId);
+    await capture(player, match.id, mine);
+    await added(owner, match.id, video(1));
+    // Touched every minute for ten minutes: live, and no poll is woken.
+    const before = await open(later(0)).matchStreams({ matchId: match.id });
+    for (let minute = 1; minute <= 10; minute += 1) {
+      expect(await touch(player, mine, later(minute))).toEqual({
+        touched: true,
+        status: "live",
+      });
+    }
+    expect(
+      await open(later(10)).matchStreams({
+        matchId: match.id,
+        version: before.version,
+      }),
+    ).toEqual({ changed: false, version: before.version });
+    expect(
+      (await shown(match.id, later(14))).items.map((item) => item.status),
+    ).toEqual(["live", "live"]);
+    expect(await t.audits("stream.ended")).toEqual([]);
+
+    // The phone dies after minute 10. At 15 the poll's version moves and
+    // the camera reads as ended at the moment it went quiet.
+    const poll = await open(later(15)).matchStreams({
+      matchId: match.id,
+      version: before.version,
+    });
+    expect(poll.changed).toBe(true);
+    const items = (await shown(match.id, later(15))).items;
+    expect(items.map((item) => [item.source, item.status])).toEqual([
+      ["link", "live"],
+      ["duna_capture", "ended"],
+    ]);
+    expect(items[1]?.endedAt).toBe(later(15).toISOString());
+    // The read that noticed wrote it, once, as the system.
+    expect(
+      (await stored()).map((row) => `${row.source_kind}:${row.status}`).sort(),
+    ).toEqual(["duna_capture:ended", "link:live"]);
+    const audits = await t.audits("stream.ended");
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({ actor_person_id: null });
+    // The match read, the desk and the person's own options agree.
+    const scoring = await open(later(16)).matchScoring({ matchId: match.id });
+    expect(
+      scoring.changed &&
+        scoring.streams.items.find((item) => item.source === "duna_capture")
+          ?.status,
+    ).toBe("ended");
+    const deskView = await club("front-desk", later(16)).streams({
+      sessionId: live.session,
+    });
+    expect(
+      deskView.matches[0]?.streams.map((item) => [item.source, item.status]),
+    ).toEqual([
+      ["link", "live"],
+      ["duna_capture", "ended"],
+    ]);
+    // A late touch does not bring it back: the recorder is told.
+    expect(await touch(player, mine, later(17))).toEqual({
+      touched: false,
+      status: "ended",
+    });
+  });
+
+  it("a write notices too: the touch that comes too late ends it; the desk's list ends it without a viewer", async () => {
+    const match = await womenOne();
+    const mine = await videoOf(player.personId);
+    await capture(player, match.id, mine);
+    expect(await touch(player, mine, later(6))).toEqual({
+      touched: false,
+      status: "ended",
+    });
+    expect(await stored()).toMatchObject([{ status: "ended" }]);
+
+    // A broadcasting camera (a live input) is covered the same way.
+    const broadcast = await videoOf(opponent.personId);
+    expect(
+      await capture(opponent, match.id, broadcast, later(10), "input-1"),
+    ).toMatchObject({ added: true });
+    const deskView = await club("owner", later(16)).streams({
+      sessionId: live.session,
+    });
+    expect(
+      deskView.matches.flatMap((entry) =>
+        entry.streams.map((item) => item.status),
+      ),
+    ).toEqual(["ended", "ended"]);
+    expect(await t.audits("stream.ended")).toHaveLength(2);
+  });
+
+  it("links are never ended by time; a touch is for the recorder's own live camera only", async () => {
+    const match = await womenOne();
+    await added(player, match.id, video(1));
+    expect(
+      (await shown(match.id, later(600))).items.map((item) => item.status),
+    ).toEqual(["live"]);
+
+    const mine = await videoOf(player.personId);
+    await capture(player, match.id, mine, later(600));
+    // Someone else's touch, and a video that is on no match, touch nothing.
+    expect(await touch(opponent, mine, later(601))).toEqual({
+      touched: false,
+      status: "none",
+    });
+    expect(
+      await touch(player, await videoOf(player.personId), later(601)),
+    ).toEqual({ touched: false, status: "none" });
+    // Only server code on the capture path may touch.
+    await expect(
+      touchStream({
+        actor: player,
+        videoId: mine,
+        now: later(601),
+        trustedCapture: { via: "somewhere-else" } as never,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    // Removed by the club: the recorder is told at its next touch.
+    const [camera] = (await stored()).filter(
+      (row) => row.source_kind === "duna_capture",
+    );
+    await club("owner", later(602)).removeStream({
+      streamId: camera!.id,
+      confirmed: true,
+      idempotencyKey: key(),
+    });
+    expect(await touch(player, mine, later(603))).toEqual({
+      touched: false,
+      status: "removed",
+    });
   });
 });
 

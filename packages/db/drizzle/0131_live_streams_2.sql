@@ -1,0 +1,3 @@
+ALTER TABLE "live_notifications" DROP CONSTRAINT "live_notification_trigger_valid";--> statement-breakpoint
+ALTER TABLE "live_match_streams" ADD COLUMN "capture_touched_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "live_notifications" ADD CONSTRAINT "live_notification_trigger_valid" CHECK ("live_notifications"."trigger" IN ('event-live', 'up-soon', 'court-changed', 'time-changed', 'called-to-court', 'result-next', 'result-corrected', 'final-placing', 'scorekeeper-displaced', 'stream-reported', 'stream-hidden'));

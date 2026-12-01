@@ -29,7 +29,6 @@ import {
   guardianships,
   liveMatchStreams,
   matches,
-  organizationMemberships,
   programs,
   registrations,
   sessions,
@@ -38,6 +37,7 @@ import {
   venues,
 } from "@duna/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { activeClubStaff, clubStaffKey } from "./club-staff";
 import { getDunaPlusEntitlement } from "./membership";
 
 export type VideoLinkRelation =
@@ -229,24 +229,9 @@ export async function videoLinkRelations(
     eventClubRows.map((row) => [row.eventId, row.organizationId] as const),
   );
   const clubIds = distinct(eventClubRows.map((row) => row.organizationId));
-  const staffRows = clubIds.length
-    ? await database
-        .select({
-          organizationId: organizationMemberships.organizationId,
-          personId: organizationMemberships.personId,
-        })
-        .from(organizationMemberships)
-        .where(
-          and(
-            inArray(organizationMemberships.organizationId, clubIds),
-            inArray(organizationMemberships.personId, owners),
-            eq(organizationMemberships.active, true),
-          ),
-        )
-    : [];
-  const staff = new Set(
-    staffRows.map((row) => `${row.organizationId}:${row.personId}`),
-  );
+  // "The club" is any active staff member of the event's club: the same
+  // lookup streams on a match use (./club-staff.ts).
+  const staff = await activeClubStaff(clubIds, owners, database);
 
   const playersByTeam = new Map<string, Set<string>>();
   for (const row of matchMemberRows) {
@@ -272,7 +257,7 @@ export async function videoLinkRelations(
     }
     const eventId = eventOf(link);
     const clubId = eventId ? clubByEvent.get(eventId) : undefined;
-    if (clubId && staff.has(`${clubId}:${link.ownerPersonId}`)) {
+    if (clubId && staff.has(clubStaffKey(clubId, link.ownerPersonId))) {
       relations.set(link.key, "club");
       continue;
     }

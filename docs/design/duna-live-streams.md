@@ -294,6 +294,43 @@ account (`adult_required`); the video must belong to the caller
   `remove` work for a capture stream as for a link (the person who added
   it, or the club).
 
+**Staying live: `touchStream` (STREAMS-2).** A live Duna camera
+(`duna_capture`, whether it records to the phone or broadcasts through a
+`liveInputId`) must be touched by its recorder, or it stops reading as
+live:
+
+```ts
+import { touchStream, CAPTURE_PATH } from "../services/live/streams";
+
+const answer = await touchStream({
+  actor: ctx.actor, // the person who attached the camera
+  videoId, // the `videos` row it was attached with
+  now: ctx.now,
+  trustedCapture: CAPTURE_PATH, // server code only, as for attachStream
+});
+// { touched: true, status: "live" }
+// { touched: false, status: "ended" | "removed" | "none" }
+```
+
+- Call it every 60 seconds while the camera is filming or broadcasting,
+  from the moment it is attached. It is one `UPDATE`: no audit row, no
+  version change, so viewers' polls are not woken by it.
+- **The rule**: a `duna_capture` stream with status `live` whose last
+  touch (or, never touched, the moment it was attached) is 5 minutes old
+  (`STREAM_POLICY.captureStaleMinutes`) reads as `ended` in every answer,
+  with `endedAt` at the moment it went quiet. The next read or write that
+  notices marks the row ended (audit `stream.ended`, by the system) and
+  raises the event's change counter; no scheduled job is involved. A
+  match's streams version moves when a camera goes quiet, so the match poll
+  shows it. Links are never ended by time.
+- `touched: false` means the angle is no longer live on the match: `ended`
+  (someone marked it ended, or it went quiet for five minutes: a late touch
+  does not bring it back, so attach again to resume), `removed` (the club
+  or its owner took it off) or `none` (this person has no camera on a match
+  for that video). The recorder can show that and keeps recording.
+- A broadcast the provider ended does not end its angle by itself: it ends
+  five minutes after the recorder stops touching it, like any camera.
+
 **Built on this seam (PAIRING-2, 1 December 2026).** Filming an event's
 match with the Player app's recorder puts that phone on the match as a
 camera:

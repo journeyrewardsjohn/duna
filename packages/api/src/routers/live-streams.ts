@@ -283,7 +283,7 @@ export const liveStreamsOperatorProcedures = {
       guardedLive(async () => {
         if (usesDemoData()) return liveStreamsDemo.operatorStreams(input);
         await ownedEvent(ctx.organizationId, input.sessionId);
-        return loadEventStreams(input);
+        return loadEventStreams({ ...input, now: ctx.now });
       }),
     ),
   /** The club's own stream on a match, by link. */
@@ -395,11 +395,11 @@ export const liveStreamsPublicProcedures = {
   matchStreams: publicProcedure
     .input(liveMatchStreamsInputSchema)
     .output(liveMatchStreamsAnswerSchema)
-    .query(({ input }) =>
+    .query(({ input, ctx }) =>
       guardedLive(async () =>
         usesDemoData()
           ? liveStreamsDemo.publicMatchStreams(input)
-          : loadPublicMatchStreams(input),
+          : loadPublicMatchStreams({ ...input, now: ctx.now }),
       ),
     ),
 };
