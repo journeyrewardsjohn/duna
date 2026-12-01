@@ -672,13 +672,14 @@ test.describe("my day", () => {
   test("a court change turns the number over and says so once; offline keeps the last answer with its time", async ({
     page,
     context,
+    request,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "one width is enough");
     let moved = false;
     await page.route(DAY_POLL, async (route) => {
       if (!moved) return route.continue();
       // The day as the server has it, with the player's court moved.
-      const fresh = await page.request.get(
+      const fresh = await request.get(
         route
           .request()
           .url()

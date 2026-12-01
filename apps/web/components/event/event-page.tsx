@@ -10,6 +10,7 @@ import {
   SectionHeadline,
   Surface,
 } from "@duna/ui/tideline";
+import Image from "next/image";
 import Link from "next/link";
 import {
   EventSectionIndex,
@@ -129,10 +130,9 @@ export function EventPage({
   // On a phone the floating action is the page's one dark button, so the
   // in-page one steps back there (the stylesheet hides it below 760 px).
   const floats =
-    !pickup &&
-    (phase === "open" ||
-      phase === "waitlist" ||
-      (phase === "live" && Boolean(snapshot)));
+    phase === "open" ||
+    phase === "waitlist" ||
+    (phase === "live" && Boolean(snapshot));
 
   let action: PageAction | undefined;
   if (phase === "cancelled") action = undefined;
@@ -184,16 +184,31 @@ export function EventPage({
           <PhotoWash
             className="live-hero__photo"
             image={
-              // The organiser's own photograph: a plain, sized image, loaded
-              // first (the frame fixes the ratio, so nothing moves).
-              <img
-                alt={cover?.alt ?? `${event.title}, from the organiser`}
-                className="td-photowash__img"
-                decoding="async"
-                fetchPriority="high"
-                loading="eager"
-                src={coverUrl}
-              />
+              coverUrl.startsWith("/") ? (
+                // A photograph from Duna's own library: sized for the
+                // screen, loaded first.
+                <Image
+                  alt={cover?.alt ?? `${event.title}, from the organiser`}
+                  className="td-photowash__img"
+                  fetchPriority="high"
+                  fill
+                  loading="eager"
+                  preload
+                  sizes="(min-width: 1424px) 1296px, 100vw"
+                  src={coverUrl}
+                />
+              ) : (
+                // The organiser's own upload: a plain image, loaded first
+                // (the frame fixes the ratio, so nothing moves).
+                <img
+                  alt={cover?.alt ?? `${event.title}, from the organiser`}
+                  className="td-photowash__img"
+                  decoding="async"
+                  fetchPriority="high"
+                  loading="eager"
+                  src={coverUrl}
+                />
+              )
             }
             radius="panel"
           >
