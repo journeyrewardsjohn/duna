@@ -17,6 +17,7 @@ import {
   type OperatorActivityDetail,
   type OperatorDivisionDetail,
 } from "./contracts";
+import { checkInResolveSchema } from "./contracts/check-in";
 import { reportsOverviewSchema } from "./contracts/reports";
 import {
   trainingDrillsPurchaseSchema,
@@ -397,6 +398,7 @@ describe("every money-like output field is reviewed", () => {
     reports: reportsOverviewSchema,
     trainingDrillPurchases: trainingDrillsPurchasesSchema,
     trainingDrillPurchase: trainingDrillsPurchaseSchema,
+    checkInResolve: checkInResolveSchema,
   };
   it.each(Object.keys(schemas) as MoneyRedactedOutput[])("%s", (output) => {
     const reviewed = new Set<string>([

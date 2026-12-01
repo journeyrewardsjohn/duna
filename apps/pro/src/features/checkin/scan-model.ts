@@ -18,12 +18,14 @@ export type ScanState = "accepted" | "rejected" | "pending";
  * What a person at the gate needs to tell apart:
  * - `accepted`: checked in, or a valid ticket;
  * - `already`: this pass was used before; nothing changed;
+ * - `blocked`: the right person and the right thing, but something has to be
+ *   sorted out first (payment, a waiver, the time); nobody was checked in;
  * - `wrong`: a real pass, but not for this place, day or kind of check;
  * - `refused`: not valid (void, refunded, not confirmed, not a Duna code);
  * - `pending`: no connection; nobody was admitted and it can be retried.
  */
 export type ScanOutcome =
-  "accepted" | "already" | "wrong" | "refused" | "pending";
+  "accepted" | "already" | "blocked" | "wrong" | "refused" | "pending";
 
 export interface ScanResult {
   readonly mode: ScannerMode;
@@ -73,6 +75,13 @@ export const OUTCOME_LOOK: Readonly<Record<ScanOutcome, OutcomeLook>> = {
     label: "Already checked in",
     haptic: "repeat",
   },
+  blocked: {
+    icon: "alert",
+    ink: "warning",
+    wash: "warning-wash",
+    label: "Not checked in yet",
+    haptic: "refused",
+  },
   wrong: {
     icon: "block",
     ink: "danger",
@@ -118,56 +127,6 @@ export function outcomeOf(
 /** A slug the server sent, in words ("not-registered-today" → "not registered today"). */
 function words(slug: string | undefined): string {
   return (slug ?? "").replaceAll(/[-_]+/g, " ").trim();
-}
-
-export interface MemberAnswer {
-  readonly accepted: boolean;
-  readonly duplicate: boolean;
-  readonly reason?: string;
-  readonly playerName?: string;
-  readonly activity?: { readonly title: string };
-}
-
-/** A Duna Membership or Member ID, checked in to today's activity. */
-export function memberResult(answer: MemberAnswer): ScanResult {
-  const mode = "player-check-in" as const;
-  const who = answer.playerName ?? "This member";
-  if (answer.accepted)
-    return {
-      mode,
-      outcome: "accepted",
-      headline: answer.playerName ?? "Member checked in",
-      detail: `${answer.activity?.title ?? "Today's activity"} · check-in recorded`,
-    };
-  if (answer.duplicate || answer.reason === "already-checked-in")
-    return {
-      mode,
-      outcome: "already",
-      headline: "Already checked in",
-      detail: `${who} was checked in earlier${
-        answer.activity ? ` for ${answer.activity.title}` : ""
-      }. Nothing changed.`,
-    };
-  if (answer.reason === "not-registered-today")
-    return {
-      mode,
-      outcome: "wrong",
-      headline: "Not booked here today",
-      detail: `${who} has nothing booked at this club today. No entry granted.`,
-    };
-  if (answer.reason === "member-not-found")
-    return {
-      mode,
-      outcome: "wrong",
-      headline: "Membership not found here",
-      detail: "This membership is not known to this club. No entry granted.",
-    };
-  return {
-    mode,
-    outcome: "refused",
-    headline: answer.playerName ?? "Membership not valid here",
-    detail: `${words(answer.reason) || "Not eligible"} · no entry granted`,
-  };
 }
 
 export interface RegistrationAnswer {
@@ -459,3 +418,217 @@ export const CHECKIN_COPY = {
     typeInstead: "Type a code instead",
   },
 } as const;
+
+/* ------------------------------------------------- smart check-in */
+
+/**
+ * The answer of `operator.checkIn.resolve` as this screen reads it (the
+ * same call HQ's scan station makes; docs/product/check-in.md). The server
+ * has already decided who the pass belongs to, what they can be checked in
+ * to and what this coach may see.
+ */
+export interface CheckInAnswer {
+  readonly outcome:
+    | "matched"
+    | "not-found"
+    | "pass-revoked"
+    | "not-at-this-club"
+    | "not-on-your-sessions";
+  readonly person?: { readonly id: string; readonly displayName: string };
+  readonly matches: readonly CheckInAnswerMatch[];
+}
+
+export interface CheckInAnswerMatch {
+  readonly target: { readonly kind: string; readonly id: string };
+  readonly title: string;
+  readonly startsAt: string;
+  readonly placeName?: string;
+  readonly courtName?: string;
+  readonly role: "player" | "coach";
+  readonly state: "ready" | "blocked" | "checked-in";
+  readonly blockers: readonly { readonly code: string }[];
+}
+
+/** One thing a person could be checked in to, as the chooser lists it. */
+export interface CheckInChoice {
+  readonly personId: string;
+  readonly activityType: string;
+  readonly activityId: string;
+  readonly participationId: string;
+  readonly title: string;
+  readonly startsAt: string;
+  readonly venueName: string;
+}
+
+export type CheckInStep =
+  | { readonly kind: "result"; readonly result: ScanResult }
+  /** Exactly one thing is ready: check in without another tap. */
+  | {
+      readonly kind: "confirm";
+      readonly playerName: string;
+      readonly choice: CheckInChoice;
+    }
+  /** More than one thing is ready: the coach chooses. */
+  | {
+      readonly kind: "choose";
+      readonly playerName: string;
+      readonly choices: readonly CheckInChoice[];
+    };
+
+const BLOCKER_WORDS: Readonly<Record<string, string>> = {
+  "payment-owed": "Payment is owed: the front desk can take it",
+  "desk-hold": "The front desk needs to see them first",
+  "waiver-unsigned":
+    "The club's waiver is not signed: they can sign in the Duna app",
+  "membership-lapsed":
+    "Their membership has lapsed: the front desk can renew it",
+  "too-early": "Check-in has not opened yet",
+  "too-late": "This has ended",
+};
+
+function placeOf(match: CheckInAnswerMatch): string {
+  return (
+    [match.placeName, match.courtName].filter(Boolean).join(" · ") ||
+    "this club"
+  );
+}
+
+function choiceOf(personId: string, match: CheckInAnswerMatch): CheckInChoice {
+  return {
+    personId,
+    activityType: match.target.kind,
+    activityId: match.target.id,
+    participationId: match.target.id,
+    title: match.title,
+    startsAt: match.startsAt,
+    venueName: placeOf(match),
+  };
+}
+
+/** What to do with a resolve answer: show a result, check in, or ask. */
+export function checkInStep(answer: CheckInAnswer): CheckInStep {
+  const mode = "player-check-in" as const;
+  if (answer.outcome !== "matched" || !answer.person) {
+    const result: ScanResult =
+      answer.outcome === "pass-revoked"
+        ? {
+            mode,
+            outcome: "refused",
+            headline: "This pass was replaced",
+            detail:
+              "Their Duna app shows the new one. An old screenshot no longer works.",
+          }
+        : answer.outcome === "not-on-your-sessions"
+          ? {
+              mode,
+              outcome: "wrong",
+              headline: "Not on your sessions",
+              detail:
+                "You can check in the people on sessions you coach. The front desk can check in anyone.",
+            }
+          : answer.outcome === "not-at-this-club"
+            ? {
+                mode,
+                outcome: "wrong",
+                headline: "Not a member or guest here",
+                detail:
+                  "This is a real Duna pass, but its holder has nothing at this club.",
+              }
+            : {
+                mode,
+                outcome: "refused",
+                headline: "Not a pass Duna knows",
+                detail:
+                  "Ask them to open their pass in the Duna app and scan again.",
+              };
+    return { kind: "result", result };
+  }
+  const who = answer.person.displayName;
+  const ready = answer.matches.filter((match) => match.state === "ready");
+  if (ready.length === 1) {
+    return {
+      kind: "confirm",
+      playerName: who,
+      choice: choiceOf(answer.person.id, ready[0]!),
+    };
+  }
+  if (ready.length > 1) {
+    return {
+      kind: "choose",
+      playerName: who,
+      choices: ready.map((match) => choiceOf(answer.person!.id, match)),
+    };
+  }
+  const best = answer.matches[0];
+  if (!best) {
+    return {
+      kind: "result",
+      result: {
+        mode,
+        outcome: "wrong",
+        headline: "Not booked here now",
+        detail: `${who} has nothing booked around now. Nobody was checked in.`,
+      },
+    };
+  }
+  if (best.state === "checked-in") {
+    return {
+      kind: "result",
+      result: {
+        mode,
+        outcome: "already",
+        headline: "Already checked in",
+        detail: `${who} was checked in earlier for ${best.title}. Nothing changed.`,
+      },
+    };
+  }
+  const reasons = best.blockers
+    .map((blocker) => BLOCKER_WORDS[blocker.code] ?? words(blocker.code))
+    .join(". ");
+  return {
+    kind: "result",
+    result: {
+      mode,
+      outcome: "blocked",
+      headline: who,
+      detail: `${best.title} · ${placeOf(best)}. ${reasons}. Nobody was checked in.`,
+    },
+  };
+}
+
+/** The answer of `operator.checkIn.confirm`, in this screen's words. */
+export function checkInConfirmResult(
+  answer: {
+    readonly status: "checked-in" | "already-checked-in" | "refused";
+    readonly refusal?: { readonly message: string };
+  },
+  playerName: string,
+  choice: Pick<CheckInChoice, "title" | "activityType">,
+): ScanResult {
+  const mode = "player-check-in" as const;
+  if (answer.status === "checked-in") {
+    return {
+      mode,
+      outcome: "accepted",
+      headline: playerName,
+      detail:
+        choice.activityType === "staff-arrival"
+          ? `${choice.title} · arrival recorded`
+          : `${choice.title} · check-in recorded`,
+    };
+  }
+  if (answer.status === "already-checked-in") {
+    return {
+      mode,
+      outcome: "already",
+      headline: "Already checked in",
+      detail: `${playerName} was checked in earlier for ${choice.title}. Nothing changed.`,
+    };
+  }
+  return {
+    mode,
+    outcome: "blocked",
+    headline: playerName,
+    detail: `${answer.refusal?.message ?? "This could not be checked in."} Nobody was checked in.`,
+  };
+}

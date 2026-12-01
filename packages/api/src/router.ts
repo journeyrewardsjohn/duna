@@ -87,6 +87,7 @@ import {
   addScorePlayerRouter,
   addScorePublicRouter,
 } from "./routers/add-score";
+import { checkInOperatorRouter, checkInPlayerRouter } from "./routers/check-in";
 import { invitesPlayerRouter } from "./routers/invites";
 import { lessonsPlayerRouter } from "./routers/lessons";
 import {
@@ -8834,6 +8835,8 @@ const playerRouter = router({
   invites: invitesPlayerRouter,
   // LIVE-API: my event day, follows, call opened, hide from event search.
   live: livePlayerRouter,
+  // CHECKIN: a member checks themselves in (the arrival seam).
+  checkIn: checkInPlayerRouter,
   // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
   premium: premiumIapPlayerRouter,
 });
@@ -14443,6 +14446,8 @@ const operatorRouter = router({
   marketing: marketingOperatorRouter,
   // LIVE-API: the event-day desk, results, courts, calls (./routers/live.ts).
   live: liveOperatorRouter,
+  // CHECKIN: one scan of a pass checks a person in to the right thing.
+  checkIn: checkInOperatorRouter,
 });
 
 const agentConfirmationSchema = z.object({

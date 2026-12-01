@@ -34,6 +34,9 @@ import {
   SIDEBAR_STORAGE_KEY,
   type SidebarMode,
 } from "./nav-state";
+import { hqRoutes } from "@duna/core/hq-routes";
+import { mayCheckIn } from "../check-in/check-in-model";
+import { ScanAnywhere } from "../check-in/scan-anywhere";
 import type { ShellSession } from "./session-types";
 import {
   ShellContext,
@@ -286,6 +289,16 @@ export function ShellFrame({
             <main className="hqs-main" id="hqs-main" tabIndex={-1}>
               <PageTransition routeKey={pathname}>{children}</PageTransition>
             </main>
+            {/* A scanner anywhere in HQ pops the check-in card (CHECKIN). */}
+            <ScanAnywhere
+              clubName={session.organization?.name ?? "your club"}
+              enabled={
+                session.access === "operator" &&
+                mayCheckIn(session.scopes) &&
+                pathname !== hqRoutes.scheduleCheckIn
+              }
+              timeZone={session.organization?.timezone ?? "UTC"}
+            />
             <AskDunaPanel
               onClose={closeAsk}
               onRequestHandled={handled}

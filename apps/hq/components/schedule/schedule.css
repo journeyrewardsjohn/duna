@@ -851,7 +851,10 @@
       }
 
       .sch-actions--phone {
-        display: block;
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--td-space-2);
+        align-items: center;
       }
 
       .sch-conditions {

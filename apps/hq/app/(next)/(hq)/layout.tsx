@@ -1,6 +1,8 @@
 import { HoldUnsavedInput } from "@duna/ui/tideline";
 import type { ReactNode } from "react";
 import { HqShell } from "@/components/shell/hq-shell";
+// The check-in card pops on any HQ screen when a pass is scanned.
+import "@/components/check-in/check-in.css";
 
 // The shell reads the session and the person's sidebar choice per request.
 export const dynamic = "force-dynamic";

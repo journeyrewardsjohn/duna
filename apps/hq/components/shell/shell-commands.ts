@@ -23,6 +23,13 @@ const places: readonly ShellCommand[] = [
     keywords: [item.group],
   })),
   {
+    value: `go:${hqHref("scheduleCheckIn")}`,
+    label: "Check-in",
+    group: "Go to",
+    icon: "member-card",
+    keywords: ["scan", "pass", "front desk", "arrive", "barcode", "qr"],
+  },
+  {
     value: `go:${hqHref("settings")}`,
     label: "Club settings",
     group: "Go to",

@@ -939,6 +939,13 @@
       "when": 1796156675245,
       "tag": "0133_club_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1796158492228,
+      "tag": "0134_check_in",
+      "breakpoints": true
     }
   ]
 }

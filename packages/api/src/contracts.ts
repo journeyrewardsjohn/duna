@@ -1224,7 +1224,10 @@ export const playerAdmissionPassesSchema = z
 export const playerMemberCardSchema = z.object({
   memberId: z.string().regex(/^[0-9A-Z]{6}$/),
   holderName: z.string(),
-  credentialPayload: z.string().startsWith("duna:member:v1:"),
+  /** The Duna pass code, or the earlier credential (docs/product/check-in.md). */
+  credentialPayload: z
+    .string()
+    .regex(/^(DP1[0-9A-HJKMNP-TV-Z]{45}|duna:member:v1:[a-zA-Z0-9_-]{32,96})$/),
   walletStatus: z.enum(["available", "configuration-required"]),
   walletPassPath: z.string().startsWith("/api/wallet/members/").optional(),
   upcoming: z

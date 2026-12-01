@@ -1,0 +1,449 @@
+/*
+ * The scan station and the check-in sheet (CHECKIN). Design-system tokens
+ * only. Three colour roles carry meaning and always come with words and an
+ * icon: positive (checked in), warning (needs attention), danger (not
+ * found). Nothing here is blue, and nothing is Solar: a check-in is not live.
+ */
+.ci {
+  display: grid;
+  gap: var(--td-space-4);
+  color: var(--td-text);
+}
+
+.ci-layout {
+  display: grid;
+  gap: var(--td-space-5);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .ci-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  }
+}
+
+.ci-main,
+.ci-tools,
+.ci-settings {
+  display: grid;
+  gap: var(--td-space-4);
+  min-width: 0;
+}
+
+.ci-tools > .td-btn {
+  justify-self: start;
+}
+
+.ci-best > .ci-blockers,
+.ci-best > .ci-override,
+.ci-best > .ci-banner {
+  justify-self: stretch;
+}
+
+.ci-live {
+  min-height: 264px;
+}
+
+.ci-card {
+  display: grid;
+  gap: var(--td-space-4);
+  padding: var(--td-space-5);
+  border: 1px solid var(--td-line);
+  border-radius: var(--td-radius-card);
+  background: var(--td-surface);
+  border-top: 4px solid var(--td-line-strong);
+}
+
+.ci-card--positive {
+  border-top-color: var(--td-positive);
+}
+
+.ci-card--warning {
+  border-top-color: var(--td-warning);
+}
+
+.ci-card--danger {
+  border-top-color: var(--td-danger);
+}
+
+.ci-card--idle {
+  min-height: 264px;
+  place-items: center;
+  border-style: dashed;
+  border-top-width: 1px;
+  background: var(--td-surface-subtle);
+}
+
+.ci-card--reading {
+  min-height: 264px;
+  align-content: center;
+}
+
+.ci-ready {
+  display: grid;
+  gap: var(--td-space-2);
+  justify-items: center;
+  max-width: 420px;
+  text-align: center;
+}
+
+.ci-ready__mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--td-radius-lg);
+  background: var(--td-surface);
+  border: 1px solid var(--td-line);
+  color: var(--td-text-2);
+  animation: ci-breathe 2.4s var(--td-ease-standard, ease-in-out) infinite;
+}
+
+@keyframes ci-breathe {
+  50% {
+    border-color: var(--td-line-strong);
+    color: var(--td-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ci-ready__mark {
+    animation: none;
+  }
+}
+
+.ci-ready__title {
+  margin: 0;
+  font: var(--td-type-heading-24);
+}
+
+.ci-quiet {
+  margin: 0;
+  color: var(--td-text-2);
+  font: var(--td-type-meta);
+}
+
+.ci-num {
+  font-family: var(--td-font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ci-person {
+  display: flex;
+  gap: var(--td-space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.ci-person__text {
+  display: grid;
+  gap: var(--td-space-2);
+  min-width: 0;
+}
+
+.ci-name {
+  margin: 0;
+  font: var(--td-type-heading-24);
+  overflow-wrap: anywhere;
+}
+
+.ci-chips,
+.ci-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--td-space-2);
+  align-items: center;
+}
+
+.ci-best {
+  display: grid;
+  gap: var(--td-space-3);
+  justify-items: start;
+  padding: var(--td-space-4);
+  border-radius: var(--td-radius-lg);
+  background: var(--td-surface-subtle);
+}
+
+.ci-kicker {
+  margin: 0;
+  color: var(--td-text-2);
+  font: var(--td-type-label);
+}
+
+.ci-title {
+  margin: 0;
+  font: var(--td-type-heading-20);
+  overflow-wrap: anywhere;
+}
+
+.ci-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--td-space-1) var(--td-space-3);
+  margin: 0;
+  color: var(--td-text-2);
+  font: var(--td-type-meta);
+}
+
+.ci-go {
+  min-width: 200px;
+}
+
+.ci-auto {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--td-space-2);
+  align-items: center;
+  color: var(--td-text-2);
+  font: var(--td-type-meta);
+}
+
+.ci-banner {
+  display: flex;
+  gap: var(--td-space-3);
+  align-items: flex-start;
+}
+
+.ci-banner__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.ci-banner--positive .ci-banner__icon {
+  background: var(--td-positive-wash);
+  color: var(--td-positive);
+}
+
+.ci-banner--warning .ci-banner__icon {
+  background: var(--td-warning-wash);
+  color: var(--td-warning);
+}
+
+.ci-banner--danger .ci-banner__icon {
+  background: var(--td-danger-wash);
+  color: var(--td-danger);
+}
+
+.ci-banner__title {
+  margin: 0;
+  font: var(--td-type-heading-18);
+  overflow-wrap: anywhere;
+}
+
+.ci-banner__body {
+  margin: var(--td-space-1) 0 0;
+  color: var(--td-text-2);
+  font: var(--td-type-body);
+}
+
+.ci-blockers,
+.ci-list,
+.ci-found,
+.ci-today {
+  display: grid;
+  gap: var(--td-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ci-blocker {
+  display: flex;
+  gap: var(--td-space-2);
+  align-items: flex-start;
+  padding: var(--td-space-3);
+  border-radius: var(--td-radius-md);
+  background: var(--td-warning-wash);
+}
+
+.ci-blocker__icon {
+  flex: none;
+  color: var(--td-warning);
+}
+
+.ci-blocker__text {
+  display: grid;
+  gap: var(--td-space-2);
+  justify-items: start;
+  min-width: 0;
+  font: var(--td-type-body);
+}
+
+.ci-blocker__qr {
+  display: block;
+  width: 168px;
+  padding: var(--td-space-2);
+  border-radius: var(--td-radius-md);
+  /* A code is read by a camera: it sits on white in both themes. */
+  background: #fff;
+}
+
+.ci-blocker__qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ci-override {
+  display: grid;
+  gap: var(--td-space-3);
+}
+
+.ci-refused {
+  margin: 0;
+  padding: var(--td-space-3);
+  border-radius: var(--td-radius-md);
+  background: var(--td-warning-wash);
+  font: var(--td-type-body);
+}
+
+.ci-h {
+  display: flex;
+  gap: var(--td-space-2);
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  font: var(--td-type-label);
+  color: var(--td-text-2);
+}
+
+.ci-others {
+  display: grid;
+  gap: var(--td-space-2);
+}
+
+.ci-other {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--td-space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--td-space-3);
+  border: 1px solid var(--td-line);
+  border-radius: var(--td-radius-md);
+}
+
+.ci-other__text {
+  display: grid;
+  gap: var(--td-space-1);
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.ci-hit {
+  display: flex;
+  gap: var(--td-space-2);
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--td-space-2) var(--td-space-3);
+  border: 1px solid var(--td-line);
+  border-radius: var(--td-radius-md);
+  background: var(--td-surface);
+  color: inherit;
+  font: var(--td-type-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ci-hit:hover {
+  border-color: var(--td-line-strong);
+}
+
+.ci-hit:focus-visible {
+  outline: none;
+  box-shadow: var(--td-focus-ring);
+}
+
+.ci-settings {
+  padding-top: var(--td-space-4);
+  border-top: 1px solid var(--td-line);
+}
+
+.ci-camera {
+  display: grid;
+  gap: var(--td-space-2);
+}
+
+.ci-camera__video {
+  width: 100%;
+  max-width: 520px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--td-radius-lg);
+  background: var(--td-surface-sunken);
+  object-fit: cover;
+}
+
+.ci-camera__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--td-space-2);
+  align-items: center;
+  justify-content: space-between;
+  max-width: 520px;
+}
+
+.ci-side {
+  display: grid;
+  gap: var(--td-space-3);
+  padding: var(--td-space-4);
+  border: 1px solid var(--td-line);
+  border-radius: var(--td-radius-card);
+  background: var(--td-surface);
+}
+
+.ci-today__row {
+  display: flex;
+  gap: var(--td-space-3);
+  align-items: baseline;
+  padding: var(--td-space-2) 0;
+  border-top: 1px solid var(--td-line);
+  font: var(--td-type-body);
+}
+
+.ci-today__row:first-child {
+  border-top: 0;
+}
+
+.ci-today__time {
+  flex: none;
+  min-width: 72px;
+  color: var(--td-text-2);
+  font-size: var(--td-type-meta-size);
+}
+
+.ci-today__who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ci-sheet .ci-card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+@media (max-width: 479px) {
+  .ci-card {
+    padding: var(--td-space-4);
+  }
+
+  .ci-go {
+    width: 100%;
+  }
+}
