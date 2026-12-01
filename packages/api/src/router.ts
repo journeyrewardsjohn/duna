@@ -2721,7 +2721,8 @@ const publicRouter = router({
     ),
   /**
    * Whether a pick is offered on a match of a Duna event: a competitive
-   * event (a tournament or a league) with no junior on either team. Yes or
+   * event (not a clinic, open play, lesson, rental or pickup game), outside
+   * a junior division and with no junior on either team. Yes or
    * no only, the same for every reader, so it never says a player is a
    * junior. `matchPredictionMarket` and `placeMatchPredictionOrder` apply
    * the same rule.

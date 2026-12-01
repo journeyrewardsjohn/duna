@@ -37,22 +37,19 @@ const ROLES: readonly PersonRole[] = [
 ];
 
 describe("where a pick may be offered", () => {
-  it.each(["tournament", "league"])("allows a %s of adults", (eventKind) => {
-    expect(matchPicksAllowed({ eventKind, anyJunior: false })).toBe(true);
-  });
+  it.each(["tournament", "league", null, undefined])(
+    "allows a competition of adults (%s)",
+    (eventKind) => {
+      expect(matchPicksAllowed({ eventKind, anyJunior: false })).toBe(true);
+    },
+  );
 
-  it.each([
-    "clinic",
-    "open-play",
-    "private-lesson",
-    "court-rental",
-    "pickup",
-    "",
-    null,
-    undefined,
-  ])("refuses an event that is not competitive (%s)", (eventKind) => {
-    expect(matchPicksAllowed({ eventKind, anyJunior: false })).toBe(false);
-  });
+  it.each(["clinic", "open-play", "private-lesson", "court-rental", "pickup"])(
+    "refuses an event that is not competitive (%s)",
+    (eventKind) => {
+      expect(matchPicksAllowed({ eventKind, anyJunior: false })).toBe(false);
+    },
+  );
 
   it.each(["tournament", "league", "clinic", null])(
     "never allows a match with a junior on it (%s)",

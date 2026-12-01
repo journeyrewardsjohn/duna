@@ -204,15 +204,20 @@ export function defaultPredictionMarketRules(
 /**
  * Where a pick may be offered on a Duna event (owner, 30 November 2026):
  * "on pro events and on any Duna event labelled competitive; never on
- * junior matches". A competitive event is a tournament or a league, the two
- * kinds with a draw and a result that stands. A junior on either team
- * closes the match to picks whatever the event is. The answer is yes or no
- * only: nothing that reads it can learn which rule refused, so it never
- * says that a player is a junior.
+ * junior matches". The schema has no "competitive" label, so the event's
+ * kind is read: a tournament or a league is competitive, and so is an
+ * event with a draw and no kind recorded (only competitions have division
+ * matches); a clinic, open play, a lesson, a court rental or a pickup game
+ * is not. A junior on either team closes the match to picks whatever the
+ * event is. The answer is yes or no only: nothing that reads it can learn
+ * which rule refused, so it never says that a player is a junior.
  */
-const COMPETITIVE_EVENT_KINDS: ReadonlySet<string> = new Set([
-  "tournament",
-  "league",
+const NOT_COMPETITIVE_EVENT_KINDS: ReadonlySet<string> = new Set([
+  "clinic",
+  "open-play",
+  "private-lesson",
+  "court-rental",
+  "pickup",
 ]);
 
 export function matchPicksAllowed(input: {
@@ -220,7 +225,7 @@ export function matchPicksAllowed(input: {
   readonly anyJunior: boolean;
 }): boolean {
   if (input.anyJunior) return false;
-  return COMPETITIVE_EVENT_KINDS.has(input.eventKind ?? "");
+  return !NOT_COMPETITIVE_EVENT_KINDS.has(input.eventKind ?? "");
 }
 
 export function isDeterminedMatchStatus(status: string): boolean {
