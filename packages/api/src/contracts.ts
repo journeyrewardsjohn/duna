@@ -4510,6 +4510,61 @@ export const participationSettlementBasisSchema = z.enum([
   "attendance",
 ]);
 
+/**
+ * The solo private offer (additive): when only one player has booked a
+ * session that would be called off, they may run it as a private lesson for
+ * the club's private price in credits instead.
+ */
+export const soloPrivateOfferStatusSchema = z.enum([
+  "not-open",
+  "open",
+  "accepted",
+  "declined",
+  "unavailable",
+  "not-needed",
+  "private",
+  "called-off",
+  "closed",
+]);
+
+/** The rule's offer, as a booking page shows it before anyone books. */
+export const publicSoloPrivateOfferSchema = z.object({
+  // Credits the one player pays in total for the private lesson.
+  privateCredits: z.number().int().positive(),
+  // How long before the decision (the lock) the offer opens.
+  opensMinutesBeforeLock: z.number().int().positive(),
+});
+
+/** The offer for one session (no one's answer). */
+export const occurrenceSoloPrivateOfferSchema = z.object({
+  status: soloPrivateOfferStatusSchema.optional(),
+  // Absent for staff without payments:read in operator read models.
+  privateCredits: z.number().int().positive().optional(),
+  opensAt: z.iso.datetime(),
+  answerBy: z.iso.datetime(),
+});
+
+/** The offer for one booking: "you are the only player: run it as a private?" */
+export const bookingSoloPrivateOfferSchema = z.object({
+  status: soloPrivateOfferStatusSchema,
+  privateCredits: z.number().int().positive(),
+  // What the booking already holds, and what accepting adds at the lock.
+  heldCredits: z.number().int().nonnegative(),
+  extraCredits: z.number().int().nonnegative(),
+  opensAt: z.iso.datetime(),
+  answerBy: z.iso.datetime(),
+  canAnswer: z.boolean(),
+  answer: z.enum(["accepted", "declined"]).optional(),
+  answeredAt: z.iso.datetime().optional(),
+});
+
+export const soloPrivateOfferAnswerResultSchema = z.object({
+  bookingId: z.string().uuid(),
+  answer: z.enum(["accepted", "declined"]),
+  offer: bookingSoloPrivateOfferSchema,
+  message: z.string(),
+});
+
 /** "2 to 6 players, 2 credits each" for a partner site or booking page. */
 export const publicParticipationSummarySchema = z.object({
   minParticipants: z.number().int().positive(),
@@ -4532,6 +4587,8 @@ export const publicParticipationSummarySchema = z.object({
     .readonly(),
   // B10 (additive): the rule keeps a waitlist once the session is full.
   waitlist: z.boolean().optional(),
+  // Additive: the solo private offer, when the rule has one.
+  soloPrivateOffer: publicSoloPrivateOfferSchema.optional(),
 });
 
 export const occurrenceParticipationStateSchema = z.object({
@@ -4571,6 +4628,8 @@ export const occurrenceParticipationStateSchema = z.object({
   freeCancelUntil: z.iso.datetime().optional(),
   waitlistCount: z.number().int().nonnegative().optional(),
   heldCount: z.number().int().nonnegative().optional(),
+  // Additive: the solo private offer for this session, when the rule has one.
+  soloPrivateOffer: occurrenceSoloPrivateOfferSchema.optional(),
 });
 
 export const operatorCatalogSessionOccurrenceSchema = z.object({
@@ -4626,6 +4685,15 @@ export const operatorCatalogSessionOccurrenceSchema = z.object({
         // birth date or an age; never health data.
         isMinor: z.boolean().optional(),
         guardianDisplayName: z.string().optional(),
+        // Additive: the solo private offer's state for this booking. The
+        // credits are present with payments:read only.
+        soloPrivateOffer: z
+          .object({
+            status: soloPrivateOfferStatusSchema,
+            answeredAt: z.iso.datetime().optional(),
+            extraCredits: z.number().int().nonnegative().optional(),
+          })
+          .optional(),
       }),
     )
     .readonly(),
@@ -4759,6 +4827,8 @@ export const playerCatalogSessionBookingSchema = z.object({
   participation: occurrenceParticipationStateSchema.optional(),
   lateCancelCharge: z.number().int().nonnegative().optional(),
   waitlistPosition: z.number().int().positive().optional(),
+  // Additive: "you are the only player: run it as a private lesson?"
+  soloPrivateOffer: bookingSoloPrivateOfferSchema.optional(),
   cancellable: z.boolean(),
   refundableUntil: z.iso.datetime().optional(),
   refundIfCancelledNow: z.boolean(),

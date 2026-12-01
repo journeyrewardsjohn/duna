@@ -217,3 +217,7 @@ Changes to existing outputs (additive fields):
 ## 11. Demo fixtures (`packages/core/src/demo/participation.ts`)
 
 Three sessions matching the design's worked examples: a semi-private lesson in `needs-players` (1 of 2), a twelve-place clinic in `minimum-reached` with the 4–7 / 8–12 ladder and 9 booked, a pickup in `cancelled-low` (3 of 4); one club default; one waitlist entry; one at-risk summary. All credit numbers labelled illustrative; no real people.
+
+## 12. Solo private offer (30 November 2026, migration 0132)
+
+Additive. The answer lives on the booking (`catalog_fulfillments.details.soloPrivateOffer`) and the rule's offer inside the existing rule JSON (`soloPrivateOffer`), so no table or column is added. The only schema change widens the `participation_notices_kind_valid` check with three notice kinds: `solo-private-offer` (the only booked player's offer opened), `solo-private-confirmed` (the session runs as a private) and `staff-private` (the coach is told). No row is changed and every existing value stays valid. Design: [`../participation.md`](../participation.md) §8.1.

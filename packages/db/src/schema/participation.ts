@@ -94,6 +94,9 @@ export const participationNoticeKinds = [
   "staff-at-risk-digest",
   "staff-cancelled",
   "refund-attention",
+  "solo-private-offer",
+  "solo-private-confirmed",
+  "staff-private",
 ] as const;
 export const participationNoticeChannels = [
   "in-app",

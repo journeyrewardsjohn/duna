@@ -32,6 +32,7 @@ import {
 } from "./waitlist";
 import type { ApiActor } from "../../context";
 import { processDueSubjectParticipation } from "./subjects";
+import { lapseSoloPrivateAnswers } from "./solo-private";
 import {
   ACTIVE_BOOKING_STATUSES,
   CATALOG_SUBJECT,
@@ -224,6 +225,14 @@ export async function afterCatalogBookingConfirmed(input: {
   if (decision.outcome) {
     await settleRefilledPlaces({ occurrenceId: occurrence.id, now: input.now });
     return;
+  }
+  // A second player before the lock: the session is a group again, and any
+  // acceptance of the solo private offer lapses.
+  if (rule.soloPrivateOffer) {
+    await lapseSoloPrivateAnswers({
+      occurrenceId: occurrence.id,
+      now: input.now,
+    });
   }
   const places = await occurrencePlaces(occurrence.id, input.now);
   const booking = places.bookings.find(

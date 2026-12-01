@@ -30,7 +30,26 @@ export const PARTICIPATION_POLICY = {
   cardLadderCharged: false,
   /** Decision 7: old "auto-cancel" settings only cancel sessions created from now on. */
   legacyAutoCancel: "new-sessions-only",
+  /**
+   * Solo private offer (owner question, build default 30 November 2026): the
+   * coach does not have to agree. The club opted in by switching the offer
+   * on; the session's coach is told when a session becomes a private.
+   */
+  soloPrivateCoachMustAgree: false,
+  /**
+   * Solo private offer (owner question, build default): the private keeps
+   * the session's scheduled time and length, not the club's private length.
+   */
+  soloPrivateKeepsScheduledTime: true,
 } as const;
+
+/**
+ * Solo private offer (owner question, build default): how long before the
+ * lock the offer opens to a sole booked player, unless the club sets its own.
+ */
+export const PARTICIPATION_SOLO_PRIVATE_DEFAULT_OPENS_MINUTES = 1_440;
+export const MIN_PARTICIPATION_SOLO_PRIVATE_OPENS_MINUTES = 30;
+export const MAX_PARTICIPATION_SOLO_PRIVATE_OPENS_MINUTES = 10_080;
 
 /** Upper bound on how early the group can be decided (7 days). */
 export const MAX_PARTICIPATION_LOCK_MINUTES = 10_080;

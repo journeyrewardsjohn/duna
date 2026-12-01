@@ -2247,6 +2247,12 @@ export async function loadPublicOrganizationStorefront(
                     itemPublishedAt: item.publishedAt,
                     configuration: item.configuration,
                   }),
+                  // The offer's terms and times (no clock: no status here).
+                  soloPrivate: {
+                    offer: readParticipationRuleV2(
+                      item.configuration.participation,
+                    )?.soloPrivateOffer,
+                  },
                 }),
               }
             : {}),
@@ -2322,7 +2328,11 @@ export async function loadPublicOrganizationStorefront(
         ...(itemParticipationRules
           ? {
               participation: {
-                ...publicParticipationSummary(itemParticipationRules),
+                ...publicParticipationSummary(
+                  itemParticipationRules,
+                  readParticipationRuleV2(item.configuration.participation)
+                    ?.soloPrivateOffer,
+                ),
                 // B10: whether the rule keeps a waitlist once full.
                 waitlist:
                   readParticipationRuleV2(item.configuration.participation)

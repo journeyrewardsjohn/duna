@@ -30,6 +30,7 @@ import {
   type RuleDraft,
 } from "../participation/rule-model";
 import { RulePresets, RuleSentence } from "../participation/rule-sentence";
+import { SoloPrivateOffer } from "../participation/solo-private-offer";
 import { OfferingPreview } from "./offering-preview";
 
 export interface GroupSizeProps {
@@ -307,6 +308,12 @@ export function GroupSizeEditor(props: GroupSizeProps) {
               draft={draft}
               onChange={setDraft}
               warnings={check.warnings}
+            />
+            <SoloPrivateOffer
+              creditsAllowed={props.allowCredits}
+              disabled={disabled}
+              draft={draft}
+              onChange={setDraft}
             />
             {(touched || dirty) && check.issues.length > 0 ? (
               <Notice role="alert" title="Before you save" tone="danger">
