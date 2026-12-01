@@ -1,7 +1,5 @@
 "use server";
 
-import type { VenueLayoutAsset, VenueLayoutGeometry } from "@duna/api";
-import { COURT_SURFACE_IDS, type CourtSurface } from "@duna/core";
 import { revalidatePath } from "next/cache";
 import { getServerCaller } from "@/lib/api";
 
@@ -33,20 +31,6 @@ export interface OperatorActionState {
     }[];
     readonly assumptions: readonly string[];
   };
-  readonly venueAssignmentPlan?: {
-    readonly sessionId: string;
-    readonly generatedAt: string;
-    readonly assignments: readonly {
-      readonly matchId: string;
-      readonly divisionName: string;
-      readonly courtName: string;
-      readonly scheduledAt: string;
-      readonly estimatedMinutes: number;
-      readonly reason: string;
-    }[];
-    readonly unassignedMatchIds: readonly string[];
-    readonly assumptions: readonly string[];
-  };
 }
 
 function field(formData: FormData, name: string): string {
@@ -57,36 +41,10 @@ function optionalField(formData: FormData, name: string): string | undefined {
   return field(formData, name) || undefined;
 }
 
-function courtSurfaceField(formData: FormData): CourtSurface {
-  const value = field(formData, "surface");
-  if (!COURT_SURFACE_IDS.includes(value as CourtSurface)) {
-    throw new Error("Choose a valid court surface.");
-  }
-  return value as CourtSurface;
-}
-
 function numberField(formData: FormData, name: string): number {
   const value = Number(field(formData, name));
   if (!Number.isFinite(value)) throw new Error(`${name} must be a number.`);
   return value;
-}
-
-function optionalNumberField(
-  formData: FormData,
-  name: string,
-): number | undefined {
-  const value = field(formData, name);
-  if (!value) return undefined;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) throw new Error(`${name} must be a number.`);
-  return parsed;
-}
-
-function confirmed(formData: FormData, name = "confirmed"): true {
-  if (field(formData, name) !== "true") {
-    throw new Error("Review and confirm this change before continuing.");
-  }
-  return true;
 }
 
 function result(
@@ -156,21 +114,6 @@ function errorState(error: unknown): OperatorActionState {
   return result("error", friendlyErrorMessage(error));
 }
 
-function revalidateOperator() {
-  revalidatePath("/");
-  revalidatePath("/schedule");
-  revalidatePath("/programs");
-  revalidatePath("/offerings");
-  revalidatePath("/events");
-  revalidatePath("/money");
-  revalidatePath("/inbox");
-  revalidatePath("/team");
-  revalidatePath("/people");
-  revalidatePath("/settings");
-  revalidatePath("/setup/places");
-  revalidatePath("/setup/places", "layout");
-}
-
 export async function grantOrganizationAccessAction(
   _previous: OperatorActionState,
   formData: FormData,
@@ -220,237 +163,6 @@ export async function grantOrganizationAccessAction(
       granted.id,
       granted.privateClaimLink,
     );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function createVenueLayoutAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const sourceType = field(formData, "sourceType");
-    if (sourceType !== "satellite" && sourceType !== "floorplan") {
-      throw new Error("Choose satellite or floorplan mode.");
-    }
-    const caller = await getServerCaller();
-    const created = await caller.operator.createVenueLayout({
-      venueId: field(formData, "venueId"),
-      name: field(formData, "name"),
-      sourceType,
-      eventSessionId: optionalField(formData, "eventSessionId"),
-      duplicateFromLayoutId: optionalField(formData, "duplicateFromLayoutId"),
-      floorplanImageUrl: optionalField(formData, "floorplanImageUrl"),
-      mapCenterLatitude: optionalNumberField(formData, "mapCenterLatitude"),
-      mapCenterLongitude: optionalNumberField(formData, "mapCenterLongitude"),
-      mapZoom: optionalNumberField(formData, "mapZoom"),
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result(
-      "success",
-      "A new editable layout version is ready.",
-      undefined,
-      created.id,
-    );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function saveVenueLayoutAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const payload = JSON.parse(field(formData, "layout")) as {
-      readonly layoutId: string;
-      readonly name: string;
-      readonly floorplanImageUrl?: string;
-      readonly floorplanAnalysis?: Record<string, unknown>;
-      readonly mapCenterLatitude?: number;
-      readonly mapCenterLongitude?: number;
-      readonly mapZoom: number;
-      readonly mapBearing: number;
-      readonly mapPitch: number;
-      readonly assets: readonly Omit<VenueLayoutAsset, "layoutId">[];
-    };
-    const caller = await getServerCaller();
-    await caller.operator.saveVenueLayout({
-      ...payload,
-      assets: [...payload.assets],
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result("success", "Layout geometry and linked resources saved.");
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function createCourtFromVenueLayoutAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const bookingPolicy = field(formData, "bookingPolicy");
-    if (
-      bookingPolicy !== "public" &&
-      bookingPolicy !== "members" &&
-      bookingPolicy !== "tiers" &&
-      bookingPolicy !== "staff" &&
-      bookingPolicy !== "none"
-    ) {
-      throw new Error("Choose who can book this court.");
-    }
-    const geometry = JSON.parse(
-      field(formData, "geometry"),
-    ) as VenueLayoutGeometry;
-    const caller = await getServerCaller();
-    await caller.operator.createCourtFromVenueLayout({
-      layoutId: field(formData, "layoutId"),
-      assetId: field(formData, "assetId"),
-      name: field(formData, "name"),
-      identifierCode: optionalField(formData, "identifierCode"),
-      surface: courtSurfaceField(formData),
-      capacity: numberField(formData, "capacity"),
-      bookingPolicy,
-      templateKey: field(formData, "templateKey"),
-      geometry,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result(
-      "success",
-      "Court created and linked to this layout. Its full settings are ready in Courts.",
-    );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function publishVenueLayoutAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const caller = await getServerCaller();
-    await caller.operator.publishVenueLayout({
-      layoutId: field(formData, "layoutId"),
-      makePrimary: field(formData, "makePrimary") === "true",
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result(
-      "success",
-      field(formData, "makePrimary") === "true"
-        ? "Layout published and set as the player-facing default."
-        : "Layout version published.",
-    );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function deleteVenueLayoutDraftAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const caller = await getServerCaller();
-    await caller.operator.deleteVenueLayoutDraft({
-      layoutId: field(formData, "layoutId"),
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result(
-      "success",
-      "Draft layout deleted.",
-      undefined,
-      field(formData, "layoutId"),
-    );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function unpublishVenueLayoutAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const caller = await getServerCaller();
-    await caller.operator.unpublishVenueLayout({
-      layoutId: field(formData, "layoutId"),
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result(
-      "success",
-      "Layout moved back to draft. The newest other published layout became the default when one was available.",
-      undefined,
-      field(formData, "layoutId"),
-    );
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function saveVenueLayoutEventSettingsAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const caller = await getServerCaller();
-    await caller.operator.saveVenueLayoutEventSettings({
-      sessionId: field(formData, "sessionId"),
-      layoutId: field(formData, "layoutId"),
-      aiCourtAssignmentEnabled:
-        field(formData, "aiCourtAssignmentEnabled") === "true",
-      averageMatchMinutes: numberField(formData, "averageMatchMinutes"),
-      releaseCourtWhenFree: field(formData, "releaseCourtWhenFree") === "true",
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result("success", "Tournament court assignment settings saved.");
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function previewVenueLayoutCourtAssignmentsAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const caller = await getServerCaller();
-    const plan = await caller.operator.venueLayoutCourtAssignmentPlan({
-      sessionId: field(formData, "sessionId"),
-    });
-    return {
-      status: "success",
-      message: `${plan.assignments.length} court assignment${plan.assignments.length === 1 ? "" : "s"} planned.`,
-      venueAssignmentPlan: plan,
-    };
-  } catch (error) {
-    return errorState(error);
-  }
-}
-
-export async function applyVenueLayoutCourtAssignmentsAction(
-  _previous: OperatorActionState,
-  formData: FormData,
-): Promise<OperatorActionState> {
-  try {
-    const caller = await getServerCaller();
-    await caller.operator.applyVenueLayoutCourtAssignments({
-      sessionId: field(formData, "sessionId"),
-      confirmed: confirmed(formData),
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidateOperator();
-    return result("success", "AI court assignments applied to the tournament.");
   } catch (error) {
     return errorState(error);
   }

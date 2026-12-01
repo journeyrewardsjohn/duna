@@ -232,6 +232,13 @@ export interface NotConfiguredProps {
   setup?: ReactNode;
   /** Who can set it up, for everyone else: "a club owner". */
   owner?: string;
+  /**
+   * The words under the title, when the app writes them itself (it knows the
+   * person's role): replaces the sentence built from `needs` and `owner`.
+   */
+  message?: ReactNode;
+  /** The title, when it is not "<feature> isn't set up yet". */
+  title?: string;
   compact?: boolean;
   className?: string;
 }
@@ -247,6 +254,8 @@ export function NotConfigured({
   canSetUp = false,
   setup,
   owner = "a club owner",
+  message,
+  title,
   compact,
   className,
 }: NotConfiguredProps) {
@@ -258,13 +267,17 @@ export function NotConfigured({
       icon="info"
       kind="not-configured"
       role="status"
-      title={`${feature} isn't set up yet`}
+      title={title ?? `${feature} isn't set up yet`}
     >
       <p>
-        {needs ? `It needs ${needs}. ` : null}
-        {canSetUp
-          ? "Nothing is sent or charged until it is set up."
-          : `Ask ${owner} to set it up.`}
+        {message ?? (
+          <>
+            {needs ? `It needs ${needs}. ` : null}
+            {canSetUp
+              ? "Nothing is sent or charged until it is set up."
+              : `Ask ${owner} to set it up.`}
+          </>
+        )}
       </p>
     </StateBlock>
   );

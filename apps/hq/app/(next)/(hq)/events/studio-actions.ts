@@ -1,5 +1,6 @@
 "use server";
 
+import { notSetUpMessage } from "@/lib/setup-message";
 import { log } from "@duna/observability";
 import type { MoneyActionResult } from "@/components/money/money-action-result";
 import { isNotConfiguredAnswer } from "@/components/money/money-data";
@@ -82,7 +83,7 @@ export async function quoteSetupPricesAction(input: {
       return {
         ok: false,
         code: "not-configured",
-        message: "Fees aren't set up in this environment yet.",
+        message: await notSetUpMessage({ feature: "Fees" }),
         reference: requestId,
       };
     }

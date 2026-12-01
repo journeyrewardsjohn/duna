@@ -1,3 +1,4 @@
+import { HoldUnsavedInput } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { getAdminAccess } from "@/components/admin/admin-access";
@@ -17,5 +18,9 @@ export default async function AdminLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   const access = await getAdminAccess();
-  return <AdminFrame access={access}>{children}</AdminFrame>;
+  return (
+    <HoldUnsavedInput>
+      <AdminFrame access={access}>{children}</AdminFrame>
+    </HoldUnsavedInput>
+  );
 }

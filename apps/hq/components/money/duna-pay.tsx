@@ -283,12 +283,9 @@ export function DunaPayExplainer({
   );
   return (
     <>
-      <Notice
-        title="Duna Pay can't connect in this environment yet"
-        tone="info"
-      >
+      <Notice title="Duna Pay isn't switched on for your club yet" tone="info">
         {context.canWrite
-          ? "Verification and payouts open once Duna Pay is switched on here. You can still confirm your business details now; nothing is charged and nothing is sent."
+          ? "Verification and payouts open once Duna Pay is switched on for your club. You can still confirm your business details now; nothing is charged and nothing is sent."
           : `Ask an owner of ${context.organization} about Duna Pay.`}
       </Notice>
       <PageSection id="duna-pay-what" title="What Duna Pay is">

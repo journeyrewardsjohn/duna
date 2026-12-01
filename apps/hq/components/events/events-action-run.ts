@@ -1,3 +1,4 @@
+import { notSetUpMessage } from "@/lib/setup-message";
 import { log } from "@duna/observability";
 import { revalidatePath } from "next/cache";
 import type { MoneyActionResult } from "@/components/money/money-action-result";
@@ -82,8 +83,7 @@ export async function runEventAction<T>(
       return {
         ok: false,
         code: "not-configured",
-        message:
-          "This isn't set up in this environment yet. Nothing was changed.",
+        message: await notSetUpMessage(),
         reference: requestId,
       };
     }

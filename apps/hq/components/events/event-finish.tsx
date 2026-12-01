@@ -399,7 +399,7 @@ export function ConfirmResults({
                               : "",
                             `${result.notices.sent} ${result.notices.sent === 1 ? "notice" : "notices"} sent.`,
                             result.notices.notConfigured
-                              ? `${result.notices.notConfigured} recorded only: push notices aren't set up in this environment yet.`
+                              ? `${result.notices.notConfigured} recorded only: phone notifications aren't available for your club yet.`
                               : "",
                           ]
                             .filter(Boolean)

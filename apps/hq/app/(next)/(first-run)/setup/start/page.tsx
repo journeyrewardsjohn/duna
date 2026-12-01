@@ -156,8 +156,8 @@ export default async function FirstRunPage({
           </header>
           <NotConfigured
             feature="Creating a club"
-            needs="Duna sign-in"
-            owner="Duna support"
+            message="Signing in isn't switched on here yet, so a club can't be created. Nothing was saved."
+            title="Creating a club isn't available yet"
           />
         </div>
       );

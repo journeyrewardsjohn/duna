@@ -29,14 +29,15 @@ handlers), `actions.ts` and `workspace-actions.ts` (server actions),
 design system only, because Next loads `global-error`'s CSS with every page;
 `experimental.globalNotFound` is on in `next.config.mjs`).
 
-After H-DRILL, `(legacy)` holds only the place layout studio
-(`/setup/places/[venueId]/layout`, a map editor of its own; the one page on
-the old operator shell, so the floating Ask Duna surface stays for it; the
-old shell's "Ask Duna about this page" shows there only for a place without
-a layout) and Duna Admin's large tool consoles (`/admin/[module]` for people,
-sand data, pro tour, player profiles and mapping, ratings lab, predictions,
-video, vision and flags; `/admin/organizations/[id]`; `/admin/ask-duna`;
-`/admin/video`). Duna Admin's frame, network, organizations, trust,
+After H-LAST-2, `(legacy)` holds only Duna Admin's large tool consoles
+(`/admin/[module]` for people, sand data, pro tour, player profiles and
+mapping, ratings lab, predictions, video, vision and flags;
+`/admin/organizations/[id]`; `/admin/ask-duna`; `/admin/video`). They are the
+only pages with the old floating Ask Duna surface. The place layout studio
+(`/setup/places/[venueId]/layout`) is on the new shell
+(`components/setup/layout`): its own drawing surface, a satellite picture
+behind it when the map service is set up and a plain grid when it is not.
+Duna Admin's frame, network, organizations, trust,
 message safety, Duna Support, ratings, payments, audit and health are in
 `app/(next)/admin` (`components/admin`). Ask Duna has no page:
 `/ask`, `/ask/history` and `/ask/<id>` redirect to Today with the docked
@@ -162,6 +163,29 @@ export default async function ReportsPage() {
   );
 }
 ```
+
+## Sheets and dialogs that hold unsaved input
+
+`(hq)`, `admin` and `(first-run)` wrap their pages in `HoldUnsavedInput`
+(`@duna/ui/tideline`). Under it every Tideline `Dialog` and `Sheet` holds
+input from the first change to a field inside it until it closes: a swipe,
+an outside press, Escape and the back gesture no longer close it. Escape,
+an outside press and back ask "Close this?" in the dialog; a swipe (and a
+phone sheet scrolled out of its host while its height changes) is refused
+without a question. The dialog's own Close and confirming buttons always
+work. A sheet whose fields lose nothing by closing (a filter, a lookup)
+passes `holdsInput={false}`; a screen that knows exactly when it holds input
+passes a boolean.
+
+## Setup wording by role
+
+A feature that is on but not set up is said with `SetupNeeded`
+(`components/shell/setup-needed.tsx`), never the kit's `NotConfigured`, and
+a server action answers with `notSetUpMessage()` (`lib/setup-message.ts`).
+Staff read one plain sentence and who at their club can fix it; only the
+owner or an admin (`seesSetupDetail`) reads what it needs. No screen says
+"ask the Duna team", names a key or a provider, or talks about an
+"environment" (`components/shell/setup-words.ts` and its test).
 
 ## Test-only switches (demo mode)
 

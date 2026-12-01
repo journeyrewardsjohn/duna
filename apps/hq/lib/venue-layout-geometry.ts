@@ -1,18 +1,9 @@
-import {
-  circle,
-  destination,
-  featureCollection,
-  point,
-  polygon,
-} from "@turf/turf";
-import type {
-  Feature,
-  FeatureCollection,
-  GeoJsonProperties,
-  Polygon,
-  Position,
-} from "geojson";
-import type { VenueLayoutAsset, VenueLayoutGeoGeometry } from "@duna/api";
+import type { VenueLayoutGeoGeometry } from "@duna/api";
+
+/**
+ * A place layout's ready-made shapes and its map view, shared by the layout
+ * studio (`components/setup/layout`).
+ */
 
 export interface VenueLayoutTemplate {
   readonly key: string;
@@ -32,25 +23,6 @@ export interface VenueLayoutMapView {
   readonly zoom: number;
   readonly bearing: number;
   readonly pitch: number;
-}
-
-export function venueLayoutMapViewChanged(
-  current: VenueLayoutMapView,
-  next: VenueLayoutMapView,
-): boolean {
-  return (
-    Math.abs(next.latitude - current.latitude) > 0.0000001 ||
-    Math.abs(next.longitude - current.longitude) > 0.0000001 ||
-    Math.abs(next.zoom - current.zoom) > 0.0001 ||
-    Math.abs(next.bearing - current.bearing) > 0.0001 ||
-    Math.abs(next.pitch - current.pitch) > 0.0001
-  );
-}
-
-export function venueLayoutMapMoveIsUserInitiated(originalEvent?: {
-  readonly type?: string;
-}): boolean {
-  return Boolean(originalEvent && originalEvent.type !== "resize");
 }
 
 export const VENUE_LAYOUT_TEMPLATES = [
@@ -108,120 +80,7 @@ export const VENUE_LAYOUT_TEMPLATES = [
   },
 ] as const satisfies readonly VenueLayoutTemplate[];
 
-export type VenueLayoutMapFeatureProperties = GeoJsonProperties & {
-  readonly assetId: string;
-  readonly label: string;
-  readonly kind: VenueLayoutAsset["kind"];
-  readonly palette: VenueLayoutAsset["appearance"]["palette"];
-  readonly layer: "buffer" | "core";
-  readonly selected: boolean;
-};
-
-function offsetCoordinate(
-  center: VenueLayoutGeoGeometry["center"],
-  eastMeters: number,
-  northMeters: number,
-): Position {
-  const distanceMeters = Math.hypot(eastMeters, northMeters);
-  if (distanceMeters === 0) return [center.longitude, center.latitude];
-  const bearing = (Math.atan2(eastMeters, northMeters) * 180) / Math.PI;
-  return destination(
-    point([center.longitude, center.latitude]),
-    distanceMeters,
-    bearing,
-    { units: "meters" },
-  ).geometry.coordinates;
-}
-
-function rotatedOffset(
-  x: number,
-  y: number,
-  rotationDegrees: number,
-): readonly [number, number] {
-  const rotation = (rotationDegrees * Math.PI) / 180;
-  return [
-    x * Math.cos(rotation) - y * Math.sin(rotation),
-    x * Math.sin(rotation) + y * Math.cos(rotation),
-  ];
-}
-
-export function rectangleCoordinates(
-  geometry: VenueLayoutGeoGeometry,
-  extraMeters = 0,
-): Position[] {
-  const halfWidth = geometry.widthMeters / 2 + extraMeters;
-  const halfHeight = geometry.heightMeters / 2 + extraMeters;
-  const corners = [
-    [-halfWidth, -halfHeight],
-    [halfWidth, -halfHeight],
-    [halfWidth, halfHeight],
-    [-halfWidth, halfHeight],
-  ] as const;
-  const coordinates = corners.map(([x, y]) => {
-    const [east, north] = rotatedOffset(x, y, geometry.rotationDegrees);
-    return offsetCoordinate(geometry.center, east, north);
-  });
-  return [...coordinates, coordinates[0]!];
-}
-
-function assetPolygon(
-  asset: VenueLayoutAsset,
-  layer: "buffer" | "core",
-  selected: boolean,
-): Feature<Polygon, VenueLayoutMapFeatureProperties> | undefined {
-  const geometry = asset.geometry;
-  if (geometry.coordinateSpace !== "geo") return undefined;
-  const properties: VenueLayoutMapFeatureProperties = {
-    assetId: asset.id,
-    label: asset.label,
-    kind: asset.kind,
-    palette: asset.appearance.palette,
-    layer,
-    selected,
-  };
-  const extra = layer === "buffer" ? geometry.bufferMeters : 0;
-  if (geometry.shape === "circle") {
-    const radius = (geometry.radiusMeters ?? geometry.widthMeters / 2) + extra;
-    return circle(
-      point([geometry.center.longitude, geometry.center.latitude]),
-      radius,
-      { steps: 64, units: "meters", properties },
-    ) as Feature<Polygon, VenueLayoutMapFeatureProperties>;
-  }
-  if (geometry.shape === "polygon" && geometry.points?.length) {
-    const coordinates = geometry.points.map((item) => [
-      item.longitude,
-      item.latitude,
-    ]);
-    return polygon([[...coordinates, coordinates[0]!]], properties) as Feature<
-      Polygon,
-      VenueLayoutMapFeatureProperties
-    >;
-  }
-  return polygon(
-    [rectangleCoordinates(geometry, extra)],
-    properties,
-  ) as Feature<Polygon, VenueLayoutMapFeatureProperties>;
-}
-
-export function venueLayoutFeatureCollection(
-  assets: readonly VenueLayoutAsset[],
-  selectedAssetId?: string,
-): FeatureCollection<Polygon, VenueLayoutMapFeatureProperties> {
-  const features = assets.flatMap((asset) => {
-    if (asset.geometry.coordinateSpace !== "geo") return [];
-    const selected = asset.id === selectedAssetId;
-    return [
-      assetPolygon(asset, "buffer", selected),
-      assetPolygon(asset, "core", selected),
-    ].filter(
-      (feature): feature is Feature<Polygon, VenueLayoutMapFeatureProperties> =>
-        Boolean(feature),
-    );
-  });
-  return featureCollection(features);
-}
-
+/** Moves a real-world shape to a new centre; a traced outline moves with it. */
 export function moveGeoGeometry(
   geometry: VenueLayoutGeoGeometry,
   center: VenueLayoutGeoGeometry["center"],

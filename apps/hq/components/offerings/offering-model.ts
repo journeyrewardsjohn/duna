@@ -730,7 +730,7 @@ export function publishChecklist(
       detail: ready
         ? undefined
         : gate === "not-configured"
-          ? "Card payments aren't set up in this environment yet."
+          ? "Card payments aren't available for your club yet."
           : "Players can't pay by card until Duna Pay is set up. You can turn cards off in Price and publish now.",
     });
   }

@@ -229,7 +229,7 @@ describe("the queue and proposals", () => {
         },
       ]),
     ).toBe(
-      "4 players called. 4 recorded only: push notices aren't set up in this environment yet.",
+      "4 players called. 4 recorded only: phone notifications aren't available for your club yet.",
     );
   });
 });

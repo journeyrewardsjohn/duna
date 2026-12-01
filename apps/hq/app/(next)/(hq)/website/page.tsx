@@ -1,5 +1,6 @@
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import { hqHref } from "@duna/core/hq-routes";
-import { buttonClassName, ErrorState, NotConfigured } from "@duna/ui/tideline";
+import { buttonClassName, ErrorState } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccessDeniedState } from "@/lib/access-state";
@@ -110,11 +111,10 @@ export default async function WebsitePage({
               grantedBy={`an owner of ${context.organization}`}
             />
           ) : loaded.state === "not-configured" ? (
-            <NotConfigured
+            <SetupNeeded
               compact
               feature="Website"
               needs="the website service"
-              owner="Duna support"
             />
           ) : (
             <ErrorState

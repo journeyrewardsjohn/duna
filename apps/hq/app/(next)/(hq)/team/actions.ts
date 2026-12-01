@@ -1,5 +1,6 @@
 "use server";
 
+import { notSetUpMessage } from "@/lib/setup-message";
 import type {
   TeamAvailabilityStaff,
   teamAvailabilityCoverageActionInputSchema,
@@ -67,8 +68,14 @@ async function run<T>(
         code: "not-configured",
         message:
           action === "exportPayRun"
-            ? "That export isn't configured yet in this environment. Nothing was exported."
-            : "This isn't configured yet in this environment (it needs Duna Database). Nothing was sent or changed.",
+            ? await notSetUpMessage({
+                feature: "That export",
+                nothing: "Nothing was exported.",
+              })
+            : await notSetUpMessage({
+                needs: "Duna Database",
+                nothing: "Nothing was sent or changed.",
+              }),
         reference: requestId,
       };
     }

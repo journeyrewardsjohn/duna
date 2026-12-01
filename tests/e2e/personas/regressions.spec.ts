@@ -30,26 +30,6 @@ test.describe("honest provider states answer 200, not an error", () => {
     );
   });
 
-  test("every HQ page asks Ask Duna without logging an error", async ({
-    page,
-  }) => {
-    const asked: number[] = [];
-    page.on("response", (response) => {
-      if (response.url().includes("/api/ask-duna/conversations"))
-        asked.push(response.status());
-    });
-    // Rebuilt pages (the new shell, S1) do not ask at all in demo mode; a
-    // page still on the legacy shell (the place layout studio) asks and
-    // must get a 200.
-    await page.goto(
-      hq("/setup/places/10000000-0000-4000-8000-000000000101/layout"),
-    );
-    await expectPageReady(page);
-    await expect.poll(() => asked.length).toBeGreaterThan(0);
-    expect(asked.every((status) => status === 200)).toBe(true);
-    // A failing request would be a console error, which fails the test.
-  });
-
   test("the messaging updates endpoint answers per the caller's Accept", async ({
     page,
   }) => {
@@ -107,16 +87,19 @@ test.describe("honest provider states answer 200, not an error", () => {
     expect(streamRequests.length).toBeLessThanOrEqual(2);
   });
 
-  test("the venue layout map says it is not set up instead of staying blank", async ({
+  test("the layout studio says the satellite picture is not set up, by role, and still works on a grid", async ({
     page,
   }) => {
     await page.goto(
       hq("/setup/places/10000000-0000-4000-8000-000000000101/layout"),
     );
     await expect(
-      page.getByText("The satellite map isn't set up yet"),
+      page.getByText(/The satellite picture behind the layout isn't/),
     ).toBeVisible();
-    await expect(page.getByText(/It needs a map key/)).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: /^Draft layout of / }),
+    ).toBeVisible();
+    await expect(page.getByText(/map key|Duna team/)).toHaveCount(0);
   });
 });
 
