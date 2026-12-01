@@ -162,7 +162,7 @@ Names `EXPO_PUBLIC_MAPBOX_API_TOKEN` (native, public `pk.` token), `MAPBOX_API_T
 
 ### 1.19 Higgsfield (image/video generation)
 
-`HIGGSFIELD_API_TOKEN`, `HIGGSFIELD_WORKSPACE_ID`, optional `HIGGSFIELD_API_URL` (default `https://fnf-api-gw.higgsfield.ai/fnf`); operator tooling uses `HF_CREDENTIALS`, `HIGGSFIELD_BIN`, `DUNA_MEDIA_CONCURRENCY`. Server-only; route `/api/product-media/generate` (HQ). Not set in web Production (HQ unknown).
+`HIGGSFIELD_API_TOKEN`, `HIGGSFIELD_WORKSPACE_ID`, optional `HIGGSFIELD_API_URL` (default `https://fnf-api-gw.higgsfield.ai/fnf`) and `HIGGSFIELD_CARD_VIDEO_MODEL` (default `seedance1_5`; club card backgrounds, `docs/product/club-brand.md`); operator tooling uses `HF_CREDENTIALS`, `HIGGSFIELD_BIN`, `DUNA_MEDIA_CONCURRENCY`. Server-only; route `/api/product-media/generate` (HQ). Not set in web Production (HQ unknown).
 
 ### 1.20 Sendblue (iMessage)
 
@@ -432,6 +432,7 @@ Command: `vercel env ls production --scope suttonx --cwd <linked duna-web dir>` 
 44. [RFF] Deploy the voice workers (`apps/voice-agent`) somewhere with `LIVEKIT_*` and `OPENAI_API_KEY`; confirm LiveKit Cloud project agent names.
 45. [RFF] Stand up the Vision worker GPU host and set `DUNA_CONTROL_PLANE_URL`, model bundle, R2 creds; keep the Ed25519 signer offline.
 46. [REC] Higgsfield: set `HIGGSFIELD_API_TOKEN`, `HIGGSFIELD_WORKSPACE_ID` in HQ if product-media generation ships.
+    - BRAND (1 December 2026): the same two settings, in the **HQ** project, turn on membership card backgrounds and "Improve it" for logos (Club setup › Identity). Also needed there, and already used by other HQ features: `BLOB_READ_WRITE_TOKEN` (file storage) and `CRON_SECRET` (the once-a-minute job `/api/cron/card-backgrounds`). Optional: `HIGGSFIELD_CARD_VIDEO_MODEL` (default `seedance1_5`). Until they are set the studio shows the honest not-set-up state and nothing is called. The video call has not been exercised against the live service: watch the first request. See `docs/product/club-brand.md`.
 
 ### Messaging (email, SMS, iMessage, WhatsApp, push)
 

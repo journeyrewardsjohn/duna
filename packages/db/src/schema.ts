@@ -13327,3 +13327,6 @@ export * from "./schema/invites";
 export * from "./schema/live";
 // STREAM-ALLOW: the services a pasted live-stream link may come from.
 export * from "./schema/stream-hosts";
+
+// Club brand tools (BRAND): logo versions, brand media and card backgrounds.
+export * from "./schema/brand";

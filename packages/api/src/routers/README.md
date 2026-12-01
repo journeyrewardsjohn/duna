@@ -24,6 +24,7 @@ the per-domain seams below; nobody else edits those files.
 | `live`              | LIVE         | `operator.live`, `player.live`, `public.live` (Duna Live, tournament day)   |
 | `live-event`        | LIVE-API-2   | spread into the three `live` routers; adds `player.live.scoring`            |
 | `stream-hosts`      | STREAM-ALLOW | `admin.streamHosts` (Super Admin only), `public.live.streamServices`        |
+| `brand`             | BRAND        | `operator.brand`, `player.brand` (logo, membership card backgrounds)        |
 | flags (R3)          | R3           | `public.flags` (`public.flags.enabled`)                                     |
 | readiness (R3)      | R3           | `admin.readiness` (`admin.readiness.providers`, Super Admin only)           |
 

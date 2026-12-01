@@ -16,6 +16,10 @@ import {
   type MembershipPassData,
   type WalletCard,
 } from "@duna/ui/tideline";
+import {
+  withPublishedBackgrounds,
+  type PublishedCardBackground,
+} from "@duna/tideline-core";
 
 /** One source the page reads: its data, or why it is missing. */
 export type Loaded<T> =
@@ -156,6 +160,8 @@ export interface WalletModelInput {
   readonly card?: string;
   /** Overrides the pass (demo mode's sample, labelled). */
   readonly passOverride?: MembershipPassData;
+  /** Clubs' published card backgrounds; clubs without one keep Duna's art. */
+  readonly backgrounds?: readonly PublishedCardBackground[];
 }
 
 const date = (iso: string, timeZone: string, year = false) =>
@@ -410,7 +416,9 @@ export function buildWalletModel(input: WalletModelInput): WalletModel {
     });
   }
 
-  const ordered = orderWalletCards(cards);
+  const ordered = orderWalletCards(
+    withPublishedBackgrounds(cards, input.backgrounds ?? []),
+  );
   const money =
     input.money === null
       ? null

@@ -141,6 +141,13 @@ export const featureFlagRegistry = {
     defaultEnabled: true,
     clientVisible: false,
   },
+  "brand.cardBackgrounds": {
+    description:
+      "Club owners and admins can ask Duna to make a looping membership card background in HQ (Club setup, Identity). Off, globally or for one organization: the studio stays visible, Generate says it is not available, no request is queued and the video service is not called. Backgrounds already published keep playing on members' cards.",
+    owner: "BRAND",
+    defaultEnabled: true,
+    clientVisible: false,
+  },
 } as const satisfies Readonly<Record<string, FeatureFlagDefinition>>;
 
 export type FeatureFlagKey = keyof typeof featureFlagRegistry;

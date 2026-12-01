@@ -22,11 +22,16 @@ import {
   type MemberCredential,
   type WalletModel,
 } from "./wallet-model";
-import type { MembershipPassData } from "@duna/tideline-core";
+import type {
+  MembershipPassData,
+  PublishedCardBackground,
+} from "@duna/tideline-core";
 
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 interface Sources {
+  /** Clubs' published card backgrounds ([] when the read failed: Duna's art). */
+  readonly backgrounds: readonly PublishedCardBackground[];
   readonly clubs: Loaded<readonly ClubSummary[]>;
   readonly family: Loaded<readonly FamilyRow[]>;
   readonly credential: Loaded<MemberCredential>;
@@ -119,7 +124,34 @@ export function useWalletData(target: string | undefined): WalletData {
         "past-bookings",
       ),
     ]);
-    setSources({ clubs, family, credential, upcoming, past });
+    const clubIds = [
+      ...new Set([
+        ...(clubs.state === "ok" ? clubs.data : []).map(
+          (club) => club.organizationId,
+        ),
+        ...(family.state === "ok" ? family.data : []).map(
+          (row) => row.organizationId,
+        ),
+      ]),
+    ].slice(0, 40);
+    // A failed read leaves every card on Duna's art; it never fails the wallet.
+    const backgrounds = clubIds.length
+      ? await load(
+          () =>
+            client.player.brand.cardBackgrounds.query({
+              organizationIds: clubIds,
+            }),
+          "card-backgrounds",
+        )
+      : null;
+    setSources({
+      backgrounds: backgrounds?.state === "ok" ? backgrounds.data : [],
+      clubs,
+      family,
+      credential,
+      upcoming,
+      past,
+    });
     setLoading(false);
   }, [client, preview]);
 
@@ -203,6 +235,7 @@ export function useWalletData(target: string | undefined): WalletData {
         : null,
       timeZone,
       savedPass,
+      backgrounds: sources?.backgrounds ?? [],
       ...(target ? { card: target } : {}),
     });
   }, [

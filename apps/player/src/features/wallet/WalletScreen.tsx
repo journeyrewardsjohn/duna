@@ -49,6 +49,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { RouteEntryContext, useShell } from "../../app/ShellContext";
 import { usePaneEdges } from "../../app/ui";
 import { renderCardLoop } from "./CardLoop";
+import { useCardMotion } from "./use-card-motion";
 import { useWalletData } from "./use-wallet-data";
 import { arrivalWords, arrivedCard } from "./wallet-model";
 import { SheetButton, WalletBalance, WalletSheet } from "./WalletSheet";
@@ -145,6 +146,7 @@ export function WalletScreen() {
   const entry = useContext(RouteEntryContext);
   const step = entry?.prompt;
   const data = useWalletData(entry?.targetId);
+  const cardMotion = useCardMotion();
   const shell = useShell();
   const pane = usePane();
   const region = useRegionLayout();
@@ -451,7 +453,11 @@ export function WalletScreen() {
   }
 
   return (
-    <CardArtProvider renderLoop={renderCardLoop}>
+    <CardArtProvider
+      cellular={cardMotion.cellular}
+      renderLoop={renderCardLoop}
+      visible={cardMotion.visible}
+    >
       <View
         onLayout={region.onLayout}
         ref={region.ref}
