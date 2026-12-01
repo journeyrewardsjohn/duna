@@ -321,6 +321,6 @@ test.describe("Add a score without an account", () => {
       .first()
       .evaluate((element) => getComputedStyle(element).transform);
     expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(transform);
-    await expect(page.locator(".site-thumb")).toHaveCount(0);
+    await expect(page.locator(".site-fab")).toHaveCount(0);
   });
 });

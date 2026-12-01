@@ -253,6 +253,28 @@ The guard works file by file. A screen that puts `Glass` in one file and its
 `Surface` in another needs both in the same file, or an exemption with a
 reason.
 
+## The public site (SITE-V2)
+
+The public site (`apps/web/app/(next)/(site)`) is the first full adoption: the shell, home, For
+clubs, For coaches, Pricing, the events index, Rankings, About and Safety are built from these
+parts, and the remaining public pages take the same shell, ground and type.
+
+- White ground and the site's metrics apply only under the site shell
+  (`body.td.site:has(> .site-header)` in `apps/web/app/(next)/site.css`); the player app and
+  sign-in share that document's sheet and keep their own ground.
+- One `SiteFab` (a `FloatingAction` link) per page on phones, hidden from 760 px, with 124 px of
+  room under the footer. The page's own dark button carries `site-wide-only`, so a phone shows one
+  dark button. On home `SearchFab` opens the search sheet and falls back to the link without script.
+- A fixed floating part must not sit inside `Glass`: a blurred pane becomes the containing block of
+  a fixed child. Render it beside the pane.
+- Headlines are `SectionHeadline`; `PageHero`, `SectionHead` and `Split`
+  (`components/site/page-parts.tsx`) no longer take a label. Jost loads as the variable face in
+  `apps/web/app/fonts.ts`, so Light 300 is real on the web.
+- Numbers on these pages are Geist with tabular numerals (not Geist Mono), for the reason in
+  `website-performance.md` §9.
+- The header's menu mark is drawn in `components/site/menu-glyph.tsx`; the icon set has no menu
+  glyph yet.
+
 ## Gallery
 
 Web: `TIDELINE_GALLERY=1 pnpm dev:hq`, then `/tideline#site` and

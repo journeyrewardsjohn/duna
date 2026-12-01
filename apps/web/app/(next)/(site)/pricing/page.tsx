@@ -7,28 +7,40 @@ import {
   ORGANIZATION_PLANS,
 } from "@duna/core";
 import { WEBSITE_MONTHLY_PRICE_MINOR } from "@duna/api/website-billing";
-import { Icon } from "@duna/ui/tideline";
+import {
+  Glass,
+  GlassCard,
+  Icon,
+  SectionHeadline,
+  Surface,
+} from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import Link from "@/components/site/site-link";
 import { legalIndex } from "@/components/legal/legal-library";
+import { LaterFeeCalculator } from "@/components/site/deferred";
 import { LinkButton } from "@/components/site/link-button";
 import { clubSignupHref, siteLinks } from "@/components/site/links";
 import { siteOgImage } from "@/components/site/og";
-import { PageHero, SectionHead } from "@/components/site/page-parts";
-import { PlanCards } from "@/components/site/pricing/plan-cards";
+import {
+  ClubPlans,
+  IntervalSwitch,
+  PlayerPlans,
+  PricingInterval,
+} from "@/components/site/pricing/plan-cards";
 import {
   dollars,
   feeFacts,
   processingTerms,
 } from "@/components/site/pricing/pricing-data";
+import { Reveal } from "@/components/site/reveal";
+import { SiteFab } from "@/components/site/site-fab";
 import { absolutePublicUrl, serializeJsonLd } from "@/lib/pro-seo";
-import { LaterFeeCalculator } from "@/components/site/deferred";
 
 const title = "Pricing · Duna";
 const description =
   "Plans for clubs, coaches and players, and where every dollar of a booking goes. Free to start on both sides of the net.";
 const ogImage = siteOgImage({
-  title: "Simple to start. Clear as you grow.",
+  title: "Free to start, on both sides of the net.",
   eyebrow: "Pricing",
   concept: "price",
 });
@@ -167,15 +179,18 @@ function structuredData(list: readonly Faq[]) {
 }
 
 /**
- * Pricing (`/pricing`, spec 2.8): both audiences' plans from the plan tables
- * in code, the fees in plain words, a calculator driven by the real fee
- * composition, and a short FAQ with only true answers. A notice says the
- * terms are drafts until the owner approves them.
+ * Pricing (`/pricing`, the approved site board): the promise centred on
+ * white with the Monthly / Yearly switch; the three club plans side by side
+ * from the plan table (Free on First light with the one dark button); the
+ * club website add-on; where every dollar of a booking goes, as the real fee
+ * calculator in a white card framed in glass on Tide; then the player plans
+ * and a short FAQ with only true answers. A notice says the terms are drafts
+ * until they are in effect.
  */
 export default function PricingPage() {
   const list = faqs();
   const draft = termsAreDraft();
-  const premium = MEMBERSHIP_PLANS.premium;
+  const startFree = clubSignupHref("coach", "month", "pricing");
   return (
     <main className="site-page-main" id="main" tabIndex={-1}>
       <script
@@ -184,128 +199,138 @@ export default function PricingPage() {
         }}
         type="application/ld+json"
       />
-      <PageHero
-        id="pricing-title"
-        label="Pricing"
-        lead="Players play free. Clubs and coaches start free and move to a plan with a smaller fee as they sell more."
-        title="Simple to start. Clear as you grow."
-      >
-        {draft ? (
-          <div className="site-notice" role="note">
-            <Icon name="info" size="control" />
-            <p>
-              These are Duna’s prices today. Our updated fee terms are still in
-              draft.{" "}
-              <Link href="/legal/fees-and-premium">
-                Read the draft fee terms
-              </Link>
-              .
+      <PricingInterval>
+        <section
+          aria-labelledby="pricing-title"
+          className="site-wrap site-phero"
+          id="plans"
+        >
+          <div className="site-phero__copy">
+            <SectionHeadline className="td-rise" id="pricing-title" level={1}>
+              Free to start, on both sides of the net.
+            </SectionHeadline>
+            <p className="site-lead td-rise">
+              Clubs and coaches start on Free and pay a fee only on what they
+              sell. Players can stay free or add Premium.
             </p>
+            <div className="td-rise">
+              <IntervalSwitch />
+            </div>
           </div>
-        ) : null}
-      </PageHero>
+          <div className="site-phero__below td-rise">
+            <ClubPlans />
+            <p className="site-row site-row--top">
+              <Icon name="layout" size="nav" />
+              <span className="site-row__text">
+                <b>Club website add-on</b>
+                <span className="site-meta">
+                  Your club’s own site, in step with your schedule
+                </span>
+              </span>
+              <span className="site-row__price">
+                <span className="td-num">
+                  {dollars(WEBSITE_MONTHLY_PRICE_MINOR)}
+                </span>{" "}
+                <small>a month</small>
+              </span>
+            </p>
+            {draft ? (
+              <div className="site-notice" role="note">
+                <Icon name="info" size="control" />
+                <p>
+                  These are Duna’s prices today. Our updated fee terms are still
+                  in draft.{" "}
+                  <Link href="/legal/fees-and-premium">
+                    Read the draft fee terms
+                  </Link>
+                  .
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </section>
 
-      <section aria-label="Plans" className="site-wrap site-section" id="plans">
-        <PlanCards />
-      </section>
+        <section
+          aria-labelledby="fees-title"
+          className="site-wrap site-sec"
+          id="fees"
+        >
+          <Surface className="site-panel site-panel--top" variant="tide">
+            <Reveal className="site-panel__copy">
+              <SectionHeadline id="fees-title">
+                Where every dollar of a booking goes.
+              </SectionHeadline>
+              <p className="site-lead">
+                Two fees and a processing cost can touch a booking. Each has one
+                payer, and the player sees their total before paying.
+              </p>
+              <ul className="site-points">
+                <li>
+                  The club pays Duna a share of what it sells:{" "}
+                  <span className="td-num">{feeFacts.freeClubFee}</span> on{" "}
+                  {ORGANIZATION_PLANS.coach.name},{" "}
+                  <span className="td-num">{feeFacts.clubFee}</span> on{" "}
+                  {ORGANIZATION_PLANS["small-club"].name},{" "}
+                  {ORGANIZATION_PLANS.club.defaultCommissionBps === 0
+                    ? "none"
+                    : feeFacts.scaleFee}{" "}
+                  on {ORGANIZATION_PLANS.club.name}.
+                </li>
+                <li>
+                  The player pays a{" "}
+                  <span className="td-num">{feeFacts.serviceFee}</span> service
+                  fee on card payments, shown with the total. None with Premium.
+                </li>
+                <li>
+                  Processing is an estimate the club bears: card{" "}
+                  {processingTerms().card}; bank {processingTerms().bank}.
+                </li>
+              </ul>
+            </Reveal>
+            <Glass className="site-panel__side site-calc-frame" variant="frame">
+              <GlassCard>
+                <LaterFeeCalculator />
+              </GlassCard>
+            </Glass>
+          </Surface>
+        </section>
 
-      <section
-        aria-labelledby="fees-title"
-        className="site-wrap site-section"
-        id="fees"
-      >
-        <SectionHead
-          id="fees-title"
-          label="Fees, explained"
-          lead="Two fees and a processing cost can touch a booking. Each has one payer, and the player sees their total before paying."
-          title="Where every dollar of a booking goes."
-        />
-        <dl className="site-fees">
-          <div>
-            <dt>Platform fee</dt>
-            <dd>
-              The club pays Duna a share of what it sells:{" "}
-              <b className="td-num">{feeFacts.freeClubFee}</b> on{" "}
-              {ORGANIZATION_PLANS.coach.name},{" "}
-              <b className="td-num">{feeFacts.clubFee}</b> on{" "}
-              {ORGANIZATION_PLANS["small-club"].name},{" "}
-              {ORGANIZATION_PLANS.club.defaultCommissionBps === 0
-                ? "none"
-                : feeFacts.scaleFee}{" "}
-              on {ORGANIZATION_PLANS.club.name}. It comes out of the club’s
-              payout.
-            </dd>
+        <section
+          aria-labelledby="players-title"
+          className="site-wrap site-sec"
+          id="players"
+        >
+          <div className="site-g2">
+            <Reveal>
+              <SectionHeadline id="players-title">For players</SectionHeadline>
+            </Reveal>
+            <div className="site-g2__side">
+              <PlayerPlans />
+              <div className="site-actions">
+                <LinkButton href={siteLinks.signUp} variant="secondary">
+                  Join free
+                </LinkButton>
+                <Link className="site-lnk" href={siteLinks.premium}>
+                  Get Premium
+                </Link>
+              </div>
+              <div className="site-faq" id="faq">
+                <h3 className="site-h4">Questions, answered</h3>
+                {list.map((item) => (
+                  <details key={item.question}>
+                    <summary>
+                      <span>{item.question}</span>
+                      <Icon name="plus" size="nav" />
+                    </summary>
+                    <p>{item.answer}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
           </div>
-          <div>
-            <dt>Player service fee</dt>
-            <dd>
-              The player pays <b className="td-num">{feeFacts.serviceFee}</b> on
-              card payments for bookings, registrations, memberships and
-              packages, on top of the price and shown with the total before
-              paying. None on goods, credits or cash, and none with Premium.
-            </dd>
-          </div>
-          <div>
-            <dt>What Premium adds</dt>
-            <dd>
-              Duna {premium.name} takes the service fee off eligible bookings
-              and adds video: from{" "}
-              <b className="td-num">{feeFacts.premiumMonthly}</b> a month.
-            </dd>
-          </div>
-          <div>
-            <dt>Processing</dt>
-            <dd>
-              Card and bank costs, an estimate the club bears: card{" "}
-              {processingTerms().card}; bank {processingTerms().bank}.
-            </dd>
-          </div>
-        </dl>
-        <LaterFeeCalculator />
-      </section>
-
-      <section
-        aria-labelledby="faq-title"
-        className="site-wrap site-section"
-        id="faq"
-      >
-        <SectionHead
-          id="faq-title"
-          label="Questions"
-          title="Questions, answered."
-        />
-        <div className="site-faq">
-          {list.map((item) => (
-            <details key={item.question}>
-              <summary>{item.question}</summary>
-              <p>{item.answer}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      <section
-        aria-labelledby="price-close-title"
-        className="site-wrap site-section site-section--tight"
-      >
-        <div className="site-final">
-          <p className="site-label">Both sides of the net</p>
-          <h2 className="site-h2" id="price-close-title">
-            Free to start. Today.
-          </h2>
-          <div className="site-actions">
-            <LinkButton href={siteLinks.findGame} variant="primary">
-              Find a game
-            </LinkButton>
-            <LinkButton
-              href={clubSignupHref("coach", "month", "pricing")}
-              variant="secondary"
-            >
-              Start your club free
-            </LinkButton>
-          </div>
-        </div>
-      </section>
+        </section>
+      </PricingInterval>
+      <SiteFab href={startFree} label="Start free" />
     </main>
   );
 }

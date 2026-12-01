@@ -5,7 +5,6 @@ import { Avatar, Icon } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import Link from "@/components/site/site-link";
 import { notFound } from "next/navigation";
-import { NetLine } from "@/components/site/net-line";
 import { TeamTrend } from "@/components/site/pro/team-trend";
 import { getServerCaller } from "@/lib/api";
 import { professionalTeamJsonLd, serializeJsonLd } from "@/lib/pro-seo";
@@ -142,7 +141,6 @@ export default async function ProfessionalTeamPage({
         aria-labelledby="numbers-title"
         className="site-wrap site-section"
       >
-        <NetLine label="Box score" />
         <h2 className="site-h2" id="numbers-title">
           The numbers.
         </h2>
@@ -179,7 +177,6 @@ export default async function ProfessionalTeamPage({
         aria-labelledby="roster-title"
         className="site-wrap site-section"
       >
-        <NetLine label="Roster" />
         <h2 className="site-h2" id="roster-title">
           The players behind the numbers.
         </h2>
@@ -227,7 +224,6 @@ export default async function ProfessionalTeamPage({
         aria-labelledby="archive-title"
         className="site-wrap site-section"
       >
-        <NetLine label="Match archive" />
         <h2 className="site-h2" id="archive-title">
           Official results.
         </h2>

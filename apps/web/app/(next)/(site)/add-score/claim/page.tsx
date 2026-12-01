@@ -47,7 +47,6 @@ export default async function ClaimPage() {
   return (
     <main className="as-page" id="main" tabIndex={-1}>
       <section aria-labelledby="as-claim-title" className="site-wrap as-hero">
-        <p className="site-label">Last step</p>
         <h1 className="site-display as-hero__title" id="as-claim-title">
           Save your score.
         </h1>

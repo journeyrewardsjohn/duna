@@ -182,7 +182,6 @@ export default async function SandRatingPage() {
           </>
         }
         id="rating-title"
-        label="Sand Rating"
         lead="A number from 1.00 to 8.00 for your level on the sand. It moves only on results both sides agree on, and it says how sure it is."
         stage={
           <ConceptStage
@@ -211,7 +210,6 @@ export default async function SandRatingPage() {
       >
         <SectionHead
           id="story-title"
-          label="One match"
           lead="Here is what happens between the last rally and a new number."
           title="Watch a result become a rating."
         />
@@ -225,7 +223,6 @@ export default async function SandRatingPage() {
       >
         <SectionHead
           id="moves-title"
-          label="What moves it"
           row
           lead="Not wins alone. The rating weighs who you played, how it went and how much it already knows about you."
           title="Every match is a little evidence."
@@ -248,7 +245,6 @@ export default async function SandRatingPage() {
       >
         <SectionHead
           id="confirm-title"
-          label="Confirmed by both sides"
           title="A result counts when the other side agrees."
         />
         <div className="site-two">
@@ -292,7 +288,6 @@ export default async function SandRatingPage() {
       >
         <SectionHead
           id="provisional-title"
-          label="Provisional and established"
           title="No number until it means something."
         />
         <div className="site-rings">
@@ -338,7 +333,6 @@ export default async function SandRatingPage() {
       >
         <SectionHead
           id="method-title"
-          label="Why you can trust it"
           lead="Duna replays volleyball history in order. Every model publishes its prediction before it sees the result, then earns its place on accuracy and calibration."
           title="Predict first. Learn second. Prove every gain."
         />
@@ -479,7 +473,6 @@ export default async function SandRatingPage() {
         className="site-wrap site-section site-section--tight"
       >
         <div className="site-final">
-          <p className="site-label">Start yours</p>
           <h2 className="site-h2" id="rating-close-title">
             Play a match. Get a number.
           </h2>

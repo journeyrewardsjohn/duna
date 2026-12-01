@@ -1,6 +1,10 @@
 # Duna public website: redesign specification (SITE-0)
 
-Status: design for owner approval, 28 November 2026. Engineers build after approval, one pull request per
+Status: superseded for look and layout by the approved site board, version 2 (29 November 2026),
+built in SITE-V2 with the Tideline 5 parts (`docs/design/tideline-5.md`, "The public site"). The
+truth rules, the search, the honeypot, SEO and the page list below still hold; where this file
+describes Night Court or Salt page grounds, labels above headlines or the phone thumb bar, the board
+wins. Original status: design for owner approval, 28 November 2026. Engineers build after approval, one pull request per
 package in section 15. Prototype (private artifact, demo data):
 https://claude.ai/artifact/3cQ67tRUAvnFTeYPkQrv3w
 

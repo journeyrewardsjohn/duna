@@ -761,7 +761,7 @@ test.describe("phones", () => {
       await expectNoHorizontalOverflow(page);
       // At most one dark button in view: the floating action.
       await expect(page.locator(".td-fab--primary:visible")).toHaveCount(1);
-      await expect(page.locator(".site-thumb:visible")).toHaveCount(0);
+      await expect(page.locator(".site-fab:visible")).toHaveCount(0);
       await expect(page.locator(".live-inpage-action:visible")).toHaveCount(0);
     }
     // An entrant's action on event day is their court.
