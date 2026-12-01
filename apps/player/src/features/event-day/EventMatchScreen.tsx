@@ -270,14 +270,14 @@ export function EventMatchScreen() {
         />
       </View>
 
-      {view.court ? (
+      {view.court && courtOpen ? (
         <CourtSheet
           courtName={view.court.name}
           courts={courtsView(snapshot, view.court.name)}
           line={[view.time, view.title].filter(Boolean).join(", ")}
           onClose={() => setCourtOpen(false)}
           up={null}
-          visible={courtOpen}
+          visible
         />
       ) : null}
     </ScrollView>
