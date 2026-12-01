@@ -361,3 +361,58 @@ describe("Duna Live notices (M-LIVE)", () => {
     ]);
   });
 });
+
+describe("filming a match as another camera", () => {
+  it("opens Film this match on the match, from the app link or the web link", () => {
+    for (const url of [
+      "duna://events/golden-hour-open/matches/m-42/film",
+      "https://duna.coach/events/golden-hour-open/matches/m-42/film",
+    ]) {
+      const link = parsePlayerDeepLink(url);
+      expect(link).toEqual({
+        kind: "event-match",
+        slug: "golden-hour-open",
+        matchId: "m-42",
+        view: "film",
+      });
+      expect(deepLinkNavigation(link!)).toEqual({
+        type: "open",
+        route: "filmMatch",
+        targetId: "golden-hour-open",
+        subject: "m-42",
+      });
+    }
+  });
+
+  it("keeps the invitation the link carries", () => {
+    expect(
+      parsePlayerDeepLink(
+        "duna://events/golden-hour-open/matches/m-42/film?join=abc%20123",
+      ),
+    ).toEqual({
+      kind: "event-match",
+      slug: "golden-hour-open",
+      matchId: "m-42",
+      view: "film",
+      joinToken: "abc 123",
+    });
+  });
+
+  it("leaves a plain match link and a score link as they were", () => {
+    expect(
+      parsePlayerDeepLink("duna://events/golden-hour-open/matches/m-42"),
+    ).toEqual({
+      kind: "event-match",
+      slug: "golden-hour-open",
+      matchId: "m-42",
+    });
+    expect(
+      parsePlayerDeepLink("duna://events/golden-hour-open/matches/m-42/score"),
+    ).toEqual({
+      kind: "event-match",
+      slug: "golden-hour-open",
+      matchId: "m-42",
+      view: "score",
+    });
+  });
+});

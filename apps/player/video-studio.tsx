@@ -56,6 +56,11 @@ import {
   type RecordedCourtCalibration,
 } from "./src/features/film/court-guidance";
 import {
+  onFilmMatchRequest,
+  secondCameraLink,
+  takeFilmMatchRequest,
+} from "./src/features/film/camera-join";
+import {
   Recorder,
   RecorderView,
   openRecorder,
@@ -4003,6 +4008,18 @@ function CaptureExperience({
   const [visionScore, setVisionScore] = useState<VisionScore>(initialScore);
   const [matchScoring, setMatchScoring] = useState<MatchScoringState>();
   const [showRemote, setShowRemote] = useState(false);
+  /** What the sheet's code is for: a remote control, or another camera. */
+  const [remoteView, setRemoteView] = useState<"remote" | "camera">("remote");
+  // Another phone can film the same match: the code opens Duna there on
+  // "Film this match". Only an event's match has a page to send it to.
+  const secondCameraUrl =
+    form.association?.type === "match" && form.association.eventSlug
+      ? secondCameraLink({
+          webUrl: dunaWebUrl,
+          slug: form.association.eventSlug,
+          matchId: form.association.id,
+        })
+      : undefined;
   const [previewHidden, setPreviewHidden] = useState(false);
   const [captureHealth, setCaptureHealth] = useState<CaptureHealth>();
   const [replayBusy, setReplayBusy] = useState(false);
@@ -6242,7 +6259,9 @@ function CaptureExperience({
                     style={[captureStyles.flex, { color: night["on-sf"] }]}
                     variant="phone-heading"
                   >
-                    Scan to control this camera
+                    {remoteView === "camera"
+                      ? "Scan to add a camera"
+                      : "Scan to control this camera"}
                   </TideText>
                   <Pressable
                     accessibilityLabel="Close remote"
@@ -6259,64 +6278,163 @@ function CaptureExperience({
                     <Icon color={night["on-sf"]} name="close" size="control" />
                   </Pressable>
                 </View>
-                <TideText
-                  style={[captureStyles.wide, { color: night["on-sf-muted"] }]}
-                  variant="phone-meta"
-                >
-                  A trusted iPhone or iPad can watch the preview, run the score,
-                  insert replays, show sponsor graphics, and start or end this{" "}
-                  {mode === "live" ? "live stream" : "recording"}. The link
-                  expires by itself.
-                </TideText>
-                {visionAccess ? (
-                  <View style={captureStyles.qrFrame}>
-                    <QRCode
-                      backgroundColor="#ffffff"
-                      color={brand["night-court"]}
-                      size={214}
-                      value={visionAccess.appUrl}
-                    />
+                {!!secondCameraUrl && (
+                  <View style={[captureStyles.rowTop, captureStyles.wide]}>
+                    {(
+                      [
+                        ["remote", "Remote control"],
+                        ["camera", "Another camera"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <Pressable
+                        accessibilityLabel={label}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: remoteView === value }}
+                        key={value}
+                        onPress={() => {
+                          void Haptics.selectionAsync();
+                          setRemoteView(value);
+                        }}
+                        style={({ pressed }) => [
+                          remoteView === value
+                            ? captureStyles.solidPill
+                            : captureStyles.glassPill,
+                          captureStyles.flex,
+                          pressed && captureStyles.pressed,
+                        ]}
+                      >
+                        <TideText
+                          style={{
+                            color:
+                              remoteView === value
+                                ? brand["night-court"]
+                                : night["on-sf"],
+                          }}
+                          variant="phone-body"
+                          weight={600}
+                        >
+                          {label}
+                        </TideText>
+                      </Pressable>
+                    ))}
                   </View>
-                ) : (
-                  <ActivityIndicator color={brand.dune} size="large" />
                 )}
-                <StatusChip
-                  tone={visionSession?.remoteConnected ? "ok" : "neutral"}
-                >
-                  {visionSession?.remoteConnected
-                    ? "Remote is connected"
-                    : "Waiting for a remote device"}
-                </StatusChip>
-                {!!visionAccess && (
-                  <Pressable
-                    accessibilityLabel="Share secure link"
-                    accessibilityRole="button"
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      void Share.share({
-                        message: `Control ${form.title} in the Duna app: ${visionAccess.appUrl}\n\nBrowser fallback: ${visionAccess.remoteUrl}`,
-                        url: visionAccess.appUrl,
-                      });
-                    }}
-                    style={({ pressed }) => [
-                      captureStyles.solidPill,
-                      captureStyles.wide,
-                      pressed && captureStyles.pressed,
-                    ]}
-                  >
-                    <Icon
-                      color={brand["night-court"]}
-                      name="send"
-                      size="control"
-                    />
+                {remoteView === "camera" && secondCameraUrl ? (
+                  <>
                     <TideText
-                      style={{ color: brand["night-court"] }}
-                      variant="phone-body"
-                      weight={600}
+                      style={[
+                        captureStyles.wide,
+                        { color: night["on-sf-muted"] },
+                      ]}
+                      variant="phone-meta"
                     >
-                      Share secure link
+                      Someone with Duna on their own phone can film this match
+                      from another spot. Their video is saved to their Film and
+                      linked to this match, so both angles sit together.
                     </TideText>
-                  </Pressable>
+                    <View style={captureStyles.qrFrame}>
+                      <QRCode
+                        backgroundColor="#ffffff"
+                        color={brand["night-court"]}
+                        size={214}
+                        value={secondCameraUrl}
+                      />
+                    </View>
+                    <Pressable
+                      accessibilityLabel="Share the link to film this match"
+                      accessibilityRole="button"
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        void Share.share({
+                          message: `Film ${form.title} with me in Duna: ${secondCameraUrl}`,
+                          url: secondCameraUrl,
+                        });
+                      }}
+                      style={({ pressed }) => [
+                        captureStyles.solidPill,
+                        captureStyles.wide,
+                        pressed && captureStyles.pressed,
+                      ]}
+                    >
+                      <Icon
+                        color={brand["night-court"]}
+                        name="send"
+                        size="control"
+                      />
+                      <TideText
+                        style={{ color: brand["night-court"] }}
+                        variant="phone-body"
+                        weight={600}
+                      >
+                        Share the link
+                      </TideText>
+                    </Pressable>
+                  </>
+                ) : (
+                  <>
+                    <TideText
+                      style={[
+                        captureStyles.wide,
+                        { color: night["on-sf-muted"] },
+                      ]}
+                      variant="phone-meta"
+                    >
+                      A trusted iPhone or iPad can watch the preview, run the
+                      score, insert replays, show sponsor graphics, and start or
+                      end this {mode === "live" ? "live stream" : "recording"}.
+                      The link expires by itself.
+                    </TideText>
+                    {visionAccess ? (
+                      <View style={captureStyles.qrFrame}>
+                        <QRCode
+                          backgroundColor="#ffffff"
+                          color={brand["night-court"]}
+                          size={214}
+                          value={visionAccess.appUrl}
+                        />
+                      </View>
+                    ) : (
+                      <ActivityIndicator color={brand.dune} size="large" />
+                    )}
+                    <StatusChip
+                      tone={visionSession?.remoteConnected ? "ok" : "neutral"}
+                    >
+                      {visionSession?.remoteConnected
+                        ? "Remote is connected"
+                        : "Waiting for a remote device"}
+                    </StatusChip>
+                    {!!visionAccess && (
+                      <Pressable
+                        accessibilityLabel="Share secure link"
+                        accessibilityRole="button"
+                        onPress={() => {
+                          void Haptics.selectionAsync();
+                          void Share.share({
+                            message: `Control ${form.title} in the Duna app: ${visionAccess.appUrl}\n\nBrowser fallback: ${visionAccess.remoteUrl}`,
+                            url: visionAccess.appUrl,
+                          });
+                        }}
+                        style={({ pressed }) => [
+                          captureStyles.solidPill,
+                          captureStyles.wide,
+                          pressed && captureStyles.pressed,
+                        ]}
+                      >
+                        <Icon
+                          color={brand["night-court"]}
+                          name="send"
+                          size="control"
+                        />
+                        <TideText
+                          style={{ color: brand["night-court"] }}
+                          variant="phone-body"
+                          weight={600}
+                        >
+                          Share secure link
+                        </TideText>
+                      </Pressable>
+                    )}
+                  </>
                 )}
               </Pressable>
             </Pressable>
@@ -7970,6 +8088,42 @@ export function VideoStudioScreen({
       });
     }
   };
+
+  // Another phone invited this one to film a match ("Film this match"):
+  // open the record setup with that match and its court settings filled in.
+  useEffect(() => {
+    const open = () => {
+      const request = takeFilmMatchRequest();
+      const association = request?.association as VideoAssociation | undefined;
+      if (!request || association?.id !== request.matchId) return;
+      setPreparedVideo(undefined);
+      setVisionSessionId(undefined);
+      setPreparedCalibration(undefined);
+      setImportedVision(undefined);
+      const base = captureFormFromDefaults(savedCaptureDefaults, {
+        title: association.title,
+        category: "match",
+      });
+      setForm({
+        ...base,
+        association,
+        venue: association.venue ?? base.venue,
+        courtWidthMeters:
+          association.captureDefaults?.courtWidthMeters ??
+          base.courtWidthMeters,
+        courtLengthMeters:
+          association.captureDefaults?.courtLengthMeters ??
+          base.courtLengthMeters,
+        netHeightMeters:
+          association.captureDefaults?.netHeightMeters ?? base.netHeightMeters,
+        orientation:
+          association.captureDefaults?.orientation ?? base.orientation,
+      });
+      setDetailsMode("record");
+    };
+    open();
+    return onFilmMatchRequest(open);
+  }, [savedCaptureDefaults]);
 
   const recordNew = () => {
     setPreparedVideo(undefined);

@@ -16,6 +16,7 @@ import { EventPlayerScreen } from "../features/event-day/EventPlayerScreen";
 import { EventResultsScreen } from "../features/event-day/EventResultsScreen";
 import { EventScoreScreen } from "../features/event-day/EventScoreScreen";
 import { FindPlayerScreen } from "../features/event-day/FindPlayerScreen";
+import { FilmMatchScreen } from "../features/film/FilmMatchScreen";
 import { TrainingScreen } from "../features/training/TrainingScreen";
 import { FindCoachScreen } from "../features/coaches/FindCoachScreen";
 import {
@@ -78,6 +79,9 @@ export const SCREENS = {
     <EventScoreScreen key={`${entry.targetId}:${entry.subject}`} />
   ),
   eventResults: (entry) => <EventResultsScreen key={entry.targetId} />,
+  filmMatch: (entry) => (
+    <FilmMatchScreen key={`${entry.targetId}:${entry.subject}`} />
+  ),
   score: (entry, shell) => (
     <AddResultScreen
       draft={shell.scoreDraft}

@@ -191,6 +191,15 @@ export const ROUTES = {
     listed: false,
     ownTitle: true,
   }),
+  // Filming an event match as another camera: where a second phone lands
+  // after scanning the code on the phone already filming. `subject` is the
+  // match.
+  filmMatch: route("play", "Film this match", "film", "Add a camera", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
   // Keeping score of an event match (M-LIVE-2): the shared score sheet on
   // its own Night court ground. `subject` is the match.
   eventScore: route("play", "Keep score", "score", "Score an event match", {
