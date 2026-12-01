@@ -144,6 +144,19 @@
       min-width: 0;
     }
 
+    /* A select fills its column and trims its words, never the card. */
+    .ev-studio .ev-form__row .td-select {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .ev-studio .ev-form__row .td-select__value {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     /* A two-way choice is as wide as its words, not the page. */
     .ev-studio__fields .td-seg {
       justify-self: start;
