@@ -113,6 +113,12 @@ export async function retainVideoForOfflineUpload(input: {
   readonly id: string;
   readonly fileUri: string;
   readonly extension?: string;
+  /**
+   * Move the file instead of copying it. Used for Duna's own recordings: an
+   * hour of video is several gigabytes, and a copy would need that much free
+   * space again on a phone that may not have it.
+   */
+  readonly move?: boolean;
 }): Promise<string> {
   offlineDirectory.create({ idempotent: true, intermediates: true });
   const extension = input.extension?.startsWith(".")
@@ -126,7 +132,11 @@ export async function retainVideoForOfflineUpload(input: {
     throw new Error("Duna could not keep a local copy of this video.");
   }
   if (destination.exists) destination.delete();
-  await source.copy(destination);
+  if (input.move) {
+    source.move(destination);
+  } else {
+    await source.copy(destination);
+  }
   return destination.uri;
 }
 

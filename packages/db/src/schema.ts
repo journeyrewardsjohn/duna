@@ -4366,6 +4366,12 @@ export const videos = pgTable(
       };
       readonly lens?: string;
       readonly zoomFactor?: number;
+      readonly courtSize?: "short" | "full";
+      readonly courtSizeCertain?: boolean;
+      readonly netHeightSeen?: boolean;
+      readonly needsConfirmation?: boolean;
+      readonly gravity?: readonly number[];
+      readonly focalLengthOverWidth?: number;
       readonly warnings: readonly string[];
       readonly calibratedAt: string;
     }>(),
