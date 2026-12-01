@@ -1022,7 +1022,10 @@ describe("8b. a Duna camera that goes quiet", () => {
   const touch = (actor: ApiActor, videoId: string, at: Date) =>
     touchStream({ actor, videoId, now: at, trustedCapture: CAPTURE_PATH });
 
-  it("stays live while its recorder touches it, and reads as ended everywhere five minutes after the last touch", async () => {
+  const statuses = async (matchId: string, at: Date) =>
+    (await shown(matchId, at)).items.map((item) => [item.source, item.status]);
+
+  it("stays live while its recorder touches it; quiet for five minutes it reads 'lost' everywhere, and nothing is written", async () => {
     const match = await womenOne();
     const mine = await videoOf(player.personId);
     await capture(player, match.id, mine);
@@ -1041,38 +1044,28 @@ describe("8b. a Duna camera that goes quiet", () => {
         version: before.version,
       }),
     ).toEqual({ changed: false, version: before.version });
-    expect(
-      (await shown(match.id, later(14))).items.map((item) => item.status),
-    ).toEqual(["live", "live"]);
-    expect(await t.audits("stream.ended")).toEqual([]);
+    expect(await statuses(match.id, later(14))).toEqual([
+      ["link", "live"],
+      ["duna_capture", "live"],
+    ]);
 
-    // The phone dies after minute 10. At 15 the poll's version moves and
-    // the camera reads as ended at the moment it went quiet.
+    // No signal after minute 10. At 15 the poll's version moves and the
+    // camera reads as lost, after the live stream.
     const poll = await open(later(15)).matchStreams({
       matchId: match.id,
       version: before.version,
     });
     expect(poll.changed).toBe(true);
-    const items = (await shown(match.id, later(15))).items;
-    expect(items.map((item) => [item.source, item.status])).toEqual([
+    expect(await statuses(match.id, later(15))).toEqual([
       ["link", "live"],
-      ["duna_capture", "ended"],
+      ["duna_capture", "lost"],
     ]);
-    expect(items[1]?.endedAt).toBe(later(15).toISOString());
-    // The read that noticed wrote it, once, as the system.
-    expect(
-      (await stored()).map((row) => `${row.source_kind}:${row.status}`).sort(),
-    ).toEqual(["duna_capture:ended", "link:live"]);
-    const audits = await t.audits("stream.ended");
-    expect(audits).toHaveLength(1);
-    expect(audits[0]).toMatchObject({ actor_person_id: null });
-    // The match read, the desk and the person's own options agree.
     const scoring = await open(later(16)).matchScoring({ matchId: match.id });
     expect(
       scoring.changed &&
         scoring.streams.items.find((item) => item.source === "duna_capture")
           ?.status,
-    ).toBe("ended");
+    ).toBe("lost");
     const deskView = await club("front-desk", later(16)).streams({
       sessionId: live.session,
     });
@@ -1080,46 +1073,110 @@ describe("8b. a Duna camera that goes quiet", () => {
       deskView.matches[0]?.streams.map((item) => [item.source, item.status]),
     ).toEqual([
       ["link", "live"],
-      ["duna_capture", "ended"],
+      ["duna_capture", "lost"],
     ]);
-    // A late touch does not bring it back: the recorder is told.
-    expect(await touch(player, mine, later(17))).toEqual({
-      touched: false,
-      status: "ended",
-    });
+    // Read only: the row is still live and nothing was recorded as ended.
+    expect(
+      (await stored()).map((row) => `${row.source_kind}:${row.status}`).sort(),
+    ).toEqual(["duna_capture:live", "link:live"]);
+    expect(await t.audits("stream.ended")).toEqual([]);
   });
 
-  it("a write notices too: the touch that comes too late ends it; the desk's list ends it without a viewer", async () => {
+  it("a camera quiet for twenty minutes is live again at its next touch, and the poll sees it come back", async () => {
     const match = await womenOne();
     const mine = await videoOf(player.personId);
     await capture(player, match.id, mine);
-    expect(await touch(player, mine, later(6))).toEqual({
+    const lost = await open(later(20)).matchStreams({ matchId: match.id });
+    expect(lost.changed && lost.streams.items[0]?.status).toBe("lost");
+    expect(await touch(player, mine, later(20))).toEqual({
+      touched: true,
+      status: "live",
+    });
+    const back = await open(later(21)).matchStreams({
+      matchId: match.id,
+      version: lost.version,
+    });
+    expect(back.changed && back.streams.items[0]?.status).toBe("live");
+    // A broadcasting camera (a live input) follows the same rule.
+    const broadcast = await videoOf(opponent.personId);
+    await capture(opponent, match.id, broadcast, later(21), "input-1");
+    expect(await touch(player, mine, later(26))).toMatchObject({
+      touched: true,
+    });
+    expect(await statuses(match.id, later(27))).toEqual([
+      ["duna_capture", "live"],
+      ["duna_capture", "lost"],
+    ]);
+    expect(await touch(opponent, broadcast, later(40))).toEqual({
+      touched: true,
+      status: "live",
+    });
+  });
+
+  it("ended by its owner stays ended and removed stays removed: a touch does not bring either back", async () => {
+    const match = await womenOne();
+    const mine = await videoOf(player.personId);
+    const second = await videoOf(player.personId);
+    const one = await capture(player, match.id, mine);
+    const two = await capture(player, match.id, second);
+    if (!one.added || !two.added) throw new Error("unreachable");
+    await streams(player, later(1)).end({
+      streamId: one.stream.id,
+      idempotencyKey: key(),
+    });
+    await club("owner", later(1)).removeStream({
+      streamId: two.stream.id,
+      confirmed: true,
+      idempotencyKey: key(),
+    });
+    expect(await touch(player, mine, later(2))).toEqual({
       touched: false,
       status: "ended",
     });
-    expect(await stored()).toMatchObject([{ status: "ended" }]);
-
-    // A broadcasting camera (a live input) is covered the same way.
-    const broadcast = await videoOf(opponent.personId);
-    expect(
-      await capture(opponent, match.id, broadcast, later(10), "input-1"),
-    ).toMatchObject({ added: true });
-    const deskView = await club("owner", later(16)).streams({
-      sessionId: live.session,
+    expect(await touch(player, second, later(2))).toEqual({
+      touched: false,
+      status: "removed",
     });
-    expect(
-      deskView.matches.flatMap((entry) =>
-        entry.streams.map((item) => item.status),
-      ),
-    ).toEqual(["ended", "ended"]);
-    expect(await t.audits("stream.ended")).toHaveLength(2);
+    expect(await statuses(match.id, later(30))).toEqual([
+      ["duna_capture", "ended"],
+    ]);
+  });
+
+  it("quiet for six hours it is ended for good: the read that notices writes it once, and a touch no longer revives it", async () => {
+    const match = await womenOne();
+    const mine = await videoOf(player.personId);
+    await capture(player, match.id, mine);
+    await touch(player, mine, later(10));
+    expect(await statuses(match.id, later(10 + 359))).toEqual([
+      ["duna_capture", "lost"],
+    ]);
+    const items = (await shown(match.id, later(10 + 360))).items;
+    expect(items).toMatchObject([
+      { status: "ended", endedAt: later(15).toISOString() },
+    ]);
+    await shown(match.id, later(10 + 361));
+    expect(await stored()).toMatchObject([{ status: "ended" }]);
+    const audits = await t.audits("stream.ended");
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({ actor_person_id: null });
+    expect(await touch(player, mine, later(10 + 362))).toEqual({
+      touched: false,
+      status: "ended",
+    });
+    // A touch that arrives first, after six hours, is the write that notices.
+    const other = await videoOf(opponent.personId);
+    await capture(opponent, match.id, other);
+    expect(await touch(opponent, other, later(361))).toEqual({
+      touched: false,
+      status: "ended",
+    });
   });
 
   it("links are never ended by time; a touch is for the recorder's own live camera only", async () => {
     const match = await womenOne();
     await added(player, match.id, video(1));
     expect(
-      (await shown(match.id, later(600))).items.map((item) => item.status),
+      (await shown(match.id, later(6000))).items.map((item) => item.status),
     ).toEqual(["live"]);
 
     const mine = await videoOf(player.personId);

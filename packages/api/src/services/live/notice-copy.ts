@@ -20,7 +20,11 @@ export type LiveNoticeTrigger =
   /** STREAMS-2, to the event's desk staff: enough reports hid a stream. */
   | "stream-hidden";
 
-/** Notices to the club's own staff: they also reach the Pro app. */
+/**
+ * Notices to the club's own staff: they also reach the Pro app. A reported
+ * stream is not urgent: quiet hours and a mute hold it like any other
+ * notice (the desk's queue still shows it).
+ */
 export const STAFF_TRIGGERS: ReadonlySet<LiveNoticeTrigger> = new Set([
   "stream-reported",
   "stream-hidden",
@@ -34,9 +38,6 @@ export const OPERATIONAL_TRIGGERS: ReadonlySet<LiveNoticeTrigger> = new Set([
   // A corrected result can change where a team has to be next.
   "result-corrected",
   "scorekeeper-displaced",
-  // The desk has something to decide during its own event.
-  "stream-reported",
-  "stream-hidden",
 ]);
 
 export interface LiveNoticeFacts {

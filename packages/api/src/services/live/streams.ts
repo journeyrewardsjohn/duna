@@ -57,7 +57,7 @@ import {
   bylineOf,
   captureStaleAt,
   cleanStreamLabel,
-  isStaleCapture,
+  isDeadCapture,
   settleStaleCaptures,
   orderStreams,
   publicStreams,
@@ -307,16 +307,23 @@ const namedIds = (rows: readonly StreamRow[]) =>
 
 const staleCutoff = (now: Date) =>
   new Date(now.getTime() - STREAM_POLICY.captureStaleMinutes * 60_000);
+const deadCutoff = (now: Date) =>
+  new Date(now.getTime() - STREAM_POLICY.captureDeadHours * 3_600_000);
+const lastHeardSql = sql`coalesce(${liveMatchStreams.captureTouchedAt}, ${liveMatchStreams.createdAt})`;
 
-/** Marks cameras that went quiet as ended. The WHERE re-checks the row. */
-async function writeStaleCaptures(
+/**
+ * Ends, for good, cameras nobody heard from for six hours. (A camera quiet
+ * for five minutes only READS as lost: nothing is written, so its next
+ * touch brings it back.) The WHERE re-checks the row.
+ */
+async function writeDeadCaptures(
   transaction: LiveTx,
-  stale: readonly StreamRow[],
+  dead: readonly StreamRow[],
   now: Date,
 ): Promise<void> {
-  const cutoff = staleCutoff(now).toISOString();
+  const cutoff = deadCutoff(now).toISOString();
   const sessions = new Set<string>();
-  for (const row of stale) {
+  for (const row of dead) {
     const ended = await transaction
       .update(liveMatchStreams)
       .set({ status: "ended", endedAt: captureStaleAt(row), updatedAt: now })
@@ -324,7 +331,7 @@ async function writeStaleCaptures(
         and(
           eq(liveMatchStreams.id, row.id),
           eq(liveMatchStreams.status, "live"),
-          sql`coalesce(${liveMatchStreams.captureTouchedAt}, ${liveMatchStreams.createdAt}) <= ${cutoff}::timestamptz`,
+          sql`${lastHeardSql} <= ${cutoff}::timestamptz`,
         ),
       )
       .returning({ id: liveMatchStreams.id });
@@ -332,14 +339,14 @@ async function writeStaleCaptures(
     sessions.add(row.sessionId);
     await audit(
       transaction,
-      { organizationId: row.organizationId, requestId: "stream-stale", now },
+      { organizationId: row.organizationId, requestId: "stream-quiet", now },
       {
         action: "stream.ended",
         entityType: "live_match_stream",
         entityId: row.id,
         before: { status: "live" },
-        after: { status: "ended", by: "stale" },
-        reason: `A Duna camera was not heard from for ${STREAM_POLICY.captureStaleMinutes} minutes: its angle was marked ended.`,
+        after: { status: "ended", by: "quiet" },
+        reason: `A Duna camera was not heard from for ${STREAM_POLICY.captureDeadHours} hours: its angle was marked ended.`,
       },
     );
   }
@@ -348,26 +355,28 @@ async function writeStaleCaptures(
 }
 
 /**
- * The rows as they read at `now` (a camera that went quiet is ended), and
- * the write that records it: inside the caller's transaction when there is
- * one, else on its own. A read never fails because that write did.
+ * The rows as they read at `now`: a camera that went quiet is `lost` (read
+ * only), one quiet for six hours is ended, and that ending is recorded:
+ * inside the caller's transaction when there is one, else on its own. A
+ * read never fails because that write did.
  */
 async function settled(
   rows: StreamRow[],
   now: Date,
   transaction?: LiveTx,
 ): Promise<StreamRow[]> {
-  const stale = rows.filter((row) => isStaleCapture(row, now));
-  if (stale.length === 0) return rows;
-  if (transaction) {
-    await writeStaleCaptures(transaction, stale, now);
-  } else {
-    try {
-      await getTransactionalDatabase().transaction((own) =>
-        writeStaleCaptures(own, stale, now),
-      );
-    } catch (error) {
-      report(error, { event: "live.streams.stale_end_failed" });
+  const dead = rows.filter((row) => isDeadCapture(row, now));
+  if (dead.length > 0) {
+    if (transaction) {
+      await writeDeadCaptures(transaction, dead, now);
+    } else {
+      try {
+        await getTransactionalDatabase().transaction((own) =>
+          writeDeadCaptures(own, dead, now),
+        );
+      } catch (error) {
+        report(error, { event: "live.streams.quiet_end_failed" });
+      }
     }
   }
   return settleStaleCaptures(rows, now);
@@ -416,15 +425,18 @@ async function describeMatch(
 /**
  * The SQL of a match's streams stamp: it moves when a stream is added,
  * ended, hidden or removed, when the event's setting changes, when the
- * allow-list changes and when a live Duna camera goes quiet (so the poll
- * that follows reads it as ended). `m` is the `matches` row of the
- * surrounding query.
+ * allow-list changes and when a live Duna camera loses its signal, comes
+ * back or has been quiet for good (so the poll that follows reads it so).
+ * `m` is the `matches` row of the surrounding query.
  */
 export const streamsStampSql = (now: Date = new Date()) => sql`
   (select count(*) from live_match_streams t where t.match_id = m.id) as stream_count,
   (select count(*) from live_match_streams t
     where t.match_id = m.id and t.source_kind = 'duna_capture' and t.status = 'live'
       and coalesce(t.capture_touched_at, t.created_at) <= ${staleCutoff(now).toISOString()}::timestamptz) as stream_stale,
+  (select count(*) from live_match_streams t
+    where t.match_id = m.id and t.source_kind = 'duna_capture' and t.status = 'live'
+      and coalesce(t.capture_touched_at, t.created_at) <= ${deadCutoff(now).toISOString()}::timestamptz) as stream_dead,
   coalesce((select (extract(epoch from max(t.updated_at)) * 1000)::bigint
               from live_match_streams t where t.match_id = m.id), 0) as stream_at,
   coalesce((select e.community_streams from live_event_state e
@@ -440,6 +452,7 @@ export const streamsStampOf = (row: Record<string, unknown>) =>
     row.stream_setting,
     row.stream_hosts_at,
     row.stream_stale,
+    row.stream_dead,
   ]
     .map((value) => String(value))
     .join(".");
@@ -1193,7 +1206,7 @@ function operatorStream(
     ...(row.captureRef ? { videoId: row.captureRef } : {}),
     ...(row.label ? { label: row.label } : {}),
     ...(row.deviceLabel ? { deviceLabel: row.deviceLabel } : {}),
-    status: row.status as "live" | "ended" | "removed",
+    status: row.status as "live" | "lost" | "ended" | "removed",
     hidden: Boolean(row.hiddenAt),
     serviceAccepted: Boolean(playing),
     showing: Boolean(playing) && streamShows(row, setting),
@@ -1387,16 +1400,19 @@ export async function resolveStreamReports(
 
 /**
  * "This camera is still filming." The recorder calls it every 60 seconds
- * for the video it attached with `attachStream`; a live camera not touched
- * for STREAM_POLICY.captureStaleMinutes reads as ended. Server code only
- * (`trustedCapture: CAPTURE_PATH`, as for attaching). One statement when the
- * camera is live: it moves neither `updatedAt` nor any version, so polls
- * are not woken by it.
+ * for the video it attached with `attachStream`. Server code only
+ * (`trustedCapture: CAPTURE_PATH`, as for attaching). One statement: it
+ * moves neither `updatedAt` nor the event's change counter, and writes no
+ * audit row.
  *
- * `touched: false` tells the recorder its angle is no longer live on the
- * match: `ended` (marked ended, or it went quiet for too long: a late touch
- * does not bring it back), `removed` (taken off by the club or its owner)
- * or `none` (this person has no camera on a match for that video).
+ * A live camera not touched for STREAM_POLICY.captureStaleMinutes READS as
+ * `lost` ("Camera lost signal"); nothing is written, so the next touch from
+ * the same person and video makes it live again (no signal at a beach is
+ * common). Only three things stop a touch from working, and each answers
+ * `touched: false`: the angle was marked `ended` (by its owner, the club or
+ * the upload), it was `removed`, or it was quiet for
+ * STREAM_POLICY.captureDeadHours and is `ended` for good. `none`: this
+ * person has no camera on a match for that video.
  */
 export async function touchStream(input: {
   readonly actor: Pick<ApiActor, "personId">;
@@ -1422,7 +1438,7 @@ export async function touchStream(input: {
       and(
         mine,
         eq(liveMatchStreams.status, "live"),
-        sql`coalesce(${liveMatchStreams.captureTouchedAt}, ${liveMatchStreams.createdAt}) > ${staleCutoff(input.now).toISOString()}::timestamptz`,
+        sql`${lastHeardSql} > ${deadCutoff(input.now).toISOString()}::timestamptz`,
       ),
     )
     .returning({ id: liveMatchStreams.id });
@@ -1432,15 +1448,15 @@ export async function touchStream(input: {
     .from(liveMatchStreams)
     .where(mine)
     .orderBy(desc(liveMatchStreams.createdAt));
-  // A camera that went quiet is ended here, by the write that noticed.
+  // A camera quiet for six hours is ended here, by the write that noticed.
   const rows = await settled(stored, input.now);
   const row =
     rows.find((candidate) => candidate.status !== "removed") ?? rows[0];
   if (!row) return { touched: false, status: "none" };
-  // Live here means another touch landed in between: it is still filming.
-  return row.status === "live"
-    ? { touched: true, status: "live" }
-    : { touched: false, status: row.status as "ended" | "removed" };
+  return {
+    touched: false,
+    status: row.status === "removed" ? "removed" : "ended",
+  };
 }
 
 // --- Second-camera join tokens ---------------------------------------------

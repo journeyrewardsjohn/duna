@@ -82,7 +82,12 @@ export const liveStreamSchema = z.object({
   label: z.string().optional(),
   /** `duna_capture`: "Second camera". */
   deviceLabel: z.string().optional(),
-  status: z.enum(["live", "ended"]),
+  /**
+   * `lost`: a Duna camera that has not been heard from for five minutes
+   * ("Camera lost signal"). Not live, listed after the live streams; it
+   * reads `live` again if its recorder comes back.
+   */
+  status: z.enum(["live", "lost", "ended"]),
   addedAt: dateTime,
   endedAt: dateTime.optional(),
   play: liveStreamPlaySchema,
@@ -312,7 +317,7 @@ export const liveOperatorStreamSchema = z.object({
   videoId: z.string().optional(),
   label: z.string().optional(),
   deviceLabel: z.string().optional(),
-  status: z.enum(["live", "ended", "removed"]),
+  status: z.enum(["live", "lost", "ended", "removed"]),
   /** Hidden from viewers until the club keeps or removes it. */
   hidden: z.boolean(),
   /** False when its service was turned off or removed: it is not showing. */
