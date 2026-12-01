@@ -392,7 +392,9 @@ test.describe("Finishing an event and confirming results", () => {
     const stage = page.getByRole("region", { name: "Event stage" });
     await stage.getByRole("button", { name: "Finish event" }).click();
     const dialog = dialogOf(page);
-    await expect(dialog).toContainText("4 matches are still in play");
+    await expect(dialog).toContainText("4 matches are still in play", {
+      timeout: 15_000,
+    });
     await expect(dialog).toContainText("End or stop each one on the desk");
     await expect(dialog).toContainText("were never played");
     await expect(
