@@ -70,6 +70,7 @@ export function previewDesk(
   const at = (minutes: number) =>
     new Date(slot + minutes * 60_000).toISOString();
   const live1 = match("pv-m1", {
+    streams: 2,
     label: "Semi-final 1",
     bracket: "winners",
     state: "live",
@@ -110,6 +111,7 @@ export function previewDesk(
     ...(applied.has("call:pv-m3") ? { calledAt: at(0) } : {}),
   });
   const live4 = match("pv-m4", {
+    streams: 1,
     label: "Pool B, match 4",
     pool: "B",
     state: "live",

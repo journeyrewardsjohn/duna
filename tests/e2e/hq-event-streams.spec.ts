@@ -80,8 +80,10 @@ test.describe("The event-day desk", () => {
     await open(page, `/events/${live}/desk`);
     const panel = await court(page, "Court 4");
     const list = panel.locator("[data-court-streams]");
+    // The club's link, and the second camera a player in the match invited.
     await expect(list.locator("[data-stream-byline]")).toHaveText([
       "From the club (Dana Okafor)",
+      "Second camera, invited by Tess Fox",
     ]);
     await expect(list).toContainText("Court 4 camera");
     await expect(
@@ -94,12 +96,12 @@ test.describe("The event-day desk", () => {
     await link.fill("https://example.com/court-4");
     await list.getByRole("button", { name: "Add the club's stream" }).click();
     await expect(list).toContainText("Links from that site aren't accepted.");
-    await expect(list.locator("[data-stream]")).toHaveCount(1);
+    await expect(list.locator("[data-stream]")).toHaveCount(2);
 
     await link.fill("https://vimeo.com/123456789");
     await list.getByLabel("Label").fill("Sideline");
     await list.getByRole("button", { name: "Add the club's stream" }).click();
-    await expect(list.locator("[data-stream]")).toHaveCount(2);
+    await expect(list.locator("[data-stream]")).toHaveCount(3);
     await expect(list).toContainText("Sideline");
 
     await list
@@ -109,7 +111,7 @@ test.describe("The event-day desk", () => {
     const dialog = dialogOf(page);
     await expect(dialog).toContainText("for everyone at once");
     await dialog.getByRole("button", { name: "Remove stream" }).click();
-    await expect(list.locator("[data-stream]")).toHaveCount(1);
+    await expect(list.locator("[data-stream]")).toHaveCount(2);
   });
 
   test("a Fan video is marked, and the reports queue keeps or removes a reported stream", async ({
@@ -187,7 +189,7 @@ test.describe("The event-day desk", () => {
     await expect(desk).toContainText("Your role can see streams.");
     const panel = await court(page, "Court 4");
     const list = panel.locator("[data-court-streams]");
-    await expect(list.locator("[data-stream]")).toHaveCount(1);
+    await expect(list.locator("[data-stream]")).toHaveCount(2);
     await expect(list.getByRole("button")).toHaveCount(0);
   });
 });

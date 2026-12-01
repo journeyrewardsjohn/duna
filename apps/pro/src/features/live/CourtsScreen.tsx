@@ -102,7 +102,7 @@ function Row({
   return (
     <Pressable
       accessibilityHint="Opens this court"
-      accessibilityLabel={`${row.courtName}. ${row.title}. ${row.detail}.${row.score ? ` Score ${row.score}.` : ""}${row.chip ? ` ${row.chip.text}.` : ""}`}
+      accessibilityLabel={`${row.courtName}. ${row.title}. ${row.detail}.${row.match?.streams ? ` ${row.match.streams === 1 ? "1 stream" : `${row.match.streams} streams`}.` : ""}${row.score ? ` Score ${row.score}.` : ""}${row.chip ? ` ${row.chip.text}.` : ""}`}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={() => {
@@ -145,6 +145,19 @@ function Row({
         <Text tone="text-2" variant="phone-meta">
           {row.detail}
         </Text>
+        {row.match?.streams ? (
+          <View
+            style={styles.streams}
+            testID={`court-row-streams-${row.courtLabel}`}
+          >
+            <Icon name="film" size="chip" tone="text-2" />
+            <Text tone="text-2" variant="phone-meta">
+              {row.match.streams === 1
+                ? "1 stream"
+                : `${row.match.streams} streams`}
+            </Text>
+          </View>
+        ) : null}
       </View>
       {row.score ? (
         <View style={styles.scoreBox}>
@@ -968,6 +981,7 @@ export function CourtsScreen({
                 desk={desk}
                 note={notes[selectedRow.courtId]}
                 onAction={setAction}
+                onChanged={(text) => changed(text, selectedRow.courtId)}
                 onScore={(matchId, end) => {
                   setSelected(null);
                   openScore(matchId, end);
@@ -1036,6 +1050,7 @@ export function CourtsScreen({
 }
 
 const styles = StyleSheet.create({
+  streams: { flexDirection: "row", alignItems: "center", gap: 6 },
   fill: { flex: 1 },
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: "row", alignItems: "center" },

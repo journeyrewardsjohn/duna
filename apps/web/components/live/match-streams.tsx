@@ -23,7 +23,9 @@ import {
 import { report } from "@duna/observability";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { signInHref } from "@/lib/app-routes";
+import type { VideoPlayback } from "@duna/api";
 import { unwrap } from "@/components/player/action-result";
+import { WatchPlayer } from "@/components/public/watch-player";
 import {
   addStreamAction,
   checkStreamLinkAction,
@@ -36,13 +38,17 @@ import {
   NO_LOCAL_CHANGES,
   REPORT_REASONS,
   addingAsWords,
+  captureState,
+  captureWords,
   selectedStream,
   settingWords,
   streamCredit,
   streamName,
+  streamStatusWords,
   streamView,
   streamsCount,
   withLocalChanges,
+  type CaptureAnswer,
   type LiveStream,
   type LocalStreamChanges,
   type StreamReportReason,
@@ -221,13 +227,15 @@ export function MatchStreams({
               {current.fan ? (
                 <StatusChip tone="neutral">Fan video</StatusChip>
               ) : null}
-              {current.status === "ended" ? (
-                <StatusChip tone="neutral">Ended</StatusChip>
+              {streamStatusWords(current.status) ? (
+                <StatusChip tone="neutral">
+                  {streamStatusWords(current.status)}
+                </StatusChip>
               ) : null}
               <span>{streamCredit(current)}</span>
             </p>
             <p className="live-watch__actions">
-              {canChange(current) && current.status === "live" ? (
+              {canChange(current) && current.status !== "ended" ? (
                 <Button
                   loading={end.pending}
                   onClick={() => void end.run(current)}
@@ -292,8 +300,10 @@ export function MatchStreams({
                         {streamCredit(stream)}
                       </span>
                     </span>
-                    {stream.status === "ended" ? (
-                      <StatusChip tone="neutral">Ended</StatusChip>
+                    {streamStatusWords(stream.status) ? (
+                      <StatusChip tone="neutral">
+                        {streamStatusWords(stream.status)}
+                      </StatusChip>
                     ) : stream.fan ? (
                       <StatusChip tone="neutral">Fan video</StatusChip>
                     ) : null}
@@ -390,6 +400,28 @@ function StreamPlayer({
 }) {
   const view = streamView(stream);
   const service = stream.service ?? "the service";
+  if (stream.status === "lost") {
+    // Not live and nothing to play: it comes back by itself if the phone does.
+    return (
+      <Surface
+        className={`live-watch__poster ${riseClassName()}`}
+        data-stream-mode="lost"
+        data-stream-poster={stream.id}
+        role="status"
+        variant="night-court"
+      >
+        <p className="live-watch__poster-name">Camera lost signal</p>
+        <p className="live-watch__poster-by">{streamCredit(stream)}</p>
+        <p className="live-watch__poster-note">
+          This camera stopped answering. It shows as live again here if it comes
+          back.
+        </p>
+      </Surface>
+    );
+  }
+  if (view.kind === "duna" && playing) {
+    return <CapturePlayer stream={stream} videoId={view.videoId} />;
+  }
   if (view.kind === "embed" && playing) {
     return (
       <div className="live-watch__frame" data-stream-frame={stream.id}>
@@ -444,11 +476,129 @@ function StreamPlayer({
           </p>
         </>
       ) : (
-        <p className="live-watch__poster-note">
-          Filmed with the Duna app. Open this match in the Duna app to watch
-          this camera.
-        </p>
+        <>
+          <Button
+            icon={<Icon name="media-play" />}
+            onClick={onPlay}
+            size="lg"
+            variant="secondary"
+          >
+            {stream.status === "ended" ? "Play the recording" : "Play"}
+          </Button>
+          <p className="live-watch__poster-note">
+            Filmed with the Duna app. Nothing loads until you press play.
+          </p>
+        </>
       )}
+    </Surface>
+  );
+}
+
+/**
+ * A camera in the Duna app, after play was pressed: its recording in
+ * Duna's own player when the server lets this visitor watch it, else the
+ * camera's byline with why there is nothing to play.
+ */
+function CapturePlayer({
+  stream,
+  videoId,
+}: {
+  readonly stream: LiveStream;
+  readonly videoId: string;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<{
+    readonly answer: CaptureAnswer;
+    readonly playback?: VideoPlayback;
+  }>();
+  useEffect(() => {
+    let active = true;
+    setLoaded(undefined);
+    void fetch(`/api/video/playback?videoId=${encodeURIComponent(videoId)}`, {
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        const body = (await response.json()) as {
+          readonly playback?: VideoPlayback;
+          readonly reason?: string;
+        };
+        if (!active) return;
+        if (response.ok && body.playback) {
+          setLoaded({
+            playback: body.playback,
+            answer: {
+              kind: "ready",
+              playable: Boolean(
+                body.playback.embedUrl ?? body.playback.sourceUrl,
+              ),
+            },
+          });
+        } else {
+          setLoaded({
+            answer: {
+              kind: body.reason === "not_ready" ? "not_ready" : "refused",
+            },
+          });
+        }
+      })
+      .catch(() => {
+        if (active) setLoaded({ answer: { kind: "failed" } });
+      });
+    return () => {
+      active = false;
+    };
+  }, [videoId, attempt]);
+
+  if (!loaded) {
+    return (
+      <Surface
+        aria-busy="true"
+        className="live-watch__poster"
+        data-capture-state="loading"
+        data-stream-poster={stream.id}
+        variant="night-court"
+      >
+        <p className="live-watch__poster-note" role="status">
+          Opening this camera…
+        </p>
+      </Surface>
+    );
+  }
+  const state = captureState(stream.status, loaded.answer);
+  if (state === "play" && loaded.playback) {
+    return (
+      <div
+        className="live-watch__frame live-watch__frame--duna"
+        data-capture-state="play"
+        data-stream-frame={stream.id}
+      >
+        <WatchPlayer playback={loaded.playback} />
+      </div>
+    );
+  }
+  const words = captureWords(
+    state === "play" ? "on-its-way" : state,
+    stream.status,
+  );
+  return (
+    <Surface
+      className={`live-watch__poster ${riseClassName()}`}
+      data-capture-state={state}
+      data-stream-poster={stream.id}
+      role="status"
+      variant="night-court"
+    >
+      <p className="live-watch__poster-name">{words.title}</p>
+      <p className="live-watch__poster-by">{streamCredit(stream)}</p>
+      <p className="live-watch__poster-note">{words.note}</p>
+      {state === "failed" ? (
+        <Button
+          onClick={() => setAttempt((value) => value + 1)}
+          variant="secondary"
+        >
+          Try again
+        </Button>
+      ) : null}
     </Surface>
   );
 }
@@ -644,7 +794,7 @@ function ReportDialog({
     },
     {
       messages: {
-        success: "Reported to the club running this event",
+        success: "Thanks, the club will look",
         error: "Could not send the report.",
       },
       report: (error) =>
