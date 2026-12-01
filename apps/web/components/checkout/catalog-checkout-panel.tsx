@@ -1,27 +1,37 @@
 "use client";
 
+/**
+ * The club catalog checkout (`/clubs/[slug]/products/[productSlug]/checkout`):
+ * the option, the session, how to pay (card, club credits or cash), paying
+ * over time, a required membership, the promo code, the total, the terms and
+ * the one action. Every amount, fee line, term and step is what it was. The
+ * server starts the payment and confirms it; when a club cannot take cards
+ * yet the page says so and the card action stays off.
+ */
 import type { PublicCatalogItem, WaiverRequirement } from "@duna/api";
 import {
   DUNA_SERVICE_FEE_BPS,
   membershipSubscriptionDisclosure,
   membershipSubscriptionPolicy,
 } from "@duna/core";
+import { Icon } from "@duna/ui/icons";
 import {
-  Banknote,
-  CalendarClock,
-  Check,
-  CreditCard,
-  BadgePercent,
-  Minus,
-  Plus,
-  WalletCards,
-} from "lucide-react";
-import { useEffect, useRef, useState, useTransition } from "react";
+  Button,
+  Checkbox,
+  Chip,
+  Field,
+  IconButton,
+  Input,
+  Notice,
+  NotConfigured,
+  Progress,
+} from "@duna/ui/tideline";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import {
   catalogOfferEligibilityAction,
   catalogCheckoutStatusAction,
   startCatalogCheckoutAction,
-} from "@/app/(legacy)/clubs/[slug]/products/[productSlug]/actions";
+} from "@/app/(next)/(site)/clubs/[slug]/products/[productSlug]/checkout/actions";
 import { catalogAuthenticationHref } from "@/lib/catalog-auth";
 import {
   catalogCheckoutResumeReturnPath,
@@ -29,7 +39,7 @@ import {
   saveCatalogCheckoutResumeIntent,
   type CatalogCheckoutResumeIntent,
 } from "@/lib/catalog-checkout-resume";
-import { WaiverSignaturePanel } from "./waiver-signature-panel";
+import { WaiverSignaturePanel } from "@/components/waiver/waiver-signature-panel";
 
 function money(amountMinor: number, currency: string): string {
   return new Intl.NumberFormat("en-US", {
@@ -54,27 +64,27 @@ function PaymentScheduleCard({
   readonly schedule: CustomerPaymentSchedule;
 }) {
   return (
-    <section
-      className="customer-payment-schedule"
-      aria-label="Payment schedule"
-    >
-      <header>
-        <span>
-          <CalendarClock aria-hidden size={19} />
+    <section aria-label="Payment schedule" className="ck-doc">
+      <header className="ck-between">
+        <p className="ck-fact">
+          <Icon name="calendar" />
           <strong>{schedule.installmentCount}-payment schedule</strong>
-        </span>
-        <small>
+        </p>
+        <Chip
+          kind="status"
+          tone={schedule.status === "past-due" ? "warning" : "neutral"}
+        >
           {schedule.status === "past-due" ? "Needs attention" : "Automatic"}
-        </small>
+        </Chip>
       </header>
-      <p>
+      <p className="ck-copy">
         Your saved payment method is charged on each date. You can always see
         this schedule with your purchase details.
       </p>
-      <ol>
+      <ol className="ck-schedule">
         {schedule.installments.map((installment) => (
-          <li key={installment.id} data-status={installment.status}>
-            <span>
+          <li data-status={installment.status} key={installment.id}>
+            <span className="ck-option__text">
               <small>Payment {installment.sequence}</small>
               <strong>
                 {new Intl.DateTimeFormat("en-US", {
@@ -84,8 +94,19 @@ function PaymentScheduleCard({
                 }).format(new Date(installment.dueAt))}
               </strong>
             </span>
-            <b>{money(installment.amountMinor, schedule.currency)}</b>
-            <em>
+            <span className="ck-money">
+              {money(installment.amountMinor, schedule.currency)}
+            </span>
+            <Chip
+              kind="status"
+              tone={
+                installment.status === "paid"
+                  ? "positive"
+                  : installment.status === "failed"
+                    ? "warning"
+                    : "neutral"
+              }
+            >
               {installment.status === "paid"
                 ? "Paid"
                 : installment.status === "failed"
@@ -93,16 +114,16 @@ function PaymentScheduleCard({
                   : installment.status === "refunded"
                     ? "Refunded"
                     : "Upcoming"}
-            </em>
+            </Chip>
           </li>
         ))}
       </ol>
-      <footer>
-        <span>
+      <footer className="ck-between">
+        <span className="ck-copy">
           Paid {money(schedule.paidMinor, schedule.currency)} of{" "}
           {money(schedule.totalMinor, schedule.currency)}
         </span>
-        <strong>
+        <strong className="td-num">
           {Math.round(
             (schedule.paidMinor / Math.max(1, schedule.totalMinor)) * 100,
           )}
@@ -183,6 +204,8 @@ export function CatalogCheckoutPanel({
     CustomerPaymentSchedule | undefined
   >();
   const [isPending, startTransition] = useTransition();
+  const variantSelectId = useId();
+  const sessionSelectId = useId();
   const idempotencyKey = useRef(crypto.randomUUID());
   const membershipIdempotencyKey = useRef(crypto.randomUUID());
   const resumeInitialized = useRef(false);
@@ -667,24 +690,40 @@ export function CatalogCheckoutPanel({
     requiresRecordingConsent,
   ]);
 
+  const currency = price?.currency ?? organization.currency;
+  const blocked =
+    (membershipStep ? !canStartMembership : !canPurchase) ||
+    (Boolean(membershipDisclosure) && !membershipPolicyAccepted);
+  const cardNeedsSetup =
+    !organization.paymentsReady &&
+    !membershipIncluded &&
+    (paymentMethod === "card" || membershipStep);
+  const totalWords = membershipIncluded
+    ? "Included"
+    : paymentMethod === "credit"
+      ? `${creditTotal} credits`
+      : money(checkoutTotal, currency);
+
   return (
-    <aside className="catalog-checkout-panel" id="purchase">
-      <header>
-        <span>Choose your option</span>
+    <section aria-labelledby="ck-purchase" className="ck-summary" id="purchase">
+      <header className="ck-between">
+        <h2 className="ck-h2" id="ck-purchase">
+          Choose your option
+        </h2>
         {(complete || membershipIncluded) && (
-          <small className="catalog-checkout-state">
+          <Chip kind="status" tone="positive">
             {complete
               ? completionMode === "cash-reservation"
                 ? "Reserved"
                 : "Confirmed"
               : "Included"}
-          </small>
+          </Chip>
         )}
       </header>
       {membershipIncluded && (
-        <div className="catalog-membership-benefit">
-          <Check size={18} />
-          <span>
+        <p className="ck-fact">
+          <Icon name="check" />
+          <span className="ck-option__text">
             <strong>No payment needed.</strong>
             <small>
               This booking is included in your active membership
@@ -694,7 +733,7 @@ export function CatalogCheckoutPanel({
               .
             </small>
           </span>
-        </div>
+        </p>
       )}
       {customerPaymentSchedule && (
         <PaymentScheduleCard schedule={customerPaymentSchedule} />
@@ -715,9 +754,13 @@ export function CatalogCheckoutPanel({
           />
         )}
       {item.variants.length > 1 && (
-        <label>
-          <span>Choose an option</span>
+        <div className="td-field">
+          <label className="td-field__label" htmlFor={variantSelectId}>
+            Choose an option
+          </label>
           <select
+            className="ck-select"
+            id={variantSelectId}
             onChange={(event) => {
               setVariantId(event.target.value);
               setSelectedPriceId("");
@@ -730,15 +773,18 @@ export function CatalogCheckoutPanel({
               </option>
             ))}
           </select>
-        </label>
+        </div>
       )}
       {fixedSession && (
-        <label className="catalog-session-choice">
-          <span>
-            <CalendarClock aria-hidden size={17} /> Choose your session
-          </span>
+        <div className="td-field">
+          <label className="td-field__label" htmlFor={sessionSelectId}>
+            Choose your session
+          </label>
           <select
+            aria-describedby={`${sessionSelectId}-hint`}
+            className="ck-select"
             disabled={item.upcomingOccurrences.length === 0}
+            id={sessionSelectId}
             onChange={(event) => setOccurrenceId(event.target.value)}
             value={occurrenceId}
           >
@@ -763,38 +809,32 @@ export function CatalogCheckoutPanel({
               ))
             )}
           </select>
-          <small>
+          <p className="td-field__hint" id={`${sessionSelectId}-hint`}>
             Times only appear when the required coaching team is available.
-          </small>
-        </label>
+          </p>
+        </div>
       )}
       {requiresRecordingConsent && (
-        <button
-          aria-checked={recordingConsentAccepted}
-          className={`catalog-recording-consent ${recordingConsentAccepted ? "active" : ""}`}
-          onClick={() => setRecordingConsentAccepted((accepted) => !accepted)}
-          role="checkbox"
-          type="button"
-        >
-          <span className="catalog-membership-check">
-            {recordingConsentAccepted && <Check size={16} />}
-          </span>
-          <span>
-            <strong>Recording and transcript notice</strong>
-            <small>
-              I understand this coaching session is configured to record and
-              transcribe the Google Meet. Duna stores the recording, transcript,
-              AI summary, and action items with this session record.
-            </small>
-          </span>
-        </button>
+        <div className="ck-doc">
+          <Checkbox
+            checked={recordingConsentAccepted}
+            description="I understand this coaching session is configured to record and transcribe the Google Meet. Duna stores the recording, transcript, AI summary, and action items with this session record."
+            label="Recording and transcript notice"
+            onCheckedChange={(checked) =>
+              setRecordingConsentAccepted(checked === true)
+            }
+          />
+        </div>
       )}
       {!membershipIncluded &&
         paymentMethod === "card" &&
         cardPrices.length > 1 && (
-          <div className="catalog-billing-options">
-            <span>Choose how to join</span>
-            <div>
+          <div className="ck-stack">
+            <div
+              aria-label="Choose how to join"
+              className="ck-options"
+              role="radiogroup"
+            >
               {cardPrices.map((candidate) => {
                 const active = candidate.id === cardPrice?.id;
                 const interval =
@@ -805,19 +845,15 @@ export function CatalogCheckoutPanel({
                       : "Pay once";
                 return (
                   <button
-                    className={active ? "active" : ""}
+                    aria-checked={active}
+                    className="ck-option ck-option--plain"
                     key={candidate.id}
                     onClick={() => setSelectedPriceId(candidate.id)}
+                    role="radio"
                     type="button"
                   >
-                    <span>
-                      <strong>
-                        {interval}
-                        {candidate.recurringInterval === "year" &&
-                        annualSavingsPercent > 0 ? (
-                          <b>Save {annualSavingsPercent}%</b>
-                        ) : null}
-                      </strong>
+                    <span className="ck-option__text">
+                      <strong>{interval}</strong>
                       <small>
                         {money(
                           candidate.amountMinor ?? 0,
@@ -833,29 +869,42 @@ export function CatalogCheckoutPanel({
                             : ""}
                       </small>
                     </span>
-                    <i aria-hidden />
+                    {candidate.recurringInterval === "year" &&
+                    annualSavingsPercent > 0 ? (
+                      <Chip kind="status" tone="positive">
+                        Save {annualSavingsPercent}%
+                      </Chip>
+                    ) : (
+                      <span />
+                    )}
                   </button>
                 );
               })}
             </div>
             {cardPrice?.recurringInterval === "year" ? (
-              <small className="catalog-annual-prepay-note">
+              <p className="ck-copy">
                 The full 12-month membership is paid now. Every monthly credit
                 and included-booking allowance for the year is issued upfront.
-              </small>
+              </p>
             ) : null}
           </div>
         )}
       {!membershipIncluded && (
-        <div className="catalog-payment-methods">
+        <div
+          aria-label="Payment method"
+          className="ck-options"
+          role="radiogroup"
+        >
           {item.allowCard && (
             <button
-              className={paymentMethod === "card" ? "active" : ""}
+              aria-checked={paymentMethod === "card"}
+              className="ck-option"
               onClick={() => setPaymentMethod("card")}
+              role="radio"
               type="button"
             >
-              <CreditCard size={18} />
-              <span>
+              <Icon name="card" />
+              <span className="ck-option__text">
                 <strong>Card</strong>
                 <small>
                   {cardPrice?.amountMinor !== undefined
@@ -870,15 +919,17 @@ export function CatalogCheckoutPanel({
           )}
           {item.allowCredits && (
             <button
-              className={paymentMethod === "credit" ? "active" : ""}
+              aria-checked={paymentMethod === "credit"}
+              className="ck-option"
               onClick={() => {
                 setPaymentMethod("credit");
                 setPaymentOption("upfront");
               }}
+              role="radio"
               type="button"
             >
-              <WalletCards size={18} />
-              <span>
+              <Icon name="credit-pack" />
+              <span className="ck-option__text">
                 <strong>{organization.name} credits</strong>
                 <small>{walletCredits} available</small>
               </span>
@@ -886,15 +937,17 @@ export function CatalogCheckoutPanel({
           )}
           {item.allowCash && (
             <button
-              className={paymentMethod === "cash" ? "active" : ""}
+              aria-checked={paymentMethod === "cash"}
+              className="ck-option"
               onClick={() => {
                 setPaymentMethod("cash");
                 setPaymentOption("upfront");
               }}
+              role="radio"
               type="button"
             >
-              <Banknote size={18} />
-              <span>
+              <Icon name="pay" />
+              <span className="ck-option__text">
                 <strong>Cash</strong>
                 <small>
                   {cashPrice?.amountMinor !== undefined
@@ -910,76 +963,60 @@ export function CatalogCheckoutPanel({
         </div>
       )}
       {!membershipIncluded && installmentsAvailable ? (
-        <div className="catalog-payment-plan-choice">
-          <span>Choose how to pay</span>
-          <div>
+        <div className="ck-stack">
+          <div
+            aria-label="Choose how to pay"
+            className="ck-options"
+            role="radiogroup"
+          >
             <button
-              className={paymentOption === "upfront" ? "active" : ""}
+              aria-checked={paymentOption === "upfront"}
+              className="ck-option ck-option--plain"
               onClick={() => setPaymentOption("upfront")}
+              role="radio"
               type="button"
             >
-              <span>
+              <span className="ck-option__text">
                 <strong>Pay upfront</strong>
-                <small>
-                  {money(
-                    upfrontUnitMinor,
-                    price?.currency ?? organization.currency,
-                  )}
-                </small>
+                <small>{money(upfrontUnitMinor, currency)}</small>
               </span>
               {installmentIncreasePercent > 0 ? (
-                <b>Save {installmentIncreasePercent}%</b>
-              ) : null}
+                <Chip kind="status" tone="positive">
+                  Save {installmentIncreasePercent}%
+                </Chip>
+              ) : (
+                <span />
+              )}
             </button>
             <button
-              className={paymentOption === "installments" ? "active" : ""}
+              aria-checked={paymentOption === "installments"}
+              className="ck-option ck-option--plain"
               onClick={() => setPaymentOption("installments")}
+              role="radio"
               type="button"
             >
-              <span>
+              <span className="ck-option__text">
                 <strong>{installmentCount} monthly payments</strong>
-                <small>
-                  {money(
-                    installmentAmountMinor,
-                    price?.currency ?? organization.currency,
-                  )}{" "}
-                  each
-                </small>
+                <small>{money(installmentAmountMinor, currency)} each</small>
               </span>
-              <b>
-                {money(
-                  payOverTimeUnitMinor,
-                  price?.currency ?? organization.currency,
-                )}{" "}
-                total
-              </b>
+              <span className="ck-money">
+                {money(payOverTimeUnitMinor, currency)} total
+              </span>
             </button>
           </div>
-          <small>
+          <p className="ck-copy">
             Future payments are automatic. By choosing installments, you
             authorize the full fixed schedule shown above; the plan ends after
             payment {installmentCount}.
-          </small>
+          </p>
         </div>
       ) : null}
       {membershipStep && (
-        <button
-          aria-checked={addMembership}
-          className={`catalog-membership-add ${addMembership ? "active" : ""}`}
-          onClick={() => setAddMembership((current) => !current)}
-          role="checkbox"
-          type="button"
-        >
-          <span className="catalog-membership-check">
-            {addMembership && <Check size={16} />}
-          </span>
-          <span>
-            <strong>
-              Add {membershipOffer?.title ?? `${organization.name} membership`}
-            </strong>
-            <small>
-              Required for this purchase
-              {membershipPrice?.amountMinor !== undefined
+        <div className="ck-doc">
+          <Checkbox
+            checked={addMembership}
+            description={`Required for this purchase${
+              membershipPrice?.amountMinor !== undefined
                 ? ` · ${money(
                     membershipPrice.amountMinor,
                     membershipPrice.currency ?? organization.currency,
@@ -988,14 +1025,16 @@ export function CatalogCheckoutPanel({
                       ? ` / ${membershipPrice.recurringInterval}`
                       : ""
                   }`
-                : ""}
-            </small>
-          </span>
-        </button>
+                : ""
+            }`}
+            label={`Add ${membershipOffer?.title ?? `${organization.name} membership`}`}
+            onCheckedChange={(checked) => setAddMembership(checked === true)}
+          />
+        </div>
       )}
       {item.type === "good" && (
-        <div className="catalog-quantity">
-          <span>
+        <div className="ck-between">
+          <span className="ck-option__text">
             <strong>Quantity</strong>
             <small>
               {tracksInventory
@@ -1003,104 +1042,115 @@ export function CatalogCheckoutPanel({
                 : "Prepared after purchase"}
             </small>
           </span>
-          <div>
-            <button
-              aria-label="Decrease quantity"
+          <div className="ck-stepper">
+            <IconButton
               disabled={quantity <= 1}
+              label="Decrease quantity"
               onClick={() => setQuantity((current) => Math.max(1, current - 1))}
-              type="button"
+              variant="outline"
             >
-              <Minus size={15} />
-            </button>
-            <strong>{quantity}</strong>
-            <button
-              aria-label="Increase quantity"
+              <Icon name="minus" />
+            </IconButton>
+            <output aria-label="Quantity" aria-live="polite">
+              {quantity}
+            </output>
+            <IconButton
               disabled={
                 quantity >=
                 (tracksInventory
                   ? Math.min(50, variant?.availableQuantity ?? 0)
                   : 50)
               }
+              label="Increase quantity"
               onClick={() => setQuantity((current) => current + 1)}
-              type="button"
+              variant="outline"
             >
-              <Plus size={15} />
-            </button>
+              <Icon name="plus" />
+            </IconButton>
           </div>
         </div>
       )}
       {!membershipIncluded && paymentMethod === "card" ? (
-        <label className="catalog-promo-code">
-          <span>
-            <BadgePercent aria-hidden size={17} /> Promo code
-          </span>
-          <input
+        <Field
+          hint="Eligibility and limits are checked before payment."
+          label="Promo code"
+          optional
+        >
+          <Input
             autoCapitalize="characters"
             maxLength={48}
-            onChange={(event) => setPromoCode(event.target.value.toUpperCase())}
+            onValueChange={(value) =>
+              setPromoCode(String(value ?? "").toUpperCase())
+            }
             placeholder="Enter code"
             value={promoCode}
           />
-          <small>Eligibility and limits are checked before payment.</small>
-        </label>
+        </Field>
       ) : null}
-      <div className="catalog-checkout-total">
-        <span>
-          {membershipIncluded
-            ? "Member benefit"
-            : dunaServiceFeeEligible
-              ? dunaServiceFeeWaived
-                ? "Total · Premium fee waiver"
-                : "Total · includes 7.5% Duna fee"
-              : "Total"}
-        </span>
-        <strong>
-          {membershipIncluded
-            ? "Included"
-            : paymentMethod === "credit"
-              ? `${creditTotal} credits`
-              : money(checkoutTotal, price?.currency ?? organization.currency)}
-        </strong>
-      </div>
+      <dl className="ck-lines">
+        <div className="ck-lines__total">
+          <dt>
+            {membershipIncluded
+              ? "Member benefit"
+              : dunaServiceFeeEligible
+                ? dunaServiceFeeWaived
+                  ? "Total · Premium fee waiver"
+                  : "Total · includes 7.5% Duna fee"
+                : "Total"}
+          </dt>
+          <dd>{totalWords}</dd>
+        </div>
+      </dl>
       {notice && (
-        <p
-          className={
-            complete || resumingCheckout ? "catalog-checkout-success" : ""
-          }
+        <Notice
           role="status"
+          tone={complete || resumingCheckout ? "positive" : "info"}
         >
-          {(complete || resumingCheckout) && <Check size={16} />}
           {notice}
-        </p>
+        </Notice>
       )}
+      {resumingCheckout ? (
+        <Progress aria-label="Returning to secure checkout" value={null} />
+      ) : null}
       {membershipDisclosure && (
-        <label className="catalog-membership-consent">
-          <input
+        <div className="ck-doc">
+          <Checkbox
             checked={membershipPolicyAccepted}
-            onChange={(event) =>
-              setMembershipPolicyAccepted(event.target.checked)
+            description={membershipDisclosure}
+            label="I agree to the membership terms."
+            onCheckedChange={(checked) =>
+              setMembershipPolicyAccepted(checked === true)
             }
-            type="checkbox"
           />
-          <span>
-            <strong>I agree to the membership terms.</strong>
-            <small>{membershipDisclosure}</small>
-          </span>
-        </label>
+        </div>
       )}
-      <button
-        className="catalog-checkout-button"
-        disabled={
-          (membershipStep ? !canStartMembership : !canPurchase) ||
-          (Boolean(membershipDisclosure) && !membershipPolicyAccepted) ||
-          isPending ||
-          complete
+      {cardNeedsSetup ? (
+        <NotConfigured
+          compact
+          feature="Card payment at this club"
+          owner={organization.name}
+        />
+      ) : null}
+      <Button
+        block
+        className="ck-pay"
+        data-agent-confirm={
+          membershipStep
+            ? `Starts the membership purchase at ${organization.name}`
+            : paymentMethod === "cash"
+              ? `Reserves ${item.title} to pay ${organization.name} in person`
+              : paymentMethod === "credit"
+                ? `Uses ${creditTotal} ${organization.name} credits for ${item.title}`
+                : `Continues to payment of ${totalWords} for ${item.title}`
         }
+        disabled={blocked || complete}
+        loading={isPending}
         onClick={() => {
           if (membershipStep) startMembershipCheckout();
           else startCheckout();
         }}
-        type="button"
+        size="lg"
+        variant="primary"
       >
         {isPending
           ? "Preparing…"
@@ -1117,9 +1167,9 @@ export function CatalogCheckoutPanel({
                   : paymentMethod === "credit"
                     ? `Use ${creditTotal} credits`
                     : "Continue to payment"}
-      </button>
+      </Button>
       {paymentMethod === "cash" && (
-        <p>
+        <p className="ck-copy">
           Duna records a 24-hour reservation. Pay {organization.name} directly
           in person; the organization confirms the payment.
         </p>
@@ -1127,24 +1177,41 @@ export function CatalogCheckoutPanel({
       {!canPurchase &&
         paymentMethod === "credit" &&
         walletCredits < creditTotal && (
-          <p>
+          <p className="ck-copy" role="status">
             You need {creditTotal - walletCredits} more {organization.name}{" "}
             credits.
           </p>
         )}
       {membershipStep && !membershipOffer && (
-        <p>
+        <p className="ck-copy" role="status">
           {organization.name} needs to publish a membership before this product
           can be purchased.
         </p>
       )}
-      <p className="catalog-payment-expectation">
+      {tracksInventory && !available ? (
+        <p className="ck-copy" role="status">
+          Only {variant?.availableQuantity ?? 0} left. Lower the quantity to
+          continue.
+        </p>
+      ) : null}
+      <p className="ck-trust">
+        <Icon name="policy" size="inline" />
         {paymentMethod === "card"
           ? "Pay by card, Link, or a saved payment method."
           : paymentMethod === "credit"
             ? `${organization.name} credits stay with this club.`
             : `Reserve now; ${organization.name} collects payment in person.`}
       </p>
-    </aside>
+      {complete ? (
+        <div className="ck-actions">
+          <Button href="/app/play" variant="secondary">
+            View your plans
+          </Button>
+          <Button href={`/clubs/${organization.slug}`} variant="ghost">
+            Back to {organization.name}
+          </Button>
+        </div>
+      ) : null}
+    </section>
   );
 }

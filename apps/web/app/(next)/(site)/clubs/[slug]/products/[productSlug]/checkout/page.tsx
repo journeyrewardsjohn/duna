@@ -1,9 +1,10 @@
+import "@/components/checkout/checkout.css";
+import "@/components/waiver/waiver.css";
+
+import { Button, SectionHeadline, Surface } from "@duna/ui/tideline";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CatalogCheckoutPanel } from "@/components/catalog-checkout-panel";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
+import { CatalogCheckoutPanel } from "@/components/checkout/catalog-checkout-panel";
 import { getServerCaller } from "@/lib/api";
 
 /**
@@ -90,13 +91,20 @@ export default async function CatalogCheckoutPage({
     : [[], []];
   const brandName = storefront.theme.brandDisplayName ?? storefront.name;
   return (
-    <main className="standard-page checkout-page" data-zone="editorial">
-      <SiteHeader />
-      <Link href={`/clubs/${slug}/products/${productSlug}`}>
-        Back to {item.title}
-      </Link>
-      <h1>{item.title}</h1>
-      <p>{brandName}</p>
+    <main className="ck-page ck-page--narrow" id="main" tabIndex={-1}>
+      <Surface as="section" className="ck-hero" variant="tide">
+        <SectionHeadline level={1}>{item.title}</SectionHeadline>
+        <p>{brandName}</p>
+        <div className="ck-actions">
+          <Button
+            href={`/clubs/${slug}/products/${productSlug}`}
+            size="sm"
+            variant="light"
+          >
+            Back to {item.title}
+          </Button>
+        </div>
+      </Surface>
       <CatalogCheckoutPanel
         dunaServiceFeeWaived={playerSettings?.dunaPlus.active ?? false}
         initialCheckoutSessionId={
@@ -131,7 +139,6 @@ export default async function CatalogCheckoutPage({
         resumeCheckout={query.resume_checkout === "1"}
         walletCredits={walletCredits}
       />
-      <SiteFooter />
     </main>
   );
 }

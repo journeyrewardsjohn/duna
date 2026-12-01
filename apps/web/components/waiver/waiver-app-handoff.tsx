@@ -1,8 +1,14 @@
 "use client";
 
-import { Smartphone } from "lucide-react";
+import { Icon } from "@duna/ui/icons";
+import { Button } from "@duna/ui/tideline";
 import { useEffect } from "react";
 
+/**
+ * Opens the same waiver in the Duna app. On a phone it tries once on
+ * arrival; if the app is not installed this page stays, and is the
+ * dependable way to sign in a browser.
+ */
 export function WaiverAppHandoff({
   organizationId,
   waiverDocumentId,
@@ -32,8 +38,12 @@ export function WaiverAppHandoff({
   }, []); // Link fields are immutable for the lifetime of this page.
 
   return (
-    <button className="waiver-app-handoff" onClick={openInApp} type="button">
-      <Smartphone aria-hidden size={16} /> Open in the Duna app
-    </button>
+    <Button
+      icon={<Icon name="phone-bubble" />}
+      onClick={openInApp}
+      variant="secondary"
+    >
+      Open in the Duna app
+    </Button>
   );
 }

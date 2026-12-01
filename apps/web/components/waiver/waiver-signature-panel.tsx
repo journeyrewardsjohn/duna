@@ -1,9 +1,17 @@
 "use client";
 
+/**
+ * The participation waiver a person signs after a purchase, or from the link
+ * at `/waivers/complete`. The steps are the ones the record needs, unchanged:
+ * the full document shown inline and scrolled to its end, the key sections
+ * verified, the typed legal name where a signature is required, then one
+ * press to sign. Another required signer gets a link to finish their part.
+ */
 import type { WaiverRequirement } from "@duna/api";
-import { Check, Copy, Send, ShieldCheck } from "lucide-react";
+import { Icon } from "@duna/ui/icons";
+import { Button, Field, FilterChip, Input, Notice } from "@duna/ui/tideline";
 import { useRef, useState, useTransition } from "react";
-import { executeWaiverAction } from "@/app/(legacy)/clubs/[slug]/products/[productSlug]/actions";
+import { executeWaiverAction } from "@/app/(next)/(site)/clubs/[slug]/products/[productSlug]/checkout/actions";
 import { MarkdownContent } from "./markdown-content";
 
 type SignerRole =
@@ -34,6 +42,7 @@ export function WaiverSignaturePanel({
     readonly SignerRole[]
   >([]);
   const [message, setMessage] = useState<string>();
+  const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
   const readerRef = useRef<HTMLDivElement>(null);
   const requirement = requirements[currentIndex];
@@ -59,6 +68,7 @@ export function WaiverSignaturePanel({
     setTypedLegalName("");
     setRemainingSignerRoles([]);
     setMessage(undefined);
+    setFailed(false);
     readerRef.current?.scrollTo({ top: 0 });
   };
 
@@ -91,6 +101,7 @@ export function WaiverSignaturePanel({
   const sign = () => {
     if (!canSign) return;
     setMessage(undefined);
+    setFailed(false);
     startTransition(async () => {
       const response = await executeWaiverAction({
         organizationId,
@@ -103,6 +114,7 @@ export function WaiverSignaturePanel({
       });
       if (!response.ok) {
         setMessage(response.error);
+        setFailed(true);
         return;
       }
       setRemainingSignerRoles(response.result.remainingSignerRoles);
@@ -116,39 +128,34 @@ export function WaiverSignaturePanel({
   };
 
   return (
-    <section
-      className="waiver-signature-panel"
-      aria-label="Participation waiver"
-    >
-      <header>
-        <ShieldCheck aria-hidden size={21} />
+    <section aria-label="Participation waiver" className="wv">
+      <header className="wv__head">
+        <Icon name="waiver" />
         <div>
-          <span>Required before participation</span>
-          <h3>Complete the participation waiver</h3>
+          <h2>Complete the participation waiver</h2>
           <p>
-            Your purchase is confirmed. Complete this before the player arrives
-            or takes part in the activity.
+            Required before participation. Your purchase is confirmed. Complete
+            this before the player arrives or takes part in the activity.
           </p>
         </div>
       </header>
       {requirements.length > 1 && (
-        <div className="waiver-signature-panel__documents" role="tablist">
+        <div aria-label="Documents to sign" className="wv__tabs" role="group">
           {requirements.map((item, index) => (
-            <button
-              aria-selected={index === currentIndex}
+            <FilterChip
               key={item.documentId}
-              onClick={() => changeRequirement(index)}
-              role="tab"
-              type="button"
+              onPressedChange={() => changeRequirement(index)}
+              pressed={index === currentIndex}
             >
-              {item.complete && <Check aria-hidden size={14} />}
+              {item.complete ? "Signed: " : ""}
               {item.title}
-            </button>
+            </FilterChip>
           ))}
         </div>
       )}
       <div
-        className="waiver-signature-panel__reader"
+        aria-label={`${requirement.title}: full text`}
+        className="wv__reader"
         onScroll={(event) => {
           const target = event.currentTarget;
           if (
@@ -159,72 +166,94 @@ export function WaiverSignaturePanel({
           }
         }}
         ref={readerRef}
+        role="region"
         tabIndex={0}
       >
-        <MarkdownContent>{requirement.markdown}</MarkdownContent>
+        <MarkdownContent className="wv-doc">
+          {requirement.markdown}
+        </MarkdownContent>
       </div>
-      <p className="waiver-signature-panel__scroll-status">
-        {scrolledToEnd
-          ? "Full document reviewed. Verify the key sections to continue."
-          : "Scroll to the end of the full waiver to continue."}
+      <p aria-live="polite" className="wv__status">
+        <Icon name={scrolledToEnd ? "check" : "info"} size="inline" />
+        <span>
+          {scrolledToEnd
+            ? "Full document reviewed. Verify the key sections to continue."
+            : "Scroll to the end of the full waiver to continue."}
+        </span>
       </p>
       {!verified ? (
-        <button
-          className="waiver-signature-panel__verify"
-          disabled={!scrolledToEnd}
-          onClick={() => setVerified(true)}
-          type="button"
-        >
-          <Check aria-hidden size={17} /> {verificationLabel}
-        </button>
+        <div className="wv__actions">
+          <Button
+            disabled={!scrolledToEnd}
+            icon={<Icon name="check" />}
+            onClick={() => setVerified(true)}
+            variant="secondary"
+          >
+            {verificationLabel}
+          </Button>
+        </div>
       ) : (
-        <p className="waiver-signature-panel__verified" role="status">
-          <Check aria-hidden size={17} /> Key sections verified. Add the legal
-          name for the final signature.
+        <p className="wv__status" role="status">
+          <Icon name="success" size="inline" />
+          <span>
+            Key sections verified. Add the legal name for the final signature.
+          </span>
         </p>
       )}
       {verified && requirement.requiresSignature && (
-        <label className="waiver-signature-panel__name">
-          <span>Type your full legal name to sign</span>
-          <input
-            onChange={(event) => setTypedLegalName(event.target.value)}
+        <Field label="Type your full legal name to sign">
+          <Input
+            autoComplete="name"
+            onValueChange={(value) => setTypedLegalName(String(value ?? ""))}
             placeholder="Full legal name"
             value={typedLegalName}
           />
-        </label>
+        </Field>
       )}
       {verified && (
-        <button disabled={!canSign || pending} onClick={sign} type="button">
-          {pending
-            ? "Recording signature…"
-            : requirement.requiresSignature
+        <div className="wv__actions">
+          <Button
+            data-agent-confirm={`Signs ${requirement.title}`}
+            disabled={!canSign}
+            loading={pending}
+            onClick={sign}
+            variant="primary"
+          >
+            {requirement.requiresSignature
               ? "Sign and agree"
               : "Record acknowledgement"}
-        </button>
+          </Button>
+        </div>
       )}
       {remainingSignerRoles.length > 0 && (
-        <div className="waiver-signature-panel__share">
+        <div className="wv__share">
           <strong>Another signature is required</strong>
           <p>
             Send a secure link to finish this player’s waiver on web or Duna.
           </p>
-          {remainingSignerRoles.map((role) => (
-            <button
-              key={role}
-              onClick={() => void shareCompletionLink(role)}
-              type="button"
-            >
-              {supportsShare ? (
-                <Send aria-hidden size={16} />
-              ) : (
-                <Copy aria-hidden size={16} />
-              )}
-              Send to {signerLabel(role)}
-            </button>
-          ))}
+          <div className="wv__actions">
+            {remainingSignerRoles.map((role) => (
+              <Button
+                icon={<Icon name={supportsShare ? "send" : "connect"} />}
+                key={role}
+                onClick={() => void shareCompletionLink(role)}
+                size="sm"
+                variant="secondary"
+              >
+                Send to {signerLabel(role)}
+              </Button>
+            ))}
+          </div>
         </div>
       )}
-      {message && <p role="status">{message}</p>}
+      {message ? (
+        <Notice
+          role={failed ? "alert" : "status"}
+          tone={failed ? "danger" : "positive"}
+        >
+          {message}
+        </Notice>
+      ) : null}
     </section>
   );
 }
