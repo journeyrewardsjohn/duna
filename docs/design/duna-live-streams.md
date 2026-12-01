@@ -47,14 +47,22 @@ the club can remove any stream, and the event's filming consent.
 
 ## Who may add, and who decides
 
-Set per event by the club running it:
+Decided by the owner, 30 November 2026: by default a stream may be added by
 
-- only the club;
-- players in the match and their guardians (my proposed default);
-- anyone signed in, with the club's approval before it shows.
+- the players in the match (and a guardian of a player in it);
+- the club running the event (its admins and staff);
+- any Duna Premium member.
 
-Every stream records who added it and when. The club can remove one at once,
-and removal is logged. Reports go to the club and to Duna's safety queue.
+A stream added by someone who is not a participant, not the parent or guardian
+of a participant and not an admin of the club is a **Fan video**. It carries
+that label wherever it appears and has lower priority: participant and club
+streams come first in the angles strip and are chosen as the default angle; fan
+videos follow, newest live first.
+
+The club can narrow this per event (club only; participants and club) and can
+require its approval before a fan video shows. Every stream records who added
+it and when. The club can remove one at once, and removal is logged. Reports go
+to the club and to Duna's safety queue.
 
 ## Junior matches
 
@@ -67,7 +75,9 @@ Off by default. When a club turns it on:
 
 ## Open decisions for the owner
 
-- The default for who may add a stream (club only, or people in the match).
+- Whether Premium members may add fan videos to junior matches. Until the
+  owner says yes, the junior rule above stands: club and verified guardians
+  only.
 - Which services are on the allow-list for pasted links.
 - Whether a "Film with Duna" recording is offered to both teams afterwards for
   analysis by default.
