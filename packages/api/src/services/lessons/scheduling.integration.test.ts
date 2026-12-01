@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@duna/db", async (importOriginal) => ({
@@ -171,9 +179,9 @@ describe("a lesson bought without a time", () => {
       limit: 10,
       now,
     });
-    expect(
-      bookings.some((entry) => entry.startsAt === booking.startsAt),
-    ).toBe(true);
+    expect(bookings.some((entry) => entry.startsAt === booking.startsAt)).toBe(
+      true,
+    );
   });
 
   it("a time one player took is gone for the next; with a second coach it is still open with that coach", async () => {

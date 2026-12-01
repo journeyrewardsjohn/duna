@@ -1,0 +1,33 @@
+/*
+ * A required part of a checkout that the pay button points at (PAY-FOLLOW):
+ * the outline and the words under it. Shared by the catalog, event, court
+ * and lesson pages. Tokens only, in the `app` layer.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    /* ---------- The pay button points at what is missing ---------- */
+
+    .ck-required {
+      scroll-margin-block-start: 96px;
+
+      &:focus {
+        outline: none;
+      }
+
+      &[data-pointed] {
+        border-radius: var(--td-radius-field);
+        outline: 2px solid var(--td-danger);
+        outline-offset: 6px;
+      }
+    }
+
+    .ck-needed {
+      margin: var(--td-space-2) 0 0;
+      color: var(--td-danger);
+      font: var(--td-type-meta);
+      font-weight: 600;
+    }
+  }
+}

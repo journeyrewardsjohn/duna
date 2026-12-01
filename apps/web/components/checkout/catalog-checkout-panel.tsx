@@ -26,7 +26,10 @@ import {
   NotConfigured,
   Progress,
 } from "@duna/ui/tideline";
-import { payButton, type CheckoutRequirement } from "@duna/tideline-core/pay-button";
+import {
+  payButton,
+  type CheckoutRequirement,
+} from "@duna/tideline-core/pay-button";
 import {
   creditChange,
   purchaseConfirmation,
@@ -889,9 +892,7 @@ export function CatalogCheckoutPanel({
       ? `${creditTotal} credits`
       : money(checkoutTotal, currency);
 
-  const waiverToSign = (
-    requirementsToSign: readonly WaiverRequirement[],
-  ) =>
+  const waiverToSign = (requirementsToSign: readonly WaiverRequirement[]) =>
     requirementsToSign.some((requirement) => !requirement.complete) ? (
       <div className="ck-summary">
         <WaiverSignaturePanel
@@ -954,9 +955,7 @@ export function CatalogCheckoutPanel({
             ...(directions
               ? [{ label: "Directions", href: directions, external: true }]
               : []),
-            ...(booking
-              ? [{ label: "Your bookings", href: "/app/play" }]
-              : []),
+            ...(booking ? [{ label: "Your bookings", href: "/app/play" }] : []),
             {
               label: `Back to ${organization.name}`,
               href: `/clubs/${organization.slug}`,
@@ -996,516 +995,522 @@ export function CatalogCheckoutPanel({
           nextHref="#purchase"
         />
       ) : null}
-    <section aria-labelledby="ck-purchase" className="ck-summary" id="purchase">
-      <header className="ck-between">
-        <h2 className="ck-h2" id="ck-purchase">
-          Choose your option
-        </h2>
-        {(complete || membershipIncluded) && (
-          <Chip kind="status" tone="positive">
-            {complete
-              ? completionMode === "cash-reservation"
-                ? "Reserved"
-                : "Confirmed"
-              : "Included"}
-          </Chip>
-        )}
-      </header>
-      {membershipIncluded && (
-        <p className="ck-fact">
-          <Icon name="check" />
-          <span className="ck-option__text">
-            <strong>No payment needed.</strong>
-            <small>
-              This booking is included in your active membership
-              {membershipRemainingBookings !== undefined
-                ? ` · ${membershipRemainingBookings} left this cycle`
-                : ""}
-              .
-            </small>
-          </span>
-        </p>
-      )}
-      {customerPaymentSchedule && (
-        <PaymentScheduleCard schedule={customerPaymentSchedule} />
-      )}
-      {(complete || membershipComplete) &&
-        (membershipComplete
-          ? membershipWaiverRequirements
-          : itemWaiverRequirements
-        ).some((requirement) => !requirement.complete) && (
-          <WaiverSignaturePanel
-            onSigned={() => window.location.reload()}
-            organizationId={organization.id}
-            requirements={
-              membershipComplete
-                ? membershipWaiverRequirements
-                : itemWaiverRequirements
-            }
-          />
-        )}
-      {item.variants.length > 1 && (
-        <div className="td-field">
-          <label className="td-field__label" htmlFor={variantSelectId}>
-            Choose an option
-          </label>
-          <select
-            className="ck-select"
-            id={variantSelectId}
-            onChange={(event) => {
-              setVariantId(event.target.value);
-              setSelectedPriceId("");
-            }}
-            value={variant?.id}
-          >
-            {item.variants.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.title}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-      {fixedSession && (
-        <div className="td-field ck-required" {...required("session")}>
-          <label className="td-field__label" htmlFor={sessionSelectId}>
-            Choose your session
-          </label>
-          <select
-            aria-describedby={`${sessionSelectId}-hint`}
-            className="ck-select"
-            disabled={item.upcomingOccurrences.length === 0}
-            id={sessionSelectId}
-            onChange={(event) => setOccurrenceId(event.target.value)}
-            value={occurrenceId}
-          >
-            {item.upcomingOccurrences.length === 0 ? (
-              <option value="">No coach-supported times available</option>
-            ) : (
-              item.upcomingOccurrences.map((occurrence) => (
-                <option key={occurrence.key} value={occurrence.key}>
-                  {new Intl.DateTimeFormat("en-US", {
-                    weekday: "short",
-                    month: "short",
-                    day: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                    timeZone: occurrence.timezone,
-                    timeZoneName: "short",
-                  }).format(new Date(occurrence.startsAt))}
-                  {occurrence.availableCoaches.length === 1
-                    ? ` · ${occurrence.availableCoaches[0]?.displayName}`
-                    : ""}
-                </option>
-              ))
-            )}
-          </select>
-          <p className="td-field__hint" id={`${sessionSelectId}-hint`}>
-            Times only appear when the required coaching team is available.
+      <section
+        aria-labelledby="ck-purchase"
+        className="ck-summary"
+        id="purchase"
+      >
+        <header className="ck-between">
+          <h2 className="ck-h2" id="ck-purchase">
+            Choose your option
+          </h2>
+          {(complete || membershipIncluded) && (
+            <Chip kind="status" tone="positive">
+              {complete
+                ? completionMode === "cash-reservation"
+                  ? "Reserved"
+                  : "Confirmed"
+                : "Included"}
+            </Chip>
+          )}
+        </header>
+        {membershipIncluded && (
+          <p className="ck-fact">
+            <Icon name="check" />
+            <span className="ck-option__text">
+              <strong>No payment needed.</strong>
+              <small>
+                This booking is included in your active membership
+                {membershipRemainingBookings !== undefined
+                  ? ` · ${membershipRemainingBookings} left this cycle`
+                  : ""}
+                .
+              </small>
+            </span>
           </p>
-          {needed("session")}
-        </div>
-      )}
-      {requiresRecordingConsent && (
-        <div className="ck-doc ck-required" {...required("recording")}>
-          <Checkbox
-            checked={recordingConsentAccepted}
-            description="I understand this coaching session is configured to record and transcribe the Google Meet. Duna stores the recording, transcript, AI summary, and action items with this session record."
-            label="Recording and transcript notice"
-            onCheckedChange={(checked) =>
-              setRecordingConsentAccepted(checked === true)
-            }
-          />
-          {needed("recording")}
-        </div>
-      )}
-      {!membershipIncluded &&
-        paymentMethod === "card" &&
-        cardPrices.length > 1 && (
-          <div className="ck-stack">
-            <div
-              aria-label="Choose how to join"
-              className="ck-options"
-              role="radiogroup"
+        )}
+        {customerPaymentSchedule && (
+          <PaymentScheduleCard schedule={customerPaymentSchedule} />
+        )}
+        {(complete || membershipComplete) &&
+          (membershipComplete
+            ? membershipWaiverRequirements
+            : itemWaiverRequirements
+          ).some((requirement) => !requirement.complete) && (
+            <WaiverSignaturePanel
+              onSigned={() => window.location.reload()}
+              organizationId={organization.id}
+              requirements={
+                membershipComplete
+                  ? membershipWaiverRequirements
+                  : itemWaiverRequirements
+              }
+            />
+          )}
+        {item.variants.length > 1 && (
+          <div className="td-field">
+            <label className="td-field__label" htmlFor={variantSelectId}>
+              Choose an option
+            </label>
+            <select
+              className="ck-select"
+              id={variantSelectId}
+              onChange={(event) => {
+                setVariantId(event.target.value);
+                setSelectedPriceId("");
+              }}
+              value={variant?.id}
             >
-              {cardPrices.map((candidate) => {
-                const active = candidate.id === cardPrice?.id;
-                const interval =
-                  candidate.recurringInterval === "year"
-                    ? "Annual"
-                    : candidate.recurringInterval === "month"
-                      ? "Monthly"
-                      : "Pay once";
-                return (
-                  <button
-                    aria-checked={active}
-                    className="ck-option ck-option--plain"
-                    key={candidate.id}
-                    onClick={() => setSelectedPriceId(candidate.id)}
-                    role="radio"
-                    type="button"
-                  >
-                    <span className="ck-option__text">
-                      <strong>{interval}</strong>
-                      <small>
-                        {money(
-                          candidate.amountMinor ?? 0,
-                          candidate.currency ?? organization.currency,
-                        )}
-                        {candidate.recurringInterval === "year"
-                          ? ` / year · ${money(
-                              Math.round((candidate.amountMinor ?? 0) / 12),
-                              candidate.currency ?? organization.currency,
-                            )}/mo equivalent`
-                          : candidate.recurringInterval
-                            ? ` / ${candidate.recurringInterval}`
-                            : ""}
-                      </small>
-                    </span>
-                    {candidate.recurringInterval === "year" &&
-                    annualSavingsPercent > 0 ? (
-                      <Chip kind="status" tone="positive">
-                        Save {annualSavingsPercent}%
-                      </Chip>
-                    ) : (
-                      <span />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {cardPrice?.recurringInterval === "year" ? (
-              <p className="ck-copy">
-                The full 12-month membership is paid now. Every monthly credit
-                and included-booking allowance for the year is issued upfront.
-              </p>
-            ) : null}
+              {item.variants.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.title}
+                </option>
+              ))}
+            </select>
           </div>
         )}
-      {!membershipIncluded && (
-        <div
-          aria-label="Payment method"
-          className="ck-options"
-          role="radiogroup"
-        >
-          {item.allowCard && (
-            <button
-              aria-checked={paymentMethod === "card"}
-              className="ck-option"
-              onClick={() => setPaymentMethod("card")}
-              role="radio"
-              type="button"
+        {fixedSession && (
+          <div className="td-field ck-required" {...required("session")}>
+            <label className="td-field__label" htmlFor={sessionSelectId}>
+              Choose your session
+            </label>
+            <select
+              aria-describedby={`${sessionSelectId}-hint`}
+              className="ck-select"
+              disabled={item.upcomingOccurrences.length === 0}
+              id={sessionSelectId}
+              onChange={(event) => setOccurrenceId(event.target.value)}
+              value={occurrenceId}
             >
-              <Icon name="card" />
-              <span className="ck-option__text">
-                <strong>Card</strong>
-                <small>
-                  {cardPrice?.amountMinor !== undefined
-                    ? money(
-                        cardPrice?.amountMinor ?? 0,
-                        cardPrice?.currency ?? organization.currency,
-                      )
-                    : "Online"}
-                </small>
-              </span>
-            </button>
+              {item.upcomingOccurrences.length === 0 ? (
+                <option value="">No coach-supported times available</option>
+              ) : (
+                item.upcomingOccurrences.map((occurrence) => (
+                  <option key={occurrence.key} value={occurrence.key}>
+                    {new Intl.DateTimeFormat("en-US", {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                      timeZone: occurrence.timezone,
+                      timeZoneName: "short",
+                    }).format(new Date(occurrence.startsAt))}
+                    {occurrence.availableCoaches.length === 1
+                      ? ` · ${occurrence.availableCoaches[0]?.displayName}`
+                      : ""}
+                  </option>
+                ))
+              )}
+            </select>
+            <p className="td-field__hint" id={`${sessionSelectId}-hint`}>
+              Times only appear when the required coaching team is available.
+            </p>
+            {needed("session")}
+          </div>
+        )}
+        {requiresRecordingConsent && (
+          <div className="ck-doc ck-required" {...required("recording")}>
+            <Checkbox
+              checked={recordingConsentAccepted}
+              description="I understand this coaching session is configured to record and transcribe the Google Meet. Duna stores the recording, transcript, AI summary, and action items with this session record."
+              label="Recording and transcript notice"
+              onCheckedChange={(checked) =>
+                setRecordingConsentAccepted(checked === true)
+              }
+            />
+            {needed("recording")}
+          </div>
+        )}
+        {!membershipIncluded &&
+          paymentMethod === "card" &&
+          cardPrices.length > 1 && (
+            <div className="ck-stack">
+              <div
+                aria-label="Choose how to join"
+                className="ck-options"
+                role="radiogroup"
+              >
+                {cardPrices.map((candidate) => {
+                  const active = candidate.id === cardPrice?.id;
+                  const interval =
+                    candidate.recurringInterval === "year"
+                      ? "Annual"
+                      : candidate.recurringInterval === "month"
+                        ? "Monthly"
+                        : "Pay once";
+                  return (
+                    <button
+                      aria-checked={active}
+                      className="ck-option ck-option--plain"
+                      key={candidate.id}
+                      onClick={() => setSelectedPriceId(candidate.id)}
+                      role="radio"
+                      type="button"
+                    >
+                      <span className="ck-option__text">
+                        <strong>{interval}</strong>
+                        <small>
+                          {money(
+                            candidate.amountMinor ?? 0,
+                            candidate.currency ?? organization.currency,
+                          )}
+                          {candidate.recurringInterval === "year"
+                            ? ` / year · ${money(
+                                Math.round((candidate.amountMinor ?? 0) / 12),
+                                candidate.currency ?? organization.currency,
+                              )}/mo equivalent`
+                            : candidate.recurringInterval
+                              ? ` / ${candidate.recurringInterval}`
+                              : ""}
+                        </small>
+                      </span>
+                      {candidate.recurringInterval === "year" &&
+                      annualSavingsPercent > 0 ? (
+                        <Chip kind="status" tone="positive">
+                          Save {annualSavingsPercent}%
+                        </Chip>
+                      ) : (
+                        <span />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              {cardPrice?.recurringInterval === "year" ? (
+                <p className="ck-copy">
+                  The full 12-month membership is paid now. Every monthly credit
+                  and included-booking allowance for the year is issued upfront.
+                </p>
+              ) : null}
+            </div>
           )}
-          {item.allowCredits && (
-            <button
-              aria-checked={paymentMethod === "credit"}
-              className="ck-option"
-              onClick={() => {
-                setPaymentMethod("credit");
-                setPaymentOption("upfront");
-              }}
-              role="radio"
-              type="button"
-            >
-              <Icon name="credit-pack" />
-              <span className="ck-option__text">
-                <strong>{organization.name} credits</strong>
-                <small>{walletCredits} available</small>
-              </span>
-            </button>
-          )}
-          {item.allowCash && (
-            <button
-              aria-checked={paymentMethod === "cash"}
-              className="ck-option"
-              onClick={() => {
-                setPaymentMethod("cash");
-                setPaymentOption("upfront");
-              }}
-              role="radio"
-              type="button"
-            >
-              <Icon name="pay" />
-              <span className="ck-option__text">
-                <strong>Cash</strong>
-                <small>
-                  {cashPrice?.amountMinor !== undefined
-                    ? money(
-                        cashPrice.amountMinor,
-                        cashPrice.currency ?? organization.currency,
-                      )
-                    : "Pay in person"}
-                </small>
-              </span>
-            </button>
-          )}
-        </div>
-      )}
-      {!membershipIncluded && installmentsAvailable ? (
-        <div className="ck-stack">
+        {!membershipIncluded && (
           <div
-            aria-label="Choose how to pay"
+            aria-label="Payment method"
             className="ck-options"
             role="radiogroup"
           >
-            <button
-              aria-checked={paymentOption === "upfront"}
-              className="ck-option ck-option--plain"
-              onClick={() => setPaymentOption("upfront")}
-              role="radio"
-              type="button"
-            >
-              <span className="ck-option__text">
-                <strong>Pay upfront</strong>
-                <small>{money(upfrontUnitMinor, currency)}</small>
-              </span>
-              {installmentIncreasePercent > 0 ? (
-                <Chip kind="status" tone="positive">
-                  Save {installmentIncreasePercent}%
-                </Chip>
-              ) : (
-                <span />
-              )}
-            </button>
-            <button
-              aria-checked={paymentOption === "installments"}
-              className="ck-option ck-option--plain"
-              onClick={() => setPaymentOption("installments")}
-              role="radio"
-              type="button"
-            >
-              <span className="ck-option__text">
-                <strong>{installmentCount} monthly payments</strong>
-                <small>{money(installmentAmountMinor, currency)} each</small>
-              </span>
-              <span className="ck-money">
-                {money(payOverTimeUnitMinor, currency)} total
-              </span>
-            </button>
+            {item.allowCard && (
+              <button
+                aria-checked={paymentMethod === "card"}
+                className="ck-option"
+                onClick={() => setPaymentMethod("card")}
+                role="radio"
+                type="button"
+              >
+                <Icon name="card" />
+                <span className="ck-option__text">
+                  <strong>Card</strong>
+                  <small>
+                    {cardPrice?.amountMinor !== undefined
+                      ? money(
+                          cardPrice?.amountMinor ?? 0,
+                          cardPrice?.currency ?? organization.currency,
+                        )
+                      : "Online"}
+                  </small>
+                </span>
+              </button>
+            )}
+            {item.allowCredits && (
+              <button
+                aria-checked={paymentMethod === "credit"}
+                className="ck-option"
+                onClick={() => {
+                  setPaymentMethod("credit");
+                  setPaymentOption("upfront");
+                }}
+                role="radio"
+                type="button"
+              >
+                <Icon name="credit-pack" />
+                <span className="ck-option__text">
+                  <strong>{organization.name} credits</strong>
+                  <small>{walletCredits} available</small>
+                </span>
+              </button>
+            )}
+            {item.allowCash && (
+              <button
+                aria-checked={paymentMethod === "cash"}
+                className="ck-option"
+                onClick={() => {
+                  setPaymentMethod("cash");
+                  setPaymentOption("upfront");
+                }}
+                role="radio"
+                type="button"
+              >
+                <Icon name="pay" />
+                <span className="ck-option__text">
+                  <strong>Cash</strong>
+                  <small>
+                    {cashPrice?.amountMinor !== undefined
+                      ? money(
+                          cashPrice.amountMinor,
+                          cashPrice.currency ?? organization.currency,
+                        )
+                      : "Pay in person"}
+                  </small>
+                </span>
+              </button>
+            )}
           </div>
-          <p className="ck-copy">
-            Future payments are automatic. By choosing installments, you
-            authorize the full fixed schedule shown above; the plan ends after
-            payment {installmentCount}.
-          </p>
-        </div>
-      ) : null}
-      {membershipStep && (
-        <div className="ck-doc ck-required" {...required("add-membership")}>
-          <Checkbox
-            checked={addMembership}
-            description={`Required for this purchase${
-              membershipPrice?.amountMinor !== undefined
-                ? ` · ${money(
-                    membershipPrice.amountMinor,
-                    membershipPrice.currency ?? organization.currency,
-                  )}${
-                    membershipPrice.recurringInterval
-                      ? ` / ${membershipPrice.recurringInterval}`
-                      : ""
-                  }`
-                : ""
-            }`}
-            label={`Add ${membershipOffer?.title ?? `${organization.name} membership`}`}
-            onCheckedChange={(checked) => setAddMembership(checked === true)}
-          />
-          {needed("add-membership")}
-        </div>
-      )}
-      {item.type === "good" && (
-        <div className="ck-between">
-          <span className="ck-option__text">
-            <strong>Quantity</strong>
-            <small>
-              {tracksInventory
-                ? `${variant?.availableQuantity ?? 0} available`
-                : "Prepared after purchase"}
-            </small>
-          </span>
-          <div className="ck-stepper">
-            <IconButton
-              disabled={quantity <= 1}
-              label="Decrease quantity"
-              onClick={() => setQuantity((current) => Math.max(1, current - 1))}
-              variant="outline"
+        )}
+        {!membershipIncluded && installmentsAvailable ? (
+          <div className="ck-stack">
+            <div
+              aria-label="Choose how to pay"
+              className="ck-options"
+              role="radiogroup"
             >
-              <Icon name="minus" />
-            </IconButton>
-            <output aria-label="Quantity" aria-live="polite">
-              {quantity}
-            </output>
-            <IconButton
-              disabled={
-                quantity >=
-                (tracksInventory
-                  ? Math.min(50, variant?.availableQuantity ?? 0)
-                  : 50)
+              <button
+                aria-checked={paymentOption === "upfront"}
+                className="ck-option ck-option--plain"
+                onClick={() => setPaymentOption("upfront")}
+                role="radio"
+                type="button"
+              >
+                <span className="ck-option__text">
+                  <strong>Pay upfront</strong>
+                  <small>{money(upfrontUnitMinor, currency)}</small>
+                </span>
+                {installmentIncreasePercent > 0 ? (
+                  <Chip kind="status" tone="positive">
+                    Save {installmentIncreasePercent}%
+                  </Chip>
+                ) : (
+                  <span />
+                )}
+              </button>
+              <button
+                aria-checked={paymentOption === "installments"}
+                className="ck-option ck-option--plain"
+                onClick={() => setPaymentOption("installments")}
+                role="radio"
+                type="button"
+              >
+                <span className="ck-option__text">
+                  <strong>{installmentCount} monthly payments</strong>
+                  <small>{money(installmentAmountMinor, currency)} each</small>
+                </span>
+                <span className="ck-money">
+                  {money(payOverTimeUnitMinor, currency)} total
+                </span>
+              </button>
+            </div>
+            <p className="ck-copy">
+              Future payments are automatic. By choosing installments, you
+              authorize the full fixed schedule shown above; the plan ends after
+              payment {installmentCount}.
+            </p>
+          </div>
+        ) : null}
+        {membershipStep && (
+          <div className="ck-doc ck-required" {...required("add-membership")}>
+            <Checkbox
+              checked={addMembership}
+              description={`Required for this purchase${
+                membershipPrice?.amountMinor !== undefined
+                  ? ` · ${money(
+                      membershipPrice.amountMinor,
+                      membershipPrice.currency ?? organization.currency,
+                    )}${
+                      membershipPrice.recurringInterval
+                        ? ` / ${membershipPrice.recurringInterval}`
+                        : ""
+                    }`
+                  : ""
+              }`}
+              label={`Add ${membershipOffer?.title ?? `${organization.name} membership`}`}
+              onCheckedChange={(checked) => setAddMembership(checked === true)}
+            />
+            {needed("add-membership")}
+          </div>
+        )}
+        {item.type === "good" && (
+          <div className="ck-between">
+            <span className="ck-option__text">
+              <strong>Quantity</strong>
+              <small>
+                {tracksInventory
+                  ? `${variant?.availableQuantity ?? 0} available`
+                  : "Prepared after purchase"}
+              </small>
+            </span>
+            <div className="ck-stepper">
+              <IconButton
+                disabled={quantity <= 1}
+                label="Decrease quantity"
+                onClick={() =>
+                  setQuantity((current) => Math.max(1, current - 1))
+                }
+                variant="outline"
+              >
+                <Icon name="minus" />
+              </IconButton>
+              <output aria-label="Quantity" aria-live="polite">
+                {quantity}
+              </output>
+              <IconButton
+                disabled={
+                  quantity >=
+                  (tracksInventory
+                    ? Math.min(50, variant?.availableQuantity ?? 0)
+                    : 50)
+                }
+                label="Increase quantity"
+                onClick={() => setQuantity((current) => current + 1)}
+                variant="outline"
+              >
+                <Icon name="plus" />
+              </IconButton>
+            </div>
+          </div>
+        )}
+        {!membershipIncluded && paymentMethod === "card" ? (
+          <Field
+            hint="Eligibility and limits are checked before payment."
+            label="Promo code"
+            optional
+          >
+            <Input
+              autoCapitalize="characters"
+              maxLength={48}
+              onValueChange={(value) =>
+                setPromoCode(String(value ?? "").toUpperCase())
               }
-              label="Increase quantity"
-              onClick={() => setQuantity((current) => current + 1)}
-              variant="outline"
-            >
-              <Icon name="plus" />
-            </IconButton>
+              placeholder="Enter code"
+              value={promoCode}
+            />
+          </Field>
+        ) : null}
+        <dl className="ck-lines">
+          <div className="ck-lines__total">
+            <dt>
+              {membershipIncluded
+                ? "Member benefit"
+                : dunaServiceFeeEligible
+                  ? dunaServiceFeeWaived
+                    ? "Total · Premium fee waiver"
+                    : "Total · includes 7.5% Duna fee"
+                  : "Total"}
+            </dt>
+            <dd>{totalWords}</dd>
           </div>
-        </div>
-      )}
-      {!membershipIncluded && paymentMethod === "card" ? (
-        <Field
-          hint="Eligibility and limits are checked before payment."
-          label="Promo code"
-          optional
-        >
-          <Input
-            autoCapitalize="characters"
-            maxLength={48}
-            onValueChange={(value) =>
-              setPromoCode(String(value ?? "").toUpperCase())
-            }
-            placeholder="Enter code"
-            value={promoCode}
+        </dl>
+        {notice && (
+          <Notice
+            role="status"
+            tone={complete || resumingCheckout ? "positive" : "info"}
+          >
+            {notice}
+          </Notice>
+        )}
+        {resumingCheckout ? (
+          <Progress aria-label="Returning to secure checkout" value={null} />
+        ) : null}
+        {membershipDisclosure && (
+          <div className="ck-doc ck-required" {...required("membership-terms")}>
+            <Checkbox
+              checked={membershipPolicyAccepted}
+              description={membershipDisclosure}
+              label="I agree to the membership terms."
+              onCheckedChange={(checked) =>
+                setMembershipPolicyAccepted(checked === true)
+              }
+            />
+            {needed("membership-terms")}
+          </div>
+        )}
+        {cardNeedsSetup ? (
+          <NotConfigured
+            compact
+            feature="Card payment at this club"
+            owner={organization.name}
           />
-        </Field>
-      ) : null}
-      <dl className="ck-lines">
-        <div className="ck-lines__total">
-          <dt>
-            {membershipIncluded
-              ? "Member benefit"
-              : dunaServiceFeeEligible
-                ? dunaServiceFeeWaived
-                  ? "Total · Premium fee waiver"
-                  : "Total · includes 7.5% Duna fee"
-                : "Total"}
-          </dt>
-          <dd>{totalWords}</dd>
-        </div>
-      </dl>
-      {notice && (
-        <Notice
-          role="status"
-          tone={complete || resumingCheckout ? "positive" : "info"}
-        >
-          {notice}
-        </Notice>
-      )}
-      {resumingCheckout ? (
-        <Progress aria-label="Returning to secure checkout" value={null} />
-      ) : null}
-      {membershipDisclosure && (
-        <div className="ck-doc ck-required" {...required("membership-terms")}>
-          <Checkbox
-            checked={membershipPolicyAccepted}
-            description={membershipDisclosure}
-            label="I agree to the membership terms."
-            onCheckedChange={(checked) =>
-              setMembershipPolicyAccepted(checked === true)
-            }
-          />
-          {needed("membership-terms")}
-        </div>
-      )}
-      {cardNeedsSetup ? (
-        <NotConfigured
-          compact
-          feature="Card payment at this club"
-          owner={organization.name}
-        />
-      ) : null}
-      <Button
-        block
-        className="ck-pay"
-        data-agent-confirm={
-          membershipStep
-            ? `Starts the membership purchase at ${organization.name}`
-            : paymentMethod === "cash"
-              ? `Reserves ${item.title} to pay ${organization.name} in person`
-              : paymentMethod === "credit"
-                ? `Uses ${creditTotal} ${organization.name} credits for ${item.title}`
-                : `Continues to payment of ${totalWords} for ${item.title}`
-        }
-        disabled={unavailable || complete}
-        loading={isPending}
-        onClick={() => {
-          if (!pay.ready && pay.target) {
-            // Scroll to what is missing, outline it and say what to do.
-            setPointed({ id: pay.target, nonce: Date.now() });
-            const target = document.getElementById(
-              `ck-required-${pay.target}`,
-            );
-            target?.scrollIntoView({ block: "center", behavior: "smooth" });
-            target?.focus({ preventScroll: true });
-            return;
+        ) : null}
+        <Button
+          block
+          className="ck-pay"
+          data-agent-confirm={
+            membershipStep
+              ? `Starts the membership purchase at ${organization.name}`
+              : paymentMethod === "cash"
+                ? `Reserves ${item.title} to pay ${organization.name} in person`
+                : paymentMethod === "credit"
+                  ? `Uses ${creditTotal} ${organization.name} credits for ${item.title}`
+                  : `Continues to payment of ${totalWords} for ${item.title}`
           }
-          if (blocked) return;
-          setPointed(undefined);
-          if (membershipStep) startMembershipCheckout();
-          else startCheckout();
-        }}
-        size="lg"
-        variant="primary"
-      >
-        {isPending
-          ? "Preparing…"
-          : complete
-            ? completionMode === "cash-reservation"
-              ? "Reserved"
-              : "Purchased"
-            : pay.label}
-      </Button>
-      {pay.remaining && !complete ? (
-        <p className="ck-copy">{pay.remaining}</p>
-      ) : null}
-      {paymentMethod === "cash" && (
-        <p className="ck-copy">
-          Duna records a 24-hour reservation. Pay {organization.name} directly
-          in person; the organization confirms the payment.
-        </p>
-      )}
-      {!canPurchase &&
-        paymentMethod === "credit" &&
-        walletCredits < creditTotal && (
-          <p className="ck-copy" role="status">
-            You need {creditTotal - walletCredits} more {organization.name}{" "}
-            credits.{" "}
-            <a href={`/clubs/${organization.slug}#join`}>Add credits</a>
+          disabled={unavailable || complete}
+          loading={isPending}
+          onClick={() => {
+            if (!pay.ready && pay.target) {
+              // Scroll to what is missing, outline it and say what to do.
+              setPointed({ id: pay.target, nonce: Date.now() });
+              const target = document.getElementById(
+                `ck-required-${pay.target}`,
+              );
+              target?.scrollIntoView({ block: "center", behavior: "smooth" });
+              target?.focus({ preventScroll: true });
+              return;
+            }
+            if (blocked) return;
+            setPointed(undefined);
+            if (membershipStep) startMembershipCheckout();
+            else startCheckout();
+          }}
+          size="lg"
+          variant="primary"
+        >
+          {isPending
+            ? "Preparing…"
+            : complete
+              ? completionMode === "cash-reservation"
+                ? "Reserved"
+                : "Purchased"
+              : pay.label}
+        </Button>
+        {pay.remaining && !complete ? (
+          <p className="ck-copy">{pay.remaining}</p>
+        ) : null}
+        {paymentMethod === "cash" && (
+          <p className="ck-copy">
+            Duna records a 24-hour reservation. Pay {organization.name} directly
+            in person; the organization confirms the payment.
           </p>
         )}
-      {membershipStep && !membershipOffer && (
-        <p className="ck-copy" role="status">
-          {organization.name} needs to publish a membership before this product
-          can be purchased.
+        {!canPurchase &&
+          paymentMethod === "credit" &&
+          walletCredits < creditTotal && (
+            <p className="ck-copy" role="status">
+              You need {creditTotal - walletCredits} more {organization.name}{" "}
+              credits.{" "}
+              <a href={`/clubs/${organization.slug}#join`}>Add credits</a>
+            </p>
+          )}
+        {membershipStep && !membershipOffer && (
+          <p className="ck-copy" role="status">
+            {organization.name} needs to publish a membership before this
+            product can be purchased.
+          </p>
+        )}
+        {tracksInventory && !available ? (
+          <p className="ck-copy" role="status">
+            Only {variant?.availableQuantity ?? 0} left. Lower the quantity to
+            continue.
+          </p>
+        ) : null}
+        <p className="ck-trust">
+          <Icon name="policy" size="inline" />
+          {paymentMethod === "card"
+            ? "Pay by card, Link, or a saved payment method."
+            : paymentMethod === "credit"
+              ? `${organization.name} credits stay with this club.`
+              : `Reserve now; ${organization.name} collects payment in person.`}
         </p>
-      )}
-      {tracksInventory && !available ? (
-        <p className="ck-copy" role="status">
-          Only {variant?.availableQuantity ?? 0} left. Lower the quantity to
-          continue.
-        </p>
-      ) : null}
-      <p className="ck-trust">
-        <Icon name="policy" size="inline" />
-        {paymentMethod === "card"
-          ? "Pay by card, Link, or a saved payment method."
-          : paymentMethod === "credit"
-            ? `${organization.name} credits stay with this club.`
-            : `Reserve now; ${organization.name} collects payment in person.`}
-      </p>
-    </section>
+      </section>
     </>
   );
 }

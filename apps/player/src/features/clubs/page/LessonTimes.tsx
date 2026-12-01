@@ -164,7 +164,6 @@ export function LessonTimes({
     void refresh();
   }, [refresh]);
 
-  const title = load.phase === "ready" ? load.lesson.title : "Your lesson";
   const band = (heading: string, line?: string) => (
     <ClubBand
       back={{ to: "the club", onPress: onBack }}
@@ -317,8 +316,7 @@ export function LessonTimes({
   };
   const coachName =
     selection.coach && selection.coach !== ANY_COACH
-      ? coaches.find((coach) => coach.personId === selection.coach)
-          ?.displayName
+      ? coaches.find((coach) => coach.personId === selection.coach)?.displayName
       : undefined;
 
   async function book() {

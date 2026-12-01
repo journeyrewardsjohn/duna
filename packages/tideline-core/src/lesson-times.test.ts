@@ -71,9 +71,9 @@ describe("the coach, day and time of a lesson", () => {
     };
     expect(reconcileLessonSelection(times, chosen)).toEqual(chosen);
     // Ben has that day but not 08:00.
-    expect(reconcileLessonSelection(times, { ...chosen, coach: "ben" })).toEqual(
-      { coach: "ben", localDate: "2026-12-05" },
-    );
+    expect(
+      reconcileLessonSelection(times, { ...chosen, coach: "ben" }),
+    ).toEqual({ coach: "ben", localDate: "2026-12-05" });
     // The time was taken while the screen was open.
     expect(reconcileLessonSelection(times.slice(0, 2), chosen)).toEqual({
       coach: "ana",
@@ -91,9 +91,9 @@ describe("the coach, day and time of a lesson", () => {
       target: "coach",
     });
     expect(lessonButton({ coach: "ana" }).target).toBe("day");
-    expect(
-      lessonButton({ coach: "ana", localDate: "2026-12-05" }).label,
-    ).toBe("Choose a time to continue");
+    expect(lessonButton({ coach: "ana", localDate: "2026-12-05" }).label).toBe(
+      "Choose a time to continue",
+    );
     expect(
       lessonButton({
         coach: ANY_COACH,
@@ -114,8 +114,8 @@ describe("the coach, day and time of a lesson", () => {
     expect(lessonTimeLabel("00:30")).toBe("12:30 AM");
     expect(lessonTimeLabel("12:00")).toBe("12:00 PM");
     expect(lessonTimeLabel("17:30")).toBe("5:30 PM");
-    expect(
-      lessonSummary({ time: times[1]!, coachName: "Ana Costa" }),
-    ).toBe("Sat, Dec 5 at 9:00 AM with Ana Costa");
+    expect(lessonSummary({ time: times[1]!, coachName: "Ana Costa" })).toBe(
+      "Sat, Dec 5 at 9:00 AM with Ana Costa",
+    );
   });
 });

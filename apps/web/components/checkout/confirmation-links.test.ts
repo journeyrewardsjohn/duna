@@ -52,7 +52,9 @@ describe("a web confirmation's next step", () => {
     ).split("\r\n");
     expect(file).toContain("DTSTART:20261205T170000Z");
     expect(file).toContain("DTEND:20261205T180000Z");
-    expect(file).toContain(String.raw`SUMMARY:Private lesson\; Saltline\, north\\back`);
+    expect(file).toContain(
+      String.raw`SUMMARY:Private lesson\; Saltline\, north\\back`,
+    );
     expect(file).toContain("LOCATION:North courts");
     expect(file.at(0)).toBe("BEGIN:VCALENDAR");
     expect(file.at(-1)).toBe("END:VCALENDAR");

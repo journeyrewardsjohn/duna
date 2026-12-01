@@ -171,26 +171,26 @@ export function SheetScroll({
   }, []);
   return (
     <ScrollToContext.Provider value={scrollTo}>
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      ref={scroll}
-      showsVerticalScrollIndicator={false}
-      style={styles.fill}
-      testID={testID}
-    >
-      <View style={[styles.overscroll, { backgroundColor: bandGround }]} />
-      {band}
-      <View
-        style={{
-          paddingHorizontal: inset,
-          paddingTop: tokens.space["4"],
-          paddingBottom: tokens.space["8"],
-          gap: tokens.space["3"],
-        }}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        ref={scroll}
+        showsVerticalScrollIndicator={false}
+        style={styles.fill}
+        testID={testID}
       >
-        {children}
-      </View>
-    </ScrollView>
+        <View style={[styles.overscroll, { backgroundColor: bandGround }]} />
+        {band}
+        <View
+          style={{
+            paddingHorizontal: inset,
+            paddingTop: tokens.space["4"],
+            paddingBottom: tokens.space["8"],
+            gap: tokens.space["3"],
+          }}
+        >
+          {children}
+        </View>
+      </ScrollView>
     </ScrollToContext.Provider>
   );
 }

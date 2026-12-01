@@ -14,6 +14,7 @@ import {
   WalletActions,
   useConfirm,
   type TidelineTone,
+  creditsFact,
 } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -437,7 +438,7 @@ export function WalletView({
                 art={{ source: "set", key: "golden-dune" }}
                 chip="Example"
                 club={{ name: "Your club", color: "#1F4E5A" }}
-                fact={{ kind: "credits", text: "8 credits" }}
+                fact={creditsFact(8)}
                 label="An example club card"
                 member={memberName}
                 motion="still"

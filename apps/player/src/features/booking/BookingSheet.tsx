@@ -583,36 +583,36 @@ export function BookingSheet({
             }
             testID="booking-late-ack"
           >
-          <Pressable
-            accessibilityLabel="I understand"
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: state.lateAcknowledged }}
-            onPress={() =>
-              dispatch({
-                type: "acknowledge-late",
-                value: !state.lateAcknowledged,
-              })
-            }
-            style={styles.ack}
-          >
-            <View
-              style={[
-                styles.box,
-                {
-                  borderColor: colors["border-control"],
-                  backgroundColor: state.lateAcknowledged
-                    ? colors.action
-                    : "transparent",
-                  borderRadius: tokens.radius.xs,
-                },
-              ]}
+            <Pressable
+              accessibilityLabel="I understand"
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: state.lateAcknowledged }}
+              onPress={() =>
+                dispatch({
+                  type: "acknowledge-late",
+                  value: !state.lateAcknowledged,
+                })
+              }
+              style={styles.ack}
             >
-              {state.lateAcknowledged ? (
-                <Icon color={colors["on-action"]} name="check" size="chip" />
-              ) : null}
-            </View>
-            <Text variant="phone-body">I understand</Text>
-          </Pressable>
+              <View
+                style={[
+                  styles.box,
+                  {
+                    borderColor: colors["border-control"],
+                    backgroundColor: state.lateAcknowledged
+                      ? colors.action
+                      : "transparent",
+                    borderRadius: tokens.radius.xs,
+                  },
+                ]}
+              >
+                {state.lateAcknowledged ? (
+                  <Icon color={colors["on-action"]} name="check" size="chip" />
+                ) : null}
+              </View>
+              <Text variant="phone-body">I understand</Text>
+            </Pressable>
           </RequirementAnchor>
         ) : null}
         <ActionButton

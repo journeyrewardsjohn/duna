@@ -486,7 +486,7 @@
       width: 100%;
       border-radius: var(--td-radius-card);
     }
-  
+
     /* ---------- A confirmed purchase (PAY-FOLLOW) ---------- */
 
     .ck-confirm {
@@ -599,28 +599,6 @@
       font: var(--td-type-body);
       font-weight: 600;
       text-underline-offset: 3px;
-    }
-
-    /* ---------- The pay button points at what is missing ---------- */
-
-    .ck-required {
-      display: grid;
-      gap: var(--td-space-2);
-      scroll-margin-block-start: 96px;
-      border-radius: var(--td-radius-field);
-
-      &[data-pointed] {
-        padding: var(--td-space-3);
-        outline: 2px solid var(--td-danger);
-        outline-offset: 0;
-      }
-    }
-
-    .ck-needed {
-      margin: 0;
-      color: var(--td-danger);
-      font: var(--td-type-meta);
-      font-weight: 600;
     }
   }
 }

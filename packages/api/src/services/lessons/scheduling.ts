@@ -588,8 +588,7 @@ export async function loadUnscheduledLessons(input: {
   return rows
     .filter((row) => {
       const schedule = row.configuration.sessionSchedule as
-        | { readonly mode?: unknown }
-        | undefined;
+        { readonly mode?: unknown } | undefined;
       return (
         schedule?.mode === "flexible" &&
         bookedByThePlayer(row.configuration) &&

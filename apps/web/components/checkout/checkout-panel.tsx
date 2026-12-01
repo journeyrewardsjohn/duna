@@ -30,7 +30,10 @@ import {
   Rise,
   useOnline,
 } from "@duna/ui/tideline";
-import { payButton, type CheckoutRequirement } from "@duna/tideline-core/pay-button";
+import {
+  payButton,
+  type CheckoutRequirement,
+} from "@duna/tideline-core/pay-button";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   checkoutStatusAction,
@@ -1354,8 +1357,7 @@ export function CheckoutPanel({
                 const read = !mustRead || readPolicyIds.includes(policy.id);
                 const accepted = acceptedPolicyIds.includes(policy.id);
                 const pointedHere =
-                  pointed === `policy-${policy.id}` &&
-                  pay.target === pointed;
+                  pointed === `policy-${policy.id}` && pay.target === pointed;
                 return (
                   <article
                     className="ck-doc ck-required"

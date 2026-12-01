@@ -350,6 +350,38 @@ export function ClubPage({
             </Link>
           </div>
         </div>
+        {/* The page leads with booking: straight under the club's name. */}
+        {doors.length ? (
+          <nav aria-labelledby="club-book" data-testid="club-book">
+            <Surface className="cl-book td-rise" variant="golden-hour">
+              <SectionHeadline id="club-book">Book</SectionHeadline>
+              <ul className="cl-book__doors">
+                {doors.map((door) => (
+                  <li key={door.kind}>
+                    <Link
+                      className="cl-book__door"
+                      data-testid={`club-book-${door.kind}`}
+                      href={door.href}
+                    >
+                      <Glass className="cl-book__pane">
+                        <Icon
+                          name={door.kind === "court" ? "court" : "schedule"}
+                          size="control"
+                        />
+                        <span className="cl-book__words">
+                          <strong>{door.title}</strong>
+                          <span>{door.line}</span>
+                        </span>
+                        <Icon name="chevron-right" size="inline" />
+                      </Glass>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Surface>
+          </nav>
+        ) : null}
+
         {photos.length ? (
           <div className="cl-trio td-rise" data-count={photos.length}>
             {photos.map((photo, index) =>
@@ -379,41 +411,6 @@ export function ClubPage({
           </div>
         ) : null}
       </section>
-
-      {doors.length ? (
-        <section
-          aria-labelledby="club-book"
-          className="site-wrap cl-book-wrap"
-          data-testid="club-book"
-        >
-          <Surface className="cl-book td-rise" variant="golden-hour">
-            <SectionHeadline id="club-book">Book</SectionHeadline>
-            <ul className="cl-book__doors">
-              {doors.map((door) => (
-                <li key={door.kind}>
-                  <Link
-                    className="cl-book__door"
-                    data-testid={`club-book-${door.kind}`}
-                    href={door.href}
-                  >
-                    <Glass className="cl-book__pane">
-                      <Icon
-                        name={door.kind === "court" ? "court" : "schedule"}
-                        size="control"
-                      />
-                      <span className="cl-book__words">
-                        <strong>{door.title}</strong>
-                        <span>{door.line}</span>
-                      </span>
-                      <Icon name="chevron-right" size="inline" />
-                    </Glass>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Surface>
-        </section>
-      ) : null}
 
       {!openForBooking ? (
         <section aria-label="Booking" className="site-wrap site-sec">

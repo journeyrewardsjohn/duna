@@ -141,10 +141,6 @@
 
     /* ---------- Book: the club page leads with booking ---------- */
 
-    .cl-book-wrap {
-      padding-block-start: var(--td-space-8);
-    }
-
     .cl-book {
       display: grid;
       gap: var(--td-space-5);

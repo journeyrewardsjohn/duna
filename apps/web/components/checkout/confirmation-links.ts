@@ -39,7 +39,10 @@ export function nextStepHref(
 }
 
 const stamp = (iso: string) =>
-  new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  new Date(iso)
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
 const escapeText = (value: string) =>
   value.replace(/([\\;,])/g, "\\$1").replace(/\r?\n/g, "\\n");
 

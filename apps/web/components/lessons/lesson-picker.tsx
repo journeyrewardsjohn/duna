@@ -113,7 +113,11 @@ export function LessonPicker({
               time: booked,
               coachName: booked.coachNames.join(" and ") || undefined,
             })}`,
-            [`${lesson.durationMinutes} min`, venue?.name, lesson.organizationName]
+            [
+              `${lesson.durationMinutes} min`,
+              venue?.name,
+              lesson.organizationName,
+            ]
               .filter(Boolean)
               .join(" · "),
           ],
@@ -174,8 +178,7 @@ export function LessonPicker({
   const button = lessonButton(selection);
   const coachName =
     selection.coach && selection.coach !== ANY_COACH
-      ? coaches.find((coach) => coach.personId === selection.coach)
-          ?.displayName
+      ? coaches.find((coach) => coach.personId === selection.coach)?.displayName
       : undefined;
   const choose = (next: LessonSelection) => {
     setNotice(undefined);
@@ -238,9 +241,8 @@ export function LessonPicker({
       <Surface as="header" className="ls-head td-rise" variant="night-court">
         <SectionHeadline level={1}>Pick a time</SectionHeadline>
         <p>
-          {lesson.title} at {lesson.organizationName},{" "}
-          {lesson.durationMinutes} min. Already paid: booking a time takes
-          nothing more.
+          {lesson.title} at {lesson.organizationName}, {lesson.durationMinutes}{" "}
+          min. Already paid: booking a time takes nothing more.
         </p>
       </Surface>
 
@@ -260,9 +262,7 @@ export function LessonPicker({
                 key={coach.personId}
                 label={coach.displayName}
                 note={`${coach.openTimes} open time${coach.openTimes === 1 ? "" : "s"}`}
-                onSelect={() =>
-                  choose({ ...selection, coach: coach.personId })
-                }
+                onSelect={() => choose({ ...selection, coach: coach.personId })}
                 selected={selection.coach === coach.personId}
                 testId="lesson-coach"
               />
