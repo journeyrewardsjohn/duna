@@ -16,7 +16,6 @@ const migrated: readonly string[] = [
   "apps/player/src/features/wallet",
   "apps/player/src/features/booking",
   "apps/player/src/features/messages",
-  "apps/player/src/features/event-day",
   "apps/player/src/shared/BackControl.tsx",
 ];
 
@@ -263,8 +262,8 @@ export const player: SurfaceContract = {
       ],
       values: [
         'label="Close Messages"',
-        'hint="Returns to where you were"',
-        'label="Back to messages"',
+        "<CloseControl",
+        '<BackControl onPress={onBack} testID="thread-back" to="Messages" />',
         'label="Close Duna AI"',
       ],
       message:
