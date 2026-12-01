@@ -16931,7 +16931,23 @@ const adminRouter = router({
   streamHosts: streamHostsAdminRouter,
 });
 
-export const appRouter = router({
+// The root router's type is written out by name. Left to be inferred, the
+// build has to print every procedure of every router into one declaration,
+// which is past what the compiler will write (TS7056). Named this way each
+// router is printed once on its own and the root only points at them; the
+// type itself is exactly what `router({...})` infers.
+type AppRouterRecord = {
+  public: typeof publicRouter;
+  player: typeof playerRouter;
+  operator: typeof operatorRouter;
+  agent: typeof agentRouter;
+  admin: typeof adminRouter;
+  messaging: typeof messagingRouter;
+};
+
+export type AppRouter = ReturnType<typeof router<AppRouterRecord>>;
+
+export const appRouter: AppRouter = router({
   public: publicRouter,
   player: playerRouter,
   operator: operatorRouter,
@@ -16940,8 +16956,9 @@ export const appRouter = router({
   messaging: messagingRouter,
 });
 
-export type AppRouter = typeof appRouter;
-export const createCaller = createCallerFactory(appRouter);
+export const createCaller: ReturnType<
+  typeof createCallerFactory<AppRouter["_def"]["record"]>
+> = createCallerFactory(appRouter);
 
 export function lastScoringEventUndo(
   events: readonly ScoreEvent[],
