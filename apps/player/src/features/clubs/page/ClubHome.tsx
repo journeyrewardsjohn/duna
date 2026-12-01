@@ -6,6 +6,7 @@
  * reading ground.
  */
 import { nativeMapUrl } from "@duna/core";
+import { useEffect } from "react";
 import { Image, Linking, Platform, StyleSheet, View } from "react-native";
 import { Numerals, Rise, Text, useTheme } from "@duna/ui/native";
 import { GlassDoor } from "../../../app/BrandBand";
@@ -13,6 +14,8 @@ import { Card, Row } from "../../../app/ui";
 import { PersonAvatar } from "../../../shared/PersonAvatar";
 import { Button, useLargeText } from "../../messages/parts";
 import { SheetScroll } from "../../pickup/sheet";
+import { CheckoutCard } from "./CheckoutCard";
+import { bookingDoors, type NextStep } from "./club-checkout";
 import { ClubMap } from "./ClubMap";
 import {
   catalogPrice,
@@ -38,10 +41,12 @@ export function ClubHome({
   onOpenCoach,
   onOpenEvent,
   onOpenVenue,
+  onNext,
 }: {
   readonly page: ClubPage;
   readonly storefront: Storefront;
   readonly onClose: () => void;
+  readonly onNext: (step: NextStep) => void;
   readonly onOpenCoach: (coach: Coach) => void;
   readonly onOpenEvent: (eventId: string, eventSlug: string) => void;
   readonly onOpenVenue: (venueId: string) => void;
@@ -53,7 +58,15 @@ export function ClubHome({
   const displayName = clubDisplayName(storefront);
   const hero =
     theme.heroMediaType === "image" ? theme.heroMediaUrl : theme.heroPosterUrl;
-  const bookable = venues.find((venue) => venue.courtCount > 0);
+  const doors = bookingDoors(storefront);
+  const bookable = doors.length > 0;
+  const wallet = page.credits.packs;
+  const loadCredits = page.credits.load;
+  useEffect(() => {
+    void loadCredits();
+    // The balance for this club, once per opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storefront.slug]);
   const nextEvent = events[0];
   const membership = membershipOffers[0];
   const venueCount = venueCountLabel(venues.length);
@@ -119,20 +132,33 @@ export function ClubHome({
         >
           {bookable || nextEvent || membership ? (
             <View style={{ gap: tokens.space["2"] }}>
-              {bookable ? (
+              {/* The club page leads with booking: a private lesson, a
+                  small group, then a court, each only when offered. */}
+              {doors.map((door, index) => (
                 <GlassDoor
-                  fact={venueCount}
-                  icon="court"
-                  line={bookable.name}
-                  onPress={() => onOpenVenue(bookable.id)}
+                  delay={index * 60}
+                  fact={door.kind === "court" ? venueCount : undefined}
+                  icon={door.kind === "court" ? "court" : "schedule"}
+                  key={door.kind}
+                  line={door.line}
+                  onPress={() => {
+                    if (door.venueId) {
+                      onOpenVenue(door.venueId);
+                      return;
+                    }
+                    const offer = storefront.catalog.find(
+                      (candidate) => candidate.id === door.itemId,
+                    );
+                    if (offer) page.product.open(offer);
+                  }}
                   stacked
-                  testID="club-book-court"
-                  title="Book a court"
+                  testID={`club-book-${door.kind}`}
+                  title={door.title}
                 />
-              ) : null}
+              ))}
               {nextEvent ? (
                 <GlassDoor
-                  delay={60}
+                  delay={doors.length * 60}
                   fact={eventDayLabel(nextEvent.startsAt)}
                   icon="schedule"
                   line={nextEvent.title}
@@ -144,7 +170,7 @@ export function ClubHome({
               ) : null}
               {membership ? (
                 <GlassDoor
-                  delay={120}
+                  delay={(doors.length + 1) * 60}
                   icon="member-card"
                   line={membership.title}
                   onPress={() => page.product.open(membership)}
@@ -159,6 +185,28 @@ export function ClubHome({
       }
       testID="club-page"
     >
+      {page.checkout.state.phase !== "idle" ? (
+        <CheckoutCard onNext={onNext} page={page} />
+      ) : wallet ? (
+        <Card testID="club-credits">
+          <View style={styles.creditRow}>
+            <View style={styles.creditCount}>
+              <Numerals family="ui" variant="figure-xl" weight={600}>
+                {String(wallet.credits)}
+              </Numerals>
+              <Text tone="text-2" variant="phone-body">
+                {`credit${wallet.credits === 1 ? "" : "s"} here`}
+              </Text>
+            </View>
+            <Button
+              label="Add credits"
+              onPress={() => void page.checkout.openAddCredits()}
+              testID="club-add-credits"
+            />
+          </View>
+        </Card>
+      ) : null}
+
       {hero ? (
         <Rise>
           <Image
@@ -350,6 +398,13 @@ export function ClubHome({
 }
 
 const styles = StyleSheet.create({
+  creditRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  creditCount: { flexDirection: "row", alignItems: "baseline", gap: 8, flex: 1 },
   flex: { flex: 1, minWidth: 0 },
   hero: { width: "100%", aspectRatio: 16 / 9 },
   list: { padding: 4, gap: 0 },

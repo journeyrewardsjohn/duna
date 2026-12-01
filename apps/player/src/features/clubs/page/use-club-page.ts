@@ -6,20 +6,38 @@
  * person still confirms each payment in the payment sheet and each waiver
  * with their own name.
  */
+import {
+  BILLING_ADDRESS_REQUIRED_MESSAGE,
+  isBillingAddressRequiredMessage,
+} from "@duna/core";
 import { report } from "@duna/observability";
+import { useHaptics } from "@duna/ui/native";
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Platform, Share } from "react-native";
 import { dunaWebUrl, type DunaApiClient } from "../../../../mobile-api";
-import { presentNativePayment } from "../../../../native-payments";
 import { usePlayerRuntime } from "../../../../runtime";
+import {
+  paymentResultCopy,
+  settlePayment,
+  type PaymentResult,
+} from "../../payments/payment-flow";
+import { usePaymentRunner } from "../../payments/use-payments";
+import {
+  confirmationFor,
+  creditShortfall,
+  productRequirements,
+  reviewNeeded,
+  type Confirmation,
+  type NextStep,
+} from "./club-checkout";
 import {
   checkoutFacts,
   hasFixedSessions,
   isMembership,
   isSignerRole,
-  money,
+  occurrenceLabel,
   preferredPrice,
   priceLabel,
   signerRoleLabel,
@@ -33,13 +51,67 @@ import {
   type WaiverSignerRole,
 } from "./club-page-model";
 
-type CheckoutStatus = Awaited<
-  ReturnType<DunaApiClient["player"]["catalogCheckoutStatus"]["query"]>
+type CheckoutResult = Awaited<
+  ReturnType<DunaApiClient["player"]["startCatalogCheckout"]["mutate"]>
 >;
-
-function wait(milliseconds: number) {
-  return new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+export type CreditPacks = NonNullable<
+  Awaited<ReturnType<DunaApiClient["player"]["creditPacks"]["query"]>>
+>;
+export type CreditPack = CreditPacks["packs"][number];
+export interface BillingAddress {
+  readonly country: string;
+  readonly postalCode: string;
 }
+
+/** One purchase from the button to its confirmation. */
+export interface Attempt {
+  readonly item: CatalogItem;
+  readonly kind: PaymentKind;
+  readonly result: CheckoutResult;
+  /** The membership bought with it, when one was required. */
+  readonly membership?: CatalogItem;
+  /** The purchase the buyer was making when they stopped to add credits. */
+  readonly returnTo?: CatalogItem;
+  readonly priceLabel: string;
+}
+
+export type Checkout =
+  | { readonly phase: "idle" }
+  /** Tax applies and the server needs a billing location first. */
+  | {
+      readonly phase: "address";
+      readonly item: CatalogItem;
+      readonly kind: PaymentKind;
+      readonly returnTo?: CatalogItem;
+      readonly priceId?: string;
+      readonly message?: string;
+    }
+  /** Every line and every charge, before anything is taken. */
+  | { readonly phase: "review"; readonly attempt: Attempt }
+  | { readonly phase: "paying" | "confirming"; readonly attempt: Attempt }
+  | {
+      readonly phase: "done";
+      readonly attempt: Attempt;
+      readonly confirmation: Confirmation;
+      readonly credits?: {
+        readonly before: number;
+        readonly after: number;
+        readonly club: string;
+      };
+    }
+  | {
+      readonly phase: "not-charged" | "confirming-later";
+      readonly attempt?: Attempt;
+      readonly copy: { readonly heading: string; readonly body: string };
+      readonly reference?: string;
+      readonly needsCredits?: boolean;
+    }
+  | {
+      readonly phase: "add-credits";
+      readonly shortBy: number;
+      readonly returnTo?: CatalogItem;
+      readonly packs: CreditPacks;
+    };
 
 export function useClubPage(slug: string | undefined) {
   const { client, dashboard, publicClient, refresh } = usePlayerRuntime();
@@ -62,6 +134,16 @@ export function useClubPage(slug: string | undefined) {
   const [eligibility, setEligibility] = useState<Eligibility>();
   const [addMembership, setAddMembership] = useState(true);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkout, setCheckout] = useState<Checkout>({ phase: "idle" });
+  const [creditPacks, setCreditPacks] = useState<CreditPacks>();
+  const [attention, setAttention] = useState<{
+    readonly id: string;
+    readonly nonce: number;
+  }>();
+  const [resumeKind, setResumeKind] = useState<PaymentKind>();
+  const attemptKey = useRef<string>(Crypto.randomUUID());
+  const payments = usePaymentRunner();
+  const haptics = useHaptics();
   const [waiverRequirements, setWaiverRequirements] = useState<
     readonly WaiverRequirement[]
   >([]);
@@ -114,9 +196,19 @@ export function useClubPage(slug: string | undefined) {
     setSelectedPriceId(undefined);
     setPromoCode("");
     setMembershipTermsAccepted(false);
+    // Returning from "Add credits": the purchase is ready to confirm with
+    // credits, the way it was being made.
     setPaymentKind(
-      item?.allowCard ? "card" : item?.allowCredits ? "credit" : "cash",
+      resumeKind && item?.allowCredits
+        ? resumeKind
+        : item?.allowCard
+          ? "card"
+          : item?.allowCredits
+            ? "credit"
+            : "cash",
     );
+    setResumeKind(undefined);
+    setAttention(undefined);
     setPaymentOption("upfront");
     setAddMembership(true);
     setSelectedOccurrenceId(item?.upcomingOccurrences[0]?.key);
@@ -153,74 +245,66 @@ export function useClubPage(slug: string | undefined) {
     [storefront],
   );
 
-  async function pollOrder(
-    orderId: string,
-  ): Promise<CheckoutStatus | undefined> {
-    if (!client) return undefined;
-    for (let attemptNumber = 0; attemptNumber < 16; attemptNumber += 1) {
-      const status = await client.player.catalogCheckoutStatus.query({
-        orderId,
-      });
-      if (status.complete) return status;
-      if (["failed", "cancelled", "refunded"].includes(status.orderStatus)) {
-        throw new Error(
-          "The purchase did not complete. No new charge was made.",
-        );
-      }
-      await wait(attemptNumber < 4 ? 650 : 1_100);
-    }
-    throw new Error(
-      "Payment is still processing. Your purchase will appear automatically.",
+  /** The server's balance and the packs this club sells. */
+  async function loadCredits(): Promise<CreditPacks | undefined> {
+    if (!client || !storefront) return undefined;
+    const packs =
+      (await client.player.creditPacks
+        .query({ organizationSlug: storefront.slug })
+        .catch(() => null)) ?? undefined;
+    setCreditPacks(packs);
+    return packs;
+  }
+
+  function variantOf(item: CatalogItem) {
+    return (
+      (item.id === selectedItem?.id
+        ? item.variants.find((candidate) => candidate.id === selectedVariantId)
+        : undefined) ?? item.variants[0]
     );
   }
 
-  async function pollMembership(catalogItemId: string) {
-    if (!client) return false;
-    for (let attemptNumber = 0; attemptNumber < 18; attemptNumber += 1) {
-      const result = await client.player.catalogOfferEligibility.query({
-        catalogItemId,
-      });
-      if (result.isMember) {
-        setEligibility(result);
-        return true;
-      }
-      await wait(attemptNumber < 5 ? 650 : 1_100);
-    }
-    return false;
-  }
-
-  async function purchase(item: CatalogItem, requestedKind: PaymentKind) {
+  /** Starts a purchase on the server. Nothing is charged by this call. */
+  async function start(
+    item: CatalogItem,
+    requestedKind: PaymentKind,
+    options: {
+      readonly membership?: CatalogItem;
+      readonly billingAddress?: BillingAddress;
+      readonly priceId?: string;
+    },
+  ) {
     if (!client || !storefront) {
       throw new Error("Sign in to purchase from this club.");
     }
-    const variant =
-      item.variants.find((candidate) => candidate.id === selectedVariantId) ??
-      item.variants[0];
+    const variant = variantOf(item);
     if (!variant)
       throw new Error("This product does not have an available option.");
-    const itemEligibility =
-      item.id === selectedItem?.id
-        ? eligibility
-        : await client.player.catalogOfferEligibility.query({
-            catalogItemId: item.id,
-          });
     const purchasingSelectedItem = item.id === selectedItem?.id;
-    const price =
-      purchasingSelectedItem && requestedKind === "card" && selectedPriceId
+    const itemEligibility = purchasingSelectedItem
+      ? eligibility
+      : await client.player.catalogOfferEligibility.query({
+          catalogItemId: item.id,
+        });
+    // A membership bought with this purchase makes the member price apply.
+    const asMember = Boolean(itemEligibility?.isMember || options.membership);
+    const price = options.priceId
+      ? variant.prices.find((candidate) => candidate.id === options.priceId)
+      : purchasingSelectedItem && requestedKind === "card" && selectedPriceId
         ? variant.prices.find(
             (candidate) =>
               candidate.id === selectedPriceId &&
               candidate.paymentKind === "card",
           )
-        : preferredPrice(
-            variant,
-            requestedKind,
-            itemEligibility?.isMember ?? false,
-          );
+        : preferredPrice(variant, requestedKind, asMember);
     if (!price) throw new Error("That payment option is not available.");
     const fixedSession = hasFixedSessions(item);
     if (fixedSession && (!purchasingSelectedItem || !selectedOccurrenceId)) {
       throw new Error("Choose an upcoming coach-supported session.");
+    }
+    const membershipVariant = options.membership?.variants[0];
+    if (options.membership && !membershipVariant) {
+      throw new Error("This membership does not have an available option.");
     }
     const path = `/clubs/${storefront.slug}/products/${item.slug}`;
     const result = await client.player.startCatalogCheckout.mutate({
@@ -246,33 +330,276 @@ export function useClubPage(slug: string | undefined) {
         purchasingSelectedItem && recordingConsentAccepted,
       successUrl: `${dunaWebUrl}${path}?checkout=success`,
       cancelUrl: `${dunaWebUrl}${path}?checkout=cancelled`,
-      idempotencyKey: Crypto.randomUUID(),
+      // One key per attempt: a second tap returns the first attempt.
+      idempotencyKey: attemptKey.current,
       membershipPolicyAccepted: isMembership(item)
         ? membershipTermsAccepted
         : undefined,
+      billingAddress: options.billingAddress,
+      requiredMembership:
+        options.membership && membershipVariant
+          ? {
+              catalogItemId: options.membership.id,
+              catalogVariantId: membershipVariant.id,
+              membershipPolicyAccepted: membershipTermsAccepted,
+            }
+          : undefined,
     });
-    let completedSchedule: CheckoutStatus["paymentSchedule"] | undefined;
-    if (result.paymentSheet) {
-      const outcome = await presentNativePayment({
-        paymentSheet: result.paymentSheet,
+    return { result, price };
+  }
+
+  function occurrenceOf(item: CatalogItem) {
+    const occurrence =
+      item.id === selectedItem?.id
+        ? item.upcomingOccurrences.find(
+            (candidate) => candidate.key === selectedOccurrenceId,
+          )
+        : undefined;
+    return occurrence
+      ? {
+          startsAt: occurrence.startsAt,
+          endsAt: occurrence.endsAt,
+          label: occurrenceLabel(occurrence),
+        }
+      : undefined;
+  }
+
+  /** The purchase is confirmed: show where it is used next. */
+  async function finish(attempt: Attempt, reserved = false) {
+    const before = creditPacks?.credits;
+    const [after] = await Promise.all([loadCredits(), refresh()]);
+    haptics.confirmed(2);
+    setCheckout({
+      phase: "done",
+      attempt,
+      confirmation: confirmationFor({
+        item: attempt.item,
+        storefront: storefront!,
+        membership: attempt.membership,
+        occurrence: occurrenceOf(attempt.item),
+        returnTo: attempt.returnTo,
+        reserved,
+      }),
+      // The balance is the server's, read after confirmation.
+      credits:
+        after && before !== undefined && after.credits !== before
+          ? { before, after: after.credits, club: after.organizationName }
+          : undefined,
+    });
+    attemptKey.current = Crypto.randomUUID();
+    void promptForPostPurchaseWaiver(
+      attempt.membership ? [attempt.membership, attempt.item] : [attempt.item],
+    );
+  }
+
+  function settle(attempt: Attempt, result: PaymentResult) {
+    if (result.kind === "paid") return finish(attempt);
+    attemptKey.current = Crypto.randomUUID();
+    if (result.kind === "not-charged") haptics.refused();
+    setCheckout({
+      phase: result.kind === "not-charged" ? "not-charged" : "confirming-later",
+      attempt,
+      copy: paymentResultCopy(result, attempt.item.title),
+      needsCredits:
+        result.kind === "confirming" &&
+        result.outcome?.followOn === "needs-credits",
+    });
+    return undefined;
+  }
+
+  /** The buyer confirmed the review: open the sheet, or sheets. */
+  async function pay(attempt: Attempt) {
+    const { result } = attempt;
+    setCheckout({ phase: "paying", attempt });
+    const confirming = () => setCheckout({ phase: "confirming", attempt });
+    try {
+      const bundle = result.requiredMembership;
+      if (bundle?.paymentSheet) {
+        if (result.paymentSheet) {
+          // A card purchase is authorised first; it is taken only when the
+          // membership is paid, and released if it is not.
+          const authorised = await payments.authorise({
+            sheet: result.paymentSheet,
+            quote: result.charge,
+          });
+          if (authorised === "cancelled") {
+            await payments.abandon({ orderId: bundle.orderId });
+            await settle(attempt, { kind: "not-charged", reason: "cancelled" });
+            return;
+          }
+        }
+        const membershipResult = await payments.pay({
+          title: bundle.title,
+          sheet: bundle.paymentSheet,
+          quote: bundle.charge,
+          orderId: bundle.orderId,
+          onConfirming: confirming,
+        });
+        if (membershipResult.kind !== "paid") {
+          await settle(attempt, membershipResult);
+          return;
+        }
+        // The server completes the held purchase; read its own outcome.
+        await settle(
+          attempt,
+          await settlePayment({
+            present: async () => "completed",
+            readOutcome: () =>
+              payments.readOutcome({ orderId: result.orderId }),
+            cancel: () => payments.readOutcome({ orderId: result.orderId }),
+          }),
+        );
+        return;
+      }
+      if (result.paymentSheet) {
+        await settle(
+          attempt,
+          await payments.pay({
+            title: attempt.item.title,
+            sheet: result.paymentSheet,
+            quote: result.charge,
+            orderId: result.orderId,
+            onConfirming: confirming,
+          }),
+        );
+        return;
+      }
+      if (result.checkoutUrl) {
+        // The hosted page: the web app, and physical goods (their delivery
+        // address is collected there).
+        await WebBrowser.openBrowserAsync(result.checkoutUrl);
+        if (Platform.OS === "web") {
+          setCheckout({ phase: "idle" });
+          return;
+        }
+        confirming();
+        await settle(
+          attempt,
+          await settlePayment({
+            present: async () => "completed",
+            readOutcome: () =>
+              payments.readOutcome({ orderId: result.orderId }),
+            cancel: () => payments.readOutcome({ orderId: result.orderId }),
+            maxWaitMs: 12_000,
+          }),
+        );
+        return;
+      }
+      await finish(attempt, result.mode === "cash-reservation");
+    } catch (reason) {
+      failed(attempt, reason);
+    }
+  }
+
+  function failed(attempt: Attempt | undefined, reason: unknown) {
+    attemptKey.current = Crypto.randomUUID();
+    haptics.refused();
+    const reference = report(reason, { event: "player.club_page.checkout" });
+    setCheckout({
+      phase: "not-charged",
+      attempt,
+      copy: {
+        heading: "This purchase could not start",
+        body:
+          reason instanceof Error
+            ? reason.message
+            : "Please try again. Nothing was charged.",
+      },
+      reference,
+    });
+  }
+
+  /** From the button to the review (or straight to the sheet). */
+  async function begin(
+    item: CatalogItem,
+    kind: PaymentKind,
+    options: {
+      readonly billingAddress?: BillingAddress;
+      readonly returnTo?: CatalogItem;
+      readonly priceId?: string;
+    } = {},
+  ) {
+    if (checkoutBusy) return;
+    setCheckoutBusy(true);
+    const requiresMembership =
+      (item.membershipRequired || item.visibility === "members") &&
+      (item.id === selectedItem?.id
+        ? eligibility?.isMember === false
+        : creditPacks?.isMember === false);
+    const membership = requiresMembership ? membershipOffers[0] : undefined;
+    try {
+      if (requiresMembership && !membership) {
+        throw new Error(
+          "This club needs to publish a membership before this product can be purchased.",
+        );
+      }
+      if (kind === "credit" && !eligibility?.included) {
+        // Checked before anything is started: a purchase short of credits
+        // offers to add them, and comes back here.
+        const variant = variantOf(item);
+        const needed = preferredPrice(
+          variant,
+          "credit",
+          Boolean(eligibility?.isMember || membership),
+        )?.creditAmount;
+        const wallet = await loadCredits();
+        const shortBy = creditShortfall({
+          needed: needed ?? undefined,
+          balance: wallet?.credits,
+        });
+        if (shortBy > 0 && wallet) {
+          setCheckout({
+            phase: "add-credits",
+            shortBy,
+            returnTo: item,
+            packs: wallet,
+          });
+          return;
+        }
+      }
+      const { result, price } = await start(item, kind, {
+        membership,
+        billingAddress: options.billingAddress,
+        priceId: options.priceId,
       });
-      if (outcome === "cancelled") return false;
-      const status = await pollOrder(result.orderId);
-      completedSchedule = status?.paymentSchedule;
-    } else if (result.checkoutUrl) {
-      await WebBrowser.openBrowserAsync(result.checkoutUrl);
-      if (Platform.OS === "web") return false;
-      const status = await pollOrder(result.orderId);
-      completedSchedule = status?.paymentSchedule;
+      const attempt: Attempt = {
+        item,
+        kind,
+        result,
+        membership: result.requiredMembership ? membership : undefined,
+        returnTo: options.returnTo,
+        priceLabel: priceLabel(price),
+      };
+      if (
+        reviewNeeded({
+          charge: result.charge,
+          bundled: Boolean(result.requiredMembership),
+          shownPriceMinor: price.amountMinor ?? undefined,
+        })
+      ) {
+        setCheckout({ phase: "review", attempt });
+        return;
+      }
+      await pay(attempt);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : "";
+      if (isBillingAddressRequiredMessage(message)) {
+        attemptKey.current = Crypto.randomUUID();
+        setCheckout({
+          phase: "address",
+          item,
+          kind,
+          returnTo: options.returnTo,
+          priceId: options.priceId,
+          message:
+            message === BILLING_ADDRESS_REQUIRED_MESSAGE ? undefined : message,
+        });
+        return;
+      }
+      failed(undefined, reason);
+    } finally {
+      setCheckoutBusy(false);
     }
-    if (result.mode === "cash-reservation") {
-      Alert.alert(
-        "Reserved",
-        `The club will collect ${priceLabel(price)} in person.`,
-      );
-    }
-    await refresh();
-    return completedSchedule ?? true;
   }
 
   async function promptForPostPurchaseWaiver(items: readonly CatalogItem[]) {
@@ -303,59 +630,109 @@ export function useClubPage(slug: string | undefined) {
     setWaiverVisible(true);
   }
 
+  const requirements = selectedItem
+    ? productRequirements({
+        facts: checkoutFacts({
+          item: selectedItem,
+          variantId: selectedVariantId,
+          priceId: selectedPriceId,
+          paymentKind,
+          eligibility,
+        }),
+        occurrenceChosen: Boolean(selectedOccurrenceId),
+        addMembership,
+        membershipTitle: membershipOffers[0]?.title,
+        membershipTermsAccepted,
+        recordingConsentAccepted,
+      })
+    : [];
+
+  /** The button: pays when ready, otherwise leads to what is missing. */
   async function completePurchase() {
     const item = selectedItem;
     if (!item) return;
-    setCheckoutBusy(true);
-    try {
-      let purchasedMembership: CatalogItem | undefined;
-      const requiresMembership =
-        (item.membershipRequired || item.visibility === "members") &&
-        eligibility?.isMember === false;
-      if (requiresMembership) {
-        const membership = membershipOffers[0];
-        if (!addMembership || !membership) {
-          throw new Error(
-            membership
-              ? "Keep Add membership selected to buy this product."
-              : "This club needs to publish a membership before this product can be purchased.",
-          );
-        }
-        const membershipCompleted = await purchase(membership, "card");
-        if (!membershipCompleted) return;
-        purchasedMembership = membership;
-        const active = await pollMembership(item.id);
-        if (!active) {
-          Alert.alert(
-            "Membership is activating",
-            "It is paid and will appear here automatically. Reopen this product in a moment to continue.",
-          );
-          return;
-        }
-      }
-      const completed = await purchase(item, paymentKind);
-      if (completed) {
-        await promptForPostPurchaseWaiver(
-          purchasedMembership ? [purchasedMembership, item] : [item],
-        );
-        Alert.alert(
-          item.subtype === "credit-pack" ? "Credits added" : "You’re all set",
-          item.subtype === "credit-pack"
-            ? "Your club credit balance is ready to use."
-            : typeof completed === "object"
-              ? `${item.title} is confirmed. ${money(completed.paidMinor, completed.currency)} of ${money(completed.totalMinor, completed.currency)} is paid. Your full automatic schedule is in Wallet.`
-              : `${item.title} is now connected to your Duna account.`,
-        );
-      }
-    } catch (reason) {
-      Alert.alert(
-        "Purchase could not finish",
-        reason instanceof Error ? reason.message : "Please try again.",
-      );
-    } finally {
-      setCheckoutBusy(false);
+    const missing = requirements.find((entry) => !entry.satisfied);
+    if (missing) {
+      haptics.selection();
+      setAttention({ id: missing.id, nonce: Date.now() });
+      return;
     }
+    setAttention(undefined);
+    await begin(item, paymentKind);
   }
+
+  const checkoutActions = {
+    /** Confirm the review: the sheet opens for exactly what was shown. */
+    confirm: () => {
+      if (checkout.phase === "review") void pay(checkout.attempt);
+    },
+    /** Back out of the review: the server releases what was held. */
+    dismiss: () => {
+      if (checkout.phase === "review") {
+        const { result } = checkout.attempt;
+        void payments.abandon({
+          orderId: result.requiredMembership?.orderId ?? result.orderId,
+        });
+        attemptKey.current = Crypto.randomUUID();
+      }
+      setCheckout({ phase: "idle" });
+    },
+    submitAddress: (billingAddress: BillingAddress) => {
+      if (checkout.phase !== "address") return;
+      void begin(checkout.item, checkout.kind, {
+        billingAddress,
+        returnTo: checkout.returnTo,
+        priceId: checkout.priceId,
+      });
+    },
+    /** One tap on a pack: the sheet opens for the price shown. */
+    buyPack: (pack: CreditPack) => {
+      const packItem = storefront?.catalog.find(
+        (candidate) => candidate.id === pack.catalogItemId,
+      );
+      if (!packItem) return;
+      void begin(packItem, "card", {
+        priceId: pack.price.id,
+        returnTo: checkout.phase === "add-credits" ? checkout.returnTo : undefined,
+      });
+    },
+    openAddCredits: async () => {
+      const packs = await loadCredits();
+      if (packs) setCheckout({ phase: "add-credits", shortBy: 0, packs });
+    },
+    /** A held booking that ran short of credits: try again after a top-up. */
+    retryHeld: async () => {
+      if (checkout.phase !== "confirming-later") return;
+      const attempt = checkout.attempt;
+      if (!attempt) return;
+      const outcome = await payments
+        .readOutcome({ orderId: attempt.result.orderId })
+        .catch(() => undefined);
+      if (outcome?.outcome === "paid") await finish(attempt);
+    },
+    /** Where the confirmation leads. */
+    next: (step: NextStep) => {
+      setCheckout({ phase: "idle" });
+      if (step.kind === "resume-purchase" || step.kind === "open-item") {
+        const target = storefront?.catalog.find(
+          (candidate) => candidate.id === step.itemId,
+        );
+        if (target && target.id === selectedItem?.id) {
+          // Still on the purchase: it is ready to confirm with credits.
+          if (step.kind === "resume-purchase") setPaymentKind("credit");
+        } else if (target) {
+          if (step.kind === "resume-purchase") setResumeKind("credit");
+          setSelectedItem(target);
+        }
+        return "handled" as const;
+      }
+      if (step.kind === "club") {
+        setSelectedItem(undefined);
+        return "handled" as const;
+      }
+      return step.kind;
+    },
+  };
 
   const currentWaiver = waiverRequirements.find(
     (requirement) => !requirement.complete,
@@ -440,17 +817,13 @@ export function useClubPage(slug: string | undefined) {
         eligibility,
       })
     : undefined;
-  /** The old page's rule for when the purchase button is off. */
+  /**
+   * The button is off only while nothing can be decided (still loading, or
+   * no price). A missing requirement never turns it off: the button says
+   * what is missing and leads there.
+   */
   const purchaseBlocked = Boolean(
-    !facts ||
-    checkoutBusy ||
-    facts.checkingMembership ||
-    !facts.price ||
-    ((facts.isMembershipOffer || facts.requiresMembership) &&
-      !membershipTermsAccepted) ||
-    (facts.fixedSession && !selectedOccurrenceId) ||
-    (facts.requiresRecordingConsent && !recordingConsentAccepted) ||
-    (facts.requiresMembership && !addMembership),
+    !facts || checkoutBusy || facts.checkingMembership || !facts.price,
   );
 
   return {
@@ -487,7 +860,12 @@ export function useClubPage(slug: string | undefined) {
       busy: checkoutBusy,
       blocked: purchaseBlocked,
       buy: completePurchase,
+      requirements,
+      /** The requirement the last tap pointed at, to outline. */
+      attention,
     },
+    checkout: { state: checkout, ...checkoutActions },
+    credits: { packs: creditPacks, load: loadCredits },
     waiver: {
       visible: waiverVisible,
       close: () => setWaiverVisible(false),

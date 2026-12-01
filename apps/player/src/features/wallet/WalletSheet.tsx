@@ -394,15 +394,23 @@ export function WalletSheet({
         <View style={styles.section}>
           <Label>Credits here</Label>
           <View style={styles.credits}>
-            <Numerals variant="figure-sm">
+            <Numerals testID="wallet-credit-balance" variant="figure-xl">
               {String(sheet.credits.count)}
             </Numerals>
-            <Text style={styles.flex} tone="text-2" variant="phone-meta">
-              {`credit${sheet.credits.count === 1 ? "" : "s"}${
-                sheet.credits.expiry ? ` · ${sheet.credits.expiry}` : ""
-              }`}
+            <Text style={styles.flex} tone="text-2" variant="phone-body">
+              {`credit${sheet.credits.count === 1 ? "" : "s"}`}
             </Text>
           </View>
+          {sheet.credits.expiry ? (
+            <Text tone="text-2" variant="phone-meta">
+              {sheet.credits.expiry}
+            </Text>
+          ) : null}
+          <SheetButton
+            kind="primary"
+            label="Add credits"
+            onPress={() => shell.openOrganization(sheet.clubSlug, "add-credits")}
+          />
         </View>
       ) : null}
       <View style={styles.section}>

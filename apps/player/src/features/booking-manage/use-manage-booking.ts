@@ -19,7 +19,8 @@ import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { Linking, Platform } from "react-native";
 import { dunaWebUrl, type DunaApiClient } from "../../../mobile-api";
-import { presentNativeEventPayment } from "../../../native-payments";
+import { useBillingAddressStep } from "../payments/BillingAddressStep";
+import { usePaymentRunner } from "../payments/use-payments";
 import {
   bookingLocation,
   pickupDraftCheck,
@@ -59,6 +60,8 @@ export function useManageBooking({
   readonly onUpdated: () => Promise<void>;
 }) {
   const haptics = useHaptics();
+  const payments = usePaymentRunner();
+  const billing = useBillingAddressStep();
   const [editing, setEditing] = useState(false);
   const [editingPickupDetails, setEditingPickupDetails] = useState(false);
   const [pickupDraft, setPickupDraft] = useState<PickupDraft>(() =>
@@ -216,7 +219,9 @@ export function useManageBooking({
     setBusy(true);
     setMessage(undefined);
     try {
-      const result = await client.player.startEventCheckout.mutate({
+      const result = await billing.run((billingAddress) =>
+        client.player.startEventCheckout.mutate({
+          billingAddress,
         sessionId: pickupSessionId,
         teamPaymentMode: selectedPlayers.length ? "team" : "self",
         teamRoster: selectedPlayers.length
@@ -232,28 +237,32 @@ export function useManageBooking({
         successUrl: `${dunaWebUrl}/app/play?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
         cancelUrl: `${dunaWebUrl}/app/play?checkout=cancelled`,
         idempotencyKey: Crypto.randomUUID(),
-      });
+        }),
+      );
       if (result.paymentSheet) {
         const paymentIntentId = result.paymentSheet.paymentIntentId;
-        const paymentResult = await presentNativeEventPayment({
-          paymentSheet: result.paymentSheet,
+        const paid = await payments.pay({
+          title: "Pickup places",
+          sheet: result.paymentSheet,
+          quote: result.charge,
+          orderId: result.orderId,
+          confirmTax: true,
         });
-        if (paymentResult === "cancelled") return;
-        let status = await client.player.checkoutStatus.query({
+        if (paid.kind === "not-charged") {
+          if (paid.reason === "declined") {
+            throw new Error(
+              "The payment did not go through. Nothing was charged.",
+            );
+          }
+          return;
+        }
+        const status = await client.player.checkoutStatus.query({
           paymentIntentId,
         });
-        for (let attempt = 0; attempt < 5 && !status.complete; attempt += 1) {
-          await new Promise((resolve) =>
-            setTimeout(resolve, 450 + attempt * 250),
-          );
-          status = await client.player.checkoutStatus.query({
-            paymentIntentId,
-          });
-        }
         done(
           status.complete
             ? placesConfirmedText(selectedPlayers.length, false)
-            : "Payment succeeded. Duna is finishing confirmation now.",
+            : "Your payment is being confirmed. You do not need to pay again: these places will appear by themselves.",
         );
       } else if (result.checkoutUrl) {
         if (Platform.OS !== "web") {
@@ -304,25 +313,26 @@ export function useManageBooking({
           "Duna could not prepare the secure court payment sheet.",
         );
       }
-      const paymentResult = await presentNativeEventPayment({
-        paymentSheet: result.paymentSheet,
+      const sheet = result.paymentSheet;
+      const paid = await payments.pay({
+        title: "Court reservation",
+        sheet,
+        quote: result.charge,
+        confirmTax: true,
       });
-      if (paymentResult === "cancelled") return;
-      let status = await client.player.courtCheckoutStatus.query({
-        paymentIntentId: result.paymentSheet.paymentIntentId,
-      });
-      for (let attempt = 0; attempt < 5 && !status.complete; attempt += 1) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, 450 + attempt * 250),
-        );
-        status = await client.player.courtCheckoutStatus.query({
-          paymentIntentId: result.paymentSheet.paymentIntentId,
-        });
+      if (paid.kind === "not-charged") {
+        if (paid.reason === "declined") {
+          throw new Error("The payment did not go through. Nothing was charged.");
+        }
+        return;
       }
+      const status = await client.player.courtCheckoutStatus.query({
+        paymentIntentId: sheet.paymentIntentId,
+      });
       done(
         status.complete
           ? "Court reservation confirmed."
-          : "Payment succeeded. Duna is finishing confirmation now.",
+          : "Your payment is being confirmed. You do not need to pay again: the reservation will confirm by itself.",
       );
       await onUpdated();
     } catch (reason) {
@@ -495,6 +505,8 @@ export function useManageBooking({
   }
 
   return {
+    /** Rendered by the modal: asks for a billing location when tax needs it. */
+    billingElement: billing.element,
     busy,
     cancelled,
     message,

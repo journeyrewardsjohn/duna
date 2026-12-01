@@ -63,7 +63,8 @@ import {
 } from "react";
 import { buildBookingShareMessage } from "../../../../booking-share-message";
 import { dunaWebUrl } from "../../../../mobile-api";
-import { presentNativePayment } from "../../../../native-payments";
+import { useBillingAddressStep } from "../../payments/BillingAddressStep";
+import { usePaymentRunner } from "../../payments/use-payments";
 import { usePlayerRuntime } from "../../../../runtime";
 import { PersonAvatar } from "../../../shared/PersonAvatar";
 import { ActionButton } from "../../find/parts";
@@ -335,6 +336,8 @@ function Flow({
       )}, ${timeRange(slot.startsAt, slot.endsAt, venue?.timezone)}`
     : "";
 
+  const payments = usePaymentRunner();
+  const billing = useBillingAddressStep();
   const keyFor = (attempt: number) => {
     if (idempotency.current?.attempt !== attempt)
       idempotency.current = { attempt, key: Crypto.randomUUID() };
@@ -349,9 +352,12 @@ function Flow({
     let charged = false;
     let lastStatus: CheckoutStatusLike | undefined;
     try {
-      const result = await live.player.startCourtCheckout.mutate({
+      const localStartsAt = state.selection.localStartsAt.slice(0, 16);
+      const result = await billing.run((billingAddress) =>
+        live.player.startCourtCheckout.mutate({
+          billingAddress,
         courtId: slot.courtId,
-        localStartsAt: state.selection.localStartsAt.slice(0, 16),
+        localStartsAt,
         durationMinutes: state.selection.durationMinutes,
         paymentMode: state.paymentMode,
         paymentSurface: Platform.OS === "web" ? "hosted" : "native",
@@ -367,7 +373,8 @@ function Flow({
         successUrl: `${dunaWebUrl}/app?court_checkout=success`,
         cancelUrl: `${dunaWebUrl}/app?court_checkout=cancelled`,
         idempotencyKey: keyFor(attempt),
-      });
+        }),
+      );
       if (result.mode === "unavailable" || !result.bookingId)
         throw new FlowError(
           "That court was taken a moment ago. Pick another time.",
@@ -386,11 +393,16 @@ function Flow({
 
       let status: CheckoutStatus | undefined;
       if (result.paymentSheet) {
-        const outcome = await presentNativePayment({
-          paymentSheet: result.paymentSheet,
+        // The sheet opens only for the server's total; closing it tells the
+        // server, which releases the court at once.
+        const paid = await payments.pay({
+          title: "Court reservation",
+          sheet: result.paymentSheet,
+          quote: result.charge,
+          confirmTax: true,
           ...(player?.displayName ? { customerName: player.displayName } : {}),
         });
-        if (outcome === "cancelled") {
+        if (paid.kind === "not-charged") {
           dispatch({ type: "payment-cancelled" });
           return;
         }
@@ -815,6 +827,7 @@ function Flow({
           visible={policyOpen}
         />
       ) : null}
+      {billing.element}
     </AdaptiveSheet>
   );
 }

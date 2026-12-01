@@ -5,6 +5,7 @@
  * `use-club-page.ts`; this file decides which view shows.
  */
 import type { DunaTheme } from "@duna/ui/tokens";
+import { useEffect } from "react";
 import { Modal } from "react-native";
 import {
   ErrorState,
@@ -13,6 +14,8 @@ import {
   useTheme,
 } from "@duna/ui/native";
 import { SheetColumn, SheetScroll } from "../../pickup/sheet";
+import { addToCalendar } from "../../booking/court/calendar-and-places";
+import type { NextStep } from "./club-checkout";
 import { ClubHome, clubDisplayName } from "./ClubHome";
 import type { Coach } from "./club-page-model";
 import { ClubBand } from "./parts";
@@ -27,6 +30,7 @@ export function OrganizationExperienceModal({
   onOpenEvent,
   onOpenVenue,
   slug,
+  intent,
 }: {
   readonly onClose: () => void;
   readonly onDismiss?: () => void;
@@ -34,6 +38,8 @@ export function OrganizationExperienceModal({
   readonly onOpenEvent: (eventId: string, eventSlug: string) => void;
   readonly onOpenVenue: (venueId: string) => void;
   readonly slug?: string;
+  /** Open straight on "Add credits" (from the wallet). */
+  readonly intent?: "add-credits";
   /** Not read: the page follows the app's theme. Kept for the caller. */
   readonly theme?: DunaTheme;
 }) {
@@ -41,6 +47,36 @@ export function OrganizationExperienceModal({
   const page = useClubPage(slug);
   const { storefront } = page;
   const item = page.product.item;
+  const openAddCredits = page.checkout.openAddCredits;
+  const storefrontSlug = storefront?.slug;
+  useEffect(() => {
+    if (intent === "add-credits" && storefrontSlug === slug) {
+      void openAddCredits();
+    }
+    // Once per opening of a club with this intent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intent, slug, storefrontSlug]);
+  /** Next steps that leave the club page. */
+  const onNext = (step: NextStep) => {
+    if (step.kind === "book-court") {
+      onOpenVenue(step.venueId);
+      return;
+    }
+    if (step.kind === "booking" && item) {
+      const venue = storefront?.venues[0];
+      void addToCalendar({
+        title: item.title,
+        startsAt: step.startsAt,
+        endsAt: step.endsAt,
+        location: venue?.name,
+      });
+      return;
+    }
+    if (step.kind === "pick-time") {
+      const coach = page.coaches[0];
+      if (coach) onOpenCoach(coach);
+    }
+  };
   const ready = !page.loading && !page.error && storefront;
   return (
     <Modal
@@ -84,12 +120,14 @@ export function OrganizationExperienceModal({
             <ProductDetail
               item={item}
               onClose={onClose}
+              onNext={onNext}
               page={page}
               storefront={storefront}
             />
           ) : (
             <ClubHome
               onClose={onClose}
+              onNext={onNext}
               onOpenCoach={onOpenCoach}
               onOpenEvent={onOpenEvent}
               onOpenVenue={onOpenVenue}

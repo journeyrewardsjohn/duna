@@ -113,8 +113,13 @@ async function preparePaymentSheetWithTimeout(
             ),
           },
           merchantDisplayName: "Duna",
-          paymentIntentClientSecret: paymentSheet.paymentIntentClientSecret,
-          setupIntentClientSecret: paymentSheet.setupIntentClientSecret,
+          // Exactly one: a payment, or (a free trial) saving a method.
+          ...(paymentSheet.paymentIntentClientSecret
+            ? {
+                paymentIntentClientSecret:
+                  paymentSheet.paymentIntentClientSecret,
+              }
+            : { setupIntentClientSecret: paymentSheet.setupIntentClientSecret! }),
           customerId: paymentSheet.customerId,
           customerSessionClientSecret: paymentSheet.customerSessionClientSecret,
           returnURL: "duna://stripe-redirect",
@@ -188,6 +193,12 @@ export async function presentNativePayment(input: {
     );
   }
 
+  if (
+    !input.paymentSheet.paymentIntentClientSecret &&
+    !input.paymentSheet.setupIntentClientSecret
+  ) {
+    throw new Error("Payment is not available right now. Nothing was charged.");
+  }
   const initialized = await preparePaymentSheetWithTimeout(
     input.paymentSheet,
     input.customerName,

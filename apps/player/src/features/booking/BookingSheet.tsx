@@ -21,7 +21,8 @@ import { AdaptiveSheet } from "@duna/ui/native/layout";
 import * as Crypto from "expo-crypto";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { dunaWebUrl } from "../../../mobile-api";
-import { presentNativePayment } from "../../../native-payments";
+import { useBillingAddressStep } from "../payments/BillingAddressStep";
+import { usePaymentRunner } from "../payments/use-payments";
 import { usePlayerRuntime } from "../../../runtime";
 import { ActionButton } from "../find/parts";
 import type { FindSession, FindSessionPrice } from "../find/find-sessions";
@@ -173,6 +174,8 @@ export function BookingSheet({
 }) {
   const runtime = usePlayerRuntime();
   const haptics = useHaptics();
+  const payments = usePaymentRunner();
+  const billing = useBillingAddressStep();
   const { colors, tokens } = useTheme();
   const me: Participant = { personId: null, name: "Me", dependent: false };
   const firstMethod =
@@ -319,9 +322,12 @@ export function BookingSheet({
         return;
       }
       const path = `/clubs/${session.club.slug}`;
-      const checkout = await client.player.startCatalogCheckout.mutate({
-        catalogItemId: session.catalogItemId,
-        catalogVariantId: session.catalogVariantId,
+      const { catalogItemId, catalogVariantId } = session;
+      const checkout = await billing.run((billingAddress) =>
+        client.player.startCatalogCheckout.mutate({
+          billingAddress,
+        catalogItemId,
+        catalogVariantId,
         ...(price ? { catalogPriceId: price.priceId } : {}),
         paymentMethod: method,
         paymentSurface: Platform.OS === "web" ? "hosted" : "native",
@@ -330,7 +336,8 @@ export function BookingSheet({
         successUrl: `${dunaWebUrl}${path}?checkout=success`,
         cancelUrl: `${dunaWebUrl}${path}?checkout=cancelled`,
         idempotencyKey: keyFor(attempt),
-      });
+        }),
+      );
       if (checkout.mode === "cash-reservation") {
         haptics.confirmed(1);
         dispatch({ type: "succeeded", outcome: "reserved" });
@@ -339,10 +346,16 @@ export function BookingSheet({
       }
       if (checkout.paymentSheet) {
         dispatch({ type: "payment-sheet" });
-        const outcome = await presentNativePayment({
-          paymentSheet: checkout.paymentSheet,
+        // The sheet opens only for the server's total; closing it tells the
+        // server, which releases the place at once.
+        const paid = await payments.pay({
+          title: session.title,
+          sheet: checkout.paymentSheet,
+          quote: checkout.charge,
+          orderId: checkout.orderId,
+          confirmTax: true,
         });
-        if (outcome === "cancelled") {
+        if (paid.kind === "not-charged") {
           dispatch({ type: "payment-cancelled" });
           return;
         }
@@ -360,7 +373,7 @@ export function BookingSheet({
         throw new Error(
           status
             ? "The payment did not complete. No new charge was made."
-            : "The payment is still processing. Your booking will appear in Plans.",
+            : "Your payment is being confirmed. You do not need to pay again: your booking will appear in Plans by itself.",
         );
       }
       haptics.confirmed(2);
@@ -641,6 +654,7 @@ export function BookingSheet({
         </View>
         {body}
       </ScrollView>
+      {billing.element}
     </AdaptiveSheet>
   );
 }

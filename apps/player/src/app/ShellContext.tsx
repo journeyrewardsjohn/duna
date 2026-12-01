@@ -43,7 +43,8 @@ export interface ShellNavigation {
   readonly openMatch: (match: MatchSummary) => void;
   /** The film, private notes and conversation of a match (a sheet). */
   readonly openMatchDetails: (match: MatchSummary) => void;
-  readonly openOrganization: (slug: string) => void;
+  /** A club's page; `"add-credits"` opens it on the club's credit packs. */
+  readonly openOrganization: (slug: string, intent?: "add-credits") => void;
   /** A venue's court times (route `court`). */
   readonly openVenue: (venueId: string) => void;
   /** Court times at a venue; the booking flow opens from there (M-P3). */

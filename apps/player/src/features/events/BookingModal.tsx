@@ -30,7 +30,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { dunaWebUrl, type DunaApiClient } from "../../../mobile-api";
 import { MembersOnly } from "../event-day/MembersOnly";
-import { presentNativeEventPayment } from "../../../native-payments";
+import { useBillingAddressStep } from "../payments/BillingAddressStep";
+import { usePaymentRunner } from "../payments/use-payments";
 import { usePlayerRuntime } from "../../../runtime";
 import { TournamentWalletConfirmation } from "../../../tournament-passes";
 import {
@@ -49,7 +50,6 @@ import {
   admissionPassReady,
   checkoutRosterComplete,
   initialPurchaseKind,
-  presentThenPollCheckout,
 } from "../../../event-checkout-state";
 import {
   SatoshiText as Text,
@@ -91,6 +91,8 @@ export function BookingModal({
   const { client, dashboard, mode, people, refresh, settings } =
     usePlayerRuntime();
   const { openPlayerProfile } = usePlayerProfileNavigation();
+  const payments = usePaymentRunner();
+  const billing = useBillingAddressStep();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [complete, setComplete] = useState<{
@@ -396,7 +398,9 @@ export function BookingModal({
     setBusy(true);
     setError(undefined);
     try {
-      const result = await client.player.startEventCheckout.mutate({
+      const result = await billing.run((billingAddress) =>
+        client.player.startEventCheckout.mutate({
+          billingAddress,
         sessionId: selectedEvent.id,
         divisionId: purchaseKind === "entry" ? division?.id : undefined,
         ticketTypeId: purchaseKind === "ticket" ? ticket?.id : undefined,
@@ -427,23 +431,32 @@ export function BookingModal({
         successUrl: `${dunaWebUrl}/app/checkout/${selectedEvent.slug}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
         cancelUrl: `${dunaWebUrl}/events/${selectedEvent.slug}?checkout=cancelled`,
         idempotencyKey: Crypto.randomUUID(),
-      });
+        }),
+      );
       if (result.paymentSheet) {
         const paymentIntentId = result.paymentSheet.paymentIntentId;
-        const payment = await presentThenPollCheckout({
-          present: () =>
-            presentNativeEventPayment({
-              paymentSheet: result.paymentSheet!,
-              customerName: player.displayName,
-            }),
-          readStatus: () =>
-            client.player.checkoutStatus.query({ paymentIntentId }),
-          isComplete: (status) => status.complete,
-          maxPolls: 5,
-          delayMs: (attempt) => 450 + attempt * 250,
+        // The sheet opens only for the server's total. Closing it tells the
+        // server, which releases the place; the answer afterwards is the
+        // server's order, never the sheet's.
+        const paid = await payments.pay({
+          title: selectedEvent.title,
+          sheet: result.paymentSheet,
+          quote: result.charge,
+          orderId: result.orderId,
+          customerName: player.displayName,
+          confirmTax: true,
         });
-        if (payment.cancelled) return;
-        const { status } = payment;
+        if (paid.kind === "not-charged") {
+          if (paid.reason === "declined") {
+            throw new Error(
+              "The payment did not go through. Nothing was charged; you can try again.",
+            );
+          }
+          return;
+        }
+        const status = await client.player.checkoutStatus.query({
+          paymentIntentId,
+        });
         const pendingApproval = status.fulfillmentStatus === "pending-approval";
         setComplete(
           status.complete
@@ -471,9 +484,9 @@ export function BookingModal({
                     ? "fan-ticket"
                     : "player-registration",
                 admissionReady: false,
-                label: "Pending",
-                title: "Payment received.",
-                body: "Duna is finishing the registration and will add it to your bookings shortly.",
+                label: "Confirming",
+                title: "Confirming your payment.",
+                body: "This is taking longer than usual. You do not need to pay again: your registration will appear with your bookings by itself as soon as it is confirmed.",
               },
         );
       } else if (result.checkoutUrl) {
@@ -1788,6 +1801,7 @@ export function BookingModal({
           )}
           visible={Boolean(reviewingPolicy)}
         />
+        {billing.element}
       </SafeAreaView>
     </Modal>
   );

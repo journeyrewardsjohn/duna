@@ -323,6 +323,7 @@ export function BookingManagementModal({
             </SheetFooter>
           ) : null}
           <Attribution booking={booking} manage={manage} />
+          {manage.billingElement}
         </SheetColumn>
       </TitleRegion>
     </Modal>
