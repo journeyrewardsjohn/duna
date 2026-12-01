@@ -663,35 +663,7 @@ test("HQ, admin, and AI changes preserve explicit control", async ({
   ).toContainText("Standard court time");
   await expectNoHorizontalOverflow(page);
 
-  await page.goto(
-    `${hqBaseUrl}/setup/places/10000000-0000-4000-8000-000000000101/layout`,
-  );
-  await expect(page.getByText("Venue layout studio")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Player preview" }),
-  ).toBeVisible();
-  const addToLayout = page.getByRole("button", { name: "Add to layout" });
-  await expect(addToLayout).toBeVisible();
-  await addToLayout.click();
-  await page
-    .getByRole("button", { name: /Duna short court 16 × 8 m court/ })
-    .click();
-  const courtLayoutDialog = page.getByRole("dialog", {
-    name: "Add Duna short court",
-  });
-  await expect(courtLayoutDialog).toBeVisible();
-  await expect(
-    courtLayoutDialog.getByText("Visual court → real court"),
-  ).toBeVisible();
-  await courtLayoutDialog.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Publish & automation" }).click();
-  await expect(
-    page.getByRole("heading", { name: "AI Court Assignment" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Publish event map" }),
-  ).toBeVisible();
-  await expectNoHorizontalOverflow(page);
+  // The place layout studio has its own spec (hq-layout-studio.spec.ts).
 
   await page.goto(`${hqBaseUrl}/setup/places/create`);
   await expect(
