@@ -1,4 +1,5 @@
 import type { OperatorWorkspace, SetupRun } from "@duna/api";
+import { clubLogoSet, clubMarkLogo } from "@duna/tideline-core";
 import { hqHref } from "@duna/core/hq-routes";
 import {
   Button,
@@ -38,10 +39,7 @@ function markFor(workspace: OperatorWorkspace) {
   return {
     name: theme.brandDisplayName ?? workspace.organization.name,
     color: theme.palette.primary,
-    logo: theme.logoUrl ?? null,
-    logoLight: theme.logoLightUrl ?? null,
-    logoDark: theme.logoDarkUrl ?? null,
-    tile: theme.markUrl ?? null,
+    ...clubMarkLogo(clubLogoSet(theme), theme.palette.primary),
   };
 }
 

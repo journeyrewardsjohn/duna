@@ -5,8 +5,10 @@ import {
   improveLogo,
   isCardBackgroundServiceConfigured,
   saveLogoOriginal,
-  saveLogoVersion,
+  saveLogoSet,
+  type LogoSlotInput,
 } from "@duna/api/brand";
+import { CLUB_LOGO_SLOTS, type ClubLogoSlot } from "@duna/tideline-core";
 import { consumeRateLimit } from "@duna/api/rate-limit";
 import { log, report } from "@duna/observability";
 import { revalidatePath } from "next/cache";
@@ -24,8 +26,8 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 /**
- * The club's logo: keep an upload (`intent=original`), save the cropped
- * shapes and have Duna make every size (`intent=save`), or ask for an
+ * The club's logos: keep an upload (`intent=original`), save all four slots
+ * at once and have Duna make every size (`intent=save`), or ask for an
  * improved copy to compare (`intent=improve`). The signed-in person's club
  * is the only club touched; only an owner or admin may (checked in the
  * service); files are read as bytes and never run. In the demo nothing is
@@ -101,35 +103,57 @@ export async function POST(request: Request) {
     }
 
     if (intent === "save") {
-      const [square, wide] = await Promise.all([
-        fileBytes(form.get("square"), brandLimits.masterMaxBytes),
-        fileBytes(form.get("wide"), brandLimits.masterMaxBytes),
-      ]);
-      const squareGround = String(form.get("squareGround"));
-      const wideGround = String(form.get("wideGround"));
-      const sourceAssetId = String(form.get("sourceAssetId") ?? "");
-      if (
-        !square ||
-        !wide ||
-        square === "too-large" ||
-        wide === "too-large" ||
-        !grounds.has(squareGround) ||
-        !grounds.has(wideGround) ||
-        !/^[0-9a-f-]{36}$/i.test(sourceAssetId)
-      )
-        return answer(400, "invalid", "Crop your logo again, then save.");
-      const version = await saveLogoVersion({
+      // Every slot in one request: "keep", a new logo, or absent (automatic).
+      let wanted: Record<string, unknown>;
+      try {
+        wanted = JSON.parse(String(form.get("slots") ?? "{}")) as Record<
+          string,
+          unknown
+        >;
+      } catch {
+        return answer(400, "invalid", "Choose your logos again, then save.");
+      }
+      const slots: Partial<Record<ClubLogoSlot, LogoSlotInput>> = {};
+      for (const slot of CLUB_LOGO_SLOTS) {
+        const value = wanted[slot];
+        if (value === undefined || value === null) continue;
+        if (value === "keep") {
+          slots[slot] = { keep: true };
+          continue;
+        }
+        const chosen = value as {
+          assetId?: unknown;
+          backing?: unknown;
+          vector?: unknown;
+        };
+        const master = await fileBytes(
+          form.get(`master:${slot}`),
+          brandLimits.masterMaxBytes,
+        );
+        if (
+          !master ||
+          master === "too-large" ||
+          typeof chosen.assetId !== "string" ||
+          !/^[0-9a-f-]{36}$/i.test(chosen.assetId) ||
+          typeof chosen.backing !== "string" ||
+          !grounds.has(chosen.backing)
+        )
+          return answer(400, "invalid", "Choose your logos again, then save.");
+        slots[slot] = {
+          assetId: chosen.assetId,
+          backing: chosen.backing as "transparent" | "light" | "dark",
+          master,
+          vector: chosen.vector === true,
+        };
+      }
+      const saved = await saveLogoSet({
         writer,
         storage,
-        sourceAssetId,
-        square,
-        wide,
-        squareGround: squareGround as "transparent" | "light" | "dark",
-        wideGround: wideGround as "transparent" | "light" | "dark",
+        slots,
         persist: !demo,
       });
-      revalidatePath("/setup", "layout");
-      return NextResponse.json({ ok: true, data: { version } });
+      revalidatePath("/", "layout");
+      return NextResponse.json({ ok: true, data: saved });
     }
 
     if (intent === "improve") {

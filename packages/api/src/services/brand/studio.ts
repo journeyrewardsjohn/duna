@@ -6,8 +6,9 @@ import {
   organizationThemes,
 } from "@duna/db";
 import type { PersonRole } from "@duna/core";
+import { clubLogoSet } from "@duna/tideline-core";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
-import type { BrandStudio } from "../../contracts/brand";
+import type { BrandStudio, ClubIdentity } from "../../contracts/brand";
 import {
   cardBackgroundAllowance,
   loadCardBackgroundRows,
@@ -41,7 +42,14 @@ export async function loadBrandStudio(input: {
   const [[theme], [version], assets, allowance, backgrounds] =
     await Promise.all([
       database
-        .select({ palette: organizationThemes.palette })
+        .select({
+          palette: organizationThemes.palette,
+          logoSet: organizationThemes.logoSet,
+          logoUrl: organizationThemes.logoUrl,
+          markUrl: organizationThemes.markUrl,
+          logoLightUrl: organizationThemes.logoLightUrl,
+          logoDarkUrl: organizationThemes.logoDarkUrl,
+        })
         .from(organizationThemes)
         .where(eq(organizationThemes.organizationId, organizationId))
         .limit(1),
@@ -75,22 +83,17 @@ export async function loadBrandStudio(input: {
       cardBackgroundAllowance(organizationId, input.now),
       loadCardBackgroundRows(organizationId),
     ]);
-  const source = version
-    ? assets.find((asset) => asset.id === version.sourceAssetId)
-    : undefined;
-  // The first upload behind the current logo (an improved copy points at it).
-  const original = source
-    ? source.kind === "logo-original"
-      ? source
-      : assets.find((asset) => asset.id === source.sourceAssetId)
-    : assets.find((asset) => asset.kind === "logo-original");
+  const logos = clubLogoSet(theme ? { ...theme, logos: theme.logoSet } : null);
+  const used = new Set(
+    Object.values(version?.slots ?? {}).map((slot) => slot.assetId),
+  );
   return {
     canEdit: canEditBrand(input.roles),
     colors: theme ? [theme.palette.primary, theme.palette.accent] : [],
     logo: {
       version: version ? logoVersionOf(version) : null,
-      source: source ? assetOf(source) : null,
-      original: original ? assetOf(original) : null,
+      logos,
+      assets: assets.filter((asset) => used.has(asset.id)).map(assetOf),
       improveAvailable: input.configured,
     },
     cardBackground: {
@@ -103,4 +106,28 @@ export async function loadBrandStudio(input: {
       ...backgrounds,
     },
   };
+}
+
+/** Colour and logos of these clubs: what a surface needs to draw each one. */
+export async function loadClubIdentities(
+  organizationIds: readonly string[],
+): Promise<ClubIdentity[]> {
+  if (organizationIds.length === 0) return [];
+  const rows = await getDatabase()
+    .select({
+      organizationId: organizationThemes.organizationId,
+      palette: organizationThemes.palette,
+      logoSet: organizationThemes.logoSet,
+      logoUrl: organizationThemes.logoUrl,
+      markUrl: organizationThemes.markUrl,
+      logoLightUrl: organizationThemes.logoLightUrl,
+      logoDarkUrl: organizationThemes.logoDarkUrl,
+    })
+    .from(organizationThemes)
+    .where(inArray(organizationThemes.organizationId, [...organizationIds]));
+  return rows.map((row) => ({
+    organizationId: row.organizationId,
+    color: row.palette.primary ?? null,
+    logos: clubLogoSet({ ...row, logos: row.logoSet }),
+  }));
 }

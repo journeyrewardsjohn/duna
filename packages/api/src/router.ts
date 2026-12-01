@@ -49,6 +49,7 @@ import { premiumIapPlayerRouter } from "./routers/premium-iap";
 import { loadAppleEntitlementSafely } from "./services/premium-iap";
 import { setupOperatorRouter } from "./routers/setup";
 import { brandOperatorRouter, brandPlayerRouter } from "./routers/brand";
+import { assertBrandEditor } from "./services/brand/shared";
 import { payOperatorRouter } from "./routers/pay";
 import { teamAvailabilityOperatorRouter } from "./routers/team-availability";
 import { scheduleOperatorRouter } from "./routers/schedule";
@@ -11782,6 +11783,8 @@ const operatorRouter = router({
         request: input,
         ctx,
         execute: async () => {
+          // BRAND-2: a club's brand is its owner's (or an admin's) to change.
+          assertBrandEditor(ctx.actor!);
           try {
             return await updateOrganizationTheme({
               actor: ctx.actor!,

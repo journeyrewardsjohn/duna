@@ -1,4 +1,5 @@
 import type { PublicOrganizationStorefront } from "@duna/api";
+import { clubLogoSet, clubMarkLogo, clubWordmark } from "@duna/tideline-core";
 
 /**
  * A club's saved theme (HQ Club setup → Identity, `operator.updateTheme`)
@@ -51,10 +52,10 @@ export interface ClubThemeView {
   readonly layout: "editorial" | "immersive" | "compact";
   readonly mark: {
     readonly logo?: string;
-    readonly logoLight?: string;
-    readonly logoDark?: string;
     readonly tile?: string;
   };
+  /** The club's horizontal logo for each ground, when it has one. */
+  readonly wordmark: { readonly light?: string; readonly dark?: string };
   readonly hero?: {
     readonly kind: "image" | "video";
     readonly url: string;
@@ -231,14 +232,18 @@ export function clubThemeView(
       ? { membershipProgramName: theme.membershipProgramName.trim() }
       : {}),
   };
-  const mark = themed
-    ? {
-        ...(theme?.logoUrl ? { logo: theme.logoUrl } : {}),
-        ...(theme?.logoLightUrl ? { logoLight: theme.logoLightUrl } : {}),
-        ...(theme?.logoDarkUrl ? { logoDark: theme.logoDarkUrl } : {}),
-        ...(theme?.markUrl ? { tile: theme.markUrl } : {}),
-      }
-    : {};
+  // One resolver for every surface: the square logo for the mark, the
+  // horizontal one (when the club has it) for the page header.
+  const logos = themed ? clubLogoSet(theme) : {};
+  const drawn = clubMarkLogo(logos, theme?.palette.primary);
+  const mark = {
+    ...(drawn.logo ? { logo: drawn.logo } : {}),
+    ...(drawn.tile ? { tile: drawn.tile } : {}),
+  };
+  const wordmark = {
+    light: clubWordmark(logos, "light")?.url,
+    dark: clubWordmark(logos, "dark")?.url,
+  };
   const hero =
     themed &&
     theme?.heroMediaUrl &&
@@ -259,6 +264,7 @@ export function clubThemeView(
       cardStyle,
       layout,
       mark,
+      wordmark,
       ...(hero ? { hero } : {}),
       ...words,
     };
@@ -277,6 +283,7 @@ export function clubThemeView(
     cardStyle,
     layout,
     mark,
+    wordmark,
     ...(hero ? { hero } : {}),
     ...words,
   };

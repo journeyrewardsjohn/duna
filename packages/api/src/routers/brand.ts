@@ -28,6 +28,7 @@ import {
 import type { ApiActor } from "../context";
 import {
   brandStudioSchema,
+  clubIdentitySchema,
   cardBackgroundIdInputSchema,
   cardBackgroundSchema,
   publishCardBackgroundInputSchema,
@@ -52,6 +53,7 @@ import {
   discardCardBackground,
   isCardBackgroundServiceConfigured,
   loadBrandStudio,
+  loadClubIdentities,
   loadPublishedCardBackgrounds,
   publishCardBackground,
   removeBrandAsset,
@@ -159,8 +161,8 @@ export const brandOperatorRouter = router({
         colors: [...brandDemoColors],
         logo: {
           version: null,
-          source: null,
-          original: null,
+          logos: {},
+          assets: [],
           improveAvailable: configured,
         },
         cardBackground: {
@@ -180,6 +182,13 @@ export const brandOperatorRouter = router({
       now: ctx.now,
       configured,
     });
+  }),
+
+  /** This club's colour and logos, for surfaces that draw it (the HQ shell). */
+  identity: read.output(clubIdentitySchema).query(async ({ ctx }) => {
+    const none = { organizationId: ctx.organizationId, color: null, logos: {} };
+    if (usesDemoData()) return none;
+    return (await loadClubIdentities([ctx.organizationId]))[0] ?? none;
   }),
 
   /** Ask for a new card background. Queued; the background job makes it. */
@@ -253,6 +262,19 @@ export const brandOperatorRouter = router({
 });
 
 export const brandPlayerRouter = router({
+  /**
+   * The colour and logos of these clubs, for the cards in a member's
+   * wallet. A club's logo is public, like its club page.
+   */
+  clubIdentities: protectedProcedure
+    .use(requireScope("wallet:read"))
+    .input(publishedCardBackgroundsInputSchema)
+    .output(z.array(clubIdentitySchema).readonly())
+    .query(({ input }) => {
+      if (usesDemoData()) return [];
+      return loadClubIdentities(input.organizationIds);
+    }),
+
   /**
    * The published card backgrounds of these clubs. A published background
    * is the club's public brand, like its logo: any signed-in person may

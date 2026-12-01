@@ -3,6 +3,7 @@ import type {
   OperatorMemberProfile,
   OperatorWorkspace,
 } from "@duna/api";
+import { clubLogoSet, clubMarkLogo } from "@duna/tideline-core";
 import { appRouter } from "@duna/api";
 import { PROVIDER_NOT_CONFIGURED_MESSAGE } from "@duna/api/observability";
 import { log, report } from "@duna/observability";
@@ -231,7 +232,9 @@ export const loadPeople = cache(async (): Promise<Loaded<PeopleWorkspace>> => {
       club: {
         name: data.theme.brandDisplayName || data.organization.name,
         color: data.theme.palette.primary,
-        logo: data.theme.logoUrl,
+        logo:
+          clubMarkLogo(clubLogoSet(data.theme), data.theme.palette.primary)
+            .logo ?? undefined,
         programName: data.theme.membershipProgramName,
       },
       pendingInvitations: firstDay

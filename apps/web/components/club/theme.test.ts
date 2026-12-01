@@ -57,11 +57,32 @@ describe("club theme → tokens", () => {
     );
     expect(view.themed).toBe(true);
     expect(view.color).toBe("#1F6F78");
+    // One resolver: #1f6f78 is a dark ground, so the mark is the logo saved
+    // for dark backgrounds. No horizontal logo, so no wordmark.
     expect(view.mark).toEqual({
-      logo: "https://example.test/logo.svg",
-      logoLight: "https://example.test/logo-light.svg",
-      logoDark: "https://example.test/logo-dark.svg",
-      tile: "https://example.test/tile.png",
+      logo: "https://example.test/logo-light.svg",
+    });
+    expect(view.wordmark).toEqual({ light: undefined, dark: undefined });
+    const slots = clubThemeView(
+      published({
+        logos: {
+          "square-light": {
+            url: "https://example.test/sq.png",
+            backing: "light",
+          },
+          "wide-light": {
+            url: "https://example.test/wide.png",
+            vectorUrl: "https://example.test/wide.svg",
+            backing: "transparent",
+          },
+        },
+      }),
+    );
+    // A logo with its own ground is a tile; the page header gets the vector wordmark.
+    expect(slots.mark).toEqual({ tile: "https://example.test/sq.png" });
+    expect(slots.wordmark).toEqual({
+      light: "https://example.test/wide.svg",
+      dark: "https://example.test/wide.svg",
     });
     expect(view.hero).toEqual({
       kind: "video",
