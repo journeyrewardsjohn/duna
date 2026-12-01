@@ -1114,6 +1114,11 @@ export function buildSnapshot(
       title: event.session.title,
       status: event.session.status,
       timezone: event.session.timezone,
+      // The venue's public layout orders the court map; only when
+      // spectators see courts at all.
+      ...(context.showCourts && event.session.venueId
+        ? { venueId: event.session.venueId }
+        : {}),
     },
     courts: context.showCourts
       ? courtsNow(event, index).map((entry) => ({

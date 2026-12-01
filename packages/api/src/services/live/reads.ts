@@ -3,10 +3,13 @@
  * model with the audience that decides names, photos and courts.
  */
 import {
+  divisions,
   getDatabase,
   guardianships,
   livePersonSettings,
   liveTeamFollows,
+  matches,
+  sessions,
 } from "@duna/db";
 import { and, eq } from "drizzle-orm";
 import type { ApiActor } from "../../context";
@@ -222,6 +225,32 @@ export async function loadLiveSnapshot(input: {
     version,
     ...buildSnapshot(event, resolveEvent(event), "public"),
   };
+}
+
+/**
+ * The public event a match is part of, so an old match address can send a
+ * visitor to the event's page. A match outside an event, or in an event the
+ * public cannot see yet, is "not found". One query; no names.
+ */
+export async function loadMatchEvent(input: { readonly matchId: string }) {
+  const [row] = await getDatabase()
+    .select({
+      slug: sessions.slug,
+      status: sessions.status,
+      divisionId: divisions.id,
+    })
+    .from(matches)
+    .innerJoin(divisions, eq(matches.divisionId, divisions.id))
+    .innerJoin(sessions, eq(divisions.sessionId, sessions.id))
+    .where(eq(matches.id, input.matchId))
+    .limit(1);
+  if (!row?.slug || !PUBLIC_STATUSES.has(row.status)) {
+    throw new LiveError(
+      "NOT_FOUND",
+      "This match is not part of a public event.",
+    );
+  }
+  return { slug: row.slug, divisionId: row.divisionId };
 }
 
 const holds = (actor: ApiActor, scope: string) =>
