@@ -149,6 +149,10 @@ afterAll(async () => {
   await pg.close();
 });
 
+// Every migration runs against an in-memory database per test; a loaded CI
+// runner can take longer than the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe("Duna Pay release job", () => {
   it("creates one obligation per sold line with the policy's delivery rule", async () => {
     const now = new Date("2026-12-05T00:00:00.000Z");

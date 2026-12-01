@@ -50,6 +50,8 @@ import {
   liveFollowsInputSchema,
   liveFollowsSchema,
   liveForfeitInputSchema,
+  liveMatchEventInputSchema,
+  liveMatchEventSchema,
   liveMessageEntrantsInputSchema,
   liveMessageEntrantsSchema,
   liveOpenCallInputSchema,
@@ -108,6 +110,7 @@ import {
   settleAfterResult,
   writeContext,
   type ScheduleChange,
+  loadMatchEvent,
 } from "../services/live";
 import { liveDemo } from "../services/live/demo";
 
@@ -713,6 +716,15 @@ export const livePublicRouter = router({
         usesDemoData()
           ? liveDemo.eventPlayers(input)
           : searchEventPlayers(input),
+      ),
+    ),
+  /** The public event a match belongs to; "not found" outside one. */
+  matchEvent: publicRead
+    .input(liveMatchEventInputSchema)
+    .output(liveMatchEventSchema)
+    .query(({ input }) =>
+      guardedLive(async () =>
+        usesDemoData() ? liveDemo.matchEvent(input) : loadMatchEvent(input),
       ),
     ),
   eventPlayerDay: publicRead

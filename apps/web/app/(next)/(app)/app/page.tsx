@@ -1,3 +1,5 @@
+import "@/components/live/live.css";
+
 import type { Metadata } from "next";
 import { loadHome } from "@/components/app-shell/home/home-data";
 import { HomeView } from "@/components/app-shell/home/home-view";
