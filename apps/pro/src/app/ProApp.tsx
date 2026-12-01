@@ -13,6 +13,7 @@ import {
   LiveZone,
   NavigationChrome,
   ThemeOverride,
+  TitleRegion,
   useHaptics,
   useTheme,
 } from "@duna/ui/native";
@@ -54,6 +55,7 @@ import { ROUTES, TABS, audienceForRole, tabTitle, type TabKey } from "./router";
 import { askDunaPalette, SCREENS } from "./screens";
 import { ShellContext, type ShellNavigation } from "./ShellContext";
 import { initialShellState, shellReducer } from "./shell-state";
+import { TAB_IMAGES } from "./tab-images";
 import { TabRoot } from "./TabRoot";
 
 /** The conditions sheet for the day the shell asked about. */
@@ -250,6 +252,8 @@ export function ProApp() {
 
   const windowTab = state.window?.from ?? state.tab;
   const dayTab = state.tab === "today" || state.tab === "schedule";
+  // The half-open Duo's day view has no band (and no tab bar).
+  const tabletopRoot = tabletop && dayTab && !state.stacks[state.tab];
   const windowContent =
     windowRoute && windowRoute.key !== "ai"
       ? SCREENS[windowRoute.key](windowRoute, {
@@ -264,21 +268,21 @@ export function ProApp() {
       <ShellContext.Provider value={shell}>
         <DayProvider>
           <AttendanceProvider>
+            {/* Every tab and window opens on a Night court band, and a tab
+                keeps a strip of it behind the status bar (`TabRoot`), so the
+                bar is light. Film draws its own top and follows the theme, as
+                does the half-open Duo's day view. */}
             <StatusBar
               style={
-                windowRoute && ROUTES[windowRoute.key].live
+                (windowRoute ? windowRoute.key !== "film" : !tabletopRoot) ||
+                statusBar === "light"
                   ? "light"
-                  : statusBar === "light"
-                    ? "light"
-                    : "dark"
+                  : "dark"
               }
             />
             <View style={styles.fill}>
               <NavigationChrome
-                hidden={
-                  (tabletop && dayTab && !state.stacks[state.tab]) ||
-                  Boolean(windowRoute)
-                }
+                hidden={tabletopRoot || Boolean(windowRoute)}
                 onSelect={(key) => {
                   // iPad's sidebar-adaptable tab bar reports its first tab once
                   // while it mounts; that echo is not a person's choice.
@@ -291,6 +295,7 @@ export function ProApp() {
                   key: tab.key,
                   title: tabTitle(tab.key, audience),
                   systemImage: tab.systemImage,
+                  image: TAB_IMAGES[tab.key],
                   ...(tab.key === "inbox" && unreadMessages > 0
                     ? {
                         badge:
@@ -315,17 +320,21 @@ export function ProApp() {
                   ]}
                   testID={`window-${windowRoute?.key}`}
                 >
-                  {windowRoute && ROUTES[windowRoute.key].live ? (
-                    <LiveZone>
+                  {/* A window is its own screen: its band carries its one
+                      Jost title. */}
+                  <TitleRegion name={`pro.window.${windowRoute?.key}`}>
+                    {windowRoute && ROUTES[windowRoute.key].live ? (
+                      <LiveZone>
+                        <SafeAreaProvider style={styles.fill}>
+                          {windowContent}
+                        </SafeAreaProvider>
+                      </LiveZone>
+                    ) : (
                       <SafeAreaProvider style={styles.fill}>
                         {windowContent}
                       </SafeAreaProvider>
-                    </LiveZone>
-                  ) : (
-                    <SafeAreaProvider style={styles.fill}>
-                      {windowContent}
-                    </SafeAreaProvider>
-                  )}
+                    )}
+                  </TitleRegion>
                 </View>
               ) : null}
               {/* Ask Duna stays mounted so its conversation survives closing it. */}
@@ -339,13 +348,15 @@ export function ProApp() {
                 ]}
                 testID="window-ai"
               >
-                <ThemeOverride theme={legacyDark ? "dark" : "light"}>
-                  <DunaAiScreen
-                    onClose={() => dispatch({ type: "close-window" })}
-                    palette={askDunaPalette()}
-                    pathname={`/${windowTab}`}
-                  />
-                </ThemeOverride>
+                <TitleRegion name="pro.window.ai">
+                  <ThemeOverride theme={legacyDark ? "dark" : "light"}>
+                    <DunaAiScreen
+                      onClose={() => dispatch({ type: "close-window" })}
+                      palette={askDunaPalette()}
+                      pathname={`/${windowTab}`}
+                    />
+                  </ThemeOverride>
+                </TitleRegion>
               </View>
               <NewSheet
                 onClose={() => dispatch({ type: "close-sheet" })}

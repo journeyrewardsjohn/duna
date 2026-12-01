@@ -24,11 +24,12 @@ import {
   ThemeOverride,
   useHaptics,
   useTheme,
+  CloseControl,
 } from "@duna/ui/native";
 import { RatingRing } from "@duna/ui/native/score";
 import { useProRuntime } from "../../../runtime";
 import { useShell } from "../../app/ShellContext";
-import { IconButton, SectionHead, usePaneEdges } from "../../app/ui";
+import { SectionHead, usePaneEdges } from "../../app/ui";
 import { Avatar } from "../../shared/Avatar";
 import { formatCredits, formatMoney } from "../../shared/money-format";
 import { DunaTextInput } from "../session/duna-text";
@@ -297,7 +298,9 @@ export function PersonScreen({
     >
       <ScrollView
         contentContainerStyle={{
-          paddingTop: tokens.space["4"],
+          // Beside the list with no route header over it (`showName`), the
+          // page clears the top of the pane itself.
+          paddingTop: (showName ? edges.top : 0) + tokens.space["4"],
           paddingBottom: edges.bottom + tokens.space["8"],
           paddingLeft: edges.left + tokens.space["4"],
           paddingRight: edges.right + tokens.space["4"],
@@ -548,12 +551,11 @@ function NextAction({
       testID="person-next-action"
     >
       <Text
-        family="mono"
         style={{ color: tokens.brand.dune }}
-        variant="micro"
+        variant="phone-meta"
         weight={600}
       >
-        NEXT BEST ACTION
+        Next best action
       </Text>
       <Text variant="phone-heading">{action.title}</Text>
       <Text tone="text-2" variant="phone-body">
@@ -779,11 +781,7 @@ function NoteSheet({
         >
           {`Note about ${personName}`}
         </Text>
-        <IconButton
-          icon="close"
-          label="Close"
-          onPress={busy ? () => undefined : onClose}
-        />
+        <CloseControl onPress={busy ? () => undefined : onClose} />
       </View>
       <View
         style={{

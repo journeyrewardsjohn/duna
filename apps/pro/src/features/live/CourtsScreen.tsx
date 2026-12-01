@@ -1,6 +1,6 @@
 /**
  * Courts (M-LIVE): running a live event from the sand, replacing the old
- * tournament desk. A Tide band says how the day stands (live, delayed,
+ * tournament desk. A Night court band says how the day stands (live, delayed,
  * minutes behind); below, one row per court, filtered to what needs the
  * person: assign the ready match to an open court, call the teams, move,
  * delay, forfeit, enter a score. "Next free court" proposals come as a card
@@ -44,10 +44,10 @@ import {
   useFloatingCollapse,
   useHaptics,
   useTheme,
+  CloseControl,
 } from "@duna/ui/native";
 import { useProRuntime } from "../../../runtime";
 import { useShell } from "../../app/ShellContext";
-import { IconButton } from "../../app/ui";
 import { peekDevParam } from "../dev/dev-params";
 import { ConfirmSheet } from "../session/ConfirmSheet";
 import { classifyFailure } from "../session/failure";
@@ -530,7 +530,7 @@ export function CourtsScreen({
         gap: tokens.space["3"],
       }}
       testID="courts-band"
-      variant="tide"
+      variant="night-court"
     >
       <SurfaceTopRow
         action={
@@ -961,11 +961,7 @@ export function CourtsScreen({
             }}
           >
             <View style={styles.sheetClose}>
-              <IconButton
-                icon="close"
-                label="Close"
-                onPress={() => setSelected(null)}
-              />
+              <CloseControl onPress={() => setSelected(null)} />
             </View>
             {selectedRow ? (
               <CourtDetail
@@ -1004,11 +1000,7 @@ export function CourtsScreen({
               >
                 Which match?
               </Text>
-              <IconButton
-                icon="close"
-                label="Close"
-                onPress={() => setPicking(false)}
-              />
+              <CloseControl onPress={() => setPicking(false)} />
             </View>
             {scorable.map((match) => (
               <ActionButton

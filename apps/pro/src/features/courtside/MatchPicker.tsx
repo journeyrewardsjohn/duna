@@ -3,8 +3,7 @@ import { ScrollView, Pressable, View } from "react-native";
 import { SatoshiText as Text } from "../../../satoshi-text";
 import { type OperatorMatch } from "./scoring-types";
 import { styles } from "../../legacy/styles";
-import { Header } from "../../shared/Header";
-import { PageTitle } from "../../shared/PageTitle";
+import { CloseControl, Title } from "@duna/ui/native";
 import { Pill } from "../../shared/Pill";
 
 export function MatchPicker({
@@ -27,21 +26,14 @@ export function MatchPicker({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <Pressable
-        accessibilityLabel="Exit live scoring"
-        accessibilityRole="button"
-        hitSlop={8}
-        onPress={onExit}
-        style={[styles.scorerExitButton, styles.matchPickerExit]}
-      >
-        <Text style={styles.scorerExitIcon}>‹</Text>
-        <View>
-          <Text style={styles.scorerExitText}>Exit scoring</Text>
-          <Text style={styles.scorerExitMeta}>Back to schedule</Text>
-        </View>
-      </Pressable>
-      <Header />
-      <PageTitle eyebrow="SELECT A MATCH" title="Score." />
+      <View style={styles.matchPickerExit}>
+        <CloseControl
+          label="Exit live scoring"
+          onPress={onExit}
+          testID="courtside-exit"
+        />
+      </View>
+      <Title>Score a match</Title>
       <Text style={styles.subhead}>
         Scheduled matches can be claimed by one device. Live matches remain
         locked to the device that started them.
@@ -55,8 +47,8 @@ export function MatchPicker({
               Create the event and teams from the native schedule, then return
               here to begin live scoring.
             </Text>
-            <Pressable onPress={onExit}>
-              <Text style={styles.linkText}>Back to schedule →</Text>
+            <Pressable accessibilityRole="button" onPress={onExit}>
+              <Text style={styles.linkText}>Exit scoring</Text>
             </Pressable>
           </View>
         )}

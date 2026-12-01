@@ -34,8 +34,7 @@ import { colors } from "../../shared/palette";
 import { displayError } from "../../shared/display-error";
 import { successHaptic, selectionHaptic } from "../../shared/haptics";
 import { styles } from "../../legacy/styles";
-import { Header } from "../../shared/Header";
-import { PageTitle } from "../../shared/PageTitle";
+import { CloseControl, Icon } from "@duna/ui/native";
 import { VenueMatchesSection } from "../../shared/VenueMatchesSection";
 import { Pill } from "../../shared/Pill";
 import { entryLabel, personInitials } from "./calendar-format";
@@ -395,13 +394,6 @@ export function CalendarScreen({
         contentContainerStyle={styles.calendarContent}
         showsVerticalScrollIndicator={false}
       >
-        <Header />
-        <PageTitle
-          action="New"
-          eyebrow="THE OPERATING HUB"
-          onAction={onCreate}
-          title="Court schedule."
-        />
         <Text style={styles.calendarIntro}>
           Sessions, clinics, events, court time, coaches, players, equipment,
           and changes in one live schedule.
@@ -410,13 +402,16 @@ export function CalendarScreen({
         <View style={styles.calendarToolbar}>
           <View style={styles.calendarToolbarActions}>
             <Pressable onPress={openBlock} style={styles.calendarBlockButton}>
-              <Text style={styles.calendarBlockButtonText}>▧ Block time</Text>
+              <Icon color={colors.bone} name="timer" size="chip" />
+              <Text style={styles.calendarBlockButtonText}>Block time</Text>
             </Pressable>
             <Pressable onPress={onCreate} style={styles.calendarNewButton}>
-              <Text style={styles.calendarNewButtonText}>＋ Add session</Text>
+              <Icon color={colors.onAccent} name="plus" size="chip" />
+              <Text style={styles.calendarNewButtonText}>Add session</Text>
             </Pressable>
             <Pressable onPress={onScan} style={styles.calendarScanButton}>
-              <Text style={styles.calendarScanButtonText}>⌗ Scan passes</Text>
+              <Icon color={colors.bone} name="pass" size="chip" />
+              <Text style={styles.calendarScanButtonText}>Scan passes</Text>
             </Pressable>
           </View>
           <Text style={styles.calendarTimezone}>{timezone}</Text>
@@ -428,7 +423,7 @@ export function CalendarScreen({
           </View>
           <View style={styles.flex}>
             <Text style={styles.calendarConnectionEyebrow}>
-              {personalCalendar ? "PERSONAL CALENDAR LINKED" : "YOUR TIME"}
+              {personalCalendar ? "Personal calendar linked" : "Your time"}
             </Text>
             <Text style={styles.calendarConnectionTitle}>
               {personalCalendar
@@ -558,7 +553,7 @@ export function CalendarScreen({
           <>
             <View style={styles.calendarPersonalHeading}>
               <View>
-                <Text style={styles.eyebrow}>PERSONAL CALENDAR</Text>
+                <Text style={styles.eyebrow}>Personal calendar</Text>
                 <Text style={styles.calendarPersonalTitle}>
                   Private commitments
                 </Text>
@@ -571,7 +566,7 @@ export function CalendarScreen({
                   <View style={styles.calendarPersonalTime}>
                     <Text style={styles.calendarPersonalTimeMain}>
                       {event.allDay
-                        ? "ALL DAY"
+                        ? "All day"
                         : formatCalendarTime(
                             new Date(String(event.startDate)).toISOString(),
                             timezone,
@@ -613,7 +608,7 @@ export function CalendarScreen({
 
         <View style={styles.calendarAgendaHeading}>
           <View>
-            <Text style={styles.eyebrow}>ORGANIZATION SCHEDULE</Text>
+            <Text style={styles.eyebrow}>Organization schedule</Text>
             <Text style={styles.calendarAgendaTitle}>
               {new Intl.DateTimeFormat("en-US", {
                 weekday: "long",
@@ -710,7 +705,7 @@ export function CalendarScreen({
                   <View style={styles.flex}>
                     <View style={styles.calendarAgendaTopline}>
                       <Text style={styles.calendarAgendaKind}>
-                        {entryLabel(entry).toUpperCase()}
+                        {entryLabel(entry)}
                       </Text>
                       {weather && !blocked && (
                         <Text style={styles.calendarAgendaWeather}>
@@ -754,7 +749,11 @@ export function CalendarScreen({
                       </View>
                     )}
                   </View>
-                  <Text style={styles.chevron}>›</Text>
+                  <Icon
+                    color={colors.muted}
+                    name="chevron-right"
+                    size="inline"
+                  />
                 </Pressable>
               );
             })
@@ -788,20 +787,18 @@ export function CalendarScreen({
           >
             <View style={styles.calendarSheetHandle} />
             <View style={styles.calendarSheetHeader}>
-              <Pressable
-                accessibilityLabel="Close calendar details"
+              <CloseControl
+                label="Close calendar details"
                 onPress={closeSheet}
-                style={styles.calendarSheetClose}
-              >
-                <Text style={styles.calendarSheetCloseText}>×</Text>
-              </Pressable>
+                testID="calendar-sheet-close"
+              />
               <View style={styles.flex}>
                 <Text style={styles.calendarSheetEyebrow}>
                   {sheetMode === "block"
-                    ? "PROTECT THE SCHEDULE"
+                    ? "Protect the schedule"
                     : selectedEntry
-                      ? entryLabel(selectedEntry).toUpperCase()
-                      : "CALENDAR"}
+                      ? entryLabel(selectedEntry)
+                      : "Calendar"}
                 </Text>
                 <Text style={styles.calendarSheetTitle}>
                   {sheetMode === "block" ? "Block time" : selectedEntry?.title}
@@ -822,7 +819,7 @@ export function CalendarScreen({
 
               {sheetMode === "block" ? (
                 <>
-                  <Text style={styles.calendarFieldLabel}>CREATE</Text>
+                  <Text style={styles.calendarFieldLabel}>Create</Text>
                   <View style={styles.calendarChoiceRow}>
                     <Pressable
                       onPress={() => setBlockCreationMode("one-time")}
@@ -861,7 +858,7 @@ export function CalendarScreen({
                       </Text>
                     </Pressable>
                   </View>
-                  <Text style={styles.calendarFieldLabel}>RESOURCE TYPE</Text>
+                  <Text style={styles.calendarFieldLabel}>Resource type</Text>
                   <View style={styles.calendarChoiceRow}>
                     {(["court", "coach"] as const).map((type) => (
                       <Pressable
@@ -889,7 +886,7 @@ export function CalendarScreen({
                     ))}
                   </View>
                   <Text style={styles.calendarFieldLabel}>
-                    {blockResourceType === "court" ? "COURT" : "COACH"}
+                    {blockResourceType === "court" ? "Court" : "Coach"}
                   </Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     <View style={styles.calendarOptionRow}>
@@ -918,7 +915,7 @@ export function CalendarScreen({
                   </ScrollView>
                   {blockCreationMode === "one-time" ? (
                     <>
-                      <Text style={styles.calendarFieldLabel}>START TIME</Text>
+                      <Text style={styles.calendarFieldLabel}>Start time</Text>
                       <ScrollView
                         horizontal
                         showsHorizontalScrollIndicator={false}
@@ -949,7 +946,7 @@ export function CalendarScreen({
                           ))}
                         </View>
                       </ScrollView>
-                      <Text style={styles.calendarFieldLabel}>DURATION</Text>
+                      <Text style={styles.calendarFieldLabel}>Duration</Text>
                       <View style={styles.calendarChoiceRow}>
                         {[30, 60, 90, 120].map((duration) => (
                           <Pressable
@@ -973,7 +970,7 @@ export function CalendarScreen({
                           </Pressable>
                         ))}
                       </View>
-                      <Text style={styles.calendarFieldLabel}>BLOCK TYPE</Text>
+                      <Text style={styles.calendarFieldLabel}>Block type</Text>
                       <View style={styles.calendarChoiceRow}>
                         {(["blocked", "maintenance"] as const).map((value) => (
                           <Pressable
@@ -1000,7 +997,7 @@ export function CalendarScreen({
                         ))}
                       </View>
                       <Text style={styles.calendarFieldLabel}>
-                        NOTE FOR THE TEAM
+                        Note for the team
                       </Text>
                       <TextInput
                         multiline
@@ -1078,7 +1075,7 @@ export function CalendarScreen({
                       {aiScheduleDraft && (
                         <View style={styles.calendarAiDraft}>
                           <Text style={styles.calendarFieldLabel}>
-                            PROPOSED WEEKLY BLOCKS
+                            Proposed weekly blocks
                           </Text>
                           <Text style={styles.calendarAiDraftTitle}>
                             {aiScheduleDraft.summary}
@@ -1138,9 +1135,15 @@ export function CalendarScreen({
                           }
                           style={styles.calendarAiConfirm}
                         >
-                          <Text style={styles.calendarAiConfirmMark}>
-                            {aiScheduleConfirmed ? "✓" : ""}
-                          </Text>
+                          <View style={styles.calendarAiConfirmMark}>
+                            {aiScheduleConfirmed ? (
+                              <Icon
+                                color={colors.aqua}
+                                name="check"
+                                size="chip"
+                              />
+                            ) : null}
+                          </View>
                           <View style={styles.flex}>
                             <Text style={styles.calendarAiConfirmTitle}>
                               Confirm this recurring schedule
@@ -1176,7 +1179,7 @@ export function CalendarScreen({
                     <View style={styles.calendarSheetSummary}>
                       <View style={styles.calendarSheetSummaryItem}>
                         <Text style={styles.calendarSheetSummaryLabel}>
-                          WHEN
+                          When
                         </Text>
                         <Text style={styles.calendarSheetSummaryValue}>
                           {formatCalendarTime(selectedEntry.startsAt, timezone)}{" "}
@@ -1185,7 +1188,7 @@ export function CalendarScreen({
                       </View>
                       <View style={styles.calendarSheetSummaryItem}>
                         <Text style={styles.calendarSheetSummaryLabel}>
-                          WHERE
+                          Where
                         </Text>
                         <Text style={styles.calendarSheetSummaryValue}>
                           {selectedEntry.courtName ??
@@ -1195,7 +1198,7 @@ export function CalendarScreen({
                       </View>
                       <View style={styles.calendarSheetSummaryItem}>
                         <Text style={styles.calendarSheetSummaryLabel}>
-                          COACH
+                          Coach
                         </Text>
                         <Text style={styles.calendarSheetSummaryValue}>
                           {selectedEntry.coachName ?? "Not assigned"}
@@ -1204,7 +1207,7 @@ export function CalendarScreen({
                       {selectedWeather && (
                         <View style={styles.calendarSheetSummaryItem}>
                           <Text style={styles.calendarSheetSummaryLabel}>
-                            FORECAST
+                            Forecast
                           </Text>
                           <Text style={styles.calendarSheetSummaryValue}>
                             {weatherSymbol(selectedWeather.icon)}{" "}
@@ -1215,7 +1218,11 @@ export function CalendarScreen({
                     </View>
 
                     <View style={styles.calendarConnectedUpdate}>
-                      <Text style={styles.calendarConnectedUpdateIcon}>▧</Text>
+                      <Icon
+                        color={colors.aqua}
+                        name="schedule"
+                        size="control"
+                      />
                       <View style={styles.flex}>
                         <Text style={styles.calendarConnectedUpdateTitle}>
                           {entryLabel(selectedEntry)}

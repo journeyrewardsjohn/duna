@@ -1,14 +1,15 @@
 /**
  * The top bar of every Pro tab root (board P00-NavMap: "Top bar on every
  * tab: organization switcher · Duna AI · Create · account") and the quiet
- * preview notice under a tab's title.
+ * preview notice under a tab's title. Both sit on the tab's Night court
+ * band (`RootBand`), so they are drawn as glass.
  */
 import { Pressable, StyleSheet, View } from "react-native";
 import { demoOrganization } from "@duna/core/demo";
-import { DunaMark, Icon, Text, useTheme } from "@duna/ui/native";
+import { DunaMark, Icon, Text, useHaptics, useTheme } from "@duna/ui/native";
 import { useProRuntime } from "../../runtime";
+import { GlassIconButton } from "./Band";
 import { useShell } from "./ShellContext";
-import { IconButton } from "./ui";
 
 /** "Sunset Beach Club" → "SB". */
 export function initialsOf(name: string): string {
@@ -37,6 +38,7 @@ export function useOrganizationName(): string {
 
 export function TopBar() {
   const shell = useShell();
+  const haptics = useHaptics();
   const { colors, tokens } = useTheme();
   const name = useOrganizationName();
   return (
@@ -46,17 +48,25 @@ export function TopBar() {
         accessibilityLabel={`Organisation: ${name}. Switch organisation`}
         accessibilityRole="button"
         hitSlop={4}
-        onPress={() => shell.open("account")}
+        onPress={() => {
+          haptics.selection();
+          shell.open("account");
+        }}
         style={({ pressed }) => [
           styles.org,
-          { borderRadius: tokens.radius.lg, opacity: pressed ? 0.7 : 1 },
+          {
+            borderRadius: tokens.radius.pill,
+            backgroundColor: colors["glass-fill"],
+            borderColor: colors["glass-edge"],
+            opacity: pressed ? 0.7 : 1,
+          },
         ]}
         testID="top-bar-organization"
       >
-        <View style={[styles.clubMark, { backgroundColor: colors.action }]}>
+        <View style={[styles.clubMark, { backgroundColor: tokens.brand.dune }]}>
           <Text
             maxFontSizeMultiplier={1.2}
-            style={{ color: colors["on-action"] }}
+            style={{ color: tokens.brand["night-court"] }}
             variant="micro"
             weight={600}
           >
@@ -64,30 +74,31 @@ export function TopBar() {
           </Text>
         </View>
         <Text
+          maxFontSizeMultiplier={1.5}
           numberOfLines={1}
-          style={styles.orgName}
+          style={[styles.orgName, { color: colors["on-sf"] }]}
           variant="phone-body"
           weight={600}
         >
           {name}
         </Text>
-        <Icon name="chevron-down" size="inline" tone="text-2" />
+        <Icon color={colors["on-sf-muted"]} name="chevron-down" size="inline" />
       </Pressable>
       <View style={styles.actions}>
-        <IconButton
+        <GlassIconButton
           label="Ask Duna"
           onPress={() => shell.open("ai")}
           testID="top-bar-ask-duna"
         >
-          <DunaMark decorative size={20} />
-        </IconButton>
-        <IconButton
+          <DunaMark color={colors["on-sf"]} decorative size={20} />
+        </GlassIconButton>
+        <GlassIconButton
           icon="plus"
           label="Create"
           onPress={shell.openCreate}
           testID="top-bar-create"
         />
-        <IconButton
+        <GlassIconButton
           icon="you"
           label="Account"
           onPress={() => shell.open("account")}
@@ -100,12 +111,13 @@ export function TopBar() {
 
 /**
  * The preview build's notice: one quiet line in sentence case under a tab's
- * title (it replaces the old full-width capitals banner). A long press opens
- * the development Layout lab. Live builds show nothing.
+ * title. A long press opens the development Layout lab. Live builds show
+ * nothing.
  */
 export function PreviewNotice() {
   const { mode } = useProRuntime();
   const shell = useShell();
+  const { colors } = useTheme();
   if (mode !== "preview") return null;
   return (
     <Pressable
@@ -116,8 +128,11 @@ export function PreviewNotice() {
       style={styles.notice}
       testID="preview-notice"
     >
-      <Icon name="info" size="chip" tone="text-2" />
-      <Text style={styles.noticeText} tone="text-2" variant="phone-meta">
+      <Icon color={colors["on-sf-muted"]} name="info" size="chip" />
+      <Text
+        style={[styles.noticeText, { color: colors["on-sf-muted"] }]}
+        variant="phone-meta"
+      >
         Preview data · live operations and money actions are off
       </Text>
     </Pressable>
@@ -138,12 +153,14 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: 44,
     flexShrink: 1,
-    paddingRight: 4,
+    paddingLeft: 6,
+    paddingRight: 12,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   clubMark: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -65,15 +65,21 @@ function legacyPalette() {
 function SafeWindow({
   children,
   bottom = true,
+  top = true,
 }: {
   readonly children: ReactNode;
   readonly bottom?: boolean;
+  /** False when the screen opens with its own band from the top edge. */
+  readonly top?: boolean;
 }) {
   return (
     <SafeAreaView
-      edges={
-        bottom ? ["top", "left", "right", "bottom"] : ["top", "left", "right"]
-      }
+      edges={[
+        ...(top ? (["top"] as const) : []),
+        "left",
+        "right",
+        ...(bottom ? (["bottom"] as const) : []),
+      ]}
       style={legacy.safe}
     >
       {children}
@@ -138,7 +144,7 @@ export const SCREENS = {
     />
   ),
   checkin: (_entry, { shell }) => (
-    <SafeWindow>
+    <SafeWindow top={false}>
       <TicketScannerScreen
         onClose={shell.closeWindow}
         palette={{ ...legacyPalette(), overlay: rgba(colors.inkRgb, 0.35) }}
@@ -172,7 +178,7 @@ export const SCREENS = {
     <CoachVideoScreen onClose={shell.closeWindow} palette={legacyPalette()} />
   ),
   messages: (entry, { shell }) => (
-    <SafeWindow>
+    <SafeWindow top={false}>
       <ProMessagingScreen
         initialAudienceKey={entry.audienceKey}
         initialConversationId={entry.conversationId}

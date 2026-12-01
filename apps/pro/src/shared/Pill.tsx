@@ -38,7 +38,7 @@ export function Pill({
           tone === "live" && { color: "#ff9a7a" },
         ]}
       >
-        {children.toUpperCase()}
+        {children}
       </Text>
     </View>
   );
