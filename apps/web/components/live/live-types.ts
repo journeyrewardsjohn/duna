@@ -15,12 +15,15 @@ export type LiveMatchWatch = Changed<Outputs["public"]["live"]["matchScoring"]>;
 export type LiveScoreSheet = Changed<
   Outputs["player"]["live"]["scoring"]["state"]
 >;
-export type LiveScoringWrite = Outputs["player"]["live"]["scoring"]["recordPoint"];
+export type LiveScoringWrite =
+  Outputs["player"]["live"]["scoring"]["recordPoint"];
 export type LiveEndPreview =
   Outputs["player"]["live"]["scoring"]["endMatchPreview"];
 export type LiveEntryAccess = Outputs["public"]["live"]["entryAccess"];
 export type LiveEntryRule = LiveEntryAccess["event"];
-export type LiveFinalResults = Changed<Outputs["public"]["live"]["finalResults"]>;
+export type LiveFinalResults = Changed<
+  Outputs["public"]["live"]["finalResults"]
+>;
 export type LivePrizes = Outputs["public"]["live"]["prizes"];
 export type LiveDivisionPrize = LivePrizes["divisions"][number];
 export type LiveScorekeeper = NonNullable<LiveScoreSheet["claim"]["heldBy"]>;

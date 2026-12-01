@@ -9,7 +9,10 @@ import { load } from "@/components/club/load";
 import { directionsHref, eventPhase } from "@/components/event/event-model";
 import { MyDay } from "@/components/live/day-views";
 import { loadPublicEvent } from "@/components/live/event-frame";
-import { loadSnapshot } from "@/components/live/live-data";
+import { ownPlacings } from "@/components/live/event-extras-model";
+import { loadEventExtras, loadSnapshot } from "@/components/live/live-data";
+import { KeepScoreOffer } from "@/components/live/score-offer";
+import { loadScoreOffer } from "@/components/live/scoring-data";
 import { ReadFailed } from "@/components/player/states";
 import { getServerCaller } from "@/lib/api";
 
@@ -109,10 +112,45 @@ export default async function MyDayPage({
           googlePlaceId: location?.googlePlaceId,
         })
       : undefined;
+  // "Keep score" on the match that is next (or in play), when the server
+  // says this person may claim it; the reason when it says they may not.
+  const next = day.value.next;
+  const offer =
+    next && !acting ? await loadScoreOffer(slug, next.id) : undefined;
+  // Once the club confirms the results, the day ends with the placing.
+  const results =
+    snapshot.value.snapshot.event.phase === "confirmed"
+      ? (await loadEventExtras(slug)).results
+      : undefined;
+  const placings = ownPlacings(
+    results,
+    day.value.entries.flatMap((entry) => (entry.team ? [entry.team.id] : [])),
+    acting ? acting.firstName : "You",
+  );
   return (
     <div className="pp live-app">
       <MyDay
+        placing={
+          placings.length ? (
+            <div className="live-myday__placing" data-placing>
+              {placings.map((sentence) => (
+                <p className="live-myday__court" key={sentence}>
+                  {sentence}
+                </p>
+              ))}
+              <p className="live-myday__when">
+                Results are confirmed.{" "}
+                <a href={`/events/${slug}/results`}>Final results</a>
+              </p>
+            </div>
+          ) : undefined
+        }
         directionsHref={directions}
+        keepScore={
+          next && offer
+            ? { matchId: next.id, offer: <KeepScoreOffer offer={offer} /> }
+            : undefined
+        }
         initial={{ day: day.value, snapshot: snapshot.value.snapshot }}
         live={event.status === "ok" && eventPhase(event.value) === "live"}
         slug={slug}

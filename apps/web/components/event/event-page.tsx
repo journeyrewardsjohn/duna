@@ -17,6 +17,22 @@ import {
   EventStateChip,
 } from "@/components/live/event-frame";
 import { EventFloatingAction } from "@/components/live/event-fab";
+import {
+  MembersOnlyChip,
+  MembersOnlyNote,
+  PrizeTable,
+} from "@/components/live/event-extras";
+import {
+  divisionRule,
+  finishedLead,
+  isMembersOnly,
+  prizeDivisions,
+  prizeMoney,
+  prizeOf,
+  projectedWords,
+  totalPoolWords,
+} from "@/components/live/event-extras-model";
+import type { LiveEntryAccess, LivePrizes } from "@/components/live/live-types";
 import type { LiveSnapshot } from "@/components/live/live-model";
 import { LiveProvider } from "@/components/live/live-provider";
 import { EventSyncNote, LiveNowPanel } from "@/components/live/live-views";
@@ -48,6 +64,17 @@ export interface EventExtras {
   readonly conditions?: StartConditions;
   /** `/discover` around the event's place. */
   readonly nearbyHref?: string;
+  /** Who may enter (`public.live.entryAccess`): "Members only", by name. */
+  readonly access?: LiveEntryAccess;
+  /** The published prize tables and total pool (`public.live.prizes`). */
+  readonly prizes?: LivePrizes;
+  /** Members-only divisions this signed-in person may enter. */
+  readonly entryAllowed?: readonly string[];
+  /** The server's own words where it refused this signed-in person. */
+  readonly entryRefusals?: {
+    readonly event?: string;
+    readonly divisions: Readonly<Record<string, string>>;
+  };
 }
 
 const KIND_WORDS: Readonly<Record<string, string>> = {
@@ -105,6 +132,12 @@ export function EventPage({
   readonly organiserColor?: string | null;
   readonly extras?: EventExtras;
 }) {
+  const access = extras.access;
+  const prizeList = prizeDivisions(extras.prizes);
+  const totalPool = totalPoolWords(extras.prizes);
+  const livePhase = live?.snapshot.event.phase;
+  const over = livePhase === "finished" || livePhase === "confirmed";
+  const overLead = finishedLead(livePhase);
   const entries = entryDivisions(event);
   const guests = (event.features ?? []).filter(
     (feature) => feature.kind === "guest",
@@ -135,7 +168,7 @@ export function EventPage({
   const floats =
     phase === "open" ||
     phase === "waitlist" ||
-    (phase === "live" && Boolean(snapshot));
+    (phase === "live" && Boolean(snapshot) && !over);
 
   let action: PageAction | undefined;
   if (phase === "cancelled") action = undefined;
@@ -149,12 +182,18 @@ export function EventPage({
         organization: organiser,
       }),
     };
-  } else if (phase === "live") {
+  } else if (phase === "live" && !over) {
     action = snapshot
       ? live?.viewer.entrant
         ? { label: "My court", href: `/app/events/${event.slug}` }
         : { label: "Follow live", href: `/events/${event.slug}/schedule` }
       : undefined;
+  } else if (over && snapshot) {
+    // The club marked it finished: the results page leads.
+    action = {
+      label: livePhase === "confirmed" ? "Final results" : "Results",
+      href: `/events/${event.slug}/results`,
+    };
   } else if (phase === "final") {
     action = snapshot
       ? { label: "See results", href: `/events/${event.slug}/schedule` }
@@ -215,13 +254,18 @@ export function EventPage({
             }
             radius="panel"
           >
-            <EventStateChip phase={phase} />
+            <EventStateChip livePhase={livePhase} phase={phase} />
             <SectionHeadline id="event-title" level={1}>
               {event.title}
             </SectionHeadline>
             <p className="live-hero__meta">
               {when.day}, {location?.mode === "online" ? "online" : venueName}
             </p>
+            {overLead ? (
+              <p className="live-hero__meta" data-event-over={livePhase}>
+                {overLead}
+              </p>
+            ) : null}
           </PhotoWash>
         ) : (
           <Surface
@@ -229,13 +273,18 @@ export function EventPage({
             variant="golden-hour"
           >
             <div className="live-hero__caption">
-              <EventStateChip phase={phase} />
+              <EventStateChip livePhase={livePhase} phase={phase} />
               <SectionHeadline id="event-title" level={1}>
                 {event.title}
               </SectionHeadline>
               <p className="live-hero__meta">
                 {when.day}, {location?.mode === "online" ? "online" : venueName}
               </p>
+              {overLead ? (
+                <p className="live-hero__meta" data-event-over={livePhase}>
+                  {overLead}
+                </p>
+              ) : null}
             </div>
           </Surface>
         )}
@@ -244,12 +293,12 @@ export function EventPage({
       {live ? (
         <LiveProvider
           initial={live.snapshot}
-          live={phase === "live"}
+          live={phase === "live" && !over}
           slug={event.slug}
           version={live.version}
           viewer={live.viewer}
         >
-          {phase === "live" ? (
+          {phase === "live" && !over ? (
             <div className="site-wrap live-now-wrap">
               <LiveNowPanel initialTrail={live.leadTrail} />
               <EventSyncNote />
@@ -308,7 +357,27 @@ export function EventPage({
                   : ""}
               </dd>
             </div>
+            {totalPool ? (
+              <div data-total-prize-pool>
+                <dt>
+                  {totalPool.projected
+                    ? "Total prize pool, projected"
+                    : "Total prize pool"}
+                </dt>
+                <dd className="club-num">{totalPool.amount}</dd>
+              </div>
+            ) : null}
           </dl>
+          {access && isMembersOnly(access.event) ? (
+            <div className="live-members-event">
+              <MembersOnlyChip />
+              <MembersOnlyNote
+                club={access.club}
+                refusal={extras.entryRefusals?.event}
+                rule={access.event}
+              />
+            </div>
+          ) : null}
           {allInNote(entry.price) ? (
             <p className="site-meta">{allInNote(entry.price)}</p>
           ) : null}
@@ -371,12 +440,17 @@ export function EventPage({
               <article className="club-card event-division" key={division.id}>
                 <span className="club-offering__top">
                   <h3 className="club-card__title">{division.name}</h3>
-                  <Chip
-                    kind="status"
-                    tone={division.full ? "warning" : "neutral"}
-                  >
-                    {division.spots}
-                  </Chip>
+                  <span className="live-division__chips">
+                    {isMembersOnly(divisionRule(access, division.id)) ? (
+                      <MembersOnlyChip />
+                    ) : null}
+                    <Chip
+                      kind="status"
+                      tone={division.full ? "warning" : "neutral"}
+                    >
+                      {division.spots}
+                    </Chip>
+                  </span>
                 </span>
                 {division.facts.length ? (
                   <p className="site-meta">{division.facts.join(" · ")}</p>
@@ -398,14 +472,68 @@ export function EventPage({
                     </div>
                   ) : null}
                 </dl>
+                {prizeOf(extras.prizes, division.id) ? (
+                  <p className="live-division__prize" data-division-prize>
+                    <span>Prize pool</span>{" "}
+                    <strong className="club-num">
+                      {prizeMoney(
+                        prizeOf(extras.prizes, division.id)!.poolMinor,
+                        prizeOf(extras.prizes, division.id)!.currency,
+                      )}
+                    </strong>
+                    {projectedWords(prizeOf(extras.prizes, division.id)!) ? (
+                      <span className="site-meta">
+                        {" "}
+                        {projectedWords(prizeOf(extras.prizes, division.id)!)}
+                      </span>
+                    ) : null}
+                  </p>
+                ) : null}
+                {access && isMembersOnly(divisionRule(access, division.id)) ? (
+                  <MembersOnlyNote
+                    club={access.club}
+                    refusal={extras.entryRefusals?.divisions[division.id]}
+                    rule={divisionRule(access, division.id)!}
+                  />
+                ) : null}
                 {phase === "open" || phase === "waitlist" ? (
-                  <ArrowLink href={division.registerHref}>
-                    {division.full ? "Join the waitlist" : "Register"}
-                  </ArrowLink>
+                  access &&
+                  isMembersOnly(divisionRule(access, division.id)) &&
+                  !extras.entryAllowed?.includes(division.id) ? (
+                    viewer.signedIn ? null : (
+                      <ArrowLink href={division.registerHref}>
+                        Members: sign in to{" "}
+                        {division.full ? "join the waitlist" : "register"}
+                      </ArrowLink>
+                    )
+                  ) : (
+                    <ArrowLink href={division.registerHref}>
+                      {division.full ? "Join the waitlist" : "Register"}
+                    </ArrowLink>
+                  )
                 ) : null}
               </article>
             ))}
           </Rally>
+        </Section>
+      ) : null}
+
+      {prizeList.length > 0 ? (
+        <Section
+          id="prizes"
+          label="Prize money"
+          lead={
+            totalPool
+              ? `Total prize pool ${totalPool.amount}${totalPool.projected ? ", projected: it moves with entries until registration closes" : ""}. Each amount is what one team finishing there takes.`
+              : "Each amount is what one team finishing there takes."
+          }
+          title="Prize money"
+        >
+          <div className="live-prizes">
+            {prizeList.map((prize) => (
+              <PrizeTable key={prize.divisionId} prize={prize} />
+            ))}
+          </div>
         </Section>
       ) : null}
 
@@ -682,7 +810,7 @@ export function EventPage({
       <EventFloatingAction
         entrant={Boolean(live?.viewer.entrant)}
         event={{ slug: event.slug, title: event.title }}
-        phase={snapshot || phase !== "live" ? phase : "final"}
+        phase={(snapshot || phase !== "live") && !over ? phase : "final"}
         register={
           action && (phase === "open" || phase === "waitlist")
             ? { label: action.label, href: action.href }
