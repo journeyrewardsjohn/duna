@@ -90,7 +90,7 @@ test("filling in an event yourself keeps keyboard focus and fits a dark screen",
   await manual.focus();
   await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("heading", { name: "Basics", level: 2 }),
+    page.getByRole("heading", { name: "What kind of event", level: 2 }),
   ).toBeFocused();
   await expect(
     page.getByRole("textbox", { name: "What would you like to create?" }),
