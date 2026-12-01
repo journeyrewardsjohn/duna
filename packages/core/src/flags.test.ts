@@ -18,6 +18,7 @@ describe("feature flag registry", () => {
         "facility.owners",
         "health.juniors",
         "invites.sms",
+        "live.notices",
         "pay.embeddedOnboarding",
         "team.contractorPayouts",
         "training.describeDrill",

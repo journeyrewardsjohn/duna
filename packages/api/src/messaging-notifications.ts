@@ -682,3 +682,80 @@ export async function processMessagingPushReceipts(
     throw new Error("One or more Expo Push receipts are not ready");
   }
 }
+
+export interface ExpoPushMessage {
+  readonly to: string;
+  readonly title: string;
+  readonly body: string;
+  readonly channelId: string;
+  readonly collapseId?: string;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
+export type ExpoPushOutcome =
+  | { readonly ok: true; readonly ticketId: string }
+  | {
+      readonly ok: false;
+      readonly errorCode: string;
+      readonly permanent: boolean;
+    };
+
+/**
+ * Sends prepared notices through the same Expo path as message pushes and
+ * returns one outcome per message, in order. Throws when Expo rejects the
+ * whole request (the caller retries). The caller records what was sent.
+ */
+export async function sendExpoPushMessages(
+  app: PushApp,
+  messages: readonly ExpoPushMessage[],
+): Promise<readonly ExpoPushOutcome[]> {
+  const outcomes: ExpoPushOutcome[] = [];
+  for (const batch of chunks(messages, 100)) {
+    const response = await fetch(EXPO_PUSH_URL, {
+      method: "POST",
+      headers: expoHeaders(app),
+      body: JSON.stringify(
+        batch.map((message) => ({
+          to: message.to,
+          title: message.title,
+          body: message.body,
+          sound: "default",
+          priority: "high",
+          ttl: 2 * 60 * 60,
+          channelId: message.channelId,
+          ...(message.collapseId
+            ? { collapseId: message.collapseId, tag: message.collapseId }
+            : {}),
+          data: message.data,
+        })),
+      ),
+    });
+    const result = (await response.json()) as {
+      readonly data?: readonly ExpoTicket[];
+      readonly errors?: readonly { readonly message?: string }[];
+    };
+    if (!response.ok || !result.data || result.data.length !== batch.length) {
+      throw new Error(
+        result.errors?.[0]?.message ??
+          `Expo Push rejected the request (${response.status})`,
+      );
+    }
+    for (const ticket of result.data) {
+      if (ticket.status === "ok") {
+        outcomes.push({ ok: true, ticketId: ticket.id });
+        continue;
+      }
+      const errorCode = ticket.details?.error ?? "ExpoPushError";
+      outcomes.push({
+        ok: false,
+        errorCode,
+        permanent: [
+          "DeviceNotRegistered",
+          "InvalidCredentials",
+          "MessageTooBig",
+        ].includes(errorCode),
+      });
+    }
+  }
+  return outcomes;
+}

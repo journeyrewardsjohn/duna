@@ -57,6 +57,7 @@ import {
 import { stableHash } from "./canonical";
 import type { ApiActor } from "./context";
 import { publishMatchLiveActivity } from "./live-activities";
+import { onMatchScoreSubmitted, onMatchVerified } from "./services/live/hooks";
 import { canonicalPublicWebUrl } from "./public-web-url";
 import { sendTransactionalEmail } from "./resend";
 import { sendTemplateSms } from "./sent";
@@ -2548,6 +2549,15 @@ export async function appendMatchEvents(input: {
       }),
     ]);
   }
+  if (score.status === "complete" || score.status === "forfeit") {
+    // Duna Live: an official scorer's final score advances the bracket.
+    await onMatchScoreSubmitted({
+      actor: input.actor,
+      matchId: input.matchId,
+      requestId: input.requestId,
+      now: input.now,
+    });
+  }
   const scoring = await loadMatchScoringState({
     actor: input.actor,
     matchId: input.matchId,
@@ -3615,6 +3625,11 @@ export async function confirmMatchResult(input: {
         createdAt: input.now,
       }),
     ]);
+    await onMatchVerified({
+      matchId: input.matchId,
+      requestId: input.requestId,
+      now: input.now,
+    });
     return { status: "verified", ratingApplied: false };
   }
   await applyVerifiedRatings({
@@ -3622,6 +3637,12 @@ export async function confirmMatchResult(input: {
     participation,
     requestId: input.requestId,
     ipAddress: input.ipAddress,
+    now: input.now,
+  });
+  // Duna Live: a confirmed bracket result decides who plays next.
+  await onMatchVerified({
+    matchId: input.matchId,
+    requestId: input.requestId,
     now: input.now,
   });
   return { status: "verified", ratingApplied: true };
