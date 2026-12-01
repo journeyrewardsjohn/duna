@@ -55,6 +55,7 @@ import { Numerals } from "../type/Numerals";
 import { Text } from "../type/Text";
 import { Title } from "../type/Title";
 import { TitleRegion } from "../type/title-region";
+import { Tideline5Gallery } from "./Tideline5Gallery";
 
 export const FOUNDATION_SECTIONS = [
   "palette",
@@ -63,6 +64,7 @@ export const FOUNDATION_SECTIONS = [
   "motion",
   "loaders",
   "states",
+  "tideline-5",
 ] as const;
 export type FoundationSection = (typeof FOUNDATION_SECTIONS)[number];
 export type FoundationTheme = "light" | "dark" | "live";
@@ -779,6 +781,11 @@ function Body({
         {show("states") ? (
           <Section title="State parts">
             <States />
+          </Section>
+        ) : null}
+        {show("tideline-5") ? (
+          <Section title="Tideline 5 · surfaces, glass, floating layer, live parts">
+            <Tideline5Gallery />
           </Section>
         ) : null}
       </ScrollView>

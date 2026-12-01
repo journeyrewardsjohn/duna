@@ -41,3 +41,5 @@ export * from "./score";
 export * from "./identity";
 export * from "./object";
 export * from "./training-scene";
+export * from "./site";
+export * from "./event-day";

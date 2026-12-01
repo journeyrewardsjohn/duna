@@ -66,6 +66,21 @@ export function isTokenSource(path: string) {
   );
 }
 
+/** The design system itself, where Glass and its grounds are defined and tested. */
+function isLibrary(path: string) {
+  return /(?:^|\/)packages\/ui\/src\//.test(path);
+}
+
+/** `<Glass` in JSX (not `<GlassCard`, `<GlassGround`). */
+const glassUsePattern = /<Glass(?=[\s/>])/;
+/**
+ * A ground Glass may sit on, in the same file: a Tideline 5 `Surface`
+ * (`variant=`), a `PhotoWash`, or native's `GlassGround`. First light is
+ * not one, so a file whose only surface is first light still fails.
+ */
+const glassGroundPattern =
+  /<Surface\b[^>]*\bvariant=(?!\{?["']first-light["'])|<PhotoWash(?=[\s/>])|<GlassGround(?=[\s/>])/;
+
 function isTestFile(path: string) {
   return /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path);
 }
@@ -174,6 +189,23 @@ export function checkTidelineSource(
     }
   }
 
+  // Tideline 5: glass only over a mesh or a washed photograph, never on white.
+  if (!isLibrary(path) && !isTestFile(path)) {
+    if (isScript) {
+      const code = stripComments(source);
+      if (glassUsePattern.test(code) && !glassGroundPattern.test(code)) {
+        const line = code
+          .split("\n")
+          .findIndex((text) => glassUsePattern.test(text));
+        add(
+          "glass-outside-surface",
+          line + 1,
+          "renders Glass with no dark Surface (variant golden-hour, night-court or tide) or PhotoWash in the same file; glass never goes on white",
+        );
+      }
+    }
+  }
+
   if (isScript && !isTestFile(path)) {
     stripComments(source)
       .split("\n")
@@ -274,6 +306,30 @@ export function selfTest(): string[] {
     "apps/hq/app/today/page.tsx",
     "<p>Paid with Stripe</p>",
     ["vendor-name"],
+  );
+  expect(
+    "glass on white",
+    "apps/web/app/(next)/page.tsx",
+    'export const Hero = () => <main><Glass variant="compact">Tonight</Glass></main>;',
+    ["glass-outside-surface"],
+  );
+  expect(
+    "glass on a surface",
+    "apps/web/app/(next)/page.tsx",
+    'export const Hero = () => <Surface variant="tide"><Glass>Tonight</Glass></Surface>;',
+    [],
+  );
+  expect(
+    "glass on first light",
+    "apps/web/app/(next)/page.tsx",
+    'export const Hero = () => <Surface variant="first-light"><Glass>Tonight</Glass></Surface>;',
+    ["glass-outside-surface"],
+  );
+  expect(
+    "glass on a washed photograph",
+    "apps/player/src/features/home/Hero.tsx",
+    'export const Hero = () => <PhotoWash src={a} alt=""><Glass>Tonight</Glass></PhotoWash>;',
+    [],
   );
   expect(
     "clean",

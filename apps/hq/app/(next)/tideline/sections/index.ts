@@ -35,3 +35,5 @@ export { default as identity } from "./identity";
 export { default as wallet } from "./wallet";
 export { default as object } from "./object";
 export { default as trainingScene } from "./training-scene";
+export { default as site } from "./site";
+export { default as eventDay } from "./event-day";

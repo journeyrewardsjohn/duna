@@ -1,5 +1,5 @@
 import { Toggle as UiToggle } from "@ui-sdk/react/toggle";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ElementType, ReactNode } from "react";
 import { cx } from "../base/cx";
 import { Icon, type IconName } from "../base/icons";
 
@@ -10,22 +10,83 @@ export type TidelineTone =
 export type MeshName =
   "first-light" | "golden-hour" | "tidewater" | "dune" | "night-court";
 
-export interface SurfaceProps extends ComponentProps<"div"> {
-  /** One mesh per viewport, the lightest that does the job. */
-  mesh: MeshName;
-  radius?: "lg" | "xl" | "2xl";
+/**
+ * The four Tideline 5 feature surfaces. Three are dark meshes that carry
+ * white text and may sit under `Glass`; `first-light` is the one light
+ * surface and never sits under glass.
+ */
+export type SurfaceVariant =
+  "golden-hour" | "night-court" | "tide" | "first-light";
+
+/** True for the surfaces `Glass` may sit on. */
+export function isGlassGround(variant: SurfaceVariant): boolean {
+  return variant !== "first-light";
 }
 
+type SurfaceOwnProps = {
+  /**
+   * Corner radius. `card` (24) and `panel` (28) are the Tideline 5 roles; a
+   * `variant` surface is a `panel` unless told otherwise. `none` is for a
+   * band that runs edge to edge.
+   */
+  radius?: "lg" | "xl" | "2xl" | "card" | "panel" | "none";
+  /** The element to render. Default `div`; use `section` for a page section. */
+  as?: ElementType;
+} & (
+  | {
+      /** A 4.x mesh ground. One mesh per viewport, the lightest that does the job. */
+      mesh: MeshName;
+      variant?: undefined;
+    }
+  | {
+      /**
+       * A Tideline 5 feature surface, with its grain. One per feature section;
+       * colour on a white page comes from these and from photography.
+       */
+      variant: SurfaceVariant;
+      mesh?: undefined;
+    }
+);
+
+export type SurfaceProps = SurfaceOwnProps &
+  Omit<ComponentProps<"div">, keyof SurfaceOwnProps>;
+
 /**
- * A named mesh ground. Text placed straight on a dark mesh takes the mesh's
- * ink; a Card, Dialog or popup placed on it keeps its own text colours.
+ * A named ground. With `variant` it is one of the four Tideline 5 feature
+ * surfaces (the dark ones are where `Glass` may sit); with `mesh` it is a 4.x
+ * mesh. Text placed straight on a dark ground takes the ground's ink; a Card,
+ * Dialog or popup placed on it keeps its own text colours.
  */
-export function Surface({ mesh, radius, className, ...props }: SurfaceProps) {
+export function Surface({
+  mesh,
+  variant,
+  radius,
+  as: Element = "div",
+  className,
+  ...props
+}: SurfaceProps) {
+  if (variant) {
+    const corner = radius ?? "panel";
+    return (
+      <Element
+        className={cx(
+          "td-sf",
+          `td-sf--${variant}`,
+          isGlassGround(variant) && "td-sf--mesh",
+          corner !== "none" && `td-surface--r-${corner}`,
+          className,
+        )}
+        data-glass-ground={isGlassGround(variant) ? "" : undefined}
+        data-sf={variant}
+        {...props}
+      />
+    );
+  }
   return (
-    <div
+    <Element
       className={cx(
         "td-surface",
-        radius && `td-surface--r-${radius}`,
+        radius && radius !== "none" && `td-surface--r-${radius}`,
         className,
       )}
       data-surface={mesh}

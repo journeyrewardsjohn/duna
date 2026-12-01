@@ -96,8 +96,15 @@ export function HorizonSweep({
 }
 
 export interface SkeletonProps {
-  /** The shape of what is loading. */
-  kind?: "lines" | "avatar" | "row" | "card";
+  /**
+   * The shape of what is loading. `block` is one bar sized with `width` and
+   * `height`, for a headline, a number or a button (Tideline 5).
+   */
+  kind?: "lines" | "avatar" | "row" | "card" | "block";
+  /** A `block`'s width, as a CSS length. Default: the full width. */
+  width?: string;
+  /** A `block`'s height, as a CSS length. Default 16px. */
+  height?: string;
   /** How many lines of text. */
   lines?: number;
   /**
@@ -126,11 +133,20 @@ function SkeletonLines({ lines }: { lines: number }) {
 export function Skeleton({
   kind = "lines",
   lines = kind === "lines" ? 3 : 2,
+  width,
+  height,
   label,
   className,
 }: SkeletonProps) {
   let shape: ReactNode;
-  if (kind === "avatar") {
+  if (kind === "block") {
+    shape = (
+      <span
+        className="td-skel td-skeleton__block"
+        style={{ width: width ?? "100%", height: height ?? "16px" }}
+      />
+    );
+  } else if (kind === "avatar") {
     shape = <span className="td-skel td-skeleton__avatar" />;
   } else if (kind === "row") {
     shape = (
