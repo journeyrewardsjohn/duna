@@ -166,6 +166,11 @@ const liveMatchShape = z.object({
    * kept ("result corrected after play"). The reason is never public.
    */
   corrected: z.object({ at: dateTime, afterPlay: z.boolean() }).optional(),
+  /**
+   * STREAMS: how many streams this match is showing now. Present (and at
+   * least 1) when there is something to watch: the screens show "Watch".
+   */
+  streams: z.number().int().positive().optional(),
 });
 /**
  * A match as every answer carries it. An interface, so that the many

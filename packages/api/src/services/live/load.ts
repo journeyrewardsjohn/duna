@@ -13,6 +13,7 @@ import {
   liveEventState,
   liveMatchResults,
   liveMatchState,
+  liveMatchStreams,
   livePersonSettings,
   liveScheduleChanges,
   liveScorekeepers,
@@ -32,7 +33,14 @@ import {
   type CompetitionSource,
   type ScoreEvent,
 } from "@duna/league-engine";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { loadStreamHostRules } from "../stream-hosts";
+import {
+  STREAM_POLICY,
+  streamPlay,
+  streamShows,
+  type StreamSetting,
+} from "./stream-rules";
 import {
   LIVE_POLICY,
   type LiveCourtCall,
@@ -147,6 +155,7 @@ export async function loadLiveEvent(
     callRows,
     matchStateRows,
     scorekeeperRows,
+    streamRows,
   ] = await Promise.all([
     database
       .select()
@@ -187,7 +196,29 @@ export async function loadLiveEvent(
           isNull(liveScorekeepers.endedAt),
         ),
       ),
+    database
+      .select()
+      .from(liveMatchStreams)
+      .where(
+        and(
+          eq(liveMatchStreams.sessionId, session.id),
+          ne(liveMatchStreams.status, "removed"),
+        ),
+      ),
   ]);
+  // STREAMS: how many streams each match is showing now (the event's
+  // setting, reports and today's allow-list decide), for "Watch".
+  const streamSetting =
+    (stateRows[0]?.communityStreams as StreamSetting | undefined) ??
+    STREAM_POLICY.defaultSetting;
+  const streamCountOf = new Map<string, number>();
+  if (streamRows.length > 0 && streamSetting !== "off") {
+    const rules = await loadStreamHostRules();
+    for (const row of streamRows) {
+      if (!streamShows(row, streamSetting) || !streamPlay(row, rules)) continue;
+      streamCountOf.set(row.matchId, (streamCountOf.get(row.matchId) ?? 0) + 1);
+    }
+  }
   const matchStateOf = new Map(matchStateRows.map((row) => [row.matchId, row]));
   const scorekeeperOf = new Map(
     scorekeeperRows.map((row) => [
@@ -540,6 +571,9 @@ export async function loadLiveEvent(
               ? { correctedAt: extra.correctedAt.toISOString() }
               : {}),
             ...(extra?.correctedAfterPlay ? { correctedAfterPlay: true } : {}),
+            ...(streamCountOf.get(row.id)
+              ? { streamCount: streamCountOf.get(row.id) }
+              : {}),
             ...(extra?.replayOfMatchId
               ? { replayOfMatchId: extra.replayOfMatchId }
               : {}),

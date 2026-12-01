@@ -444,6 +444,7 @@ export function matchCard(
           },
         }
       : {}),
+    ...(match.streamCount ? { streams: match.streamCount } : {}),
     ...(called && kind === "called" && call ? { calledAt: call.calledAt } : {}),
     ...(delayed > 0 ? { delayedMinutes: delayed } : {}),
     ...(courtChange && context.showCourts

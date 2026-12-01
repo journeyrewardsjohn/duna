@@ -55,7 +55,9 @@ import {
   pointTrail,
   WAITING_TO_CONFIRM,
 } from "./live-2-model";
+import { MatchStreamsCard } from "./MatchStreamsCard";
 import { matchNotice, type MatchNotice } from "./notice-link";
+import { previewMatchStreams, type MatchStreams } from "./streams-model";
 import {
   eventMatchView,
   findEventMatch,
@@ -204,6 +206,8 @@ export function EventMatchScreen() {
   const myId = runtime.dashboard?.player.id;
   const [points, setPoints] = useState<MatchPoints["points"]>();
   const pointsVersion = useRef<string | undefined>(undefined);
+  // STREAMS: the match's streams ride on the same read as its points.
+  const [streams, setStreams] = useState<MatchStreams>();
   const [standing, setStanding] = useState<ScoringStanding>();
   const [confirmFacts, setConfirmFacts] =
     useState<Parameters<typeof confirmStanding>[0]>();
@@ -283,15 +287,21 @@ export function EventMatchScreen() {
       if (signal.aborted || !answer.changed) return;
       pointsVersion.current = answer.version;
       setPoints(answer.points);
+      setStreams(answer.streams);
     },
     {
-      enabled: !preview && focused && inPlay && Boolean(reader && matchId),
+      // Read for every match: a stream can be on one that is not in play.
+      enabled: !preview && focused && Boolean(reader && matchId && match),
       resetKey: matchId ?? "",
     },
   );
   useEffect(() => {
     if (preview && match && inPlay) setPoints(previewMatchPoints(match));
   }, [inPlay, match, preview]);
+  const previewStreams = preview && inPlay && matchId ? matchId : undefined;
+  useEffect(() => {
+    if (previewStreams) setStreams(previewMatchStreams(previewStreams));
+  }, [previewStreams]);
   // Preview: the corrected match opens as its notice would open it.
   useEffect(() => {
     if (preview && match?.corrected && entry?.prompt === "notice")
@@ -578,6 +588,16 @@ export function EventMatchScreen() {
             </Text>
           ) : null}
         </View>
+      ) : null}
+
+      {streams ? (
+        <MatchStreamsCard
+          client={client}
+          matchId={view.id}
+          preview={preview}
+          refreshKey={version}
+          streams={streams}
+        />
       ) : null}
 
       {pendingResult ? (

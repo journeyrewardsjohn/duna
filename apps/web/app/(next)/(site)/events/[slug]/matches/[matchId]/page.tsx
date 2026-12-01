@@ -74,9 +74,15 @@ export default async function EventMatchPage({ params }: Props) {
   ) {
     notFound();
   }
-  const offer = frame.viewer.signedIn
-    ? await loadScoreOffer(slug, matchId)
-    : undefined;
+  const [offer, streamOptions] = frame.viewer.signedIn
+    ? await Promise.all([
+        loadScoreOffer(slug, matchId),
+        // STREAMS: may this person add a stream, and which are theirs.
+        getServerCaller()
+          .then((caller) => caller.player.live.streams.options({ matchId }))
+          .catch(() => undefined),
+      ])
+    : [undefined, undefined];
   return (
     <EventSubPage
       frame={frame}
@@ -86,7 +92,9 @@ export default async function EventMatchPage({ params }: Props) {
       {() => (
         <MatchWatch
           initial={initial}
+          signedIn={frame.viewer.signedIn}
           slug={slug}
+          streamOptions={streamOptions}
           timeZone={snapshot.event.timezone}
           version={version}
         >

@@ -46,6 +46,11 @@ export type MatchPoints = Extract<
   { changed: true }
 >["points"];
 export type EventPhase = FinishPreview["phase"];
+// STREAMS (docs/design/duna-live-streams.md).
+export type EventStreams = LiveOut["streams"];
+export type DeskStream = EventStreams["reports"][number];
+export type StreamSetting = LiveIn["setCommunityStreams"]["setting"];
+export type StreamAdd = LiveOut["addClubStream"];
 
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
@@ -194,6 +199,142 @@ export const SCORE_ACCESS: readonly {
   },
 ];
 
+/* ─────────────────────────────── Streams ─────────────────────────────── */
+
+export const STREAM_SETTINGS: readonly {
+  readonly value: StreamSetting;
+  readonly label: string;
+  readonly sentence: string;
+}[] = [
+  {
+    value: "on",
+    label: "On",
+    sentence:
+      "The club, the players in a match, their guardians and Duna Premium members can add a stream to it. A Premium member's stream is labelled Fan video and listed last.",
+  },
+  {
+    value: "club_only",
+    label: "Club only",
+    sentence:
+      "Only the club adds streams. Streams other people added stop showing.",
+  },
+  {
+    value: "off",
+    label: "Off",
+    sentence: "No streams are added or shown at this event.",
+  },
+];
+
+export const streamSettingWords = (setting: StreamSetting) =>
+  STREAM_SETTINGS.find((option) => option.value === setting)?.label ?? setting;
+
+const REPORT_WORDS: Readonly<
+  Record<DeskStream["reports"]["reasons"][number]["reason"], string>
+> = {
+  not_this_match: "isn't this match",
+  inappropriate: "shows something it shouldn't",
+  not_working: "doesn't play",
+  other: "something else",
+};
+
+/** "3 reports: isn't this match (2), shows something it shouldn't (1)". */
+export function streamReportWords(stream: DeskStream): string {
+  const { open, reasons } = stream.reports;
+  if (open === 0) return "No reports";
+  return `${plural(open, "report")}: ${reasons
+    .map((entry) => `${REPORT_WORDS[entry.reason]} (${entry.count})`)
+    .join(", ")}`;
+}
+
+/** What a stream is called on the desk: its label, else its service. */
+export function streamTitle(stream: DeskStream): string {
+  return (
+    stream.label ??
+    stream.deviceLabel ??
+    (stream.source === "duna_capture"
+      ? "Duna camera"
+      : stream.service
+        ? `${stream.service} stream`
+        : "Stream")
+  );
+}
+
+/** Why viewers do not see a stream now, or undefined when they do. */
+export function streamHiddenWords(
+  stream: DeskStream,
+  setting: StreamSetting,
+): string | undefined {
+  if (stream.showing) return undefined;
+  if (stream.hidden) return "Hidden from viewers until you keep or remove it";
+  if (!stream.serviceAccepted)
+    return "Not showing: its service is no longer accepted";
+  if (setting === "off") return "Not showing: streams are off for this event";
+  if (setting === "club_only")
+    return "Not showing: only the club's streams show at this event";
+  return "Not showing";
+}
+
+/** What this person did on the desk since the streams were last read. */
+export interface DeskStreamChanges {
+  readonly added: readonly DeskStream[];
+  readonly removed: readonly string[];
+  readonly kept: readonly string[];
+  readonly setting?: StreamSetting;
+}
+export const NO_DESK_CHANGES: DeskStreamChanges = {
+  added: [],
+  removed: [],
+  kept: [],
+};
+
+/**
+ * The server's answer with this person's own changes laid over it, so the
+ * desk shows them at once. A stream the server already lists is the
+ * server's; a removed one stays gone.
+ */
+export function withDeskChanges(
+  server: EventStreams,
+  local: DeskStreamChanges,
+): EventStreams {
+  const known = new Set(
+    server.matches.flatMap((entry) => entry.streams.map((item) => item.id)),
+  );
+  const added = local.added.filter((stream) => !known.has(stream.id));
+  const settle = (stream: DeskStream): DeskStream =>
+    local.kept.includes(stream.id)
+      ? {
+          ...stream,
+          hidden: false,
+          showing: stream.serviceAccepted,
+          reports: { open: 0, reasons: [] },
+        }
+      : stream;
+  const matchIds = [
+    ...new Set([
+      ...server.matches.map((entry) => entry.matchId),
+      ...added.map((stream) => stream.matchId),
+    ]),
+  ];
+  return {
+    ...server,
+    setting: local.setting ?? server.setting,
+    matches: matchIds.map((matchId) => ({
+      matchId,
+      streams: [
+        ...added.filter((stream) => stream.matchId === matchId),
+        ...(server.matches.find((entry) => entry.matchId === matchId)
+          ?.streams ?? []),
+      ]
+        .filter((stream) => !local.removed.includes(stream.id))
+        .map(settle),
+    })),
+    reports: server.reports.filter(
+      (stream) =>
+        !local.removed.includes(stream.id) && !local.kept.includes(stream.id),
+    ),
+  };
+}
+
 /** What the person who was keeping score sees, in the server's words. */
 const DISPLACED_SEES =
   '"The club took over scoring of this match. Entries not sent from this device can only be put aside."';
@@ -310,6 +451,7 @@ export type LiveAction =
   | "unpublish"
   | "prizes"
   | "award"
+  | "streams"
   | "read";
 
 /** The server's own sentences a person should read as they are. */
@@ -370,6 +512,8 @@ const ROLE_WORDS: Readonly<Record<LiveAction, string>> = {
     "Your role can't set prize money. The club's owner or a director can.",
   award:
     "Your role can't change prize awards. The club's owner or a director can.",
+  streams:
+    "Your role can't change streams. The club's owner, a director, a manager or the front desk can.",
   read: "Your role can't see this. The club's owner can give you access.",
 };
 

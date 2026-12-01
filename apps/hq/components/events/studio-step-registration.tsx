@@ -24,11 +24,13 @@ import {
   entryRuleOf,
   entryRuleWords,
   liveOf,
+  streamsOf,
 } from "./studio-live";
 import {
   EntryRuleEditor,
   LiveInfoNotice,
   ScoreAccessChoice,
+  StreamSettingChoice,
 } from "./studio-live-parts";
 import { Group, Spot, type StepProps } from "./studio-parts";
 
@@ -406,6 +408,27 @@ export function RegistrationStep({
           One from a player or a member waits for the other team or the desk.
           The team that officiates a match is assigned on the event-day desk,
           once the draw is made.
+        </p>
+      </Group>
+      <Group
+        description="People can attach a live stream or a video link to a match, and everyone can watch it from the match. Links are accepted from the services Duna allows. You can remove any stream on the event-day desk."
+        title="Streams on matches"
+      >
+        <Spot field="live.streams">
+          <StreamSettingChoice
+            onChange={(streams) =>
+              update((current) => ({
+                ...current,
+                live: { ...liveOf(current), streams },
+              }))
+            }
+            value={streamsOf(live)}
+          />
+        </Spot>
+        <p className="ev-quiet">
+          Every stream records who added it. On a junior match the same rule
+          applies: a person who is not playing, not a guardian and not the club
+          must hold Duna Premium.
         </p>
       </Group>
       <LiveInfoNotice info={liveInfo} />

@@ -1,10 +1,13 @@
 # Duna Live: streams on a match
 
-Design notes for attaching one or more video streams to a live match. Design
-only: nothing here is built. The mock-ups are on the Duna Live design board
-(section "Watch: one or more streams on a match"). Owner's request, 30 November
-2026: "the player or a fan can connect one or more video streams for that match
-using the Duna app too OR provide a live streaming link."
+Attaching one or more video streams to a live match. The pasted-link side
+is built on the server, the web, HQ and the Player (STREAMS, 1 December
+2026): see "Built", "Defaults chosen" and "Not built" below. Filming with
+the Duna app is another package; its seam is "Contract for capture sources".
+The mock-ups are on the Duna Live design board (section "Watch: one or more
+streams on a match"). Owner's request, 30 November 2026: "the player or a
+fan can connect one or more video streams for that match using the Duna app
+too OR provide a live streaming link."
 
 ## The idea
 
@@ -94,11 +97,267 @@ each change is logged with who made it. A link to any other host is refused
 with a plain message that names the accepted services. Links are matched by
 exact host (and its known video subdomains), never by substring.
 
+## Built (STREAMS, 1 December 2026)
+
+Code: rules `packages/api/src/services/live/stream-rules.ts` (pure),
+service `streams.ts`, demo `demo-streams.ts`, router
+`packages/api/src/routers/live-streams.ts`, contract
+`packages/api/src/contracts/live-streams.ts`, tables in
+`packages/db/src/schema/live.ts` (migration `0130_live_streams`).
+
+**A stream** belongs to one match and records who added it (always a
+signed-in account), the relation the server decided (`club`, `participant`,
+`guardian_of_participant`, `fan`), its source (`link`, or `duna_capture`
+behind the seam), the link as parsed, an optional label of up to 40
+characters, its status (`live`, `ended`, `removed`) and its times. It is
+never deleted. No embed address, title or thumbnail is stored and nothing is
+fetched: the embed address is rebuilt from the link by today's allow-list
+every time the stream is shown, so a service a Super Admin turns off stops
+showing at the next read.
+
+**Who may add** (the owner's rule):
+
+| Person                                                                         | Recorded as               | Shown as                                 | Needs                                                                                                  |
+| ------------------------------------------------------------------------------ | ------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Club staff with the event's write scope (owner, director, manager, front desk) | `club`                    | "From the club" (HQ also shows the name) | nothing more                                                                                           |
+| A player in the match                                                          | `participant`             | "From Mara L. (playing)"                 | nothing more                                                                                           |
+| A verified guardian of a player in it                                          | `guardian_of_participant` | "From Dana O. (family)"                  | nothing more                                                                                           |
+| Anyone else signed in (a coach and a scorer included)                          | `fan`                     | "Fan video from Dana O."                 | Duna Premium (the existing entitlement, `getDunaPlusEntitlement`: a paid plan or complimentary access) |
+| Signed out                                                                     |                           |                                          | cannot add, remove or report; can watch                                                                |
+
+A person hidden from event search is not named ("From a player in this
+match", "Fan video"). The line never says which player a guardian belongs
+to. **Junior matches** follow the same rule and the same naming; the stream
+record has no column about the players.
+
+**Order**: streams still live before ended ones; then the club, then players
+and guardians, then Fan videos; newest first within a group. A Fan video is
+labelled "Fan video" on every surface.
+
+**Removing, ending, reporting.** The person who added a stream removes it or
+marks it ended; club staff with the event's write scope remove any stream.
+Any signed-in viewer reports a stream once, with one of four fixed reasons
+(no free text); the report goes to the desk's queue, and the third different
+reporter hides the stream until the club keeps it (it shows again) or removes
+it. Every write is role-checked, idempotent and in the audit log
+(`stream.added`, `.ended`, `.removed`, `.reported`, `.hidden_by_reports`,
+`.reports_kept`, `event.community_streams_changed`).
+
+**The event's setting** (`live_event_state.community_streams`): `on`, the
+default; `club_only` (only the club adds; other people's streams stop
+showing but are kept); `off` (nothing is added or shown).
+
+**Reads.** `public.live.matchScoring` carries `streams: { setting, items }`
+and its version moves when a stream is added, ended, hidden or removed, when
+the setting changes and when the allow-list changes, so the existing match
+poll shows it without a reload. `public.live.matchStreams` is the same list
+alone. A match card carries `streams: n` when the match is showing at least
+one, which puts "Watch" on the live panel, the courts and the event page.
+
+**Web.** `/events/[slug]/matches/[matchId]` has a "Watch" section: the first
+stream ready to play behind a poster of Duna's own; the service's player is
+framed only after the visitor presses play (no request to the service before
+that); a switcher when there are several; "Ended" on a recording; a notice
+when the stream being watched goes away; a service that cannot be framed
+opens in a new tab and says so. "Add a stream" (for the people the server
+allows) checks the link as it is pasted and says why not, with the accepted
+services by name. Remove, mark as ended, report. The match page (and only
+it) is sent `Content-Security-Policy: frame-src 'self' …` listing the
+players of the accepted services, derived from the shipped allow-list
+(`streamFrameSources`, `apps/web/components/live/stream-frame-policy.ts`).
+
+**HQ.** Events › setup › Registration has "Streams on matches" (on / club
+only / off); the event-day desk has the same setting, the reported-streams
+queue with Keep and Remove, and on each court's match its streams with who
+added each, "Add a stream by link" and Remove.
+
+**Player.** The event match screen has "Watch": the streams, play in the
+system's in-app browser (opened only on the press), add by link, remove,
+mark as ended and report, in sheets closed by the shared close control.
+
+**Demo.** `golden-hour-open` has the club's stream on Court 4, a Fan video
+on Court 6 and a reported Fan video (hidden) on Court 7;
+`golden-hour-classic` is club only with the final's recording. The video ids
+are made up. The demo answers a change and saves nothing.
+
+## Defaults chosen
+
+Each is one constant in `STREAM_POLICY` or one small function.
+
+| Decision                                                       | Default                                                                                                                          |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Streams on one match                                           | 8                                                                                                                                |
+| Links one person may have on one match                         | 2 (the club is not capped per person)                                                                                            |
+| Duna cameras one person may run on one match                   | 4                                                                                                                                |
+| Reports that hide a stream                                     | 3 different viewers                                                                                                              |
+| A label                                                        | 40 characters, plain text, one line                                                                                              |
+| Who is "the club"                                              | `sessions:write` in the event's club: owner, director, manager, front desk. A coach and a scorer are not                         |
+| A club admin who also plays                                    | Adds as the club                                                                                                                 |
+| Premium                                                        | The existing entitlement, paid or complimentary                                                                                  |
+| A junior player adding their own stream                        | Allowed, named as juniors are                                                                                                    |
+| The setting's three values                                     | on / club only / off; "off" also stops the club's streams                                                                        |
+| Club only, and streams already added by others                 | Hidden, kept; they show again when the setting returns to on                                                                     |
+| A report's reason                                              | One of four fixed choices; no text is collected                                                                                  |
+| Reporting your own stream                                      | Refused: remove it instead                                                                                                       |
+| After "Keep"                                                   | The reports are closed; three new ones hide it again                                                                             |
+| The same video twice on a match                                | Refused, however the link is written                                                                                             |
+| An ended stream                                                | Stays as a recording, after the live ones                                                                                        |
+| A removed stream, for viewers                                  | It is gone; a viewer who was watching is told it is no longer on the match                                                       |
+| The frame rule's source                                        | The shipped allow-list. A host a Super Admin adds later with an embed address opens in a new tab until it is in the shipped list |
+| The frame rule's scope                                         | The public match page only                                                                                                       |
+| Playing in the Player app                                      | The system's in-app browser, opened on press (no web-view package was added)                                                     |
+| The demo and the allow-list a Super Admin edits in demo memory | The demo streams read the shipped list                                                                                           |
+| A second-camera code                                           | 15 minutes, one match, several cameras, 3 open per person per match                                                              |
+| An invited second camera on a junior match                     | Must be an adult account; need not be Premium (a guardian or the club vouches)                                                   |
+
+## Not built
+
+- **Filming with Duna** ("Record or stream with Duna"): the entry point, the
+  camera, playback of a `duna_capture` stream, and the QR screen for a
+  second-camera code. The server accepts, lists and labels such streams
+  behind the seam below; the web, HQ and Player list one by its byline and do
+  not play it. In the Player the entry belongs in `MatchStreamsCard.tsx`,
+  beside "Add a stream by link" (`CAPTURE_ENTRY_BUILT` in
+  `streams-model.ts`).
+- The score on glass over the picture, and a thumbnail per angle: nothing is
+  fetched from a video service, so there is no picture before play.
+- "Where it is filmed from" as its own field (the label carries it).
+- The club's approval before a Fan video shows; "participants and club" as a
+  fourth setting.
+- A notice to the club when a stream is reported (the desk's queue shows
+  it), and Duna's own safety queue.
+- A per-event choice of whether a junior match's streams are visible to
+  signed-out visitors (they follow the match page, which is never indexed).
+- Detecting that a stream ended (a person marks it).
+- Pro app screens.
+
+## Contract for capture sources
+
+For the session building in-app capture and second-camera pairing. Settled
+1 December 2026 (branch `codex/streams-20261201`). Shapes are in
+`packages/api/src/contracts/live-streams.ts`; the service is
+`packages/api/src/services/live/streams.ts`; rules and constants are in
+`packages/api/src/services/live/stream-rules.ts` (`STREAM_POLICY`).
+
+**The seam.** A stream has `source: "link" | "duna_capture"`. The public
+procedure `player.live.streams.add` accepts the `duna_capture` shape but
+answers `{ added: false, refusal: "capture_not_available" }`. The capture
+work adds its own procedure and, once the recording has started, calls the
+service directly:
+
+```ts
+import { attachStream, CAPTURE_PATH } from "../services/live/streams";
+
+await attachStream({
+  actor: ctx.actor,
+  requestId,
+  ipAddress,
+  now, // WriteMeta
+  matchId,
+  source: {
+    kind: "duna_capture",
+    videoId, // the caller's own `videos` row (uuid)
+    liveInputId, // optional: that video's live input
+    deviceLabel, // optional, 40 characters: "Second camera"
+    joinToken, // optional: a second-camera code (below)
+  },
+  label, // optional, 40 characters
+  trustedCapture: CAPTURE_PATH, // the gate: only server code can pass it
+});
+```
+
+It answers `{ added: true, stream, streams }` or
+`{ added: false, refusal, message, services }`. Run it inside
+`executeIdempotent` as the other procedures do. What it checks, in order:
+the join token if one is sent (`join_token_invalid`); the event and its
+setting (`event_not_open`, `streams_off`, `club_only`); Premium for a fan
+with no token (`premium_required`); the caps (`match_limit`,
+`person_limit`); on a junior match an invited camera must be an adult
+account (`adult_required`); the video must belong to the caller
+(`capture_not_yours`); the same video twice on a match (`duplicate`).
+
+- **Relation** is decided on the server, as for a link: `club` (staff with
+  `sessions:write` in the event's club), `participant`,
+  `guardian_of_participant` (a verified guardian of a player in the match),
+  else `fan` (needs Duna Premium).
+- **Caps** (`STREAM_POLICY`): 8 streams on a match in all; per person per
+  match 2 links and, separately, 4 Duna cameras (several angles); the club
+  is not capped per person.
+- **Listing.** A `duna_capture` stream is returned wherever streams are
+  (`public.live.matchScoring.streams`, `public.live.matchStreams`,
+  `operator.live.streams`) with `source: "duna_capture"`,
+  `play: { mode: "duna_capture", videoId, liveInputId? }`, `deviceLabel`
+  and no `service`. Playback is the capture work's: the web, HQ and Player
+  screens of this package list such a stream by its byline and do not play
+  it yet.
+- **Ending.** `player.live.streams.end({ streamId, idempotencyKey })` and
+  `remove` work for a capture stream as for a link (the person who added
+  it, or the club).
+
+**Second-camera join tokens.** A person who may add a stream to a match as
+the club, a player in it or a player's guardian (never a fan) mints a code
+for that one match. Another signed-in person presents it as `joinToken`
+when their `duna_capture` stream is attached. The row then records
+`invitedByPersonId` and `invitedRelation` (the minter's), is ordered in the
+minter's group and labelled "Second camera, invited by the club" or
+"Second camera, invited by Mara L." (`deviceLabel` replaces "Second
+camera"); it is never a Fan video and the invited person does not need
+Premium. Without a token the normal relation rules apply. The token grants
+nothing else: no access to the match, the event or the minter's account.
+
+| Procedure                                        | Input                                          | Output                                                                                                                                                             |
+| ------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `player.live.streams.mintJoinToken` (mutation)   | `{ matchId, confirmed: true, idempotencyKey }` | `{ minted: true, token?, joinToken }` or `{ minted: false, refusal: "streams_off" \| "club_only" \| "event_not_open" \| "not_allowed" \| "token_limit", message }` |
+| `player.live.streams.revokeJoinToken` (mutation) | `{ tokenId, idempotencyKey }`                  | `{ revoked: boolean }`                                                                                                                                             |
+| `player.live.streams.joinTokens` (query)         | `{ matchId }`                                  | `{ items: joinToken[], limits: { minutes, perPerson } }`                                                                                                           |
+
+`joinToken` is `{ id, matchId, relation, mintedByName, mine, createdAt,
+expiresAt, open, revokedAt?, uses }`. `token` is the secret to show as a QR
+code: 43 URL-safe characters, returned by the first answer only (only its
+SHA-256 is stored; a replay of the same request answers without it). It
+lasts 15 minutes (`STREAM_POLICY.joinTokenMinutes`), works for that match
+only, can be used by more than one camera until it expires or is withdrawn
+(each use is counted; the caps above still apply), and a person may hold 3
+open codes per match. The minter or the club can withdraw it; a camera that
+already joined stays until it is ended or removed. Minting and withdrawing
+are in the audit log (`stream.join_token_minted`, `.join_token_revoked`);
+attaching is `stream.added`.
+
+**The other procedures** (built for links; capture streams appear in the
+same answers):
+
+| Procedure                                                                                                       | Input                                                          | Output                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `public.live.matchStreams` (query)                                                                              | `{ matchId, version? }`                                        | `{ changed: false, version }` or `{ changed: true, version, streams: { setting, items: stream[] } }`          |
+| `public.live.matchScoring` (query, existing)                                                                    | unchanged                                                      | now also `streams: { setting, items }`; its version moves with streams                                        |
+| `player.live.streams.options` (query)                                                                           | `{ matchId }`                                                  | `{ setting, relation, allowed, refusal?, message?, services, limits, mine: id[], reported: id[], moderator }` |
+| `player.live.streams.checkLink` (query)                                                                         | `{ matchId, url }`                                             | `{ accepted: true, service, mode }` or `{ accepted: false, refusal, linkReason?, message, services }`         |
+| `player.live.streams.add` (mutation)                                                                            | `{ matchId, source, label?, confirmed: true, idempotencyKey }` | `{ added: true, stream, streams }` or `{ added: false, refusal, linkReason?, message, services }`             |
+| `player.live.streams.end` / `remove` (mutations)                                                                | `{ streamId, idempotencyKey }`                                 | `{ status }` / `{ removed }`                                                                                  |
+| `player.live.streams.report` (mutation)                                                                         | `{ streamId, reason, idempotencyKey }`                         | `{ reported, hidden }`                                                                                        |
+| `operator.live.streams` (query, `sessions:read`)                                                                | `{ sessionId }`                                                | `{ setting, services, limits, matches: [{ matchId, streams }], reports }`                                     |
+| `operator.live.addClubStream`, `removeStream`, `setCommunityStreams`, `resolveStreamReports` (`sessions:write`) | see the contract file                                          | see the contract file                                                                                         |
+
+A `stream` is `{ id, matchId, source, relation, fan, invited, byline,
+service?, label?, deviceLabel?, status: "live" | "ended", addedAt,
+endedAt?, play }`, where `play` is `{ mode: "embed", embedUrl, url }`,
+`{ mode: "open-outside", url }` or `{ mode: "duna_capture", videoId,
+liveInputId? }`. A match card (`liveMatchSchema`) carries `streams: n` when
+the match is showing at least one stream.
+
 ## Open decisions for the owner
 
 - Whether a "Film with Duna" recording is offered to both teams afterwards for
   analysis by default.
 - Whether pro events (not run on Duna) accept community streams at all.
+- An invited second camera on a junior match: defaulted to "an adult
+  account, Premium not needed, because a participant's guardian or the club
+  vouches for them". Say if it should also need Premium or the club's
+  approval.
+- Whether "off" should leave the club's own streams showing (today it stops
+  all streams).
+- Whether a coach or a scorer of the club should count as "the club" for
+  streams (today only staff who can change the event do).
 
 ## Not in scope here
 

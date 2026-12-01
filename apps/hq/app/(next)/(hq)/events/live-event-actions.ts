@@ -26,7 +26,10 @@ import {
   type MatchPoints,
   type PrizeInput,
   type Prizes,
+  type EventStreams,
   type ScoreAccess,
+  type StreamAdd,
+  type StreamSetting,
 } from "@/components/events/live-words";
 import { isNotConfiguredAnswer } from "@/components/money/money-data";
 import { getServerCaller } from "@/lib/api";
@@ -603,6 +606,8 @@ export interface StudioLiveLoad {
   readonly entry?: EntryAccess;
   readonly scoreAccess?: ScoreAccess;
   readonly prizes?: Prizes;
+  /** STREAMS: on, club only or off. */
+  readonly streams?: StreamSetting;
 }
 
 /**
@@ -627,16 +632,18 @@ export async function studioLiveAction(input: {
         return { memberships: demo.memberships };
       }
       const sessionId = await liveId(input.sessionId);
-      const [entry, access, prizes] = await Promise.all([
+      const [entry, access, prizes, streams] = await Promise.all([
         caller.operator.live.entryAccess({ sessionId }),
         caller.operator.live.scoreAccess({ sessionId }),
         caller.operator.live.prizes({ sessionId }),
+        caller.operator.live.streams({ sessionId }),
       ]);
       return {
         memberships: entry.memberships,
         entry,
         scoreAccess: access.scoreAccess,
         prizes,
+        streams: streams.setting,
       };
     },
     { read: true },
@@ -846,4 +853,93 @@ export async function editPrizeSplitAction(input: {
     });
     return { awardId: result.awardId };
   });
+}
+
+/* ─────────────────────────────── Streams ─────────────────────────────── */
+
+/**
+ * Streams on the event's matches (STREAMS, docs/design/duna-live-streams.md):
+ * every stream with who added it, the community-streams setting and the
+ * reports queue. The server decides who may change any of it.
+ */
+export async function eventStreamsAction(input: {
+  readonly sessionId: string;
+}): Promise<Result<EventStreams>> {
+  return live(
+    "read",
+    "event_streams",
+    undefined,
+    async (caller) =>
+      caller.operator.live.streams({
+        sessionId: await liveId(input.sessionId),
+      }),
+    { read: true },
+  );
+}
+
+export async function addClubStreamAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly url: string;
+  readonly label?: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<StreamAdd>> {
+  return live("streams", "add_club_stream", input.sessionId, (caller) =>
+    caller.operator.live.addClubStream({
+      matchId: input.matchId,
+      url: input.url.trim(),
+      ...(input.label?.trim() ? { label: input.label.trim() } : {}),
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    }),
+  );
+}
+
+export async function removeStreamAction(input: {
+  readonly sessionId: string;
+  readonly streamId: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ removed: boolean }>> {
+  return live("streams", "remove_stream", input.sessionId, (caller) =>
+    caller.operator.live.removeStream({
+      streamId: input.streamId,
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    }),
+  );
+}
+
+export async function setCommunityStreamsAction(input: {
+  readonly sessionId: string;
+  readonly setting: StreamSetting;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ setting: StreamSetting }>> {
+  return live(
+    "streams",
+    "set_community_streams",
+    input.sessionId,
+    async (caller) =>
+      caller.operator.live.setCommunityStreams({
+        sessionId: await liveId(input.sessionId),
+        setting: input.setting,
+        confirmed: true,
+        idempotencyKey: eventKey(input.idempotencyKey),
+      }),
+  );
+}
+
+export async function resolveStreamReportsAction(input: {
+  readonly sessionId: string;
+  readonly streamId: string;
+  readonly decision: "keep" | "remove";
+  readonly idempotencyKey: string;
+}): Promise<Result<{ status: string; hidden: boolean; resolved: number }>> {
+  return live("streams", "resolve_stream_reports", input.sessionId, (caller) =>
+    caller.operator.live.resolveStreamReports({
+      streamId: input.streamId,
+      decision: input.decision,
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    }),
+  );
 }

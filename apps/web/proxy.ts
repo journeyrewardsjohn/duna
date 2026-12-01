@@ -2,6 +2,10 @@ import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import { authkit, handleAuthkitProxy } from "@workos-inc/authkit-nextjs";
 import { REQUEST_ID_HEADER, resolveEdgeRequestId } from "@duna/observability";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  isStreamPage,
+  streamFramePolicy,
+} from "@/components/live/stream-frame-policy";
 
 function isProtectedRoute(pathname: string): boolean {
   return pathname === "/app" || pathname.startsWith("/app/");
@@ -97,6 +101,11 @@ export default async function proxy(request: NextRequest) {
     new NextRequest(request.url, { method: request.method, headers }),
   );
   response.headers.set(REQUEST_ID_HEADER, requestId);
+  // STREAMS: a match page may frame the accepted stream services' players
+  // and nothing else (the list is derived from the allow-list).
+  if (isStreamPage(request.nextUrl.pathname)) {
+    response.headers.set("Content-Security-Policy", streamFramePolicy());
+  }
   return response;
 }
 

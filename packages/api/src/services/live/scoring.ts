@@ -62,6 +62,7 @@ import {
   type WriteMeta,
 } from "./scorekeeper";
 import { audit, bumpRevision, type LiveWriteContext } from "./store";
+import { loadMatchStreams, streamsStampOf, streamsStampSql } from "./streams";
 import {
   LIVE_POLICY,
   LiveError,
@@ -154,7 +155,8 @@ export async function loadScoringVersion(
       coalesce((select (extract(epoch from max(coalesce(k.ended_at, k.claimed_at))) * 1000)::bigint
                   from live_scorekeepers k where k.match_id = m.id), 0) as keeper_at,
       coalesce((select (extract(epoch from s.updated_at) * 1000)::bigint
-                  from live_match_state s where s.match_id = m.id), 0) as state_at
+                  from live_match_state s where s.match_id = m.id), 0) as state_at,
+      ${streamsStampSql}
     from matches m
     where m.id = ${matchId}::uuid
     limit 1`);
@@ -170,6 +172,8 @@ export async function loadScoringVersion(
     row.keepers,
     row.keeper_at,
     row.state_at,
+    // STREAMS: a stream appearing, ending or going away moves the version.
+    streamsStampOf(row),
   ]
     .map((value) => String(value))
     .join(".");
@@ -338,9 +342,10 @@ export async function loadPublicMatchScoring(input: {
   if (!context || !PUBLIC_STATUSES.has(context.sessionStatus)) {
     throw new LiveError("NOT_FOUND", "This match was not found.");
   }
-  const [found, log] = await Promise.all([
+  const [found, log, streams] = await Promise.all([
     cardFor(context, "public"),
     loadPointLog(context.match),
+    loadMatchStreams({ matchId: input.matchId }),
   ]);
   if (!found) throw new LiveError("NOT_FOUND", "This match was not found.");
   const undone = new Set(
@@ -361,6 +366,7 @@ export async function loadPublicMatchScoring(input: {
     match: found.card,
     score: log.score,
     points,
+    streams,
   };
 }
 
