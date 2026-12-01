@@ -29,8 +29,17 @@ const item = (extra: Partial<CatalogItem>): CatalogItem =>
   }) as unknown as CatalogItem;
 
 const lesson = item({ id: "lesson" });
-const group = item({ id: "group", subtype: "group-lesson", title: "Small group" });
-const pack = item({ id: "pack", type: "plan", subtype: "credit-pack", title: "3 credits" });
+const group = item({
+  id: "group",
+  subtype: "group-lesson",
+  title: "Small group",
+});
+const pack = item({
+  id: "pack",
+  type: "plan",
+  subtype: "credit-pack",
+  title: "3 credits",
+});
 const membership = item({
   id: "member",
   type: "plan",
@@ -39,7 +48,10 @@ const membership = item({
   shortSummary: "Member pricing and priority booking.",
 });
 const venues = [{ id: "venue", name: "North courts", courtCount: 4 }];
-const storefront = { catalog: [pack, group, lesson, membership], venues } as never;
+const storefront = {
+  catalog: [pack, group, lesson, membership],
+  venues,
+} as never;
 
 const facts = (extra: Partial<CheckoutFacts>): CheckoutFacts =>
   ({
@@ -65,7 +77,10 @@ describe("the club page leads with booking", () => {
       "court",
     ]);
     expect(
-      bookingDoors({ catalog: [pack], venues: [{ ...venues[0]!, courtCount: 0 }] }),
+      bookingDoors({
+        catalog: [pack],
+        venues: [{ ...venues[0]!, courtCount: 0 }],
+      }),
     ).toEqual([]);
   });
 });
@@ -145,7 +160,9 @@ describe("every confirmation ends where the purchase is used", () => {
   it("a membership says what it unlocks and leads to booking", () => {
     const confirmation = confirmationFor({ item: membership, storefront });
     expect(confirmation.heading).toBe("You're a member");
-    expect(confirmation.lines).toContain("Member pricing and priority booking.");
+    expect(confirmation.lines).toContain(
+      "Member pricing and priority booking.",
+    );
     expect(confirmation.next).toEqual({
       kind: "open-item",
       itemId: "lesson",
@@ -200,8 +217,12 @@ describe("the review before the sheet", () => {
     currency: "USD",
   };
   it("is skipped only when it would say nothing new", () => {
-    expect(reviewNeeded({ charge, bundled: false, shownPriceMinor: 3000 })).toBe(false);
-    expect(reviewNeeded({ charge, bundled: true, shownPriceMinor: 3000 })).toBe(true);
+    expect(
+      reviewNeeded({ charge, bundled: false, shownPriceMinor: 3000 }),
+    ).toBe(false);
+    expect(reviewNeeded({ charge, bundled: true, shownPriceMinor: 3000 })).toBe(
+      true,
+    );
     expect(
       reviewNeeded({
         charge: { ...charge, taxMinor: 248, totalMinor: 3248 },
@@ -209,6 +230,8 @@ describe("the review before the sheet", () => {
         shownPriceMinor: 3000,
       }),
     ).toBe(true);
-    expect(reviewNeeded({ charge, bundled: false, shownPriceMinor: 2500 })).toBe(true);
+    expect(
+      reviewNeeded({ charge, bundled: false, shownPriceMinor: 2500 }),
+    ).toBe(true);
   });
 });

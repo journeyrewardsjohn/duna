@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 const state = vi.hoisted(() => ({
   db: null as unknown,
@@ -41,7 +49,10 @@ import {
   expireAbandonedCheckouts,
   readPaymentOutcome,
 } from "./native-checkout";
-import { createFakeStripe, type FakeStripe } from "./native-checkout.test-support";
+import {
+  createFakeStripe,
+  type FakeStripe,
+} from "./native-checkout.test-support";
 import {
   projectSubscriptionOrderPaid,
   projectSucceededOrderPayment,
@@ -157,9 +168,21 @@ beforeEach(async () => {
     INSERT INTO membership_tiers (organization_id, code, name, price_minor, currency, interval, stripe_price_id)
       VALUES ('${org}', 'academy', 'Academy Membership', 7500, 'USD', 'year', 'price_member');
   `);
-  fake.setPrice("price_member", { unit_amount: 7500, product: "prod_member" }, "txcd_50021001");
-  fake.setPrice("price_clinic", { unit_amount: 4000, product: "prod_clinic" }, "txcd_50021103");
-  fake.setPrice("price_pack", { unit_amount: 3000, product: "prod_pack" }, "txcd_20030000");
+  fake.setPrice(
+    "price_member",
+    { unit_amount: 7500, product: "prod_member" },
+    "txcd_50021001",
+  );
+  fake.setPrice(
+    "price_clinic",
+    { unit_amount: 4000, product: "prod_clinic" },
+    "txcd_50021103",
+  );
+  fake.setPrice(
+    "price_pack",
+    { unit_amount: 3000, product: "prod_pack" },
+    "txcd_20030000",
+  );
 });
 
 afterAll(async () => {
@@ -203,7 +226,9 @@ describe("a purchase that needs a membership (the 1 December report)", () => {
     fake.confirmInSheet(intentId);
     await paymentWebhook(intentId);
 
-    expect((await order(result.requiredMembership!.orderId)).status).toBe("paid");
+    expect((await order(result.requiredMembership!.orderId)).status).toBe(
+      "paid",
+    );
     expect((await order(result.orderId)).status).toBe("paid");
     expect(await fulfillmentStatus(result.orderId)).toBe("ready");
     expect(await credits()).toBe(7);
@@ -222,14 +247,18 @@ describe("a purchase that needs a membership (the 1 December report)", () => {
 
   it("completes from the direct read alone when the webhook never arrives", async () => {
     const result = await start(withMembership);
-    fake.confirmInSheet(result.requiredMembership!.paymentSheet!.paymentIntentId!);
+    fake.confirmInSheet(
+      result.requiredMembership!.paymentSheet!.paymentIntentId!,
+    );
     const outcome = await readPaymentOutcome({
       actor: actor(buyer),
       orderId: result.orderId,
       now,
     });
     expect(outcome.outcome).toBe("paid");
-    expect((await order(result.requiredMembership!.orderId)).status).toBe("paid");
+    expect((await order(result.requiredMembership!.orderId)).status).toBe(
+      "paid",
+    );
     expect(await credits()).toBe(7);
   });
 
@@ -241,7 +270,9 @@ describe("a purchase that needs a membership (the 1 December report)", () => {
       now,
     });
     expect(outcome.outcome).toBe("cancelled");
-    expect((await order(result.requiredMembership!.orderId)).status).toBe("cancelled");
+    expect((await order(result.requiredMembership!.orderId)).status).toBe(
+      "cancelled",
+    );
     expect(await fulfillmentStatus(result.orderId)).toBe("cancelled");
     expect(fake.callsTo("subscriptions.cancel")).toHaveLength(1);
     expect(await credits()).toBe(10);
@@ -260,9 +291,12 @@ describe("a purchase that needs a membership (the 1 December report)", () => {
     });
     expect(result.mode).toBe("awaiting-membership");
     const itemIntent = result.paymentSheet!.paymentIntentId!;
-    const memberIntent = result.requiredMembership!.paymentSheet!.paymentIntentId!;
+    const memberIntent =
+      result.requiredMembership!.paymentSheet!.paymentIntentId!;
     expect(fake.state.intents.get(itemIntent)!.capture_method).toBe("manual");
-    expect(result.charge?.totalMinor).toBe(fake.state.intents.get(itemIntent)!.amount);
+    expect(result.charge?.totalMinor).toBe(
+      fake.state.intents.get(itemIntent)!.amount,
+    );
 
     fake.confirmInSheet(itemIntent);
     expect(fake.state.intents.get(itemIntent)!.amount_received).toBe(0);
@@ -272,7 +306,9 @@ describe("a purchase that needs a membership (the 1 December report)", () => {
     await paymentWebhook(itemIntent);
 
     expect((await order(result.orderId)).status).toBe("paid");
-    expect((await order(result.requiredMembership!.orderId)).status).toBe("paid");
+    expect((await order(result.requiredMembership!.orderId)).status).toBe(
+      "paid",
+    );
     expect(await credits()).toBe(13);
   });
 
@@ -335,7 +371,9 @@ describe("native payment equals hosted checkout", () => {
     expect(native.checkoutUrl).toBeUndefined();
 
     const session = [...fake.state.sessions.values()][0]!;
-    const intent = fake.state.intents.get(native.paymentSheet!.paymentIntentId!)!;
+    const intent = fake.state.intents.get(
+      native.paymentSheet!.paymentIntentId!,
+    )!;
     expect(intent.amount).toBe(session.amount_total);
     expect(native.charge).toMatchObject({
       taxMinor: (session.total_details as { amount_tax: number }).amount_tax,
@@ -382,7 +420,11 @@ describe("native payment equals hosted checkout", () => {
     fake.confirmInSheet(intentId);
     await paymentWebhook(intentId);
     await paymentWebhook(intentId);
-    await readPaymentOutcome({ actor: actor(buyer), orderId: native.orderId, now });
+    await readPaymentOutcome({
+      actor: actor(buyer),
+      orderId: native.orderId,
+      now,
+    });
 
     const paid = await order(native.orderId);
     expect(paid).toMatchObject({
@@ -452,7 +494,9 @@ describe("native payment equals hosted checkout", () => {
       );
     expect(shape(subscription.items)).toEqual(shape(sessionParams.line_items));
     expect(subscription.automatic_tax).toEqual(sessionParams.automatic_tax);
-    expect(subscription.transfer_data).toEqual(hostedSubscription.transfer_data);
+    expect(subscription.transfer_data).toEqual(
+      hostedSubscription.transfer_data,
+    );
     expect(subscription.on_behalf_of).toBe(hostedSubscription.on_behalf_of);
     expect(subscription.invoice_settings).toEqual(
       hostedSubscription.invoice_settings,
@@ -462,8 +506,11 @@ describe("native payment equals hosted checkout", () => {
     expect(subscription.payment_settings).toEqual({
       save_default_payment_method: "on_subscription",
     });
-    const { dunaOrderId: _a, channel: _c, ...nativeMetadata } =
-      subscription.metadata as Record<string, string>;
+    const {
+      dunaOrderId: _a,
+      channel: _c,
+      ...nativeMetadata
+    } = subscription.metadata as Record<string, string>;
     const { dunaOrderId: _b, ...hostedMetadata } =
       hostedSubscription.metadata as Record<string, string>;
     expect(nativeMetadata).toEqual(hostedMetadata);
@@ -494,9 +541,10 @@ describe("native payment equals hosted checkout", () => {
         [native.orderId],
       ),
     ).toEqual(
-      await rows("select method, amount_minor from payments where order_id = $1", [
-        hosted.orderId,
-      ]),
+      await rows(
+        "select method, amount_minor from payments where order_id = $1",
+        [hosted.orderId],
+      ),
     );
     // The one-off tax transaction is not used: the invoice carries its tax.
     expect(fake.state.taxTransactions).toHaveLength(0);
@@ -516,7 +564,9 @@ describe("abandoned attempts", () => {
 
   it("expires an unpaid hosted page and cancels its order, once", async () => {
     const abandoned = await start(hostedMembership);
-    expect(await expireAbandonedCheckouts({ now })).toMatchObject({ expired: 0 });
+    expect(await expireAbandonedCheckouts({ now })).toMatchObject({
+      expired: 0,
+    });
     expect(await expireAbandonedCheckouts({ now: later })).toMatchObject({
       examined: 1,
       expired: 1,
@@ -596,8 +646,13 @@ describe("abandoned attempts", () => {
     });
     fake.declineInSheet(topUp.paymentSheet!.paymentIntentId!);
     expect(
-      (await readPaymentOutcome({ actor: actor(buyer), orderId: topUp.orderId, now }))
-        .outcome,
+      (
+        await readPaymentOutcome({
+          actor: actor(buyer),
+          orderId: topUp.orderId,
+          now,
+        })
+      ).outcome,
     ).toBe("pending");
     const outcome = await cancelUnpaidCheckout({
       actor: actor(buyer),

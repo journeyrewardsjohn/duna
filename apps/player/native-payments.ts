@@ -107,10 +107,7 @@ async function preparePaymentSheetWithTimeout(
         return initPaymentSheet({
           applePay: {
             merchantCountryCode: "US",
-            cartItems: applePayItems(
-              quote,
-              quote?.lines[0]?.label ?? "Duna",
-            ),
+            cartItems: applePayItems(quote, quote?.lines[0]?.label ?? "Duna"),
           },
           merchantDisplayName: "Duna",
           // Exactly one: a payment, or (a free trial) saving a method.
@@ -119,7 +116,9 @@ async function preparePaymentSheetWithTimeout(
                 paymentIntentClientSecret:
                   paymentSheet.paymentIntentClientSecret,
               }
-            : { setupIntentClientSecret: paymentSheet.setupIntentClientSecret! }),
+            : {
+                setupIntentClientSecret: paymentSheet.setupIntentClientSecret!,
+              }),
           customerId: paymentSheet.customerId,
           customerSessionClientSecret: paymentSheet.customerSessionClientSecret,
           returnURL: "duna://stripe-redirect",

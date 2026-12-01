@@ -69,19 +69,21 @@ describe("the pay button is never silently off", () => {
   });
 
   it("takes the first missing requirement in order, choices included", () => {
-    expect(button([session(false), terms(false), weather(false, false)])).toEqual(
-      {
-        label: "Choose a session to continue",
-        ready: false,
-        target: "session",
-        openTarget: false,
-        remaining: "2 of 2 agreements left",
-      },
-    );
+    expect(
+      button([session(false), terms(false), weather(false, false)]),
+    ).toEqual({
+      label: "Choose a session to continue",
+      ready: false,
+      target: "session",
+      openTarget: false,
+      remaining: "2 of 2 agreements left",
+    });
   });
 
   it("labels each required row with its state", () => {
-    expect(requirementRowLabel(weather(false, false))).toBe("Required · to read");
+    expect(requirementRowLabel(weather(false, false))).toBe(
+      "Required · to read",
+    );
     expect(requirementRowHint(weather(false, false))).toBe(
       "Open to read, then agree",
     );

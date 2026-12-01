@@ -53,7 +53,10 @@ export function createFakeStripe() {
   let sequence = 0;
   const next = (prefix: string) => `${prefix}_${(sequence += 1)}`;
   const idempotent = new Map<string, unknown>();
-  const once = async <T>(key: string | undefined, make: () => T): Promise<T> => {
+  const once = async <T>(
+    key: string | undefined,
+    make: () => T,
+  ): Promise<T> => {
     if (key && idempotent.has(key)) return idempotent.get(key) as T;
     const value = make();
     if (key) idempotent.set(key, value);
@@ -69,7 +72,10 @@ export function createFakeStripe() {
       string,
       { unit_amount: number; product: string; tax_behavior?: string }
     >(),
-    products: new Map<string, { id: string; tax_code?: string; metadata: Json }>(),
+    products: new Map<
+      string,
+      { id: string; tax_code?: string; metadata: Json }
+    >(),
     coupons: new Map<string, { amount_off: number }>(),
     taxTransactions: [] as Json[],
     taxReversals: [] as Json[],
@@ -115,7 +121,10 @@ export function createFakeStripe() {
       ?.coupon;
     const amountOff = coupon ? (state.coupons.get(coupon)?.amount_off ?? 0) : 0;
     if (!amountOff || !lines[0]) return lines;
-    return [{ ...lines[0], amount: lines[0].amount - amountOff }, ...lines.slice(1)];
+    return [
+      { ...lines[0], amount: lines[0].amount - amountOff },
+      ...lines.slice(1),
+    ];
   };
 
   const newIntent = (params: Json): FakeIntent => {
@@ -128,11 +137,11 @@ export function createFakeStripe() {
       status: "requires_payment_method",
       client_secret: `${id}_secret_test`,
       customer: params.customer as string | undefined,
-      capture_method: params.capture_method === "manual" ? "manual" : "automatic",
+      capture_method:
+        params.capture_method === "manual" ? "manual" : "automatic",
       metadata: (params.metadata as Record<string, string>) ?? {},
       application_fee_amount: params.application_fee_amount as
-        | number
-        | undefined,
+        number | undefined,
       transfer_data: params.transfer_data as Json | undefined,
       on_behalf_of: params.on_behalf_of as string | undefined,
       latest_charge: null,

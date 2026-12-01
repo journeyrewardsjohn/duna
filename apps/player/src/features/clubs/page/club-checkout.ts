@@ -189,10 +189,22 @@ export function reviewNeeded(input: {
 
 export type NextStep =
   /** Back to the purchase the credits were for, ready to confirm. */
-  | { readonly kind: "resume-purchase"; readonly itemId: string; readonly label: string }
+  | {
+      readonly kind: "resume-purchase";
+      readonly itemId: string;
+      readonly label: string;
+    }
   /** Into an offer's booking flow. */
-  | { readonly kind: "open-item"; readonly itemId: string; readonly label: string }
-  | { readonly kind: "book-court"; readonly venueId: string; readonly label: string }
+  | {
+      readonly kind: "open-item";
+      readonly itemId: string;
+      readonly label: string;
+    }
+  | {
+      readonly kind: "book-court";
+      readonly venueId: string;
+      readonly label: string;
+    }
   /** A booked session: the booking itself, with calendar and directions. */
   | {
       readonly kind: "booking";
@@ -201,7 +213,11 @@ export type NextStep =
       readonly endsAt: string;
     }
   /** Choose the coach and time for a service bought without one. */
-  | { readonly kind: "pick-time"; readonly itemId: string; readonly label: string }
+  | {
+      readonly kind: "pick-time";
+      readonly itemId: string;
+      readonly label: string;
+    }
   | { readonly kind: "club"; readonly label: string };
 
 export interface Confirmation {
@@ -233,7 +249,11 @@ export function confirmationFor(input: {
     firstDoor?.itemId
       ? { kind: "open-item", itemId: firstDoor.itemId, label: firstDoor.title }
       : firstDoor?.venueId
-        ? { kind: "book-court", venueId: firstDoor.venueId, label: firstDoor.title }
+        ? {
+            kind: "book-court",
+            venueId: firstDoor.venueId,
+            label: firstDoor.title,
+          }
         : { kind: "club", label: "See what's on at the club" };
   const memberLine = input.membership
     ? `You're a member: ${input.membership.title} is active.`

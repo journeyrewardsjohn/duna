@@ -1295,9 +1295,8 @@ export async function createCatalogNativePayment(
       ? await getOrCreateDunaServiceFeeProduct()
       : undefined;
   if (automaticTaxEnabled && serviceFeeProductId) {
-    const feeProduct = await getStripeClient().products.retrieve(
-      serviceFeeProductId,
-    );
+    const feeProduct =
+      await getStripeClient().products.retrieve(serviceFeeProductId);
     const feeTaxCode =
       typeof feeProduct.tax_code === "string"
         ? feeProduct.tax_code
@@ -1409,7 +1408,10 @@ export async function createCatalogNativePayment(
             save_default_payment_method: "on_subscription",
           },
           metadata,
-          expand: ["latest_invoice.confirmation_secret", "pending_setup_intent"],
+          expand: [
+            "latest_invoice.confirmation_secret",
+            "pending_setup_intent",
+          ],
         },
         { idempotencyKey: `${input.idempotencyKey}:native-subscription` },
       ),

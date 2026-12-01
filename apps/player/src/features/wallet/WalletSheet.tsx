@@ -409,7 +409,9 @@ export function WalletSheet({
           <SheetButton
             kind="primary"
             label="Add credits"
-            onPress={() => shell.openOrganization(sheet.clubSlug, "add-credits")}
+            onPress={() =>
+              shell.openOrganization(sheet.clubSlug, "add-credits")
+            }
           />
         </View>
       ) : null}

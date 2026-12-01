@@ -115,10 +115,7 @@ export function addPendingPayment(
   payment: PendingPayment,
 ): readonly PendingPayment[] {
   const key = pendingPaymentKey(payment);
-  return [
-    ...list.filter((entry) => pendingPaymentKey(entry) !== key),
-    payment,
-  ];
+  return [...list.filter((entry) => pendingPaymentKey(entry) !== key), payment];
 }
 
 /**

@@ -222,21 +222,21 @@ export function useManageBooking({
       const result = await billing.run((billingAddress) =>
         client.player.startEventCheckout.mutate({
           billingAddress,
-        sessionId: pickupSessionId,
-        teamPaymentMode: selectedPlayers.length ? "team" : "self",
-        teamRoster: selectedPlayers.length
-          ? selectedPlayers.map(({ person }) => ({
-              personId: person.id,
-              displayName: person.displayName,
-            }))
-          : undefined,
-        acceptedPolicyIds: [],
-        readPolicyIds: [],
-        isDunaPlus: false,
-        paymentSurface: Platform.OS === "web" ? "hosted" : "native",
-        successUrl: `${dunaWebUrl}/app/play?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-        cancelUrl: `${dunaWebUrl}/app/play?checkout=cancelled`,
-        idempotencyKey: Crypto.randomUUID(),
+          sessionId: pickupSessionId,
+          teamPaymentMode: selectedPlayers.length ? "team" : "self",
+          teamRoster: selectedPlayers.length
+            ? selectedPlayers.map(({ person }) => ({
+                personId: person.id,
+                displayName: person.displayName,
+              }))
+            : undefined,
+          acceptedPolicyIds: [],
+          readPolicyIds: [],
+          isDunaPlus: false,
+          paymentSurface: Platform.OS === "web" ? "hosted" : "native",
+          successUrl: `${dunaWebUrl}/app/play?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+          cancelUrl: `${dunaWebUrl}/app/play?checkout=cancelled`,
+          idempotencyKey: Crypto.randomUUID(),
         }),
       );
       if (result.paymentSheet) {
@@ -322,7 +322,9 @@ export function useManageBooking({
       });
       if (paid.kind === "not-charged") {
         if (paid.reason === "declined") {
-          throw new Error("The payment did not go through. Nothing was charged.");
+          throw new Error(
+            "The payment did not go through. Nothing was charged.",
+          );
         }
         return;
       }

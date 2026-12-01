@@ -65,7 +65,6 @@ export function ClubHome({
   useEffect(() => {
     void loadCredits();
     // The balance for this club, once per opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storefront.slug]);
   const nextEvent = events[0];
   const membership = membershipOffers[0];
@@ -404,7 +403,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  creditCount: { flexDirection: "row", alignItems: "baseline", gap: 8, flex: 1 },
+  creditCount: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 8,
+    flex: 1,
+  },
   flex: { flex: 1, minWidth: 0 },
   hero: { width: "100%", aspectRatio: 16 / 9 },
   list: { padding: 4, gap: 0 },

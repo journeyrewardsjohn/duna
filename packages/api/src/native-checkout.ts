@@ -413,10 +413,7 @@ export async function expireAbandonedCheckouts(input: {
   for (const order of candidates) {
     try {
       const details = await fulfillmentDetails(order.id);
-      if (
-        details.awaitingMembershipOrderId &&
-        !order.stripePaymentIntentId
-      ) {
+      if (details.awaitingMembershipOrderId && !order.stripePaymentIntentId) {
         // A held purchase with nothing to void: it ends with its membership
         // order, or by itself once that was paid and it could not complete.
         const membershipOrder = await database.query.orders.findFirst({

@@ -35,9 +35,8 @@ export function useBillingAddressStep(): {
   const [open, setOpen] = useState<{ readonly message?: string }>();
   const [country, setCountry] = useState("US");
   const [postalCode, setPostalCode] = useState("");
-  const answer = useRef<(address: BillingAddress | undefined) => void>(
-    undefined,
-  );
+  const answer =
+    useRef<(address: BillingAddress | undefined) => void>(undefined);
 
   const ask = useCallback(
     (message?: string) =>

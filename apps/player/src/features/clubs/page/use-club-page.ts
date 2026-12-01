@@ -693,7 +693,8 @@ export function useClubPage(slug: string | undefined) {
       if (!packItem) return;
       void begin(packItem, "card", {
         priceId: pack.price.id,
-        returnTo: checkout.phase === "add-credits" ? checkout.returnTo : undefined,
+        returnTo:
+          checkout.phase === "add-credits" ? checkout.returnTo : undefined,
       });
     },
     openAddCredits: async () => {

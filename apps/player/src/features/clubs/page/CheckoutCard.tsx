@@ -57,9 +57,7 @@ function ChargeLines({
     <View style={{ gap: tokens.space["2"] }}>
       {charge.lines.map((line) => row(line.label, line.amountMinor))}
       {charge.taxMinor > 0 ? row("Tax", charge.taxMinor) : null}
-      <View
-        style={{ borderTopColor: colors.line, borderTopWidth: 1 }}
-      />
+      <View style={{ borderTopColor: colors.line, borderTopWidth: 1 }} />
       {row(totalLabel, charge.totalMinor, true)}
       {recurring ? (
         <Text tone="text-2" variant="phone-meta">
@@ -84,13 +82,14 @@ function AddressStep({ page }: { readonly page: ClubPage }) {
       borderRadius: tokens.radius.md,
     },
   ];
-  const valid = /^[A-Za-z]{2}$/.test(country.trim()) && postalCode.trim().length >= 2;
+  const valid =
+    /^[A-Za-z]{2}$/.test(country.trim()) && postalCode.trim().length >= 2;
   return (
     <Card testID="checkout-address">
       <Text variant="phone-heading">Where is your card billed?</Text>
       <Text tone="text-2" variant="phone-body">
-        Tax on this purchase depends on your billing location. It is asked
-        once and saved with your payment details.
+        Tax on this purchase depends on your billing location. It is asked once
+        and saved with your payment details.
       </Text>
       {state.message ? (
         <Text tone="danger" variant="phone-meta">
@@ -240,7 +239,12 @@ function CreditRoll({
     >
       <GroupLabel>{`${credits.club} credits`}</GroupLabel>
       <View style={[styles.balance, { gap: tokens.space["3"] }]}>
-        <NumberRoll label="Credits" value={value} variant="figure-xl" weight={600} />
+        <NumberRoll
+          label="Credits"
+          value={value}
+          variant="figure-xl"
+          weight={600}
+        />
         {added > 0 ? (
           <Text tone="positive" variant="phone-heading">
             {`+${added} credit${added === 1 ? "" : "s"}`}
@@ -288,8 +292,8 @@ function AddCreditsStep({ page }: { readonly page: ClubPage }) {
       ) : null}
       {packs.packs.length === 0 ? (
         <Text tone="text-2" variant="phone-body">
-          This club does not sell credit packs in the app yet. Ask the club
-          how to add credits.
+          This club does not sell credit packs in the app yet. Ask the club how
+          to add credits.
         </Text>
       ) : (
         <View accessibilityRole="radiogroup" style={{ gap: tokens.space["2"] }}>

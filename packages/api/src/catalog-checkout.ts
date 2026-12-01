@@ -1143,13 +1143,13 @@ export async function startCatalogCheckout(input: {
     (await hasOrganizationMembership(participantPersonId, row.organization.id));
   const membershipInclusion =
     isMember && !heldForMembership
-    ? await membershipIncludedOffer({
-        personId: participantPersonId,
-        organizationId: row.organization.id,
-        targetCatalogItemId: row.item.id,
-        now: input.now,
-      })
-    : undefined;
+      ? await membershipIncludedOffer({
+          personId: participantPersonId,
+          organizationId: row.organization.id,
+          targetCatalogItemId: row.item.id,
+          now: input.now,
+        })
+      : undefined;
   if (
     (row.item.membershipRequired || row.item.visibility === "members") &&
     !isMember
@@ -2076,7 +2076,9 @@ export async function startCatalogCheckout(input: {
           recurringIntervalCount: price.recurringIntervalCount ?? undefined,
           subscriptionPolicy,
           idempotencyKey: input.idempotencyKey,
-          charge: subscription ? undefined : { tax, captureLater: heldForMembership },
+          charge: subscription
+            ? undefined
+            : { tax, captureLater: heldForMembership },
           automaticTaxEnabled,
           stripeTaxCode,
           discountCouponId: promoCouponId,
@@ -2362,7 +2364,9 @@ async function startMembershipBundleCheckout(
       "Add the membership for yourself first, then book for a family member.",
     );
   }
-  if (await hasOrganizationMembership(participantPersonId, item.organizationId)) {
+  if (
+    await hasOrganizationMembership(participantPersonId, item.organizationId)
+  ) {
     // Already a member: there is nothing to bundle.
     return startCatalogCheckout(purchase);
   }

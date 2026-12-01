@@ -326,16 +326,16 @@ export function BookingSheet({
       const checkout = await billing.run((billingAddress) =>
         client.player.startCatalogCheckout.mutate({
           billingAddress,
-        catalogItemId,
-        catalogVariantId,
-        ...(price ? { catalogPriceId: price.priceId } : {}),
-        paymentMethod: method,
-        paymentSurface: Platform.OS === "web" ? "hosted" : "native",
-        quantity: 1,
-        catalogSessionOccurrenceId: session.id,
-        successUrl: `${dunaWebUrl}${path}?checkout=success`,
-        cancelUrl: `${dunaWebUrl}${path}?checkout=cancelled`,
-        idempotencyKey: keyFor(attempt),
+          catalogItemId,
+          catalogVariantId,
+          ...(price ? { catalogPriceId: price.priceId } : {}),
+          paymentMethod: method,
+          paymentSurface: Platform.OS === "web" ? "hosted" : "native",
+          quantity: 1,
+          catalogSessionOccurrenceId: session.id,
+          successUrl: `${dunaWebUrl}${path}?checkout=success`,
+          cancelUrl: `${dunaWebUrl}${path}?checkout=cancelled`,
+          idempotencyKey: keyFor(attempt),
         }),
       );
       if (checkout.mode === "cash-reservation") {

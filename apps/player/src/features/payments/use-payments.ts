@@ -60,8 +60,7 @@ export interface PaymentRequest {
 }
 
 type CheckoutReference =
-  | { readonly orderId: string }
-  | { readonly paymentIntentId: string };
+  { readonly orderId: string } | { readonly paymentIntentId: string };
 
 function referenceOf(request: {
   readonly orderId?: string;
@@ -104,7 +103,10 @@ export function usePaymentRunner() {
         };
         const result = await settlePayment({
           present: async () => {
-            if (request.confirmTax && !(await confirmTaxedTotal(request.quote))) {
+            if (
+              request.confirmTax &&
+              !(await confirmTaxedTotal(request.quote))
+            ) {
               return "cancelled";
             }
             return presentNativePayment({
@@ -128,7 +130,8 @@ export function usePaymentRunner() {
           const list = await readPending();
           await writePending(
             list.filter(
-              (entry) => pendingPaymentKey(entry) !== pendingPaymentKey(pending),
+              (entry) =>
+                pendingPaymentKey(entry) !== pendingPaymentKey(pending),
             ),
           );
         }
@@ -158,9 +161,11 @@ export function usePaymentRunner() {
     }) => {
       const target = referenceOf(reference);
       if (!client || !target) return;
-      await client.player.cancelCheckout.mutate(target).catch((error: unknown) => {
-        report(error, { event: "player.payment.abandon_failed" });
-      });
+      await client.player.cancelCheckout
+        .mutate(target)
+        .catch((error: unknown) => {
+          report(error, { event: "player.payment.abandon_failed" });
+        });
     },
     [client],
   );

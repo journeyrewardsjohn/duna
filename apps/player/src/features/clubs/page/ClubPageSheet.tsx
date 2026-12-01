@@ -54,7 +54,6 @@ export function OrganizationExperienceModal({
       void openAddCredits();
     }
     // Once per opening of a club with this intent.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intent, slug, storefrontSlug]);
   /** Next steps that leave the club page. */
   const onNext = (step: NextStep) => {

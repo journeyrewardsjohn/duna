@@ -32,7 +32,10 @@ export interface CreditPackOffer {
     readonly audience: "everyone" | "member" | "non-member";
   };
   /** The member price, shown to a non-member when the club set one. */
-  readonly memberPrice?: { readonly amountMinor: number; readonly currency: string };
+  readonly memberPrice?: {
+    readonly amountMinor: number;
+    readonly currency: string;
+  };
   readonly membershipRequired: boolean;
 }
 
@@ -116,7 +119,10 @@ export async function loadCreditPacks(input: {
     : false;
   const byVariant = new Map<string, typeof visible>();
   for (const row of visible) {
-    byVariant.set(row.variant.id, [...(byVariant.get(row.variant.id) ?? []), row]);
+    byVariant.set(row.variant.id, [
+      ...(byVariant.get(row.variant.id) ?? []),
+      row,
+    ]);
   }
   const packs: CreditPackOffer[] = [];
   for (const group of byVariant.values()) {

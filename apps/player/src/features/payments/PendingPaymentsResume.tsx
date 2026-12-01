@@ -23,7 +23,9 @@ export function PendingPaymentsResume() {
         const resolved = await resume();
         if (resolved.length === 0) return;
         await refresh();
-        const paid = resolved.filter((entry) => entry.outcome.outcome === "paid");
+        const paid = resolved.filter(
+          (entry) => entry.outcome.outcome === "paid",
+        );
         const unpaid = resolved.filter(
           (entry) => entry.outcome.outcome !== "paid",
         );

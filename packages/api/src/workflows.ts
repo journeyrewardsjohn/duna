@@ -1600,8 +1600,7 @@ export async function projectSucceededOrderPayment(input: {
   const database = getDatabase();
   const metadata = object.metadata as
     Readonly<Record<string, unknown>> | undefined;
-  const paymentIntentId =
-    typeof object.id === "string" ? object.id : undefined;
+  const paymentIntentId = typeof object.id === "string" ? object.id : undefined;
   const intentOrder = paymentIntentId
     ? await database.query.orders.findFirst({
         where: eq(orders.stripePaymentIntentId, paymentIntentId),
@@ -1653,8 +1652,7 @@ export async function projectSucceededOrderPayment(input: {
   ) {
     throw new Error("Stripe payment amount does not match the Duna order");
   }
-  if (!paymentIntentId)
-    throw new Error("Stripe payment intent id is missing");
+  if (!paymentIntentId) throw new Error("Stripe payment intent id is missing");
   const latestCharge =
     typeof object.latest_charge === "string"
       ? object.latest_charge
@@ -1694,7 +1692,9 @@ export async function projectSucceededOrderPayment(input: {
           status: "committed",
           committedAt: input.occurredAt,
           stripeTransferReversalId,
-          taxWithheldAt: stripeTransferReversalId ? input.occurredAt : undefined,
+          taxWithheldAt: stripeTransferReversalId
+            ? input.occurredAt
+            : undefined,
         })
         .where(eq(orderTaxContexts.orderId, order.id)),
     ]);
@@ -1905,7 +1905,8 @@ async function reverseNativeOrderTaxForRefund(
   });
 }
 
-export type UnpaidOrderEnding = "order.checkout_expired" | "order.payment_failed";
+export type UnpaidOrderEnding =
+  "order.checkout_expired" | "order.payment_failed";
 
 /**
  * Ends an order that was never paid and releases everything it held: stock,
