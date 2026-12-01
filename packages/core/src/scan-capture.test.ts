@@ -103,6 +103,10 @@ describe("scanner-speed keyboard capture", () => {
     expect(capture.inBurst(whole.at)).toBe(true);
     expect(capture.inBurst(whole.at + 400)).toBe(false);
     capture.reset();
+    // Fast keys that are not a pass keep their Enter.
+    const macro = type(capture, [..."select all the rows"], 4);
+    expect(capture.inBurst(macro.at)).toBe(false);
+    capture.reset();
     type(capture, [..."ok"], 8);
     expect(capture.inBurst(1_020)).toBe(false);
   });

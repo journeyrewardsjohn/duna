@@ -44,6 +44,8 @@ export interface ScanCapture {
 }
 
 const TERMINATORS = new Set(["Enter", "Tab"]);
+/** How either code format begins. */
+const PASS_START = /DP1|duna:m/i;
 
 export function createScanCapture(
   options: ScanCaptureOptions = {},
@@ -71,7 +73,9 @@ export function createScanCapture(
     reset,
     pending: () => burst.length,
     inBurst: (at) =>
-      (burst.length >= 6 && at - last <= maxGapMs) ||
+      // Only a burst that has started like a pass: fast keys that are not
+      // one (a test typing, a macro) keep their Enter.
+      (burst.length >= 6 && at - last <= maxGapMs && PASS_START.test(burst)) ||
       at - completed <= maxGapMs,
     press(key, at) {
       const fast = at - last <= maxGapMs;
