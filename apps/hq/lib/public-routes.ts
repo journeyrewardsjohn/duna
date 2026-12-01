@@ -12,6 +12,8 @@ export function isPublicHqRoute(pathname: string): boolean {
     pathname === "/api/cron/workflows" ||
     pathname === "/api/cron/event-operations" ||
     pathname === "/api/cron/vision-improvement" ||
+    // BRAND: the card background job. It has no session; it checks CRON_SECRET itself.
+    pathname === "/api/cron/card-backgrounds" ||
     routeMatches(pathname, "/api/health")
   );
 }
