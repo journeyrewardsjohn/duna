@@ -100,6 +100,7 @@ export function CourtMap({
               testID={cell.mine ? "court-mine" : undefined}
             >
               <Text
+                maxFontSizeMultiplier={1.4}
                 style={
                   cell.mine && onSurface
                     ? { color: tokens.brand["night-court"] }
@@ -253,7 +254,11 @@ export function BracketRoundList({
     <View accessibilityLabel={label} style={{ gap: tokens.space["3"] }}>
       <View
         accessibilityRole="tablist"
-        style={{ flexDirection: "row", gap: tokens.space["2"] }}
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap: tokens.space["2"],
+        }}
       >
         {rounds.map((item, position) => {
           const selected = item.id === round?.id;

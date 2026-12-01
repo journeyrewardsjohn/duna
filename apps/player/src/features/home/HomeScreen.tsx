@@ -51,6 +51,7 @@ import {
 } from "react";
 import { usePlayerRuntime } from "../../../runtime";
 import { useShell } from "../../app/ShellContext";
+import { PlayLiveEventCard } from "../event-day/LiveEventCard";
 import { ShellStatus } from "../../app/ShellStatus";
 import {
   Card,
@@ -387,6 +388,8 @@ export function HomeNow({
         </Text>
         <ShellStatus />
       </View>
+      {/* An event today or live comes first: which court, one tap away. */}
+      <PlayLiveEventCard />
       <NextUpBlock model={model} />
       {withActions ? <HomeActions /> : null}
     </View>

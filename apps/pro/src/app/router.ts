@@ -99,12 +99,21 @@ export const ROUTES = {
     "Scan passes and tickets at the court",
     { presentation: "window", live: true },
   ),
+  // Duna Live (M-LIVE): Courts runs a live event (it replaced the event
+  // desk); the score sheet opens over it and returns to it.
   events: route(
     "schedule",
-    "Event desk",
+    "Courts",
     "tournament",
-    "Tournaments, brackets and court assignments",
-    { presentation: "window" },
+    "Run a live event: courts, calls, delays and scores",
+    { presentation: "window", legacy: false },
+  ),
+  scoreSheet: route(
+    "schedule",
+    "Score sheet",
+    "score",
+    "Two large targets, Undo, and ending a match",
+    { presentation: "window", legacy: false, listed: false, live: true },
   ),
   // My working life (M-R5): when I can work, time away and cover.
   availability: route(

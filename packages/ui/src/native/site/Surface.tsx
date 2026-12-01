@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { ThemeOverride, useTheme } from "../theme/ThemeProvider";
@@ -101,8 +101,21 @@ export function Surface({
   const { colors, tokens } = useTheme();
   const dark = isGlassGround(variant);
   const role = (suffix: string) => `sf-${variant}-${suffix}` as NativeColorRole;
+  // The lights are sized from the measured box: a percentage-sized SVG keeps
+  // its first size when the surface grows (a band whose content loads).
+  const [box, setBox] = useState<{ width: number; height: number } | null>(
+    null,
+  );
   const body = (
     <View
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setBox((current) =>
+          current && current.width === width && current.height === height
+            ? current
+            : { width, height },
+        );
+      }}
       style={[
         {
           overflow: "hidden",
@@ -114,12 +127,12 @@ export function Surface({
       testID={testID}
     >
       <Svg
-        height="100%"
+        height={box?.height ?? "100%"}
         pointerEvents="none"
         preserveAspectRatio="none"
         style={StyleSheet.absoluteFill}
         viewBox="0 0 100 100"
-        width="100%"
+        width={box?.width ?? "100%"}
       >
         <Defs>
           {SURFACE_STOPS[variant].map(([stop]) => {

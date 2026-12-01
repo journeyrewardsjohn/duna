@@ -79,7 +79,6 @@ describe("route table", () => {
       "ai",
       "courtside",
       "checkin",
-      "events",
       "film",
       "notes",
       "create",
@@ -87,8 +86,15 @@ describe("route table", () => {
     ];
     for (const key of legacy) expect(ROUTES[key].legacy, key).toBe(true);
     expect(ROUTES.account.legacy).toBe(false);
-    // Rebuilt in M-R4: a person's page, club money and Get paid.
-    for (const key of ["people", "money", "getPaid"] as const)
+    // Rebuilt in M-R4: a person's page, club money and Get paid; in M-LIVE:
+    // the event desk, now Courts, and its score sheet.
+    for (const key of [
+      "people",
+      "money",
+      "getPaid",
+      "events",
+      "scoreSheet",
+    ] as const)
       expect(ROUTES[key].legacy, key).toBe(false);
     // Courtside and check-in are the Live zone, full window.
     expect(ROUTES.courtside).toMatchObject({
@@ -371,5 +377,59 @@ describe("layout plan per size class and posture", () => {
     expect(
       dayArrangement(resolveLayout({ ...windows.duoOpen, fontScale: 3 })),
     ).not.toBe("dashboard");
+  });
+});
+
+describe("windows over windows (M-LIVE)", () => {
+  it("the score sheet opens over Courts and closing returns to Courts, then the tab", () => {
+    let state = shellReducer(initialShellState("today"), {
+      type: "open",
+      route: "events",
+      entryId: "s1",
+    });
+    state = shellReducer(state, {
+      type: "open",
+      route: "scoreSheet",
+      entryId: "s1",
+      matchId: "m1",
+      intent: "end",
+      push: true,
+    });
+    expect(state.window?.entry).toMatchObject({
+      key: "scoreSheet",
+      matchId: "m1",
+      intent: "end",
+      parent: { key: "events", entryId: "s1" },
+    });
+    expect(state.window?.from).toBe("today");
+    state = shellReducer(state, { type: "close-window" });
+    expect(state.window?.entry.key).toBe("events");
+    state = shellReducer(state, { type: "close-window" });
+    expect(state.window).toBeNull();
+    expect(state.tab).toBe("today");
+  });
+
+  it("a window opened without push still returns straight to its tab", () => {
+    let state = shellReducer(initialShellState("schedule"), {
+      type: "open",
+      route: "events",
+    });
+    state = shellReducer(state, { type: "open", route: "checkin" });
+    expect(state.window?.entry.parent).toBeUndefined();
+    state = shellReducer(state, { type: "close-window" });
+    expect(state.window).toBeNull();
+    expect(state.tab).toBe("schedule");
+  });
+
+  it("the score sheet is the Live zone; Courts is not", () => {
+    expect(ROUTES.scoreSheet).toMatchObject({
+      presentation: "window",
+      live: true,
+      listed: false,
+    });
+    expect(ROUTES.events).toMatchObject({
+      presentation: "window",
+      live: false,
+    });
   });
 });

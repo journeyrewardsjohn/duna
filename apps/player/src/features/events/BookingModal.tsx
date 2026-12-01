@@ -40,7 +40,6 @@ import {
   BookingConfirmationView,
   type ShareableBookingDetails,
 } from "../../../booking-share";
-import { LocalTournamentPanel } from "../../../local-tournament";
 import {
   PlayerPickerModal,
   usePlayerProfileNavigation,
@@ -79,10 +78,13 @@ export function BookingModal({
   eventIndex,
   eventOverride,
   onClose,
+  onOpenEventDay,
 }: {
   readonly eventIndex: number | null;
   readonly eventOverride?: EventSummary;
   readonly onClose: () => void;
+  /** An entered player's tournament opens on its event day (M-LIVE). */
+  readonly onOpenEventDay: (target: string) => void;
 }) {
   const { client, dashboard, mode, people, refresh, settings } =
     usePlayerRuntime();
@@ -185,6 +187,19 @@ export function BookingModal({
     },
     [],
   );
+
+  // An entered player's tournament is the event day screen, not this sheet.
+  const enteredTournament =
+    event?.kind === "tournament" &&
+    !complete &&
+    (dashboard?.bookings ?? []).some(
+      (booking) => booking.sessionId === event.id,
+    );
+  const liveDayTarget = enteredTournament ? event.slug || event.id : undefined;
+  useEffect(() => {
+    if (liveDayTarget) onOpenEventDay(liveDayTarget);
+    // The shell closes this sheet as it opens the day.
+  }, [liveDayTarget]);
 
   if (!event) return null;
   const selectedEvent = event;
@@ -595,35 +610,9 @@ export function BookingModal({
           15 * 60_000),
   );
   if (existingBooking && !complete && selectedEvent.kind === "tournament") {
-    return (
-      <Modal
-        animationType="slide"
-        onRequestClose={close}
-        presentationStyle="pageSheet"
-        visible={Boolean(event)}
-      >
-        <SafeAreaView edges={["top", "bottom"]} style={styles.modalSafe}>
-          <ScrollView contentContainerStyle={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Pressable accessibilityLabel="Close tournament" onPress={close}>
-                <Text style={styles.closeText}>×</Text>
-              </Pressable>
-              <Text style={styles.modalHeaderTitle}>Tournament day</Text>
-              <Text style={styles.rowMeta}>Updates stay here</Text>
-            </View>
-            <Text style={styles.checkoutTitle}>{selectedEvent.title}</Text>
-            <Text style={styles.checkoutMeta}>
-              {selectedEvent.venueName} ·{" "}
-              {formatVenueTime(selectedEvent.startsAt, selectedEvent.timezone)}
-            </Text>
-            <LocalTournamentPanel
-              client={client}
-              sessionId={selectedEvent.id}
-            />
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-    );
+    // The entered player's tournament day is the event day screen (M-LIVE);
+    // the effect above has already asked the shell to open it.
+    return null;
   }
 
   if (existingBooking && !complete) {
@@ -964,12 +953,6 @@ export function BookingModal({
               <Text style={styles.checkoutSummaryText}>
                 {event.shortSummary}
               </Text>
-            )}
-            {selectedEvent.kind === "tournament" && (
-              <LocalTournamentPanel
-                client={client}
-                sessionId={selectedEvent.id}
-              />
             )}
             {event.divisions?.length && event.tickets?.length ? (
               <View style={styles.purchaseKindRow}>
