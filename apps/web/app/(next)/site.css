@@ -1575,6 +1575,7 @@
     }
 
     [data-phase="armed"] {
+      .site-court__path,
       .site-film__trace {
         stroke-dasharray: 1;
         stroke-dashoffset: 1;
@@ -1994,10 +1995,13 @@
         padding: var(--td-space-3);
       }
 
+      .site-plan li:nth-child(n + 3),
       .td-proposal__meta {
         display: none;
       }
 
+      .site-concept-drill,
+      .site-concept-ask,
       .site-concept-game {
         width: min(320px, 100%);
       }

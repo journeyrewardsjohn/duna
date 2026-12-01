@@ -361,15 +361,39 @@
     /* Only when motion is welcome: the first-paint concept (`paint`) is in
        the server HTML, so it must never animate under reduced motion. */
     @media (prefers-reduced-motion: no-preference) {
-      [data-phase="paint"]) {
-      }
     }
 
-    .site-team {
+    .site-day,
+    .site-payout,
+    .site-team,
+    .site-setup,
+    .site-concierge {
       display: grid;
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+
+    :is(
+        .site-concept-payout,
+        .site-concept-team,
+        .site-concept-concierge,
+        .site-concept-setup
+      )[data-phase="armed"]
+      li {
+      opacity: 0;
+      translate: 0 10px;
+    }
+
+    :is(
+        .site-concept-payout,
+        .site-concept-team,
+        .site-concept-concierge,
+        .site-concept-setup
+      )[data-phase="play"]
+      li {
+      animation: site-pages-rise var(--td-duration-rise) var(--td-ease-rise)
+        calc(200ms + var(--i, 0) * 240ms) backwards;
     }
 
     .site-team li {
@@ -2423,6 +2447,14 @@
     .td {
       .site-reveal[data-phase],
       .site-reveal--rally[data-phase] > *,
+      .site-concept-site[data-phase] *,
+      :is(
+          .site-concept-payout,
+          .site-concept-team,
+          .site-concept-concierge,
+          .site-concept-setup
+        )[data-phase]
+        li,
       .site-concept-watch[data-phase] .site-watch__row .td-num {
         animation: none;
       }
