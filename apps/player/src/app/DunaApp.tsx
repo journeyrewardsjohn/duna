@@ -78,6 +78,7 @@ import { NewSheet } from "./NewSheet";
 import { NEW_ACTION, TABS, type TabKey } from "./router";
 import { SCREENS } from "./screens";
 import {
+  RootShellContext,
   RouteEntryContext,
   ShellContext,
   type ShellNavigation,
@@ -86,6 +87,7 @@ import {
   initialShellState,
   isRouteActive,
   shellReducer,
+  type OpenOrigin,
   type ShellAction,
 } from "./shell-state";
 import { NEW_IMAGE, TAB_IMAGES } from "./tab-images";
@@ -130,9 +132,21 @@ export function DunaApp() {
   const { statusBar, setPreference, colors: themeColors } = useTheme();
   const setPreferenceRef = useRef(setPreference);
   setPreferenceRef.current = setPreference;
-  const [state, dispatch] = useReducer(shellReducer, undefined, () =>
+  const [state, rawDispatch] = useReducer(shellReducer, undefined, () =>
     initialShellState(),
   );
+  // Where an open comes from (M-NAV): a tab's own root starts its stack
+  // again, a link that launched the app gets its route's parents, anything
+  // else is pushed over where the person is. The root's shell and the cold
+  // link set this for the dispatches they make synchronously.
+  const originRef = useRef<OpenOrigin | undefined>(undefined);
+  const dispatch = useCallback((action: ShellAction) => {
+    rawDispatch(
+      action.type === "open" && originRef.current && !action.origin
+        ? { ...action, origin: originRef.current }
+        : action,
+    );
+  }, []);
   const [tabletop, setTabletop] = useState(false);
   const [newSheetOpen, setNewSheetOpen] = useState(false);
   const [aiInitialPrompt, setAiInitialPrompt] = useState<string>();
@@ -149,6 +163,8 @@ export function DunaApp() {
   const [pendingMatchOpen, setPendingMatchOpen] = useState<{
     readonly matchId: string;
     readonly shareToken?: string;
+    /** The link launched the app: the match sits on Play. */
+    readonly cold?: boolean;
   }>();
   const [bookingId, setBookingId] = useState<string>();
   const [courtFinderOpen, setCourtFinderOpen] = useState(false);
@@ -229,7 +245,7 @@ export function DunaApp() {
 
   // Every Player link resolves to a place in the shell (deep-links.test.ts).
   useEffect(() => {
-    const openLink = (url: string | null) => {
+    const openLink = (url: string | null, cold = false) => {
       const foundationsLink = parseFoundationsUrl(url);
       if (foundationsLink) {
         if (previewRef.current) setFoundations(foundationsLink);
@@ -272,6 +288,7 @@ export function DunaApp() {
         setPendingMatchOpen({
           matchId: decodeURIComponent(link.matchId),
           ...(link.shareToken ? { shareToken: link.shareToken } : {}),
+          ...(cold ? { cold } : {}),
         });
         return;
       }
@@ -292,23 +309,38 @@ export function DunaApp() {
       if (link.kind === "booking")
         setBookingId(decodeURIComponent(link.bookingId));
       const navigation = deepLinkNavigation(link);
-      if (navigation) dispatch(navigation);
+      if (navigation)
+        dispatch(
+          cold && navigation.type === "open"
+            ? { ...navigation, origin: "cold" }
+            : navigation,
+        );
     };
-    void Linking.getInitialURL().then((url) => openLink(url ?? devLaunchUrl()));
+    // The link that launched the app is cold: its route gets the parents of
+    // `route-parents.ts`. A later link is pushed over where the person is.
+    void Linking.getInitialURL().then((url) =>
+      openLink(url ?? devLaunchUrl(), true),
+    );
     const subscription = Linking.addEventListener("url", ({ url }) =>
       openLink(url),
     );
     return () => subscription.remove();
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
     if (!pendingMatchOpen) return;
     const localMatch = matches.find(
       (match) => match.id === pendingMatchOpen.matchId,
     );
+    const origin = pendingMatchOpen.cold ? ({ origin: "cold" } as const) : {};
     if (localMatch && !pendingMatchOpen.shareToken) {
       rememberSummary(localMatch);
-      dispatch({ type: "open", route: "result", targetId: localMatch.id });
+      dispatch({
+        type: "open",
+        route: "result",
+        targetId: localMatch.id,
+        ...origin,
+      });
       setPendingMatchOpen(undefined);
       return;
     }
@@ -318,12 +350,14 @@ export function DunaApp() {
       setPendingMatchOpen(undefined);
       return;
     }
-    if (runtime.client && !pendingMatchOpen.shareToken) {
-      // A signed-in player's match opens as its result (it loads there).
+    if (!pendingMatchOpen.shareToken) {
+      // A match opens as its detail, which loads it and says so plainly
+      // when the viewer may not see it.
       dispatch({
         type: "open",
         route: "result",
         targetId: pendingMatchOpen.matchId,
+        ...origin,
       });
       setPendingMatchOpen(undefined);
       return;
@@ -358,7 +392,13 @@ export function DunaApp() {
     return () => {
       active = false;
     };
-  }, [matches, pendingMatchOpen, runtime.client, runtime.publicClient]);
+  }, [
+    dispatch,
+    matches,
+    pendingMatchOpen,
+    runtime.client,
+    runtime.publicClient,
+  ]);
 
   useEffect(
     () =>
@@ -409,10 +449,13 @@ export function DunaApp() {
     setEventDetailIndex(null);
     setExternalEventDetail(event);
   }, []);
-  const openMatch = useCallback((match: MatchSummary) => {
-    rememberSummary(match);
-    dispatch({ type: "open", route: "result", targetId: match.id });
-  }, []);
+  const openMatch = useCallback(
+    (match: MatchSummary) => {
+      rememberSummary(match);
+      dispatch({ type: "open", route: "result", targetId: match.id });
+    },
+    [dispatch],
+  );
   const openMatchDetails = useCallback((match: MatchSummary) => {
     setSelectedMatch(match);
     setSelectedMatchShareToken(undefined);
@@ -433,15 +476,18 @@ export function DunaApp() {
           ...(request.intent ? { intent: request.intent } : {}),
         },
       }),
-    [],
+    [dispatch],
   );
 
-  const runAction = useCallback((action: HomeQuickAction) => {
-    if (action === "upload-score") setScoreDraft(undefined);
-    const navigation = quickActionNavigation(action);
-    if (navigation === "create-match") setCreateMatchOpen(true);
-    else dispatch(navigation);
-  }, []);
+  const runAction = useCallback(
+    (action: HomeQuickAction) => {
+      if (action === "upload-score") setScoreDraft(undefined);
+      const navigation = quickActionNavigation(action);
+      if (navigation === "create-match") setCreateMatchOpen(true);
+      else dispatch(navigation);
+    },
+    [dispatch],
+  );
 
   const openPath = useCallback(
     (href: string) => {
@@ -497,7 +543,7 @@ export function DunaApp() {
           : `${dunaWebUrl}${href.startsWith("/") ? href : `/${href}`}`,
       );
     },
-    [events, matches, openCourt, openEventAtIndex, openMatch],
+    [dispatch, events, matches, openCourt, openEventAtIndex, openMatch],
   );
 
   // Section intros (owner feedback 28 Nov): once per section, and on request.
@@ -524,7 +570,23 @@ export function DunaApp() {
     () => ({
       dispatch,
       open: (route, options) => dispatch({ type: "open", route, ...options }),
-      back: (tab: TabKey) => dispatch({ type: "back", tab }),
+      back: (tab?: TabKey) =>
+        dispatch({ type: "back", ...(tab ? { tab } : {}) }),
+      closeWindow: () => dispatch({ type: "close-window" }),
+      openEventMatch: (eventSlug: string, matchId: string) =>
+        dispatch({
+          type: "open",
+          route: "eventMatch",
+          targetId: eventSlug,
+          subject: matchId,
+        }),
+      openEventSubject: (eventSlug: string, subject: string) =>
+        dispatch({
+          type: "open",
+          route: "eventPlayer",
+          targetId: eventSlug,
+          subject,
+        }),
       action: runAction,
       askDuna: (prompt) => {
         setAiInitialPrompt(prompt);
@@ -561,6 +623,7 @@ export function DunaApp() {
       showIntro,
     }),
     [
+      dispatch,
       showIntro,
       openCourt,
       openEvent,
@@ -573,6 +636,35 @@ export function DunaApp() {
       unreadMessages,
     ],
   );
+
+  // The same shell for a tab's own root: its opens start the tab's stack
+  // again (`origin: "root"`), set for the dispatch each call makes.
+  const rootShell = useMemo<ShellNavigation>(() => {
+    const fromRoot = <A extends unknown[], R>(call: (...args: A) => R) => {
+      return (...args: A): R => {
+        originRef.current = "root";
+        try {
+          return call(...args);
+        } finally {
+          originRef.current = undefined;
+        }
+      };
+    };
+    return {
+      ...shell,
+      dispatch: fromRoot(shell.dispatch),
+      open: fromRoot(shell.open),
+      action: fromRoot(shell.action),
+      openMatch: fromRoot(shell.openMatch),
+      openVenue: fromRoot(shell.openVenue),
+      openCourtBooking: fromRoot(shell.openCourtBooking),
+      openEventMatch: fromRoot(shell.openEventMatch),
+      openEventSubject: fromRoot(shell.openEventSubject),
+      reviewWatchScore: fromRoot(shell.reviewWatchScore),
+      addResult: fromRoot(shell.addResult),
+      openPath: fromRoot(shell.openPath),
+    };
+  }, [shell]);
 
   const selectedBooking = runtime.dashboard?.bookings.find(
     (booking) => booking.id === bookingId,
@@ -596,292 +688,302 @@ export function DunaApp() {
   return (
     <DevicePostureProvider>
       <ShellContext.Provider value={shell}>
-        <LiveMatchProvider active={windowRoute?.key === "live"}>
-          <PlayerProfileProvider palette={colors}>
-            <HealthHistorySyncAgent
-              paused={isRouteActive(state, "health")}
-              runtime={runtime}
-            />
-            {runtime.dashboard ? (
-              <PlayerCalendarAutoSync bookings={runtime.dashboard.bookings} />
-            ) : null}
-            <StatusBar style={statusBar === "light" ? "light" : "dark"} />
-            <View style={styles.fill}>
-              <NavigationChrome
-                centerAction={{
-                  key: NEW_ACTION.key,
-                  title: NEW_ACTION.title,
-                  systemImage: NEW_ACTION.systemImage,
-                  image: NEW_IMAGE,
-                  onPress: () => {
-                    haptics.confirmed(1);
-                    setNewSheetOpen(true);
-                  },
-                }}
-                hidden={tabletop || Boolean(windowRoute)}
-                onSelect={(key) => {
-                  // iPad's sidebar-adaptable tab bar reports its first tab once
-                  // while it mounts; that echo is not a person's choice (it
-                  // would open Find, and its location prompt, at launch).
-                  if (Date.now() - mountedAt.current < 1_500) return;
-                  dispatch({ type: "select-tab", tab: key as TabKey });
-                }}
-                selected={state.tab}
-                tabs={TABS.map((tab) => ({
-                  key: tab.key,
-                  title: tab.title,
-                  systemImage: tab.systemImage,
-                  image: TAB_IMAGES[tab.key],
-                  content: (
-                    <TabRoot
-                      onTabletopChange={setTabletop}
-                      state={state}
-                      tab={tab.key}
-                    />
-                  ),
-                }))}
+        <RootShellContext.Provider value={rootShell}>
+          <LiveMatchProvider active={windowRoute?.key === "live"}>
+            <PlayerProfileProvider palette={colors}>
+              <HealthHistorySyncAgent
+                paused={isRouteActive(state, "health")}
+                runtime={runtime}
               />
-              {windowRoute?.key === "live" ? (
-                <View
-                  style={[StyleSheet.absoluteFill, styles.window]}
-                  testID="live-window"
-                >
-                  <SafeAreaProvider style={styles.fill}>
-                    <RouteEntryContext.Provider value={windowRoute}>
-                      <LiveScoreScreen />
-                    </RouteEntryContext.Provider>
-                  </SafeAreaProvider>
-                </View>
-              ) : (
-                <LiveResumeCard
-                  onResume={() => dispatch({ type: "open", route: "live" })}
+              {runtime.dashboard ? (
+                <PlayerCalendarAutoSync bookings={runtime.dashboard.bookings} />
+              ) : null}
+              <StatusBar style={statusBar === "light" ? "light" : "dark"} />
+              <View style={styles.fill}>
+                <NavigationChrome
+                  centerAction={{
+                    key: NEW_ACTION.key,
+                    title: NEW_ACTION.title,
+                    systemImage: NEW_ACTION.systemImage,
+                    image: NEW_IMAGE,
+                    onPress: () => {
+                      haptics.confirmed(1);
+                      setNewSheetOpen(true);
+                    },
+                  }}
+                  hidden={tabletop || Boolean(windowRoute)}
+                  onSelect={(key) => {
+                    // iPad's sidebar-adaptable tab bar reports its first tab once
+                    // while it mounts; that echo is not a person's choice (it
+                    // would open Find, and its location prompt, at launch).
+                    if (Date.now() - mountedAt.current < 1_500) return;
+                    dispatch({ type: "select-tab", tab: key as TabKey });
+                  }}
+                  selected={state.tab}
+                  tabs={TABS.map((tab) => ({
+                    key: tab.key,
+                    title: tab.title,
+                    systemImage: tab.systemImage,
+                    image: TAB_IMAGES[tab.key],
+                    content: (
+                      <TabRoot
+                        onTabletopChange={setTabletop}
+                        state={state}
+                        tab={tab.key}
+                      />
+                    ),
+                  }))}
                 />
-              )}
-              {windowRoute?.key === "messages" ? (
+                {windowRoute?.key === "live" ? (
+                  <View
+                    style={[StyleSheet.absoluteFill, styles.window]}
+                    testID="live-window"
+                  >
+                    <SafeAreaProvider style={styles.fill}>
+                      <RouteEntryContext.Provider value={windowRoute}>
+                        <LiveScoreScreen />
+                      </RouteEntryContext.Provider>
+                    </SafeAreaProvider>
+                  </View>
+                ) : (
+                  <LiveResumeCard
+                    onResume={() => dispatch({ type: "open", route: "live" })}
+                  />
+                )}
+                {windowRoute?.key === "messages" ? (
+                  <View
+                    style={[
+                      StyleSheet.absoluteFill,
+                      styles.window,
+                      { backgroundColor: themeColors.ground },
+                    ]}
+                  >
+                    {/* Messages opens on its Night Court band: light status bar. */}
+                    <StatusBar style="light" />
+                    <SafeAreaProvider style={styles.fill}>
+                      <RouteEntryContext.Provider value={windowRoute}>
+                        {SCREENS.messages(windowRoute)}
+                      </RouteEntryContext.Provider>
+                    </SafeAreaProvider>
+                  </View>
+                ) : null}
+                {/* Ask Duna stays mounted so its conversation survives closing it. */}
                 <View
+                  pointerEvents={windowRoute?.key === "ai" ? "auto" : "none"}
                   style={[
                     StyleSheet.absoluteFill,
-                    styles.window,
-                    { backgroundColor: themeColors.ground },
+                    windowRoute?.key === "ai" ? styles.window : styles.hidden,
                   ]}
                 >
-                  {/* Messages opens on its Night Court band: light status bar. */}
-                  <StatusBar style="light" />
-                  <SafeAreaProvider style={styles.fill}>
-                    <RouteEntryContext.Provider value={windowRoute}>
-                      {SCREENS.messages(windowRoute)}
-                    </RouteEntryContext.Provider>
-                  </SafeAreaProvider>
+                  {windowRoute?.key === "ai" ? (
+                    <StatusBar style="light" />
+                  ) : null}
+                  <AskDunaScreen
+                    active={windowRoute?.key === "ai"}
+                    initialPrompt={aiInitialPrompt}
+                    onClose={() => dispatch({ type: "close-window" })}
+                    onInitialPromptConsumed={() =>
+                      setAiInitialPrompt(undefined)
+                    }
+                    onOpenBooking={setBookingId}
+                    onOpenEvent={(eventId, action, href) => {
+                      const index = events.findIndex(
+                        (event) => event.id === eventId,
+                      );
+                      if (index < 0) {
+                        openPath(href);
+                        return;
+                      }
+                      if (action === "book-event") setEventIndex(index);
+                      else openEventAtIndex(index);
+                    }}
+                    onOpenMatch={(matchId, href) => {
+                      const match = matches.find(
+                        (candidate) => candidate.id === matchId,
+                      );
+                      if (match) openMatch(match);
+                      else if (href) openPath(href);
+                      else setPendingMatchOpen({ matchId });
+                    }}
+                    onOpenMessages={() =>
+                      dispatch({ type: "open", route: "messages" })
+                    }
+                    onOpenPath={openPath}
+                    onOpenVenue={(venueId) => openCourt({ venueId })}
+                    pathname="/app/ai"
+                  />
                 </View>
-              ) : null}
-              {/* Ask Duna stays mounted so its conversation survives closing it. */}
-              <View
-                pointerEvents={windowRoute?.key === "ai" ? "auto" : "none"}
-                style={[
-                  StyleSheet.absoluteFill,
-                  windowRoute?.key === "ai" ? styles.window : styles.hidden,
-                ]}
-              >
-                {windowRoute?.key === "ai" ? <StatusBar style="light" /> : null}
-                <AskDunaScreen
-                  active={windowRoute?.key === "ai"}
-                  initialPrompt={aiInitialPrompt}
-                  onClose={() => dispatch({ type: "close-window" })}
-                  onInitialPromptConsumed={() => setAiInitialPrompt(undefined)}
+                {videoTransfer ? (
+                  <VideoTransferBanner
+                    onDismiss={() => setVideoTransfer(undefined)}
+                    onPress={() => {
+                      setVideoTransfer(undefined);
+                      dispatch({ type: "open", route: "video" });
+                    }}
+                    status={videoTransfer}
+                  />
+                ) : null}
+                <NewSheet
+                  onAction={runAction}
+                  onClose={() => setNewSheetOpen(false)}
+                  visible={newSheetOpen}
+                />
+                {visionRemoteToken &&
+                (runtime.publicClient ?? runtime.client) ? (
+                  <VisionSecondScreen
+                    client={(runtime.publicClient ?? runtime.client)!}
+                    onClose={() => setVisionRemoteToken(undefined)}
+                    token={visionRemoteToken}
+                  />
+                ) : null}
+                <BookingModal
+                  eventIndex={eventIndex}
+                  eventOverride={registrationEventOverride}
+                  onClose={() => {
+                    setEventIndex(null);
+                    setRegistrationEventOverride(undefined);
+                  }}
+                  onOpenEventDay={(target) => {
+                    setEventIndex(null);
+                    setRegistrationEventOverride(undefined);
+                    setEventDetailIndex(null);
+                    setExternalEventDetail(undefined);
+                    dispatch({
+                      type: "open",
+                      route: "eventDay",
+                      targetId: target,
+                    });
+                  }}
+                />
+                <NativeEventDetails
+                  bookingId={selectedEventBooking?.id}
+                  client={runtime.client}
+                  event={selectedEventDetail}
+                  onClose={() => {
+                    setEventDetailIndex(null);
+                    setExternalEventDetail(undefined);
+                  }}
                   onOpenBooking={setBookingId}
-                  onOpenEvent={(eventId, action, href) => {
+                  onRegister={(registrationEvent) => {
                     const index = events.findIndex(
-                      (event) => event.id === eventId,
+                      (event) => event.id === registrationEvent.id,
                     );
-                    if (index < 0) {
-                      openPath(href);
+                    if (index >= 0) {
+                      setEventIndex(index);
                       return;
                     }
-                    if (action === "book-event") setEventIndex(index);
-                    else openEventAtIndex(index);
+                    setRegistrationEventOverride(registrationEvent);
                   }}
-                  onOpenMatch={(matchId, href) => {
-                    const match = matches.find(
-                      (candidate) => candidate.id === matchId,
+                  onScore={() => dispatch({ type: "open", route: "score" })}
+                  onVideo={() => dispatch({ type: "open", route: "video" })}
+                  visible={Boolean(selectedEventDetail)}
+                />
+                <NativeMatchDetails
+                  client={runtime.client}
+                  match={selectedMatch}
+                  onClose={() => {
+                    setSelectedMatch(undefined);
+                    setSelectedMatchShareToken(undefined);
+                  }}
+                  publicClient={runtime.publicClient}
+                  shareToken={selectedMatchShareToken}
+                  transcribeVoice={runtime.transcribeMatchJournalVoice}
+                  visible={Boolean(selectedMatch)}
+                />
+                <ProfileEditorModal
+                  onClose={() => setProfileEditorOpen(false)}
+                  visible={profileEditorOpen}
+                />
+                <PlayerArtworkModal
+                  onClose={() => setArtworkStudioOpen(false)}
+                  visible={artworkStudioOpen}
+                />
+                <BookingManagementModal
+                  booking={selectedBooking as ManagedBooking | undefined}
+                  client={runtime.client}
+                  onClose={() => setBookingId(undefined)}
+                  onUpdated={runtime.refresh}
+                  palette={colors}
+                  visible={Boolean(selectedBooking)}
+                />
+                <VenueFinderModal
+                  onClose={() => setCourtFinderOpen(false)}
+                  onSelect={(request) => {
+                    setCourtFinderOpen(false);
+                    openCourt(request);
+                  }}
+                  visible={courtFinderOpen}
+                />
+                <OrganizationExperienceModal
+                  onClose={() => setOrganizationSlug(undefined)}
+                  onDismiss={organizationTransition.complete}
+                  onOpenCoach={(coach) => {
+                    organizationTransition.schedule({ kind: "coach", coach });
+                    setOrganizationSlug(undefined);
+                  }}
+                  onOpenEvent={(eventId, eventSlug) => {
+                    const index = (runtime.dashboard?.events ?? []).findIndex(
+                      (event) => event.id === eventId,
                     );
-                    if (match) openMatch(match);
-                    else if (href) openPath(href);
-                    else setPendingMatchOpen({ matchId });
+                    organizationTransition.schedule(
+                      index >= 0
+                        ? { kind: "event", eventIndex: index }
+                        : { kind: "external-event", slug: eventSlug },
+                    );
+                    setOrganizationSlug(undefined);
                   }}
-                  onOpenMessages={() =>
-                    dispatch({ type: "open", route: "messages" })
-                  }
-                  onOpenPath={openPath}
-                  onOpenVenue={(venueId) => openCourt({ venueId })}
-                  pathname="/app/ai"
+                  onOpenVenue={(venueId) => {
+                    organizationTransition.schedule({ kind: "venue", venueId });
+                    setOrganizationSlug(undefined);
+                  }}
+                  slug={organizationSlug}
+                  theme="light"
+                />
+                <PickupModal
+                  onClose={() => setCreateMatchOpen(false)}
+                  onReserveCourtVenue={(request) => {
+                    setCreateMatchOpen(false);
+                    openCourt(request);
+                  }}
+                  visible={createMatchOpen}
+                />
+                <CoachProfileModal
+                  coach={organizationCoach}
+                  onClose={() => setOrganizationCoach(undefined)}
+                  onOpenSession={(session) => {
+                    const index = events.findIndex(
+                      (event) => event.id === session.id,
+                    );
+                    if (index >= 0) {
+                      openEventAtIndex(index);
+                      return;
+                    }
+                    void WebBrowser.openBrowserAsync(
+                      `${dunaWebUrl}/events/${encodeURIComponent(session.slug)}`,
+                    );
+                  }}
+                />
+                <WatchDraftSheet onReview={shell.reviewWatchScore} />
+                <IntroSheet
+                  onClose={intros.close}
+                  onGo={(intro) => {
+                    if ("route" in intro.destination)
+                      dispatch({
+                        type: "open",
+                        route: intro.destination.route,
+                      });
+                    else
+                      dispatch({
+                        type: "select-tab",
+                        tab: intro.destination.tab,
+                      });
+                  }}
+                  request={intros.request}
                 />
               </View>
-              {videoTransfer ? (
-                <VideoTransferBanner
-                  onDismiss={() => setVideoTransfer(undefined)}
-                  onPress={() => {
-                    setVideoTransfer(undefined);
-                    dispatch({ type: "open", route: "video" });
-                  }}
-                  status={videoTransfer}
-                />
-              ) : null}
-              <NewSheet
-                onAction={runAction}
-                onClose={() => setNewSheetOpen(false)}
-                visible={newSheetOpen}
-              />
-              {visionRemoteToken && (runtime.publicClient ?? runtime.client) ? (
-                <VisionSecondScreen
-                  client={(runtime.publicClient ?? runtime.client)!}
-                  onClose={() => setVisionRemoteToken(undefined)}
-                  token={visionRemoteToken}
-                />
-              ) : null}
-              <BookingModal
-                eventIndex={eventIndex}
-                eventOverride={registrationEventOverride}
-                onClose={() => {
-                  setEventIndex(null);
-                  setRegistrationEventOverride(undefined);
-                }}
-                onOpenEventDay={(target) => {
-                  setEventIndex(null);
-                  setRegistrationEventOverride(undefined);
-                  setEventDetailIndex(null);
-                  setExternalEventDetail(undefined);
-                  dispatch({
-                    type: "open",
-                    route: "eventDay",
-                    targetId: target,
-                  });
-                }}
-              />
-              <NativeEventDetails
-                bookingId={selectedEventBooking?.id}
-                client={runtime.client}
-                event={selectedEventDetail}
-                onClose={() => {
-                  setEventDetailIndex(null);
-                  setExternalEventDetail(undefined);
-                }}
-                onOpenBooking={setBookingId}
-                onRegister={(registrationEvent) => {
-                  const index = events.findIndex(
-                    (event) => event.id === registrationEvent.id,
-                  );
-                  if (index >= 0) {
-                    setEventIndex(index);
-                    return;
-                  }
-                  setRegistrationEventOverride(registrationEvent);
-                }}
-                onScore={() => dispatch({ type: "open", route: "score" })}
-                onVideo={() => dispatch({ type: "open", route: "video" })}
-                visible={Boolean(selectedEventDetail)}
-              />
-              <NativeMatchDetails
-                client={runtime.client}
-                match={selectedMatch}
-                onClose={() => {
-                  setSelectedMatch(undefined);
-                  setSelectedMatchShareToken(undefined);
-                }}
-                publicClient={runtime.publicClient}
-                shareToken={selectedMatchShareToken}
-                transcribeVoice={runtime.transcribeMatchJournalVoice}
-                visible={Boolean(selectedMatch)}
-              />
-              <ProfileEditorModal
-                onClose={() => setProfileEditorOpen(false)}
-                visible={profileEditorOpen}
-              />
-              <PlayerArtworkModal
-                onClose={() => setArtworkStudioOpen(false)}
-                visible={artworkStudioOpen}
-              />
-              <BookingManagementModal
-                booking={selectedBooking as ManagedBooking | undefined}
-                client={runtime.client}
-                onClose={() => setBookingId(undefined)}
-                onUpdated={runtime.refresh}
-                palette={colors}
-                visible={Boolean(selectedBooking)}
-              />
-              <VenueFinderModal
-                onClose={() => setCourtFinderOpen(false)}
-                onSelect={(request) => {
-                  setCourtFinderOpen(false);
-                  openCourt(request);
-                }}
-                visible={courtFinderOpen}
-              />
-              <OrganizationExperienceModal
-                onClose={() => setOrganizationSlug(undefined)}
-                onDismiss={organizationTransition.complete}
-                onOpenCoach={(coach) => {
-                  organizationTransition.schedule({ kind: "coach", coach });
-                  setOrganizationSlug(undefined);
-                }}
-                onOpenEvent={(eventId, eventSlug) => {
-                  const index = (runtime.dashboard?.events ?? []).findIndex(
-                    (event) => event.id === eventId,
-                  );
-                  organizationTransition.schedule(
-                    index >= 0
-                      ? { kind: "event", eventIndex: index }
-                      : { kind: "external-event", slug: eventSlug },
-                  );
-                  setOrganizationSlug(undefined);
-                }}
-                onOpenVenue={(venueId) => {
-                  organizationTransition.schedule({ kind: "venue", venueId });
-                  setOrganizationSlug(undefined);
-                }}
-                slug={organizationSlug}
-                theme="light"
-              />
-              <PickupModal
-                onClose={() => setCreateMatchOpen(false)}
-                onReserveCourtVenue={(request) => {
-                  setCreateMatchOpen(false);
-                  openCourt(request);
-                }}
-                visible={createMatchOpen}
-              />
-              <CoachProfileModal
-                coach={organizationCoach}
-                onClose={() => setOrganizationCoach(undefined)}
-                onOpenSession={(session) => {
-                  const index = events.findIndex(
-                    (event) => event.id === session.id,
-                  );
-                  if (index >= 0) {
-                    openEventAtIndex(index);
-                    return;
-                  }
-                  void WebBrowser.openBrowserAsync(
-                    `${dunaWebUrl}/events/${encodeURIComponent(session.slug)}`,
-                  );
-                }}
-              />
-              <WatchDraftSheet onReview={shell.reviewWatchScore} />
-              <IntroSheet
-                onClose={intros.close}
-                onGo={(intro) => {
-                  if ("route" in intro.destination)
-                    dispatch({ type: "open", route: intro.destination.route });
-                  else
-                    dispatch({
-                      type: "select-tab",
-                      tab: intro.destination.tab,
-                    });
-                }}
-                request={intros.request}
-              />
-            </View>
-          </PlayerProfileProvider>
-        </LiveMatchProvider>
+            </PlayerProfileProvider>
+          </LiveMatchProvider>
+        </RootShellContext.Provider>
       </ShellContext.Provider>
       {layoutLabOpen && runtime.mode === "preview" ? (
         <PlayerLayoutLab onClose={() => setLayoutLabOpen(false)} />

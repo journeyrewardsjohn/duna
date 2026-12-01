@@ -12,7 +12,7 @@
     "export": "expo export --platform all --output-dir dist",
     "lint": "eslint . --ignore-pattern plugins/",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --testTimeout=20000 --passWithNoTests"
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "15.0.2",

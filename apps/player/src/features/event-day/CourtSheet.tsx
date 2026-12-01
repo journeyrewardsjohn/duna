@@ -12,8 +12,9 @@ import {
   Text,
   useTheme,
 } from "@duna/ui/native";
-import { Button, HeaderButton } from "../messages/parts";
+import { Button } from "../messages/parts";
 import type { CourtsView } from "./day-model";
+import { CloseControl } from "../../shared/BackControl";
 
 export function CourtSheet({
   visible,
@@ -54,7 +55,7 @@ export function CourtSheet({
               {line}
             </Text>
           </View>
-          <HeaderButton icon="close" label="Close" onPress={onClose} />
+          <CloseControl onPress={onClose} />
         </View>
         {courts ? (
           <Rise>

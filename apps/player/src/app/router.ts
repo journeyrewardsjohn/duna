@@ -148,12 +148,19 @@ export const ROUTES = {
     ownTitle: true,
     chrome: "screen",
   }),
+  // A match of an event (M-NAV): what every schedule, bracket and day row
+  // opens. Its teams, court and event link onward.
+  eventMatch: route("play", "Match", "score", "A match in an event", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+  }),
   // Scoring and results (M-P4a): add a result, a result and its states,
   // and the scorekeeper (whole window, the live zone).
   score: route("play", "Add a result", "trophy", "Your opponents confirm it", {
     legacy: false,
   }),
-  result: route("play", "Result", "score", "A match, its state and rating", {
+  result: route("play", "Match", "score", "A match, its state and rating", {
     legacy: false,
     listed: false,
     ownTitle: true,

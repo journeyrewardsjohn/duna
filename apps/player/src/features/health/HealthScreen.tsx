@@ -675,7 +675,6 @@ export function HealthScreen() {
   const openDetail = (subject: string) =>
     shell.open("health", {
       subject,
-      push: true,
       ...(entry?.prompt ? { prompt: step } : {}),
     });
 

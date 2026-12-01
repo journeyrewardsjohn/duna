@@ -43,7 +43,7 @@ import { usePlayerRuntime } from "../../../runtime";
 import { ScreenBand } from "../../app/ScreenBand";
 import { SectionHead, usePaneEdges } from "../../app/ui";
 import { useEntrance } from "../../shared/entrance";
-import { Button, Chip, HeaderButton, useLargeText } from "../messages/parts";
+import { Button, Chip, useLargeText } from "../messages/parts";
 import { DunaTextInput } from "../score/duna-text";
 import { previewTraining, type TrainingEvent } from "./preview-training";
 import {
@@ -55,6 +55,7 @@ import {
   programProgress,
   sessionWhen,
 } from "./training-model";
+import { CloseControl } from "../../shared/BackControl";
 
 /** The practice drawn on a court: the net, four players, the ball's path. */
 function PracticeCourt() {
@@ -287,11 +288,7 @@ function CheckInSheet({
             <Text tone="text-2" variant="phone-meta" weight={600}>
               Private check-in
             </Text>
-            <HeaderButton
-              icon="close"
-              label="Close check-in"
-              onPress={onClose}
-            />
+            <CloseControl label="Close check-in" onPress={onClose} />
           </View>
           <Title>How hard did it feel?</Title>
           <Text tone="text-2" variant="phone-body">

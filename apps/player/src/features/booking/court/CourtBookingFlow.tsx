@@ -121,6 +121,7 @@ import {
 } from "./use-court-data";
 import { VenueMap } from "./VenueMap";
 import type { CourtFlowPreview } from "./preview-fixtures";
+import { BackControl, CloseControl } from "../../../shared/BackControl";
 
 type Client = NonNullable<ReturnType<typeof usePlayerRuntime>["client"]>;
 type CheckoutStatus = Awaited<
@@ -628,6 +629,7 @@ function Flow({
           onBack={
             step === "time" ? undefined : () => dispatch({ type: "back" })
           }
+          backTo={`Step ${stepNumber - 1}`}
           onClose={onClose}
           stepLabel={`Step ${stepNumber} of 3`}
         />
@@ -855,10 +857,13 @@ function dayOf(iso: string, timeZone?: string): string {
 
 function FlowHeader({
   stepLabel,
+  backTo,
   onBack,
   onClose,
 }: {
   readonly stepLabel: string;
+  /** The step Back returns to ("Step 1"). */
+  readonly backTo?: string;
   readonly onBack?: () => void;
   readonly onClose: () => void;
 }) {
@@ -874,7 +879,11 @@ function FlowHeader({
         },
       ]}
     >
-      <HeaderButton icon="chevron-left" label="Back" onPress={onBack} />
+      {onBack && backTo ? (
+        <BackControl onPress={onBack} testID="flow-back" to={backTo} />
+      ) : (
+        <View style={styles.headerButton} />
+      )}
       <Text
         family="mono"
         maxFontSizeMultiplier={1.4}
@@ -885,36 +894,8 @@ function FlowHeader({
       >
         {stepLabel.toUpperCase()}
       </Text>
-      <HeaderButton icon="close" label="Close" onPress={onClose} />
+      <CloseControl onPress={onClose} />
     </View>
-  );
-}
-
-function HeaderButton({
-  icon,
-  label,
-  onPress,
-}: {
-  readonly icon: GlyphName;
-  readonly label: string;
-  readonly onPress?: () => void;
-}) {
-  const { colors } = useTheme();
-  if (!onPress) return <View style={styles.headerButton} />;
-  return (
-    <Pressable
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      hitSlop={6}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.headerButton,
-        { opacity: pressed ? 0.55 : 1 },
-      ]}
-      testID={`flow-${label.toLowerCase()}`}
-    >
-      <Icon color={colors.text} name={icon} size="control" />
-    </Pressable>
   );
 }
 

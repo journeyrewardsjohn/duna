@@ -37,6 +37,7 @@ import { dunaWebUrl } from "./mobile-api";
 import { NativeMarkdownContent } from "./markdown-content";
 import { presentNativePayment } from "./native-payments";
 import { usePlayerRuntime } from "./runtime";
+import { BackControl, CloseControl } from "./src/shared/BackControl";
 
 type Storefront = Awaited<
   ReturnType<DunaApiClient["public"]["organizationStorefront"]["query"]>
@@ -209,43 +210,6 @@ function productHighlights(item: CatalogItem): string[] {
 
 function wait(milliseconds: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
-}
-
-function BackIcon({
-  color = environmentalColors.ink,
-}: {
-  readonly color?: string;
-}) {
-  return (
-    <Svg height={22} viewBox="0 0 24 24" width={22}>
-      <Path
-        d="M15.5 4.5 8 12l7.5 7.5"
-        fill="none"
-        stroke={color}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2.4}
-      />
-    </Svg>
-  );
-}
-
-function CloseIcon({
-  color = environmentalColors.ink,
-}: {
-  readonly color?: string;
-}) {
-  return (
-    <Svg height={22} viewBox="0 0 24 24" width={22}>
-      <Path
-        d="m6 6 12 12M18 6 6 18"
-        fill="none"
-        stroke={color}
-        strokeLinecap="round"
-        strokeWidth={2.4}
-      />
-    </Svg>
-  );
 }
 
 function CheckIcon({
@@ -958,17 +922,19 @@ export function OrganizationExperienceModal({
     >
       <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
         <View style={styles.header}>
-          <Pressable
-            accessibilityLabel={selectedItem ? "Back to club" : "Close club"}
-            hitSlop={10}
-            onPress={closeOrBack}
-            style={({ pressed }) => [
-              styles.iconButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <BackIcon color={themeTokens.text1} />
-          </Pressable>
+          {selectedItem ? (
+            <BackControl
+              appearance={theme === "dark" ? "dark" : "light"}
+              onPress={closeOrBack}
+              to="Club"
+            />
+          ) : (
+            <CloseControl
+              appearance={theme === "dark" ? "dark" : "light"}
+              label="Close club"
+              onPress={closeOrBack}
+            />
+          )}
           <View style={styles.headerCopy}>
             <Text numberOfLines={1} style={styles.headerEyebrow}>
               {selectedItem
@@ -979,17 +945,11 @@ export function OrganizationExperienceModal({
               {selectedItem?.title ?? displayName}
             </Text>
           </View>
-          <Pressable
-            accessibilityLabel="Close club"
-            hitSlop={10}
+          <CloseControl
+            appearance="light"
+            label="Close club"
             onPress={onClose}
-            style={({ pressed }) => [
-              styles.iconButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <CloseIcon color={themeTokens.text1} />
-          </Pressable>
+          />
         </View>
 
         {loading ? (
@@ -2048,13 +2008,11 @@ export function OrganizationExperienceModal({
                   {currentWaiver?.title ?? "Waiver"}
                 </Text>
               </View>
-              <Pressable
-                accessibilityLabel="Close waiver"
+              <CloseControl
+                appearance="light"
+                label="Close waiver"
                 onPress={() => setWaiverVisible(false)}
-                style={styles.iconButton}
-              >
-                <CloseIcon color={themeTokens.text1} />
-              </Pressable>
+              />
             </View>
             <ScrollView
               contentContainerStyle={styles.waiverPage}

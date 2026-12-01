@@ -361,21 +361,16 @@ test("public event creation carries a clean starter into guided HQ", async ({
   await expect(page.getByLabel("One-line summary")).toHaveValue(
     "Six weeks of balanced teams and live standings.",
   );
+  // The place is on its own step; the starter filled it in too.
+  const steps = page.getByRole("navigation", { name: "Steps" });
+  await steps.getByRole("button", { name: /Where and when/ }).click();
   await expect(page.getByLabel("Place name")).toHaveValue("Hermosa Beach");
-  await page
-    .getByRole("button", { name: /Divisions and fees/ })
-    .first()
-    .click();
+  await steps.getByRole("button", { name: /Divisions/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Divisions and fees", level: 2 }),
+    page.getByRole("heading", { name: "Divisions", level: 2, exact: true }),
   ).toBeVisible();
   // No fee is filled in for the club: it sets each one.
-  await expect(page.getByLabel("Entry fee")).toHaveValue("");
-  await expect(
-    page.getByText(
-      "Nobody has paid yet, so fees can change freely until you publish.",
-    ),
-  ).toBeVisible();
+  await expect(page.getByLabel("Entry fee").first()).toHaveValue("");
   await expectNoHorizontalOverflow(page);
 });
 
@@ -766,7 +761,7 @@ test("HQ, admin, and AI changes preserve explicit control", async ({
   ).toBeDisabled();
   await page.getByRole("button", { name: "Fill it in yourself" }).click();
   await expect(
-    page.getByRole("heading", { name: "Basics", level: 2 }),
+    page.getByRole("heading", { name: "What kind of event", level: 2 }),
   ).toBeFocused();
   await expect(
     page.getByRole("radio", { name: "League", exact: true }),

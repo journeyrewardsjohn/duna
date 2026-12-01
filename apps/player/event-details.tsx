@@ -16,6 +16,7 @@ import {
   SatoshiTextInput as TextInput,
 } from "./satoshi-text";
 import type { DunaApiClient } from "./mobile-api";
+import { CloseControl } from "./src/shared/BackControl";
 
 type Phase = "upcoming" | "live" | "completed" | "cancelled";
 type Destination =
@@ -242,18 +243,11 @@ export function NativeEventDetails({
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <Pressable
-              accessibilityLabel="Back"
-              accessibilityRole="button"
+            <CloseControl
+              appearance="light"
+              label="Close event"
               onPress={onClose}
-              style={({ pressed }) => [
-                styles.backButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              <DunaIcon color={tokens.text1} name="arrow-left" size={20} />
-              <Text style={styles.backText}>Back</Text>
-            </Pressable>
+            />
             <View
               style={[styles.status, phase === "live" && styles.statusLive]}
             >

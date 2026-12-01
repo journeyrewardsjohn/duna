@@ -6,6 +6,7 @@ import type {
 } from "@duna/api";
 import { formatMoney, formatVenueTime } from "@duna/core";
 import type { IconName } from "@duna/ui/icons";
+import { eventStages, type StagesView } from "./stage-model";
 import { localDateOf, wallTimeToInstant } from "@duna/scheduling";
 
 /**
@@ -436,20 +437,8 @@ export interface DivisionView {
   >;
 }
 
-export interface LaunchStep {
-  readonly id: string;
-  readonly label: string;
-  readonly detail: string;
-  readonly done: boolean;
-  /** Where the work for this step is. */
-  readonly tab?: EventTab;
-}
-
-/** The one thing to do next, for the header's primary action. */
+/** A place to go when the event's stage has no action of its own. */
 export type NextStep =
-  | { readonly kind: "publish" }
-  | { readonly kind: "close-registration" }
-  | { readonly kind: "publish-live" }
   | {
       readonly kind: "tab";
       readonly tab: EventTab;
@@ -460,6 +449,7 @@ export type NextStep =
 export type EventTab =
   | "overview"
   | "entries"
+  | "desk"
   | "schedule"
   | "brackets"
   | "money"
@@ -524,7 +514,8 @@ export interface EventView {
   readonly noShows: number;
   readonly waitlist: number;
   readonly attentionTeams: number;
-  readonly launch: readonly LaunchStep[];
+  /** Where it is from draft to finished, and the one next action. */
+  readonly stages?: StagesView;
   readonly next: NextStep;
   readonly coaches: readonly string[];
   readonly arrivals: {
@@ -813,90 +804,22 @@ export function teamOrder(left: TeamView, right: TeamView): number {
   return Date.parse(left.registeredAt) - Date.parse(right.registeredAt);
 }
 
-/** The launch of a tournament or league: close, ready each division, publish. */
-export function launchSteps(input: {
-  readonly registrationClosed: boolean;
-  readonly divisions: readonly DivisionView[];
-}): LaunchStep[] {
-  const steps: LaunchStep[] = [
-    {
-      id: "close",
-      label: "Close registration",
-      detail: input.registrationClosed
-        ? "No new entries or roster changes."
-        : "Stops new entries and roster changes.",
-      done: input.registrationClosed,
-      tab: "settings",
-    },
-  ];
-  for (const division of input.divisions) {
-    const scheduleReady =
-      division.matchCount > 0 && division.scheduled === division.matchCount;
-    steps.push({
-      id: `division:${division.id}`,
-      label: division.name,
-      detail: [
-        division.seedsFinal ? "Seeds final" : "Seeds open",
-        !division.hasBracket
-          ? "no draw yet"
-          : division.drawFinal
-            ? "draw final"
-            : "draw open",
-        division.matchCount
-          ? `${division.scheduled} of ${division.matchCount} matches scheduled`
-          : "no matches yet",
-      ].join(" · "),
-      done: division.seedsFinal && division.drawFinal && scheduleReady,
-      tab: division.seedsFinal && division.drawFinal ? "schedule" : "brackets",
-    });
-  }
-  const allLive =
-    input.divisions.length > 0 &&
-    input.divisions.every((division) => division.live);
-  steps.push({
-    id: "publish",
-    label: "Publish and set live",
-    detail: allLive
-      ? "Pools, draw and match times are public."
-      : "Shows the pools, draw and match times, and tells the field.",
-    done: allLive,
-  });
-  return steps;
-}
-
+/** Where to go when the stage has no action: refunds, check-in, a note. */
 export function nextStep(input: {
   readonly status: EventStatus;
   readonly segment: EventSegment;
   readonly competition: boolean;
-  readonly launch: readonly LaunchStep[];
   readonly live: boolean;
   readonly refundAttention: boolean;
   readonly permissions: EventPermissions;
 }): NextStep {
-  const { permissions } = input;
-  if (input.status === "draft")
-    return permissions.change ? { kind: "publish" } : { kind: "none" };
+  if (input.status === "draft") return { kind: "none" };
   if (input.status === "cancelled")
-    return input.refundAttention && permissions.money
+    return input.refundAttention && input.permissions.money
       ? { kind: "tab", tab: "money", label: "Review refunds" }
       : { kind: "none" };
   if (input.segment === "past")
     return { kind: "tab", tab: "notes", label: "Write a note" };
-  if (input.competition && permissions.change && input.launch.length > 0) {
-    const pending = input.launch.find((step) => !step.done);
-    if (pending?.id === "close" && !input.live)
-      return { kind: "close-registration" };
-    if (pending?.id === "publish") return { kind: "publish-live" };
-    if (pending?.tab)
-      return {
-        kind: "tab",
-        tab: pending.tab,
-        label:
-          pending.tab === "schedule"
-            ? `Schedule ${pending.label}`
-            : `Ready ${pending.label}`,
-      };
-  }
   if (input.live)
     return input.competition
       ? { kind: "tab", tab: "schedule", label: "Run the courts" }
@@ -970,10 +893,6 @@ export function eventView(input: {
     isCompetitionKind(session.kind) &&
     (divisions.length > 0 || detail.entryDivisions.length > 0);
   const closed = registrationClosed(session, nowMs);
-  const launch =
-    competition && segment !== "past" && session.status !== "cancelled"
-      ? launchSteps({ registrationClosed: closed, divisions })
-      : [];
   const attendees: AttendeeView[] = detail.attendees.map((attendee) => ({
     registrationId: attendee.id,
     personId: attendee.personId,
@@ -1066,12 +985,26 @@ export function eventView(input: {
     attentionTeams: teams.filter(
       (team) => team.needsAttention && team.selection !== "withdrawn",
     ).length,
-    launch,
+    ...(session.status === "cancelled"
+      ? {}
+      : {
+          stages: eventStages({
+            status: session.status,
+            past: segment === "past",
+            competition,
+            registrationClosed: closed,
+            divisions,
+            players: active.length,
+            entries: competition
+              ? teams.filter((team) => team.selection === "confirmed").length
+              : active.length,
+            canChange: permissions.change,
+          }),
+        }),
     next: nextStep({
       status: session.status,
       segment,
       competition,
-      launch,
       live,
       refundAttention: refundStatus === "attention",
       permissions,
@@ -1291,47 +1224,4 @@ export function entriesCsv(
         ]),
       ];
   return rows.map((row) => row.map(escape).join(",")).join("\n");
-}
-
-/**
- * What a fee change means for the people who already paid: each paying
- * team's difference (back to them when the fee goes down, owed when it goes
- * up), in proportion to what they paid so far.
- */
-export function feeChangePreview(
-  division: Pick<DivisionView, "entryFeeMinor" | "teams">,
-  newFeeMinor: number,
-): {
-  readonly rows: readonly {
-    readonly team: string;
-    readonly deltaMinor: number;
-  }[];
-  readonly refundMinor: number;
-  readonly refunded: number;
-  readonly owedMinor: number;
-  readonly owing: number;
-} {
-  const rows = division.teams
-    .filter(
-      (team) =>
-        team.selection !== "withdrawn" &&
-        (team.paidPlayers ?? 0) > 0 &&
-        team.expected > 0,
-    )
-    .map((team) => ({
-      team: team.name,
-      deltaMinor: Math.round(
-        ((newFeeMinor - division.entryFeeMinor) * (team.paidPlayers ?? 0)) /
-          team.expected,
-      ),
-    }));
-  const back = rows.filter((row) => row.deltaMinor < 0);
-  const owe = rows.filter((row) => row.deltaMinor > 0);
-  return {
-    rows,
-    refundMinor: back.reduce((sum, row) => sum - row.deltaMinor, 0),
-    refunded: back.length,
-    owedMinor: owe.reduce((sum, row) => sum + row.deltaMinor, 0),
-    owing: owe.length,
-  };
 }

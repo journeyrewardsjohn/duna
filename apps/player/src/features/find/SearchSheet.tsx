@@ -6,7 +6,6 @@
  */
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { AdaptiveSheet } from "@duna/ui/native/layout";
-import { IconButton } from "../../app/ui";
 import { Text, useHaptics, useTheme } from "@duna/ui/native";
 import {
   SearchSection,
@@ -34,6 +33,7 @@ import {
 } from "./find-search";
 import { ActionButton } from "./parts";
 import { usePlaces } from "./use-places";
+import { CloseControl } from "../../shared/BackControl";
 
 const QUESTIONS: Readonly<Record<FindStep, string>> = {
   where: "Where are you looking?",
@@ -148,11 +148,7 @@ export function SearchSheet() {
       visible={step !== null}
     >
       <View style={[styles.header, { paddingHorizontal: tokens.space["4"] }]}>
-        <IconButton
-          icon="close"
-          label="Close search"
-          onPress={find.closeSearch}
-        />
+        <CloseControl label="Close search" onPress={find.closeSearch} />
         <Text accessibilityRole="header" variant="phone-heading">
           Search
         </Text>

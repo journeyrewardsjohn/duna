@@ -2,79 +2,84 @@ import { Icon } from "@duna/ui/icons";
 import { Notice } from "@duna/ui/tideline";
 import Link from "next/link";
 import { PageSection } from "../shell/page-header";
-import { CloseRegistration, PublishLive } from "./event-actions";
 import { eventTabHref } from "./event-screen";
 import { MatchCard } from "./event-match";
-import type { EventPermissions, EventView } from "./events-model";
+import type { EventView } from "./events-model";
 
 /**
- * An event's Overview: the launch steps of a tournament or league (each
- * with its action or the tab where the work is), the numbers that matter,
+ * An event's Overview: before the day, each division's seeds, draw and
+ * schedule with the place the work is done; the numbers that matter,
  * what needs attention, and on event day who is arriving and what is on
  * court. The header carries the one next step.
  */
-export function EventOverview({
-  view,
-  permissions,
-}: {
-  readonly view: EventView;
-  readonly permissions: EventPermissions;
-}) {
+export function EventOverview({ view }: { readonly view: EventView }) {
   const onCourt = view.matches.filter((match) => match.live);
-  const pendingIndex = view.launch.findIndex((step) => !step.done);
+  const stage = view.stages?.current;
+  const preparing =
+    stage === "published" ||
+    stage === "registration-closed" ||
+    stage === "seeded" ||
+    stage === "scheduled";
   return (
     <div className="ev-grid">
       <div className="ev-stack">
-        {view.launch.length > 0 ? (
+        {preparing && view.divisions.length > 0 ? (
           <PageSection flush id="launch" title="Getting to game day">
             <ol className="ev-steps">
-              {view.launch.map((step, index) => (
-                <li
-                  className="ev-step"
-                  data-done={step.done || undefined}
-                  key={step.id}
-                >
-                  <span aria-hidden className="ev-step__mark">
-                    {step.done ? <Icon name="check" size="chip" /> : index + 1}
-                  </span>
-                  <span className="ev-step__text">
-                    <strong>
-                      {step.label}
-                      <span className="ev-sr">
-                        {step.done ? " (done)" : " (to do)"}
+              {view.divisions.map((division, index) => {
+                const seeded =
+                  division.seedsFinal &&
+                  division.hasBracket &&
+                  division.drawFinal;
+                const scheduled =
+                  division.matchCount > 0 &&
+                  division.scheduled === division.matchCount;
+                const done = seeded && scheduled;
+                return (
+                  <li
+                    className="ev-step"
+                    data-done={done || undefined}
+                    key={division.id}
+                  >
+                    <span aria-hidden className="ev-step__mark">
+                      {done ? <Icon name="check" size="chip" /> : index + 1}
+                    </span>
+                    <span className="ev-step__text">
+                      <strong>
+                        {division.name}
+                        <span className="ev-sr">
+                          {done ? " (ready)" : " (to do)"}
+                        </span>
+                      </strong>
+                      <span className="ev-quiet">
+                        {[
+                          division.seedsFinal ? "Seeds final" : "Seeds open",
+                          !division.hasBracket
+                            ? "no draw yet"
+                            : division.drawFinal
+                              ? "draw final"
+                              : "draw open",
+                          division.matchCount
+                            ? `${division.scheduled} of ${division.matchCount} matches scheduled`
+                            : "no matches yet",
+                        ].join(" · ")}
                       </span>
-                    </strong>
-                    <span className="ev-quiet">{step.detail}</span>
-                  </span>
-                  {step.done ? null : step.id === "close" &&
-                    permissions.change ? (
-                    index === pendingIndex ? null : (
-                      <CloseRegistration
-                        eventId={view.id}
-                        teams={view.entries}
-                        title={view.title}
-                      />
-                    )
-                  ) : step.id === "publish" && permissions.change ? (
-                    index === pendingIndex ? null : (
-                      <PublishLive
-                        disabled
-                        eventId={view.id}
-                        title={view.title}
-                      />
-                    )
-                  ) : step.tab ? (
-                    <Link
-                      className="ev-link"
-                      href={eventTabHref(view.id, step.tab)}
-                    >
-                      {step.tab === "schedule"
-                        ? "Schedule matches"
-                        : "Seeds and draw"}
-                    </Link>
-                  ) : null}
-                </li>
-              ))}
+                    </span>
+                    {done ? null : (
+                      <Link
+                        className="ev-link"
+                        href={
+                          seeded
+                            ? eventTabHref(view.id, "schedule")
+                            : `/events/${view.id}/divisions/${division.id}`
+                        }
+                      >
+                        {seeded ? "Schedule matches" : "Seeds and draw"}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           </PageSection>
         ) : null}

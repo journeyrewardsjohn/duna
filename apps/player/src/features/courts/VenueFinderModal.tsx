@@ -17,6 +17,7 @@ import {
   addLocalDateDays,
 } from "./local-dates";
 import { styles } from "../../legacy/styles";
+import { CloseControl } from "../../shared/BackControl";
 
 export function VenueFinderModal({
   onClose,
@@ -118,13 +119,11 @@ export function VenueFinderModal({
               available for the time you select.
             </Text>
           </View>
-          <Pressable
-            accessibilityLabel="Close venue search"
+          <CloseControl
+            appearance="light"
+            label="Close venue search"
             onPress={onClose}
-            style={styles.venueFinderClose}
-          >
-            <Text style={styles.venueFinderCloseText}>×</Text>
-          </Pressable>
+          />
         </View>
         <ScrollView
           contentContainerStyle={styles.venueFinderContent}

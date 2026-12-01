@@ -19,7 +19,6 @@ import {
 } from "react-native";
 import {
   ErrorState,
-  Icon,
   Spinner,
   Text,
   Title,
@@ -38,6 +37,7 @@ import {
   type VideoNetworkPreferences,
 } from "../../../video-offline";
 import { Card, StatusChip } from "../../app/ui";
+import { CloseControl } from "../../shared/BackControl";
 
 /** A page sheet with Close at the top right and one title. */
 export function ProfileSheet({
@@ -82,18 +82,10 @@ export function ProfileSheet({
             <View style={styles.flex}>
               <Title size={24}>{title}</Title>
             </View>
-            <Pressable
-              accessibilityLabel={`Close ${title.toLowerCase()}`}
-              accessibilityRole="button"
-              hitSlop={8}
+            <CloseControl
+              label={`Close ${title.toLowerCase()}`}
               onPress={onClose}
-              style={[
-                styles.close,
-                { backgroundColor: colors["surface-sunken"] },
-              ]}
-            >
-              <Icon name="close" size="control" />
-            </Pressable>
+            />
           </View>
           <ScrollView
             contentContainerStyle={{
@@ -736,13 +728,6 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  close: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
   },
   toggle: { flexDirection: "row", alignItems: "center", minHeight: 56 },
   membershipTop: { flexDirection: "row", alignItems: "flex-start", gap: 8 },

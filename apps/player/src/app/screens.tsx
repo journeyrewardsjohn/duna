@@ -11,6 +11,7 @@
 import type { ReactNode } from "react";
 import { PlansScreen } from "../features/calendar/PlansScreen";
 import { EventDayScreen } from "../features/event-day/EventDayScreen";
+import { EventMatchScreen } from "../features/event-day/EventMatchScreen";
 import { EventPlayerScreen } from "../features/event-day/EventPlayerScreen";
 import { FindPlayerScreen } from "../features/event-day/FindPlayerScreen";
 import { TrainingScreen } from "../features/training/TrainingScreen";
@@ -52,6 +53,9 @@ export const SCREENS = {
   eventPlayers: (entry) => <FindPlayerScreen key={entry.targetId} />,
   eventPlayer: (entry) => (
     <EventPlayerScreen key={`${entry.targetId}:${entry.subject}`} />
+  ),
+  eventMatch: (entry) => (
+    <EventMatchScreen key={`${entry.targetId}:${entry.subject}`} />
   ),
   score: (entry, shell) => (
     <AddResultScreen

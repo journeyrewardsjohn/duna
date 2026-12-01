@@ -288,15 +288,29 @@ describe("Duna Live notices (M-LIVE)", () => {
     });
   });
 
-  it("Back from a notice's day returns to Play", () => {
+  it("Back from a notice's day returns to Play when the notice launched the app", () => {
+    const navigation = deepLinkNavigation(parsePlayerDeepLink(link)!)!;
     const opened = shellReducer(
       initialShellState("connect"),
-      deepLinkNavigation(parsePlayerDeepLink(link)!)!,
+      navigation.type === "open"
+        ? { ...navigation, origin: "cold" }
+        : navigation,
     );
     expect(opened.tab).toBe("play");
     expect(opened.stacks.play?.key).toBe("eventDay");
     const back = shellReducer(opened, { type: "back", tab: "play" });
     expect(back.tab).toBe("play");
+    expect(back.stacks.play).toBeNull();
+  });
+
+  it("Back from a notice's day returns to where the person was when the app was open", () => {
+    const opened = shellReducer(
+      initialShellState("connect"),
+      deepLinkNavigation(parsePlayerDeepLink(link)!)!,
+    );
+    expect(opened.tab).toBe("play");
+    const back = shellReducer(opened, { type: "back", tab: "play" });
+    expect(back.tab).toBe("connect");
     expect(back.stacks.play).toBeNull();
   });
 
