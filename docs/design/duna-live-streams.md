@@ -414,12 +414,17 @@ idempotencyKey })` reserves the `videos` row the phone will record into
 - Who may show the recording publicly (`packages/api/src/video-link-gate.ts`)
   follows the stream: an invited camera has its inviter's standing, and a
   camera that was removed from the match is not shown publicly against it.
-- Not built: attaching a live broadcast (`createLiveVideo`) as a camera;
-  ending an angle whose phone vanished mid-recording (it stays "live" until
-  the person or the club ends it); playing a camera's recording on the
-  match screens. To play one, mount the existing players with the stream's
-  `play.videoId`: `WatchPlayer` (`apps/web/components/public/watch-player.tsx`,
-  fed by `public.videoPlayback`) and `VideoPlayerModal`
+- A live broadcast joins the same way: `player.createLiveVideo` takes
+  `matchCamera: { joinToken? }` and, once the live input exists, attaches
+  the broadcast's own `videos` row with its `liveInputId`. The answer
+  carries `matchCamera` (`joined`, or the refusal and its words); a refusal
+  never stops the broadcast. `player.finishLiveVideo` marks the angle ended.
+- Not built: ending an angle whose phone vanished mid-recording (it stays
+  "live" until the person or the club ends it); playing a camera's
+  recording on the match screens. To play one, mount the existing players
+  with the stream's `play.videoId`: `WatchPlayer`
+  (`apps/web/components/public/watch-player.tsx`, fed by
+  `public.videoPlayback`) and `VideoPlayerModal`
   (`apps/player/video-studio.tsx`, given the `VideoSummary` from
   `player.matchVideos` or `public.videos`). A recording its owner kept
   private is absent from those lists and refuses playback, so show the

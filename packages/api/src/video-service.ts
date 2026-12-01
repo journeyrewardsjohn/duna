@@ -1495,6 +1495,11 @@ export async function createLiveVideo(input: {
   readonly youtubeConnectionIds: readonly string[];
   readonly visionLearningConsent: boolean;
   readonly courtCalibration?: CourtCalibration;
+  /**
+   * Put this broadcast on its match as a camera angle, with the
+   * second-camera code when one was scanned.
+   */
+  readonly matchCamera?: { readonly joinToken?: string };
   readonly idempotencyKey: string;
   readonly requestId: string;
   readonly ipAddress?: string;
@@ -1645,8 +1650,22 @@ export async function createLiveVideo(input: {
       ipAddress: input.ipAddress,
       now: input.now,
     });
+    const matchCamera =
+      input.matchCamera && association.matchId
+        ? await attachLiveCamera({
+            actor: input.actor,
+            matchId: association.matchId,
+            videoId,
+            liveInputId: cloudflare.liveInputId,
+            joinToken: input.matchCamera.joinToken,
+            requestId: input.requestId,
+            ipAddress: input.ipAddress,
+            now: input.now,
+          })
+        : undefined;
     return {
       video: await loadVideoSummary(videoId),
+      ...(matchCamera ? { matchCamera } : {}),
       provider: "cloudflare",
       streamUrl: cloudflare.rtmps.url,
       streamKey: cloudflare.rtmps.streamKey,
@@ -1886,6 +1905,14 @@ export async function finishLiveVideo(input: {
     }),
     endYoutubeBroadcastDestinations(video.id, input.now),
   ]);
+  // The broadcast is over: its angle on the match is no longer live.
+  await endCameraStream({
+    actor: input.actor,
+    videoId: video.id,
+    requestId: input.requestId,
+    ipAddress: input.ipAddress,
+    now: input.now,
+  });
   return loadVideoSummary(video.id);
 }
 
@@ -2292,6 +2319,61 @@ async function endCameraStream(input: {
       event: "video.camera_stream.end_failed",
       fields: { videoId: input.videoId },
     });
+  }
+}
+
+/**
+ * Puts a broadcast that has just been created on its match as a camera.
+ * The broadcast exists either way: a refusal or a failure here is reported
+ * back and never undoes it.
+ */
+async function attachLiveCamera(input: {
+  readonly actor: ApiActor;
+  readonly matchId: string;
+  readonly videoId: string;
+  readonly liveInputId: string;
+  readonly joinToken?: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<MatchCameraJoin> {
+  try {
+    const attached = await attachStream({
+      actor: input.actor,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      now: input.now,
+      matchId: input.matchId,
+      source: {
+        kind: "duna_capture",
+        videoId: input.videoId,
+        liveInputId: input.liveInputId,
+        joinToken: input.joinToken,
+      },
+      trustedCapture: CAPTURE_PATH,
+    });
+    return attached.added
+      ? {
+          joined: true,
+          videoId: input.videoId,
+          streamId: attached.stream.id,
+          byline: attached.stream.byline,
+        }
+      : {
+          joined: false,
+          refusal: attached.refusal,
+          message: attached.message,
+        };
+  } catch (error) {
+    report(error, {
+      event: "video.camera_stream.attach_failed",
+      fields: { videoId: input.videoId },
+    });
+    return {
+      joined: false,
+      refusal: "capture_not_available",
+      message: "Duna could not add this broadcast to the match just now.",
+    };
   }
 }
 
