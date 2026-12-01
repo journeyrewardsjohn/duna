@@ -1,5 +1,10 @@
 import { useCallback, useMemo, useRef, type ReactNode } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import {
+  Platform,
+  StyleSheet,
+  View,
+  type ImageSourcePropType,
+} from "react-native";
 import {
   Tabs,
   type TabSelectedEvent,
@@ -18,6 +23,11 @@ export interface ChromeTab {
    * to a vertical bar, which shows only items that have a symbol.
    */
   readonly systemImage: string;
+  /**
+   * The app's own glyph as a template image (black on clear; the bar tints
+   * it). Shown instead of the symbol wherever the bar may carry an image.
+   */
+  readonly image?: ImageSourcePropType;
   /** Badge text ("3", "New"); omit for none. */
   readonly badge?: string;
   /** The tab's screen. It stays mounted while other tabs are selected. */
@@ -28,6 +38,8 @@ export interface ChromeCenterAction {
   readonly key?: string;
   readonly title: string;
   readonly systemImage: string;
+  /** The app's own glyph as a template image; see `ChromeTab.image`. */
+  readonly image?: ImageSourcePropType;
   /** Runs instead of selecting a tab (the Player's "+", Pro's New). */
   readonly onPress: () => void;
 }
@@ -56,6 +68,23 @@ const SYMBOLS = tabSymbolsSupported({
   isPad: Platform.OS === "ios" && Platform.isPad,
   version: Platform.Version,
 });
+
+/** A tab item's icon: the app's template image when given, else its SF Symbol. */
+function itemIcon(item: {
+  readonly systemImage: string;
+  readonly image?: ImageSourcePropType;
+}) {
+  if (!SYMBOLS) return undefined;
+  return item.image
+    ? ({
+        icon: {
+          type: "imageSource",
+          imageSource: item.image,
+          renderingMode: "template",
+        },
+      } as const)
+    : ({ icon: { type: "sfSymbol", name: item.systemImage } } as const);
+}
 
 /** Where the centre action goes: the middle of the tab list. Pure; unit-tested. */
 export function chromeItems(
@@ -154,11 +183,7 @@ export function NavigationChrome({
         item.kind === "tab" ? (
           <Tabs.Screen
             badgeValue={item.tab.badge}
-            ios={
-              SYMBOLS
-                ? { icon: { type: "sfSymbol", name: item.tab.systemImage } }
-                : undefined
-            }
+            ios={itemIcon(item.tab)}
             key={item.tab.key}
             screenKey={item.tab.key}
             title={item.tab.title}
@@ -172,11 +197,7 @@ export function NavigationChrome({
           </Tabs.Screen>
         ) : (
           <Tabs.Screen
-            ios={
-              SYMBOLS
-                ? { icon: { type: "sfSymbol", name: item.action.systemImage } }
-                : undefined
-            }
+            ios={itemIcon(item.action)}
             key={item.key}
             preventNativeSelection
             screenKey={item.key}

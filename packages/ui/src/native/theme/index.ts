@@ -7,6 +7,8 @@ export {
   themeStorage,
   useColors,
   useTheme,
+  withRoleAliases,
+  type RoleAliases,
   type ThemeContextValue,
   type ThemeProviderProps,
   type ThemeStorage,

@@ -1,6 +1,6 @@
 /**
  * Find → Coaches (M-P8), rebuilt from the old "Find your next level." list.
- * A Tidewater band carries the one title, Near me or Virtual and the
+ * A Night court band carries the one title, Near me or Virtual and the
  * search. Below, on the reading ground: filters (gender, playing
  * experience, organisation, each offered only when a coach has it) as
  * chips, then each coach as a person first: their photo or initials, name,
@@ -266,7 +266,7 @@ function CoachRow({
         ) : null}
         <Chip icon="schedule" label={offer} />
         {price ? (
-          <Chip label={price} tone="on-selected" wash="selected" />
+          <Chip label={price} tone="on-action-soft" wash="action-soft" />
         ) : null}
       </View>
     </Pressable>
@@ -337,7 +337,6 @@ export function FindCoachScreen() {
         testID="coaches-screen"
       >
         <ScreenBand
-          band="tidewater"
           line="Lessons, clinics and coaches to book"
           testID="coaches-band"
           title="Coaches"

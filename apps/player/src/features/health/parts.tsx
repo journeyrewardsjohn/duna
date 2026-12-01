@@ -40,7 +40,7 @@ import {
   type GlyphName,
 } from "@duna/ui/native";
 import { RouteChromeContext } from "../../app/ShellContext";
-import { HeaderButton } from "../messages/parts";
+import { BackControl, CloseControl } from "../../shared/BackControl";
 import {
   chartGeometry,
   chartSummary,
@@ -78,25 +78,12 @@ export function HealthTopRow({
     <View style={styles.top}>
       {chrome.ownsStatusBar ? <StatusBar style="light" /> : null}
       {chrome.onBack ? (
-        <Pressable
-          accessibilityHint={`Returns to ${chrome.backLabel}`}
-          accessibilityLabel={`Back to ${chrome.backLabel}`}
-          accessibilityRole="button"
-          hitSlop={8}
+        <BackControl
           onPress={chrome.onBack}
-          style={({ pressed }) => [styles.back, pressed ? PRESSED : null]}
           testID="health-back"
-        >
-          <Icon color={colors["on-sf"]} name="chevron-left" size="control" />
-          <Text
-            maxFontSizeMultiplier={1.6}
-            style={{ color: colors["on-sf"] }}
-            variant="phone-body"
-            weight={600}
-          >
-            {chrome.backLabel}
-          </Text>
-        </Pressable>
+          to={chrome.backLabel}
+          tone="surface"
+        />
       ) : (
         <View />
       )}
@@ -762,7 +749,7 @@ export function CheckRow({
           gap: tokens.space["3"],
           padding: tokens.space["3"],
           borderRadius: tokens.radius.lg,
-          backgroundColor: checked ? colors.selected : colors.surface,
+          backgroundColor: checked ? colors["action-soft"] : colors.surface,
           borderColor: checked ? colors.action : colors.line,
           opacity: disabled ? 0.45 : 1,
         },
@@ -846,8 +833,7 @@ export function HealthSheet({
           <Text tone="text-2" variant="phone-meta" weight={600}>
             {eyebrow}
           </Text>
-          <HeaderButton
-            icon="close"
+          <CloseControl
             label={`Close ${eyebrow.toLowerCase()}`}
             onPress={onClose}
             testID="health-sheet-close"
@@ -953,7 +939,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     minHeight: 44,
   },
-  back: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 44 },
   topAction: {
     flexDirection: "row",
     alignItems: "center",

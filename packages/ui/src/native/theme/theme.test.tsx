@@ -11,6 +11,7 @@ import {
   themePreferenceLabels,
 } from "./resolve";
 import {
+  ThemeOverride,
   ThemeProvider,
   ZoneProvider,
   useTheme,
@@ -142,6 +143,38 @@ describe("ThemeProvider", () => {
     });
     expect(seen?.theme).toBe("live");
     expect(seen?.colors.ground).toBe("#0e1a22");
+  });
+
+  it("draws an aliased role with the other role's colour, in zones and overrides too", async () => {
+    const aliases = { link: "action", selected: "action-soft" } as const;
+    let plain: ReturnType<typeof useTheme> | undefined;
+    let live: ReturnType<typeof useTheme> | undefined;
+    let dark: ReturnType<typeof useTheme> | undefined;
+    await act(async () => {
+      create(
+        createElement(
+          ThemeProvider,
+          { defaultPreference: "light", roleAliases: aliases },
+          createElement(Probe, { onValue: (value) => (plain = value) }),
+          createElement(
+            ZoneProvider,
+            { zone: "live" },
+            createElement(Probe, { onValue: (value) => (live = value) }),
+          ),
+          createElement(
+            ThemeOverride,
+            { theme: "dark" },
+            createElement(Probe, { onValue: (value) => (dark = value) }),
+          ),
+        ),
+      );
+    });
+    expect(plain?.colors.link).toBe(nativeColors("light").action);
+    expect(plain?.colors.selected).toBe(nativeColors("light")["action-soft"]);
+    expect(live?.colors.link).toBe(nativeColors("live").action);
+    expect(dark?.colors.link).toBe(nativeColors("dark").action);
+    // Roles that are not aliased are untouched.
+    expect(plain?.colors.text).toBe(nativeColors("light").text);
   });
 
   it("is light outside a provider", () => {

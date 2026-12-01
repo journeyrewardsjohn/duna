@@ -4,11 +4,11 @@
  * tan everywhere", "motion and tap and haptics just isn't there", "I don't
  * like using stock icons").
  *
- * - A Night Court band (the dark ground beyond Salt, as Messages' header
- *   uses it) holds who they are (their photo or mark, the one Jost title and
- *   a line saying what is waiting) and the four doors: Messages, Ask Duna,
- *   Wallet and Account, each with a drawn brand mark and its live state. The
- *   Crest stands up behind them on arrival.
+ * - A Night court surface (the Duna Live look, M-LOOK) holds who they are
+ *   (their photo or mark, the one Jost title and a line saying what is
+ *   waiting) and the four doors as glass: Messages, Ask Duna, Wallet and
+ *   Account, each with its Tideline icon (the Crest for Ask Duna) and its
+ *   live state.
  * - On the reading ground below: what is waiting for them. The newest unread
  *   thread with its sender's photo and last line; bookings that need an
  *   answer; then their club card. When nothing is waiting it says so, and a
@@ -29,12 +29,12 @@ import {
 } from "react-native";
 import { demoPlayer } from "@duna/core/demo";
 import {
+  DunaMark,
   Icon,
   Rally,
   Rise,
   Text,
   Title,
-  useHaptics,
   useTheme,
 } from "@duna/ui/native";
 import {
@@ -50,7 +50,7 @@ import {
 } from "@duna/tideline-core";
 import { useContext, useMemo, useState } from "react";
 import { usePlayerRuntime } from "../../../runtime";
-import { BrandBand } from "../../app/BrandBand";
+import { BrandBand, GlassDoor } from "../../app/BrandBand";
 import { useShell } from "../../app/ShellContext";
 import { ShellStatus } from "../../app/ShellStatus";
 import {
@@ -66,89 +66,10 @@ import { useHomeModel } from "../home/HomeScreen";
 import { PrincipalMark, UnreadBadge, useLargeText } from "../messages/parts";
 import { demoWallet } from "../wallet/wallet-demo";
 import { buildConnectModel, type ConnectModel } from "./connect-model";
-import { CrestBackdrop, DoorArt, type DoorKind } from "./DoorArt";
-import { CONNECT_DOORS } from "./hub-doors";
+import { CONNECT_DOOR_ICONS, CONNECT_DOORS } from "./hub-doors";
 import { useConnectInbox } from "./use-connect-inbox";
 
 const PRESSED: ViewStyle = { opacity: 0.86, transform: [{ scale: 0.97 }] };
-
-/** One door on the band: drawn mark, name and its live state. */
-function Door({
-  kind,
-  title,
-  line,
-  label,
-  badge,
-  selected,
-  onPress,
-  index,
-  stacked,
-}: {
-  readonly kind: DoorKind;
-  readonly title: string;
-  readonly line: string;
-  readonly label: string;
-  readonly badge?: number;
-  readonly selected: boolean;
-  readonly onPress: () => void;
-  readonly index: number;
-  readonly stacked: boolean;
-}) {
-  const { tokens } = useTheme();
-  const haptics = useHaptics();
-  return (
-    <Pressable
-      accessibilityHint={`Opens ${title}`}
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={() => {
-        haptics.confirmed(0);
-        onPress();
-      }}
-      style={({ pressed }) => [
-        styles.door,
-        stacked ? styles.doorStacked : styles.doorGrid,
-        {
-          borderRadius: tokens.radius.xl,
-          padding: tokens.space["3"],
-          gap: tokens.space["2"],
-          backgroundColor: selected
-            ? "rgba(217,195,160,0.22)"
-            : "rgba(244,242,236,0.07)",
-          borderColor: selected ? tokens.brand.dune : "rgba(217,195,160,0.24)",
-        },
-        pressed ? PRESSED : null,
-      ]}
-      testID={`connect-door-${kind}`}
-    >
-      <View>
-        <DoorArt kind={kind} lead={160 + index * 90} size={44} />
-        {badge && badge > 0 ? (
-          <View style={styles.doorBadge}>
-            <UnreadBadge count={badge} />
-          </View>
-        ) : null}
-      </View>
-      <View style={stacked ? styles.flex : null}>
-        <Text
-          style={{ color: tokens.brand.salt }}
-          variant="phone-body"
-          weight={600}
-        >
-          {title}
-        </Text>
-        <Text
-          numberOfLines={stacked ? 3 : 2}
-          style={{ color: tokens.brand.dune }}
-          variant="phone-meta"
-        >
-          {line}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
 
 /** The band: the person, the title, what is waiting, and the four doors. */
 function ConnectBand({
@@ -161,21 +82,17 @@ function ConnectBand({
   const shell = useShell();
   const edges = usePaneEdges();
   const runtime = usePlayerRuntime();
-  const { colors, tokens, scheme } = useTheme();
+  const { colors, tokens } = useTheme();
   const large = useLargeText();
   const player = runtime.dashboard?.player ?? demoPlayer;
-  const band =
-    scheme === "dark" ? colors["surface-raised"] : tokens.brand["night-court"];
   const doors = CONNECT_DOORS.map((route) => ({
-    kind: route satisfies DoorKind,
     route,
+    icon: CONNECT_DOOR_ICONS[route],
     badge: route === "messages" ? model.unread : undefined,
   }));
   return (
     <BrandBand
-      ground={band}
       style={[
-        styles.band,
         {
           paddingTop: edges.top + tokens.space["4"],
           paddingLeft: edges.left + tokens.space["4"],
@@ -186,9 +103,6 @@ function ConnectBand({
       ]}
       testID="connect-band"
     >
-      <View style={[styles.backdrop, { top: edges.top + 28 }]}>
-        <CrestBackdrop color={tokens.brand.dune} height={230} />
-      </View>
       <Rise>
         <View style={[styles.who, { gap: tokens.space["3"] }]}>
           <Pressable
@@ -207,13 +121,12 @@ function ConnectBand({
             />
           </Pressable>
           <View style={styles.flex}>
-            <Title style={{ color: tokens.brand.salt }}>Connect</Title>
+            <Title style={{ color: colors["on-sf"] }}>Connect</Title>
             <Text
               numberOfLines={large ? 3 : 2}
-              style={{ color: tokens.brand.dune }}
+              style={{ color: colors["on-sf-muted"] }}
               testID="connect-headline"
               variant="phone-meta"
-              weight={600}
             >
               {model.headline}
             </Text>
@@ -224,24 +137,41 @@ function ConnectBand({
       <View
         style={[
           large ? styles.doorsStacked : styles.doors,
-          { gap: tokens.space["2"] },
+          { gap: tokens.space["3"] },
         ]}
       >
         {doors.map((door, index) => {
           const words = model.doors[door.route];
           return (
-            <Door
-              badge={door.badge}
-              index={index}
-              key={door.kind}
-              kind={door.kind}
-              label={words.label}
-              line={words.line}
-              onPress={() => shell.open(door.route)}
-              selected={selected === door.route}
-              stacked={large}
-              title={words.title}
-            />
+            <View key={door.route} style={large ? null : styles.doorCell}>
+              <GlassDoor
+                accessibilityLabel={words.label}
+                badge={door.badge}
+                delay={120 + index * 80}
+                icon={door.icon === "crest" ? undefined : door.icon}
+                leading={
+                  door.icon === "crest" ? (
+                    <View
+                      style={[
+                        styles.crest,
+                        {
+                          backgroundColor: colors["glass-fill"],
+                          borderColor: colors["glass-edge"],
+                        },
+                      ]}
+                    >
+                      <DunaMark color={colors["on-sf"]} decorative size={20} />
+                    </View>
+                  ) : undefined
+                }
+                line={words.line}
+                onPress={() => shell.open(door.route)}
+                selected={selected === door.route}
+                stacked={large}
+                testID={`connect-door-${door.route}`}
+                title={words.title}
+              />
+            </View>
           );
         })}
       </View>
@@ -335,11 +265,18 @@ function NeedsYouCard({
 
 /** Nothing is waiting: said plainly, with the net and one crest at rest. */
 function AllClear() {
-  const { tokens } = useTheme();
+  const { colors, tokens } = useTheme();
   return (
     <Card testID="connect-all-clear">
       <View style={[styles.rowLine, { gap: tokens.space["3"] }]}>
-        <DoorArt kind="account" lead={300} size={40} />
+        <View
+          style={[
+            styles.clearIcon,
+            { backgroundColor: colors["surface-sunken"] },
+          ]}
+        >
+          <Icon name="check" size="control" tone="text-2" />
+        </View>
         <View style={styles.flex}>
           <Text variant="phone-body" weight={600}>
             Nothing waiting for you
@@ -481,7 +418,7 @@ export function ConnectScreen({
         <RefreshControl
           onRefresh={() => void refresh()}
           refreshing={refreshing}
-          tintColor={tokens.brand.dune}
+          tintColor={colors["text-3"]}
         />
       }
       style={{ backgroundColor: colors.ground }}
@@ -523,7 +460,7 @@ export function ConnectScreen({
                     onPress={() => void reload()}
                     style={styles.retry}
                   >
-                    <Text tone="link" variant="phone-meta" weight={600}>
+                    <Text tone="action" variant="phone-meta" weight={600}>
                       Try again
                     </Text>
                   </Pressable>
@@ -549,15 +486,25 @@ export function ConnectScreen({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  band: { overflow: "hidden" },
-  backdrop: { position: "absolute", right: -36, top: 8 },
   who: { flexDirection: "row", alignItems: "center" },
   doors: { flexDirection: "row", flexWrap: "wrap" },
   doorsStacked: { flexDirection: "column" },
-  door: { borderWidth: StyleSheet.hairlineWidth },
-  doorGrid: { flexBasis: "48%", flexGrow: 1, minHeight: 124 },
-  doorStacked: { flexDirection: "row", alignItems: "center" },
-  doorBadge: { position: "absolute", left: 32, top: -6 },
+  doorCell: { flexBasis: "47%", flexGrow: 1 },
+  crest: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  clearIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   rowLine: { flexDirection: "row", alignItems: "center" },
   needs: { borderLeftWidth: 4 },
   centreItems: { alignItems: "center" },

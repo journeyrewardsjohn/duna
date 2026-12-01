@@ -90,6 +90,7 @@ import {
   type OpenOrigin,
   type ShellAction,
 } from "./shell-state";
+import { NEW_IMAGE, TAB_IMAGES } from "./tab-images";
 import { TabRoot } from "./TabRoot";
 import { VideoTransferBanner } from "./VideoTransferBanner";
 
@@ -704,6 +705,7 @@ export function DunaApp() {
                     key: NEW_ACTION.key,
                     title: NEW_ACTION.title,
                     systemImage: NEW_ACTION.systemImage,
+                    image: NEW_IMAGE,
                     onPress: () => {
                       haptics.confirmed(1);
                       setNewSheetOpen(true);
@@ -722,6 +724,7 @@ export function DunaApp() {
                     key: tab.key,
                     title: tab.title,
                     systemImage: tab.systemImage,
+                    image: TAB_IMAGES[tab.key],
                     content: (
                       <TabRoot
                         onTabletopChange={setTabletop}

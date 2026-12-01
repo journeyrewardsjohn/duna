@@ -77,12 +77,12 @@ describe("route table", () => {
     expect(ROUTES.coaches).toMatchObject({
       legacy: false,
       ownTitle: true,
-      band: "tidewater",
+      band: "night-court",
     });
     expect(ROUTES.training).toMatchObject({
       legacy: false,
       ownTitle: true,
-      band: "tidewater",
+      band: "night-court",
     });
     const legacy: RouteKey[] = ["insights", "video", "predictions"];
     // A band route's header shows only Back on the band: the screen must

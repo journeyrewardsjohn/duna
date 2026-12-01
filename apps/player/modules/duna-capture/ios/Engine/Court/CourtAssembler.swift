@@ -104,7 +104,7 @@ struct CourtAssembler {
   func solve(_ inputs: Inputs) -> CourtSolution? {
     if let gravity = inputs.gravity {
       return GroundCamera(intrinsics: inputs.intrinsics, gravity: gravity, height: 1)
-        .flatMap { solve(inputs, camera: $0) }
+        .flatMap { solve(inputs, camera: $0) }?.solution
     }
     // No sensor reading: try each tilt the lines themselves suggest and
     // keep the most convincing court.
@@ -112,19 +112,31 @@ struct CourtAssembler {
     for gravity in gravityCandidates(inputs) {
       guard
         let camera = GroundCamera(intrinsics: inputs.intrinsics, gravity: gravity, height: 1),
-        let solution = solve(inputs, camera: camera),
-        solution.confidence > (best?.confidence ?? 0)
+        let found = solve(inputs, camera: camera)
       else { continue }
-      best = solution
+      var solution = found.solution
+      // With the tilt itself a guess, more can go wrong. A phone filming a
+      // court by hand or on a stand is not three metres up; and a reading
+      // from one corner, which already leans on the net alone for the
+      // court's size, is offered as a suggestion to check, never as a
+      // detection.
+      guard solution.cameraHeight <= Self.unsensedCameraHeightLimit else { continue }
+      if found.fromCorner {
+        solution.confidence = min(solution.confidence, Self.unsensedCornerConfidence)
+      }
+      if solution.confidence > (best?.confidence ?? 0) { best = solution }
     }
     return best
   }
+
+  static let unsensedCameraHeightLimit = 3.0
+  static let unsensedCornerConfidence = 0.55
 
   /// Tilts worth considering when no sensor gives one, radians down.
   private static let tiltRange = (-4 * Double.pi / 180)...(30 * Double.pi / 180)
 
   /// Court width over camera height must make sense for both court sizes.
-  private static let spacingRange =
+  static let spacingRange =
     (8 / cameraHeightRange.upperBound)...(9 / cameraHeightRange.lowerBound)
 
   // MARK: - Gravity
@@ -181,7 +193,69 @@ struct CourtAssembler {
         }
       }
     }
+    candidates.append(contentsOf: cornerGravityCandidates(inputs, known: candidates))
     return candidates
+  }
+
+  /// Tilts suggested by two lines that could be a court's corner. From a
+  /// corner there is no pair of lines meeting on the horizon, but the two
+  /// lines at the corner are square to each other on the sand, and with the
+  /// phone held level side to side only certain tilts make them so.
+  private func cornerGravityCandidates(
+    _ inputs: Inputs,
+    known: [SIMD3<Double>]
+  ) -> [SIMD3<Double>] {
+    let k = inputs.intrinsics
+    let width = Double(inputs.frame.width)
+    let height = Double(inputs.frame.height)
+    func ray(_ pixel: CGPoint) -> SIMD3<Double> {
+      SIMD3((Double(pixel.x) - k.cx) / k.fx, (Double(pixel.y) - k.cy) / k.fy, 1)
+    }
+    /// Normal of the plane through the lens and a line in the picture.
+    func plane(_ line: ImageLine) -> SIMD3<Double> {
+      simd_normalize(simd_cross(ray(line.position(line.start)), ray(line.position(line.end))))
+    }
+    var found: [SIMD3<Double>] = []
+    let lines = inputs.lines.filter { $0.length > width * 0.12 }
+    for i in 0..<lines.count {
+      for j in (i + 1)..<lines.count where found.count < 16 {
+        // They have to meet in or near the picture, at a real angle.
+        guard let meet = Self.intersection(lines[i], lines[j]),
+          Double(meet.x) > -0.3 * width, Double(meet.x) < 1.3 * width,
+          Double(meet.y) > 0, Double(meet.y) < 1.5 * height
+        else { continue }
+        let cosine = abs(
+          Double(lines[i].direction.x * lines[j].direction.x)
+            + Double(lines[i].direction.y * lines[j].direction.y)
+        )
+        guard cosine < cos(15 * .pi / 180) else { continue }
+        let first = plane(lines[i])
+        let second = plane(lines[j])
+        // With "down" at (0, cos t, sin t), the two lines are square on the
+        // sand when a quadratic in tan t is zero.
+        let dot = simd_dot(first, second)
+        let a = dot - first.z * second.z
+        let b = -(first.y * second.z + second.y * first.z)
+        let c = dot - first.y * second.y
+        var roots: [Double] = []
+        if abs(a) < 1e-9 {
+          if abs(b) > 1e-9 { roots.append(-c / b) }
+        } else {
+          let inside = b * b - 4 * a * c
+          guard inside >= 0 else { continue }
+          roots.append((-b + inside.squareRoot()) / (2 * a))
+          roots.append((-b - inside.squareRoot()) / (2 * a))
+        }
+        for root in roots {
+          let tilt = atan(root)
+          guard Self.tiltRange.contains(tilt) else { continue }
+          let gravity = SIMD3(0, cos(tilt), sin(tilt))
+          let repeated = (known + found).contains { simd_length($0 - gravity) < 0.006 }
+          if !repeated { found.append(gravity) }
+        }
+      }
+    }
+    return found
   }
 
   private static func intersection(_ first: ImageLine, _ second: ImageLine) -> CGPoint? {
@@ -197,7 +271,50 @@ struct CourtAssembler {
 
   // MARK: - Assembly for one camera tilt
 
-  private func solve(_ inputs: Inputs, camera: GroundCamera) -> CourtSolution? {
+  /// A court reading with the figure used to choose between readings.
+  struct Ranked {
+    var solution: CourtSolution
+    var standing: Double
+    /// How clearly the net was seen where this reading puts it.
+    var net: Double
+    /// Built from one corner rather than from two sidelines.
+    var fromCorner = false
+  }
+
+  /// Two ways of assembling a court, for the two ways a court is filmed.
+  /// From behind, both sidelines run away from the camera. From a corner,
+  /// one sideline and one end line meet in front of the camera and run off
+  /// to either side. Whichever reading is better supported wins.
+  private func solve(_ inputs: Inputs, camera: GroundCamera) -> Ranked? {
+    let behind = solveFromSidelines(inputs, camera: camera)
+    let corner = solveFromCorner(inputs, camera: camera)
+    guard let behind else { return corner }
+    guard let corner else { return behind }
+    // Two sidelines with an end line stopping at both of them fix a court
+    // more exactly than one corner can, so that reading is believed when
+    // it is a detection in its own right.
+    let anchored =
+      (behind.solution.farEndLineSeen || behind.solution.nearEndLineSeen)
+      && behind.solution.confidence >= CourtDetectionTap.detectionConfidence
+    guard anchored else {
+      return corner.standing > behind.standing ? corner : behind
+    }
+    // Unless the two readings describe different courts and the corner
+    // one has much the clearer net. Two courts can share a corner on the
+    // sand, one turned a quarter turn from the other, and their lines look
+    // alike; what tells them apart is which one has a net standing across
+    // it. From behind a court both readings find the same net, so this
+    // never overrides a true behind-the-court reading.
+    let apart = simd_length(corner.solution.centre - behind.solution.centre)
+    let aligned = abs(simd_dot(corner.solution.axis, behind.solution.axis))
+    let different = apart > 2 || aligned < cos(20 * .pi / 180)
+    if different, corner.net > behind.net + 0.25 {
+      return corner
+    }
+    return behind
+  }
+
+  private func solveFromSidelines(_ inputs: Inputs, camera: GroundCamera) -> Ranked? {
     let width = Double(inputs.frame.width)
     let height = Double(inputs.frame.height)
 
@@ -234,6 +351,7 @@ struct CourtAssembler {
     pairs.sort { $0.score > $1.score }
     var best: CourtSolution?
     var bestStanding = 0.0
+    var bestNetScore = 0.0
     let strongest = max(1, pairs.first?.score ?? 1)
     for pair in pairs {
       let axis = pair.axis
@@ -362,7 +480,7 @@ struct CourtAssembler {
         var evidence = 0.25  // two parallel sidelines
         if candidate.far != nil || candidate.near != nil { evidence += 0.20 }
         if candidate.far != nil, candidate.near != nil { evidence += 0.15 }
-        if netSeen { evidence += 0.30 * min(1, net.score / 0.6) }
+        if netSeen { evidence += 0.30 * min(1, net.score / 0.8) }
         evidence += 0.05 * Double(min(2, postsSeen))
         let lineQuality = min(
           1,
@@ -378,6 +496,7 @@ struct CourtAssembler {
           + 0.0002 * min(200, net.sharpness)
         guard standing > bestStanding else { continue }
         bestStanding = standing
+        bestNetScore = net.score
 
         var scaled = camera
         scaled.height = scale.cameraHeight
@@ -403,7 +522,7 @@ struct CourtAssembler {
         )
       }
     }
-    return best
+    return best.map { Ranked(solution: $0, standing: bestStanding, net: bestNetScore) }
   }
 
   /// Pairs of lines found in the picture that are parallel on the sand.
@@ -489,7 +608,7 @@ struct CourtAssembler {
 
   /// A line counts as upright when it points at the spot in the frame where
   /// all vertical things converge, which gravity gives us.
-  private static func isUpright(_ line: ImageLine, camera: GroundCamera) -> Bool {
+  static func isUpright(_ line: ImageLine, camera: GroundCamera) -> Bool {
     let up = camera.up
     let middle = line.position((line.start + line.end) / 2)
     var toward: SIMD2<Double>
@@ -653,7 +772,7 @@ struct CourtAssembler {
 
   // MARK: - Net
 
-  private struct NetReading {
+  struct NetReading {
     /// 0 none, about 1 both bands clear across the court.
     var score: Double
     var heightOverWidth: Double
@@ -674,7 +793,7 @@ struct CourtAssembler {
   /// way going up off the band and the same way going down off it. Leaves,
   /// fences and crowds change every which way and cancel out when added up
   /// across the court; a band adds up.
-  private func bestNet(
+  func bestNet(
     inputs: Inputs,
     pixel: (Double, Double, Double) -> CGPoint?,
     along: Double,
@@ -751,7 +870,7 @@ struct CourtAssembler {
 
   // MARK: - Scale
 
-  private struct Scale {
+  struct Scale {
     var size: CourtSize
     var certain: Bool
     var cameraHeight: Double
@@ -760,7 +879,7 @@ struct CourtAssembler {
 
   /// Lines give the court's width in units of camera height. Something with
   /// a known real size has to turn that into metres.
-  private func resolveScale(
+  func resolveScale(
     spacing: Double,
     netRatio: Double?,
     measuredHeight: Double?

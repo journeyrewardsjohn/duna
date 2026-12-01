@@ -178,8 +178,18 @@ Skeleton timing is `LoadingState skeleton=...` from the state parts.
   concealed part is unreachable at once, a returning one reachable at once.
 - **Safe area.** Floating parts take `bottomInset`; pass
   `useSafeAreaInsets().bottom`.
-- `apps/player`'s `BrandBand` is unchanged; a later package may draw it with
-  `Surface`.
+- `apps/player`'s `BrandBand` (`src/app/BrandBand.tsx`) is the Night court
+  `Surface` since M-LOOK: every root, hub and detail band of the Player sits
+  on it, with `BandGlass`, `GlassDoor` and `GlassIconButton` as the glass
+  parts. A band under the shell's Back row is `flush` (no light on its top
+  edge, so the row and the band are one ground).
+- **The Player has no tide blue.** `ThemeProvider roleAliases` lets an app
+  draw a role with another role's colour; the Player sends `link`, `focus`,
+  `selected`, `on-selected`, `selected-ring`, `info` and `info-wash` to its
+  ink and Dune roles (`src/app/player-roles.ts`), so library parts follow.
+- The system tab bar may carry the app's own glyphs: `ChromeTab.image` is a
+  template image shown instead of the SF Symbol (the Player's four verbs and
+  the plus are in `apps/player/assets/tabs`).
 
 ## From the boards' class names
 
