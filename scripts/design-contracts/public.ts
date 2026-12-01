@@ -36,6 +36,7 @@ export const publicWeb: SurfaceContract = {
     "apps/web/components/site/",
     "apps/web/components/legal/",
     "apps/web/components/public/",
+    "apps/web/components/pro/",
   ],
   checks: [
     ...[
@@ -116,13 +117,37 @@ export const publicWeb: SurfaceContract = {
       message:
         "Player, match, live and watch pages live in app/(next)/(site) on components/public; the old page and its parts are deleted",
     })),
-    {
-      kind: "treeExcludes",
-      root: "apps/web/components/public",
-      values: [...legacySheets, "lucide-react"],
+    ...["apps/web/components/public", "apps/web/components/pro"].map(
+      (root) => ({
+        kind: "treeExcludes" as const,
+        root,
+        values: [...legacySheets, "lucide-react"],
+        message: `${root} renders in app/(next): design-system parts and @duna/ui icons only`,
+      }),
+    ),
+    // SITE-V2B: the Pro Tour event, match, AVP, predictions and pickup pages
+    // moved out of (legacy) at the same addresses; their old parts are deleted.
+    ...[
+      "apps/web/app/(legacy)/avp/page.tsx",
+      "apps/web/app/(legacy)/avp/avp-page.module.css",
+      "apps/web/app/(legacy)/events/[slug]/tour/page.tsx",
+      "apps/web/app/(legacy)/events/[slug]/match/[matchSlug]/[matchId]/page.tsx",
+      "apps/web/app/(legacy)/events/[slug]/predictions/page.tsx",
+      "apps/web/app/(legacy)/events/[slug]/pickup/page.tsx",
+      "apps/web/app/(legacy)/events/[slug]/actions.ts",
+      "apps/web/components/pro-event-detail.tsx",
+      "apps/web/components/pro-match-detail.tsx",
+      "apps/web/components/pro-live-match-scoreboard.tsx",
+      "apps/web/components/professional-match-card.tsx",
+      "apps/web/components/pro-event-card.tsx",
+      "apps/web/components/prediction-market.tsx",
+      "apps/web/components/pickup-event-actions.tsx",
+    ].map((path) => ({
+      kind: "absent" as const,
+      path,
       message:
-        "components/public renders in app/(next): design-system parts and @duna/ui icons only",
-    },
+        "Pro Tour event, match, AVP, predictions and pickup pages live in app/(next)/(site) on components/pro; the old page and its parts are deleted",
+    })),
     ...(
       [
         ["players/[handle]", "canonical"],
@@ -219,7 +244,29 @@ export const publicWeb: SurfaceContract = {
       "apps/web/components/site/thumb-bar.tsx",
       "apps/web/components/site/net-line.tsx",
       "apps/web/components/site/home/story-scroller.tsx",
+      // SITE-V2B: the club feature pages and the event starter moved out of
+      // (legacy) at the same addresses; their old parts are deleted.
+      "apps/web/app/(legacy)/run-your-club/features/[...slug]/page.tsx",
+      "apps/web/app/(legacy)/create/page.tsx",
+      "apps/web/components/club-feature-page.tsx",
+      "apps/web/components/club-feature-page.module.css",
+      "apps/web/components/public-create-starter.tsx",
+      "apps/web/components/duna-watch-device.tsx",
+      "apps/web/components/duna-watch-device.module.css",
     ].map((path) => ({ kind: "absent" as const, path })),
+    {
+      kind: "includes",
+      file: "apps/web/app/(next)/(site)/run-your-club/features/[...slug]/page.tsx",
+      values: [
+        "generateStaticParams",
+        "notFound()",
+        "canonical: feature.href",
+        '"text/markdown"',
+        "application/ld+json",
+      ],
+      message:
+        "Club feature pages keep their static addresses, 404, canonical, Markdown companion and structured data",
+    },
     {
       kind: "includes",
       file: "apps/web/app/(next)/(site)/pro/teams/[teamNo]/page.tsx",
@@ -317,19 +364,10 @@ export const publicWeb: SurfaceContract = {
     },
     {
       kind: "includes",
-      file: "apps/web/components/pro-match-detail.tsx",
+      file: "apps/web/components/pro/pro-match-view.tsx",
       values: ["match.liveScore?.status ?? match.status"],
       message:
-        "pro-match-detail must derive its live state from the live score feed",
-      legacy:
-        "legacy: delete when live scores move to NetScore (P8); keep the behaviour in a test",
-    },
-    {
-      kind: "excludes",
-      file: "apps/web/components/pro-event-detail.tsx",
-      values: ["pro-event-venue-plate"],
-      message:
-        "pro-event-detail must not restore the decorative full-page venue plate",
+        "the pro match page must derive its live state from the live score feed",
     },
   ],
 };

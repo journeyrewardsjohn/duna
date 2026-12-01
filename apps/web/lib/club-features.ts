@@ -1,21 +1,3 @@
-export type ClubFeatureVisualKind =
-  | "products"
-  | "services"
-  | "plans"
-  | "inventory"
-  | "team"
-  | "people"
-  | "events"
-  | "leagues"
-  | "venues"
-  | "training"
-  | "money"
-  | "marketing"
-  | "messaging"
-  | "safety"
-  | "vision"
-  | "watch";
-
 export interface ClubFeatureCapability {
   readonly title: string;
   readonly description: string;
@@ -26,23 +8,15 @@ export interface ClubFeaturePageData {
   readonly href: string;
   readonly navLabel: string;
   readonly navDescription: string;
-  readonly category: string;
-  readonly eyebrow: string;
   readonly title: string;
   readonly summary: string;
   readonly image: string;
   readonly imageAlt: string;
-  readonly accent: "sand" | "marine" | "signal" | "rose";
-  readonly visual: ClubFeatureVisualKind;
   readonly problemTitle: string;
   readonly problem: string;
   readonly problemSignals: readonly string[];
   readonly solutionTitle: string;
   readonly solution: string;
-  readonly outcomes: readonly {
-    readonly value: string;
-    readonly label: string;
-  }[];
   readonly capabilities: readonly ClubFeatureCapability[];
   readonly journey: readonly ClubFeatureCapability[];
   readonly related: readonly string[];
@@ -61,15 +35,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "products",
     navLabel: "Products",
     navDescription: "One catalog for everything you sell and lend",
-    category: "Build the offer",
-    eyebrow: "Products",
     title: "Sell the way your club actually works.",
     summary:
       "Lessons, memberships, credit packs, programs, apparel, rentals, and equipment start in one guided builder, then stay connected to the people, places, fulfillment, and money behind them.",
     image: "/media/product-library/duna-product-season-program.webp",
     imageAlt: "A volleyball training program at golden hour",
-    accent: "signal",
-    visual: "products",
     problemTitle: "Most catalogs flatten a club into a list of prices.",
     problem:
       "A private lesson has availability. A membership has benefits and renewal rules. A shirt has sizes, cost, and stock. Treating them as the same generic item creates work everywhere else.",
@@ -81,11 +51,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     solutionTitle: "Duna starts with the kind of thing you are creating.",
     solution:
       "The builder asks the decisions that matter for that product type, shows the customer-facing offer while you work, and carries the result into discovery, checkout, scheduling, inventory, and reporting.",
-    outcomes: [
-      { value: "1", label: "connected catalog" },
-      { value: "4", label: "purpose-built product families" },
-      { value: "Live", label: "offer preview while you build" },
-    ],
     capabilities: [
       {
         title: "Guided product builder",
@@ -146,15 +111,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "products/services",
     navLabel: "Services",
     navDescription: "Lessons, assessments, rentals, and programs",
-    category: "Products",
-    eyebrow: "Services",
     title: "A lesson is more than a time slot.",
     summary:
       "Package the coach, court, availability, participant rules, intake, notes, and follow-up into one bookable service that is easy to understand and easier to run.",
     image: "/media/event-library/duna-event-private-coaching.webp",
     imageAlt: "A coach working with a volleyball player on a beach court",
-    accent: "sand",
-    visual: "services",
     problemTitle: "The booking is simple. Delivering it well is not.",
     problem:
       "When pricing, availability, participant context, and session delivery live in different tools, every booking creates a trail of manual coordination.",
@@ -166,11 +127,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     solutionTitle: "Build the promise and the delivery in the same place.",
     solution:
       "Duna connects the public service page to scheduling rules, eligible coaches and venues, checkout, check-in, private session notes, and the player relationship that continues afterward.",
-    outcomes: [
-      { value: "One", label: "service story and schedule" },
-      { value: "Live", label: "availability at booking" },
-      { value: "Private", label: "coach notes by design" },
-    ],
     capabilities: [
       {
         title: "Service-specific setup",
@@ -226,15 +182,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "products/plans",
     navLabel: "Plans + memberships",
     navDescription: "Memberships, credit packs, bundles, and access",
-    category: "Products",
-    eyebrow: "Plans + memberships",
     title: "Turn access into a relationship.",
     summary:
       "Create memberships, credit packs, and bundles whose benefits are understandable at checkout and enforceable wherever a player books, registers, or buys.",
     image: "/media/product-library/duna-product-credit-pack.webp",
     imageAlt: "A player using a club training credit pack",
-    accent: "marine",
-    visual: "plans",
     problemTitle: "Recurring revenue fails when the rules are invisible.",
     problem:
       "Members should not need a staff explanation to understand what is included, where credits work, when access renews, or what happens when a plan changes.",
@@ -246,11 +198,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     solutionTitle: "Make every benefit explicit and portable.",
     solution:
       "Duna models membership access, included items, discounts, priority booking, and credit grants as real entitlements that travel into the relevant checkout and remain visible to staff and players.",
-    outcomes: [
-      { value: "Clear", label: "benefits before purchase" },
-      { value: "Shared", label: "rules across checkout" },
-      { value: "Visible", label: "balance and renewal state" },
-    ],
     capabilities: [
       {
         title: "Membership access",
@@ -306,15 +253,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "products/goods-equipment",
     navLabel: "Goods + equipment",
     navDescription: "Inventory, cost, rentals, tax context, and online sales",
-    category: "Products",
-    eyebrow: "Goods + equipment",
     title: "Know what you own, what it costs, and where it went.",
     summary:
       "Sell apparel online, manage stock by location, check equipment out to coaches, record returns and damage, and keep the acquisition and tax context your back office needs.",
     image: "/media/product-library/duna-product-premium-equipment.webp",
     imageAlt: "Volleyball training equipment prepared beside a sand court",
-    accent: "rose",
-    visual: "inventory",
     problemTitle:
       "A ball cart and a club shirt should not share the same lifecycle.",
     problem:
@@ -328,11 +271,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
       "Treat inventory as a record of movement, not a number to edit.",
     solution:
       "Duna keeps location, purpose, unit cost, serialized assets, reservations, sales, rentals, coach checkout, returns, adjustments, damage, and retirement in an append-only operational story.",
-    outcomes: [
-      { value: "5", label: "inventory location types" },
-      { value: "Traceable", label: "every movement" },
-      { value: "Ready", label: "cost and tax context" },
-    ],
     capabilities: [
       {
         title: "Online goods sales",
@@ -389,15 +327,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     navLabel: "Team management",
     navDescription:
       "Coach profiles, availability, hours, roles, and compensation",
-    category: "Run the operation",
-    eyebrow: "Team management",
     title: "Your coaches should not live in spreadsheets.",
     summary:
       "Give every coach a clear profile, role, availability pattern, assignment history, hour record, and compensation setup, then put today’s small actions in Duna Pro.",
     image: "/media/brand/people/duna-avatar-jordan-cruz-v1.webp",
     imageAlt: "A volleyball coach in warm outdoor light",
-    accent: "signal",
-    visual: "team",
     problemTitle: "The schedule knows the shift. Payroll rarely knows why.",
     problem:
       "Availability, assignments, hours, qualifications, goals, and compensation often live in separate files. That leaves managers reconciling what happened after the week is already over.",
@@ -410,11 +344,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
       "Connect the person, the assignment, and the commercial rule.",
     solution:
       "Duna keeps staff profiles and availability beside scheduled work, then records administrative hourly and profit-share configuration without pretending to replace payroll, classification, or wage compliance.",
-    outcomes: [
-      { value: "One", label: "coach profile" },
-      { value: "Current", label: "availability and assignments" },
-      { value: "Visible", label: "hours and compensation setup" },
-    ],
     capabilities: [
       {
         title: "Coach profiles",
@@ -470,15 +399,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "people",
     navLabel: "People",
     navDescription: "Players, parents, goals, health sharing, and check-ins",
-    category: "Run the operation",
-    eyebrow: "People",
     title: "See the person, not another customer row.",
     summary:
       "Bring players, parents, guardians, memberships, goals, private check-ins, shared health summaries, notes, attendance, purchases, and messages into one permissioned relationship.",
     image: "/media/brand/people/duna-avatar-maya-rivera-v1.webp",
     imageAlt: "A beach volleyball player in soft golden-hour light",
-    accent: "sand",
-    visual: "people",
     problemTitle:
       "A roster tells you who enrolled. It does not tell you how to serve them.",
     problem:
@@ -492,11 +417,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
       "One relationship, with the right context visible to the right person.",
     solution:
       "Duna links household authority, club relationships, goals, attendance, purchases, consent, private check-ins, and player-controlled health sharing without turning a private signal into a public label.",
-    outcomes: [
-      { value: "360°", label: "relationship context" },
-      { value: "Player", label: "controls health sharing" },
-      { value: "Guardian", label: "aware by design" },
-    ],
     capabilities: [
       {
         title: "Player and parent profiles",
@@ -553,15 +473,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     navLabel: "Events",
     navDescription:
       "Registration, divisions, eligibility, scoring, and operations",
-    category: "Run the operation",
-    eyebrow: "Event management",
     title: "Publish the event. Keep every moving part attached.",
     summary:
       "Build tournaments, clinics, open play, pickups, and showcases with registration, divisions, eligibility, capacity, staffing, venue time, communication, scoring, and results in one event record.",
     image: "/media/event-library/duna-event-junior-showcase.webp",
     imageAlt: "A youth volleyball event on a sand court",
-    accent: "rose",
-    visual: "events",
     problemTitle: "Event day exposes every disconnected decision.",
     problem:
       "The poster, registration form, payment list, court plan, staff chat, waitlist, and results often describe the same event differently. The operator becomes the integration layer.",
@@ -573,11 +489,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     solutionTitle: "Make the event the shared source of truth.",
     solution:
       "Duna connects the public story to divisions, tickets, eligibility, registration, waivers, schedules, courts, staff, messages, scoring, and results while preserving honest pending states.",
-    outcomes: [
-      { value: "One", label: "event record" },
-      { value: "Atomic", label: "capacity decisions" },
-      { value: "Public", label: "current event page" },
-    ],
     capabilities: [
       {
         title: "Purpose-built event types",
@@ -633,15 +544,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "leagues",
     navLabel: "Leagues",
     navDescription: "Teams, schedules, standings, substitutions, and seasons",
-    category: "Run the operation",
-    eyebrow: "League management",
     title: "A season should feel connected from registration to standings.",
     summary:
       "Create the season, register teams, schedule courts, manage substitutions and weather changes, record matches, and give every participant one current place for what happens next.",
     image: "/media/event-library/duna-event-night-league.webp",
     imageAlt: "A beach volleyball league playing under evening lights",
-    accent: "marine",
-    visual: "leagues",
     problemTitle: "A schedule grid is not a league system.",
     problem:
       "Teams change, courts close, players substitute, matches move, and standings depend on verified results. A static bracket or spreadsheet starts drifting the moment the season begins.",
@@ -653,11 +560,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     solutionTitle: "Let the season own its teams, matches, and changes.",
     solution:
       "Duna keeps league registration, rosters, divisions, court assignments, schedule changes, results, standings, payments, and communication on the same season timeline.",
-    outcomes: [
-      { value: "Season", label: "one operating timeline" },
-      { value: "Live", label: "schedule changes" },
-      { value: "Verified", label: "results into standings" },
-    ],
     capabilities: [
       {
         title: "Team registration",
@@ -714,15 +616,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     navLabel: "Venues",
     navDescription:
       "Model the place, choose access, and publish it across Duna",
-    category: "Run the operation",
-    eyebrow: "Venue network",
     title: "Put your courts on the map—and open them to the world.",
     summary:
       "Build the real venue over satellite imagery, decide exactly who can book each court, then publish availability into Duna Player so nearby players, members, and coaches can discover and act.",
     image: "/media/event-library/duna-event-court-rental.webp",
     imageAlt: "An open beach volleyball court prepared for a rental",
-    accent: "sand",
-    visual: "venues",
     problemTitle: "A pin on a map is not a bookable venue.",
     problem:
       "Players need to know where the courts are, which setup is live, whether they are eligible, what time is actually open, and how to reserve it. Most venue software stops at an internal calendar and leaves discovery to chance.",
@@ -735,11 +633,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
       "Model the real place once, then distribute it through the Duna network.",
     solution:
       "Duna turns precise satellite or floorplan geometry into a player-ready venue, applies court-level audience, schedule, rate, and cancellation rules, and carries the published result into nearby search, maps, club storefronts, services, and events.",
-    outcomes: [
-      { value: "Metric", label: "satellite geometry" },
-      { value: "5 ways", label: "to control access" },
-      { value: "Network", label: "distribution through Duna" },
-    ],
     capabilities: [
       {
         title: "Satellite layout studio",
@@ -795,15 +688,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "training",
     navLabel: "Training",
     navDescription: "Programs, practice plans, drills, animation, and load",
-    category: "Run the operation",
-    eyebrow: "Training OS",
     title: "Write the season. Run today’s practice.",
     summary:
       "Design programs around dates and competition, assemble timed practice plans, build a reusable drill library, animate movement, and estimate load without pretending a planning estimate is athlete measurement.",
     image: "/media/product-library/duna-product-training-bundle.webp",
     imageAlt: "A structured volleyball training session on sand",
-    accent: "signal",
-    visual: "training",
     problemTitle:
       "The season lives in a coach’s head. The session lives on a scrap of paper.",
     problem:
@@ -816,11 +705,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     solutionTitle: "Connect the drill, the practice, and the program.",
     solution:
       "Duna keeps structured drills, versions, tags, media, timed blocks, parallel courts, estimated touches and jumps, weekly phases, competitions, and sold sessions in one editable training system.",
-    outcomes: [
-      { value: "Drill", label: "reusable building block" },
-      { value: "90m", label: "practice timeline" },
-      { value: "Season", label: "load-aware program" },
-    ],
     capabilities: [
       {
         title: "Drill Studio",
@@ -876,15 +760,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "money",
     navLabel: "Money",
     navDescription: "Orders, payments, credits, refunds, payouts, and reports",
-    category: "Grow with control",
-    eyebrow: "Money",
     title: "Follow the money back to the work that created it.",
     summary:
       "Keep orders, payment state, credits, refunds, tax context, inventory cost, fees, payouts, and operating activity connected so a total can always be explained.",
     image: "/media/product-library/duna-product-club-community.webp",
     imageAlt: "A volleyball club community gathering at a beach court",
-    accent: "marine",
-    visual: "money",
     problemTitle:
       "A revenue total without context is another reconciliation task.",
     problem:
@@ -897,11 +777,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     solutionTitle: "Make every financial state traceable to its source.",
     solution:
       "Duna connects the commercial event to the order, payment, tax context, fulfillment, credit movement, refund, inventory movement, fee, and payout record without inferring unavailable bank or processor state.",
-    outcomes: [
-      { value: "Source", label: "attached to every record" },
-      { value: "State", label: "pending stays pending" },
-      { value: "Audit", label: "append-only history" },
-    ],
     capabilities: [
       {
         title: "Orders and payment state",
@@ -962,15 +837,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "marketing",
     navLabel: "Marketing",
     navDescription: "Discovery, storefronts, audiences, journeys, and proof",
-    category: "Grow with control",
-    eyebrow: "Marketing",
     title: "Start with real activity, not another contact list.",
     summary:
       "Turn products, events, bookings, memberships, attendance, and consent into useful audiences and reviewable journeys across public pages, email, SMS, push, and in-app surfaces.",
     image: "/media/event-library/duna-event-community-huddle.webp",
     imageAlt: "A volleyball community meeting beside a court",
-    accent: "rose",
-    visual: "marketing",
     problemTitle:
       "Marketing tools know the address. They rarely know the relationship.",
     problem:
@@ -983,11 +854,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     solutionTitle: "Build audiences from the club’s current operating truth.",
     solution:
       "Duna keeps discovery, storefronts, relationship segments, consent, channel readiness, draft content, and sends connected. Suggestions stay reviewable and an operator owns publication.",
-    outcomes: [
-      { value: "Live", label: "relationship audiences" },
-      { value: "Draft", label: "before every send" },
-      { value: "Reason", label: "visible for selection" },
-    ],
     capabilities: [
       {
         title: "Public discovery",
@@ -1043,15 +909,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "messaging",
     navLabel: "Messaging",
     navDescription: "Group and player conversations across every channel",
-    category: "Grow with control",
-    eyebrow: "Messaging",
     title: "The conversation should know what it is about.",
     summary:
       "Message a player, parent, team, lesson, league, event, rental, or organization through in-app conversation, email, SMS, and Duna Player push without losing guardian, consent, or delivery context.",
     image: "/media/brand/people/duna-avatar-mara-lewis-v1.webp",
     imageAlt: "A volleyball club member outdoors in warm light",
-    accent: "signal",
-    visual: "messaging",
     problemTitle: "Group chat moves fast. Accountability disappears faster.",
     problem:
       "When a schedule update, payment question, coach note, and youth conversation all share the same channel, context and safety rules become a memory test for the sender.",
@@ -1063,11 +925,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     solutionTitle: "Keep the relationship and policy attached to the thread.",
     solution:
       "Duna anchors conversations to the player or operating context, checks relationship, block, guardian, consent, and channel rules at send time, and keeps cursor and delivery state convergent across web and native apps.",
-    outcomes: [
-      { value: "4", label: "supported channel families" },
-      { value: "Same", label: "conversation context" },
-      { value: "Fail-safe", label: "guardian routing" },
-    ],
     capabilities: [
       {
         title: "Direct player messaging",
@@ -1123,15 +980,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "safety-privacy",
     navLabel: "Safety + privacy",
     navDescription: "Guardian controls, waivers, consent, and guest visibility",
-    category: "Grow with control",
-    eyebrow: "Safety + privacy",
     title: "Trust should be visible in the product, not buried in policy.",
     summary:
       "Give parents and guardians real authority, manage waiver versions and signature evidence, respect guest and player visibility choices, and keep private health, video, and communication boundaries explicit.",
     image: "/media/event-library/duna-event-wellness-warmup.webp",
     imageAlt: "Players preparing carefully before a volleyball session",
-    accent: "marine",
-    visual: "safety",
     problemTitle: "Consent is not one checkbox collected forever.",
     problem:
       "Youth authority, waiver text, profile visibility, attendance, health sharing, video access, messaging, and account deletion all change over time. A hidden policy cannot enforce those boundaries.",
@@ -1144,11 +997,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
       "Make authority, scope, version, and evidence first-class state.",
     solution:
       "Duna resolves the authorized signer, preserves exact waiver text and receipts, rechecks guardian and relationship policy, and applies player-controlled visibility and sharing decisions where data is actually used.",
-    outcomes: [
-      { value: "Exact", label: "waiver version evidence" },
-      { value: "Scoped", label: "guardian authority" },
-      { value: "Revocable", label: "sharing choices" },
-    ],
     capabilities: [
       {
         title: "Parent and guardian controls",
@@ -1204,15 +1052,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     key: "coach-video",
     navLabel: "Coach video",
     navDescription: "Duna Vision capture, source-linked review, and sharing",
-    category: "Grow with control",
-    eyebrow: "Duna Vision",
     title: "Review the rally, not a disconnected clip.",
     summary:
       "Capture or upload video, align the real court, connect scoring and Watch events to the source timeline, flag coaching moments, and share the right view with the right player.",
     image: "/media/brand/people/duna-video-maya-practice-v1.webp",
     imageAlt: "A beach volleyball practice recorded for coaching review",
-    accent: "rose",
-    visual: "vision",
     problemTitle: "Video becomes a folder before it becomes coaching.",
     problem:
       "A long recording without score, court geometry, player context, or review cues forces the coach to find the same rally again and then explain what the clip cannot show by itself.",
@@ -1224,11 +1068,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     solutionTitle: "Keep every observation anchored to the source.",
     solution:
       "Duna Vision preserves calibration, score events, Watch favorites, side changes, analysis observations, human review, privacy, and share grants as separate evidence layers attached to the same recording.",
-    outcomes: [
-      { value: "Source", label: "linked review cues" },
-      { value: "Human", label: "correction outranks model output" },
-      { value: "Private", label: "practice by default" },
-    ],
     capabilities: [
       {
         title: "Guided capture",
@@ -1285,15 +1124,11 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     navLabel: "Duna for Apple Watch",
     navDescription:
       "Score, check the court, and save review cues from your wrist",
-    category: "Grow with control",
-    eyebrow: "Duna for Apple Watch",
     title: "Your match. On your wrist.",
     summary:
       "Score with simple gestures, confirm the court is in frame, save the moment, and carry a source-linked review cue back to the paired iPhone and Duna Vision.",
     image: "/media/brand/duna-pro-hero-v3.webp",
     imageAlt: "A coach using Duna Pro beside a volleyball court",
-    accent: "signal",
-    visual: "watch",
     problemTitle: "The point keeps moving while your phone stays in your bag.",
     problem:
       "Keeping score, checking capture, and remembering the rally to review should not pull a coach or player away from the court. A phone-first workflow loses attention and often loses the exact moment too.",
@@ -1305,11 +1140,6 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     solutionTitle: "Make the wrist the match’s fastest control surface.",
     solution:
       "Duna for Apple Watch brings the configured match, gesture scoring, one-tap undo, Live Check-In, and Duna Vision review cues into a focused interface designed for use between rallies.",
-    outcomes: [
-      { value: "↑ / ↓", label: "gesture scoring" },
-      { value: "94/100", label: "live court check" },
-      { value: "Source", label: "linked review cue" },
-    ],
     capabilities: [
       {
         title: "Gesture scorekeeping",

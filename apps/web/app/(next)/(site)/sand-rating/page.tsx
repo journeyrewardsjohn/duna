@@ -1,15 +1,18 @@
 import "../pages.css";
+import "./rating.css";
 
 import { log } from "@duna/observability";
-import { RatingRing } from "@duna/ui/tideline";
+import { RatingRing, SectionHeadline, Surface } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { ConceptRating } from "@/components/site/concepts/concept-rating";
-import { ArrowLink, LinkButton } from "@/components/site/link-button";
+import { LinkButton } from "@/components/site/link-button";
 import { siteLinks } from "@/components/site/links";
+import Link from "@/components/site/site-link";
 import { sitePhotos } from "@/components/site/media";
 import { siteOgImage } from "@/components/site/og";
 import { PageHero, SectionHead } from "@/components/site/page-parts";
 import { Reveal } from "@/components/site/reveal";
+import { SiteFab } from "@/components/site/site-fab";
 import { ConceptStage } from "@/components/site/stage";
 import { absolutePublicUrl, serializeJsonLd } from "@/lib/pro-seo";
 import { createPublicCaller } from "@/lib/public-api";
@@ -173,7 +176,12 @@ export default async function SandRatingPage() {
       <PageHero
         actions={
           <>
-            <LinkButton arrow href={siteLinks.addScore} variant="primary">
+            <LinkButton
+              arrow
+              className="site-wide-only"
+              href={siteLinks.addScore}
+              variant="primary"
+            >
               Add a score
             </LinkButton>
             <LinkButton href={siteLinks.findGame} variant="secondary">
@@ -227,12 +235,12 @@ export default async function SandRatingPage() {
           lead="Not wins alone. The rating weighs who you played, how it went and how much it already knows about you."
           title="Every match is a little evidence."
         />
-        <Reveal as="ol" className="site-cards" rally>
+        <Reveal as="ol" className="sr-moves" rally>
           {MOVES.map((item, index) => (
             <li key={item.title}>
-              <span className="td-num site-cards__n">{index + 1}</span>
-              <h3 className="site-h3">{item.title}</h3>
-              <p className="site-body">{item.body}</p>
+              <span className="td-num sr-moves__n">{index + 1}</span>
+              <h3 className="site-h4">{item.title}</h3>
+              <p className="site-meta">{item.body}</p>
             </li>
           ))}
         </Reveal>
@@ -267,8 +275,8 @@ export default async function SandRatingPage() {
               <li>Then, and only then, every player’s rating moves.</li>
             </ul>
           </Reveal>
-          <Reveal className="site-ladder-panel">
-            <p className="site-label">How sure it is</p>
+          <Reveal className="sr-ladder">
+            <h3 className="site-h4">How sure it is</h3>
             <ol className="site-ladder">
               {CONFIDENCE.map((step) => (
                 <li key={step.name}>
@@ -290,7 +298,7 @@ export default async function SandRatingPage() {
           id="provisional-title"
           title="No number until it means something."
         />
-        <div className="site-rings">
+        <div className="site-rings sr-rings">
           <figure>
             <RatingRing
               animate={false}
@@ -336,7 +344,7 @@ export default async function SandRatingPage() {
           lead="Duna replays volleyball history in order. Every model publishes its prediction before it sees the result, then earns its place on accuracy and calibration."
           title="Predict first. Learn second. Prove every gain."
         />
-        <Reveal as="ul" className="site-cards site-cards--three" rally>
+        <Reveal as="ul" className="sr-three" rally>
           <li>
             <h3 className="site-h3">No look-ahead</h3>
             <p className="site-body">
@@ -360,7 +368,7 @@ export default async function SandRatingPage() {
           </li>
         </Reveal>
         {lab && lab.models.length > 0 ? (
-          <div className="site-lab">
+          <div className="site-lab sr-lab">
             <dl className="site-lab__facts">
               <div>
                 <dt>Pre-match predictions</dt>
@@ -433,15 +441,15 @@ export default async function SandRatingPage() {
             </p>
           </div>
         ) : (
-          <div className="site-lab site-lab--pending" role="status">
-            <p className="site-h3">
+          <Surface className="sr-pending" role="status" variant="first-light">
+            <p className="site-h4">
               The first audited run is not published yet.
             </p>
-            <p className="site-body">
+            <p className="site-meta">
               The method is live. Its numbers appear here once an audited
               walk-forward run completes.
             </p>
-          </div>
+          </Surface>
         )}
         <dl className="site-glossary">
           <div>
@@ -472,21 +480,23 @@ export default async function SandRatingPage() {
         aria-labelledby="rating-close-title"
         className="site-wrap site-section site-section--tight"
       >
-        <div className="site-final">
-          <h2 className="site-h2" id="rating-close-title">
+        <Surface className="site-closer" variant="golden-hour">
+          <SectionHeadline id="rating-close-title">
             Play a match. Get a number.
-          </h2>
-          <div className="site-actions">
-            <LinkButton href={siteLinks.findGame} variant="primary">
-              Find a game
-            </LinkButton>
-            <LinkButton href={siteLinks.addScore} variant="secondary">
-              Add a score
-            </LinkButton>
-          </div>
-          <ArrowLink href={siteLinks.rankings}>See the rankings</ArrowLink>
-        </div>
+          </SectionHeadline>
+          <p>
+            Find a game near you, then see where you stand in the{" "}
+            <Link className="sr-closer-link" href={siteLinks.rankings}>
+              rankings
+            </Link>
+            .
+          </p>
+          <LinkButton href={siteLinks.findGame} variant="light">
+            Find a game
+          </LinkButton>
+        </Surface>
       </section>
+      <SiteFab href={siteLinks.addScore} label="Add a score" />
     </main>
   );
 }
