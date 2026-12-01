@@ -1,3 +1,5 @@
+import { seesSetupDetail } from "@/components/shell/setup-words";
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import { Icon } from "@duna/ui/icons";
 import {
   Avatar,
@@ -5,7 +7,6 @@ import {
   buttonClassName,
   EmptyState,
   ErrorState,
-  NotConfigured,
   OfflineBanner,
   PaneTransition,
   Skeleton,
@@ -71,11 +72,10 @@ export function InboxBlockState({
       );
     case "not-configured":
       return (
-        <NotConfigured
+        <SetupNeeded
           compact
           feature={what.replace(/^\w/, (c) => c.toUpperCase())}
           needs="Duna Database"
-          owner={`an owner of ${organization}`}
         />
       );
     case "not-found":
@@ -171,7 +171,10 @@ export async function InboxScreen({ state }: { readonly state: InboxState }) {
     loadThreads(state),
     loadClubChannels(context.organizationId),
   ]);
-  const channels = channelStatuses(channelMap);
+  const channels = channelStatuses(
+    channelMap,
+    seesSetupDetail(context.session.roles),
+  );
   const view = composing || state.thread ? "thread" : "list";
   const listHref = inboxHref(state, {
     thread: undefined,

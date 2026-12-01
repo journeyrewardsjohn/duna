@@ -1,5 +1,6 @@
 "use server";
 
+import { notSetUpMessage } from "@/lib/setup-message";
 import type {
   trainingDrillsFiltersSchema,
   trainingDrillsInterpretInputSchema,
@@ -52,11 +53,21 @@ const notConfiguredWords: Record<string, string> = {
   saveListing:
     "Paid listings aren't set up yet: Duna hasn't set its store fee. Nothing was listed. A free listing works today.",
   purchase: "The drill store isn't available right now. Nothing was bought.",
-  interpretDrill:
-    "Writing the coaching notes needs Duna's AI, which isn't set up here yet. Nothing was changed.",
-  describeDrill:
-    "Describing a drill needs Duna's AI, which isn't set up here yet. Nothing was changed; you can draw the drill yourself.",
 };
+
+/** Said by role: only the owner or an admin reads what is missing. */
+const notSetUpByAction: Record<string, Parameters<typeof notSetUpMessage>[0]> =
+  {
+    interpretDrill: {
+      feature: "Duna writing the coaching notes",
+      needs: "Duna's AI service",
+    },
+    describeDrill: {
+      feature: "Describing a drill",
+      needs: "Duna's AI service",
+      nothing: "Nothing was changed; you can draw the drill yourself.",
+    },
+  };
 
 async function run<T>(
   action: string,
@@ -88,7 +99,9 @@ async function run<T>(
         code: "not-configured",
         message:
           notConfiguredWords[action] ??
-          "This isn't configured yet in this environment (it needs Duna Database). Nothing was changed.",
+          (await notSetUpMessage(
+            notSetUpByAction[action] ?? { needs: "Duna Database" },
+          )),
         reference: requestId,
       };
     }

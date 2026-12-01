@@ -17,7 +17,7 @@ const nextConfig = {
   ],
   experimental: {
     optimizePackageImports: ["lucide-react"],
-    // The web app has two root layouts, app/(legacy) and app/(next)
+    // The web app's root layout lives in a route group, app/(next)
     // (docs/design/web-shell.md), so an unmatched address is answered by
     // app/global-not-found.tsx.
     globalNotFound: true,

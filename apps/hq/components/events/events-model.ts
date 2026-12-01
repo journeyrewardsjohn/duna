@@ -853,7 +853,7 @@ export function weatherWords(
     case "location-required":
       return "No forecast: the place has no map location yet.";
     case "provider-required":
-      return "Weather isn't set up in this environment yet.";
+      return "The forecast isn't available for your club yet.";
     case "temporarily-unavailable":
       return "The forecast is unavailable right now.";
     default:

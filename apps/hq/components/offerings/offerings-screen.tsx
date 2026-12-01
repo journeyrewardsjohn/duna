@@ -1,9 +1,9 @@
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import { hqHref } from "@duna/core/hq-routes";
 import {
   Button,
   buttonClassName,
   ErrorState,
-  NotConfigured,
   ObjectHeader,
   OfflineBanner,
   type SubNavItem,
@@ -90,12 +90,10 @@ export function LoadedState({
       );
     case "not-configured":
       return (
-        <NotConfigured
-          canSetUp={false}
+        <SetupNeeded
           compact
           feature={what.replace(/^\w/, (c) => c.toUpperCase())}
-          needs="Duna Database connected in this environment"
-          owner="Duna support"
+          needs="Duna Database"
         />
       );
     case "not-found":

@@ -1,9 +1,9 @@
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import type { ReportsPeriodKey } from "@duna/api";
 import {
   Button,
   buttonClassName,
   ErrorState,
-  NotConfigured,
   OfflineBanner,
 } from "@duna/ui/tideline";
 import Link from "next/link";
@@ -112,12 +112,7 @@ export function ReportsBlockState({
       );
     case "not-configured":
       return (
-        <NotConfigured
-          compact
-          feature="Reports"
-          needs="the reports service"
-          owner={`an owner of ${organization}`}
-        />
+        <SetupNeeded compact feature="Reports" needs="the reports service" />
       );
     case "error":
       return (

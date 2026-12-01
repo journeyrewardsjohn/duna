@@ -1,5 +1,6 @@
 "use server";
 
+import { notSetUpMessage } from "@/lib/setup-message";
 import { log } from "@duna/observability";
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -58,9 +59,6 @@ const plainCodes = new Set([
   "TOO_MANY_REQUESTS",
 ]);
 
-const NOT_CONFIGURED =
-  "This needs Duna Database connected in this environment, which isn't set up yet. Nothing was changed.";
-
 /** Whether the error, or one of its causes, carries this domain code. */
 function hasCauseCode(error: unknown, wanted: string): boolean {
   let current: unknown = error;
@@ -118,7 +116,7 @@ async function run<T>(
       return {
         ok: false,
         code: "not-configured",
-        message: NOT_CONFIGURED,
+        message: await notSetUpMessage({ needs: "Duna Database" }),
         reference: requestId,
       };
     }

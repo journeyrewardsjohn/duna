@@ -6,13 +6,11 @@ import type {
   SuperAdminPersonProfile,
   AdminVisionOverview,
   AdminVideoOverview,
-  FeatureFlagCollection,
-  DemoDataControl,
   PlayerIntelligenceAdmin,
   PlayerIntelligenceDetail,
   SandDataOverview,
 } from "@duna/api";
-import type { OrganizationSummary, PersonSummary } from "@duna/core";
+import type { PersonSummary } from "@duna/core";
 import { Badge, Numeric } from "@duna/ui";
 import {
   Activity,
@@ -38,7 +36,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { AdminModule } from "./navigation";
-import { FeatureFlagControls } from "./feature-flag-controls";
 import { OrganizationCommissionControls } from "./organization-commission-controls";
 import { OrganizationPlanControls } from "./organization-plan-controls";
 import { OrganizationVideoAllowanceControls } from "./organization-video-allowance-controls";
@@ -514,9 +511,6 @@ export function AdminOrganizationDetailView({
 
 export function AdminPanel({
   module,
-  organizations,
-  featureFlags,
-  demoData,
   video,
   vision,
   people,
@@ -535,9 +529,6 @@ export function AdminPanel({
 }: {
   readonly module: AdminModule;
   readonly overview: AdminOverviewData;
-  readonly organizations: readonly OrganizationSummary[];
-  readonly featureFlags: FeatureFlagCollection;
-  readonly demoData: DemoDataControl;
   readonly video?: AdminVideoOverview;
   readonly vision?: AdminVisionOverview;
   readonly people?: SuperAdminPeopleOverview;
@@ -646,12 +637,6 @@ export function AdminPanel({
         <VideoAdminControls overview={video} />
       ) : module === "vision" && vision ? (
         <VisionModelAdmin overview={vision} />
-      ) : module === "flags" ? (
-        <FeatureFlagControls
-          collection={featureFlags}
-          demoData={demoData}
-          organizations={organizations}
-        />
       ) : (
         <p className="hq-empty">This tool has nothing to show yet.</p>
       )}

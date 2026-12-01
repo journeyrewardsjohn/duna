@@ -1,12 +1,12 @@
 "use client";
 
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import type { TrainingDrillsProposal } from "@duna/api";
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
   FeatureOff,
   Field,
-  NotConfigured,
   Notice,
   ProposalCard,
   RallyLoader,
@@ -82,11 +82,10 @@ export function DrillDescribe({
   }
   if (state === "not-configured") {
     return (
-      <NotConfigured
+      <SetupNeeded
         compact
         feature="Describing a drill"
         needs="Duna's AI service"
-        owner="Duna support"
       />
     );
   }

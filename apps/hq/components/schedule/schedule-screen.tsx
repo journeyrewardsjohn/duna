@@ -1099,6 +1099,7 @@ export function ScheduleScreen({
         </Button>
       </div>
       <Sheet
+        holdsInput={false}
         onOpenChange={(open) => setFiltersOpen(open)}
         open={filtersOpen}
         side="bottom"
@@ -1531,7 +1532,12 @@ function WhoIsFreeSheet({
     });
   }
   return (
-    <Sheet side={side} onOpenChange={(next) => !next && onClose()} open={open}>
+    <Sheet
+      holdsInput={false}
+      side={side}
+      onOpenChange={(next) => !next && onClose()}
+      open={open}
+    >
       {open ? (
         <SheetContent description={longDate(date)} title="Who is free">
           <div className="sch-form">

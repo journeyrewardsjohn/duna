@@ -1,0 +1,87 @@
+/*
+ * Live scoring of a match outside an event (`cs-*`, WEB-LAST): the set-up
+ * form and the set list under the score sheet's board. Tokens only.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .cs-sets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2) var(--td-space-4);
+      margin: 0;
+      padding: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      list-style: none;
+
+      & [data-current] {
+        color: var(--td-text);
+        font-weight: 600;
+      }
+    }
+
+    .cs-form {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-5);
+    }
+
+    .cs-step {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-4);
+      padding: var(--td-space-5);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+
+      @media (max-width: 767px) {
+        padding: var(--td-space-4);
+      }
+    }
+
+    .cs-teams {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-5);
+
+      @media (min-width: 768px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .cs-team {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      border: 0;
+
+      & legend {
+        padding: 0;
+        margin-block-end: var(--td-space-2);
+        font: var(--td-type-label);
+      }
+    }
+
+    .cs-select {
+      width: 100%;
+      min-height: 48px;
+      padding: 0 var(--td-space-3);
+      border: 1px solid var(--td-line-strong);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface);
+      color: var(--td-text);
+      font: var(--td-type-body);
+    }
+
+    .cs-note {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+  }
+}

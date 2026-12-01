@@ -171,8 +171,9 @@ export function NonMemberEntry({
         // scrolled out of view. Its content changes height at every step
         // (results arrive, a person is chosen, the review), and a scroll
         // that lands in that moment used to close it with the person's
-        // input. While it holds input only its own buttons close it.
-        dismissible={inline.hostProps.dismissible && !holdsInput}
+        // input. While it holds input only its own buttons close it (the
+        // shared rule; here the sheet says exactly when it holds input).
+        holdsInput={holdsInput}
         onOpenChange={setOpen}
         open={open}
       >

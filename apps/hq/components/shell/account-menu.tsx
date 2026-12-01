@@ -149,8 +149,8 @@ export function AccountMenu({
           </Button>
         ) : (
           <p className="td-meta hqs-account__note">
-            Sign-in is not set up on this server, so there is nothing to sign
-            out of.
+            This is a preview without sign-in, so there is nothing to sign out
+            of.
           </p>
         )}
       </PopoverContent>

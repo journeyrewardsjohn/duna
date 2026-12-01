@@ -86,45 +86,6 @@ test("wide, short homepages keep the hero clear of fixed navigation", async ({
   }
 });
 
-test("mobile public navigation opens as a full-screen product sheet", async ({
-  page,
-}) => {
-  for (const viewport of [
-    { width: 390, height: 844 },
-    { width: 1024, height: 768 },
-  ]) {
-    await page.setViewportSize(viewport);
-    // A page still on the legacy header (home, rankings and /avp are in app/(next)).
-    await page.goto("/checkout/sunset-open-qualifier");
-    await page.getByRole("button", { name: "Open navigation menu" }).click();
-
-    const sheet = page.getByRole("dialog", {
-      name: "Where do you want to go?",
-    });
-    await expect(sheet).toBeVisible();
-    await expect(
-      sheet.getByRole("link", { name: /Duna Player/ }),
-    ).toBeVisible();
-    await expect(sheet.getByRole("link", { name: /Duna HQ/ })).toBeVisible();
-    await expect(
-      sheet.getByRole("navigation", { name: "Mobile navigation" }),
-    ).toBeVisible();
-    await expect(
-      sheet.getByRole("button", { name: /Color theme/ }),
-    ).toBeVisible();
-
-    const bounds = await sheet.boundingBox();
-    expect(bounds?.x).toBeLessThanOrEqual(1);
-    expect(bounds?.y).toBeLessThanOrEqual(1);
-    expect(bounds?.width).toBeGreaterThanOrEqual(viewport.width - 2);
-    expect(bounds?.height).toBeGreaterThanOrEqual(viewport.height - 2);
-    await expectNoHorizontalOverflow(page);
-
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-  }
-});
-
 test("club and coach marketing keeps both operating paths clear", async ({
   page,
 }) => {
@@ -268,36 +229,20 @@ test("branded identity entry preserves the secure auth handoff", async ({
 test("light mode starts cleanly and the dark choice persists", async ({
   page,
 }) => {
-  // The legacy header carries the theme control (home and /avp are in app/(next)).
+  // The checkout page is on the design system's document like every other
+  // page: the boot script applies the stored choice before the first paint.
   await page.goto("/checkout/sunset-open-qualifier");
-  const mobileMenu = page.getByRole("button", {
-    name: "Open navigation menu",
-  });
-  const usesMobileNavigation = (page.viewportSize()?.width ?? 1_281) <= 1_180;
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.locator("html")).toHaveAttribute(
     "data-theme-preference",
     "system",
   );
-  if (usesMobileNavigation) {
-    await expect(mobileMenu).toBeVisible();
-    await mobileMenu.click();
-  }
-  const themeToggle = usesMobileNavigation
-    ? page
-        .getByRole("dialog", { name: "Where do you want to go?" })
-        .getByRole("button", { name: /Color theme:/ })
-    : page.getByRole("button", { name: /Color theme:/ }).first();
-  await themeToggle.click();
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-theme-preference",
-    "light",
-  );
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await themeToggle.click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.evaluate(() => localStorage.setItem("duna-theme", "dark"));
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(
+    page.getByRole("heading", { name: "Review your place on the sand." }),
+  ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 
@@ -308,9 +253,11 @@ test("paid checkout exposes a secure payment handoff and honest wallet state", a
   await expect(
     page.getByRole("heading", { name: "Join in a few clear steps." }),
   ).toBeVisible();
+  // The wallet cannot pay yet: it is shown as a fact, not as a control.
+  await expect(page.getByText("Use Duna Wallet")).toBeVisible();
   await expect(
     page.getByRole("checkbox", { name: /Use Duna Wallet/ }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: /Continue to payment/ }),
   ).toBeVisible();
@@ -406,26 +353,21 @@ test("tournament pages and checkout expose divisions, tickets, teams, and waiver
   await page.goto(
     "/app/checkout/sunset-open-qualifier?division=20000000-0000-4000-8000-000000000001",
   );
-  await expect(page.getByRole("tab", { name: /Play/ })).toBeVisible();
-  await expect(page.getByRole("tab", { name: /Attend/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /^Play/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /^Attend/ })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Complete your team" }),
   ).toBeVisible();
   const partner = page.getByLabel("Search Duna players");
   await partner.fill("Theo Park");
-  await page
-    .locator(".checkout-team-suggestions article")
-    .filter({ hasText: "Theo Park" })
-    .getByRole("button", { name: "Add" })
-    .click();
-  const weatherAgreement = page
-    .locator(".checkout-agreement-list article")
-    .filter({ hasText: "Weather and event policy" });
-  const weatherCheckbox = weatherAgreement.locator('input[type="checkbox"]');
-  await weatherAgreement.locator("label").click();
+  await page.getByRole("button", { name: "Add Theo Park" }).click();
+  const weatherCheckbox = page.getByRole("checkbox", {
+    name: "I agree to Weather and event policy",
+  });
+  await weatherCheckbox.click();
   await expect(weatherCheckbox).toBeChecked();
   const waiverAgreement = page
-    .locator(".checkout-agreement-list article")
+    .locator(".ck-doc")
     .filter({ hasText: "Participation waiver" });
   await expect(waiverAgreement).toHaveCount(0);
   await expect(
@@ -437,45 +379,38 @@ test("tournament pages and checkout expose divisions, tickets, teams, and waiver
     page.getByRole("button", { name: /Continue to payment/ }),
   ).toBeEnabled();
 
-  await page.getByRole("tab", { name: /Attend/ }).click();
+  await page.getByRole("radio", { name: /^Attend/ }).click();
   await page.getByLabel("Sunset Club").check();
   await expect(page.getByText(/Payment reserves the ticket/)).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 
-test("the live scorer (old design, /app/score/live) starts with a completed result and offers live scoring", async ({
+test("the live scorer (/app/score/live) sets up a match and points a finished result to Add a result", async ({
   page,
 }) => {
   await page.goto("/app/score/live");
   await expect(
-    page.getByRole("heading", { name: "How did you play?" }),
+    page.getByRole("heading", { level: 1, name: "Keep score live" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /Add a finished result/ }),
-  ).toHaveClass(/is-selected/);
+    page.getByRole("link", { name: "Add a finished result instead" }),
+  ).toHaveAttribute("href", "/app/score");
+  await page.getByText("3 v 3", { exact: true }).click();
+  await expect(page.getByLabel("Player 3")).toHaveCount(2);
+  await page.getByText("Sideout", { exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Record this match" }),
+    page.getByText("The serving order appears once both sides are complete."),
   ).toBeVisible();
-  await page.getByRole("button", { name: /3v3/ }).click();
-  await expect(page.getByText("Your side · 3 players")).toBeVisible();
-  await page.getByRole("button", { name: /Score it live/ }).click();
+  // Nothing starts until the players are chosen and everyone agreed.
+  await page.getByRole("button", { name: "Open the score sheet" }).click();
   await expect(
-    page.getByRole("button", { name: "Start live scoring" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Sideout" }).click();
-  await expect(page.getByRole("button", { name: "Sideout" })).toHaveClass(
-    /is-selected/,
-  );
-  await page
-    .getByRole("button", { name: /Add player Search Duna players/ })
-    .first()
-    .click();
-  await expect(
-    page.getByRole("dialog", { name: "Add a player" }),
+    page.getByText("Add 6 different players before continuing."),
   ).toBeVisible();
   await expect(
-    page.getByPlaceholder("Search by name, handle, or home market"),
-  ).toBeVisible();
+    page.getByRole("checkbox", {
+      name: "Everyone agreed to record this match",
+    }),
+  ).not.toBeChecked();
   await expectNoHorizontalOverflow(page);
 });
 
@@ -663,35 +598,7 @@ test("HQ, admin, and AI changes preserve explicit control", async ({
   ).toContainText("Standard court time");
   await expectNoHorizontalOverflow(page);
 
-  await page.goto(
-    `${hqBaseUrl}/setup/places/10000000-0000-4000-8000-000000000101/layout`,
-  );
-  await expect(page.getByText("Venue layout studio")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Player preview" }),
-  ).toBeVisible();
-  const addToLayout = page.getByRole("button", { name: "Add to layout" });
-  await expect(addToLayout).toBeVisible();
-  await addToLayout.click();
-  await page
-    .getByRole("button", { name: /Duna short court 16 × 8 m court/ })
-    .click();
-  const courtLayoutDialog = page.getByRole("dialog", {
-    name: "Add Duna short court",
-  });
-  await expect(courtLayoutDialog).toBeVisible();
-  await expect(
-    courtLayoutDialog.getByText("Visual court → real court"),
-  ).toBeVisible();
-  await courtLayoutDialog.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Publish & automation" }).click();
-  await expect(
-    page.getByRole("heading", { name: "AI Court Assignment" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Publish event map" }),
-  ).toBeVisible();
-  await expectNoHorizontalOverflow(page);
+  // The place layout studio has its own spec (hq-layout-studio.spec.ts).
 
   await page.goto(`${hqBaseUrl}/setup/places/create`);
   await expect(

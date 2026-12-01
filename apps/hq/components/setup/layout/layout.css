@@ -1,0 +1,664 @@
+/*
+ * The place layout studio (H-LAST-2) on the Duna Design System: the status
+ * band that says what visitors see, the tools, the drawing, and the panel
+ * for the selected element, everything on the layout, versions and an
+ * event's courts. Imported by app/(next)/(hq)/setup/layout.tsx. Tokens
+ * only, in the `hq` layer; container queries on the shell's `hqs-main`.
+ * The live colour appears only on a court with a match in play.
+ */
+@layer hq {
+  .td {
+    .lay {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+      padding-block: var(--td-space-4) var(--td-space-8);
+    }
+
+    .lay-quiet {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .lay-sub {
+      margin: 0;
+      padding: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .lay-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      align-items: center;
+      min-width: 0;
+    }
+
+    .lay-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--td-space-3);
+      align-items: start;
+    }
+
+    .lay-facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .lay-link {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--td-link);
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    /* What is published and what is on screen. */
+    .lay-status {
+      display: grid;
+      gap: var(--td-space-2);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+    }
+
+    .lay-status__line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      align-items: center;
+      margin: 0;
+      font: var(--td-type-body);
+
+      > span:first-of-type {
+        flex: 1 1 16rem;
+        min-width: 0;
+      }
+
+      > svg {
+        flex: none;
+        color: var(--td-text-2);
+      }
+    }
+
+    /* The tools. */
+    .lay-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      align-items: end;
+      min-width: 0;
+    }
+
+    .lay-tools__name {
+      flex: 1 1 12rem;
+      min-width: 10rem;
+      max-width: 22rem;
+    }
+
+    .lay-tools__end {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      margin-inline-start: auto;
+    }
+
+    /* The drawing and the panel beside it. */
+    .lay-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+      gap: var(--td-space-5);
+      align-items: start;
+      min-width: 0;
+    }
+
+    .lay[data-visitor-view] .lay-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lay-stage {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .lay-side {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .lay-under {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-3);
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .lay-nomap {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .lay-keys {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2) var(--td-space-4);
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+
+      > span {
+        display: inline-flex;
+        gap: var(--td-space-1);
+        align-items: center;
+      }
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      .lay-keys {
+        display: none;
+      }
+    }
+
+    .lay-canvas {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+
+      &:focus-visible {
+        outline: var(--td-focus-ring);
+        outline-offset: 2px;
+      }
+    }
+
+    .lay-canvas__svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      /* A drag moves an element or the map, never the page. */
+      touch-action: none;
+      user-select: none;
+    }
+
+    .lay-canvas__ground {
+      fill: var(--td-surface);
+    }
+
+    .lay-canvas__gridline {
+      fill: none;
+      stroke: var(--td-line-strong);
+      stroke-opacity: 0.7;
+      stroke-width: 1;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .lay-canvas__scale {
+      pointer-events: none;
+
+      rect {
+        fill: var(--td-surface);
+        opacity: 0.92;
+      }
+
+      path {
+        fill: none;
+        stroke: var(--td-text);
+      }
+
+      text {
+        fill: var(--td-text);
+        font-family: var(--td-font-sans);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    .lay-asset {
+      --lay-fill: var(--td-haze-300);
+      --lay-edge: var(--td-ink-800);
+      cursor: pointer;
+      outline: none;
+
+      &[data-movable] {
+        cursor: grab;
+      }
+    }
+
+    .lay-asset--sand {
+      --lay-fill: var(--td-dune-300);
+      --lay-edge: var(--td-hardwood-700);
+    }
+
+    .lay-asset--ticketed {
+      --lay-fill: var(--td-hardwood-200);
+      --lay-edge: var(--td-umber-700);
+    }
+
+    .lay-asset--amenity {
+      --lay-fill: var(--td-sea-100);
+      --lay-edge: var(--td-sea-700);
+    }
+
+    .lay-asset--service {
+      --lay-fill: var(--td-dusk-100);
+      --lay-edge: var(--td-dusk-700);
+    }
+
+    .lay-asset--restricted {
+      --lay-fill: var(--td-coral-100);
+      --lay-edge: var(--td-coral-700);
+    }
+
+    .lay-asset__buffer {
+      fill: var(--lay-fill);
+      fill-opacity: 0.35;
+      stroke: var(--lay-edge);
+      stroke-dasharray: 4 4;
+      stroke-opacity: 0.6;
+      stroke-width: 1;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .lay-asset__core {
+      fill: var(--lay-fill);
+      fill-opacity: 0.92;
+      stroke: var(--lay-edge);
+      stroke-width: 1.5;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .lay-asset[data-selected] .lay-asset__core {
+      stroke: var(--td-action);
+      stroke-width: 3;
+    }
+
+    .lay-asset:focus-visible .lay-asset__core {
+      stroke: var(--td-focus);
+      stroke-width: 4;
+    }
+
+    .lay-asset[data-live] .lay-asset__core {
+      stroke: var(--td-live);
+      stroke-width: 3;
+    }
+
+    .lay-asset[data-locked] .lay-asset__core {
+      stroke-dasharray: 2 3;
+    }
+
+    .lay-asset__label,
+    .lay-asset__name {
+      fill: var(--td-ink-950);
+      font-family: var(--td-font-sans);
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+
+    .lay-asset__label {
+      font-weight: 600;
+    }
+
+    .lay-asset__turn {
+      cursor: grab;
+    }
+
+    .lay-asset__turn-target {
+      fill: transparent;
+    }
+
+    .lay-asset__turn-handle {
+      fill: var(--td-surface);
+      stroke: var(--td-action);
+      stroke-width: 2;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .lay-score {
+      font: var(--td-type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Lists: everything on the layout, versions, plans. */
+    .lay-list,
+    .lay-versions,
+    .lay-inspect,
+    .lay-event,
+    .lay-plan,
+    .lay-floorplan,
+    .lay-proposal,
+    .lay-live,
+    .lay-missing {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .lay-side .lay-list,
+    .lay-side .lay-versions,
+    .lay-side .lay-inspect,
+    .lay-side .lay-event {
+      padding-block-start: var(--td-space-3);
+    }
+
+    .lay-list__items {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .lay-list__row,
+    .lay-add__item {
+      display: flex;
+      gap: var(--td-space-3);
+      align-items: center;
+      width: 100%;
+      min-height: var(--td-size-target);
+      padding: var(--td-space-2) var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface);
+      color: var(--td-text);
+      font: var(--td-type-body);
+      text-align: start;
+      cursor: pointer;
+
+      &:hover:not(:disabled) {
+        background: var(--td-surface-subtle);
+      }
+
+      &:focus-visible {
+        outline: var(--td-focus-ring);
+        outline-offset: 2px;
+      }
+
+      &[aria-pressed="true"],
+      &[aria-current="true"] {
+        border-color: var(--td-action);
+        background: var(--td-hq-nav-selected-wash);
+      }
+
+      &:disabled {
+        cursor: default;
+      }
+
+      > svg {
+        flex: none;
+        color: var(--td-text-2);
+      }
+    }
+
+    .lay-list__words {
+      display: grid;
+      flex: 1 1 0;
+      gap: 2px;
+      min-width: 0;
+
+      > strong {
+        overflow-wrap: anywhere;
+        font-weight: 600;
+      }
+    }
+
+    .lay-missing__row,
+    .lay-plan__row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2) var(--td-space-3);
+      align-items: center;
+      padding: var(--td-space-2) 0;
+      border-block-end: 1px solid var(--td-line);
+    }
+
+    .lay-swatch {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      border: 1.5px solid var(--td-ink-800);
+      border-radius: var(--td-radius-xs);
+      background: var(--td-haze-300);
+    }
+
+    .lay-swatch--sand {
+      border-color: var(--td-hardwood-700);
+      background: var(--td-dune-300);
+    }
+
+    .lay-swatch--ticketed {
+      border-color: var(--td-umber-700);
+      background: var(--td-hardwood-200);
+    }
+
+    .lay-swatch--amenity {
+      border-color: var(--td-sea-700);
+      background: var(--td-sea-100);
+    }
+
+    .lay-swatch--service {
+      border-color: var(--td-dusk-700);
+      background: var(--td-dusk-100);
+    }
+
+    .lay-swatch--restricted {
+      border-color: var(--td-coral-700);
+      background: var(--td-coral-100);
+    }
+
+    /* The selected element. */
+    .lay-inspect__head {
+      display: flex;
+      gap: var(--td-space-3);
+      align-items: center;
+    }
+
+    .lay-inspect__title {
+      margin: 0;
+      overflow-wrap: anywhere;
+      font: var(--td-type-heading-18);
+    }
+
+    .lay-fields {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+      margin: 0;
+      padding: var(--td-space-3) 0 0;
+      border: 0;
+      border-block-start: 1px solid var(--td-line);
+    }
+
+    .lay-move {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .lay-move__pad {
+      display: grid;
+      grid-template-areas:
+        ". up ."
+        "left . right"
+        ". down .";
+      grid-template-columns: repeat(3, var(--td-size-target));
+      gap: var(--td-space-1);
+      justify-content: start;
+    }
+
+    .lay-move__up {
+      grid-area: up;
+
+      svg {
+        rotate: 180deg;
+      }
+    }
+
+    .lay-move__left {
+      grid-area: left;
+    }
+
+    .lay-move__right {
+      grid-area: right;
+    }
+
+    .lay-move__down {
+      grid-area: down;
+    }
+
+    .lay-turn,
+    .lay-form {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .lay-form--narrow {
+      width: min(100%, 24rem);
+      text-align: start;
+    }
+
+    .lay-turn__quick {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .lay-priorities {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .lay-priority {
+      display: grid;
+      gap: var(--td-space-2);
+      padding-block-end: var(--td-space-3);
+      border-block-end: 1px solid var(--td-line);
+    }
+
+    /* Adding. */
+    .lay-add,
+    .lay-publish {
+      width: min(100%, 44rem);
+    }
+
+    .lay-add__group {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .lay-add__list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    /* Review and publish. */
+    .lay-publish__body,
+    .lay-publish__block {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .lay-publish__preview .lay-canvas__svg {
+      max-height: 40vh;
+    }
+
+    .lay-publish__changes {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding-inline-start: var(--td-space-5);
+      font: var(--td-type-body);
+    }
+
+    /* The floor plan. */
+    .lay-upload {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .lay-upload__input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+
+      &:focus-visible + span {
+        outline: var(--td-focus-ring);
+        outline-offset: 2px;
+      }
+
+      &:disabled {
+        cursor: default;
+      }
+    }
+
+    .lay-proposal {
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+
+      p {
+        margin: 0;
+      }
+    }
+
+    /* Beside a long panel the drawing stays in view. */
+    @container hqs-main (min-width: 961px) {
+      .lay-stage {
+        position: sticky;
+        top: calc(var(--td-hq-top-bar) + var(--td-space-4));
+      }
+    }
+
+    @container hqs-main (max-width: 960px) {
+      .lay-body {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @container hqs-main (max-width: 560px) {
+      .lay-pair {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .lay-tools__end {
+        width: 100%;
+        margin-inline-start: 0;
+
+        > * {
+          flex: 1 1 auto;
+        }
+      }
+
+      .lay-tools__name {
+        flex-basis: 100%;
+        max-width: none;
+      }
+    }
+  }
+}

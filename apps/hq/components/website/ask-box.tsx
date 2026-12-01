@@ -1,10 +1,10 @@
 "use client";
 
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import {
   Button,
   FeatureOff,
   Field,
-  NotConfigured,
   Notice,
   ProposalCard,
   RallyLoader,
@@ -78,11 +78,10 @@ export function AskBox({
     );
   if (!view.setup.generation)
     return (
-      <NotConfigured
+      <SetupNeeded
         compact
         feature="Asking Duna for website changes"
         needs="Duna's AI service"
-        owner="Duna support"
       />
     );
 

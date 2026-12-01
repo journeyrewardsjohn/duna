@@ -241,9 +241,47 @@ test.describe("Desk: scorekeepers", () => {
       await expect(
         dialog.getByRole("button", { name: "Review" }),
       ).toBeEnabled();
+      // It holds a typed reason now: Escape asks before it closes.
       await page.keyboard.press("Escape");
+      await expect(dialog).toContainText("Close this?");
+      await dialog.getByRole("button", { name: "Keep editing" }).click();
+      await expect(dialog.getByLabel("Why")).toHaveValue(
+        "The score sheet is behind.",
+      );
+      await page.keyboard.press("Escape");
+      await dialog
+        .getByRole("button", { name: "Close without saving" })
+        .click();
       await expect(dialog).toBeHidden();
     }
+  });
+
+  test("the officiating-team picker keeps a typed search until it is closed on purpose", async ({
+    page,
+  }) => {
+    await as(page, "club-owner");
+    await open(page, `/events/${live}/desk`);
+    const panel = await court(page, "Court 7");
+    await panel
+      .getByRole("region", { name: "Scoring" })
+      .getByRole("button", { name: /^(Change|Assign one)$/ })
+      .click();
+    const dialog = dialogOf(page);
+    const search = dialog.getByRole("searchbox", { name: "Find a team" });
+    await search.fill("ma");
+    // Escape and a press outside ask first; the search is still there.
+    await page.keyboard.press("Escape");
+    await expect(dialog).toContainText("Close this?");
+    await expect(search).toHaveValue("ma");
+    await dialog.getByRole("button", { name: "Keep editing" }).click();
+    await page.mouse.click(4, 4);
+    await expect(dialog).toContainText("Close this?");
+    await expect(search).toHaveValue("ma");
+    await dialog
+      .getByRole("button", { name: "Close", exact: true })
+      .last()
+      .click();
+    await expect(dialog).toBeHidden();
   });
 
   test("a coach reads who keeps score and has none of the actions", async ({

@@ -1,3 +1,4 @@
+import { SetupNeeded } from "@/components/shell/setup-needed";
 import { hqHref } from "@duna/core/hq-routes";
 import {
   Avatar,
@@ -5,7 +6,6 @@ import {
   buttonClassName,
   EmptyState,
   ErrorState,
-  NotConfigured,
   ObjectHeader,
   OfflineBanner,
   Skeleton,
@@ -60,11 +60,10 @@ export function PeopleBlockState({
       );
     case "not-configured":
       return (
-        <NotConfigured
+        <SetupNeeded
           compact
           feature={what.replace(/^\w/, (c) => c.toUpperCase())}
           needs="Duna Database"
-          owner={`an owner of ${organization}`}
         />
       );
     case "not-found":

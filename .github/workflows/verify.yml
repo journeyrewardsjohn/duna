@@ -139,18 +139,46 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Decide whether the web apps are affected
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Browser tests always run on main. On pull requests they are skipped
+          # only when every changed file belongs to the native apps or is
+          # documentation: nothing the web apps, the API or the shared packages
+          # are built from.
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "Not a pull request: running."; exit 0
+          fi
+          if ! git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "Could not fetch base: running."; exit 0
+          fi
+          changed="$(git diff --name-only "$BASE_SHA" HEAD || echo UNKNOWN)"
+          echo "Changed files:"; echo "$changed"
+          relevant="$(echo "$changed" | grep -Ev '^(docs/|apps/player/|apps/pro/|.*\.md$)' | grep -v '^$' || true)"
+          if [ -n "$relevant" ] || [ "$changed" = "UNKNOWN" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "Web-relevant changes found: running."
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "Only native apps or documents changed: skipping browser tests."
+          fi
+
       - name: Install pnpm
+        if: steps.scope.outputs.run == 'true'
         uses: pnpm/action-setup@v4
         with:
           version: 11.9.0
 
       - name: Install Node.js
+        if: steps.scope.outputs.run == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 24.21.0
           cache: pnpm
 
       - name: Restore Turborepo cache
+        if: steps.scope.outputs.run == 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -163,28 +191,34 @@ jobs:
             turbo-e2e-${{ runner.os }}-
 
       - name: Install dependencies
+        if: steps.scope.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Install test browser
+        if: steps.scope.outputs.run == 'true'
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Build HQ agent
+        if: steps.scope.outputs.run == 'true'
         run: pnpm --filter @duna/hq build:agent
 
       - name: Build
+        if: steps.scope.outputs.run == 'true'
         run: pnpm build
 
       - name: Browser tests (desktop, tablet, phone)
+        if: steps.scope.outputs.run == 'true'
         run: pnpm test:e2e
 
       # Reporting only: lists persona journeys that still have no passing test.
       # It cannot fail the job by itself.
       - name: Persona coverage
+        if: steps.scope.outputs.run == 'true'
         continue-on-error: true
         run: pnpm test:personas:coverage --gaps >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save browser QA evidence
-        if: always()
+        if: always() && steps.scope.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: browser-qa
@@ -208,18 +242,46 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Decide whether the web apps are affected
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Browser tests always run on main. On pull requests they are skipped
+          # only when every changed file belongs to the native apps or is
+          # documentation: nothing the web apps, the API or the shared packages
+          # are built from.
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "Not a pull request: running."; exit 0
+          fi
+          if ! git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "Could not fetch base: running."; exit 0
+          fi
+          changed="$(git diff --name-only "$BASE_SHA" HEAD || echo UNKNOWN)"
+          echo "Changed files:"; echo "$changed"
+          relevant="$(echo "$changed" | grep -Ev '^(docs/|apps/player/|apps/pro/|.*\.md$)' | grep -v '^$' || true)"
+          if [ -n "$relevant" ] || [ "$changed" = "UNKNOWN" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "Web-relevant changes found: running."
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "Only native apps or documents changed: skipping browser tests."
+          fi
+
       - name: Install pnpm
+        if: steps.scope.outputs.run == 'true'
         uses: pnpm/action-setup@v4
         with:
           version: 11.9.0
 
       - name: Install Node.js
+        if: steps.scope.outputs.run == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 24.21.0
           cache: pnpm
 
       - name: Restore Turborepo cache
+        if: steps.scope.outputs.run == 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -231,22 +293,27 @@ jobs:
             turbo-gallery-${{ runner.os }}-
 
       - name: Install dependencies
+        if: steps.scope.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Install test browser
+        if: steps.scope.outputs.run == 'true'
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Build HQ agent
+        if: steps.scope.outputs.run == 'true'
         run: pnpm --filter @duna/hq build:agent
 
       - name: Build HQ
+        if: steps.scope.outputs.run == 'true'
         run: pnpm --filter @duna/hq build
 
       - name: Gallery browser tests
+        if: steps.scope.outputs.run == 'true'
         run: pnpm test:e2e:gallery
 
       - name: Save browser QA evidence
-        if: always()
+        if: always() && steps.scope.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: gallery-qa

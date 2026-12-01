@@ -284,6 +284,60 @@ test("search opens with Cmd K or Ctrl K in the admin frame and in the shell", as
   }
 });
 
+test.describe("Feature flags (Super Admin)", () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(
+      testInfo.project.name === "tablet",
+      "Desktop and phone cover the admin layouts.",
+    );
+  });
+
+  test("a flag is created only with a reason, after a question that names the audit log", async ({
+    page,
+  }) => {
+    await asStaff(page);
+    await page.goto(`${hq}/admin/flags`);
+    await expect(
+      page.getByRole("heading", { name: "Feature flags", level: 1 }),
+    ).toBeVisible();
+    // On the new shell, with the demo dataset's state said in words.
+    await expect(page.locator(".adm")).toHaveCount(1);
+    await expect(page.getByRole("region", { name: "Demo data" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Create a flag" }).click();
+    const dialog = page.getByRole("dialog").last();
+    await dialog.getByLabel("Flag key").fill("website.workspace");
+    await dialog.getByRole("button", { name: "Review" }).click();
+    await expect(dialog).toContainText(
+      "Give a reason of at least 10 characters.",
+    );
+    await dialog
+      .getByLabel("Reason")
+      .fill("Pausing the website workspace for a fix.");
+    // It holds typed input now: Escape asks before it closes.
+    await page.keyboard.press("Escape");
+    await expect(dialog).toContainText("Close this?");
+    await dialog.getByRole("button", { name: "Keep editing" }).click();
+    await dialog.getByRole("button", { name: "Review" }).click();
+    const question = page
+      .getByRole("alertdialog")
+      .or(page.getByRole("dialog"))
+      .last();
+    await expect(question).toContainText("Create website.workspace, off?");
+    await expect(question).toContainText("Everywhere");
+    await expect(question).toContainText("go to the audit log");
+    await question.getByRole("button", { name: "Go back" }).click();
+    await expect(dialog.getByLabel("Reason")).toHaveValue(
+      "Pausing the website workspace for a fix.",
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
+  });
+});
+
 test.describe("Duna Admin refuses people who are not staff", () => {
   test.beforeEach(({}, testInfo) => {
     test.skip(
@@ -303,6 +357,7 @@ test.describe("Duna Admin refuses people who are not staff", () => {
     "/admin/audit",
     "/admin/health",
     "/admin/stream-services",
+    "/admin/flags",
   ];
 
   for (const persona of [undefined, "club-owner"]) {
