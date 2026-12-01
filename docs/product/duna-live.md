@@ -541,6 +541,55 @@ Browser tests: `tests/e2e/site-live-2.spec.ts`. Pure rules and their tests:
 - A scorer sees only their court and only the score sheet. No money is read
   or shown; the walk-in sheet takes the cash amount a person typed.
 
+### The apps on LIVE-API-2 (M-LIVE-2)
+
+**One score sheet.** The Player and Pro show the same sheet (`ScoreSheet`
+and `useScorekeeper`, `@duna/ui/native`), on `player.live.scoring.*` with
+`surface: "player"` or `"pro"`. The queue of unsent points, the words for a
+refusal and for a turn that ended, and an in-memory server for preview
+builds and tests are `@duna/tideline-core/scorekeeper`. A point is shown at
+once, stored on the phone (`duna.scorekeeper.v1:<match>`) and sent in order;
+a batch keeps its key until answered; a turn the club ended leaves unsent
+points that can only be put aside (kept under
+`duna.scorekeeper.aside.v1:<match>`, never sent). Pro's old path
+(`operator.startMatchScoring` / `appendMatchEvents` and its queue) is
+deleted for event matches; the courtside scorer for matches outside an
+event is unchanged.
+
+**Player** (`apps/player/src/features/event-day/`)
+
+- "Keep score" on a match when `scoring.state` allows it (route
+  `eventScore`, `duna://events/<slug>/matches/<id>/score`), otherwise the
+  refusal in words. A member's or a player's final score says "Waiting for
+  the other team or the desk to confirm"; the team it waits on confirms it
+  on the match (`player.confirmMatch`).
+- Every match shows the set in play turning over, the last points
+  (`public.live.matchScoring`), who keeps score as returned, the activity
+  line and "Corrected <time>" (also on the day's rows). A `result-corrected`
+  notice opens the match with the notice's words; `final-placing` opens the
+  final results.
+- Entry shows "Members only" with the memberships and the club's page. The
+  server answers "may this person enter" for the person and their own
+  juniors only, so a teammate is covered by the rule in words and by their
+  own refusal when they claim their place.
+- Event day ends with the person's placing; "Final results" (route
+  `eventResults`, `duna://events/<slug>/results`) shows placings per
+  division, the prize table, the total prize pool and, after confirmation,
+  the prize beside a placing.
+
+**Pro** (`apps/pro/src/features/live/`, `live/event/`)
+
+- Courts: who keeps score on each court and in what capacity, the last
+  points, and Take over scoring, Remove scorekeeper, Lock to staff and
+  Override score for people who record results (`can.recordResults`).
+- "Event" on Courts: Correct a result (preview, Replay / Let it stand, who
+  is told, apply; the preview runs again when the event moved), the
+  corrections list, Finish event, Confirm results, Reopen results (owner),
+  Prize awards (who is owed what, mark paid with how; the club pays winners
+  itself) and Add a non-member. Which rows show is `eventActions`
+  (`event-roles.ts`), from the desk's `can`, whether the server returned
+  `awards`, and the signed-in role; a coach and a scorer get none.
+
 ## Built: scorekeepers and point-by-point scoring (LIVE-API-2, item 1)
 
 Code: `packages/api/src/services/live/scorekeeper.ts` (who keeps score),

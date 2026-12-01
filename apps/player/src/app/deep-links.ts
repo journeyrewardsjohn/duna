@@ -44,12 +44,18 @@ export type PlayerDeepLink =
       /** `players`: the event's player search. */
       readonly view: "day" | "players";
     }
-  /** A match of an event (M-NAV): `duna://events/<slug>/matches/<id>`. */
+  /**
+   * A match of an event (M-NAV): `duna://events/<slug>/matches/<id>`, and
+   * its score sheet (M-LIVE-2): `…/matches/<id>/score`.
+   */
   | {
       readonly kind: "event-match";
       readonly slug: string;
       readonly matchId: string;
+      readonly view?: "score";
     }
+  /** An event's final results (M-LIVE-2): `duna://events/<slug>/results`. */
+  | { readonly kind: "event-results"; readonly slug: string }
   | {
       readonly kind: "live-activity";
       readonly tab: LiveActivityDestination;
@@ -111,12 +117,19 @@ export function parsePlayerDeepLink(
     url?.match(/^duna:\/\/events\/([^/?#]+)\/matches\/([^/?#]+)/) ??
     url?.match(/^https?:\/\/[^/]+\/events\/([^/?#]+)\/matches\/([^/?#]+)/);
   if (eventMatch?.[1] && eventMatch[2]) {
+    const score = /\/matches\/[^/?#]+\/score(?:[/?#]|$)/.test(url ?? "");
     return {
       kind: "event-match",
       slug: eventMatch[1],
       matchId: eventMatch[2],
+      ...(score ? { view: "score" as const } : {}),
     };
   }
+  const eventResults =
+    url?.match(/^duna:\/\/events\/([^/?#]+)\/results(?:[/?#]|$)/) ??
+    url?.match(/^https?:\/\/[^/]+\/events\/([^/?#]+)\/results(?:[/?#]|$)/);
+  if (eventResults?.[1])
+    return { kind: "event-results", slug: eventResults[1] };
   // Every Duna Live notice (event live, up soon, court changed, time
   // changed, called to court, result and next) links to the event's day.
   const eventDay =
@@ -187,11 +200,19 @@ export function deepLinkNavigation(link: PlayerDeepLink): ShellAction | null {
         route: link.view === "players" ? "eventPlayers" : "eventDay",
         targetId: safeDecode(link.slug),
       };
-    case "event-match":
-      // Opened cold, the match sits on its event's day.
+    case "event-results":
+      // Opened cold, the results sit on the event's day.
       return {
         type: "open",
-        route: "eventMatch",
+        route: "eventResults",
+        targetId: safeDecode(link.slug),
+      };
+    case "event-match":
+      // Opened cold, the match sits on its event's day (and its score
+      // sheet on the match).
+      return {
+        type: "open",
+        route: link.view === "score" ? "eventScore" : "eventMatch",
         targetId: safeDecode(link.slug),
         subject: safeDecode(link.matchId),
       };
@@ -247,6 +268,16 @@ export function internalPathTarget(href: string): InternalPathTarget {
       return { kind: "browser" };
     }
   }
+  const liveResults = path.match(/^\/events\/([^/?#]+)\/results(?:[/?#]|$)/);
+  if (liveResults?.[1])
+    return {
+      kind: "navigate",
+      action: {
+        type: "open",
+        route: "eventResults",
+        targetId: safeDecode(liveResults[1]),
+      },
+    };
   const liveMatch = path.match(/^\/events\/([^/?#]+)\/matches\/([^/?#]+)/);
   if (liveMatch?.[1] && liveMatch[2])
     return {

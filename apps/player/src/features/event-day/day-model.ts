@@ -311,6 +311,8 @@ export interface DayRow {
   readonly detail: string;
   readonly status: { readonly tone: StatusTone; readonly text: string };
   readonly state: "done" | "now" | "upcoming";
+  /** "Corrected 2:14 PM": the club corrected this result (M-LIVE-2). */
+  readonly corrected?: string;
 }
 
 function rowStatus(
@@ -371,7 +373,22 @@ export function dayRows(day: PlayerEventDay): DayRow[] {
           title: match.heat
             ? match.label
             : sideName(opponentSide(match, entry.team?.id)),
-          detail: where,
+          detail: match.corrected
+            ? [
+                where,
+                `Corrected ${clockText(match.corrected.at, day.event.timezone)}`,
+                match.corrected.afterPlay
+                  ? "Result corrected after play"
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : where,
+          ...(match.corrected
+            ? {
+                corrected: `Corrected ${clockText(match.corrected.at, day.event.timezone)}`,
+              }
+            : {}),
           status: rowStatus(match, entry.team?.id, isNext),
           state: FINISHED.has(match.state)
             ? "done"

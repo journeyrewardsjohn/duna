@@ -43,6 +43,17 @@ export {
   type SearchRunner,
   type SearchView,
 } from "./live-search";
+// Keeping score of an event match (M-LIVE-2): one sheet for both apps. The
+// queue, the words and the in-memory server are `@duna/tideline-core`.
+export { ScoreSheet, type ScoreSheetProps } from "./ScoreSheet";
+export { useScorekeeper } from "./use-scorekeeper";
+export type {
+  Scorekeeper,
+  ScorekeeperOptions,
+  ScorekeeperPhase,
+} from "./use-scorekeeper";
+export * from "@duna/tideline-core/scorekeeper";
+export * from "@duna/tideline-core/scorekeeper-memory";
 export {
   bracketLayout,
   bracketMatchLabel,

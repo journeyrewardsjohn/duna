@@ -1,8 +1,3 @@
-import {
-  foldScore,
-  standardBeachFormat,
-  type ScoreEvent,
-} from "@duna/league-engine";
 import { describe, expect, it } from "vitest";
 import {
   actionsFor,
@@ -23,44 +18,24 @@ import {
 } from "./preview-desk";
 import { previewWords } from "./result-words";
 import {
-  acknowledge,
-  enqueue,
-  keepMine,
-  nextBatch,
-  pointEndsMatch,
-  queueFromServer,
-  reconcile,
-  summarize,
-  summaryText,
-  type ScoreQueue,
-  type ServerLog,
-} from "./score-queue";
+  acknowledgeBatch,
+  enqueueEntry,
+  nextScoreBatch,
+  pointOutcome,
+  queueFromLog,
+} from "@duna/tideline-core/scorekeeper";
+import {
+  keeperActions,
+  keeperConfirm,
+  keeperLine,
+  keeperView,
+  parseSetScore,
+  pointLogWords,
+} from "./scorekeeper-model";
+import { previewScoring, scoreEngine } from "./scoring";
 import { canCallPlayer, staffFacts, staffStatus } from "./find-player-model";
-import { seedEvents } from "./seed-events";
 
 const NOW = Date.parse("2026-11-30T18:32:00.000Z");
-
-const rally = (id: string, winner: "A" | "B"): ScoreEvent => ({
-  id,
-  type: "rally-won",
-  winner,
-  occurredAt: "2026-11-30T18:00:00.000Z",
-});
-const server = (
-  events: readonly ScoreEvent[],
-  deviceId = "this",
-): ServerLog => ({
-  deviceId,
-  events,
-  nextSequence: events.length + 1,
-  nextMonotonicCounter: events.length + 1,
-});
-const start: ScoreEvent = {
-  id: "start",
-  type: "match-started",
-  initialServer: "A",
-  occurredAt: "2026-11-30T18:00:00.000Z",
-};
 
 describe("courts, from the desk", () => {
   const desk = previewDesk("director", NOW);
@@ -79,7 +54,8 @@ describe("courts, from the desk", () => {
     ]);
     expect(rows[0]).toMatchObject({
       title: "Ortega / Lim v Haas / Brandt",
-      detail: "Open Semi-final 1, set 2",
+      detail:
+        "Open Semi-final 1, set 2 · Mara Lewis keeping score (officiating team)",
       score: "18, 17",
       primary: "score",
     });
@@ -217,175 +193,6 @@ describe("roles", () => {
   });
 });
 
-describe("the score queue: ordering", () => {
-  it("entries take consecutive sequences and are sent oldest first", () => {
-    let queue = queueFromServer(server([start]));
-    for (const [index, side] of (["A", "B", "A"] as const).entries())
-      queue = enqueue(queue, rally(`r${index}`, side));
-    expect(queue.pending.map((entry) => entry.sequence)).toEqual([2, 3, 4]);
-    expect(queue.pending.map((entry) => entry.monotonicCounter)).toEqual([
-      2, 3, 4,
-    ]);
-    const shuffled: ScoreQueue = {
-      ...queue,
-      pending: [queue.pending[2]!, queue.pending[0]!, queue.pending[1]!],
-    };
-    expect(nextBatch(shuffled).map((entry) => entry.event.id)).toEqual([
-      "r0",
-      "r1",
-      "r2",
-    ]);
-    expect(nextBatch(queue, 2).map((entry) => entry.sequence)).toEqual([2, 3]);
-  });
-
-  it("an accepted batch leaves later entries waiting, still in order", () => {
-    let queue = queueFromServer(server([start]));
-    queue = enqueue(queue, rally("r0", "A"));
-    queue = enqueue(queue, rally("r1", "B"));
-    // The server took r0 while r1 and a new point were made.
-    queue = enqueue(queue, rally("r2", "A"));
-    const after = acknowledge(queue, server([start, rally("r0", "A")]));
-    expect(after.pending.map((entry) => entry.event.id)).toEqual(["r1", "r2"]);
-    expect(after.events.map((event) => event.id)).toEqual([
-      "start",
-      "r0",
-      "r1",
-      "r2",
-    ]);
-    expect(after.nextSequence).toBe(5);
-    const done = acknowledge(
-      after,
-      server([start, rally("r0", "A"), rally("r1", "B"), rally("r2", "A")]),
-    );
-    expect(done.pending).toEqual([]);
-    expect(done.nextSequence).toBe(5);
-  });
-});
-
-describe("the score queue: the conflict rule", () => {
-  const base = [start, rally("s1", "A"), rally("s2", "B")];
-  const offline = (): ScoreQueue => {
-    let queue = queueFromServer(server(base));
-    queue = enqueue(queue, rally("m1", "A"));
-    return enqueue(queue, rally("m2", "A"));
-  };
-
-  it("nothing saved and this device scoring: clean", () => {
-    expect(reconcile(null, server(base), "this").kind).toBe("clean");
-  });
-
-  it("waiting entries that continue the server's log are resumed, in order", () => {
-    const outcome = reconcile(offline(), server(base), "this");
-    expect(outcome.kind).toBe("resume");
-    expect(
-      outcome.kind === "resume" &&
-        outcome.queue.pending.map((entry) => entry.sequence),
-    ).toEqual([4, 5]);
-  });
-
-  it("another device scoring: its score stands and this phone's cannot be forced", () => {
-    const outcome = reconcile(offline(), server(base, "other"), "this");
-    expect(outcome).toMatchObject({
-      kind: "conflict",
-      reason: "other-device",
-      canKeepMine: false,
-    });
-    expect(reconcile(null, server(base, "other"), "this")).toMatchObject({
-      kind: "conflict",
-      reason: "other-device",
-    });
-  });
-
-  it("the server moved on without these entries: a person chooses", () => {
-    const theirs = server([...base, rally("t1", "B")]);
-    const outcome = reconcile(offline(), theirs, "this");
-    expect(outcome).toMatchObject({
-      kind: "conflict",
-      reason: "moved-on",
-      canKeepMine: true,
-    });
-    if (outcome.kind !== "conflict") throw new Error("expected a conflict");
-    expect(
-      summaryText(summarize(outcome.mine.events, standardBeachFormat)),
-    ).toBe("3-1");
-    expect(
-      summaryText(summarize(outcome.theirs.events, standardBeachFormat)),
-    ).toBe("1-2");
-  });
-
-  it("\"keep this phone's score\" takes back what was sent since and ends on this phone's score", () => {
-    const theirs = server([...base, rally("t1", "B"), rally("t2", "B")]);
-    const outcome = reconcile(offline(), theirs, "this");
-    if (outcome.kind !== "conflict") throw new Error("expected a conflict");
-    let ids = 0;
-    const kept = keepMine(outcome.mine, theirs, {
-      id: () => `new-${(ids += 1)}`,
-      now: () => "2026-11-30T18:30:00.000Z",
-    });
-    // Two undos (one per point sent since), then this phone's two points.
-    expect(kept.pending.map((entry) => entry.event.type)).toEqual([
-      "undo",
-      "undo",
-      "rally-won",
-      "rally-won",
-    ]);
-    expect(kept.pending.map((entry) => entry.sequence)).toEqual([6, 7, 8, 9]);
-    const folded = foldScore(kept.events, standardBeachFormat);
-    expect([folded.sets[0]?.a, folded.sets[0]?.b]).toEqual([3, 1]);
-  });
-
-  it("cannot keep this phone's score when the server's log no longer begins with it", () => {
-    const rewritten = server([start, rally("x1", "B"), rally("x2", "B")]);
-    expect(reconcile(offline(), rewritten, "this")).toMatchObject({
-      kind: "conflict",
-      reason: "moved-on",
-      canKeepMine: false,
-    });
-  });
-});
-
-describe("the score sheet's score", () => {
-  it("folds a log into sets, the set in play and who won", () => {
-    const events = seedEvents([
-      [21, 17],
-      [18, 17],
-    ]);
-    const summary = summarize(events, standardBeachFormat);
-    expect(summary).toMatchObject({
-      setsWon: [1, 0],
-      current: [18, 17],
-      setNumber: 2,
-      complete: false,
-    });
-    expect(summaryText(summary)).toBe("21-17, 18-17");
-  });
-
-  it("knows the point that ends the match, so it can ask first", () => {
-    const events = seedEvents([
-      [21, 17],
-      [20, 17],
-    ]);
-    expect(pointEndsMatch(events, standardBeachFormat, "A")).toBe(true);
-    expect(pointEndsMatch(events, standardBeachFormat, "B")).toBe(false);
-    expect(
-      pointEndsMatch(seedEvents([[20, 17]]), standardBeachFormat, "A"),
-    ).toBe(false);
-  });
-
-  it("says what a result advances, from the preview", () => {
-    const desk = previewDesk("director", NOW);
-    const words = previewWords(previewResultPreview(desk, "pv-m1", "A"), "UTC");
-    expect(words.headline).toBe("Ortega / Lim win Semi-final 1.");
-    expect(words.advances).toHaveLength(1);
-    expect(words.advances[0]).toMatch(
-      /^Championship gets Ortega \/ Lim \(Court 1, /,
-    );
-    expect(words.blocked).toEqual([]);
-    const none = previewWords(previewResultPreview(desk, "pv-m4", "B"), "UTC");
-    expect(none.notes).toContain("No later match changes.");
-  });
-});
-
 describe("find a player, for staff", () => {
   const desk = previewDesk("director", NOW, new Set(["call:pv-m3"]));
 
@@ -458,5 +265,185 @@ describe("reach: the club's event today", () => {
     expect(clubEventsToday([{ ...session, status: "cancelled" }], NOW)).toEqual(
       [],
     );
+  });
+});
+
+describe("the score sheet's result", () => {
+  it("says what a result advances, from the preview", () => {
+    const desk = previewDesk("director", NOW);
+    const words = previewWords(previewResultPreview(desk, "pv-m1", "A"), "UTC");
+    expect(words.headline).toBe("Ortega / Lim win Semi-final 1.");
+    expect(words.advances).toHaveLength(1);
+    expect(words.advances[0]).toMatch(
+      /^Championship gets Ortega \/ Lim \(Court 1, /,
+    );
+    expect(words.blocked).toEqual([]);
+    const none = previewWords(previewResultPreview(desk, "pv-m4", "B"), "UTC");
+    expect(none.notes).toContain("No later match changes.");
+  });
+});
+
+describe("scorekeepers on the desk (M-LIVE-2)", () => {
+  const desk = previewDesk("director", NOW);
+  const rows = courtRows(desk, NOW);
+  const court1 = rows.find((row) => row.courtLabel === "1")!;
+  const court4 = rows.find((row) => row.courtLabel === "4")!;
+  const tz = desk.event.timezone;
+
+  it("says who keeps score on each court and in what capacity", () => {
+    expect(court1.detail).toContain(
+      "Mara Lewis keeping score (officiating team)",
+    );
+    // Hidden from event search: the capacity alone.
+    expect(court4.detail).toContain("A player in the match keeping score");
+    const view = keeperView(court1.match, tz)!;
+    expect(view.who).toBe("Mara Lewis");
+    expect(view.capacity).toBe("officiating team");
+    expect(view.detail).toMatch(/^From the Player app\. Last heard /);
+    expect(keeperLine({ ...court1.match!, scorekeeper: undefined }, tz)).toBe(
+      "Nobody is keeping score",
+    );
+  });
+
+  it("gives the club its four actions, and only where they apply", () => {
+    expect(keeperActions(court1.match, desk.can)).toEqual([
+      "take-over",
+      "remove",
+      "lock",
+      "override",
+    ]);
+    // Locked already: unlock instead of lock.
+    expect(keeperActions(court4.match, desk.can)).toContain("unlock");
+    // Staff already keep it: nothing to take over.
+    expect(
+      keeperActions(
+        {
+          ...court1.match!,
+          scorekeeper: { displayName: "Dana Cole", capacity: "staff" },
+        },
+        desk.can,
+      ),
+    ).toEqual(["remove", "lock", "override"]);
+    // A finished event: none.
+    expect(keeperActions(court1.match, desk.can, "finished")).toEqual([]);
+  });
+
+  it("a coach, the front desk and a scorer get none of them", () => {
+    const none = {
+      assignCourts: false,
+      recordResults: false,
+      callTeams: false,
+      delay: false,
+      score: false,
+    };
+    // Coach: reads the day, changes nothing.
+    expect(keeperActions(court1.match, none)).toEqual([]);
+    // Front desk: sessions:write without matches:score.
+    expect(
+      keeperActions(court1.match, {
+        ...none,
+        assignCourts: true,
+        callTeams: true,
+        delay: true,
+      }),
+    ).toEqual([]);
+    // Scorer: matches:score only.
+    expect(keeperActions(court1.match, { ...none, score: true })).toEqual([]);
+    expect(keeperActions(court1.match, previewDesk("scorer", NOW).can)).toEqual(
+      [],
+    );
+  });
+
+  it("each confirmation says what the other person will see", () => {
+    const over = keeperConfirm("take-over", court1.match!, tz);
+    expect(over.description).toContain(
+      'Mara Lewis sees "The club has taken over scoring"',
+    );
+    expect(over.description).toContain("can only be put aside");
+    expect(over.reasonRequired).toBe(false);
+    expect(keeperConfirm("remove", court1.match!, tz).description).toContain(
+      "Nobody keeps score until someone starts again",
+    );
+    expect(keeperConfirm("lock", court1.match!, tz).description).toContain(
+      "Mara Lewis is removed",
+    );
+    // Never a name the server did not give.
+    expect(keeperConfirm("override", court4.match!, tz).description).toContain(
+      "A player in the match keeps their turn",
+    );
+    for (const action of ["remove", "lock", "unlock", "override"] as const)
+      expect(keeperConfirm(action, court1.match!, tz).reasonRequired).toBe(
+        true,
+      );
+  });
+
+  it("reads an override's numbers and the point log", () => {
+    expect(parseSetScore("18", "17")).toEqual({ a: 18, b: 17 });
+    expect(parseSetScore("", "17")).toBeNull();
+    expect(parseSetScore("1x", "2")).toBeNull();
+    expect(
+      pointLogWords([{ winner: "A" }, { winner: "B" }], {
+        a: "Ortega / Lim",
+        b: "Haas / Brandt",
+      }),
+    ).toBe("Last 2 points: Ortega / Lim, Haas / Brandt.");
+    expect(pointLogWords([], { a: "A", b: "B" })).toBeNull();
+  });
+
+  it("a finished event offers no score sheet and no call to court", () => {
+    for (const row of rows) {
+      expect(actionsFor(row, desk.can, "confirmed")).toEqual([]);
+      const finished = actionsFor(row, desk.can, "finished");
+      expect(finished).not.toContain("score");
+      expect(finished).not.toContain("call");
+    }
+  });
+});
+
+describe("the score sheet on the shared queue (M-LIVE-2)", () => {
+  it("staff keep score with surface pro and their final score stands", async () => {
+    const desk = previewDesk("director", NOW);
+    const match = courtRows(desk, NOW).find(
+      (row) => row.courtLabel === "1",
+    )!.match!;
+    const { api } = previewScoring("final", match);
+    const state = await api.state({ matchId: match.id, deviceId: "d" });
+    if (!state.changed) throw new Error("expected the sheet");
+    expect(state.you.capacity).toBe("staff");
+    expect(pointOutcome(scoreEngine, state.events, state.format, "A")).toBe(
+      "match",
+    );
+    const preview = await api.endMatchPreview({
+      matchId: match.id,
+      how: { kind: "point", winner: "A" },
+    });
+    expect(preview.standsAtOnce).toBe(true);
+    let queue = enqueueEntry(
+      queueFromLog(match.id, state.events, state),
+      scoreEngine.point(
+        "A",
+        "10000000-0000-4000-8000-000000000001",
+        new Date(NOW).toISOString(),
+      ),
+    );
+    const batch = nextScoreBatch(
+      queue,
+      () => "20000000-0000-4000-8000-000000000001",
+    )!;
+    const answer = await api.recordPoint({
+      matchId: match.id,
+      deviceId: "d",
+      surface: "pro",
+      entries: batch.entries,
+      idempotencyKey: batch.key,
+    });
+    queue = acknowledgeBatch(
+      batch.queue,
+      ["10000000-0000-4000-8000-000000000001"],
+      answer,
+    );
+    expect(answer.ended).toBe(true);
+    expect(answer.matchStatus).toBe("decided");
+    expect(queue.pending).toHaveLength(0);
   });
 });

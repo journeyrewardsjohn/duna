@@ -13,6 +13,8 @@ import { PlansScreen } from "../features/calendar/PlansScreen";
 import { EventDayScreen } from "../features/event-day/EventDayScreen";
 import { EventMatchScreen } from "../features/event-day/EventMatchScreen";
 import { EventPlayerScreen } from "../features/event-day/EventPlayerScreen";
+import { EventResultsScreen } from "../features/event-day/EventResultsScreen";
+import { EventScoreScreen } from "../features/event-day/EventScoreScreen";
 import { FindPlayerScreen } from "../features/event-day/FindPlayerScreen";
 import { TrainingScreen } from "../features/training/TrainingScreen";
 import { FindCoachScreen } from "../features/coaches/FindCoachScreen";
@@ -72,6 +74,10 @@ export const SCREENS = {
   eventMatch: (entry) => (
     <EventMatchScreen key={`${entry.targetId}:${entry.subject}`} />
   ),
+  eventScore: (entry) => (
+    <EventScoreScreen key={`${entry.targetId}:${entry.subject}`} />
+  ),
+  eventResults: (entry) => <EventResultsScreen key={entry.targetId} />,
   score: (entry, shell) => (
     <AddResultScreen
       draft={shell.scoreDraft}

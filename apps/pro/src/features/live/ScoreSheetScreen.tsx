@@ -1,54 +1,50 @@
 /**
- * The score sheet (M-LIVE): two large targets, one per team, sized for sun,
- * sand and a moving thumb; Undo always one tap; a final score asks once,
- * showing what it advances (`recordMatchResultPreview`), before it moves the
- * bracket. A director can also end the match by hand (a stopped match, a
- * score kept on paper, a correction).
+ * The score sheet (M-LIVE, M-LIVE-2). Staff keep score on the same sheet as
+ * the Player (`ScoreSheet`, `@duna/ui/native`) and the same procedures
+ * (`player.live.scoring.*`, `surface: "pro"`): a large target per team, Undo,
+ * End set, End match with who advances, Stop; points without signal wait on
+ * the phone and go in order; a turn that ended is said in words and unsent
+ * points can only be put aside. The sheet says who holds a match and why
+ * this person cannot.
  *
- * Scoring is the existing courtside scoring and its on-device queue
- * (`use-court-scoring.ts`): entries without signal say "Waiting to send" and
- * go in order; two devices that disagree are shown side by side and a person
- * chooses which stands.
+ * A director can also end a match by hand (a stopped match, a score kept on
+ * paper): the sets, what it advances (`recordMatchResultPreview`) and why.
+ * Changing a result that stands is "Correct a result" on Courts.
  */
+import * as Crypto from "expo-crypto";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-  type LayoutChangeEvent,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   ErrorState,
   Icon,
-  LoadingState,
-  NumberRoll,
-  PermissionDeniedState,
-  Rise,
-  StatusChip,
+  isScoringPreview,
+  ScoreSheet,
   Text,
   Title,
   useHaptics,
+  useScorekeeper,
   useTheme,
+  type ScoringPreview,
 } from "@duna/ui/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProRuntime } from "../../../runtime";
+import { loadDeviceId } from "../courtside/device-id";
+import { peekDevParam } from "../dev/dev-params";
 import { ConfirmSheet } from "../session/ConfirmSheet";
 import { DunaTextInput } from "../session/duna-text";
+import { classifyFailure } from "../session/failure";
 import { ActionButton, Notice } from "../session/parts";
 import { PreviewBlock, useResultPreview } from "./CourtActions";
-import { ReasonField, TeamMarks } from "./parts";
+import { ReasonField } from "./parts";
 import {
-  pointEndsMatch,
-  resultSets,
-  summaryText,
-  type ScoreSummary,
-} from "./score-queue";
+  previewScoring,
+  scoreEngine,
+  scoringApi,
+  scoringStorage,
+} from "./scoring";
 import type { LiveDesk, LiveMatchCard } from "./types";
-import { useCourtScoring, type CourtScoring } from "./use-court-scoring";
 import { useDesk } from "./use-desk";
 
-const WIDE = 700;
 const END_REASONS = ["Final score", "Stopped early", "Score kept on paper"];
 
 function findMatch(
@@ -61,177 +57,6 @@ function findMatch(
     ...desk.queue.map((entry) => entry.match),
     ...desk.needsDecision,
   ].find((match) => match?.id === matchId);
-}
-
-function SendChip({ scoring }: { readonly scoring: CourtScoring }) {
-  const haptics = useHaptics();
-  if (scoring.send === "sent")
-    return (
-      <StatusChip tone="ok">
-        {scoring.summary.complete ? "Final score sent" : "Sent"}
-      </StatusChip>
-    );
-  return (
-    <Pressable
-      accessibilityHint="Tries to send now"
-      accessibilityRole="button"
-      hitSlop={10}
-      onPress={() => {
-        haptics.selection();
-        scoring.sendNow();
-      }}
-      testID="score-waiting"
-    >
-      <StatusChip tone={scoring.send === "waiting" ? "warn" : "neutral"}>
-        {scoring.send === "waiting"
-          ? `Waiting to send: ${scoring.waiting}`
-          : "Sending"}
-      </StatusChip>
-    </Pressable>
-  );
-}
-
-function Target({
-  side,
-  team,
-  score,
-  setsWon,
-  disabled,
-  wide,
-  onPoint,
-}: {
-  readonly side: "A" | "B";
-  readonly team: string;
-  readonly score: number;
-  readonly setsWon: number;
-  readonly disabled: boolean;
-  readonly wide: boolean;
-  readonly onPoint: () => void;
-}) {
-  const { colors, tokens } = useTheme();
-  const haptics = useHaptics();
-  return (
-    <Pressable
-      accessibilityHint="Adds one point"
-      accessibilityLabel={`${team}, ${score}. Sets won ${setsWon}.`}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={() => {
-        haptics.pointScored();
-        onPoint();
-      }}
-      style={({ pressed }) => [
-        styles.target,
-        {
-          borderRadius: tokens.radius["2xl"],
-          borderColor: pressed ? colors.text : colors["line-strong"],
-          backgroundColor: pressed ? colors["surface-raised"] : colors.surface,
-          opacity: disabled ? 0.55 : 1,
-          padding: tokens.space["4"],
-        },
-        wide ? null : styles.targetRow,
-      ]}
-      testID={`score-target-${side}`}
-    >
-      <View style={[wide ? styles.center : styles.flex, { gap: 6 }]}>
-        <TeamMarks ground={colors.surface} name={team} size={36} />
-        <Text
-          numberOfLines={2}
-          style={wide ? styles.centerText : null}
-          variant="phone-heading"
-        >
-          {team}
-        </Text>
-        <Text tone="text-2" variant="phone-meta">
-          {`Sets ${setsWon} · tap to add a point`}
-        </Text>
-      </View>
-      <NumberRoll
-        announce
-        family="mono"
-        label={team}
-        maxFontSizeMultiplier={1.2}
-        style={wide ? styles.scoreWide : styles.score}
-        value={score}
-        variant="display"
-      />
-    </Pressable>
-  );
-}
-
-function ConflictCard({ scoring }: { readonly scoring: CourtScoring }) {
-  const { colors, tokens } = useTheme();
-  const conflict = scoring.conflict;
-  if (!conflict) return null;
-  const other = conflict.otherName ?? "another device";
-  const line = (label: string, summary: ScoreSummary) => (
-    <View style={styles.conflictLine}>
-      <Text style={styles.flex} variant="phone-body">
-        {label}
-      </Text>
-      <Text family="mono" tabular variant="heading-20">
-        {summaryText(summary)}
-      </Text>
-    </View>
-  );
-  return (
-    <Rise>
-      <View
-        accessibilityLiveRegion="assertive"
-        style={{
-          gap: tokens.space["3"],
-          padding: tokens.space["4"],
-          borderRadius: tokens.radius["2xl"],
-          backgroundColor: colors["warning-wash"],
-        }}
-        testID="score-conflict"
-      >
-        <View style={styles.row}>
-          <Icon name="alert" size="control" tone="warning" />
-          <Text style={styles.flex} variant="phone-heading">
-            {conflict.reason === "other-device"
-              ? "Another device is scoring this match"
-              : "Two scores for this match"}
-          </Text>
-        </View>
-        <Text variant="phone-body">
-          {conflict.reason === "other-device"
-            ? `This match is being scored by ${other}. Only one device can score a match, so that score stands.`
-            : `While this phone had no signal, ${other} sent a score too. Which one stands?`}
-        </Text>
-        {line(
-          conflict.waiting
-            ? `This phone (${conflict.waiting} not sent)`
-            : "This phone",
-          conflict.mine,
-        )}
-        {line(`Sent by ${other}`, conflict.theirs)}
-        {conflict.canKeepMine ? (
-          <ActionButton
-            kind="primary"
-            label="Keep this phone's score"
-            hint="Takes back what was sent since, then sends this phone's points"
-            onPress={() => scoring.resolve("mine")}
-            testID="conflict-keep-mine"
-          />
-        ) : null}
-        <ActionButton
-          kind={conflict.canKeepMine ? "secondary" : "primary"}
-          label="Keep the sent score"
-          hint="Puts this phone's unsent points aside"
-          onPress={() => scoring.resolve("theirs")}
-          testID="conflict-keep-theirs"
-        />
-        {conflict.canKeepMine ? null : (
-          <Text tone="text-2" variant="phone-meta">
-            If the sent score is wrong, a director can end the match with the
-            right score: it is kept with its reason.
-          </Text>
-        )}
-      </View>
-    </Rise>
-  );
 }
 
 /** A director ends the match by hand: the sets, what advances, why. */
@@ -425,7 +250,8 @@ export function ScoreSheetScreen({
 }) {
   const insets = useSafeAreaInsets();
   const { colors, tokens } = useTheme();
-  const { mode } = useProRuntime();
+  const { client, mode } = useProRuntime();
+  const preview = mode === "preview";
   const deskData = useDesk(sessionId);
   const desk = deskData.desk;
   const match = findMatch(desk, matchId);
@@ -438,351 +264,246 @@ export function ScoreSheetScreen({
     match?.state === "result-pending" ||
     match?.state === "disputed" ||
     match?.state === "decided";
-  const scoring = useCourtScoring({
+  const finished =
+    desk?.event.phase === "finished" || desk?.event.phase === "confirmed";
+  const [deviceId, setDeviceId] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    void (preview ? Promise.resolve("pv-device") : loadDeviceId()).then(
+      (id) => {
+        if (active) setDeviceId(id);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [preview]);
+  const step = preview ? peekDevParam("step") : undefined;
+  const scenario: ScoringPreview = isScoringPreview(step)
+    ? step
+    : step === "conflict"
+      ? "displaced"
+      : "keeping";
+  const source = useMemo(() => {
+    if (!preview)
+      return {
+        api: client ? scoringApi(client) : null,
+        storage: scoringStorage,
+      };
+    return previewScoring(
+      scenario,
+      match ?? {
+        id: matchId ?? "pv-m1",
+        label: "Semi-final 1",
+        divisionName: "Open",
+        state: "live",
+        sideA: { team: { id: "pv-a", name: "Ortega / Lim" } },
+        sideB: { team: { id: "pv-b", name: "Haas / Brandt" } },
+      },
+    );
+    // The preview's server lives as long as the sheet.
+  }, [client, matchId, preview, scenario, Boolean(match)]);
+  const sheet = useScorekeeper({
+    api: source.api,
     matchId: byHand ? undefined : matchId,
-    ...(match
-      ? { started: match.state === "live" || match.state === "stopped" }
-      : {}),
-    ...(names ? { names } : {}),
+    deviceId,
+    surface: "pro",
+    engine: scoreEngine,
+    storage: source.storage,
+    newId: Crypto.randomUUID,
+    report: (error, event) =>
+      classifyFailure(error, `pro.${event}`).reference ?? "unknown",
+    // Staff who open a court's sheet keep its score at once, when allowed.
+    claimOnOpen: Boolean(desk?.can.score) && !preview,
   });
-  const [width, setWidth] = useState(0);
-  const [finalSide, setFinalSide] = useState<"A" | "B" | null>(null);
   const [endOpen, setEndOpen] = useState(endFirst);
-  const [ended, setEnded] = useState(false);
-  const wide = width >= WIDE;
-  const { summary } = scoring;
   const canRecord = Boolean(desk?.can.recordResults && match);
-  const teamA = names?.a ?? scoring.teamA;
-  const teamB = names?.b ?? scoring.teamB;
-
-  // What the final point would make the score, for the bracket check.
-  const finalSets = useMemo(() => {
-    if (!finalSide) return undefined;
-    const played = summary.sets.map(([a, b]) => [a, b] as [number, number]);
-    const index = summary.setNumber - 1;
-    const current = played[index] ?? [0, 0];
-    played[index] =
-      finalSide === "A"
-        ? [current[0] + 1, current[1]]
-        : [current[0], current[1] + 1];
-    return played.filter(([a, b]) => a + b > 0);
-  }, [finalSide, summary]);
-  const finalCheck = useResultPreview(
-    desk ?? ({} as LiveDesk),
-    canRecord && finalSide ? matchId : undefined,
-    finalSets ? { kind: "score", sets: finalSets } : undefined,
-    finalSide ?? undefined,
-  );
-
-  const point = (side: "A" | "B") => {
-    if (pointEndsMatch(scoring.events, scoring.format, side)) {
-      setFinalSide(side);
-      return;
-    }
-    scoring.point(side);
+  const done = () => {
+    deskData.refresh();
+    onClose();
   };
-
-  const done = ended || summary.complete;
-  const meta = [
-    match?.court?.name ?? scoring.venue,
-    match ? `${match.divisionName} ${match.label}` : undefined,
-    done ? "Final" : `Set ${summary.setNumber}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const earlier = summary.sets
-    .slice(0, summary.setNumber - 1)
-    .filter(([a, b]) => a + b > 0);
-
-  const head = (
-    <View style={{ gap: tokens.space["2"] }}>
-      <View style={styles.headRow}>
-        <Pressable
-          accessibilityLabel="Back to Courts"
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={onClose}
-          style={styles.back}
-          testID="score-back"
-        >
-          <Icon name="chevron-left" size="control" />
-          <Text variant="phone-body" weight={600}>
-            Courts
-          </Text>
-        </Pressable>
-        {byHand || scoring.phase !== "ready" || scoring.conflict ? null : (
-          <SendChip scoring={scoring} />
-        )}
-      </View>
-      <Title size={24}>Score sheet</Title>
-      <Text tone="text-2" variant="phone-meta">
-        {meta}
+  const top = (
+    <Pressable
+      accessibilityLabel="Back to Courts"
+      accessibilityRole="button"
+      hitSlop={8}
+      onPress={onClose}
+      style={styles.back}
+      testID="score-back"
+    >
+      <Icon color={colors["on-sf"]} name="chevron-left" size="control" />
+      <Text
+        style={{ color: colors["on-sf"] }}
+        variant="phone-body"
+        weight={600}
+      >
+        Courts
       </Text>
-    </View>
+    </Pressable>
   );
-
-  let body;
-  if (!matchId) {
-    body = (
-      <ErrorState
-        text="Go back and choose a match from Courts."
-        title="No match chosen"
+  const endSheet =
+    desk && match && names ? (
+      <EndMatchSheet
+        desk={desk}
+        initial={
+          byHand
+            ? (match.score?.sets ?? [])
+            : [...sheet.score.earlier, sheet.score.points].filter(
+                ([a, b]) => a + b > 0,
+              )
+        }
+        match={match}
+        names={names}
+        onClose={() => setEndOpen(false)}
+        onDone={done}
+        visible={endOpen}
       />
-    );
-  } else if (byHand && match && desk) {
-    body = (
-      <View style={{ gap: tokens.space["4"] }}>
-        <Notice
-          text={
-            canRecord
-              ? `${teamA} v ${teamB}: ${
-                  (match.score?.sets ?? [])
-                    .map(([a, b]) => `${a}-${b}`)
-                    .join(", ") || "no score"
-                }. End the match to make a result stand; it advances the bracket.`
-              : "A director decides this result."
-          }
-          title={
-            match.state === "disputed"
-              ? "A player disputed this score"
-              : match.state === "decided"
-                ? "This match has a result"
-                : "The players reported a score nobody confirmed"
-          }
-          tone="warning"
-        />
-        {canRecord ? (
-          <ActionButton
-            icon="trophy"
-            kind="primary"
-            label={
-              match.state === "decided" ? "Correct the result" : "End match"
-            }
-            onPress={() => setEndOpen(true)}
-            testID="score-end-by-hand"
-          />
-        ) : null}
-      </View>
-    );
-  } else if (scoring.phase === "opening") {
-    body = (
-      <LoadingState label="Opening the score sheet" loading skeleton="card" />
-    );
-  } else if (scoring.phase === "failed") {
-    body =
-      scoring.failure?.kind === "denied" ? (
-        <PermissionDeniedState
-          what="the score sheet for this match"
-          who="a director at your club"
-        />
-      ) : (
-        <ErrorState
-          onRetry={scoring.retry}
-          reference={scoring.failure?.reference}
-          text={
-            scoring.failure?.kind === "offline"
-              ? "No connection. The score sheet needs signal once to open a match; after that it works without."
-              : (scoring.failure?.message ??
-                "The match could not be opened for scoring.")
-          }
-          title="Could not open the score sheet"
-        />
-      );
-  } else {
-    body = (
-      <>
-        <ConflictCard scoring={scoring} />
-        {done ? (
-          <Rise>
-            <Notice
-              testID="score-ended"
-              text={`${summary.winner === "B" ? teamB : teamA} win ${summaryText(summary)}. ${
-                scoring.send === "sent"
-                  ? "Both teams are told their next court."
-                  : "The final point is waiting to send; the bracket moves when it does."
-              }`}
-              title={
-                scoring.send === "sent"
-                  ? "Score saved. Bracket updated."
-                  : "Match ended on this phone"
-              }
-              tone="positive"
-            />
-          </Rise>
-        ) : null}
-        <View
-          style={[
-            styles.targets,
-            wide ? styles.targetsWide : null,
-            { gap: tokens.space["3"] },
-          ]}
+    ) : null;
+
+  // A reported, disputed or decided score, or no match: the director's page.
+  if (!matchId || (byHand && match && desk) || finished) {
+    return (
+      <View
+        style={[styles.fill, { backgroundColor: colors.ground }]}
+        testID="score-sheet"
+      >
+        <ScrollView
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingTop: insets.top + tokens.space["2"],
+            paddingBottom: insets.bottom + tokens.space["4"],
+            paddingLeft: insets.left + tokens.space["4"],
+            paddingRight: insets.right + tokens.space["4"],
+            gap: tokens.space["4"],
+          }}
         >
-          <Target
-            disabled={done || Boolean(scoring.conflict)}
-            onPoint={() => point("A")}
-            score={summary.current[0]}
-            setsWon={summary.setsWon[0]}
-            side="A"
-            team={teamA}
-            wide={wide}
-          />
-          <Target
-            disabled={done || Boolean(scoring.conflict)}
-            onPoint={() => point("B")}
-            score={summary.current[1]}
-            setsWon={summary.setsWon[1]}
-            side="B"
-            team={teamB}
-            wide={wide}
-          />
-        </View>
-        {earlier.length ? (
-          <Text tabular tone="text-2" variant="phone-meta">
-            {earlier
-              .map(([a, b], index) => `Set ${index + 1}: ${a}-${b}`)
-              .join("   ")}
-          </Text>
-        ) : null}
-        {scoring.send === "waiting" && !scoring.conflict ? (
-          <Text tone="text-2" variant="phone-meta">
-            No signal. Points are kept on this phone and sent in order when it
-            returns. Keep scoring.
-          </Text>
-        ) : null}
-        {scoring.failure ? (
-          <Notice
-            text={
-              scoring.failure.message ??
-              `The server did not take the last points. Reference ${scoring.failure.reference ?? "unknown"}.`
-            }
-            title="Some points were not accepted"
-            tone="danger"
-          />
-        ) : null}
-        <View style={[styles.row, { gap: tokens.space["2"] }]}>
-          <ActionButton
-            disabled={!scoring.canUndo || done}
-            icon="undo"
-            label="Undo"
-            onPress={scoring.undo}
-            style={styles.flex}
-            testID="score-undo"
-          />
-          {done ? (
-            <ActionButton
-              kind="primary"
-              label="Back to Courts"
-              onPress={onClose}
-              style={styles.flex}
-              testID="score-done"
+          <Pressable
+            accessibilityLabel="Back to Courts"
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={onClose}
+            style={styles.back}
+            testID="score-back"
+          >
+            <Icon name="chevron-left" size="control" />
+            <Text variant="phone-body" weight={600}>
+              Courts
+            </Text>
+          </Pressable>
+          <Title size={24}>Score sheet</Title>
+          {!matchId ? (
+            <ErrorState
+              text="Go back and choose a match from Courts."
+              title="No match chosen"
             />
-          ) : canRecord ? (
-            <ActionButton
-              icon="trophy"
-              label="End match"
-              onPress={() => setEndOpen(true)}
-              style={styles.flex}
-              testID="score-end"
+          ) : !match ? (
+            <Notice
+              text="This event is finished, so scoring is closed."
+              title="Scoring is closed"
+              tone="info"
             />
-          ) : null}
-        </View>
-      </>
+          ) : (
+            <View style={{ gap: tokens.space["4"] }}>
+              <Notice
+                text={
+                  canRecord
+                    ? `${names?.a ?? "Team A"} v ${names?.b ?? "Team B"}: ${
+                        (match.score?.sets ?? [])
+                          .map(([a, b]) => `${a}-${b}`)
+                          .join(", ") || "no score"
+                      }. ${
+                        match.state === "decided"
+                          ? "To change it, use Correct a result on Courts: it shows what changes for other teams first."
+                          : "End the match to make a result stand; it advances the bracket."
+                      }`
+                    : "A director decides this result."
+                }
+                title={
+                  finished && !byHand
+                    ? "The event is finished: scoring is closed"
+                    : match.state === "disputed"
+                      ? "A player disputed this score"
+                      : match.state === "decided"
+                        ? "This match has a result"
+                        : "The players reported a score nobody confirmed"
+                }
+                tone={match.state === "decided" ? "info" : "warning"}
+              />
+              {canRecord && match.state !== "decided" ? (
+                <ActionButton
+                  icon="trophy"
+                  kind="primary"
+                  label="End match"
+                  onPress={() => setEndOpen(true)}
+                  testID="score-end-by-hand"
+                />
+              ) : null}
+            </View>
+          )}
+        </ScrollView>
+        {endSheet}
+      </View>
     );
   }
 
+  const ask = preview
+    ? scenario === "final"
+      ? ("final" as const)
+      : scenario === "end-set" ||
+          scenario === "end-match" ||
+          scenario === "release"
+        ? scenario
+        : undefined
+    : undefined;
   return (
-    <View
-      onLayout={(event: LayoutChangeEvent) =>
-        setWidth(event.nativeEvent.layout.width)
-      }
-      style={[styles.fill, { backgroundColor: colors.ground }]}
-      testID="score-sheet"
-    >
-      <ScrollView
-        contentContainerStyle={{
-          flexGrow: 1,
-          paddingTop: insets.top + tokens.space["2"],
-          paddingBottom: insets.bottom + tokens.space["4"],
-          paddingLeft: insets.left + tokens.space["4"],
-          paddingRight: insets.right + tokens.space["4"],
-          gap: tokens.space["4"],
-        }}
-      >
-        {head}
-        {mode === "preview" ? (
-          <Text tone="text-2" variant="micro">
-            Preview: example match, nothing is sent.
-          </Text>
-        ) : null}
-        {body}
-      </ScrollView>
-      {finalSide ? (
-        <ConfirmSheet
-          cancelLabel="Keep playing"
-          description={`${finalSide === "A" ? teamA : teamB} win ${(
-            finalSets ?? []
-          )
-            .map(([a, b]) => `${a}-${b}`)
-            .join(
-              ", ",
-            )}. This point ends the match, advances the bracket and tells both teams their next court.`}
-          event="pro.live.final-point.failed"
-          onClose={() => setFinalSide(null)}
-          perform={async () => {
-            scoring.point(finalSide);
-          }}
-          testID="final-point-sheet"
-          tier={2}
-          title="End the match?"
-          verb="End match"
-          visible
-        >
-          {canRecord && desk ? (
-            <PreviewBlock
-              failure={finalCheck.failure}
-              onRetry={finalCheck.retry}
-              preview={finalCheck.preview}
-              timezone={desk.event.timezone}
-            />
-          ) : (
-            <Text tone="text-2" variant="phone-meta">
-              The winner goes to the next round. The director sees it on the
-              desk at once.
-            </Text>
-          )}
-        </ConfirmSheet>
-      ) : null}
-      {desk && match && names ? (
-        <EndMatchSheet
-          desk={desk}
-          initial={byHand ? (match.score?.sets ?? []) : resultSets(summary)}
-          match={match}
-          names={names}
-          onClose={() => setEndOpen(false)}
-          onDone={() => {
-            setEnded(true);
-            deskData.refresh();
-            onClose();
-          }}
-          visible={endOpen}
-        />
-      ) : null}
+    <View style={styles.fill}>
+      <ScoreSheet
+        doneLabel="Back to Courts"
+        insets={insets}
+        onDone={done}
+        sheet={sheet}
+        signedOutText="Sign in to Duna Pro to keep score."
+        top={top}
+        {...(preview
+          ? { note: "Preview: example match, nothing is sent." }
+          : {})}
+        {...(ask ? { openOn: ask } : {})}
+        extra={
+          canRecord && sheet.phase !== "loading" && sheet.phase !== "failed" ? (
+            <Pressable
+              accessibilityHint="Record the result yourself, with a reason: a stopped match, a score kept on paper"
+              accessibilityLabel="End match by hand"
+              accessibilityRole="button"
+              onPress={() => setEndOpen(true)}
+              style={({ pressed }) => [
+                styles.byHand,
+                {
+                  borderColor: colors["glass-edge"],
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}
+              testID="score-end"
+            >
+              <Icon color={colors["on-sf"]} name="trophy" size="control" />
+              <Text
+                style={{ color: colors["on-sf"] }}
+                variant="phone-body"
+                weight={600}
+              >
+                End match by hand
+              </Text>
+            </Pressable>
+          ) : null
+        }
+      />
+      {endSheet}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: "row", alignItems: "center" },
-  center: { alignItems: "center" },
-  centerText: { textAlign: "center" },
-  headRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: 44,
-  },
   back: {
     flexDirection: "row",
     alignItems: "center",
@@ -791,19 +512,16 @@ const styles = StyleSheet.create({
     marginLeft: -6,
     paddingRight: 8,
   },
-  targets: { flex: 1, minHeight: 320 },
-  targetsWide: { flexDirection: "row", minHeight: 360 },
-  target: {
-    flex: 1,
-    borderWidth: 1.5,
+  byHand: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
+    gap: 8,
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 16,
   },
-  targetRow: { flexDirection: "row", justifyContent: "space-between" },
-  score: { fontSize: 84, lineHeight: 92 },
-  scoreWide: { fontSize: 120, lineHeight: 130 },
-  conflictLine: { flexDirection: "row", alignItems: "center", gap: 12 },
   setLabel: { width: 52 },
   setInput: {
     flex: 1,

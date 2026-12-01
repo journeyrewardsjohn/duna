@@ -184,3 +184,11 @@ export const StyleSheet = {
   absoluteFill: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   hairlineWidth: 1,
 };
+
+/** The app is in front throughout a test. */
+export const AppState = {
+  currentState: "active" as const,
+  addEventListener: (
+    ...listener: [event: string, handler: (state: string) => void]
+  ) => ({ remove: () => void listener }),
+};

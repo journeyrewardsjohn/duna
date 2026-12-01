@@ -29,6 +29,9 @@ export const COLD_PARENTS = {
   eventPlayers: "eventDay",
   eventPlayer: "eventPlayers",
   eventMatch: "eventDay",
+  // The score sheet sits on its match; the final results on the day.
+  eventScore: "eventMatch",
+  eventResults: "eventDay",
   score: null,
   result: null,
   live: null,

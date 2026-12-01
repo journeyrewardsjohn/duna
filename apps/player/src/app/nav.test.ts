@@ -48,6 +48,8 @@ describe("cold-link parents", () => {
     expect(coldPath("eventPlayers")).toEqual(["eventDay"]);
     expect(coldPath("eventPlayer")).toEqual(["eventDay", "eventPlayers"]);
     expect(coldPath("eventMatch")).toEqual(["eventDay"]);
+    expect(coldPath("eventScore")).toEqual(["eventDay", "eventMatch"]);
+    expect(coldPath("eventResults")).toEqual(["eventDay"]);
     expect(coldPath("result")).toEqual([]);
     expect(coldPath("insights")).toEqual(["performance"]);
     expect(coldPath("predictions")).toEqual(["wallet"]);

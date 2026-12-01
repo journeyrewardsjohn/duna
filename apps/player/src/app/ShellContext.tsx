@@ -26,6 +26,10 @@ export interface ShellNavigation {
   readonly closeWindow: () => void;
   /** A match of an event: its detail (route `eventMatch`). */
   readonly openEventMatch: (eventSlug: string, matchId: string) => void;
+  /** The score sheet of an event's match (route `eventScore`). */
+  readonly openEventScore: (eventSlug: string, matchId: string) => void;
+  /** An event's final results (route `eventResults`). */
+  readonly openEventResults: (eventSlug: string) => void;
   /** A player or team of an event: "player:<key>" or "team:<id>". */
   readonly openEventSubject: (eventSlug: string, subject: string) => void;
   /** A Home or New-sheet action ("find-match", "record-video", …). */

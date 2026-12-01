@@ -28,6 +28,7 @@ import {
   type CourtRow,
 } from "./desk-model";
 import { ChoiceChips, ReasonField, TeamMarks } from "./parts";
+import { ScorekeeperPanel } from "./ScorekeeperPanel";
 import { previewResultPreview } from "./preview-desk";
 import { previewWords } from "./result-words";
 import type { LiveDesk, LiveMatchCard, ResultPreview } from "./types";
@@ -54,6 +55,7 @@ export function CourtDetail({
   note,
   onAction,
   onScore,
+  onChanged,
 }: {
   readonly desk: LiveDesk;
   readonly row: CourtRow;
@@ -61,9 +63,11 @@ export function CourtDetail({
   readonly note?: string;
   readonly onAction: (action: PendingAction) => void;
   readonly onScore: (matchId: string, end?: boolean) => void;
+  /** A scorekeeper action changed the match (M-LIVE-2). */
+  readonly onChanged?: (note: string) => void;
 }) {
   const { colors, tokens } = useTheme();
-  const actions = actionsFor(row, desk.can);
+  const actions = actionsFor(row, desk.can, desk.event.phase);
   const match = row.match;
   return (
     <View style={{ gap: tokens.space["4"] }} testID="court-detail">
@@ -121,6 +125,14 @@ export function CourtDetail({
         </Text>
       )}
       {note ? <Notice title={note} tone="positive" /> : null}
+      {match && !match.heat ? (
+        <ScorekeeperPanel
+          desk={desk}
+          match={match}
+          onChanged={(text) => onChanged?.(text)}
+          onScore={onScore}
+        />
+      ) : null}
       {actions.length ? (
         <View style={{ gap: tokens.space["2"] }}>
           {actions.map((action, index) => (
@@ -155,7 +167,10 @@ export function CourtDetail({
         <Text tone="text-2" variant="phone-meta">
           {row.kind === "open"
             ? "Nothing is waiting for this court."
-            : "Your role can watch this court. A director runs it."}
+            : desk.event.phase === "finished" ||
+                desk.event.phase === "confirmed"
+              ? "The event is finished: scoring and court calls are closed."
+              : "Your role can watch this court. A director runs it."}
         </Text>
       )}
     </View>

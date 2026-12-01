@@ -26,7 +26,9 @@
     "./sun-arc": "./src/sun-arc.ts",
     "./conditions-view": "./src/conditions-view.ts",
     "./wallet": "./src/wallet.ts",
-    "./qr": "./src/qr.ts"
+    "./qr": "./src/qr.ts",
+    "./scorekeeper": "./src/scorekeeper.ts",
+    "./scorekeeper-memory": "./src/scorekeeper-memory.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

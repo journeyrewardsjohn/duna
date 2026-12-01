@@ -580,6 +580,15 @@ export function DunaApp() {
           targetId: eventSlug,
           subject: matchId,
         }),
+      openEventScore: (eventSlug: string, matchId: string) =>
+        dispatch({
+          type: "open",
+          route: "eventScore",
+          targetId: eventSlug,
+          subject: matchId,
+        }),
+      openEventResults: (eventSlug: string) =>
+        dispatch({ type: "open", route: "eventResults", targetId: eventSlug }),
       openEventSubject: (eventSlug: string, subject: string) =>
         dispatch({
           type: "open",
