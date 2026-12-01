@@ -1070,11 +1070,13 @@
       }
     }
 
+    /* On a short laptop screen the photograph gives way, so the search
+       docked on it stays on the first screen. */
     .site-hero__photo {
       aspect-ratio: 1 / 1;
 
       @media (min-width: 900px) {
-        height: 580px;
+        height: clamp(380px, calc(100svh - 330px), 580px);
         aspect-ratio: auto;
       }
     }
@@ -1926,7 +1928,8 @@
 
     .site-sunpane__time {
       margin: 0;
-      font: 500 40px/1 var(--td-font-mono);
+      font: 500 40px/1 var(--td-font-ui);
+      font-variant-numeric: tabular-nums;
       letter-spacing: -0.02em;
 
       small {
@@ -2003,7 +2006,8 @@
       dd {
         min-width: 34px;
         margin: 0;
-        font: 500 26px/1.2 var(--td-font-mono);
+        font: 500 26px/1.2 var(--td-font-ui);
+        font-variant-numeric: tabular-nums;
         letter-spacing: -0.02em;
         text-align: end;
 

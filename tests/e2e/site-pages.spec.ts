@@ -51,7 +51,9 @@ const PAGES: readonly FirstScreen[] = [
     // On a phone the floating action is the page's dark button.
     cta: (page: Page, viewport: Viewport) =>
       viewport === PHONE
-        ? page.getByRole("main").getByRole("link", { name: "Start free" })
+        ? page
+            .getByRole("main")
+            .getByRole("link", { name: "Start free", exact: true })
         : page
             .getByRole("main")
             .getByRole("link", { name: "Start your club free" })
@@ -62,7 +64,9 @@ const PAGES: readonly FirstScreen[] = [
     h1: "Your coaching day, in your pocket.",
     cta: (page: Page, viewport: Viewport) =>
       viewport === PHONE
-        ? page.getByRole("main").getByRole("link", { name: "Start coaching" })
+        ? page
+            .getByRole("main")
+            .getByRole("link", { name: "Start coaching", exact: true })
         : page
             .getByRole("main")
             .getByRole("link", { name: "Start coaching on Duna" })

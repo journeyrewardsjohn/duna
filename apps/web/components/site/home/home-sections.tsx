@@ -17,6 +17,7 @@ import { SitePicture } from "../picture";
 import { dollars, percent } from "../pricing/pricing-data";
 import { Reveal } from "../reveal";
 import { SearchCard } from "../search/search-card";
+import { SearchFab } from "../search/search-fab";
 import { DEFAULT_SEARCH, discoveryHref } from "../search/search-query";
 
 /* ------------------------------------------------------------------ */
@@ -61,6 +62,7 @@ export function HomeHero() {
           </GlassCard>
         </Glass>
       </div>
+      <SearchFab />
     </section>
   );
 }

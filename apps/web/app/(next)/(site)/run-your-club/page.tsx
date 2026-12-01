@@ -370,11 +370,20 @@ export default function RunYourClubPage() {
           <SectionHeadline id="close-title">
             Open your club this week.
           </SectionHeadline>
-          <p className="td-num">
+          <p>
             {ORGANIZATION_PLAN_IDS.map((id, index) => {
               const plan = ORGANIZATION_PLANS[id];
-              return `${index === 0 ? "" : index === ORGANIZATION_PLAN_IDS.length - 1 ? " or " : ", "}${plan.name} ${dollars(plan.monthlyPriceMinor)}`;
-            }).join("")}{" "}
+              const last = index === ORGANIZATION_PLAN_IDS.length - 1;
+              return (
+                <span key={id}>
+                  {index === 0 ? "" : last ? " or " : ", "}
+                  <span>{plan.name}</span>{" "}
+                  <span className="td-num">
+                    {dollars(plan.monthlyPriceMinor)}
+                  </span>
+                </span>
+              );
+            })}{" "}
             a month.
           </p>
           <LinkButton href={startFree} variant="light">

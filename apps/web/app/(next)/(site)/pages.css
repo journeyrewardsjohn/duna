@@ -882,7 +882,7 @@
       aspect-ratio: 3 / 4;
 
       @media (min-width: 900px) {
-        height: 600px;
+        height: clamp(420px, calc(100svh - 280px), 600px);
         margin-block-start: var(--td-space-12);
         aspect-ratio: auto;
       }
@@ -1190,7 +1190,8 @@
 
     .site-payfig {
       margin: var(--td-space-2) 0 0;
-      font: 500 36px/1.1 var(--td-font-mono);
+      font: 500 36px/1.1 var(--td-font-ui);
+      font-variant-numeric: tabular-nums;
       letter-spacing: -0.02em;
     }
 
@@ -1672,7 +1673,8 @@
 
       dd {
         margin: 0;
-        font: 500 15px/22px var(--td-font-mono);
+        font: 500 15px/22px var(--td-font-ui);
+        font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
 

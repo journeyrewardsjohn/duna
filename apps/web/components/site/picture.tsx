@@ -23,8 +23,10 @@ export function SitePicture({
     <Image
       alt={alt ?? photo.alt}
       fill
+      fetchPriority={priority ? "high" : undefined}
+      loading={priority ? "eager" : "lazy"}
       placeholder="blur"
-      priority={priority}
+      preload={priority}
       sizes={sizes}
       src={photo.image}
       style={{ objectFit: "cover", objectPosition: photo.focal }}

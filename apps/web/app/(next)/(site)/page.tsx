@@ -87,7 +87,7 @@ function structuredData() {
  * (Golden hour), three ways onto the sand, live events (Night court) and one
  * quiet door for clubs and coaches (First light). One h1. Statically
  * rendered; the cards refresh every five minutes. On phones the floating
- * "Find a game" is the page's dark button (`SearchCard` renders it).
+ * "Find a game" is the page's dark button (`SearchFab`, in the hero).
  */
 export default async function HomePage() {
   const sessions = await loadRail();

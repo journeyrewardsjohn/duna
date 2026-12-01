@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonClassName, FloatingAction, Icon } from "@duna/ui/tideline";
+import { buttonClassName, Icon } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
 import {
   type FormEvent,
@@ -28,7 +28,10 @@ const SearchPickers = lazy(() =>
   loadPickers().then((module) => ({ default: module.SearchPickers })),
 );
 
-const PHONE_QUERY = "(max-width: 640px)";
+/** Asks the home search to open its phone sheet (cancelable). */
+export const OPEN_SEARCH_EVENT = "duna-site-open-search";
+
+const PHONE_QUERY = "(max-width: 759.98px)";
 
 function usePhone() {
   return useSyncExternalStore(
@@ -86,7 +89,8 @@ function Row({
  * Where, When and What with their labels, then "Find a game". On desktop each
  * field opens its picker under the dock. On a phone the dock is one line
  * that says the search in words and opens a full-screen sheet with the three
- * stacked; the floating "Find a game" button opens the same sheet. Submitting
+ * stacked; the floating "Find a game" button (`SearchFab`) opens the same
+ * sheet. Submitting
  * opens discovery (`/discover`) with the parameters it reads. Without script
  * the form, the phone line and the floating button all land on discovery for
  * this week, anywhere. The pickers live in `SearchPickers`, loaded after the
@@ -149,6 +153,17 @@ export function SearchCard() {
     setPickersWanted(true);
     setSheetOpen(true);
   };
+  // The page's floating "Find a game" (`SearchFab`, outside the glass dock)
+  // asks for the sheet; answering it stops the link's own navigation.
+  useEffect(() => {
+    const open = (event: Event) => {
+      event.preventDefault();
+      setPickersWanted(true);
+      setSheetOpen(true);
+    };
+    window.addEventListener(OPEN_SEARCH_EVENT, open);
+    return () => window.removeEventListener(OPEN_SEARCH_EVENT, open);
+  }, []);
 
   return (
     <div className="site-search" id="search">
@@ -181,7 +196,6 @@ export function SearchCard() {
         <a
           aria-expanded={sheetOpen}
           aria-haspopup="dialog"
-          aria-label={`Search: ${where}, ${when}, ${what}`}
           className="site-search__line"
           href="/discover"
           onClick={openSheet}
@@ -189,6 +203,7 @@ export function SearchCard() {
         >
           <Icon name="search" size="nav" />
           <span className="site-search__line-text">
+            <span className="td-sr">Search: </span>
             <b>
               {where}, {when.toLowerCase()}
             </b>
@@ -206,14 +221,6 @@ export function SearchCard() {
           <span className="td-btn__label">Find a game</span>
         </button>
       </form>
-      <FloatingAction
-        className="site-fab"
-        concealed={sheetOpen}
-        href="/discover"
-        icon={<Icon name="search" />}
-        label="Find a game"
-        onClick={openSheet}
-      />
       {pickersWanted ? (
         <Suspense fallback={null}>
           <SearchPickers
