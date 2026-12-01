@@ -36,6 +36,13 @@ export interface FeatureFlagDefinition {
 }
 
 export const featureFlagRegistry = {
+  "pay.nativeCheckout": {
+    description:
+      "The Player app pays for every purchase in the native payment sheet (tax, memberships, payment plans included). Off, globally or for one organization: the server answers the app as it did before, with the hosted checkout page wherever tax, a membership, a promo code or a payment plan is involved. A purchase bought with its required membership is still held first and completed when the membership is paid.",
+    owner: "PAY-NATIVE",
+    defaultEnabled: true,
+    clientVisible: true,
+  },
   "concierge.channel.email": {
     description:
       "Concierge may deliver Send-card messages by email (Resend). Off: the email adapter returns not-enabled and makes no provider call.",

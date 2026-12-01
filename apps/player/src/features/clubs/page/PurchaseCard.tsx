@@ -11,8 +11,9 @@ import { Numerals, StatusChip, Text, useTheme } from "@duna/ui/native";
 import { Card } from "../../../app/ui";
 import { Button } from "../../messages/parts";
 import { DunaTextInput } from "../../score/duna-text";
+import { requirementRowLabel } from "../../payments/requirements";
+import { productPayButton } from "./club-checkout";
 import {
-  buyLabel,
   catalogPrice,
   money,
   occurrenceLabel,
@@ -37,6 +38,49 @@ export function PurchaseCard({
   const { item, facts, eligibility, paymentKind } = product;
   if (!item || !facts) return null;
   const group = { gap: tokens.space["2"] };
+  const button = productPayButton({
+    facts,
+    requirements: product.requirements,
+    paymentKind,
+    included: Boolean(eligibility?.included),
+  });
+  /** A required row: its state, and an outline when the button pointed here. */
+  const required = (id: string, note?: string) => {
+    const requirement = product.requirements.find((entry) => entry.id === id);
+    const pointed = product.attention?.id === id && !requirement?.satisfied;
+    return {
+      note: [
+        requirement ? requirementRowLabel(requirement) : undefined,
+        pointed ? "Needed before you can continue" : undefined,
+        note,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      outline: pointed
+        ? {
+            borderColor: colors.danger,
+            borderRadius: tokens.radius.md,
+            borderWidth: 2,
+            padding: tokens.space["1"],
+          }
+        : undefined,
+    };
+  };
+  const session = required("session");
+  const addMembership = required(
+    "add-membership",
+    membershipOffer
+      ? "charged first; this purchase completes when it is paid"
+      : "not configured",
+  );
+  const recording = required(
+    "recording",
+    "This Meet is configured to record and transcribe. Duna stores the recording, transcript, AI summary, and action items with your session record.",
+  );
+  const terms = required(
+    "membership-terms",
+    "This membership renews on the billing schedule shown. You can manage renewal and cancellation from Duna.",
+  );
   return (
     <Card testID="club-purchase">
       <View style={[styles.topline, { gap: tokens.space["3"] }]}>
@@ -116,8 +160,11 @@ export function PurchaseCard({
       ) : null}
 
       {facts.fixedSession ? (
-        <View accessibilityRole="radiogroup" style={group}>
+        <View accessibilityRole="radiogroup" style={[group, session.outline]}>
           <GroupLabel>Choose your session</GroupLabel>
+          <Text tone="text-2" variant="phone-meta">
+            {session.note}
+          </Text>
           {item.upcomingOccurrences.map((occurrence) => (
             <Choice
               checked={product.occurrenceId === occurrence.key}
@@ -149,32 +196,32 @@ export function PurchaseCard({
       ) : null}
 
       {facts.requiresMembership ? (
-        <Choice
-          amount={membershipOffer ? catalogPrice(membershipOffer) : undefined}
-          checked={product.addMembership}
-          kind="checkbox"
-          note={`Required for this purchase${
-            membershipOffer
-              ? " · billed before this order"
-              : " · not configured"
-          }`}
-          onPress={() => product.setAddMembership(!product.addMembership)}
-          title={`Add ${membershipOffer?.title ?? "club membership"}`}
-        />
+        <View style={addMembership.outline}>
+          <Choice
+            amount={membershipOffer ? catalogPrice(membershipOffer) : undefined}
+            checked={product.addMembership}
+            kind="checkbox"
+            note={addMembership.note}
+            onPress={() => product.setAddMembership(!product.addMembership)}
+            title={`Add ${membershipOffer?.title ?? "club membership"}`}
+          />
+        </View>
       ) : null}
 
       {facts.requiresRecordingConsent ? (
-        <Choice
-          checked={product.recordingConsentAccepted}
-          kind="checkbox"
-          note="This Meet is configured to record and transcribe. Duna stores the recording, transcript, AI summary, and action items with your session record."
-          onPress={() =>
-            product.setRecordingConsentAccepted(
-              !product.recordingConsentAccepted,
-            )
-          }
-          title="Recording and transcript notice"
-        />
+        <View style={recording.outline}>
+          <Choice
+            checked={product.recordingConsentAccepted}
+            kind="checkbox"
+            note={recording.note}
+            onPress={() =>
+              product.setRecordingConsentAccepted(
+                !product.recordingConsentAccepted,
+              )
+            }
+            title="Recording and transcript notice"
+          />
+        </View>
       ) : null}
 
       {paymentKind === "card" ? (
@@ -202,26 +249,30 @@ export function PurchaseCard({
       ) : null}
 
       {facts.isMembershipOffer || facts.requiresMembership ? (
-        <Choice
-          checked={product.membershipTermsAccepted}
-          kind="checkbox"
-          note="This membership renews on the billing schedule shown. You can manage renewal and cancellation from Duna."
-          onPress={() =>
-            product.setMembershipTermsAccepted(!product.membershipTermsAccepted)
-          }
-          title="I agree to the membership terms"
-        />
+        <View style={terms.outline}>
+          <Choice
+            checked={product.membershipTermsAccepted}
+            kind="checkbox"
+            note={terms.note}
+            onPress={() =>
+              product.setMembershipTermsAccepted(
+                !product.membershipTermsAccepted,
+              )
+            }
+            title="I agree to the membership terms"
+          />
+        </View>
       ) : null}
 
+      {button.remaining ? (
+        <Text accessibilityLiveRegion="polite" variant="phone-meta">
+          {button.remaining}
+        </Text>
+      ) : null}
       <Button
         busy={product.busy}
         disabled={product.blocked && !product.busy}
-        label={buyLabel({
-          checkingMembership: facts.checkingMembership,
-          included: Boolean(eligibility?.included),
-          requiresMembership: facts.requiresMembership,
-          paymentKind,
-        })}
+        label={button.label}
         onPress={() => void product.buy()}
         testID="club-buy"
       />

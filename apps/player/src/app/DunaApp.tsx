@@ -41,6 +41,7 @@ import { usePlayerRuntime } from "../../runtime";
 import type { VideoTransferStatus } from "../../video-studio";
 import { VisionSecondScreen } from "../../vision-second-screen";
 import { CoachProfileModal } from "../features/coaches/CoachProfileModal";
+import { PendingPaymentsResume } from "../features/payments/PendingPaymentsResume";
 import type { MobileCoach } from "../features/coaches/coach-format";
 import type { CourtBookingRequest } from "../features/courts/court-types";
 import { rememberCameraInvitation } from "../features/film/camera-join";
@@ -170,6 +171,7 @@ export function DunaApp() {
   const [bookingId, setBookingId] = useState<string>();
   const [courtFinderOpen, setCourtFinderOpen] = useState(false);
   const [organizationSlug, setOrganizationSlug] = useState<string>();
+  const [organizationIntent, setOrganizationIntent] = useState<"add-credits">();
   const [createMatchOpen, setCreateMatchOpen] = useState(false);
   const [organizationCoach, setOrganizationCoach] = useState<MobileCoach>();
   const [profileEditorOpen, setProfileEditorOpen] = useState(false);
@@ -615,7 +617,10 @@ export function DunaApp() {
       registerForEvent: setEventIndex,
       openMatch,
       openMatchDetails,
-      openOrganization: setOrganizationSlug,
+      openOrganization: (slug: string, intent?: "add-credits") => {
+        setOrganizationIntent(intent);
+        setOrganizationSlug(slug);
+      },
       openVenue: (venueId: string) => openCourt({ venueId }),
       openCourtBooking: openCourt,
       createMatch: () => setCreateMatchOpen(true),
@@ -930,8 +935,12 @@ export function DunaApp() {
                   }}
                   visible={courtFinderOpen}
                 />
+                <PendingPaymentsResume />
                 <OrganizationExperienceModal
-                  onClose={() => setOrganizationSlug(undefined)}
+                  onClose={() => {
+                    setOrganizationIntent(undefined);
+                    setOrganizationSlug(undefined);
+                  }}
                   onDismiss={organizationTransition.complete}
                   onOpenCoach={(coach) => {
                     organizationTransition.schedule({ kind: "coach", coach });
@@ -952,6 +961,7 @@ export function DunaApp() {
                     organizationTransition.schedule({ kind: "venue", venueId });
                     setOrganizationSlug(undefined);
                   }}
+                  intent={organizationIntent}
                   slug={organizationSlug}
                 />
                 <PickupModal

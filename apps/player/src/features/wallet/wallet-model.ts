@@ -303,18 +303,15 @@ function clubSheet(
     clubSlug: summary.organizationSlug,
     planLine: planLine(summary, tz),
     ...(banner ? { banner } : {}),
-    ...(summary.credits > 0 || summary.nextExpirationAt
-      ? {
-          credits: {
-            count: summary.credits,
-            ...(summary.nextExpirationAt && summary.nextExpiringCredits
-              ? {
-                  expiry: `${summary.nextExpiringCredits} expire ${date(summary.nextExpirationAt, tz, true)}`,
-                }
-              : {}),
-          },
-        }
-      : {}),
+    // Always shown, a zero balance too: it is where "Add credits" lives.
+    credits: {
+      count: summary.credits,
+      ...(summary.nextExpirationAt && summary.nextExpiringCredits
+        ? {
+            expiry: `${summary.nextExpiringCredits} expire ${date(summary.nextExpirationAt, tz, true)}`,
+          }
+        : {}),
+    },
     upcoming: rowsAt(
       input.upcoming,
       summary.organizationId,

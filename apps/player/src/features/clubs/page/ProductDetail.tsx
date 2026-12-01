@@ -25,6 +25,8 @@ import {
   type Storefront,
 } from "./club-page-model";
 import { ClubBand } from "./parts";
+import { CheckoutCard } from "./CheckoutCard";
+import type { NextStep } from "./club-checkout";
 import { PurchaseCard } from "./PurchaseCard";
 import type { ClubPage } from "./use-club-page";
 
@@ -108,11 +110,14 @@ export function ProductDetail({
   storefront,
   item,
   onClose,
+  onNext,
 }: {
   readonly page: ClubPage;
   readonly storefront: Storefront;
   readonly item: CatalogItem;
   readonly onClose: () => void;
+  /** Next steps that leave the club page (a court, the calendar, a coach). */
+  readonly onNext: (step: NextStep) => void;
 }) {
   const { colors, tokens } = useTheme();
   const bestFor = configurationString(item, "bestFor");
@@ -150,10 +155,14 @@ export function ProductDetail({
       <Rise trigger={item.id}>
         <View style={{ gap: tokens.space["3"] }}>
           <ProductMedia item={item} />
-          <PurchaseCard
-            membershipOffer={page.membershipOffers[0]}
-            product={page.product}
-          />
+          {page.checkout.state.phase === "idle" ? (
+            <PurchaseCard
+              membershipOffer={page.membershipOffers[0]}
+              product={page.product}
+            />
+          ) : (
+            <CheckoutCard onNext={onNext} page={page} />
+          )}
         </View>
       </Rise>
 

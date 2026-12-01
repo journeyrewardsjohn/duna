@@ -7202,6 +7202,94 @@ export const courtBookingMatchSchema = z.object({
   title: z.string(),
 });
 
+/** A buyer's billing location for tax on a native (in-app sheet) payment. */
+export const billingAddressSchema = z.object({
+  country: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z]{2}$/, "Use a two-letter country code."),
+  postalCode: z.string().trim().min(2).max(16),
+  state: z.string().trim().max(64).optional(),
+  city: z.string().trim().max(120).optional(),
+  line1: z.string().trim().max(200).optional(),
+  line2: z.string().trim().max(200).optional(),
+});
+
+/** What a payment sheet takes, line by line, exactly as the server quoted. */
+export const paymentChargeSchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        label: z.string(),
+        amountMinor: z.number().int().nonnegative(),
+      }),
+    )
+    .readonly(),
+  taxMinor: z.number().int().nonnegative(),
+  totalMinor: z.number().int().nonnegative(),
+  currency: z.string().length(3),
+  recurring: z
+    .object({
+      interval: z.enum(["week", "month", "year"]),
+      intervalCount: z.number().int().positive(),
+      paymentCount: z.number().int().positive().optional(),
+    })
+    .optional(),
+});
+
+const catalogPaymentSheetSchema = z.object({
+  publishableKey: z.string().startsWith("pk_"),
+  paymentIntentId: z.string().startsWith("pi_").optional(),
+  paymentIntentClientSecret: z.string().min(1).optional(),
+  setupIntentClientSecret: z.string().min(1).optional(),
+  customerId: z.string().startsWith("cus_"),
+  customerSessionClientSecret: z.string().min(1),
+});
+
+/** A club's credit packs and the buyer's own balance there ("Add credits"). */
+export const creditPacksSchema = z.object({
+  organizationId: z.string().uuid(),
+  organizationSlug: z.string(),
+  organizationName: z.string(),
+  credits: z.number().int().nonnegative(),
+  isMember: z.boolean(),
+  packs: z
+    .array(
+      z.object({
+        catalogItemId: z.string().uuid(),
+        catalogVariantId: z.string().uuid(),
+        title: z.string(),
+        summary: z.string().optional(),
+        credits: z.number().int().positive(),
+        price: z.object({
+          id: z.string().uuid(),
+          amountMinor: z.number().int().nonnegative(),
+          currency: z.string().length(3),
+          audience: z.enum(["everyone", "member", "non-member"]),
+        }),
+        memberPrice: z
+          .object({
+            amountMinor: z.number().int().nonnegative(),
+            currency: z.string().length(3),
+          })
+          .optional(),
+        membershipRequired: z.boolean(),
+      }),
+    )
+    .readonly(),
+});
+
+/** The outcome of a buyer's own order, after a payment sheet closes. */
+export const paymentOutcomeSchema = z.object({
+  orderId: z.string().uuid(),
+  outcome: z.enum(["paid", "pending", "cancelled", "failed"]),
+  receipt: paymentChargeSchema.extend({
+    creditsApplied: z.number().int().nonnegative(),
+  }),
+  followOn: z.enum(["waiting"]).optional(),
+  heldUntil: z.iso.datetime().optional(),
+});
+
 export const courtCheckoutResultSchema = z.object({
   mode: z.enum(["free", "stripe", "unavailable"]),
   bookingId: z.string().uuid().optional(),
@@ -7218,6 +7306,7 @@ export const courtCheckoutResultSchema = z.object({
       customerSessionClientSecret: z.string().min(1),
     })
     .optional(),
+  charge: paymentChargeSchema.optional(),
   expiresAt: z.iso.datetime().optional(),
   startsAt: z.iso.datetime(),
   endsAt: z.iso.datetime(),
@@ -7292,19 +7381,23 @@ export const catalogCheckoutResultSchema = z.object({
     "organization-credit",
     "cash-reservation",
     "free",
+    "awaiting-membership",
     "unavailable",
   ]),
   orderId: z.string().uuid(),
   orderStatus: z.enum(["pending", "paid"]),
   checkoutSessionId: z.string().optional(),
   checkoutUrl: z.url().optional(),
-  paymentSheet: z
+  paymentSheet: catalogPaymentSheetSchema.optional(),
+  charge: paymentChargeSchema.optional(),
+  requiredMembership: z
     .object({
-      publishableKey: z.string().startsWith("pk_"),
-      paymentIntentId: z.string().startsWith("pi_"),
-      paymentIntentClientSecret: z.string().min(1),
-      customerId: z.string().startsWith("cus_"),
-      customerSessionClientSecret: z.string().min(1),
+      orderId: z.string().uuid(),
+      title: z.string(),
+      orderStatus: z.enum(["pending", "paid"]),
+      paymentSheet: catalogPaymentSheetSchema.optional(),
+      checkoutUrl: z.url().optional(),
+      charge: paymentChargeSchema.optional(),
     })
     .optional(),
   expiresAt: z.iso.datetime().optional(),
@@ -7569,6 +7662,7 @@ export const eventCheckoutResultSchema = z.object({
       customerSessionClientSecret: z.string().min(1),
     })
     .optional(),
+  charge: paymentChargeSchema.optional(),
   expiresAt: z.iso.datetime().optional(),
   pricing: z.object({
     subtotalMinor: z.number().int().nonnegative(),
