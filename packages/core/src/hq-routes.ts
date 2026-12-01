@@ -84,6 +84,7 @@ export const hqRoutes = {
   eventCreate: "/events/create",
   event: "/events/[sessionId]",
   eventEntries: "/events/[sessionId]/entries",
+  eventDesk: "/events/[sessionId]/desk",
   eventSchedule: "/events/[sessionId]/schedule",
   eventBrackets: "/events/[sessionId]/brackets",
   eventMoney: "/events/[sessionId]/money",

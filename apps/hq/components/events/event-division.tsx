@@ -485,6 +485,7 @@ export function EventDivision({
         eventId={view.id}
         match={scoring}
         onClose={() => setScoring(null)}
+        timeZone={view.timeZone}
       />
       {confirm.dialog}
     </div>

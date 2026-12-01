@@ -1,0 +1,515 @@
+/*
+ * From ready to live, and the event-day desk (H-LIVE), on the Duna Design
+ * System: the stage rail under an event's header and the desk's three
+ * columns from the approved board (waiting for a court, the courts, the
+ * selected court). Imported by app/(next)/(hq)/events/layout.tsx only.
+ * Tokens only, in the hq layer, container queries on the shell's hqs-main.
+ * HQ density: white, hairlines; only the selected court's panel floats. The
+ * live colour is the status chip's own. Nothing here imports a legacy sheet.
+ */
+@layer hq {
+  .td {
+    /* ---------- the stage rail ---------- */
+    .ev-stage {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+    }
+
+    .ev-stage[data-compact] {
+      padding: var(--td-space-3) var(--td-space-4);
+    }
+
+    .ev-stage__rail {
+      display: flex;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      overflow-x: auto;
+      list-style: none;
+      scrollbar-width: none;
+    }
+
+    .ev-stage__item {
+      /* Holds its screen-reader words, so they never widen the page. */
+      position: relative;
+      display: flex;
+      flex: 1 0 auto;
+      align-items: center;
+      gap: var(--td-space-2);
+      min-width: 0;
+      color: var(--td-text-3);
+      font: var(--td-type-meta);
+      white-space: nowrap;
+    }
+
+    .ev-stage__item + .ev-stage__item::before {
+      flex: 1 1 var(--td-space-4);
+      min-width: var(--td-space-3);
+      height: 1px;
+      background: var(--td-line-strong);
+      content: "";
+    }
+
+    .ev-stage__item[data-state="done"] {
+      color: var(--td-text-2);
+    }
+
+    .ev-stage__item[data-state="current"] {
+      color: var(--td-text);
+      font-weight: 600;
+    }
+
+    .ev-stage__mark {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border: 1px solid var(--td-line-strong);
+      border-radius: 50%;
+      font: var(--td-type-micro);
+      font-family: var(--td-font-numeric);
+    }
+
+    .ev-stage__item[data-state="done"] .ev-stage__mark {
+      border-color: var(--td-positive);
+      background: var(--td-positive-wash);
+      color: var(--td-positive);
+    }
+
+    .ev-stage__item[data-state="current"] .ev-stage__mark {
+      border-color: var(--td-action);
+      background: var(--td-action);
+      color: var(--td-on-action);
+    }
+
+    .ev-stage__now {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+    }
+
+    .ev-stage__words {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      margin: 0;
+    }
+
+    .ev-stage__words strong {
+      font: var(--td-type-label);
+    }
+
+    .ev-stage__acts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
+    .ev-stage__undo {
+      margin: 0;
+      padding-block-start: var(--td-space-3);
+      border-top: 1px solid var(--td-line);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    /* Lines inside a confirmation's one paragraph. */
+    .ev-lines {
+      display: grid;
+      gap: var(--td-space-1);
+      margin-block: var(--td-space-2);
+    }
+
+    .ev-lines > span {
+      display: block;
+      padding-inline-start: var(--td-space-3);
+    }
+
+    /* The gallery's desk specimen stands in for the shell's main column. */
+    .ev-desk-specimen {
+      container: hqs-main / inline-size;
+      padding: var(--td-space-5);
+      background: var(--td-surface);
+    }
+
+    /* ---------- the event-day desk ---------- */
+    .ev-desk {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
+    .ev-desk__bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+    }
+
+    .ev-desk__state,
+    .ev-desk__tools,
+    .ev-desk__row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
+    .ev-desk__tools {
+      flex: 1 1 420px;
+      flex-wrap: nowrap;
+      align-items: flex-start;
+      justify-content: flex-end;
+    }
+
+    .ev-desk__tools > .td-btn {
+      flex: none;
+    }
+
+    .ev-desk__count,
+    .ev-desk__clock {
+      color: var(--td-text-2);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .ev-desk__find {
+      position: relative;
+      width: min(320px, 100%);
+    }
+
+    .ev-desk__found {
+      display: grid;
+      max-height: 60vh;
+      margin: var(--td-space-2) 0 0;
+      padding: 0 var(--td-space-3);
+      overflow-y: auto;
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface-raised);
+      box-shadow: var(--td-shadow-md);
+      list-style: none;
+    }
+
+    .ev-desk__hit {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      gap: var(--td-space-2);
+      padding: var(--td-space-3) 0;
+    }
+
+    .ev-desk__hit + .ev-desk__hit {
+      border-top: 1px solid var(--td-line);
+    }
+
+    .ev-desk__hit > .ev-desk__row {
+      grid-column: 1 / -1;
+    }
+
+    .ev-desk__who {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .ev-desk__frame,
+    .ev-desk__frame > .td-loading-boundary {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .ev-desk__cols {
+      display: grid;
+      grid-template-columns: 292px minmax(0, 1fr) 348px;
+      align-items: start;
+      gap: var(--td-space-5);
+      min-width: 0;
+    }
+
+    .ev-desk[data-scope="assigned"] .ev-desk__cols {
+      grid-template-columns: minmax(0, 1fr) 348px;
+    }
+
+    .ev-desk__cols > * {
+      min-width: 0;
+    }
+
+    .ev-desk__queue {
+      display: grid;
+      gap: var(--td-space-4);
+    }
+
+    .ev-desk__well {
+      padding: var(--td-space-3);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface-subtle);
+    }
+
+    .ev-desk__h {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+      margin: 0 0 var(--td-space-2);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      font-weight: 500;
+    }
+
+    .ev-desk__quiet {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .ev-desk__qlist {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ev-desk__qi {
+      display: grid;
+      justify-items: start;
+      gap: 3px;
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+      font: var(--td-type-meta);
+    }
+
+    .ev-desk__qi strong {
+      color: var(--td-text);
+      font-weight: 600;
+    }
+
+    .ev-desk__qi .td-btn {
+      margin-block-start: var(--td-space-1);
+    }
+
+    .ev-desk__proposal {
+      display: grid;
+      gap: var(--td-space-2);
+      padding: var(--td-space-4);
+      border-radius: var(--td-radius-field);
+    }
+
+    .ev-desk__proposal .ev-desk__h {
+      margin: 0;
+      color: var(--td-text);
+      font-weight: 600;
+    }
+
+    .ev-desk__lines {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding-inline-start: var(--td-space-4);
+      font: var(--td-type-meta);
+      color: var(--td-text);
+    }
+
+    .ev-desk__grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ev-desk__grid .td-courtcard {
+      height: 100%;
+      box-shadow: inset 0 0 0 1px var(--td-line);
+      text-align: start;
+    }
+
+    .ev-desk__grid .td-courtcard--open {
+      box-shadow: none;
+    }
+
+    .ev-desk__grid .td-courtcard--selected {
+      box-shadow:
+        inset 0 0 0 1.5px var(--td-action),
+        var(--td-shadow-sm);
+    }
+
+    .ev-desk__card {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-5);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface-raised);
+      box-shadow: var(--td-shadow-float);
+    }
+
+    .ev-desk__pick {
+      padding: var(--td-space-5);
+      border: 1px dashed var(--td-line-strong);
+      border-radius: var(--td-radius-card);
+    }
+
+    .ev-desk__back {
+      display: none;
+      justify-self: start;
+    }
+
+    .ev-desk__panelhead {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2);
+    }
+
+    .ev-desk__courtname {
+      margin: 0;
+      font: var(--td-type-heading);
+      font-family: var(--td-font-numeric);
+      font-weight: 600;
+    }
+
+    .ev-desk__score {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .ev-desk__sets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-1);
+    }
+
+    .ev-desk__addset {
+      justify-self: start;
+    }
+
+    .ev-desk__acts {
+      padding-block-start: var(--td-space-3);
+      border-top: 1px solid var(--td-line);
+    }
+
+    .ev-desk__read {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+    }
+
+    .ev-desk__read > div {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+    }
+
+    .ev-desk__read dd {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    .ev-desk__said {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      margin: 0;
+      color: var(--td-positive);
+      font: var(--td-type-meta);
+    }
+
+    .ev-desk__preview {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .ev-desk__final {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+    }
+
+    .ev-desk__final .ev-num {
+      font-size: 24px;
+    }
+
+    .ev-desk__skeleton {
+      padding: var(--td-space-5);
+    }
+
+    @container hqs-main (max-width: 1040px) {
+      .ev-desk__cols,
+      .ev-desk[data-scope="assigned"] .ev-desk__cols {
+        grid-template-columns: minmax(0, 1fr) 320px;
+      }
+
+      .ev-desk__queue {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        align-items: start;
+      }
+    }
+
+    /* A phone: the courts list, then the court that was picked. */
+    @container hqs-main (max-width: 760px) {
+      .ev-desk__cols,
+      .ev-desk[data-scope="assigned"] .ev-desk__cols {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .ev-desk__queue {
+        grid-template-columns: minmax(0, 1fr);
+        order: 2;
+      }
+
+      .ev-desk__grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .ev-desk__grid .td-courtcard {
+        min-height: 0;
+      }
+
+      .ev-desk[data-view="court"] .ev-desk__courts,
+      .ev-desk[data-view="court"] .ev-desk__queue,
+      .ev-desk[data-view="courts"] .ev-desk__panel {
+        display: none;
+      }
+
+      .ev-desk__back {
+        display: inline-flex;
+      }
+
+      .ev-desk__card {
+        padding: var(--td-space-4);
+        box-shadow: inset 0 0 0 1px var(--td-line);
+      }
+
+      .ev-desk__tools {
+        flex-wrap: wrap;
+      }
+
+      .ev-desk__find,
+      .ev-desk__tools,
+      .ev-desk__tools > .td-btn {
+        width: 100%;
+      }
+
+      .ev-stage__now {
+        align-items: stretch;
+      }
+    }
+  }
+}

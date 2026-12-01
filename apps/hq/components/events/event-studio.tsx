@@ -1,5 +1,6 @@
 "use client";
 
+import { DunaMark } from "@duna/ui";
 import { Icon } from "@duna/ui/icons";
 import { report } from "@duna/observability";
 import {
@@ -11,20 +12,11 @@ import {
   PaneTransition,
   Textarea,
   useAutosave,
-  useConfirm,
 } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   eventDraftIdsAction,
-  publishEventAction,
   saveEventDraftAction,
 } from "@/app/(next)/(hq)/events/actions";
 import { unwrap } from "../money/money-action-result";
@@ -32,38 +24,33 @@ import { useShell } from "../shell/shell-context";
 import type { StudioContext } from "./events-data";
 import {
   askBrief,
-  isPaid,
   isPublished,
   LOCAL_DRAFT_KEY,
   pairSavedIds,
   parseStoredDraft,
   problems,
-  publishWords,
+  stepBrief,
   STUDIO_STEPS,
   summary,
   toPayload,
   withIds,
   worthResuming,
-  type Problem,
   type StudioDraft,
   type StudioStep,
 } from "./studio-model";
-import {
-  BasicsStep,
-  DivisionsStep,
-  RegistrationStep,
-  ScheduleStep,
-  type StepProps,
-} from "./studio-steps";
+import type { StepProps } from "./studio-parts";
+import { useSetupQuotes } from "./studio-quotes";
+import { DivisionsStep } from "./studio-step-divisions";
+import { KindStep } from "./studio-step-kind";
+import { PlaceStep } from "./studio-step-place";
+import { RegistrationStep } from "./studio-step-registration";
+import { ReviewStep } from "./studio-step-review";
+import { SpectatorsStep } from "./studio-step-spectators";
 
 const EXAMPLES = [
   "Plan a doubles tournament with two divisions and a waitlist.",
   "Set up a weekly league using our available courts.",
 ] as const;
-
-/** An error whose words the confirmation shows as they are. */
-const said = (message: string) =>
-  Object.assign(new Error(message), { userMessage: message });
 
 function readLocal(): StudioDraft | undefined {
   try {
@@ -86,13 +73,15 @@ function writeLocal(draft: StudioDraft | undefined) {
 }
 
 /**
- * The event studio (H-EVENTS-2): describe the event in words and let Ask
- * Duna propose a draft, or fill it in yourself in five steps with a running
- * summary of what will be created. A new event is kept in this browser as
- * it is typed and, once everything it needs is there, saved to Duna as a
- * private draft that can be left and resumed from Events › Drafts.
- * Publishing is its own confirmed step that says what becomes public; a
- * published event's changes are saved on purpose, with a reason.
+ * The event setup (H-LIVE, on H-EVENTS-2's studio): describe the event in
+ * words and let Ask Duna propose a draft, or go through six steps, each one
+ * screen with one main action: what kind of event, divisions, spectators,
+ * where and when, registration, then review and readiness. A new event is
+ * kept in this browser as it is typed and, once everything it needs is
+ * there, saved to Duna as a private draft that can be left and resumed from
+ * Events › Drafts. Publishing is its own confirmed step that says what
+ * becomes public; a published event's changes are saved on purpose, with a
+ * reason.
  */
 export function EventStudio({
   context,
@@ -108,14 +97,20 @@ export function EventStudio({
   const shell = useShell();
   const [draft, setDraft] = useState(initial);
   const [phase, setPhase] = useState<"describe" | "form">(startWith);
-  const [step, setStep] = useState<StudioStep>("basics");
+  const [step, setStep] = useState<StudioStep>("kind");
   const [tried, setTried] = useState<ReadonlySet<StudioStep>>(new Set());
+  /** The field a fix-it action is taking the person to. */
+  const [target, setTarget] = useState<{
+    readonly field: string;
+    readonly at: number;
+  }>();
   const [resume, setResume] = useState<StudioDraft>();
   const [sessionId, setSessionId] = useState(initial.sessionId);
   const sessionRef = useRef(initial.sessionId);
   const ids = useRef(new Map<string, string>());
   const [localAt, setLocalAt] = useState<number | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const main = useRef<HTMLElement>(null);
   const published = isPublished(draft);
   const remote = !context.demo && !published;
 
@@ -215,6 +210,16 @@ export function EventStudio({
     [update],
   );
 
+  // What a buyer pays and the club receives: asked for only by people who
+  // see money, and only on the two steps that show it.
+  const quotes = useSetupQuotes(draft, {
+    currency: context.currency,
+    enabled:
+      context.permissions.money &&
+      phase === "form" &&
+      (step === "spectators" || step === "review"),
+  });
+
   const index = STUDIO_STEPS.findIndex((entry) => entry.id === step);
   // On a narrow screen the steps scroll sideways: keep the current one in view.
   const steps = useRef<HTMLElement>(null);
@@ -229,22 +234,60 @@ export function EventStudio({
       behavior: "smooth",
     });
   }, [step, phase]);
-  const go = (next: StudioStep) => {
+
+  // After a step change focus goes to the step's heading; after a fix-it
+  // action, to the field it names (once the step has drawn it).
+  useEffect(() => {
+    if (phase !== "form") return;
+    if (!target) return;
+    let frames = 0;
+    let handle = 0;
+    const seek = () => {
+      const spot = main.current?.querySelector<HTMLElement>(
+        `[data-field="${CSS.escape(target.field)}"]`,
+      );
+      const control = spot?.matches("input, select, textarea, button")
+        ? spot
+        : spot?.querySelector<HTMLElement>(
+            'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), [role="combobox"], [role="radio"][tabindex="0"], [role="switch"], button:not([disabled])',
+          );
+      if (control) {
+        control.scrollIntoView({ block: "center" });
+        control.focus({ preventScroll: true });
+        return;
+      }
+      frames += 1;
+      if (frames < 30) handle = requestAnimationFrame(seek);
+      else heading.current?.focus();
+    };
+    handle = requestAnimationFrame(seek);
+    return () => cancelAnimationFrame(handle);
+  }, [target, phase]);
+
+  const go = (next: StudioStep, field?: string) => {
     void autosave.flush();
     setStep(next);
-    requestAnimationFrame(() => heading.current?.focus());
+    if (field) {
+      // The field's error shows where the person lands.
+      setTried((current) => new Set([...current, next]));
+      setTarget({ field, at: Date.now() });
+    } else {
+      setTarget(undefined);
+      requestAnimationFrame(() => heading.current?.focus());
+    }
   };
   const forward = () => {
     const mine = open.filter((problem) => problem.step === step);
     if (mine.length) {
       setTried((current) => new Set([...current, step]));
+      setTarget({ field: mine[0]!.field, at: Date.now() });
       return;
     }
     const next = STUDIO_STEPS[index + 1];
     if (next) go(next.id);
   };
   const errorOf = (field: string) =>
-    tried.has(step) || step === "review"
+    tried.has(step)
       ? open.find((problem) => problem.field === field)?.message
       : undefined;
 
@@ -293,6 +336,8 @@ export function EventStudio({
   };
   const current = STUDIO_STEPS[index]!;
   const stepProblems = open.filter((problem) => problem.step === step);
+  // The table of divisions and the review page use the full width.
+  const wide = step === "divisions" || step === "review";
 
   return (
     <div className="ev-studio">
@@ -306,7 +351,7 @@ export function EventStudio({
                   setResume(undefined);
                 }}
                 size="sm"
-                variant="primary"
+                variant="secondary"
               >
                 Pick up where you left off
               </Button>
@@ -368,37 +413,54 @@ export function EventStudio({
         </ol>
       </nav>
 
-      <div className="ev-studio__layout">
-        <section aria-labelledby="ev-studio-step" className="ev-studio__main">
+      <div className="ev-studio__layout" data-wide={wide || undefined}>
+        <section
+          aria-labelledby="ev-studio-step"
+          className="ev-studio__main"
+          ref={main}
+        >
           <header className="ev-studio__head">
-            <h2 id="ev-studio-step" ref={heading} tabIndex={-1}>
-              {current.title}
-            </h2>
-            <p className="ev-quiet">{current.description}</p>
+            <span>
+              <h2 id="ev-studio-step" ref={heading} tabIndex={-1}>
+                {current.heading}
+              </h2>
+              <p className="ev-quiet">{current.description}</p>
+            </span>
+            {step !== "review" ? (
+              <AskStep
+                key={step}
+                onAsk={(words) => shell.openAsk(stepBrief(step, draft, words))}
+                title={current.heading}
+              />
+            ) : null}
           </header>
           <PaneTransition direction="forward" transitionKey={step}>
-            {step === "basics" ? (
-              <BasicsStep {...stepProps} />
+            {step === "kind" ? (
+              <KindStep {...stepProps} />
             ) : step === "divisions" ? (
-              <DivisionsStep {...stepProps} />
+              <DivisionsStep {...stepProps} target={target?.field} />
+            ) : step === "spectators" ? (
+              <SpectatorsStep {...stepProps} quotes={quotes} />
+            ) : step === "place" ? (
+              <PlaceStep {...stepProps} />
             ) : step === "registration" ? (
-              <RegistrationStep {...stepProps} />
-            ) : step === "schedule" ? (
-              <ScheduleStep {...stepProps} />
+              <RegistrationStep {...stepProps} onGo={go} />
             ) : (
-              <Review
+              <ReviewStep
                 autosave={autosave}
                 context={context}
                 draft={draft}
                 onDone={(id) => router.push(`/events/${id}`)}
                 onGo={go}
-                open={open}
+                onPublished={() => writeLocal(undefined)}
+                quotes={quotes}
                 save={save}
                 sessionOf={() => sessionRef.current}
+                update={stepProps.update}
               />
             )}
           </PaneTransition>
-          {tried.has(step) && stepProblems.length ? (
+          {step !== "review" && tried.has(step) && stepProblems.length ? (
             <Notice role="alert" title="Still to do here" tone="attention">
               <ul className="ev-studio__todo">
                 {stepProblems.map((problem) => (
@@ -430,7 +492,7 @@ export function EventStudio({
                     ? ". The demo club doesn't save events to Duna."
                     : ready
                       ? ""
-                      : ". Saved to Duna as a private draft once each step is done."}
+                      : ". Saved to Duna as a private draft once nothing is missing."}
                 </span>
               )}
             </span>
@@ -452,39 +514,124 @@ export function EventStudio({
           </footer>
         </section>
 
-        <aside aria-label="What will be created" className="ev-studio__summary">
-          <h2 className="ev-studio__summary-title">What will be created</h2>
-          <ol className="ev-studio__summary-list">
-            {sections.map((section) => (
-              <li key={section.step}>
-                <div className="ev-studio__summary-head">
-                  <span className="ev-label">{section.title}</span>
-                  {section.todo ? (
-                    <Chip tone="attention">{`${section.todo} to do`}</Chip>
-                  ) : (
-                    <Chip tone="positive">Ready</Chip>
-                  )}
-                </div>
-                <ul className="ev-studio__summary-lines">
-                  {section.lines.map((line, at) => (
-                    <li key={`${section.step}-${at}`}>{line}</li>
-                  ))}
-                </ul>
-                {section.step !== step ? (
-                  <button
-                    aria-label={`Edit ${section.title}`}
-                    className="ev-link"
-                    onClick={() => go(section.step)}
-                    type="button"
-                  >
-                    Edit
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ol>
-        </aside>
+        {wide ? null : (
+          <aside
+            aria-label="What will be created"
+            className="ev-studio__summary"
+          >
+            <h2 className="ev-studio__summary-title">What will be created</h2>
+            <ol className="ev-studio__summary-list">
+              {sections.map((section) => (
+                <li key={section.step}>
+                  <div className="ev-studio__summary-head">
+                    <span className="ev-label">{section.title}</span>
+                    {section.todo ? (
+                      <Chip tone="attention">{`${section.todo} to do`}</Chip>
+                    ) : (
+                      <Chip tone="positive">Ready</Chip>
+                    )}
+                  </div>
+                  <ul className="ev-studio__summary-lines">
+                    {section.lines.map((line, at) => (
+                      <li key={`${section.step}-${at}`}>{line}</li>
+                    ))}
+                  </ul>
+                  {section.step !== step ? (
+                    <button
+                      aria-label={`Edit ${section.title}`}
+                      className="ev-link"
+                      onClick={() => go(section.step)}
+                      type="button"
+                    >
+                      Edit
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </aside>
+        )}
       </div>
+    </div>
+  );
+}
+
+/* ───────────────────────────── Ask on a step ───────────────────────────── */
+
+/**
+ * "Ask Duna" on a step: one sentence about what the person wants here. Duna
+ * answers in its own panel with a proposal to accept or change there; this
+ * page changes only when the person changes it.
+ */
+function AskStep({
+  title,
+  onAsk,
+}: {
+  readonly title: string;
+  readonly onAsk: (words: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [words, setWords] = useState("");
+  const [asked, setAsked] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (open) box.current?.focus();
+  }, [open]);
+  return (
+    <div className="ev-setup__ask">
+      <Button
+        aria-expanded={open}
+        icon={<DunaMark decorative size={16} />}
+        onClick={() => setOpen((value) => !value)}
+        size="sm"
+        variant="ghost"
+      >
+        Ask Duna
+      </Button>
+      {open ? (
+        <form
+          aria-label={`Ask Duna about ${title}`}
+          className="ev-setup__ask-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!words.trim()) return;
+            onAsk(words);
+            setAsked(true);
+          }}
+        >
+          <Field
+            hint="Duna proposes; you accept or change it. Nothing here changes on its own."
+            label="What do you want for this step?"
+          >
+            <Textarea
+              autoResize
+              maxLength={1_000}
+              onChange={(event) => {
+                setWords(event.currentTarget.value);
+                setAsked(false);
+              }}
+              ref={box}
+              rows={2}
+              value={words}
+            />
+          </Field>
+          <div className="ev-actions">
+            <Button
+              disabled={!words.trim()}
+              size="sm"
+              type="submit"
+              variant="secondary"
+            >
+              Ask for a proposal
+            </Button>
+          </div>
+          {asked ? (
+            <p className="ev-quiet" role="status">
+              Its proposal is in the Ask Duna panel.
+            </p>
+          ) : null}
+        </form>
+      ) : null}
     </div>
   );
 }
@@ -516,7 +663,7 @@ function Describe({
         <Notice
           action={
             <span className="ev-actions">
-              <Button onClick={onResume} size="sm" variant="primary">
+              <Button onClick={onResume} size="sm" variant="secondary">
                 Pick up where you left off
               </Button>
               <Button onClick={onStartOver} size="sm" variant="ghost">
@@ -599,256 +746,6 @@ function Describe({
           ))}
         </div>
       </section>
-    </div>
-  );
-}
-
-/* ───────────────────────────── Review ───────────────────────────── */
-
-function Review({
-  draft,
-  context,
-  open,
-  sessionOf,
-  autosave,
-  save,
-  onGo,
-  onDone,
-}: {
-  readonly draft: StudioDraft;
-  readonly context: StudioContext;
-  readonly open: readonly Problem[];
-  /** The saved event's id, read when it is needed (a save may just have made it). */
-  readonly sessionOf: () => string | undefined;
-  readonly autosave: ReturnType<typeof useAutosave>;
-  readonly save: (value: StudioDraft) => Promise<void>;
-  readonly onGo: (step: StudioStep) => void;
-  readonly onDone: (sessionId: string) => void;
-}) {
-  const confirm = useConfirm();
-  const router = useRouter();
-  const [reason, setReason] = useState("");
-  const published = isPublished(draft);
-  const paid = isPaid(draft);
-  const words = publishWords(draft, context.currency);
-  const failed = (event: string) => (error: unknown) =>
-    void report(error, { event });
-
-  if (open.length) {
-    const steps = [...new Set(open.map((problem) => problem.step))];
-    return (
-      <div className="ev-studio__fields">
-        <Notice
-          title={
-            open.length === 1
-              ? "One thing is still missing"
-              : `${open.length} things are still missing`
-          }
-          tone="attention"
-        >
-          <ul className="ev-studio__todo">
-            {open.map((problem) => (
-              <li key={problem.field}>{problem.message}</li>
-            ))}
-          </ul>
-        </Notice>
-        <div className="ev-actions">
-          {steps.map((step) => (
-            <Button key={step} onClick={() => onGo(step)} variant="secondary">
-              {`Go to ${STUDIO_STEPS.find((entry) => entry.id === step)!.title}`}
-            </Button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  const moneyGate: ReactNode =
-    paid && !context.paymentsReady ? (
-      <Notice
-        action={
-          context.permissions.money ? (
-            <Button href="/money/duna-pay" size="sm" variant="secondary">
-              Set up Duna Pay
-            </Button>
-          ) : undefined
-        }
-        title="Online payments aren't set up yet"
-        tone="attention"
-      >
-        Save the draft now. It can be published once the club takes payments;
-        {context.permissions.money
-          ? " finish Duna Pay first."
-          : " the club's owner finishes Duna Pay."}
-      </Notice>
-    ) : null;
-
-  if (published) {
-    return (
-      <div className="ev-studio__fields">
-        <section aria-label="What changes" className="ev-studio__card">
-          <h3>Save changes to a published event</h3>
-          <ul className="ev-studio__publish">
-            {words.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          {draft.paidRegistrations > 0 ? (
-            <p className="ev-quiet">
-              {`${draft.paidRegistrations} paid ${draft.paidRegistrations === 1 ? "entry keeps" : "entries keep"} the price they paid; a changed fee applies to new entries only.`}
-            </p>
-          ) : null}
-          <Field
-            hint="Kept with the event's history."
-            label="Why you're changing it"
-          >
-            <Textarea
-              maxLength={500}
-              onChange={(event) => setReason(event.currentTarget.value)}
-              rows={2}
-              value={reason}
-            />
-          </Field>
-          <div className="ev-actions">
-            <Button
-              disabled={reason.trim().length < 3 || context.demo}
-              onClick={() =>
-                void confirm
-                  .run({
-                    tier: "confirm",
-                    title: `Save the changes to ${draft.title.trim()}?`,
-                    description: (
-                      <ul className="ev-studio__publish">
-                        {words.map((line) => (
-                          <li key={line}>{line}</li>
-                        ))}
-                      </ul>
-                    ),
-                    affected:
-                      "The public page shows them at once. Paid entries keep their price.",
-                    verb: "Save changes",
-                    cancelLabel: "Keep editing",
-                    agentConfirm: `Saves the changes to the published event ${draft.title.trim()}`,
-                    perform: async ({ idempotencyKey }) =>
-                      unwrap(
-                        await saveEventDraftAction({
-                          sessionId: draft.sessionId!,
-                          payload: toPayload(draft, context),
-                          reason,
-                          idempotencyKey,
-                        }),
-                      ),
-                    success: "Changes saved",
-                    report: failed("hq.events.studio_update_failed"),
-                  })
-                  .then((outcome) => {
-                    if (outcome.status === "done") onDone(draft.sessionId!);
-                  })
-              }
-              variant="primary"
-            >
-              Review and save
-            </Button>
-            <Button href={`/events/${draft.sessionId}`} variant="ghost">
-              Back to the event
-            </Button>
-          </div>
-        </section>
-        {confirm.dialog}
-      </div>
-    );
-  }
-
-  return (
-    <div className="ev-studio__fields">
-      <section aria-label="When you publish" className="ev-studio__card">
-        <h3>When you publish, this becomes public</h3>
-        <ul className="ev-studio__publish">
-          {words.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-        <p className="ev-quiet">
-          Until then it is a private draft: nobody sees it, nobody can enter and
-          nobody is charged.
-        </p>
-      </section>
-      {moneyGate}
-      {context.demo ? (
-        <Notice title="The demo club keeps drafts in this browser" tone="info">
-          Saving and publishing need the club&apos;s own data. Everything
-          you&apos;ve set stays here for you to try.
-        </Notice>
-      ) : null}
-      <div className="ev-actions">
-        <Button
-          loading={autosave.status === "saving"}
-          onClick={() =>
-            void autosave
-              .flush()
-              .then(() => save(draft))
-              .then(() => {
-                if (!context.demo) router.push("/events?view=drafts");
-              })
-              .catch(failed("hq.events.studio_save_failed"))
-          }
-          variant="secondary"
-        >
-          {context.demo ? "Keep in this browser" : "Save draft and leave"}
-        </Button>
-        <Button
-          disabled={paid && !context.paymentsReady}
-          onClick={() =>
-            void confirm
-              .run({
-                tier: "confirm",
-                title: `Publish ${draft.title.trim()}?`,
-                description: (
-                  <ul className="ev-studio__publish">
-                    {words.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                ),
-                affected:
-                  "Anyone can find it on Duna and enter. You can close entries or cancel from the event.",
-                verb: "Publish and open entries",
-                cancelLabel: "Not yet",
-                agentConfirm: `Publishes ${draft.title.trim()} and opens registration`,
-                perform: async ({ idempotencyKey }) => {
-                  if (context.demo) {
-                    throw said(
-                      "The demo club can't publish new events. Nothing was published.",
-                    );
-                  }
-                  await autosave.flush();
-                  await save(draft);
-                  const id = sessionOf();
-                  if (!id) {
-                    throw said(
-                      "The draft isn't saved to Duna yet. Nothing was published.",
-                    );
-                  }
-                  return unwrap(
-                    await publishEventAction({ sessionId: id, idempotencyKey }),
-                  );
-                },
-                success: `${draft.title.trim()} is published`,
-                report: failed("hq.events.studio_publish_failed"),
-              })
-              .then((outcome) => {
-                if (outcome.status === "done") {
-                  writeLocal(undefined);
-                  onDone(outcome.result.id);
-                }
-              })
-          }
-          variant="primary"
-        >
-          Publish
-        </Button>
-      </div>
-      {confirm.dialog}
     </div>
   );
 }

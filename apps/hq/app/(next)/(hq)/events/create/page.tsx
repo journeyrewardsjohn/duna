@@ -17,12 +17,12 @@ import { ShellPage } from "@/components/shell/shell-context";
 import { AccessDeniedState } from "@/lib/access-state";
 
 export const metadata: Metadata = {
-  title: "Event studio",
-  description: "Create or edit a tournament or league in five steps.",
+  title: "Event setup",
+  description: "Create or edit a tournament or league in six steps.",
 };
 
 /**
- * The event studio (H-EVENTS-2). `?draft=` opens a saved event inside its
+ * The event setup (H-LIVE, on H-EVENTS-2's studio). `?draft=` opens a saved event inside its
  * workspace (header, tabs, live state); `?type=&title=&summary=&venue=&starts=`
  * is the public site's starter and opens the steps already filled in;
  * otherwise it opens on "Describe your event" with "Fill it in yourself"
