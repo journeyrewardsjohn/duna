@@ -104,6 +104,24 @@ export const liveEntryAccessLevels = ["everyone", "members_only"] as const;
 export const liveEntryTeamRules = ["every_player", "captain_only"] as const;
 export const livePrizeModes = ["none", "fixed", "percent_of_fees"] as const;
 export const livePrizeAwardStatuses = ["owed", "marked_paid", "void"] as const;
+// STREAMS
+export const liveCommunityStreamSettings = ["on", "club_only", "off"] as const;
+export const liveStreamRelations = [
+  "club",
+  "participant",
+  "guardian_of_participant",
+  "fan",
+] as const;
+/** `duna_capture`: a camera in the Duna app (the capture work owns it). */
+export const liveStreamSourceKinds = ["link", "duna_capture"] as const;
+export const liveStreamStatuses = ["live", "ended", "removed"] as const;
+export const liveStreamReportReasons = [
+  "not_this_match",
+  "inappropriate",
+  "not_working",
+  "other",
+] as const;
+export const liveStreamReportResolutions = ["kept", "removed"] as const;
 
 /** One row per event: the auto-assign switch and a change counter for polling. */
 export const liveEventState = pgTable(
@@ -132,6 +150,14 @@ export const liveEventState = pgTable(
     ).references(() => people.id),
     /** Raised by every confirmation: the version of the stored final placings. */
     resultsVersion: integer("results_version").notNull().default(0),
+    /**
+     * STREAMS. Who may attach a stream to this event's matches: `on` (the
+     * club, players, their guardians and Premium members), `club_only`, or
+     * `off` (no streams are added or shown).
+     */
+    communityStreams: varchar("community_streams", { length: 12 })
+      .notNull()
+      .default("on"),
     updatedByPersonId: uuid("updated_by_person_id").references(() => people.id),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
@@ -140,6 +166,10 @@ export const liveEventState = pgTable(
     check(
       "live_event_state_score_access_valid",
       oneOf(table.scoreAccess, liveScoreAccessLevels),
+    ),
+    check(
+      "live_event_state_community_streams_valid",
+      oneOf(table.communityStreams, liveCommunityStreamSettings),
     ),
   ],
 );
@@ -742,5 +772,180 @@ export const livePrizeAwards = pgTable(
     ),
     check("live_prize_award_amount_valid", sql`${table.amountMinor} >= 0`),
     check("live_prize_award_currency_valid", upperCurrency(table.currency)),
+  ],
+);
+
+// --- STREAMS -----------------------------------------------------------------
+
+/**
+ * A stream attached to a match: a pasted link, or (reserved for the capture
+ * work) a camera in the Duna app. Always added by a signed-in person, whose
+ * relation to the match the server decided at that moment. Never deleted:
+ * `removed` keeps who removed it and when. Nothing about the players is
+ * stored here, and the link is never fetched.
+ */
+export const liveMatchStreams = pgTable(
+  "live_match_streams",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    addedByPersonId: uuid("added_by_person_id")
+      .notNull()
+      .references(() => people.id),
+    relation: varchar("relation", { length: 24 }).notNull(),
+    sourceKind: varchar("source_kind", { length: 16 }).notNull(),
+    /** `link`: the address as parsed (https, no fragment). */
+    linkUrl: text("link_url"),
+    /** `link`: the host the allow-list is checked against, at every read. */
+    linkHost: varchar("link_host", { length: 253 }),
+    /** `duna_capture`: the `videos` row the capture work records into. */
+    captureRef: varchar("capture_ref", { length: 192 }),
+    /** `duna_capture`: the live input of that video, when it broadcasts. */
+    captureLiveInputRef: varchar("capture_live_input_ref", { length: 128 }),
+    /**
+     * `duna_capture` joined with a second-camera token: who minted it, and
+     * that person's relation, which the stream is ordered and labelled by.
+     */
+    invitedByPersonId: uuid("invited_by_person_id").references(() => people.id),
+    invitedRelation: varchar("invited_relation", { length: 24 }),
+    joinTokenId: uuid("join_token_id"),
+    /** `duna_capture`: "Second camera". */
+    deviceLabel: varchar("device_label", { length: 40 }),
+    /** A short label the person typed ("Baseline"). */
+    label: varchar("label", { length: 40 }),
+    status: varchar("status", { length: 12 }).notNull().default("live"),
+    /** Set when enough viewers reported it: hidden until the club reviews. */
+    hiddenAt: at("hidden_at"),
+    endedAt: at("ended_at"),
+    removedAt: at("removed_at"),
+    removedByPersonId: uuid("removed_by_person_id").references(() => people.id),
+    createdAt: createdAtColumn(),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [
+    index("live_match_stream_match_idx").on(table.matchId, table.status),
+    index("live_match_stream_session_idx").on(table.sessionId, table.status),
+    index("live_match_stream_person_idx").on(table.addedByPersonId),
+    uniqueIndex("live_match_stream_capture_unique")
+      .on(table.matchId, table.captureRef)
+      .where(sql`${table.captureRef} IS NOT NULL`),
+    check(
+      "live_match_stream_relation_valid",
+      oneOf(table.relation, liveStreamRelations),
+    ),
+    check(
+      "live_match_stream_source_valid",
+      oneOf(table.sourceKind, liveStreamSourceKinds),
+    ),
+    check(
+      "live_match_stream_invited_valid",
+      sql`(${table.invitedByPersonId} IS NULL AND ${table.invitedRelation} IS NULL) OR (${table.invitedByPersonId} IS NOT NULL AND ${table.sourceKind} = 'duna_capture' AND ${table.invitedRelation} IN ('club', 'participant', 'guardian_of_participant'))`,
+    ),
+    check(
+      "live_match_stream_status_valid",
+      oneOf(table.status, liveStreamStatuses),
+    ),
+    check(
+      "live_match_stream_source_fields",
+      sql`(${table.sourceKind} = 'link' AND ${table.linkUrl} IS NOT NULL AND ${table.linkHost} IS NOT NULL AND ${table.captureRef} IS NULL) OR (${table.sourceKind} = 'duna_capture' AND ${table.captureRef} IS NOT NULL AND ${table.linkUrl} IS NULL)`,
+    ),
+  ],
+);
+
+/** A viewer's report of a stream: one per person per stream, no free text. */
+export const liveStreamReports = pgTable(
+  "live_stream_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    streamId: uuid("stream_id")
+      .notNull()
+      .references(() => liveMatchStreams.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    reporterPersonId: uuid("reporter_person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    reason: varchar("reason", { length: 16 }).notNull(),
+    /** Set when the club decided: `kept` or `removed`. */
+    resolution: varchar("resolution", { length: 8 }),
+    resolvedAt: at("resolved_at"),
+    resolvedByPersonId: uuid("resolved_by_person_id").references(
+      () => people.id,
+    ),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    uniqueIndex("live_stream_report_person_unique").on(
+      table.streamId,
+      table.reporterPersonId,
+    ),
+    index("live_stream_report_session_idx").on(
+      table.sessionId,
+      table.resolvedAt,
+    ),
+    check(
+      "live_stream_report_reason_valid",
+      oneOf(table.reason, liveStreamReportReasons),
+    ),
+    check(
+      "live_stream_report_resolution_valid",
+      sql`(${table.resolution} IS NULL AND ${table.resolvedAt} IS NULL) OR (${table.resolvedAt} IS NOT NULL AND ${oneOf(table.resolution, liveStreamReportResolutions)})`,
+    ),
+  ],
+);
+
+/**
+ * A second-camera join token: minted for one match by a person who may add
+ * a stream to it (never a fan), short-lived, revocable. Only its hash is
+ * stored. Presented when another signed-in person attaches a `duna_capture`
+ * stream; it grants nothing else.
+ */
+export const liveStreamJoinTokens = pgTable(
+  "live_stream_join_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    mintedByPersonId: uuid("minted_by_person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    /** The minter's relation when it was minted. */
+    relation: varchar("relation", { length: 24 }).notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    expiresAt: at("expires_at").notNull(),
+    revokedAt: at("revoked_at"),
+    revokedByPersonId: uuid("revoked_by_person_id").references(() => people.id),
+    uses: integer("uses").notNull().default(0),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    uniqueIndex("live_stream_join_token_hash_unique").on(table.tokenHash),
+    index("live_stream_join_token_match_idx").on(
+      table.matchId,
+      table.mintedByPersonId,
+    ),
+    check(
+      "live_stream_join_token_relation_valid",
+      sql`${table.relation} IN ('club', 'participant', 'guardian_of_participant')`,
+    ),
   ],
 );

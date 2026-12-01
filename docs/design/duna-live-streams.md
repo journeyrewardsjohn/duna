@@ -94,6 +94,120 @@ each change is logged with who made it. A link to any other host is refused
 with a plain message that names the accepted services. Links are matched by
 exact host (and its known video subdomains), never by substring.
 
+## Contract for capture sources
+
+For the session building in-app capture and second-camera pairing. Settled
+1 December 2026 (branch `codex/streams-20261201`). Shapes are in
+`packages/api/src/contracts/live-streams.ts`; the service is
+`packages/api/src/services/live/streams.ts`; rules and constants are in
+`packages/api/src/services/live/stream-rules.ts` (`STREAM_POLICY`).
+
+**The seam.** A stream has `source: "link" | "duna_capture"`. The public
+procedure `player.live.streams.add` accepts the `duna_capture` shape but
+answers `{ added: false, refusal: "capture_not_available" }`. The capture
+work adds its own procedure and, once the recording has started, calls the
+service directly:
+
+```ts
+import { attachStream, CAPTURE_PATH } from "../services/live/streams";
+
+await attachStream({
+  actor: ctx.actor,
+  requestId,
+  ipAddress,
+  now, // WriteMeta
+  matchId,
+  source: {
+    kind: "duna_capture",
+    videoId, // the caller's own `videos` row (uuid)
+    liveInputId, // optional: that video's live input
+    deviceLabel, // optional, 40 characters: "Second camera"
+    joinToken, // optional: a second-camera code (below)
+  },
+  label, // optional, 40 characters
+  trustedCapture: CAPTURE_PATH, // the gate: only server code can pass it
+});
+```
+
+It answers `{ added: true, stream, streams }` or
+`{ added: false, refusal, message, services }`. Run it inside
+`executeIdempotent` as the other procedures do. What it checks, in order:
+the join token if one is sent (`join_token_invalid`); the event and its
+setting (`event_not_open`, `streams_off`, `club_only`); Premium for a fan
+with no token (`premium_required`); the caps (`match_limit`,
+`person_limit`); on a junior match an invited camera must be an adult
+account (`adult_required`); the video must belong to the caller
+(`capture_not_yours`); the same video twice on a match (`duplicate`).
+
+- **Relation** is decided on the server, as for a link: `club` (staff with
+  `sessions:write` in the event's club), `participant`,
+  `guardian_of_participant` (a verified guardian of a player in the match),
+  else `fan` (needs Duna Premium).
+- **Caps** (`STREAM_POLICY`): 8 streams on a match in all; per person per
+  match 2 links and, separately, 4 Duna cameras (several angles); the club
+  is not capped per person.
+- **Listing.** A `duna_capture` stream is returned wherever streams are
+  (`public.live.matchScoring.streams`, `public.live.matchStreams`,
+  `operator.live.streams`) with `source: "duna_capture"`,
+  `play: { mode: "duna_capture", videoId, liveInputId? }`, `deviceLabel`
+  and no `service`. Playback is the capture work's: the web, HQ and Player
+  screens of this package list such a stream by its byline and do not play
+  it yet.
+- **Ending.** `player.live.streams.end({ streamId, idempotencyKey })` and
+  `remove` work for a capture stream as for a link (the person who added
+  it, or the club).
+
+**Second-camera join tokens.** A person who may add a stream to a match as
+the club, a player in it or a player's guardian (never a fan) mints a code
+for that one match. Another signed-in person presents it as `joinToken`
+when their `duna_capture` stream is attached. The row then records
+`invitedByPersonId` and `invitedRelation` (the minter's), is ordered in the
+minter's group and labelled "Second camera, invited by the club" or
+"Second camera, invited by Mara L." (`deviceLabel` replaces "Second
+camera"); it is never a Fan video and the invited person does not need
+Premium. Without a token the normal relation rules apply. The token grants
+nothing else: no access to the match, the event or the minter's account.
+
+| Procedure                                        | Input                                          | Output                                                                                                                                                             |
+| ------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `player.live.streams.mintJoinToken` (mutation)   | `{ matchId, confirmed: true, idempotencyKey }` | `{ minted: true, token?, joinToken }` or `{ minted: false, refusal: "streams_off" \| "club_only" \| "event_not_open" \| "not_allowed" \| "token_limit", message }` |
+| `player.live.streams.revokeJoinToken` (mutation) | `{ tokenId, idempotencyKey }`                  | `{ revoked: boolean }`                                                                                                                                             |
+| `player.live.streams.joinTokens` (query)         | `{ matchId }`                                  | `{ items: joinToken[], limits: { minutes, perPerson } }`                                                                                                           |
+
+`joinToken` is `{ id, matchId, relation, mintedByName, mine, createdAt,
+expiresAt, open, revokedAt?, uses }`. `token` is the secret to show as a QR
+code: 43 URL-safe characters, returned by the first answer only (only its
+SHA-256 is stored; a replay of the same request answers without it). It
+lasts 15 minutes (`STREAM_POLICY.joinTokenMinutes`), works for that match
+only, can be used by more than one camera until it expires or is withdrawn
+(each use is counted; the caps above still apply), and a person may hold 3
+open codes per match. The minter or the club can withdraw it; a camera that
+already joined stays until it is ended or removed. Minting and withdrawing
+are in the audit log (`stream.join_token_minted`, `.join_token_revoked`);
+attaching is `stream.added`.
+
+**The other procedures** (built for links; capture streams appear in the
+same answers):
+
+| Procedure                                                                                                       | Input                                                          | Output                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `public.live.matchStreams` (query)                                                                              | `{ matchId, version? }`                                        | `{ changed: false, version }` or `{ changed: true, version, streams: { setting, items: stream[] } }`          |
+| `public.live.matchScoring` (query, existing)                                                                    | unchanged                                                      | now also `streams: { setting, items }`; its version moves with streams                                        |
+| `player.live.streams.options` (query)                                                                           | `{ matchId }`                                                  | `{ setting, relation, allowed, refusal?, message?, services, limits, mine: id[], reported: id[], moderator }` |
+| `player.live.streams.checkLink` (query)                                                                         | `{ matchId, url }`                                             | `{ accepted: true, service, mode }` or `{ accepted: false, refusal, linkReason?, message, services }`         |
+| `player.live.streams.add` (mutation)                                                                            | `{ matchId, source, label?, confirmed: true, idempotencyKey }` | `{ added: true, stream, streams }` or `{ added: false, refusal, linkReason?, message, services }`             |
+| `player.live.streams.end` / `remove` (mutations)                                                                | `{ streamId, idempotencyKey }`                                 | `{ status }` / `{ removed }`                                                                                  |
+| `player.live.streams.report` (mutation)                                                                         | `{ streamId, reason, idempotencyKey }`                         | `{ reported, hidden }`                                                                                        |
+| `operator.live.streams` (query, `sessions:read`)                                                                | `{ sessionId }`                                                | `{ setting, services, limits, matches: [{ matchId, streams }], reports }`                                     |
+| `operator.live.addClubStream`, `removeStream`, `setCommunityStreams`, `resolveStreamReports` (`sessions:write`) | see the contract file                                          | see the contract file                                                                                         |
+
+A `stream` is `{ id, matchId, source, relation, fan, invited, byline,
+service?, label?, deviceLabel?, status: "live" | "ended", addedAt,
+endedAt?, play }`, where `play` is `{ mode: "embed", embedUrl, url }`,
+`{ mode: "open-outside", url }` or `{ mode: "duna_capture", videoId,
+liveInputId? }`. A match card (`liveMatchSchema`) carries `streams: n` when
+the match is showing at least one stream.
+
 ## Open decisions for the owner
 
 - Whether a "Film with Duna" recording is offered to both teams afterwards for

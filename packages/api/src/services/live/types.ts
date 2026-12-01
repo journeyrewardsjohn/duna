@@ -186,6 +186,8 @@ export interface LiveMatch {
   /** Kept as played after an earlier result was corrected. */
   readonly correctedAfterPlay?: boolean;
   readonly replayOfMatchId?: string;
+  /** STREAMS: streams this match is showing now. */
+  readonly streamCount?: number;
   readonly official?: LiveOfficialResult;
   readonly heat?: {
     readonly participantTeamIds: readonly string[];

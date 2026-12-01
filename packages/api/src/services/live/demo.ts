@@ -29,6 +29,7 @@ import {
   teamDay,
 } from "./model";
 import { deskViewer } from "./reads";
+import { demoStreamCounts } from "./demo-streams";
 import { LiveError, type LiveEvent } from "./types";
 
 const VERSION = "demo.1";
@@ -39,7 +40,19 @@ const VERSION = "demo.1";
  * play today (`demo-day.ts`).
  */
 export function demoEvents(): readonly LiveEvent[] {
-  return [liveDemoEvent, liveDemoDay(), liveDemoClassic()];
+  // STREAMS: "Watch" on the matches that have a stream.
+  const counts = demoStreamCounts();
+  return [liveDemoEvent, liveDemoDay(), liveDemoClassic()].map((event) => ({
+    ...event,
+    divisions: event.divisions.map((division) => ({
+      ...division,
+      matches: division.matches.map((match) =>
+        counts.has(match.id)
+          ? { ...match, streamCount: counts.get(match.id)! }
+          : match,
+      ),
+    })),
+  }));
 }
 
 const refOf = (event: LiveEvent) => ({
