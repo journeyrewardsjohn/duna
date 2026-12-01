@@ -73,8 +73,10 @@ import {
 import {
   ensureLedgerAccount,
   issueOrganizationCredits,
+  refundOrganizationOrder,
 } from "./catalog-service";
 import type { ApiActor } from "./context";
+import { isFeatureEnabled } from "./feature-flag-evaluator";
 import { hasActiveDunaPlusMembership } from "./membership";
 import {
   createInstallmentPaymentSchedule,
@@ -261,6 +263,8 @@ export interface CatalogCheckoutResult {
     readonly title: string;
     readonly orderStatus: "pending" | "paid";
     readonly paymentSheet?: CatalogPaymentSheet;
+    /** Native checkout switched off: the membership is paid on this page. */
+    readonly checkoutUrl?: string;
     readonly charge?: PaymentCharge;
   };
   readonly expiresAt?: string;
@@ -1636,9 +1640,19 @@ export async function startCatalogCheckout(input: {
     row.item.taxable &&
     automaticTaxEnabledInCurrentStripeMode(row.organization.stripeTaxEnabled);
   // Physical goods stay on the hosted page: it collects the delivery address
-  // their tax and fulfilment need. Everything else is paid in the app.
+  // their tax and fulfilment need. Everything else is paid in the app, unless
+  // the kill switch is off: then only what was native before it is.
+  const nativeCheckoutOn = await isFeatureEnabled("pay.nativeCheckout", {
+    organizationId: row.organization.id,
+  });
   const nativePaymentEligible =
-    input.paymentSurface === "native" && row.item.type !== "good";
+    input.paymentSurface === "native" &&
+    row.item.type !== "good" &&
+    (nativeCheckoutOn ||
+      (!promoQuote &&
+        !installmentsRequested &&
+        !isMembershipPlan &&
+        !automaticTaxEnabled));
   const cardChargeDue =
     input.paymentMethod === "card" && amountMinor > 0 && priced.totalMinor > 0;
   let nativeCustomerId: string | undefined;
@@ -1819,26 +1833,13 @@ export async function startCatalogCheckout(input: {
         `You need ${creditsApplied} ${row.organization.name} credits for this purchase.`,
       );
     }
-    if (heldForMembership) {
-      // Enough credits are in the wallet. They are taken when the membership
-      // is paid; until then the order only holds the place.
-      await database
-        .update(orders)
-        .set({ expiresAt: checkoutExpiresAt, updatedAt: input.now })
-        .where(eq(orders.id, orderId));
-      return {
-        mode: "awaiting-membership",
-        orderId,
-        orderStatus: "pending",
-        expiresAt: checkoutExpiresAt.toISOString(),
-        paymentMethod: "credit",
-        quantity: input.quantity,
-        amountMinor: 0,
-        creditsApplied,
-        currency: orderCurrency,
-      };
-    }
     try {
+      if (heldForMembership) {
+        await database
+          .update(orders)
+          .set({ expiresAt: checkoutExpiresAt, updatedAt: input.now })
+          .where(eq(orders.id, orderId));
+      }
       await redeemCreditsForCatalogOrder({
         organizationId: row.organization.id,
         itemType: row.item.type,
@@ -1846,7 +1847,7 @@ export async function startCatalogCheckout(input: {
         orderId,
         creditsApplied,
         orderCurrency,
-        requestId: input.requestId,
+        requestId: heldForMembership ? `held:${orderId}` : input.requestId,
         now: input.now,
       });
     } catch (error) {
@@ -1869,6 +1870,23 @@ export async function startCatalogCheckout(input: {
           ? error.message
           : "Organization credits could not be applied.",
       );
+    }
+    if (heldForMembership) {
+      // The credits are reserved in this order now, so nothing else can
+      // spend them before the membership is paid. The purchase itself is not
+      // fulfilled yet. Membership paid: it is fulfilled. Not paid: the
+      // credits go back to the wallet (`releaseHeldCatalogOrder`).
+      return {
+        mode: "awaiting-membership",
+        orderId,
+        orderStatus: "pending",
+        expiresAt: checkoutExpiresAt.toISOString(),
+        paymentMethod: "credit",
+        quantity: input.quantity,
+        amountMinor: 0,
+        creditsApplied,
+        currency: orderCurrency,
+      };
     }
     await fulfillPaidCatalogOrder(orderId, input.now);
     if (occurrence) {
@@ -2433,23 +2451,6 @@ async function startMembershipBundleCheckout(
     });
     throw error;
   }
-  if (membership.checkoutUrl) {
-    // The server never mixes a hosted page into a bundle.
-    await releaseHeldCatalogOrder({
-      orderId: held.orderId,
-      reason: "The required membership needs the hosted page.",
-      now: input.now,
-    });
-    await releaseHeldCatalogOrder({
-      orderId: membership.orderId,
-      reason: "The required membership needs the hosted page.",
-      now: input.now,
-    });
-    throw new CatalogCheckoutError(
-      "CHECKOUT_UNAVAILABLE",
-      "Add the membership first, then buy this product on its own.",
-    );
-  }
   if (membership.orderStatus === "paid") {
     // A membership with nothing to pay: complete the purchase now.
     await settleMembershipFollowOnOrders({
@@ -2458,17 +2459,22 @@ async function startMembershipBundleCheckout(
       now: input.now,
     });
   }
-  const settled = await database.query.orders.findFirst({
-    where: eq(orders.id, held.orderId),
+  const heldFulfillment = await database.query.catalogFulfillments.findFirst({
+    where: eq(catalogFulfillments.orderId, held.orderId),
   });
   return {
     ...held,
-    orderStatus: settled?.status === "paid" ? "paid" : "pending",
+    orderStatus: heldFulfillment?.details.followOnSettledAt
+      ? "paid"
+      : "pending",
     requiredMembership: {
       orderId: membership.orderId,
       title: membershipItem.title,
       orderStatus: membership.orderStatus,
       paymentSheet: membership.paymentSheet,
+      // With native checkout switched off the membership is paid on the
+      // hosted page; the held purchase completes the same way when it is.
+      checkoutUrl: membership.checkoutUrl,
       charge: membership.charge,
     },
   };
@@ -2484,7 +2490,27 @@ async function followOnFulfillments(membershipOrderId: string) {
     );
 }
 
-/** Cancels an unpaid held order and gives back its place, stock and code. */
+/**
+ * Whether a purchase is still held for its membership: made, not yet
+ * completed, not released. Its order may already read `paid` when credits
+ * were reserved in it.
+ */
+export function isHeldForMembership(
+  details: Readonly<Record<string, unknown>> | undefined,
+): boolean {
+  return (
+    typeof details?.awaitingMembershipOrderId === "string" &&
+    !details.followOnSettledAt &&
+    !details.followOnReleasedAt
+  );
+}
+
+/**
+ * Ends a held purchase whose membership was not paid: an authorisation is
+ * voided, reserved credits go back to the wallet they came from, and the
+ * place, stock and promo code are given back. Never touches a purchase that
+ * was completed, or one whose membership was in fact paid.
+ */
 async function releaseHeldCatalogOrder(input: {
   readonly orderId: string;
   readonly reason: string;
@@ -2494,18 +2520,53 @@ async function releaseHeldCatalogOrder(input: {
   const order = await database.query.orders.findFirst({
     where: eq(orders.id, input.orderId),
   });
-  if (!order || order.status !== "pending") return;
+  const fulfillment = await database.query.catalogFulfillments.findFirst({
+    where: eq(catalogFulfillments.orderId, input.orderId),
+  });
+  if (!order?.organizationId) return;
+  const held = isHeldForMembership(fulfillment?.details);
+  const membershipOrderId = fulfillment?.details.awaitingMembershipOrderId;
+  if (held && typeof membershipOrderId === "string") {
+    const membershipOrder = await database.query.orders.findFirst({
+      where: eq(orders.id, membershipOrderId),
+    });
+    if (membershipOrder?.status === "paid") return;
+  }
+  const reservedCredits =
+    held &&
+    order.status === "paid" &&
+    fulfillment?.details.paymentMethod === "credit" &&
+    Number(fulfillment.details.creditsApplied ?? 0) > 0;
+  if (!reservedCredits && order.status !== "pending") return;
   if (order.stripePaymentIntentId) {
     if (!(await voidUnpaidPaymentIntent(order.stripePaymentIntentId))) return;
   }
-  if (order.organizationId) {
-    await releaseCatalogOrderInventory(
-      order.organizationId,
-      order.id,
-      input.now,
-    );
-  }
+  await releaseCatalogOrderInventory(order.organizationId, order.id, input.now);
   await releasePromoCodeForOrder(order.id, input.now);
+  if (reservedCredits) {
+    // The credits reserved in this order return through the order refund
+    // path, the one a cancelled booking uses.
+    const buyer = await database.query.people.findFirst({
+      where: eq(people.id, order.buyerPersonId),
+    });
+    await refundOrganizationOrder({
+      actor: {
+        personId: order.buyerPersonId,
+        displayName: buyer?.displayName ?? "Duna member",
+        roles: ["player"],
+        organizationId: order.organizationId,
+        scopes: [],
+        ageBand: "adult",
+        isDemo: false,
+      },
+      orderId: order.id,
+      amountMinor: order.totalMinor,
+      disposition: "original-payment",
+      reason: input.reason,
+      requestId: `held-release:${order.id}`,
+      now: input.now,
+    });
+  }
   await database.batch([
     database
       .update(orders)
@@ -2513,7 +2574,13 @@ async function releaseHeldCatalogOrder(input: {
       .where(and(eq(orders.id, order.id), eq(orders.status, "pending"))),
     database
       .update(catalogFulfillments)
-      .set({ status: "cancelled", updatedAt: input.now })
+      .set({
+        status: "cancelled",
+        details: sql`${catalogFulfillments.details} || ${JSON.stringify({
+          followOnReleasedAt: input.now.toISOString(),
+        })}::jsonb`,
+        updatedAt: input.now,
+      })
       .where(eq(catalogFulfillments.orderId, order.id)),
     database.insert(auditLog).values({
       organizationId: order.organizationId,
@@ -2548,8 +2615,11 @@ export async function releaseMembershipFollowOnOrders(input: {
 }
 
 /**
- * A membership was paid: completes every purchase held for it. Credits are
- * taken now (they were checked when the hold was made); a card purchase's
+ * A membership was paid: completes every purchase held for it. Nothing here
+ * can refuse: the price, the place and the credits were all secured when the
+ * hold was made (credits are already reserved in the held order), and this
+ * does not ask again whether the buyer is a member, because the paid
+ * membership order it runs for is the proof. A card purchase's
  * authorisation, which the buyer confirmed in the sheet, is captured and its
  * own payment webhook marks it paid. Safe to run more than once.
  */
@@ -2566,60 +2636,46 @@ export async function settleMembershipFollowOnOrders(input: {
   for (const fulfillment of await followOnFulfillments(
     input.membershipOrderId,
   )) {
+    if (!isHeldForMembership(fulfillment.details)) continue;
     const order = await database.query.orders.findFirst({
       where: eq(orders.id, fulfillment.orderId),
     });
-    if (!order?.organizationId || order.status !== "pending") continue;
-    const paymentMethod = fulfillment.details.paymentMethod;
-    if (paymentMethod === "cash") continue;
-    if (order.stripePaymentIntentId) {
-      await captureAuthorizedPaymentIntent({
-        paymentIntentId: order.stripePaymentIntentId,
-        orderId: order.id,
-      });
+    if (!order?.organizationId) continue;
+    const settled = database
+      .update(catalogFulfillments)
+      .set({
+        details: sql`${catalogFulfillments.details} || ${JSON.stringify({
+          followOnSettledAt: input.now.toISOString(),
+        })}::jsonb`,
+        updatedAt: input.now,
+      })
+      .where(eq(catalogFulfillments.id, fulfillment.id));
+    if (fulfillment.details.paymentMethod === "cash") {
+      await settled;
       continue;
     }
-    const creditsApplied = Number(fulfillment.details.creditsApplied ?? 0);
-    if (paymentMethod === "credit" && creditsApplied > 0) {
-      const item = await database.query.catalogItems.findFirst({
-        where: eq(catalogItems.id, fulfillment.catalogItemId),
-      });
-      if (!item) continue;
-      try {
-        await redeemCreditsForCatalogOrder({
-          organizationId: order.organizationId,
-          itemType: item.type,
-          payerPersonId: order.buyerPersonId,
+    if (order.stripePaymentIntentId) {
+      if (order.status === "pending") {
+        await captureAuthorizedPaymentIntent({
+          paymentIntentId: order.stripePaymentIntentId,
           orderId: order.id,
-          creditsApplied,
-          orderCurrency: currency(order.currency),
-          requestId: `follow-on:${order.id}`,
-          now: input.now,
         });
-      } catch {
-        // The wallet no longer covers it (the credits were spent elsewhere
-        // after the hold). The order stays held until it expires, so the
-        // buyer can add credits and finish; it is never silently cancelled
-        // here. The app reads `followOn: "needs-credits"`.
-        await database.insert(auditLog).values({
-          organizationId: order.organizationId,
-          actorType: "system",
-          action: "catalog.follow_on_needs_credits",
-          entityType: "order",
-          entityId: order.id,
-          reason:
-            "The membership was paid but the wallet no longer covers the held purchase.",
-          traceId: input.requestId,
-          createdAt: input.now,
-        });
-        continue;
       }
-    } else {
+      // Its own payment webhook (or the direct read) marks it paid and
+      // fulfils it.
+      await settled;
+      continue;
+    }
+    if (order.status === "pending") {
+      // Nothing to pay and no credits: a free purchase.
       await database
         .update(orders)
         .set({ status: "paid", updatedAt: input.now })
         .where(and(eq(orders.id, order.id), eq(orders.status, "pending")));
+    } else if (order.status !== "paid") {
+      continue;
     }
+    await settled;
     await fulfillPaidCatalogOrder(order.id, input.now);
     if (fulfillment.catalogSessionOccurrenceId) {
       await afterCatalogBookingConfirmed({
@@ -2629,28 +2685,6 @@ export async function settleMembershipFollowOnOrders(input: {
       });
     }
   }
-}
-
-/**
- * Finishes a purchase that stayed held because its credits ran short after
- * the membership was paid. The buyer added credits and asks again.
- */
-export async function retryHeldCatalogOrder(input: {
-  readonly orderId: string;
-  readonly personId: string;
-  readonly requestId: string;
-  readonly now: Date;
-}): Promise<void> {
-  const fulfillment = await getDatabase().query.catalogFulfillments.findFirst({
-    where: eq(catalogFulfillments.orderId, input.orderId),
-  });
-  const membershipOrderId = fulfillment?.details.awaitingMembershipOrderId;
-  if (typeof membershipOrderId !== "string") return;
-  await settleMembershipFollowOnOrders({
-    membershipOrderId,
-    requestId: input.requestId,
-    now: input.now,
-  });
 }
 
 export async function postCapturedCatalogPaymentJournal(input: {

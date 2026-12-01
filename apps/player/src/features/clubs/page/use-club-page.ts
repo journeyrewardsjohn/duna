@@ -104,7 +104,6 @@ export type Checkout =
       readonly attempt?: Attempt;
       readonly copy: { readonly heading: string; readonly body: string };
       readonly reference?: string;
-      readonly needsCredits?: boolean;
     }
   | {
       readonly phase: "add-credits";
@@ -407,9 +406,6 @@ export function useClubPage(slug: string | undefined) {
       phase: result.kind === "not-charged" ? "not-charged" : "confirming-later",
       attempt,
       copy: paymentResultCopy(result, attempt.item.title),
-      needsCredits:
-        result.kind === "confirming" &&
-        result.outcome?.followOn === "needs-credits",
     });
     return undefined;
   }
@@ -421,7 +417,7 @@ export function useClubPage(slug: string | undefined) {
     const confirming = () => setCheckout({ phase: "confirming", attempt });
     try {
       const bundle = result.requiredMembership;
-      if (bundle?.paymentSheet) {
+      if (bundle?.paymentSheet || bundle?.checkoutUrl) {
         if (result.paymentSheet) {
           // A card purchase is authorised first; it is taken only when the
           // membership is paid, and released if it is not.
@@ -435,13 +431,29 @@ export function useClubPage(slug: string | undefined) {
             return;
           }
         }
-        const membershipResult = await payments.pay({
-          title: bundle.title,
-          sheet: bundle.paymentSheet,
-          quote: bundle.charge,
-          orderId: bundle.orderId,
-          onConfirming: confirming,
-        });
+        let membershipResult: PaymentResult;
+        if (bundle.paymentSheet) {
+          membershipResult = await payments.pay({
+            title: bundle.title,
+            sheet: bundle.paymentSheet,
+            quote: bundle.charge,
+            orderId: bundle.orderId,
+            onConfirming: confirming,
+          });
+        } else {
+          // Native checkout is switched off: the membership is paid on the
+          // hosted page. The held purchase completes the same way when the
+          // server records it as paid, and is released if it is not.
+          await WebBrowser.openBrowserAsync(bundle.checkoutUrl!);
+          confirming();
+          membershipResult = await settlePayment({
+            present: async () => "completed",
+            readOutcome: () =>
+              payments.readOutcome({ orderId: bundle.orderId }),
+            cancel: () => payments.readOutcome({ orderId: bundle.orderId }),
+            maxWaitMs: 12_000,
+          });
+        }
         if (membershipResult.kind !== "paid") {
           await settle(attempt, membershipResult);
           return;
@@ -722,16 +734,6 @@ export function useClubPage(slug: string | undefined) {
     openAddCredits: async () => {
       const packs = await loadCredits();
       if (packs) setCheckout({ phase: "add-credits", shortBy: 0, packs });
-    },
-    /** A held booking that ran short of credits: try again after a top-up. */
-    retryHeld: async () => {
-      if (checkout.phase !== "confirming-later") return;
-      const attempt = checkout.attempt;
-      if (!attempt) return;
-      const outcome = await payments
-        .readOutcome({ orderId: attempt.result.orderId })
-        .catch(() => undefined);
-      if (outcome?.outcome === "paid") await finish(attempt);
     },
     /** Where the confirmation leads. */
     next: (step: NextStep) => {

@@ -43,16 +43,42 @@ is collected on the hosted page and their tax depends on it.
 
 One confirmation lists both lines and both charges. The order of events:
 
-1. The purchase is checked and held as if the buyer were a member: price,
-   place, enough credits in the wallet. A card purchase is only authorised.
-   Anything that would stop it stops here, before a charge exists.
+1. The purchase is checked and held as if the buyer were a member: price
+   and place. Credits are **reserved with the hold**: they leave the wallet
+   into the held order, so nothing else can spend them. A card purchase is
+   only authorised. Anything that would stop the purchase stops here, before
+   a charge exists.
 2. The membership is charged in the sheet.
-3. Paid: the server completes the held purchase (credits taken, or the
-   authorisation captured). Not paid: the hold is released, nothing taken.
+3. Paid: the same step that records the membership as paid completes the
+   held purchase (`settleMembershipFollowOnOrders`). It asks the wallet for
+   nothing and does not wait for the membership to show as active: the paid
+   membership order is the proof. Not paid (sheet closed, declined, or the
+   hold ran out): the hold is released, the reserved credits return to the
+   wallet, the place and any authorisation are given back.
 
-One case is left: the buyer spends the same credits somewhere else between
-the hold and the membership payment. The purchase then stays held (not
-cancelled) until its hold expires and the app offers "Add credits" to finish.
+While it is held, an order with reserved credits reads `paid` in `orders`
+(the redemption is the existing ledger function); `catalog_fulfillments.details`
+says it is held (`awaitingMembershipOrderId` without `followOnSettledAt` or
+`followOnReleasedAt`), and `player.paymentOutcome` answers `pending` until
+the membership is paid. A released one reads `refunded` with the credits
+restored, and answers `cancelled`.
+
+## Kill switch: `pay.nativeCheckout`
+
+On by default. To turn native checkout off without an app release: HQ, Admin,
+Feature flags (`/admin/flags`), "Create a flag", key `pay.nativeCheckout`,
+"All organizations" (or one organization), "Create it on" switched off, a
+reason, confirm. It takes effect on the next purchase. To turn it back on,
+switch that row on.
+
+Off, a `paymentSurface: "native"` request is answered as before PAY-NATIVE:
+the payment sheet only for a one-off purchase with no tax, promo code or
+payment plan, and the hosted page for memberships and everything else. A
+purchase bought with its required membership is still held first (credits
+reserved); the membership is paid on the hosted page and the held purchase
+completes when that payment is recorded, or is released when the page
+expires unpaid. A held card purchase that the old code would have sent to
+the hosted page is refused before any charge ("Add the membership first").
 
 ## After the sheet
 

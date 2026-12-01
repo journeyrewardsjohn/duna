@@ -25,8 +25,8 @@ import type { PaymentCharge } from "@duna/core";
 import { and, asc, eq, gt, isNotNull, lt, or, sql } from "drizzle-orm";
 import { log, report } from "@duna/observability";
 import {
+  isHeldForMembership,
   releaseMembershipFollowOnOrders,
-  retryHeldCatalogOrder,
   settleMembershipFollowOnOrders,
 } from "./catalog-checkout";
 import type { ApiActor } from "./context";
@@ -66,11 +66,10 @@ export interface PaymentOutcome {
   /** What was bought and what it cost: the buyer's own order. */
   readonly receipt: PaymentCharge & { readonly creditsApplied: number };
   /**
-   * A purchase held for a required membership: `waiting` until the
-   * membership is paid, `needs-credits` when it was paid but the wallet no
-   * longer covers the purchase (it stays held until `heldUntil`).
+   * A purchase held for a required membership, until that membership is
+   * paid (it completes then) or not (it is released, credits returned).
    */
-  readonly followOn?: "waiting" | "needs-credits";
+  readonly followOn?: "waiting";
   readonly heldUntil?: string;
 }
 
@@ -100,6 +99,10 @@ async function fulfillmentDetails(orderId: string) {
         ? details.paymentMethod
         : undefined,
     creditsApplied: Number(details.creditsApplied ?? 0),
+    /** Made for a membership and neither completed nor released yet. */
+    held: isHeldForMembership(details),
+    /** Its membership was not paid: nothing was taken, credits returned. */
+    released: typeof details.followOnReleasedAt === "string",
   };
 }
 
@@ -112,8 +115,11 @@ async function reconcilePendingOrder(
   now: Date,
   depth = 0,
 ): Promise<void> {
-  if (order.status !== "pending" || !isStripeConfigured()) return;
   const details = await fulfillmentDetails(order.id);
+  // A held purchase whose credits are reserved already reads `paid`.
+  if ((order.status !== "pending" && !details.held) || !isStripeConfigured()) {
+    return;
+  }
   if (details.awaitingMembershipOrderId && depth === 0) {
     const membershipOrder = await getDatabase().query.orders.findFirst({
       where: eq(orders.id, details.awaitingMembershipOrderId),
@@ -125,6 +131,7 @@ async function reconcilePendingOrder(
       now,
     });
   }
+  if (order.status !== "pending") return;
   if (order.stripePaymentIntentId) {
     const payment = await readProviderPaymentState(order.stripePaymentIntentId);
     if (payment.state === "succeeded") {
@@ -167,11 +174,16 @@ async function buildOutcome(order: OrderRow): Promise<PaymentOutcome> {
     }),
     fulfillmentDetails(order.id),
   ]);
+  // A held purchase is not the buyer's until its membership is paid, even
+  // though an order with reserved credits already reads `paid`; one that was
+  // released reads `refunded` and was never theirs.
   const paid =
-    order.status === "paid" ||
-    order.status === "partially-refunded" ||
-    order.status === "refunded" ||
-    order.status === "disputed";
+    !details.held &&
+    !details.released &&
+    (order.status === "paid" ||
+      order.status === "partially-refunded" ||
+      order.status === "refunded" ||
+      order.status === "disputed");
   const taxMinor = paid
     ? order.taxTotalMinor
     : (taxContext?.taxAmountMinor ?? order.taxTotalMinor);
@@ -196,7 +208,7 @@ async function buildOutcome(order: OrderRow): Promise<PaymentOutcome> {
       ? "paid"
       : order.status === "failed"
         ? "failed"
-        : order.status === "cancelled"
+        : order.status === "cancelled" || details.released
           ? "cancelled"
           : "pending",
     receipt: {
@@ -206,13 +218,9 @@ async function buildOutcome(order: OrderRow): Promise<PaymentOutcome> {
       currency: order.currency,
       creditsApplied: details.creditsApplied,
     },
-    ...(order.status === "pending" && membershipOrder
+    ...(details.held && membershipOrder
       ? {
-          followOn:
-            membershipOrder.status === "paid" &&
-            details.paymentMethod === "credit"
-              ? ("needs-credits" as const)
-              : ("waiting" as const),
+          followOn: "waiting" as const,
           heldUntil: order.expiresAt?.toISOString(),
         }
       : {}),
@@ -245,17 +253,8 @@ export async function readPaymentOutcome(input: {
   readonly now: Date;
 }): Promise<PaymentOutcome> {
   let order = await loadOwnOrder(input);
-  if (order.status === "pending") {
+  if (order.status === "pending" || (await fulfillmentDetails(order.id)).held) {
     try {
-      const details = await fulfillmentDetails(order.id);
-      if (details.awaitingMembershipOrderId) {
-        await retryHeldCatalogOrder({
-          orderId: order.id,
-          personId: input.actor.personId,
-          requestId: `direct:${order.id}`,
-          now: input.now,
-        });
-      }
       await reconcilePendingOrder(order, input.now);
     } catch (error) {
       // The webhook remains the primary path; a failed direct read only
@@ -410,6 +409,52 @@ export async function expireAbandonedCheckouts(input: {
     .limit(input.limit ?? 50);
   let expired = 0;
   let recovered = 0;
+  // Purchases whose credits are reserved read `paid`, so the query above
+  // never sees them. One left held past its time is completed if its
+  // membership was paid and released (credits returned) if it was not.
+  const heldWithCredits = await database
+    .select({ details: catalogFulfillments.details })
+    .from(catalogFulfillments)
+    .innerJoin(orders, eq(orders.id, catalogFulfillments.orderId))
+    .where(
+      and(
+        eq(orders.status, "paid"),
+        isNotNull(orders.expiresAt),
+        lt(orders.expiresAt, before),
+        gt(orders.expiresAt, since),
+        sql`${catalogFulfillments.details} ? 'awaitingMembershipOrderId'`,
+        sql`not ${catalogFulfillments.details} ? 'followOnSettledAt'`,
+        sql`not ${catalogFulfillments.details} ? 'followOnReleasedAt'`,
+      ),
+    )
+    .limit(input.limit ?? 50);
+  for (const { details } of heldWithCredits) {
+    try {
+      const membershipOrderId = String(details.awaitingMembershipOrderId);
+      const membershipOrder = await database.query.orders.findFirst({
+        where: eq(orders.id, membershipOrderId),
+      });
+      if (membershipOrder?.status === "paid") {
+        await settleMembershipFollowOnOrders({
+          membershipOrderId,
+          requestId: `sweep:${membershipOrderId}`,
+          now: input.now,
+        });
+        recovered += 1;
+      } else if (
+        membershipOrder?.status === "cancelled" ||
+        membershipOrder?.status === "failed"
+      ) {
+        await releaseMembershipFollowOnOrders({
+          membershipOrderId,
+          now: input.now,
+        });
+        expired += 1;
+      }
+    } catch (error) {
+      report(error, { event: "checkout.sweep_failed" });
+    }
+  }
   for (const order of candidates) {
     try {
       const details = await fulfillmentDetails(order.id);

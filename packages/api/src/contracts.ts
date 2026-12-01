@@ -7286,7 +7286,7 @@ export const paymentOutcomeSchema = z.object({
   receipt: paymentChargeSchema.extend({
     creditsApplied: z.number().int().nonnegative(),
   }),
-  followOn: z.enum(["waiting", "needs-credits"]).optional(),
+  followOn: z.enum(["waiting"]).optional(),
   heldUntil: z.iso.datetime().optional(),
 });
 
@@ -7396,6 +7396,7 @@ export const catalogCheckoutResultSchema = z.object({
       title: z.string(),
       orderStatus: z.enum(["pending", "paid"]),
       paymentSheet: catalogPaymentSheetSchema.optional(),
+      checkoutUrl: z.url().optional(),
       charge: paymentChargeSchema.optional(),
     })
     .optional(),

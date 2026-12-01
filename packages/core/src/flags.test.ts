@@ -20,6 +20,7 @@ describe("feature flag registry", () => {
         "invites.sms",
         "live.notices",
         "pay.embeddedOnboarding",
+        "pay.nativeCheckout",
         "team.contractorPayouts",
         "training.describeDrill",
         "training.scene3d",

@@ -1,5 +1,6 @@
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -246,8 +247,17 @@ describe("a purchase that needs a membership (the 1 December report)", () => {
       totalMinor: 8063,
       recurring: { interval: "year", intervalCount: 1 },
     });
-    expect(await credits()).toBe(10);
-    expect((await order(result.orderId)).status).toBe("pending");
+    // The credits are reserved with the hold; the purchase is not the
+    // buyer's yet.
+    expect(await credits()).toBe(7);
+    expect(await fulfillmentStatus(result.orderId)).not.toBe("ready");
+    expect(
+      await readPaymentOutcome({
+        actor: actor(buyer),
+        orderId: result.orderId,
+        now,
+      }),
+    ).toMatchObject({ outcome: "pending", followOn: "waiting" });
 
     const intentId = result.requiredMembership!.paymentSheet!.paymentIntentId!;
     fake.confirmInSheet(intentId);
@@ -308,6 +318,92 @@ describe("a purchase that needs a membership (the 1 December report)", () => {
     expect(again.mode).toBe("awaiting-membership");
   });
 
+  it("reserves the credits with the hold: nothing else can spend them, and completion asks the wallet for nothing", async () => {
+    const result = await start(withMembership);
+    expect(await credits()).toBe(7);
+    // The same wallet cannot pay for something that needs the reserved 3.
+    await pg.query(
+      "update catalog_prices set credit_amount = 8 where catalog_item_id = $1",
+      [item],
+    );
+    await pg.query(
+      "update catalog_items set membership_required = false where id = $1",
+      [item],
+    );
+    await expect(
+      start({ catalogSessionOccurrenceId: academy.secondOccurrence }),
+    ).rejects.toThrow(/You need 8/);
+    // Everything left in the wallet is spent elsewhere before the membership
+    // is paid. The held purchase still completes.
+    await pg.exec(`
+      UPDATE organization_credit_grants SET remaining_credits = 0, status = 'exhausted' WHERE remaining_credits > 0;
+      UPDATE organization_wallets SET cached_available_credits = 0;
+    `);
+    const intentId = result.requiredMembership!.paymentSheet!.paymentIntentId!;
+    fake.confirmInSheet(intentId);
+    await paymentWebhook(intentId);
+    expect(await fulfillmentStatus(result.orderId)).toBe("ready");
+    expect(
+      (
+        await readPaymentOutcome({
+          actor: actor(buyer),
+          orderId: result.orderId,
+          now,
+        })
+      ).outcome,
+    ).toBe("paid");
+  });
+
+  it("returns the reserved credits and the place when the hold runs out unpaid", async () => {
+    const result = await start(withMembership);
+    expect(await credits()).toBe(7);
+    const later = new Date(now.getTime() + 45 * 60_000);
+    await expireAbandonedCheckouts({ now: later });
+    expect((await order(result.requiredMembership!.orderId)).status).toBe(
+      "cancelled",
+    );
+    expect(await fulfillmentStatus(result.orderId)).toBe("cancelled");
+    expect(await credits()).toBe(10);
+    expect(
+      (
+        await readPaymentOutcome({
+          actor: actor(buyer),
+          orderId: result.orderId,
+          now: later,
+        })
+      ).outcome,
+    ).toBe("cancelled");
+    // A second sweep returns nothing twice.
+    await expireAbandonedCheckouts({ now: later });
+    expect(await credits()).toBe(10);
+  });
+
+  it("completes with the membership payment itself: it does not wait for the membership to show as active (the cancelled 12:05:50 order)", async () => {
+    // 1 December: the app charged the membership, waited for it to show as
+    // active, then started the purchase as a second call, which could still
+    // be refused. Here the purchase is secured before the charge, and the
+    // payment that marks the membership paid completes it in the same step,
+    // while no membership record or membership credits exist yet.
+    const result = await start(withMembership);
+    const intentId = result.requiredMembership!.paymentSheet!.paymentIntentId!;
+    fake.confirmInSheet(intentId);
+    await paymentWebhook(intentId);
+    expect(
+      await rows("select 1 from memberships where person_id = $1", [buyer]),
+    ).toHaveLength(0);
+    expect((await order(result.requiredMembership!.orderId)).status).toBe(
+      "paid",
+    );
+    expect(await fulfillmentStatus(result.orderId)).toBe("ready");
+    expect(await credits()).toBe(7);
+    expect(
+      await rows(
+        "select 1 from orders where status = 'cancelled' and buyer_person_id = $1",
+        [buyer],
+      ),
+    ).toHaveLength(0);
+  });
+
   it("paid by card: the item is only authorised, and captured when the membership is paid", async () => {
     const result = await start({
       ...withMembership,
@@ -357,6 +453,107 @@ describe("a purchase that needs a membership (the 1 December report)", () => {
     expect(fake.state.intents.get(itemIntent)!.status).toBe("canceled");
     expect(fake.state.intents.get(itemIntent)!.amount_received).toBe(0);
     expect((await order(result.orderId)).status).toBe("cancelled");
+    expect(await credits()).toBe(10);
+  });
+});
+
+describe("the kill switch pay.nativeCheckout", () => {
+  const membershipAlone = {
+    catalogItemId: membership,
+    catalogVariantId: membershipVariant,
+    paymentMethod: "card",
+    catalogSessionOccurrenceId: undefined,
+    membershipPolicyAccepted: true,
+  } as const;
+  const packPurchase = {
+    catalogItemId: pack,
+    catalogVariantId: packVariant,
+    paymentMethod: "card",
+    catalogSessionOccurrenceId: undefined,
+  } as const;
+  const switchOff = (organizationId: string | null = null) =>
+    pg.query(
+      "insert into feature_flags (key, enabled, organization_id) values ('pay.nativeCheckout', false, $1)",
+      [organizationId],
+    );
+  afterEach(async () => {
+    await pg.query("delete from feature_flags");
+  });
+
+  it("on (the default): a membership asked for natively gets the payment sheet", async () => {
+    const result = await start(membershipAlone);
+    expect(result.paymentSheet).toBeDefined();
+    expect(result.checkoutUrl).toBeUndefined();
+  });
+
+  it("off everywhere: the app is answered as before, hosted where the old code chose it", async () => {
+    await switchOff();
+    const member = await start(membershipAlone);
+    expect(member.checkoutUrl).toBeDefined();
+    expect(member.paymentSheet).toBeUndefined();
+    expect(fake.callsTo("subscriptions.create")).toHaveLength(0);
+    // What was native before stays native: a one-off without tax or a code.
+    const plain = await start(packPurchase);
+    expect(plain.paymentSheet).toBeDefined();
+    expect(plain.checkoutUrl).toBeUndefined();
+    // With tax it went to the hosted page before, and does again.
+    await pg.query(
+      "update organizations set stripe_tax_enabled = true where id = $1",
+      [org],
+    );
+    const taxed = await start({ ...packPurchase, billingAddress: austin });
+    expect(taxed.checkoutUrl).toBeDefined();
+    expect(taxed.paymentSheet).toBeUndefined();
+    expect(fake.callsTo("tax.calculations.create")).toHaveLength(0);
+  });
+
+  it("off for one organization only: that organization, not the others", async () => {
+    await switchOff("00000000-0000-4000-8000-00000000ffff").catch(
+      () =>
+        // No such organization to reference: the global row is tested above.
+        undefined,
+    );
+    expect((await start(membershipAlone)).paymentSheet).toBeDefined();
+    await pg.query("delete from feature_flags");
+    await switchOff(org);
+    const result = await start(membershipAlone);
+    expect(result.checkoutUrl).toBeDefined();
+    expect(result.paymentSheet).toBeUndefined();
+  });
+
+  it("off: a purchase with its membership is still held first, and completes when the hosted membership is paid", async () => {
+    await switchOff();
+    const result = await start(withMembership);
+    expect(result.mode).toBe("awaiting-membership");
+    expect(result.requiredMembership?.checkoutUrl).toBeDefined();
+    expect(result.requiredMembership?.paymentSheet).toBeUndefined();
+    expect(await credits()).toBe(7);
+    expect(await fulfillmentStatus(result.orderId)).not.toBe("ready");
+    // The hosted page's webhook.
+    await projectSubscriptionOrderPaid({
+      orderId: result.requiredMembership!.orderId,
+      subscriptionId: "sub_hosted",
+      occurredAt: now,
+      traceId: "evt_hosted",
+    });
+    expect((await order(result.requiredMembership!.orderId)).status).toBe(
+      "paid",
+    );
+    expect(await fulfillmentStatus(result.orderId)).toBe("ready");
+    expect(await credits()).toBe(7);
+  });
+
+  it("off: a hosted membership page nobody paid releases the held purchase and its credits", async () => {
+    await switchOff();
+    const result = await start(withMembership);
+    expect(await credits()).toBe(7);
+    await expireAbandonedCheckouts({
+      now: new Date(now.getTime() + 26 * 60 * 60_000),
+    });
+    expect((await order(result.requiredMembership!.orderId)).status).toBe(
+      "cancelled",
+    );
+    expect(await fulfillmentStatus(result.orderId)).toBe("cancelled");
     expect(await credits()).toBe(10);
   });
 });

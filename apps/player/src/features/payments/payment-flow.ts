@@ -17,7 +17,7 @@ export interface ServerOutcome {
   readonly orderId: string;
   readonly outcome: "paid" | "pending" | "cancelled" | "failed";
   readonly receipt: PaymentCharge & { readonly creditsApplied: number };
-  readonly followOn?: "waiting" | "needs-credits";
+  readonly followOn?: "waiting";
   readonly heldUntil?: string;
 }
 
@@ -168,13 +168,8 @@ export function paymentResultCopy(
           body: "Your payment method was not charged. You can try again.",
         };
   }
-  return result.outcome?.followOn === "needs-credits"
-    ? {
-        heading: "Membership active, booking held",
-        body: "Your membership is paid. Your credits were used elsewhere before the booking could complete, so it is held for now. Add credits to finish it.",
-      }
-    : {
-        heading: "Your payment is being confirmed",
-        body: `This is taking longer than usual. You do not need to pay again: ${title} will appear by itself as soon as it is confirmed.`,
-      };
+  return {
+    heading: "Your payment is being confirmed",
+    body: `This is taking longer than usual. You do not need to pay again: ${title} will appear by itself as soon as it is confirmed.`,
+  };
 }

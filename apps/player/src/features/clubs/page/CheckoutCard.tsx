@@ -164,6 +164,13 @@ function ReviewStep({ page }: { readonly page: ClubPage }) {
           <GroupLabel>1 · Membership, charged first</GroupLabel>
           <ChargeLines charge={bundle.charge} totalLabel="Charged now" />
         </View>
+      ) : bundle?.checkoutUrl ? (
+        <View style={{ gap: tokens.space["2"] }}>
+          <GroupLabel>1 · Membership, paid first</GroupLabel>
+          <Text tone="text-2" variant="phone-body">
+            {`${bundle.title} is paid on a secure payment page, which shows its total before you pay.`}
+          </Text>
+        </View>
       ) : null}
       <View style={{ gap: tokens.space["2"] }}>
         <GroupLabel>
@@ -193,12 +200,20 @@ function ReviewStep({ page }: { readonly page: ClubPage }) {
         <Text tone="text-2" variant="phone-meta">
           {cardItem
             ? `You confirm two payments, one after the other. ${attempt.item.title} is only authorised until the membership is paid; if the membership is not paid, nothing is taken for either.`
-            : `Your place is held now. ${result.creditsApplied > 0 ? "Your credits are" : "It is"} taken only when the membership is paid; if it is not paid, nothing is taken.`}
+            : result.creditsApplied > 0
+              ? "Your place and your credits are held now. If the membership is not paid, the credits return to your wallet and nothing is taken."
+              : "Your place is held now. If the membership is not paid, it is released and nothing is taken."}
         </Text>
       ) : null}
       <Button
         busy={page.product.busy}
-        label={total > 0 ? `Pay ${money(total, currency)}` : "Confirm"}
+        label={
+          total > 0
+            ? `Pay ${money(total, currency)}`
+            : bundle?.checkoutUrl
+              ? "Continue to payment"
+              : "Confirm"
+        }
         onPress={page.checkout.confirm}
         testID="checkout-confirm"
       />
@@ -414,25 +429,11 @@ export function CheckoutCard({
           {`Reference ${state.reference}`}
         </Text>
       ) : null}
-      {state.needsCredits ? (
-        <>
-          <Button
-            label="Add credits"
-            onPress={() => void page.checkout.openAddCredits()}
-          />
-          <Button
-            kind="quiet"
-            label="I've added credits, finish the booking"
-            onPress={() => void page.checkout.retryHeld()}
-          />
-        </>
-      ) : (
-        <Button
-          label={state.phase === "not-charged" ? "Back to the purchase" : "OK"}
-          onPress={page.checkout.dismiss}
-          testID="checkout-back"
-        />
-      )}
+      <Button
+        label={state.phase === "not-charged" ? "Back to the purchase" : "OK"}
+        onPress={page.checkout.dismiss}
+        testID="checkout-back"
+      />
     </Card>
   );
 }
