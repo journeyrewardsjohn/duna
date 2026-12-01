@@ -4,31 +4,32 @@
 `packages/db/src/schema.ts` are frozen monoliths. New feature work goes into
 the per-domain seams below; nobody else edits those files.
 
-| Domain              | Owner        | Mounted at                                                                  |
-| ------------------- | ------------ | --------------------------------------------------------------------------- |
-| `setup`             | B1           | `operator.setup`                                                            |
-| `pay`               | B2           | `operator.pay`                                                              |
-| `team-availability` | B3a          | `operator.teamAvailability`                                                 |
-| `team-pay`          | B3b          | `operator.teamPay`                                                          |
-| `team-payouts`      | B3c          | `operator.teamPayouts`                                                      |
-| `training-programs` | B4           | `operator.trainingPrograms`, `player.trainingPrograms`                      |
-| `training-drills`   | B5           | `operator.trainingDrills`, `player.trainingDrills`, `public.trainingDrills` |
-| `training-scene-ai` | B6d          | `operator.trainingSceneAi`                                                  |
-| `concierge`         | B7           | `operator.concierge`, `player.concierge`                                    |
-| `website-workspace` | B8a          | `operator.websiteWorkspace`                                                 |
-| `website-templates` | B8b          | `operator.websiteTemplates`, `public.websiteTemplates`                      |
-| `facility`          | B9           | `operator.facility`, `player.facility`, `public.facility`                   |
-| `search`            | B10          | `public.search`, `player.search`                                            |
-| `conditions`        | B11          | `operator.conditions`, `public.conditions`                                  |
-| `marketing`         | H13          | `operator.marketing` (audiences and campaigns)                              |
-| `live`              | LIVE         | `operator.live`, `player.live`, `public.live` (Duna Live, tournament day)   |
-| `live-event`        | LIVE-API-2   | spread into the three `live` routers; adds `player.live.scoring`            |
-| `stream-hosts`      | STREAM-ALLOW | `admin.streamHosts` (Super Admin only), `public.live.streamServices`        |
-| `check-in`          | CHECKIN      | `operator.checkIn`, `player.checkIn` (smart check-in, the pass code)        |
-| `brand`             | BRAND        | `operator.brand`, `player.brand` (logo, membership card backgrounds)        |
-| `premium-iap`       | PREMIUM-IAP  | `player.premium` (Duna Premium through Apple's in-app purchase)             |
-| flags (R3)          | R3           | `public.flags` (`public.flags.enabled`)                                     |
-| readiness (R3)      | R3           | `admin.readiness` (`admin.readiness.providers`, Super Admin only)           |
+| Domain              | Owner        | Mounted at                                                                   |
+| ------------------- | ------------ | ---------------------------------------------------------------------------- |
+| `setup`             | B1           | `operator.setup`                                                             |
+| `pay`               | B2           | `operator.pay`                                                               |
+| `team-availability` | B3a          | `operator.teamAvailability`                                                  |
+| `team-pay`          | B3b          | `operator.teamPay`                                                           |
+| `team-payouts`      | B3c          | `operator.teamPayouts`                                                       |
+| `training-programs` | B4           | `operator.trainingPrograms`, `player.trainingPrograms`                       |
+| `training-drills`   | B5           | `operator.trainingDrills`, `player.trainingDrills`, `public.trainingDrills`  |
+| `training-scene-ai` | B6d          | `operator.trainingSceneAi`                                                   |
+| `concierge`         | B7           | `operator.concierge`, `player.concierge`                                     |
+| `website-workspace` | B8a          | `operator.websiteWorkspace`                                                  |
+| `website-templates` | B8b          | `operator.websiteTemplates`, `public.websiteTemplates`                       |
+| `facility`          | B9           | `operator.facility`, `player.facility`, `public.facility`                    |
+| `search`            | B10          | `public.search`, `player.search`                                             |
+| `conditions`        | B11          | `operator.conditions`, `public.conditions`                                   |
+| `marketing`         | H13          | `operator.marketing` (audiences and campaigns)                               |
+| `live`              | LIVE         | `operator.live`, `player.live`, `public.live` (Duna Live, tournament day)    |
+| `live-event`        | LIVE-API-2   | spread into the three `live` routers; adds `player.live.scoring`             |
+| `stream-hosts`      | STREAM-ALLOW | `admin.streamHosts` (Super Admin only), `public.live.streamServices`         |
+| `platform-secrets`  | VAULT        | `admin.videoService` (pasted connection, sealed; Super Admin only to change) |
+| `check-in`          | CHECKIN      | `operator.checkIn`, `player.checkIn` (smart check-in, the pass code)         |
+| `brand`             | BRAND        | `operator.brand`, `player.brand` (logo, membership card backgrounds)         |
+| `premium-iap`       | PREMIUM-IAP  | `player.premium` (Duna Premium through Apple's in-app purchase)              |
+| flags (R3)          | R3           | `public.flags` (`public.flags.enabled`)                                      |
+| readiness (R3)      | R3           | `admin.readiness` (`admin.readiness.providers`, Super Admin only)            |
 
 Each domain owns exactly these paths:
 

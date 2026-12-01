@@ -272,17 +272,12 @@ export interface BrandUpdate {
   readonly brandDisplayName?: string;
   readonly membershipProgramName?: string;
   readonly primary?: string;
-  readonly logoUrl?: string;
-  readonly markUrl?: string;
-  readonly logoLightUrl?: string;
-  readonly logoDarkUrl?: string;
   readonly heroMediaUrl?: string;
   readonly heroMediaType?: "image" | "video";
   readonly heroPosterUrl?: string;
   readonly cardStyle?: "soft" | "crisp" | "borderless";
   readonly profileLayout?: "editorial" | "immersive" | "compact";
   readonly brandVoice?: string;
-  readonly markForm?: string;
   /** Publish the brand to the club page (a person confirmed it). */
   readonly publish: boolean;
 }
@@ -299,7 +294,6 @@ export async function saveBrandAction(
     if (isDemoSetup()) {
       await demoSaveBrand({
         primary: update.primary,
-        markForm: update.markForm,
       });
       return { published: update.publish };
     }
@@ -313,10 +307,11 @@ export async function saveBrandAction(
         update.membershipProgramName,
         theme.membershipProgramName,
       ),
-      logoUrl: pick(update.logoUrl, theme.logoUrl),
-      markUrl: pick(update.markUrl, theme.markUrl),
-      logoLightUrl: pick(update.logoLightUrl, theme.logoLightUrl),
-      logoDarkUrl: pick(update.logoDarkUrl, theme.logoDarkUrl),
+      // Logos are saved by the logo slots (apps/hq/app/api/brand/logo); kept as they are.
+      logoUrl: theme.logoUrl,
+      markUrl: theme.markUrl,
+      logoLightUrl: theme.logoLightUrl,
+      logoDarkUrl: theme.logoDarkUrl,
       heroMediaType: update.heroMediaType ?? theme.heroMediaType,
       heroMediaUrl: pick(update.heroMediaUrl, theme.heroMediaUrl),
       heroPosterUrl: pick(update.heroPosterUrl, theme.heroPosterUrl),

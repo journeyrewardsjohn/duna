@@ -43,11 +43,13 @@ import { usesDemoData } from "./services/data-source";
 import { messagingRouter } from "./messaging-router";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
+import { videoServiceAdminRouter } from "./routers/platform-secrets";
 import { streamHostsAdminRouter } from "./routers/stream-hosts";
 import { premiumIapPlayerRouter } from "./routers/premium-iap";
 import { loadAppleEntitlementSafely } from "./services/premium-iap";
 import { setupOperatorRouter } from "./routers/setup";
 import { brandOperatorRouter, brandPlayerRouter } from "./routers/brand";
+import { assertBrandEditor } from "./services/brand/shared";
 import { payOperatorRouter } from "./routers/pay";
 import { teamAvailabilityOperatorRouter } from "./routers/team-availability";
 import { scheduleOperatorRouter } from "./routers/schedule";
@@ -11784,6 +11786,8 @@ const operatorRouter = router({
         request: input,
         ctx,
         execute: async () => {
+          // BRAND-2: a club's brand is its owner's (or an admin's) to change.
+          assertBrandEditor(ctx.actor!);
           try {
             return await updateOrganizationTheme({
               actor: ctx.actor!,
@@ -16847,6 +16851,8 @@ const adminRouter = router({
   addScore: addScoreAdminRouter,
   // STREAM-ALLOW: services a pasted stream link may come from (./routers/stream-hosts.ts).
   streamHosts: streamHostsAdminRouter,
+  // VAULT: the video generation service's pasted connection (./routers/platform-secrets.ts).
+  videoService: videoServiceAdminRouter,
 });
 
 export const appRouter = router({

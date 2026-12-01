@@ -1,5 +1,5 @@
 {
-  "id": "367e5940-9ead-4d97-b9ca-1dd26f675dbf",
+  "id": "a86c6447-6d2f-4bb5-904c-d47175ca7fa7",
   "prevId": "6cfbdd8c-bc77-477b-b739-c3978f2ce609",
   "version": "7",
   "dialect": "postgresql",
@@ -64604,20 +64604,6 @@
           "notNull": true,
           "default": false
         },
-        "arrival_check_in": {
-          "name": "arrival_check_in",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "arrival_radius_meters": {
-          "name": "arrival_radius_meters",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 150
-        },
         "updated_by_person_id": {
           "name": "updated_by_person_id",
           "type": "uuid",
@@ -64667,10 +64653,6 @@
         "check_in_settings_window_valid": {
           "name": "check_in_settings_window_valid",
           "value": "\"check_in_settings\".\"opens_minutes_before\" BETWEEN 0 AND 240 AND \"check_in_settings\".\"closes_minutes_after_end\" BETWEEN 0 AND 240"
-        },
-        "check_in_settings_arrival_radius_valid": {
-          "name": "check_in_settings_arrival_radius_valid",
-          "value": "\"check_in_settings\".\"arrival_radius_meters\" BETWEEN 50 AND 1000"
         },
         "check_in_settings_countdown_valid": {
           "name": "check_in_settings_countdown_valid",
@@ -64885,7 +64867,7 @@
         },
         "check_in_method_valid": {
           "name": "check_in_method_valid",
-          "value": "\"check_ins\".\"method\" IN ('scanner', 'camera', 'search', 'typed-code', 'app', 'arrival')"
+          "value": "\"check_ins\".\"method\" IN ('scanner', 'camera', 'search', 'typed-code', 'app')"
         },
         "check_in_override_reason_required": {
           "name": "check_in_override_reason_required",
@@ -65211,421 +65193,7 @@
         },
         "staff_arrival_method_valid": {
           "name": "staff_arrival_method_valid",
-          "value": "\"staff_arrivals\".\"method\" IN ('scanner', 'camera', 'search', 'typed-code', 'app', 'arrival')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.arrival_activity_updates": {
-      "name": "arrival_activity_updates",
-      "schema": "",
-      "columns": {
-        "target_kind": {
-          "name": "target_kind",
-          "type": "varchar(24)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "here": {
-          "name": "here",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "next_minutes": {
-          "name": "next_minutes",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sent_at": {
-          "name": "sent_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "arrival_activity_update_target_unique": {
-          "name": "arrival_activity_update_target_unique",
-          "columns": [
-            {
-              "expression": "target_kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "arrival_activity_update_expires_idx": {
-          "name": "arrival_activity_update_expires_idx",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.arrival_etas": {
-      "name": "arrival_etas",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_kind": {
-          "name": "target_kind",
-          "type": "varchar(24)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(12)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "eta_minutes": {
-          "name": "eta_minutes",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reported_at": {
-          "name": "reported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "arrival_eta_person_target_unique": {
-          "name": "arrival_eta_person_target_unique",
-          "columns": [
-            {
-              "expression": "person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "arrival_eta_target_idx": {
-          "name": "arrival_eta_target_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "arrival_eta_expires_idx": {
-          "name": "arrival_eta_expires_idx",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "arrival_etas_organization_id_organizations_id_fk": {
-          "name": "arrival_etas_organization_id_organizations_id_fk",
-          "tableFrom": "arrival_etas",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "arrival_etas_person_id_people_id_fk": {
-          "name": "arrival_etas_person_id_people_id_fk",
-          "tableFrom": "arrival_etas",
-          "tableTo": "people",
-          "columnsFrom": ["person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "arrival_eta_status_valid": {
-          "name": "arrival_eta_status_valid",
-          "value": "\"arrival_etas\".\"status\" IN ('on-the-way', 'arrived')"
-        },
-        "arrival_eta_target_kind_valid": {
-          "name": "arrival_eta_target_kind_valid",
-          "value": "\"arrival_etas\".\"target_kind\" IN ('catalog-session', 'session', 'court-booking', 'match')"
-        },
-        "arrival_eta_minutes_valid": {
-          "name": "arrival_eta_minutes_valid",
-          "value": "(\"arrival_etas\".\"status\" = 'arrived' AND \"arrival_etas\".\"eta_minutes\" IS NULL) OR (\"arrival_etas\".\"status\" = 'on-the-way' AND \"arrival_etas\".\"eta_minutes\" IN (5, 10, 15, 20, 30, 45, 60))"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.location_preferences": {
-      "name": "location_preferences",
-      "schema": "",
-      "columns": {
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "arrival_check_in": {
-          "name": "arrival_check_in",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "share_eta": {
-          "name": "share_eta",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "nearby_suggestions": {
-          "name": "nearby_suggestions",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "updated_by_person_id": {
-          "name": "updated_by_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "location_preferences_person_id_people_id_fk": {
-          "name": "location_preferences_person_id_people_id_fk",
-          "tableFrom": "location_preferences",
-          "tableTo": "people",
-          "columnsFrom": ["person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "location_preferences_updated_by_person_id_people_id_fk": {
-          "name": "location_preferences_updated_by_person_id_people_id_fk",
-          "tableFrom": "location_preferences",
-          "tableTo": "people",
-          "columnsFrom": ["updated_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.nearby_areas": {
-      "name": "nearby_areas",
-      "schema": "",
-      "columns": {
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "cell": {
-          "name": "cell",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reported_at": {
-          "name": "reported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "notified_cell": {
-          "name": "notified_cell",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notified_on": {
-          "name": "notified_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "nearby_areas_person_id_people_id_fk": {
-          "name": "nearby_areas_person_id_people_id_fk",
-          "tableFrom": "nearby_areas",
-          "tableTo": "people",
-          "columnsFrom": ["person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "nearby_area_cell_shape": {
-          "name": "nearby_area_cell_shape",
-          "value": "\"nearby_areas\".\"cell\" ~ '^-?[0-9]{1,3}:-?[0-9]{1,3}$'"
+          "value": "\"staff_arrivals\".\"method\" IN ('scanner', 'camera', 'search', 'typed-code', 'app')"
         }
       },
       "isRLSEnabled": false
@@ -66553,6 +66121,141 @@
         "organization_logo_versions_wide_ground_check": {
           "name": "organization_logo_versions_wide_ground_check",
           "value": "\"organization_logo_versions\".\"wide_ground\" IN ('transparent', 'light', 'dark')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.platform_secrets": {
+      "name": "platform_secrets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(96)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ciphertext": {
+          "name": "ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nonce": {
+          "name": "nonce",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth_tag": {
+          "name": "auth_tag",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_id": {
+          "name": "key_id",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hint": {
+          "name": "hint",
+          "type": "varchar(4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "set_by_person_id": {
+          "name": "set_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "set_at": {
+          "name": "set_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_verified_at": {
+          "name": "last_verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "platform_secrets_name_unique": {
+          "name": "platform_secrets_name_unique",
+          "columns": [
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "platform_secrets_set_by_person_id_people_id_fk": {
+          "name": "platform_secrets_set_by_person_id_people_id_fk",
+          "tableFrom": "platform_secrets",
+          "tableTo": "people",
+          "columnsFrom": ["set_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "platform_secrets_name_check": {
+          "name": "platform_secrets_name_check",
+          "value": "\"platform_secrets\".\"name\" ~ '^[a-z][a-zA-Z0-9]*(\\.[a-z][a-zA-Z0-9]*)+$'"
+        },
+        "platform_secrets_version_check": {
+          "name": "platform_secrets_version_check",
+          "value": "\"platform_secrets\".\"version\" >= 1"
+        },
+        "platform_secrets_sealed_check": {
+          "name": "platform_secrets_sealed_check",
+          "value": "char_length(\"platform_secrets\".\"ciphertext\") > 0 AND char_length(\"platform_secrets\".\"nonce\") = 16 AND char_length(\"platform_secrets\".\"auth_tag\") = 24"
         }
       },
       "isRLSEnabled": false

@@ -18,6 +18,7 @@ export * from "./sun-arc";
 export * from "./conditions-view";
 export * from "./wallet";
 export * from "./card-background";
+export * from "./club-logo";
 export * from "./qr";
 export * from "./scorekeeper";
 export * from "./scorekeeper-memory";

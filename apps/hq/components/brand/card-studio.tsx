@@ -447,7 +447,7 @@ export function CardStudio({
               </span>
             ))}
             <span className="brand-swatch">
-              {studio.logo.version
+              {Object.keys(studio.logo.logos).length
                 ? "Your logo"
                 : "No logo yet (your colours only)"}
             </span>

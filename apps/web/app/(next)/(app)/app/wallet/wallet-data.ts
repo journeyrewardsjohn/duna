@@ -118,14 +118,23 @@ export async function loadWallet(card?: string): Promise<WalletPageData> {
       ),
     ]),
   ].slice(0, 40);
-  const backgrounds =
+  const [backgrounds, identities] =
     clubIds.length && !noDatabase
-      ? await load(
-          () =>
-            caller.player.brand.cardBackgrounds({ organizationIds: clubIds }),
-          "card-backgrounds",
-        )
-      : null;
+      ? await Promise.all([
+          load(
+            () =>
+              caller.player.brand.cardBackgrounds({
+                organizationIds: clubIds,
+              }),
+            "card-backgrounds",
+          ),
+          load(
+            () =>
+              caller.player.brand.clubIdentities({ organizationIds: clubIds }),
+            "club-identities",
+          ),
+        ])
+      : [null, null];
 
   const demo = demoCount !== null && !acting;
   const sample = demo ? demoWallet(demoCount, new Date()) : null;
@@ -151,6 +160,9 @@ export async function loadWallet(card?: string): Promise<WalletPageData> {
     timeZone,
     ...(backgrounds?.state === "ok" && !sample
       ? { backgrounds: backgrounds.data }
+      : {}),
+    ...(identities?.state === "ok" && !sample
+      ? { identities: identities.data }
       : {}),
     ...(card ? { card } : {}),
     ...(sample ? { passOverride: sample.pass } : {}),

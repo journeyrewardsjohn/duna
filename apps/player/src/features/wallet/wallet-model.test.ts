@@ -376,3 +376,31 @@ describe("a club's published card background in the Player wallet", () => {
     });
   });
 });
+
+describe("a club's logo on its card in the Player wallet", () => {
+  it("draws the PNG (never the vector) of the club's square logo", () => {
+    const clubs = input().clubs;
+    const id = clubs.state === "ok" ? clubs.data[0]!.organizationId : "";
+    const model = buildWalletModel(
+      input({
+        identities: [
+          {
+            organizationId: id,
+            color: "#F4E9D0",
+            logos: {
+              "square-light": {
+                url: "https://m.test/sl.png",
+                vectorUrl: "https://m.test/sl.svg",
+                backing: "transparent",
+              },
+            },
+          },
+        ],
+      }),
+    );
+    expect(model.cards.find((card) => card.id === id)!.club).toMatchObject({
+      color: "#F4E9D0",
+      logo: "https://m.test/sl.png",
+    });
+  });
+});

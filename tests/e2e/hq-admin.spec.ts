@@ -382,6 +382,204 @@ test.describe("Duna Admin tool consoles (staff)", () => {
   });
 });
 
+/**
+ * Video service (VAULT): paste to connect, in demo mode. Values are sealed
+ * in memory and the connection test is the fake (no network). The token and
+ * workspace id below are made up for this test.
+ */
+test.describe("Duna Admin: video service (staff)", () => {
+  const fakeToken = "fake-token-NOT-REAL-e2e-0000000000-7c1d";
+  const fakeWorkspace = "fake-workspace-NOT-REAL-e2e-42aa";
+
+  test("a platform admin who is not a Super Admin sees connected or not, and nothing else", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "One width is enough.");
+    await page
+      .context()
+      .addCookies([
+        { name: "duna-demo-persona", value: "duna-admin", url: hq },
+      ]);
+    await page.goto(`${hq}/admin/video-service`);
+    await expect(
+      page.getByRole("heading", { name: "Video service", level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/^(Connected|Not connected)$/).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText("A Duna super administrator manages this connection."),
+    ).toBeVisible();
+    for (const hidden of [
+      "Source in use",
+      "Token",
+      "Workspace id",
+      "Test connection",
+      "Disconnect",
+      "Ending in",
+    ]) {
+      await expect(page.getByText(hidden, { exact: true })).toHaveCount(0);
+    }
+    await expect(page.locator("input, textarea")).toHaveCount(0);
+  });
+
+  test("fits a phone", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "The phone layout only.");
+    await asStaff(page);
+    await page.goto(`${hq}/admin/video-service`);
+    await expect(
+      page.getByRole("heading", { name: "Video service", level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Test connection" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true);
+  });
+
+  test("saves pasted values after a confirmation, shows only their endings, tests and disconnects", async ({
+    page,
+  }, testInfo) => {
+    // One connection for the whole server: one project changes it.
+    test.skip(testInfo.project.name !== "desktop", "The connection is shared.");
+    await asStaff(page);
+    await page.goto(`${hq}/admin/video-service`);
+    const facts = page.locator("dl[aria-label='Connection']");
+    await expect(facts).toBeVisible();
+
+    // A retry may find the last run's connection: start from none.
+    const disconnectButton = page
+      .getByRole("region", { name: "Disconnect" })
+      .getByRole("button", { name: "Disconnect" });
+    const disconnect = async () => {
+      await page
+        .getByLabel("Reason for disconnecting")
+        .fill("Taking the browser test's connection off again.");
+      await disconnectButton.click();
+      const question = page.getByRole("alertdialog", {
+        name: "Disconnect the video service?",
+      });
+      await expect(question).toContainText("deleted from Duna Database");
+      return question;
+    };
+    if (await disconnectButton.isVisible()) {
+      // The field answers once the page has hydrated.
+      await expect(async () => {
+        await (
+          await disconnect()
+        )
+          .getByRole("button", { name: "Disconnect" })
+          .click({ timeout: 4000 });
+      }).toPass({ timeout: 30_000 });
+      await expect(facts).toContainText("Not connected");
+    }
+    await expect(facts).toContainText("Not connected");
+    await expect(facts).toContainText("Not saved here");
+    await expect(
+      page.getByRole("heading", { name: "Paste to connect" }),
+    ).toBeVisible();
+
+    // The fields are password fields and start empty.
+    const token = page.getByLabel("Token", { exact: true });
+    const workspace = page.getByLabel("Workspace id", { exact: true });
+    await expect(token).toHaveAttribute("type", "password");
+    await expect(workspace).toHaveAttribute("type", "password");
+    await expect(token).toHaveValue("");
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await expect(save).toBeDisabled();
+
+    // Test before saving. The field answers once the page has hydrated.
+    const result = page.getByRole("status", { name: "Connection test" });
+    await expect(async () => {
+      await token.fill(fakeToken);
+      await workspace.fill(fakeWorkspace);
+      await page.getByRole("button", { name: "Test connection" }).click();
+      await expect(result).toContainText("Not refused", { timeout: 4000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(result).toContainText("the values pasted here");
+    await expect(result).toContainText(
+      "The first real generation is the final proof.",
+    );
+    await expect(facts).toContainText("Not connected");
+
+    // Save asks first, with the reason, and says which values change.
+    await page
+      .getByLabel("Reason for saving")
+      .fill("Connecting the video service from the browser test.");
+    await save.click();
+    const question = page.getByRole("alertdialog", {
+      name: "Connect the video service with these values?",
+    });
+    await expect(question).toContainText("Changes: token, workspace id.");
+    await expect(question).not.toContainText(fakeToken);
+    await question.getByRole("button", { name: "Not yet" }).click();
+    await expect(question).toBeHidden();
+    await expect(facts).toContainText("Not connected");
+    // The pasted values are still there after backing out.
+    await expect(token).toHaveValue(fakeToken);
+    await save.click();
+    await question.getByRole("button", { name: "Save and connect" }).click();
+    await expect(page.getByText("Video service connected")).toBeVisible();
+
+    // Connected, from here, with only the endings shown; the fields are empty.
+    await expect(facts).toContainText("Connected");
+    await expect(facts).toContainText("Saved here");
+    await expect(facts).toContainText("Ending in 7c1d");
+    await expect(facts).toContainText("Ending in 42aa");
+    await expect(token).toHaveValue("");
+    await expect(workspace).toHaveValue("");
+    await expect(
+      page.getByRole("heading", { name: "Replace the saved values" }),
+    ).toBeVisible();
+    // The save tried the saved values once.
+    await expect(result).toContainText("the values saved here");
+    await expect(facts).not.toContainText("Not checked yet");
+
+    // Nothing the server sends holds a saved value, on the page or reloaded.
+    const html = async () => (await page.content()).replaceAll("&amp;", "&");
+    expect(await html()).not.toContain(fakeToken);
+    expect(await html()).not.toContain(fakeWorkspace);
+    await page.reload();
+    await expect(facts).toContainText("Ending in 7c1d");
+    expect(await html()).not.toContain(fakeToken);
+    expect(await html()).not.toContain(fakeWorkspace);
+    const served = await page.request.get(`${hq}/admin/video-service`);
+    const body = await served.text();
+    expect(body).not.toContain(fakeToken);
+    expect(body).not.toContain(fakeWorkspace);
+    expect(body).toContain("7c1d");
+    await expect(token).toHaveValue("");
+
+    // Test the saved values.
+    await expect(async () => {
+      await page.getByRole("button", { name: "Test connection" }).click();
+      await expect(result).toContainText("the values saved here", {
+        timeout: 4000,
+      });
+    }).toPass({ timeout: 30_000 });
+
+    // Disconnect asks first and says what happens next.
+    const asked = await disconnect();
+    await expect(asked).toContainText("No server settings exist");
+    await asked.getByRole("button", { name: "Not yet" }).click();
+    await expect(asked).toBeHidden();
+    await expect(facts).toContainText("Saved here");
+    await disconnectButton.click();
+    await asked.getByRole("button", { name: "Disconnect" }).click();
+    await expect(page.getByText("Disconnected", { exact: true })).toBeVisible();
+    await expect(facts).toContainText("Not connected");
+    await expect(facts).toContainText("Not saved here");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true);
+  });
+});
+
 test.describe("Duna Admin refuses people who are not staff", () => {
   test.beforeEach(({}, testInfo) => {
     test.skip(
@@ -401,6 +599,7 @@ test.describe("Duna Admin refuses people who are not staff", () => {
     "/admin/audit",
     "/admin/health",
     "/admin/stream-services",
+    "/admin/video-service",
     "/admin/flags",
     // The tool consoles (H-ADMIN).
     "/admin/people",
@@ -441,6 +640,8 @@ test.describe("Duna Admin refuses people who are not staff", () => {
           "Payment webhooks",
           "youtube-nocookie.com",
           "cloudflarestream.com",
+          "Source in use",
+          "Paste to connect",
         ]) {
           expect(html, `${path} leaks ${secret}`).not.toContain(secret);
         }

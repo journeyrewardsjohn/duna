@@ -27,6 +27,29 @@ export const brandAssetSchema = z.object({
 });
 export type BrandAsset = z.infer<typeof brandAssetSchema>;
 
+export const clubLogoEntrySchema = z.object({
+  url: z.string(),
+  vectorUrl: z.string().optional(),
+  backing: brandLogoGroundSchema,
+  tone: z.enum(["light", "dark", "mixed"]).optional(),
+});
+
+/** `ClubLogoSet` in @duna/tideline-core: up to four logos, by slot. */
+export const clubLogoSetSchema = z.object({
+  "square-light": clubLogoEntrySchema.optional(),
+  "square-dark": clubLogoEntrySchema.optional(),
+  "wide-light": clubLogoEntrySchema.optional(),
+  "wide-dark": clubLogoEntrySchema.optional(),
+});
+
+/** What a surface needs to draw a club: its colour and its logos. */
+export const clubIdentitySchema = z.object({
+  organizationId: z.string(),
+  color: z.string().nullable(),
+  logos: clubLogoSetSchema,
+});
+export type ClubIdentity = z.infer<typeof clubIdentitySchema>;
+
 export const brandLogoVersionSchema = z.object({
   id: z.string(),
   sourceAssetId: z.string(),
@@ -37,6 +60,17 @@ export const brandLogoVersionSchema = z.object({
     square: z.record(z.string(), z.string()),
     wide: z.record(z.string(), z.string()),
   }),
+  /** The slots this version filled itself; an absent slot is automatic. */
+  slots: z.record(
+    z.string(),
+    z.object({
+      assetId: z.string(),
+      backing: brandLogoGroundSchema,
+      sizes: z.record(z.string(), z.string()),
+      vectorUrl: z.string().optional(),
+      tone: z.enum(["light", "dark", "mixed"]).optional(),
+    }),
+  ),
   createdAt: z.string(),
 });
 export type BrandLogoVersion = z.infer<typeof brandLogoVersionSchema>;
@@ -92,9 +126,10 @@ export const brandStudioSchema = z.object({
   colors: z.array(z.string()).readonly(),
   logo: z.object({
     version: brandLogoVersionSchema.nullable(),
-    /** What the current logo was made from, and the first upload behind it. */
-    source: brandAssetSchema.nullable(),
-    original: brandAssetSchema.nullable(),
+    /** What every surface resolves from (saved slots, or the older fields). */
+    logos: clubLogoSetSchema,
+    /** The uploads behind the saved slots, to crop one again. */
+    assets: z.array(brandAssetSchema).readonly(),
     /** "Improve it" can be offered (the image service is set up). */
     improveAvailable: z.boolean(),
   }),

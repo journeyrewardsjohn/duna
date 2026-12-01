@@ -199,6 +199,8 @@ export const hqRoutes = {
   adminSupport: "/admin/support",
   /** The services a pasted live-stream link may come from (Super Admin). */
   adminStreamServices: "/admin/stream-services",
+  /** The video generation service's pasted connection (Super Admin). */
+  adminVideoService: "/admin/video-service",
   adminVideo: "/admin/video",
   adminFlags: "/admin/flags",
   adminPeople: "/admin/people",

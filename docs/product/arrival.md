@@ -15,7 +15,7 @@ and attendance writers. This page is what location adds.
 | Piece                            | Where                                                                                 |
 | -------------------------------- | ------------------------------------------------------------------------------------- |
 | Shared rules (pure)              | `packages/core/src/arrival.ts`                                                        |
-| Tables                           | `packages/db/src/schema/arrival.ts`, `schema/check-in.ts` (migration `0135_arrival`)  |
+| Tables                           | `packages/db/src/schema/arrival.ts`, `schema/check-in.ts` (migration `0137_arrival`)  |
 | Check-in by arrival              | `packages/api/src/services/check-in/index.ts` (`selfCheckIn`)                         |
 | Switches, ETA, boards, nearby    | `packages/api/src/services/arrival`, `routers/arrival.ts`, `contracts/arrival.ts`     |
 | Retention run                    | `apps/web/app/api/cron/arrival-retention` (every 15 minutes)                          |

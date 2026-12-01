@@ -11,12 +11,12 @@ import {
   getTransactionalDatabase,
   organizationBrandAssets,
   organizationCardBackgrounds,
-  organizationLogoVersions,
   organizationThemes,
 } from "@duna/db";
 import { log, report } from "@duna/observability";
 import {
   measureCardContrast,
+  resolveClubLogo,
   storedCardContrast,
   type CardContrast,
 } from "@duna/tideline-core";
@@ -202,22 +202,23 @@ export async function requestCardBackground(input: {
     });
   }
   const [theme] = await database
-    .select({ palette: organizationThemes.palette })
+    .select({
+      palette: organizationThemes.palette,
+      logoSet: organizationThemes.logoSet,
+      logoUrl: organizationThemes.logoUrl,
+      markUrl: organizationThemes.markUrl,
+      logoLightUrl: organizationThemes.logoLightUrl,
+      logoDarkUrl: organizationThemes.logoDarkUrl,
+    })
     .from(organizationThemes)
     .where(eq(organizationThemes.organizationId, writer.organizationId))
     .limit(1);
-  const [logo] = await database
-    .select({ sizes: organizationLogoVersions.sizes })
-    .from(organizationLogoVersions)
-    .where(
-      and(
-        eq(organizationLogoVersions.organizationId, writer.organizationId),
-        eq(organizationLogoVersions.active, true),
-      ),
-    )
-    .limit(1);
   const colors = theme ? [theme.palette.primary, theme.palette.accent] : [];
-  const logoUrl = logo?.sizes.square["512"];
+  // The reference is a PNG (never the vector): the club's square logo.
+  const saved = theme?.logoSet
+    ? resolveClubLogo(theme.logoSet, { shape: "square", ground: "light" })
+    : null;
+  const logoUrl = saved?.entry.url;
   try {
     return await getTransactionalDatabase().transaction(async (tx) => {
       const [row] = await tx

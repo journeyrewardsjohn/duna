@@ -86,8 +86,14 @@ export const getHqSession = cache(async (): Promise<ShellSession> => {
   const operator =
     Boolean(actor?.organizationId) &&
     roles.some((role) => (hqOperatorRoles as readonly string[]).includes(role));
-  const [organization, workspaces] = await Promise.all([
+  const [organization, brand, workspaces] = await Promise.all([
     operator ? loadOrganization() : Promise.resolve(undefined),
+    // The club's logos for the sidebar; without them it shows the monogram.
+    operator
+      ? getServerCaller()
+          .then((caller) => caller.operator.brand.identity())
+          .catch(() => undefined)
+      : Promise.resolve(undefined),
     authConfigured
       ? loadWorkspaceOptions().catch((error: unknown) => {
           log.warn("hq.shell.workspaces_unavailable", {
@@ -130,6 +136,9 @@ export const getHqSession = cache(async (): Promise<ShellSession> => {
           stripeStatus: organization.stripeStatus,
         }
       : undefined,
+    ...(organization && brand
+      ? { brand: { color: brand.color, logos: brand.logos } }
+      : {}),
     workspaces: workspaces.organizations,
     currentWorkspaceId: workspaces.currentOrganizationId,
     askDuna,
