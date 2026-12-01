@@ -1165,7 +1165,7 @@ function CaptureSetupForm({
                   },
                   {
                     detail: "Eligible for Duna pages",
-                    icon: "users" as const,
+                    icon: "eye" as const,
                     label: "Public",
                     value: "public",
                   },
@@ -1182,13 +1182,13 @@ function CaptureSetupForm({
           options: [
             {
               detail: "Record court sound",
-              icon: "whistle" as const,
+              icon: "microphone" as const,
               label: "Audio on",
               value: "on",
             },
             {
               detail: "Record video only",
-              icon: "whistle" as const,
+              icon: "microphone" as const,
               label: "Audio off",
               value: "off",
             },
@@ -1377,7 +1377,7 @@ function CaptureSetupForm({
               }
             />
             <CaptureSettingTile
-              icon="whistle"
+              icon="microphone"
               label="Audio"
               onPress={() => setSheet("audio")}
               styles={setupStyles}
@@ -5870,7 +5870,7 @@ function CaptureExperience({
           >
             <Icon
               color={night["on-sf"]}
-              name={previewHidden ? "full-sun" : "too-dark"}
+              name={previewHidden ? "eye" : "too-dark"}
               size="control"
             />
             <TideText
@@ -8741,7 +8741,7 @@ export function VideoStudioScreen({
                     <View style={[filmStyles.row, { gap: tokens.space["3"] }]}>
                       <Icon
                         color={colors["on-sf"]}
-                        name="film"
+                        name="upload"
                         size="control"
                       />
                       <View style={filmStyles.flex}>
