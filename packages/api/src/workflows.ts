@@ -1880,7 +1880,7 @@ async function commitNativeOrderTax(orderId: string): Promise<void> {
  * Reverses recorded native-order tax when its payment is refunded. Hosted
  * checkout's tax follows its refund by itself.
  */
-async function reverseNativeOrderTaxForRefund(
+export async function reverseNativeOrderTaxForRefund(
   object: Readonly<Record<string, unknown>>,
 ): Promise<void> {
   const refundId = optionalString(object, "id");

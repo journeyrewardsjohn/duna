@@ -56,6 +56,7 @@ import {
 import {
   projectSubscriptionOrderPaid,
   projectSucceededOrderPayment,
+  reverseNativeOrderTaxForRefund,
 } from "./workflows";
 
 const { pg, db } = createCatalogTestDatabase();
@@ -461,6 +462,21 @@ describe("native payment equals hosted checkout", () => {
     );
     expect(context[0]).toMatchObject({ status: "committed" });
     expect(context[0]!.id).toBeTruthy();
+
+    // A refund webhook reverses the recorded tax, once, for a native order.
+    const refund = {
+      id: "re_1",
+      status: "succeeded",
+      payment_intent: intentId,
+      amount: native.charge!.totalMinor,
+    };
+    await reverseNativeOrderTaxForRefund(refund);
+    await reverseNativeOrderTaxForRefund(refund);
+    expect(fake.state.taxReversals).toHaveLength(1);
+    expect(fake.state.taxReversals[0]).toMatchObject({
+      mode: "full",
+      original_transaction: context[0]!.id,
+    });
   });
 
   it("a membership: the subscription the sheet confirms is the hosted one, item for item", async () => {
