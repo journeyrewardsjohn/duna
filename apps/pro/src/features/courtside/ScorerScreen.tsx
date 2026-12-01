@@ -13,6 +13,7 @@ import {
 } from "@duna/league-engine";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
+import { CloseControl, Icon } from "@duna/ui/native";
 import { SatoshiText as Text } from "../../../satoshi-text";
 import { initialEvents } from "./initial-events";
 import { type PendingScoreEvent, type OperatorMatch } from "./scoring-types";
@@ -303,43 +304,11 @@ export function ScorerScreen({
   return (
     <View style={styles.scorer}>
       <View style={styles.scorerTop}>
-        <Pressable
-          accessibilityLabel="Exit live scoring"
-          accessibilityRole="button"
-          hitSlop={8}
+        <CloseControl
+          label="Exit live scoring. Progress is saved"
           onPress={onExit}
-          style={[
-            styles.scorerExitButton,
-            expandedScorer && styles.scorerExitButtonExpanded,
-          ]}
-        >
-          <Text
-            style={[
-              styles.scorerExitIcon,
-              expandedScorer && styles.scorerExitIconExpanded,
-            ]}
-          >
-            ‹
-          </Text>
-          <View>
-            <Text
-              style={[
-                styles.scorerExitText,
-                expandedScorer && styles.scorerExitTextExpanded,
-              ]}
-            >
-              Exit scoring
-            </Text>
-            <Text
-              style={[
-                styles.scorerExitMeta,
-                expandedScorer && styles.scorerExitMetaExpanded,
-              ]}
-            >
-              Progress is saved
-            </Text>
-          </View>
-        </Pressable>
+          testID="courtside-exit"
+        />
         <View style={styles.scorerIdentity}>
           <Text
             numberOfLines={1}
@@ -350,7 +319,7 @@ export function ScorerScreen({
           >
             {selectedMatch
               ? `${selectedMatch.teamA.name} · ${selectedMatch.teamB.name}`
-              : "PREVIEW MATCH · EXHIBITION"}
+              : "Preview match · exhibition"}
           </Text>
           <Text
             style={[
@@ -374,11 +343,11 @@ export function ScorerScreen({
             onPress={() => void synchronize()}
             style={styles.syncButton}
           >
-            <Text
-              style={[styles.syncIcon, offline && { color: colors.warning }]}
-            >
-              {offline ? "◌" : "●"}
-            </Text>
+            <Icon
+              color={offline ? colors.warning : colors.positive}
+              name={offline ? "clock" : "check"}
+              size="chip"
+            />
             <Text style={styles.syncText}>
               {offline
                 ? `${pending.length} saved`
@@ -467,7 +436,7 @@ export function ScorerScreen({
                 expandedScorer && styles.serveTextExpanded,
               ]}
             >
-              {state.serving === "A" ? "SERVING" : "RECEIVING"}
+              {state.serving === "A" ? "Serving" : "Receiving"}
             </Text>
           </View>
           <View style={styles.teamPeople}>
@@ -518,7 +487,7 @@ export function ScorerScreen({
           <Text
             style={[styles.tapHint, expandedScorer && styles.tapHintExpanded]}
           >
-            TAP ANYWHERE FOR POINT
+            Tap anywhere for point
           </Text>
         </Pressable>
         <View style={styles.versus}>
@@ -539,7 +508,7 @@ export function ScorerScreen({
                 expandedScorer && styles.serveTextExpanded,
               ]}
             >
-              {state.serving === "B" ? "SERVING" : "RECEIVING"}
+              {state.serving === "B" ? "Serving" : "Receiving"}
             </Text>
           </View>
           <View style={styles.teamPeople}>
@@ -590,7 +559,7 @@ export function ScorerScreen({
           <Text
             style={[styles.tapHint, expandedScorer && styles.tapHintExpanded]}
           >
-            TAP ANYWHERE FOR POINT
+            Tap anywhere for point
           </Text>
         </Pressable>
       </View>
@@ -600,17 +569,15 @@ export function ScorerScreen({
           onPress={undo}
           style={styles.secondaryAction}
         >
-          <Text style={styles.secondaryActionText}>↶ Undo</Text>
+          <Icon color={colors.bone} name="undo" size="inline" />
+          <Text style={styles.secondaryActionText}>Undo</Text>
         </Pressable>
         <View style={styles.syncSummary}>
-          <Text
-            style={[
-              styles.syncIcon,
-              { color: offline ? colors.warning : colors.positive },
-            ]}
-          >
-            {offline ? "◌" : "●"}
-          </Text>
+          <Icon
+            color={offline ? colors.warning : colors.positive}
+            name={offline ? "clock" : "check"}
+            size="chip"
+          />
           <Text style={styles.syncSummaryText}>
             {mode === "preview"
               ? "Preview only"
@@ -635,8 +602,13 @@ export function ScorerScreen({
             </View>
           ))}
         </View>
-        <Pressable onLongPress={reset} style={styles.moreScore}>
-          <Text style={styles.moreScoreText}>•••</Text>
+        <Pressable
+          accessibilityHint="Long press starts the match again"
+          accessibilityLabel="More"
+          onLongPress={reset}
+          style={styles.moreScore}
+        >
+          <Icon color={colors.muted} name="more" size="control" />
         </Pressable>
       </View>
       {error && <Text style={styles.scorerError}>{error}</Text>}

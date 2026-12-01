@@ -15,7 +15,8 @@ import {
   SatoshiText as Text,
   SatoshiTextInput as TextInput,
 } from "./satoshi-text";
-import { DunaWordmark } from "@duna/ui/native";
+import { Icon } from "@duna/ui/native";
+import { WindowBand } from "./src/app/Band";
 import { useProRuntime } from "./runtime";
 
 interface Palette {
@@ -198,32 +199,18 @@ export function DunaAiScreen({
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={["bottom", "left", "right"]} style={styles.safe}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.safe}
       >
-        <View style={styles.header}>
-          <View style={styles.brandRow}>
-            <DunaWordmark color={palette.ink} width={84} />
-            <View style={styles.aiPill}>
-              <Text style={styles.aiPillText}>AI</Text>
-            </View>
-          </View>
-          <View style={styles.headerCopy}>
-            <Text numberOfLines={1} style={styles.organization}>
-              {organizationName}
-            </Text>
-            <Text style={styles.context}>PRIVATE ORGANIZATION COPILOT</Text>
-          </View>
-          <Pressable
-            accessibilityLabel="Close Duna AI"
-            onPress={onClose}
-            style={styles.close}
-          >
-            <Text style={styles.closeText}>×</Text>
-          </Pressable>
-        </View>
+        <WindowBand
+          closeLabel="Close Ask Duna"
+          closeTestID="ai-close"
+          line={`${organizationName} · private organization copilot`}
+          onClose={onClose}
+          title="Ask Duna"
+        />
 
         <ScrollView
           contentContainerStyle={styles.conversation}
@@ -239,7 +226,7 @@ export function DunaAiScreen({
               ]}
             >
               {turn.role === "assistant" && (
-                <Text style={styles.bubbleLabel}>DUNA AI</Text>
+                <Text style={styles.bubbleLabel}>Duna AI</Text>
               )}
               <Text
                 style={[
@@ -264,7 +251,11 @@ export function DunaAiScreen({
                       <View style={styles.changeList}>
                         {card.changes.map((change) => (
                           <View key={change} style={styles.changeRow}>
-                            <Text style={styles.changeMark}>✓</Text>
+                            <Icon
+                              color={palette.positive}
+                              name="check"
+                              size="chip"
+                            />
                             <Text style={styles.changeText}>{change}</Text>
                           </View>
                         ))}
@@ -339,7 +330,7 @@ export function DunaAiScreen({
                 (!message.trim() || busy) && styles.sendDisabled,
               ]}
             >
-              <Text style={styles.sendText}>↑</Text>
+              <Icon color={palette.onAccent} name="send" size="control" />
             </Pressable>
           </View>
           <Text style={styles.safety}>
@@ -355,42 +346,6 @@ export function DunaAiScreen({
 function createStyles(palette: Palette) {
   return StyleSheet.create({
     safe: { backgroundColor: palette.canvas, flex: 1 },
-    header: {
-      alignItems: "center",
-      backgroundColor: palette.surface,
-      borderBottomColor: palette.border,
-      borderBottomWidth: 1,
-      flexDirection: "row",
-      gap: 10,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-    },
-    brandRow: { alignItems: "center", flexDirection: "row", gap: 6 },
-    aiPill: {
-      backgroundColor: palette.accent,
-      borderRadius: 7,
-      paddingHorizontal: 7,
-      paddingVertical: 4,
-    },
-    aiPillText: { color: palette.onAccent, fontSize: 12, fontWeight: "900" },
-    headerCopy: { flex: 1, minWidth: 0 },
-    organization: { color: palette.ink, fontSize: 13, fontWeight: "800" },
-    context: {
-      color: palette.muted,
-      fontSize: 12,
-      fontWeight: "800",
-      letterSpacing: 0.9,
-      marginTop: 2,
-    },
-    close: {
-      alignItems: "center",
-      backgroundColor: palette.surfaceAlt,
-      borderRadius: 19,
-      height: 38,
-      justifyContent: "center",
-      width: 38,
-    },
-    closeText: { color: palette.ink, fontSize: 24, lineHeight: 26 },
     conversation: { gap: 12, padding: 16, paddingBottom: 24 },
     bubble: { borderRadius: 20, gap: 8, maxWidth: "92%", padding: 15 },
     aiBubble: {
@@ -408,7 +363,6 @@ function createStyles(palette: Palette) {
       color: palette.warning,
       fontSize: 12,
       fontWeight: "900",
-      letterSpacing: 1.1,
     },
     bubbleText: { color: palette.ink, fontSize: 15, lineHeight: 22 },
     userBubbleText: { color: palette.onAccent },
@@ -425,7 +379,6 @@ function createStyles(palette: Palette) {
     cardDetail: { color: palette.muted, fontSize: 12, lineHeight: 18 },
     changeList: { gap: 8, marginTop: 5 },
     changeRow: { alignItems: "flex-start", flexDirection: "row", gap: 8 },
-    changeMark: { color: palette.positive, fontSize: 12, fontWeight: "900" },
     changeText: { color: palette.ink, flex: 1, fontSize: 12, lineHeight: 17 },
     approveButton: {
       alignItems: "center",
@@ -495,7 +448,6 @@ function createStyles(palette: Palette) {
       width: 38,
     },
     sendDisabled: { opacity: 0.35 },
-    sendText: { color: palette.onAccent, fontSize: 21, fontWeight: "900" },
     safety: {
       color: palette.muted,
       fontSize: 12,

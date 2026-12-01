@@ -1,5 +1,6 @@
 import { MEMBERSHIP_PLAN_IDS, PARTICIPATION_STATES } from "@duna/core";
 import { z } from "zod";
+import { liveStreamRefusalSchema } from "./contracts/live-streams";
 
 export const currencySchema = z.enum(["USD", "CAD", "AUD", "BRL", "EUR"]);
 export const moneySchema = z.object({
@@ -3038,6 +3039,37 @@ export const liveVideoSessionSchema = z.object({
   maximumDurationSeconds: z.number().int().positive(),
   shareUrl: z.url(),
 });
+/**
+ * Joining a match as a camera ("Film this match"). The server reserves the
+ * video this phone will record into and attaches it to the match, with the
+ * second-camera code when one was scanned. A refusal never stops the
+ * recording: the video is then saved to the person's own Film only.
+ */
+export const matchCameraJoinInputSchema = z.object({
+  matchId: z.string().uuid(),
+  title: z.string().trim().min(2).max(180),
+  /** The code scanned from the phone already filming, when there was one. */
+  joinToken: z.string().trim().min(16).max(128).optional(),
+  deviceLabel: z.string().trim().max(40).optional(),
+  idempotencyKey: z.string().uuid(),
+});
+export const matchCameraJoinSchema = z.discriminatedUnion("joined", [
+  z.object({
+    joined: z.literal(true),
+    /** Pass it to `beginVideoUpload` when the recording is uploaded. */
+    videoId: z.string().uuid(),
+    streamId: z.string().uuid(),
+    /** "Second camera, invited by Mara L." */
+    byline: z.string(),
+  }),
+  z.object({
+    joined: z.literal(false),
+    refusal: liveStreamRefusalSchema,
+    message: z.string(),
+  }),
+]);
+export type MatchCameraJoin = z.infer<typeof matchCameraJoinSchema>;
+
 export const videoUploadSessionSchema = z.object({
   videoId: z.string().uuid(),
   uploadId: z.string(),

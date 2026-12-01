@@ -15,6 +15,7 @@ import {
   Text,
   useHaptics,
   useTheme,
+  CloseControl,
 } from "@duna/ui/native";
 import {
   formatParticipationTime,
@@ -23,7 +24,6 @@ import {
   validateLockExtension,
 } from "@duna/core";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { IconButton } from "../../app/ui";
 import type { CourtMatch } from "../today/day-model";
 import { CourtMatchRow } from "../today/parts";
 import { ConfirmSheet } from "./ConfirmSheet";
@@ -98,7 +98,9 @@ export function ChoiceList<T extends string>({
               styles.choice,
               {
                 borderColor: selected ? colors.action : colors.line,
-                backgroundColor: selected ? colors.selected : colors.surface,
+                backgroundColor: selected
+                  ? colors["action-soft"]
+                  : colors.surface,
                 borderRadius: tokens.radius.lg,
               },
             ]}
@@ -448,7 +450,7 @@ export function NudgeSheet({
         >
           Nudge the group
         </Text>
-        <IconButton icon="close" label="Close" onPress={onClose} />
+        <CloseControl onPress={onClose} />
       </View>
       <ScrollView
         contentContainerStyle={{
@@ -529,7 +531,7 @@ export function ScoreSheet({
         >
           Score a match
         </Text>
-        <IconButton icon="close" label="Close" onPress={onClose} />
+        <CloseControl onPress={onClose} />
       </View>
       <ScrollView
         contentContainerStyle={{

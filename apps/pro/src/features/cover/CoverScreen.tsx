@@ -17,7 +17,7 @@
  * What happens to pay for a covered session is not stated by the backend,
  * so this screen does not say it.
  */
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   EmptyState,
   LoadingState,
@@ -193,10 +193,11 @@ function CoverReady({
     )
     .sort((left, right) => left.startsAt.localeCompare(right.startsAt));
 
+  const largeText = useWindowDimensions().fontScale >= 1.5;
   const requestCard = (request: CoverageRequest, actions?: ReactNode) => (
     <Card key={request.id} testID={`cover-request-${request.id}`}>
-      <View style={styles.rowHead}>
-        <View accessible style={styles.flex}>
+      <View style={largeText ? styles.rowHeadStacked : styles.rowHead}>
+        <View accessible style={largeText ? styles.stackedWords : styles.flex}>
           <Text variant="phone-body" weight={600}>
             {request.title}
           </Text>
@@ -463,4 +464,8 @@ const styles = StyleSheet.create({
   divider: { width: StyleSheet.hairlineWidth },
   block: { gap: 10 },
   rowHead: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
+  // Accessibility text sizes: the state chip goes under the words, so a
+  // title never wraps a letter at a time.
+  rowHeadStacked: { gap: 8, alignItems: "flex-start" },
+  stackedWords: { gap: 2 },
 });

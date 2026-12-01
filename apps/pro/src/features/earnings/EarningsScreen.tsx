@@ -25,11 +25,11 @@ import {
   LoadingState,
   Rise,
   Text,
-  Title,
   useTheme,
 } from "@duna/ui/native";
 import type { ResolvedLayout } from "@duna/ui/native/layout";
 import { useProRuntime } from "../../../runtime";
+import { BandGlass, RootBand } from "../../app/Band";
 import { useShell } from "../../app/ShellContext";
 import { PreviewNotice, TopBar } from "../../app/TopBar";
 import { Card, Row, SectionHead } from "../../app/ui";
@@ -122,14 +122,17 @@ function EarningsPrimary({ withPast }: { readonly withPast: boolean }) {
   return (
     <View style={styles.fill}>
       <PaneScroll gap={20} root testID="earnings-primary">
-        <TopBar />
-        <View style={styles.head}>
-          <Title>{tabTitle("money", shell.audience)}</Title>
-          <Text tone="text-2" variant="phone-meta">
-            What you earn, and the money tools for lessons
-          </Text>
-          <PreviewNotice />
-        </View>
+        <RootBand
+          line="What you earn, and the money tools for lessons"
+          notice={<PreviewNotice />}
+          testID="earnings-band"
+          title={tabTitle("money", shell.audience)}
+          top={<TopBar />}
+        >
+          {team && data.compensation.data ? (
+            <PayOnBand page={data.compensation.data} />
+          ) : null}
+        </RootBand>
         {team ? (
           <MyPay data={data} onToast={setToast} team={team} />
         ) : (
@@ -161,6 +164,74 @@ function NotOnTeamInline() {
       tone="info"
       testID="earnings-not-on-team"
     />
+  );
+}
+
+/**
+ * How I'm paid and this period so far, on glass on the tab's band: the
+ * same two facts and words the cards showed, nothing added.
+ */
+function PayOnBand({
+  page,
+}: {
+  readonly page: NonNullable<EarningsData["compensation"]["data"]>;
+}) {
+  const { tokens } = useTheme();
+  const headline = payHeadline(page.current);
+  const goal = page.goal ? goalView(page.goal) : null;
+  const pane = {
+    paddingVertical: tokens.space["4"],
+    paddingHorizontal: tokens.space["4"],
+    gap: tokens.space["2"],
+  };
+  return (
+    <Rise delay={80}>
+      <View style={styles.block}>
+        <BandGlass style={pane} testID="earnings-pay-card">
+          <Text tone="text-2" variant="phone-meta" weight={600}>
+            How you're paid
+          </Text>
+          {headline.sentence ? (
+            <Text testID="earnings-pay-sentence" variant="phone-title">
+              {headline.sentence}
+            </Text>
+          ) : (
+            <Text variant="phone-body">
+              Your club hasn't set your pay in Duna yet.
+            </Text>
+          )}
+          <Text tone="text-2" variant="phone-meta">
+            {[headline.classification, headline.since]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+        </BandGlass>
+        <BandGlass style={pane} testID="earnings-so-far">
+          <Text tone="text-2" variant="phone-meta" weight={600}>
+            {page.goal ? soFarLabel(page.goal.period) : "This period so far"}
+          </Text>
+          {goal ? (
+            <Text
+              tabular
+              testID="earnings-so-far-amount"
+              variant="display-sm"
+              weight={600}
+            >
+              {goal.earned}
+            </Text>
+          ) : (
+            <Text variant="phone-body">
+              Your club's pay run shows what you earned each pay period.
+            </Text>
+          )}
+          <Text tone="text-2" variant="phone-meta">
+            {goal
+              ? "Worked out by Duna from the sessions you've delivered so far. Your club's approved pay run is the final figure."
+              : "Duna doesn't estimate pay on the phone. Your club's approved pay run is the final figure."}
+          </Text>
+        </BandGlass>
+      </View>
+    </Rise>
   );
 }
 
@@ -196,7 +267,6 @@ function MyPay({
     );
   }
   const page = load.data;
-  const headline = payHeadline(page.current);
   const goal = page.goal ? goalView(page.goal) : null;
   return (
     <View style={styles.block} testID="earnings-my-pay">
@@ -206,49 +276,6 @@ function MyPay({
         onRetry={() => void load.reload()}
         stale={load.stale}
       />
-      <Card testID="earnings-pay-card">
-        <Text tone="text-2" variant="phone-meta" weight={600}>
-          How you're paid
-        </Text>
-        {headline.sentence ? (
-          <Text testID="earnings-pay-sentence" variant="phone-title">
-            {headline.sentence}
-          </Text>
-        ) : (
-          <Text variant="phone-body">
-            Your club hasn't set your pay in Duna yet.
-          </Text>
-        )}
-        <Text tone="text-2" variant="phone-meta">
-          {[headline.classification, headline.since]
-            .filter(Boolean)
-            .join(" · ")}
-        </Text>
-      </Card>
-      <Card testID="earnings-so-far">
-        <Text tone="text-2" variant="phone-meta" weight={600}>
-          {page.goal ? soFarLabel(page.goal.period) : "This period so far"}
-        </Text>
-        {goal ? (
-          <Text
-            tabular
-            testID="earnings-so-far-amount"
-            variant="display-sm"
-            weight={600}
-          >
-            {goal.earned}
-          </Text>
-        ) : (
-          <Text variant="phone-body">
-            Your club's pay run shows what you earned each pay period.
-          </Text>
-        )}
-        <Text tone="text-2" variant="phone-meta">
-          {goal
-            ? "Worked out by Duna from the sessions you've delivered so far. Your club's approved pay run is the final figure."
-            : "Duna doesn't estimate pay on the phone. Your club's approved pay run is the final figure."}
-        </Text>
-      </Card>
       <Card testID="earnings-goal">
         <Text tone="text-2" variant="phone-meta" weight={600}>
           Income goal
@@ -544,7 +571,6 @@ function GoalSheet({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   flex: { flex: 1, gap: 2 },
-  head: { gap: 4, paddingTop: 4 },
   block: { gap: 10 },
   track: { height: 10, overflow: "hidden" },
   bar: { height: 10 },
