@@ -34,7 +34,7 @@ import * as Crypto from "expo-crypto";
 import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
 import { RouteEntryContext, useShell } from "../../app/ShellContext";
-import { Card, IconButton, Row, StatusChip, usePaneEdges } from "../../app/ui";
+import { Card, Row, StatusChip, usePaneEdges } from "../../app/ui";
 import { ActionButton } from "../find/parts";
 import { ratingRingProps } from "../rating/rating-model";
 import { knownMatch, rememberSummary, type MatchScoring } from "./match-cache";
@@ -42,6 +42,9 @@ import { NetScoreCard } from "./NetScoreCard";
 import { Field, Notice, Segmented, useReadableInset } from "./parts";
 import { confirmationMessage } from "./result-rules";
 import { resultModel, summaryFromScoring } from "./result-model";
+import { CloseControl } from "../../shared/BackControl";
+import { PersonAvatar } from "../../shared/PersonAvatar";
+import { usePlayerProfileNavigation } from "../../../player-social";
 
 type Load =
   | { readonly kind: "loading" }
@@ -70,6 +73,7 @@ export function ResultScreen() {
   const matchId = entry?.targetId;
   const runtime = usePlayerRuntime();
   const shell = useShell();
+  const { openPlayerProfile } = usePlayerProfileNavigation();
   const haptics = useHaptics();
   const edges = usePaneEdges();
   const inset = useReadableInset();
@@ -111,19 +115,43 @@ export function ResultScreen() {
 
   const refresh = useCallback(async () => {
     if (!matchId) return;
+    // A match the viewer did not play in is read as the public sees it
+    // (a published event's match); one nobody may show them is "not
+    // available", never an error.
+    const notFound = (reason: unknown) => {
+      const code = (reason as { data?: { code?: string } })?.data?.code;
+      if (code === "NOT_FOUND" || code === "BAD_REQUEST") return undefined;
+      throw reason;
+    };
+    const publicReader =
+      runtime.mode === "live" ? (runtime.publicClient ?? client) : undefined;
+    const readPublic = () =>
+      publicReader
+        ? publicReader.public.matchDetails.query({ matchId }).catch(notFound)
+        : Promise.resolve(undefined);
     if (!client) {
-      setLoad(summary ? { kind: "ready" } : { kind: "missing" });
+      if (summary) {
+        setLoad({ kind: "ready" });
+        return;
+      }
+      try {
+        const shared = await readPublic();
+        if (shared) setSummary(shared);
+        setLoad(shared ? { kind: "ready" } : { kind: "missing" });
+      } catch (reason) {
+        setLoad({
+          kind: "error",
+          reference: report(reason, { event: "player.result.load_failed" }),
+        });
+      }
       return;
     }
     try {
       const [nextSummary, nextScoring] = await Promise.all([
-        client.player.matchById.query({ matchId }).catch((reason: unknown) => {
-          if (
-            (reason as { data?: { code?: string } })?.data?.code === "NOT_FOUND"
-          )
-            return undefined;
-          throw reason;
-        }),
+        client.player.matchById
+          .query({ matchId })
+          .catch(notFound)
+          .then((mine) => mine ?? (summary ? undefined : readPublic())),
         client.player.matchScoringState
           .query({ matchId })
           .catch(() => undefined),
@@ -151,7 +179,7 @@ export function ResultScreen() {
       );
     }
     // `summary` is the fallback only.
-  }, [client, matchId]);
+  }, [client, matchId, runtime.mode, runtime.publicClient]);
 
   useEffect(() => {
     void refresh();
@@ -205,10 +233,12 @@ export function ResultScreen() {
     }
     if (load.kind === "missing") {
       return (
-        <EmptyState
-          text="It may have been removed, or it belongs to someone else."
-          title="Match not found"
-        />
+        <View style={styles.flex} testID="match-unavailable">
+          <EmptyState
+            text="It may have been removed, or it isn't yours to see."
+            title="This match isn't available"
+          />
+        </View>
       );
     }
     return <LoadingState loading label="Loading the result" skeleton="card" />;
@@ -472,6 +502,34 @@ export function ResultScreen() {
         </Notice>
       ) : null}
 
+      <View style={{ gap: tokens.space["1"] }} testID="match-links">
+        {summary.eventSlug ? (
+          <Row
+            icon="tournament"
+            onPress={() => shell.openPath(`/events/${summary.eventSlug}`)}
+            summary={summary.roundLabel ?? "The event this match was part of"}
+            testID="match-event"
+            title={summary.eventName ?? "The event"}
+          />
+        ) : null}
+        {[...summary.teamA, ...summary.teamB].map((person) => (
+          <Row
+            key={person.id}
+            leading={
+              <PersonAvatar
+                name={person.displayName}
+                photoUrl={person.avatarUrl}
+                size={40}
+              />
+            }
+            onPress={() => openPlayerProfile(person)}
+            summary="Player profile"
+            testID={`match-player-${person.id}`}
+            title={person.displayName}
+          />
+        ))}
+      </View>
+
       <View style={{ gap: tokens.space["1"] }}>
         {model.state === "confirmed" ? (
           <Row
@@ -489,7 +547,8 @@ export function ResultScreen() {
           icon="film"
           onPress={() => shell.openMatchDetails(summary)}
           summary="Film, private notes and the conversation"
-          title="Match details"
+          testID="match-film-notes"
+          title="Film and notes"
         />
         {model.canRemove && model.state !== "confirmed" ? (
           <>
@@ -536,11 +595,7 @@ export function ResultScreen() {
                 ? "What’s wrong?"
                 : "Tell Duna"}
           </Text>
-          <IconButton
-            icon="close"
-            label="Close"
-            onPress={() => setSheet(null)}
-          />
+          <CloseControl onPress={() => setSheet(null)} />
         </View>
         <ScrollView
           contentContainerStyle={{

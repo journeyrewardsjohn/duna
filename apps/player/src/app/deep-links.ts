@@ -163,7 +163,9 @@ export function deepLinkNavigation(link: PlayerDeepLink): ShellAction | null {
     case "find":
       return { type: "open", route: "discover" };
     case "event-day":
-      // Back from the day returns to Play (its tab's root).
+      // Opened cold, the day sits on Play and the search on the day
+      // (`route-parents.ts`); opened warm, Back returns to where the
+      // person was.
       return {
         type: "open",
         route: link.view === "players" ? "eventPlayers" : "eventDay",

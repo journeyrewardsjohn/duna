@@ -69,6 +69,7 @@ import {
   PolicyReviewModal,
 } from "../../shared/policy-review-modal";
 import { styles } from "../../legacy/styles";
+import { CloseControl } from "../../shared/BackControl";
 
 type TeammateSearchResult = Awaited<
   ReturnType<DunaApiClient["player"]["teammateSearch"]["query"]>
@@ -680,13 +681,11 @@ export function BookingModal({
                       <Text style={styles.eyebrow}>HOSTED MATCH</Text>
                       <Text style={styles.hostedReviewTitle}>Review</Text>
                     </View>
-                    <Pressable
-                      accessibilityLabel="Close match review"
+                    <CloseControl
+                      appearance="light"
+                      label="Close match review"
                       onPress={close}
-                      style={styles.hostedReviewClose}
-                    >
-                      <Text style={styles.closeText}>×</Text>
-                    </Pressable>
+                    />
                   </View>
                   <ScrollView
                     contentContainerStyle={styles.hostedReviewContent}
@@ -924,9 +923,11 @@ export function BookingModal({
         ) : (
           <ScrollView contentContainerStyle={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Pressable onPress={close}>
-                <Text style={styles.closeText}>×</Text>
-              </Pressable>
+              <CloseControl
+                appearance="light"
+                label="Close checkout"
+                onPress={close}
+              />
               <Text style={styles.modalHeaderTitle}>Secure checkout</Text>
               <Text style={styles.rowMeta}>Secure payment</Text>
             </View>

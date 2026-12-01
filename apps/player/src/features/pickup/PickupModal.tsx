@@ -20,7 +20,6 @@ import {
   type BookingReceiptRow,
   type ShareableBookingDetails,
 } from "../../../booking-share";
-import { DunaIcon } from "../../../duna-icon";
 import { PlayerPickerModal } from "../../../player-social";
 import {
   MobilePlacePicker,
@@ -35,6 +34,7 @@ import { colors, rgba } from "../../shared/palette";
 import type { CourtBookingRequest } from "../courts/court-types";
 import { displayError } from "../../shared/display-error";
 import { styles } from "../../legacy/styles";
+import { BackControl, CloseControl } from "../../shared/BackControl";
 
 type HostedMatchSeed = {
   readonly courtBookingId: string;
@@ -478,13 +478,11 @@ export function PickupModal({
         ) : showGuestEditor ? (
           <SafeAreaView edges={["top", "bottom"]} style={styles.modalSafe}>
             <View style={styles.hostFlowHeader}>
-              <Pressable
-                accessibilityLabel="Back to match players"
+              <BackControl
+                appearance="light"
                 onPress={() => setShowGuestEditor(false)}
-                style={styles.hostFlowClose}
-              >
-                <DunaIcon color={colors.bone} name="arrow-left" size={22} />
-              </Pressable>
+                to="Match players"
+              />
               <View style={styles.flex}>
                 <Text style={styles.hostFlowEyebrow}>GUEST PLAYER</Text>
                 <Text style={styles.hostFlowHeaderTitle}>Add by name</Text>
@@ -550,13 +548,11 @@ export function PickupModal({
         ) : (
           <SafeAreaView edges={["top", "bottom"]} style={styles.modalSafe}>
             <View style={styles.hostFlowHeader}>
-              <Pressable
-                accessibilityLabel="Close create match"
+              <CloseControl
+                appearance="light"
+                label="Close create match"
                 onPress={close}
-                style={styles.hostFlowClose}
-              >
-                <Text style={styles.closeText}>×</Text>
-              </Pressable>
+              />
               <View style={styles.flex}>
                 <Text style={styles.hostFlowEyebrow}>
                   STEP {step + 1} OF {steps.length}

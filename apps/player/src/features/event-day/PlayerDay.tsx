@@ -27,7 +27,8 @@ import {
 import { usePlayerRuntime } from "../../../runtime";
 import { Button } from "../messages/parts";
 import { eventDayView } from "./day-model";
-import { Section, SurfaceTopRow, TeamAvatars } from "./parts";
+import { useShell } from "../../app/ShellContext";
+import { MatchLink, Section, SurfaceTopRow, TeamAvatars } from "./parts";
 import { previewSubjectDay } from "./preview-event-day";
 import { subjectKey, type DaySubject } from "./PlayerDay.subject";
 
@@ -120,6 +121,7 @@ export function PlayerDay({
   readonly topInset?: number;
 }) {
   const runtime = usePlayerRuntime();
+  const shell = useShell();
   const { colors, tokens } = useTheme();
   const reader = runtime.publicClient ?? runtime.client;
   const preview = runtime.mode === "preview";
@@ -338,19 +340,25 @@ export function PlayerDay({
           <Section title="Today">
             <View>
               {today.map((row, index) => (
-                <TimelineRow
-                  detail={row.detail}
+                <MatchLink
                   key={row.id}
-                  last={index === today.length - 1}
-                  state={row.state}
-                  status={
-                    <StatusChip size="sm" tone={row.status.tone}>
-                      {row.status.text}
-                    </StatusChip>
-                  }
-                  time={row.time}
-                  title={row.title}
-                />
+                  label={`${row.time}. ${row.title}. ${row.detail}. ${row.status.text}.`}
+                  onOpen={() => shell.openEventMatch(slug, row.id)}
+                  testID={`player-match-${row.id}`}
+                >
+                  <TimelineRow
+                    detail={row.detail}
+                    last={index === today.length - 1}
+                    state={row.state}
+                    status={
+                      <StatusChip size="sm" tone={row.status.tone}>
+                        {row.status.text}
+                      </StatusChip>
+                    }
+                    time={row.time}
+                    title={row.title}
+                  />
+                </MatchLink>
               ))}
             </View>
           </Section>
@@ -381,19 +389,25 @@ export function PlayerDay({
           <Section title="Results">
             <View>
               {results.map((row, index) => (
-                <TimelineRow
-                  detail={row.detail}
+                <MatchLink
                   key={row.id}
-                  last={index === results.length - 1}
-                  state="done"
-                  status={
-                    <StatusChip size="sm" tone={row.status.tone}>
-                      {row.status.text}
-                    </StatusChip>
-                  }
-                  time={row.time}
-                  title={row.title}
-                />
+                  label={`${row.time}. ${row.title}. ${row.detail}. ${row.status.text}.`}
+                  onOpen={() => shell.openEventMatch(slug, row.id)}
+                  testID={`player-result-${row.id}`}
+                >
+                  <TimelineRow
+                    detail={row.detail}
+                    last={index === results.length - 1}
+                    state="done"
+                    status={
+                      <StatusChip size="sm" tone={row.status.tone}>
+                        {row.status.text}
+                      </StatusChip>
+                    }
+                    time={row.time}
+                    title={row.title}
+                  />
+                </MatchLink>
               ))}
             </View>
           </Section>

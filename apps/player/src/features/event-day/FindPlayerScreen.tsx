@@ -200,7 +200,6 @@ export function FindPlayerScreen() {
       shell.open("eventPlayer", {
         targetId: slug,
         subject: subjectKey(subject),
-        push: true,
       });
   };
 

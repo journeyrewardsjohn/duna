@@ -20,7 +20,14 @@ export interface ShellNavigation {
     route: RouteKey,
     options?: Omit<Extract<ShellAction, { type: "open" }>, "type" | "route">,
   ) => void;
-  readonly back: (tab: TabKey) => void;
+  /** Back in a tab (the tab showing when none is given). */
+  readonly back: (tab?: TabKey) => void;
+  /** Leaves the whole-window route (Messages, Ask Duna, the scorekeeper). */
+  readonly closeWindow: () => void;
+  /** A match of an event: its detail (route `eventMatch`). */
+  readonly openEventMatch: (eventSlug: string, matchId: string) => void;
+  /** A player or team of an event: "player:<key>" or "team:<id>". */
+  readonly openEventSubject: (eventSlug: string, subject: string) => void;
   /** A Home or New-sheet action ("find-match", "record-video", …). */
   readonly action: (action: HomeQuickAction) => void;
   readonly askDuna: (prompt?: string) => void;
@@ -65,6 +72,21 @@ export function useShell(): ShellNavigation {
   if (!value) throw new Error("useShell must be used inside the Player shell");
   return value;
 }
+
+/**
+ * The shell as a tab's own root sees it (its hub, Home, Find's list): an
+ * open from there starts the tab's stack again instead of pushing, because
+ * the root is what Back from it returns to. `TabRoot` provides it to the
+ * root panes as their `ShellContext`.
+ */
+export const RootShellContext = createContext<ShellNavigation | null>(null);
+
+/**
+ * Whether this route is the one showing. A route under a pushed one stays
+ * mounted (so it is as the person left it); it can pause polling while
+ * `false`.
+ */
+export const RouteFocusContext = createContext(true);
 
 /**
  * What a `chrome: "screen"` route needs to draw its own top: Back (absent

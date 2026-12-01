@@ -20,6 +20,7 @@ import {
   SessionArrivalCard,
   type ArrivalBooking,
 } from "./session-arrival-card";
+import { CloseControl } from "./src/shared/BackControl";
 
 const liveActivityBenefits = [
   {
@@ -117,13 +118,11 @@ export function LiveActivitiesPrompt({
               <Text style={styles.eyebrow}>DUNA LIVE ACTIVITIES</Text>
               <Text style={styles.title}>Keep the game with you.</Text>
             </View>
-            <Pressable
-              accessibilityLabel="Close Live Activities"
+            <CloseControl
+              appearance="light"
+              label="Close Live Activities"
               onPress={() => setOpen(false)}
-              style={styles.close}
-            >
-              <Text style={styles.closeText}>×</Text>
-            </Pressable>
+            />
           </View>
           <ScrollView
             contentContainerStyle={styles.content}
@@ -242,15 +241,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     marginTop: 24,
   },
-  close: {
-    alignItems: "center",
-    backgroundColor: editorialTokens.surface1,
-    borderRadius: 24,
-    height: 48,
-    justifyContent: "center",
-    width: 48,
-  },
-  closeText: { color: editorialTokens.text1, fontSize: 30, lineHeight: 34 },
   content: { padding: 22, paddingBottom: 48 },
   eyebrow: {
     color: environmentalColors.marine900,

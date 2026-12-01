@@ -1,6 +1,6 @@
 import { runWithWatchdog, settleValues } from "@duna/ui/native";
 import { demoPeople } from "@duna/core/demo";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Animated, Easing, Image, Pressable, View } from "react-native";
 import { ResultPlayIcon } from "../../../result-play-icon";
 import { SatoshiText as Text } from "../../../satoshi-text";
@@ -14,6 +14,7 @@ import {
   resultRosterWidth,
   resultRosterName,
 } from "./result-roster";
+import { useShell } from "../../app/ShellContext";
 import { styles } from "../../legacy/styles";
 
 const demoSandRatingByPersonId = new Map(
@@ -44,7 +45,7 @@ export function MobileResultCard({
   readonly personId: string;
   readonly participantProfiles: readonly MobilePerformanceParticipantProfile[];
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const shell = useShell();
   const reducedMotion = useReducedMotion();
   const reveal = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   useEffect(() => {
@@ -82,9 +83,11 @@ export function MobileResultCard({
     : undefined;
   return (
     <Pressable
-      accessibilityHint="Expands the native match breakdown"
+      accessibilityHint="Opens the match"
       accessibilityLabel={`${result === "W" ? "Win" : "Loss"} versus ${sides.opponent}`}
-      onPress={() => setExpanded((value) => !value)}
+      accessibilityRole="button"
+      onPress={() => shell.open("result", { targetId: match.id })}
+      testID={`result-card-${match.id}`}
       style={[
         styles.athleteResultCard,
         result === "W"
@@ -300,34 +303,6 @@ export function MobileResultCard({
           );
         })}
       </View>
-      {expanded && (
-        <View style={styles.athleteResultBreakdown}>
-          <View>
-            <Text style={styles.athleteResultBreakdownLabel}>SAND RATING</Text>
-            <Text style={styles.athleteResultBreakdownValue}>
-              {match.beforeDisplay.toFixed(2)} → {match.afterDisplay.toFixed(2)}
-            </Text>
-          </View>
-          <View>
-            <Text style={styles.athleteResultBreakdownLabel}>VERIFIED</Text>
-            <Text style={styles.athleteResultBreakdownValue}>
-              {Math.round(match.verificationWeightBps / 100)}%
-            </Text>
-          </View>
-          <View>
-            <Text style={styles.athleteResultBreakdownLabel}>POINT SHARE</Text>
-            <Text style={styles.athleteResultBreakdownValue}>
-              {Math.round(match.pointShare * 100)}%
-            </Text>
-          </View>
-          <View>
-            <Text style={styles.athleteResultBreakdownLabel}>OPPONENT</Text>
-            <Text numberOfLines={1} style={styles.athleteResultBreakdownValue}>
-              {sides.opponent || "Opponent"}
-            </Text>
-          </View>
-        </View>
-      )}
     </Pressable>
   );
 }

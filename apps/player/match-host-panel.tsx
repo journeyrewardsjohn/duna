@@ -8,6 +8,7 @@ import { PlayerAvatar } from "./components/player-identity";
 import type { DunaApiClient } from "./mobile-api";
 import { PlayerPickerModal, type MobileSocialPalette } from "./player-social";
 import { SatoshiText as Text } from "./satoshi-text";
+import { CloseControl } from "./src/shared/BackControl";
 
 type PickupManagement = Awaited<
   ReturnType<DunaApiClient["player"]["pickupManagement"]["query"]>
@@ -597,16 +598,11 @@ export function MatchHostView({
             {matchTitle}
           </Text>
         </View>
-        <Pressable
-          accessibilityLabel="Close match hosting"
-          accessibilityRole="button"
+        <CloseControl
+          appearance="light"
+          label="Close match hosting"
           onPress={onClose}
-          style={styles.sheetClose}
-        >
-          <Text style={[styles.sheetCloseText, { color: palette.bone }]}>
-            ×
-          </Text>
-        </Pressable>
+        />
       </View>
       <ScrollView
         contentContainerStyle={styles.sheetContent}
@@ -705,13 +701,6 @@ const styles = StyleSheet.create({
     marginTop: 22,
   },
   sheet: { flex: 1 },
-  sheetClose: {
-    alignItems: "center",
-    height: 48,
-    justifyContent: "center",
-    width: 48,
-  },
-  sheetCloseText: { fontSize: 30, lineHeight: 34 },
   sheetContent: { paddingBottom: 48, paddingHorizontal: 18 },
   sheetHeader: {
     alignItems: "center",

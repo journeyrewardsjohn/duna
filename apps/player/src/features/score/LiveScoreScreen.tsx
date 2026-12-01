@@ -62,6 +62,7 @@ import { StartMatch, useMe } from "./StartMatch";
 import { draftFromLive } from "./score-draft";
 import { liveCall, pointButtonLabel, sideKey, syncText } from "./live-copy";
 import type { SyncStatus } from "./use-live-match";
+import { CloseControl } from "../../shared/BackControl";
 
 function useNumberSize(base: number): number {
   const { width, height } = useWindowDimensions();
@@ -207,16 +208,7 @@ function Header({
   const { tokens } = useTheme();
   return (
     <View style={[styles.header, { gap: tokens.space["2"] }]}>
-      <Pressable
-        accessibilityLabel="Close the scoreboard"
-        accessibilityHint="The match keeps its score on this phone"
-        accessibilityRole="button"
-        hitSlop={8}
-        onPress={onClose}
-        style={styles.close}
-      >
-        <Icon name="close" size="nav" />
-      </Pressable>
+      <CloseControl label="Close the scoreboard" onPress={onClose} />
       <View style={styles.headerText}>
         <Text accessibilityRole="header" variant="phone-heading">
           {view.decided
@@ -392,6 +384,9 @@ function Finish({
         <ActionButton
           label="See the result"
           onPress={() => {
+            // The scorekeeper is finished: the result takes its place, so
+            // Back from it returns to where scoring was started.
+            shell.closeWindow();
             shell.open("result", { targetId: matchId });
             live.discard();
           }}
@@ -873,12 +868,6 @@ const styles = StyleSheet.create({
   middle: { flex: 1.3, justifyContent: "center" },
   header: { flexDirection: "row", alignItems: "center" },
   headerText: { flex: 1, gap: 2 },
-  close: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   card: { borderWidth: StyleSheet.hairlineWidth },
   calls: { alignItems: "flex-start" },
   callRow: { flexDirection: "row", alignItems: "center", gap: 8 },

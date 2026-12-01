@@ -7,7 +7,8 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { AdaptiveSheet, Text, useTheme } from "@duna/ui/native";
 import type { HomeQuickAction } from "../features/home/home-quick-action";
 import type { GlyphName } from "@duna/ui/native";
-import { IconButton, Row } from "./ui";
+import { Row } from "./ui";
+import { CloseControl } from "../shared/BackControl";
 
 export const NEW_ACTIONS: readonly {
   readonly key: HomeQuickAction;
@@ -86,7 +87,7 @@ export function NewSheet({
         <Text accessibilityRole="header" variant="phone-heading">
           New
         </Text>
-        <IconButton icon="close" label="Close" onPress={onClose} />
+        <CloseControl onPress={onClose} />
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: tokens.space["6"] }}>
         {NEW_ACTIONS.map((action) => (
