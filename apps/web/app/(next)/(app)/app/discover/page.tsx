@@ -1,4 +1,5 @@
 import "@/components/discover/discover.css";
+import "@/components/discover/map.css";
 
 import type { Metadata } from "next";
 import { loadDiscoverPage } from "@/components/discover/discover-data";

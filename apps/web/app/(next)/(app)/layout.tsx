@@ -9,6 +9,7 @@ import { ErrorState } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell/app-shell";
+import { DunaAuthProvider } from "@/components/auth-provider";
 import { getAppSession } from "@/components/app-shell/session";
 import {
   signedOutSession,
@@ -37,23 +38,27 @@ export default async function PlayerAppLayout({
   } catch (error) {
     const reference = report(error, { event: "web.app_shell.session_failed" });
     return (
-      <AppShell
-        session={signedOutSession(isWorkOSAuthKitConfigured(), DUNA_HQ_URL)}
-      >
-        <section className="aps-state">
-          <h1 className="td-sr">Duna didn&rsquo;t load</h1>
-          <ErrorState
-            message="Something went wrong on our side, not yours. Reload the page. If it keeps happening, send Duna support the reference below."
-            reference={reference}
-            title="Your account didn’t load"
-          />
-        </section>
-      </AppShell>
+      <DunaAuthProvider>
+        <AppShell
+          session={signedOutSession(isWorkOSAuthKitConfigured(), DUNA_HQ_URL)}
+        >
+          <section className="aps-state">
+            <h1 className="td-sr">Duna didn&rsquo;t load</h1>
+            <ErrorState
+              message="Something went wrong on our side, not yours. Reload the page. If it keeps happening, send Duna support the reference below."
+              reference={reference}
+              title="Your account didn’t load"
+            />
+          </section>
+        </AppShell>
+      </DunaAuthProvider>
     );
   }
   return (
-    <AppShell session={session}>
-      {session.state === "signed-in" ? children : <SignedOutRedirect />}
-    </AppShell>
+    <DunaAuthProvider>
+      <AppShell session={session}>
+        {session.state === "signed-in" ? children : <SignedOutRedirect />}
+      </AppShell>
+    </DunaAuthProvider>
   );
 }

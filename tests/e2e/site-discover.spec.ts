@@ -56,8 +56,9 @@ test.describe("find a game", () => {
       .getByRole("button", { name: "Find a game", exact: true })
       .click();
     await page.waitForURL(/\/discover\?.*venue=/);
+    // The headline says what was found, near the chosen venue.
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Games near Hermosa Beach — Pier Courts",
+      /near Hermosa Beach — Pier Courts$/,
     );
     await expect(
       page.getByRole("status").filter({ hasText: /results? within/ }),
@@ -70,11 +71,12 @@ test.describe("find a game", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Hermosa Beach — Pier Courts",
     );
+    // Court time shows only where the venue books online (not in demo).
     await expect(
-      page.getByRole("heading", { level: 2, name: "Book a court" }),
+      page.getByRole("heading", { level: 2, name: "The light today" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { level: 2, name: "Conditions now" }),
+      page.getByRole("heading", { level: 2, name: "Games here this week" }),
     ).toBeVisible();
     const jsonLd = await page
       .locator('script[type="application/ld+json"]')
@@ -82,7 +84,7 @@ test.describe("find a game", () => {
       .textContent();
     expect(jsonLd).toContain("SportsActivityLocation");
     await expect(
-      page.getByRole("navigation", { name: "Breadcrumb" }),
+      page.getByRole("region", { name: "Getting there" }),
     ).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
@@ -92,8 +94,9 @@ test.describe("find a game", () => {
   }) => {
     await wide(page);
     await page.goto("/discover?where=Hermosa");
+    // The headline says what was found, near the chosen venue.
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Games near Hermosa Beach — Pier Courts",
+      /near Hermosa Beach — Pier Courts$/,
     );
     await page.evaluate(() => {
       (window as unknown as { dvMarker: boolean }).dvMarker = true;
@@ -119,29 +122,29 @@ test.describe("find a game", () => {
     await expect(courts).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("at 375 px the list and the map switch, with the results in a sheet", async ({
+  test("at 375 px the floating button swaps list and map, with the results in a sheet", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/discover");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Find a game",
+      /on Duna$/,
     );
     await expectNoHorizontalOverflow(page);
-    await page.getByRole("radio", { name: "Map" }).click();
+    await page.getByRole("button", { name: "Show map" }).click();
     await page.waitForURL(/view=map/);
     const sheet = page.getByRole("region", { name: /Results sheet/ });
     await expect(sheet).toBeVisible();
     await expect(
       page
-        .getByText("The discovery map isn't set up yet")
+        .getByText("The map isn’t available yet. The list has every result.")
         .or(page.getByRole("button", { name: "Show satellite" })),
     ).toBeVisible();
     const handle = sheet.getByRole("button", { name: /^Results:/ });
     await expect(handle).toHaveAccessibleName(/half open/);
     await handle.click();
     await expect(handle).toHaveAccessibleName(/open\. Tap/);
-    await page.getByRole("radio", { name: "List" }).click();
+    await page.getByRole("button", { name: "Show list" }).click();
     await expect(page).not.toHaveURL(/view=map/);
     await expectNoHorizontalOverflow(page);
   });
@@ -154,7 +157,10 @@ test.describe("find a game", () => {
       "/discover?where=place&location=Qzxv%20Lagoon&lat=0&lng=0&r=5",
     );
     await expect(
-      page.getByRole("heading", { name: /No games match in Qzxv Lagoon/ }),
+      page.getByRole("heading", {
+        level: 1,
+        name: "No games near Qzxv Lagoon",
+      }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Widen to 10 mi" }),
@@ -163,7 +169,7 @@ test.describe("find a game", () => {
       page.getByRole("heading", { name: "Nearest to Qzxv Lagoon" }),
     ).toBeVisible();
     const add = page
-      .getByRole("region", { name: /No games match/ })
+      .getByRole("region", { name: /No games near/ })
       .getByRole("link", { name: "Add a score", exact: true });
     await expect(add).toHaveAttribute("href", "/add-score?where=Qzxv%20Lagoon");
     await add.click();
@@ -294,6 +300,7 @@ test.describe("find a game", () => {
     ).toHaveCount(0);
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.getByRole("radio", { name: "Map" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Show map" })).toHaveCount(0);
     await page.goto("/venues/10000000-0000-4000-8000-000000000002");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Manhattan Beach Pier",
@@ -302,7 +309,7 @@ test.describe("find a game", () => {
     await expect(page.getByText(/map key|isn't set up yet/)).toHaveCount(0);
     await expect(
       page
-        .getByRole("complementary", { name: "Getting there" })
+        .getByRole("region", { name: "Getting there" })
         .getByRole("link", { name: "Get directions" }),
     ).toBeVisible();
     await expectNoHorizontalOverflow(page);

@@ -1,29 +1,24 @@
 "use client";
 
-import { FloatingAction, Icon, type IconName } from "@duna/ui/tideline";
+/* eslint-disable @typescript-eslint/no-require-imports --
+   Each part is also required for the server alone, behind
+   `typeof window === "undefined"` (a constant the bundler folds, so the
+   browser build drops the branch): the server then draws the part in place
+   instead of streaming it as a hidden segment. See `defer-hydration.tsx`. */
+
+import type { ComponentProps } from "react";
+import { deferHydration } from "./defer-hydration";
+import type { SiteFabAction } from "./site-fab-action";
 
 /**
- * A page's one floating action on phones (Tideline 5: the floating action is
- * the page's dark button). It is a link in the server's HTML, so it works
- * without script; its label folds away after the first scroll. From 760 px
- * the page's own button is in view and the stylesheet hides this one. A page
- * that renders it gets room under its last line, so nothing is covered.
+ * A page's one floating action on phones. The server renders the link, so it
+ * is there and works from the first byte; the script that folds its label on
+ * scroll arrives after the first screen has settled (a scroll settles it).
  */
-export function SiteFab({
-  href,
-  label,
-  icon = "chevron-right",
-}: {
-  readonly href: string;
-  readonly label: string;
-  readonly icon?: IconName;
-}) {
-  return (
-    <FloatingAction
-      className="site-fab"
-      href={href}
-      icon={<Icon name={icon} />}
-      label={label}
-    />
-  );
-}
+export const SiteFab = deferHydration<ComponentProps<typeof SiteFabAction>>(
+  () => import("./site-fab-action").then((module) => module.SiteFabAction),
+  typeof window === "undefined"
+    ? (require("./site-fab-action") as typeof import("./site-fab-action"))
+        .SiteFabAction
+    : undefined,
+);

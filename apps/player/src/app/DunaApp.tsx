@@ -43,6 +43,7 @@ import { VisionSecondScreen } from "../../vision-second-screen";
 import { CoachProfileModal } from "../features/coaches/CoachProfileModal";
 import type { MobileCoach } from "../features/coaches/coach-format";
 import type { CourtBookingRequest } from "../features/courts/court-types";
+import { rememberCameraInvitation } from "../features/film/camera-join";
 import { VenueFinderModal } from "../features/courts/VenueFinderModal";
 import { devLaunchUrl } from "../features/dev/dev-launch";
 import {
@@ -280,6 +281,13 @@ export function DunaApp() {
       }
       const link = parsePlayerDeepLink(url);
       if (!link) return;
+      if (link.kind === "event-match" && link.view === "film") {
+        // Keep the invitation the link carried for the screen it opens.
+        rememberCameraInvitation(
+          decodeURIComponent(link.matchId),
+          link.joinToken,
+        );
+      }
       if (link.kind === "vision-remote") {
         setVisionRemoteToken(decodeURIComponent(link.token));
         return;

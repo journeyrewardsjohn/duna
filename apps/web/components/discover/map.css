@@ -1,0 +1,101 @@
+/*
+ * The map panel shared by Find a game and the venue page (`dv-map*`): one
+ * rounded panel, its tools and "Search this area" as white chips that
+ * float over it. Imported by those pages only. Tokens only, the `site`
+ * layer, no imports, no important flag. The map provider's own control
+ * sheet loads with the map (map-vendor.ts), never with the page.
+ */
+@layer ui-sdk, tideline, site;
+
+@layer site {
+  .td {
+    .dv-map {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 280px;
+      overflow: hidden;
+      border-radius: var(--td-radius-panel);
+      background: var(--td-photo-placeholder);
+    }
+
+    .dv-map__canvas {
+      position: absolute;
+      inset: 0;
+    }
+
+    .dv-map__veil {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      padding: var(--td-space-4);
+
+      .td-skeleton {
+        height: 100%;
+      }
+    }
+
+    .dv-map__state {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: start center;
+      padding: var(--td-space-4);
+      background: var(--td-surface-subtle);
+
+      > * {
+        max-width: 420px;
+      }
+    }
+
+    .dv-map__quiet {
+      display: grid;
+      justify-items: center;
+      gap: var(--td-space-2);
+      margin: var(--td-space-8) 0 0;
+      color: var(--td-text-3);
+      font: var(--td-type-meta);
+      text-align: center;
+    }
+
+    .dv-map__tools {
+      position: absolute;
+      inset-block-start: var(--td-space-3);
+      inset-inline-start: var(--td-space-3);
+      z-index: 2;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface);
+      box-shadow: var(--td-shadow-floating);
+    }
+
+    /* A white chip that floats over the map: never the page's dark button. */
+    .dv-map__area {
+      position: absolute;
+      inset-block-start: var(--td-space-3);
+      inset-inline-start: 50%;
+      z-index: 2;
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      gap: var(--td-space-2);
+      padding: 0 var(--td-space-4);
+      border: 0;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface);
+      box-shadow: var(--td-shadow-floating);
+      color: var(--td-text);
+      font: 500 14px/1 var(--td-font-ui);
+      translate: -50% 0;
+      cursor: pointer;
+
+      &:hover {
+        background: var(--td-surface-subtle);
+      }
+
+      &:focus-visible {
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+  }
+}

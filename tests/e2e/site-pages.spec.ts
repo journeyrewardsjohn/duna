@@ -80,7 +80,7 @@ const PAGES: readonly FirstScreen[] = [
   {
     path: "/apps",
     h1: "Two apps. One game.",
-    // The store links are "Link coming" marks until the owner adds them, so
+    // The store links are "link coming" chips until the owner adds them, so
     // the way on is the header.
     cta: (page: Page, viewport: Viewport) =>
       viewport === PHONE
@@ -588,6 +588,19 @@ test.describe("Marketing pages in the new shell", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Your club is ready to run.",
     );
+    await open(page, "/avp");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Every official AVP event. One clear bracket.",
+    );
+    // The Pro Tour event and match desks answer in the new shell (an event
+    // the feed knows, or the site's not-found), never an error.
+    for (const path of [
+      "/events/unknown-pro-event/tour",
+      "/events/unknown-pro-event/match/a-vs-b/00000000-0000-4000-8000-000000000000",
+    ]) {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status(), path).toBeLessThan(500);
+    }
     // A team page answers (a team the feed knows, or the site's not-found).
     const team = await request.get("/pro/teams/1", { maxRedirects: 0 });
     expect(team.status()).toBeLessThan(500);

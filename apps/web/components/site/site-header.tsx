@@ -8,7 +8,6 @@ import { AccountLink } from "./account-link";
 import { type SiteAudience, useSiteAudience } from "./audience";
 import { SiteBrand } from "./brand";
 import { firstViewSettled } from "./first-view";
-import { LinkButton } from "./link-button";
 import { MenuGlyph } from "./menu-glyph";
 import { siteLinks, siteNavigation } from "./links";
 import type { SiteMenuProps } from "./site-menu";
@@ -152,24 +151,25 @@ export function AudienceCta({
   const findGame = pathname === "/" ? "#search" : siteLinks.findGame;
   return (
     <>
-      <LinkButton
-        block={block}
-        className={`site-cta site-cta--play ${className ?? ""}`}
+      <Link
+        className={buttonClassName(
+          { block, size: "sm", variant: "ghost" },
+          `site-cta site-cta--play ${className ?? ""}`,
+        )}
         href={findGame}
-        size="sm"
-        variant="ghost"
       >
-        Find a game
-      </LinkButton>
-      <LinkButton
-        block={block}
-        className={`site-cta site-cta--run ${className ?? ""}`}
+        <span className="td-btn__label">Find a game</span>
+      </Link>
+      {/* Duna HQ's sign-up is another site: a plain link. */}
+      <a
+        className={buttonClassName(
+          { block, size: "sm", variant: "ghost" },
+          `site-cta site-cta--run ${className ?? ""}`,
+        )}
         href={siteLinks.startClub}
-        size="sm"
-        variant="ghost"
       >
-        Start your club
-      </LinkButton>
+        <span className="td-btn__label">Start your club</span>
+      </a>
     </>
   );
 }

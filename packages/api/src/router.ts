@@ -1922,9 +1922,9 @@ const publicRouter = router({
         .optional(),
     )
     .output(z.array(videoSummarySchema).readonly())
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       try {
-        return await loadPublicVideos(input ?? {});
+        return await loadPublicVideos({ ...input, now: ctx.now });
       } catch (error) {
         return throwDomainError(error);
       }
@@ -2851,6 +2851,7 @@ const playerRouter = router({
         return await loadMatchVideosForActor({
           actor: ctx.actor!,
           matchId: input.matchId,
+          now: ctx.now,
         });
       } catch (error) {
         return throwDomainError(error);
@@ -3850,6 +3851,8 @@ const playerRouter = router({
     .input(
       z.object({
         query: z.string().trim().max(120).default(""),
+        // One match by id: its film details for a second camera.
+        matchId: z.uuid().optional(),
       }),
     )
     .output(z.array(videoAssociationOptionSchema).readonly())
@@ -3857,8 +3860,9 @@ const playerRouter = router({
       try {
         return await searchVideoAssociations(
           ctx.actor!.personId,
-          input.query,
+          input.matchId ? "" : input.query,
           ctx.now,
+          input.matchId,
         );
       } catch (error) {
         return throwDomainError(error);

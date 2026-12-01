@@ -31,6 +31,8 @@ export const COLD_PARENTS = {
   eventMatch: "eventDay",
   // The score sheet sits on its match; the final results on the day.
   eventScore: "eventMatch",
+  // "Film this match" sits on its match too.
+  filmMatch: "eventMatch",
   eventResults: "eventDay",
   score: null,
   result: null,

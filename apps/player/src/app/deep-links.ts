@@ -45,14 +45,17 @@ export type PlayerDeepLink =
       readonly view: "day" | "players";
     }
   /**
-   * A match of an event (M-NAV): `duna://events/<slug>/matches/<id>`, and
-   * its score sheet (M-LIVE-2): `…/matches/<id>/score`.
+   * A match of an event (M-NAV): `duna://events/<slug>/matches/<id>`, its
+   * score sheet (M-LIVE-2): `…/matches/<id>/score`, and filming it as
+   * another camera: `…/matches/<id>/film?join=<invitation>`.
    */
   | {
       readonly kind: "event-match";
       readonly slug: string;
       readonly matchId: string;
-      readonly view?: "score";
+      readonly view?: "score" | "film";
+      /** Film only: the invitation from the phone already filming. */
+      readonly joinToken?: string;
     }
   /** An event's final results (M-LIVE-2): `duna://events/<slug>/results`. */
   | { readonly kind: "event-results"; readonly slug: string }
@@ -118,11 +121,22 @@ export function parsePlayerDeepLink(
     url?.match(/^https?:\/\/[^/]+\/events\/([^/?#]+)\/matches\/([^/?#]+)/);
   if (eventMatch?.[1] && eventMatch[2]) {
     const score = /\/matches\/[^/?#]+\/score(?:[/?#]|$)/.test(url ?? "");
+    const film = /\/matches\/[^/?#]+\/film(?:[/?#]|$)/.test(url ?? "");
+    let joinToken: string | undefined;
+    if (film && url) {
+      try {
+        joinToken = new URL(url).searchParams.get("join") ?? undefined;
+      } catch {
+        joinToken = undefined;
+      }
+    }
     return {
       kind: "event-match",
       slug: eventMatch[1],
       matchId: eventMatch[2],
       ...(score ? { view: "score" as const } : {}),
+      ...(film ? { view: "film" as const } : {}),
+      ...(joinToken ? { joinToken } : {}),
     };
   }
   const eventResults =
@@ -209,10 +223,15 @@ export function deepLinkNavigation(link: PlayerDeepLink): ShellAction | null {
       };
     case "event-match":
       // Opened cold, the match sits on its event's day (and its score
-      // sheet on the match).
+      // sheet, and "Film this match", on the match).
       return {
         type: "open",
-        route: link.view === "score" ? "eventScore" : "eventMatch",
+        route:
+          link.view === "score"
+            ? "eventScore"
+            : link.view === "film"
+              ? "filmMatch"
+              : "eventMatch",
         targetId: safeDecode(link.slug),
         subject: safeDecode(link.matchId),
       };

@@ -1,0 +1,218 @@
+/*
+ * The public player profile (`/players/[handle]`): what the shared
+ * components/public/public.css does not draw. Imported by that page only.
+ * Tokens only; the `site` layer; no legacy sheet, no important flag.
+ */
+@layer site {
+  .td {
+    .pub-hero__note {
+      max-width: 260px;
+
+      a {
+        color: var(--td-text);
+        font-weight: 500;
+      }
+    }
+
+    /* A world-ranked athlete: the position in tabular Geist, not a ring. */
+    .pub-bigrank {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+
+      .td-num {
+        font: 300 clamp(72px, 9vw, 128px) / 1 var(--td-font-ui);
+        letter-spacing: -0.03em;
+      }
+    }
+
+    /* The player's own photograph or reel, soft-cornered under the hero. */
+    .pub-photo {
+      margin-block-start: var(--td-space-10);
+
+      img,
+      video {
+        display: block;
+        width: 100%;
+        max-height: 640px;
+        aspect-ratio: 16 / 9;
+        border-radius: var(--site-radius-photo);
+        background: var(--td-photo-placeholder);
+        object-fit: cover;
+      }
+    }
+
+    .pub-story {
+      display: grid;
+      gap: var(--td-space-8);
+
+      @media (min-width: 900px) {
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 72px;
+      }
+    }
+
+    .pub-story__text {
+      max-width: 62ch;
+      margin: 0;
+      font-size: clamp(17px, 1.4vw, 19px);
+      line-height: 1.6;
+    }
+
+    .pub-form {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-3);
+    }
+
+    .pub-form__marks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border: 1px solid var(--td-line-strong);
+        border-radius: var(--td-radius-pill);
+        color: var(--td-text-2);
+        font: 500 14px/1 var(--td-font-ui);
+      }
+
+      li[data-result="win"] {
+        border-color: var(--td-text);
+        background: var(--td-text);
+        color: var(--td-ground-site);
+      }
+    }
+
+    /* A result: date and outcome, who, the score, the rating. */
+    .pub-result {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--td-space-2) var(--td-space-5);
+      align-items: start;
+      padding: var(--td-space-5) 0;
+      border-bottom: 1px solid var(--td-line);
+
+      @media (min-width: 900px) {
+        grid-template-columns: 132px minmax(0, 1fr) auto auto;
+        gap: var(--td-space-6);
+      }
+    }
+
+    .pub-result__when {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2) var(--td-space-3);
+      align-items: center;
+
+      @media (min-width: 900px) {
+        display: grid;
+        justify-items: start;
+      }
+
+      @media (max-width: 899.98px) {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .pub-result__story {
+      max-width: 64ch;
+      margin-block-start: var(--td-space-1);
+    }
+
+    .pub-result__links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-4);
+      margin-block-start: var(--td-space-1);
+
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 32px;
+        color: var(--td-text);
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration-color: var(--td-line-strong);
+        text-underline-offset: 4px;
+      }
+
+      &:empty {
+        display: none;
+      }
+    }
+
+    .pub-result__score {
+      font-size: 17px;
+      font-weight: 600;
+      white-space: nowrap;
+
+      @media (max-width: 899.98px) {
+        grid-column: 1;
+      }
+    }
+
+    .pub-result .pub-row__fig {
+      @media (max-width: 899.98px) {
+        grid-column: 2;
+        grid-row: 2 / span 2;
+        align-self: start;
+      }
+    }
+
+    .pub-partner {
+      @media (min-width: 760px) {
+        grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+        grid-auto-flow: row;
+      }
+
+      @media (max-width: 759.98px) {
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+      }
+    }
+
+    .pub-about {
+      display: grid;
+      gap: var(--td-space-6);
+      max-width: 960px;
+    }
+
+    .pub-about__bio {
+      max-width: 68ch;
+      font-size: 17px;
+      line-height: 1.6;
+    }
+
+    .pub-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: var(--td-space-8) var(--td-space-6);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .pub-stat {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-1);
+      padding-block-start: var(--td-space-4);
+      border-top: 1px solid var(--td-line);
+
+      .pub-trend {
+        margin-block-start: var(--td-space-3);
+      }
+    }
+
+    .pub-sec--last {
+      padding-block-end: var(--td-space-4);
+    }
+  }
+}

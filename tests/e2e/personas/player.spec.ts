@@ -119,7 +119,7 @@ test.describe("PL-1 Find a game", () => {
     ).toBeVisible();
     await expect(
       page
-        .getByText("The discovery map isn't set up yet")
+        .getByText("The map isn’t available yet. The list has every result.")
         .or(page.getByRole("button", { name: "Show satellite" })),
     ).toBeVisible();
   });

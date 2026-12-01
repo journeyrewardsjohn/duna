@@ -1,22 +1,29 @@
 import type { EventSummary, PublicProEvent } from "@duna/api";
 import {
   Chip,
-  ClubMark,
-  ConditionsLine,
   Icon,
-  OfflineBanner,
   PhotoWash,
   Rally,
   SectionHeadline,
   Surface,
 } from "@duna/ui/tideline";
 import Image from "next/image";
+import {
+  LaterClubMark as ClubMark,
+  LaterConditionsLine as ConditionsLine,
+  LaterOfflineBanner as OfflineBanner,
+} from "@/components/site/kit/later";
 import Link from "next/link";
 import {
   EventSectionIndex,
   EventStateChip,
 } from "@/components/live/event-frame";
-import { EventFloatingAction } from "@/components/live/event-fab";
+import {
+  LaterEventFloatingAction as EventFloatingAction,
+  LaterEventSyncNote as EventSyncNote,
+  LaterLiveNowPanel as LiveNowPanel,
+  LaterLiveProvider as LiveProvider,
+} from "@/components/live/deferred";
 import {
   MembersOnlyChip,
   MembersOnlyNote,
@@ -34,8 +41,6 @@ import {
 } from "@/components/live/event-extras-model";
 import type { LiveEntryAccess, LivePrizes } from "@/components/live/live-types";
 import type { LiveSnapshot } from "@/components/live/live-model";
-import { LiveProvider } from "@/components/live/live-provider";
-import { EventSyncNote, LiveNowPanel } from "@/components/live/live-views";
 import type { TrailData } from "@/components/live/points";
 import { ArrowLink, LinkButton } from "@/components/site/link-button";
 import type { PageAction } from "../club/action-bar";

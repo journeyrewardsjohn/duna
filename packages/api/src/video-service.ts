@@ -103,6 +103,10 @@ import {
   loadYoutubeBroadcastOptions,
   provisionYoutubeBroadcastDestinations,
 } from "./video-youtube-service";
+import {
+  uploaderMayPublishLinkedVideo,
+  videoLinksBarredFromPublic,
+} from "./video-link-gate";
 import { loadVisionPlayback } from "./vision-service";
 import { canonicalPublicWebUrl } from "./public-web-url";
 
@@ -993,7 +997,7 @@ export async function loadVideoStudio(
     canBroadcast: usage.live.limitSeconds > 0,
     usage,
     videos: ownVideos,
-    liveNow,
+    liveNow: await withoutBarredLinkedVideos(liveNow, now),
     profileInvitations: invitationVideos.flatMap((video) => {
       const invitation = invitationByVideoId.get(video.id);
       return invitation
@@ -1052,11 +1056,17 @@ export async function searchVideoAssociations(
   personId: string,
   query: string,
   now = new Date(),
+  /**
+   * One match by id, whatever its age and whoever is asking: what a phone
+   * invited to film that match as another camera needs to set itself up.
+   */
+  matchId?: string,
 ): Promise<
   readonly {
     type: "event" | "match";
     id: string;
     eventId?: string;
+    eventSlug?: string;
     title: string;
     subtitle: string;
     associated: boolean;
@@ -1104,6 +1114,7 @@ export async function searchVideoAssociations(
       .select({
         id: matches.id,
         eventId: sessions.id,
+        eventSlug: sessions.slug,
         eventTitle: sessions.title,
         eventVenueId: sessions.venueId,
         matchVenueId: matches.venueId,
@@ -1117,6 +1128,7 @@ export async function searchVideoAssociations(
       .from(matches)
       .innerJoin(divisions, eq(matches.divisionId, divisions.id))
       .innerJoin(sessions, eq(divisions.sessionId, sessions.id))
+      .where(matchId ? eq(matches.id, matchId) : undefined)
       .orderBy(desc(matches.scheduledAt))
       .limit(150),
   ]);
@@ -1242,6 +1254,7 @@ export async function searchVideoAssociations(
         type: "match" as const,
         id: match.id,
         eventId: match.eventId,
+        eventSlug: match.eventSlug ?? undefined,
         title,
         subtitle: `${match.eventTitle} · ${match.status}`,
         associated,
@@ -1262,6 +1275,7 @@ export async function searchVideoAssociations(
         match.subtitle.toLowerCase().includes(queryLower),
     )
     .slice(0, 50);
+  if (matchId) return matchesResult.filter((match) => match.id === matchId);
   return [...eventsResult, ...matchesResult].sort(
     (left, right) =>
       Number(right.associated) - Number(left.associated) ||
@@ -1510,6 +1524,23 @@ export async function createLiveVideo(input: {
   const maximumDurationSeconds = usage.live.enforced
     ? Math.max(60, usage.live.remainingSeconds)
     : 12 * 60 * 60;
+  // A stream linked to a match or event is public only for the club, the
+  // players, their guardians, or a Premium account. Anyone else gets a
+  // link-only stream and a private recording.
+  const mayPublish = await uploaderMayPublishLinkedVideo({
+    personId: input.actor.personId,
+    isAdult: true,
+    matchId: association.matchId,
+    eventId: association.eventId,
+    hasPremium: entitlement.active,
+    now: input.now,
+  });
+  const liveVisibility: LiveVisibility = mayPublish
+    ? input.liveVisibility
+    : "link-only";
+  const recordingVisibility: RecordingVisibility = mayPublish
+    ? input.recordingVisibility
+    : "private";
   const database = getDatabase();
   const videoId = randomUUID();
   await database.insert(videos).values({
@@ -1529,8 +1560,8 @@ export async function createLiveVideo(input: {
     longitude: input.venue?.longitude,
     status: "draft",
     liveProvider,
-    liveVisibility: input.liveVisibility,
-    recordingVisibility: input.recordingVisibility,
+    liveVisibility,
+    recordingVisibility,
     hasAudio: input.hasAudio,
     visionLearningConsent: input.visionLearningConsent,
     visionLearningConsentedAt: input.visionLearningConsent
@@ -1545,8 +1576,8 @@ export async function createLiveVideo(input: {
     const cloudflare = await createCloudflareLiveVideo({
       videoId,
       title: input.title,
-      liveVisibility: input.liveVisibility,
-      recordingVisibility: input.recordingVisibility,
+      liveVisibility,
+      recordingVisibility,
     });
     cloudflareLiveInputId = cloudflare.liveInputId;
     await database
@@ -1570,7 +1601,7 @@ export async function createLiveVideo(input: {
         liveProvider: "cloudflare",
         liveInputId: cloudflare.liveInputId,
         title: input.title,
-        liveVisibility: input.liveVisibility,
+        liveVisibility,
         simulcastToDunaYoutube: input.simulcastToDunaYoutube,
         youtubeConnectionIds: input.youtubeConnectionIds,
         now: input.now,
@@ -1595,7 +1626,7 @@ export async function createLiveVideo(input: {
       action: "video.live-created",
       entityType: "video",
       entityId: videoId,
-      reason: `Created ${input.liveVisibility} Duna live stream with Cloudflare and ${destinations.filter((destination) => destination.status === "ready").length} simulcast destination(s).`,
+      reason: `Created ${liveVisibility} Duna live stream with Cloudflare and ${destinations.filter((destination) => destination.status === "ready").length} simulcast destination(s).`,
       requestId: input.requestId,
       ipAddress: input.ipAddress,
       now: input.now,
@@ -1939,10 +1970,21 @@ export async function updateVideoPrivacy(input: {
 }): Promise<VideoSummary> {
   requireDatabase();
   const video = await ownedVideo(input.actor.personId, input.videoId);
-  const liveVisibility =
-    input.actor.ageBand === "adult" ? input.liveVisibility : "link-only";
-  const recordingVisibility =
-    input.actor.ageBand === "adult" ? input.recordingVisibility : "private";
+  // The uploader's age, and for a video linked to a match or event their
+  // standing to it, decide whether "public" is theirs to choose.
+  const mayPublish =
+    input.actor.ageBand === "adult" &&
+    (await uploaderMayPublishLinkedVideo({
+      personId: input.actor.personId,
+      isAdult: true,
+      matchId: video.matchId,
+      eventId: video.eventId,
+      now: input.now,
+    }));
+  const liveVisibility = mayPublish ? input.liveVisibility : "link-only";
+  const recordingVisibility = mayPublish
+    ? input.recordingVisibility
+    : "private";
   const provider = storedLiveVideoProvider(video);
   const cloudflareRequiresSignedUrls =
     liveVisibility === "link-only" || recordingVisibility === "private";
@@ -2269,10 +2311,22 @@ export async function beginVideoUpload(input: {
       "The video needs too many upload parts.",
     );
   }
-  const recordingVisibility =
-    input.category === "practice" || input.actor.ageBand !== "adult"
-      ? "private"
-      : input.recordingVisibility;
+  const mayPublish =
+    input.category !== "practice" &&
+    input.actor.ageBand === "adult" &&
+    // Only asked when the person chose "public": the answer changes nothing
+    // otherwise, and the privacy screen asks again if they change their mind.
+    (input.recordingVisibility !== "public" ||
+      (await uploaderMayPublishLinkedVideo({
+        personId: input.actor.personId,
+        isAdult: true,
+        matchId: association.matchId,
+        eventId: association.eventId,
+        now: input.now,
+      })));
+  const recordingVisibility = mayPublish
+    ? input.recordingVisibility
+    : "private";
   const publishedToProfile =
     recordingVisibility === "public" &&
     input.category !== "practice" &&
@@ -2842,11 +2896,33 @@ export async function abortVideoUpload(input: {
   return { aborted: true };
 }
 
+/**
+ * Public lists drop any video linked to a match or event whose uploader has
+ * no standing to show it there (see video-link-gate). It is decided when the
+ * list is read, so a row stored as public before the rule existed is covered.
+ */
+async function withoutBarredLinkedVideos(
+  summaries: readonly VideoSummary[],
+  now: Date,
+): Promise<VideoSummary[]> {
+  const barred = await videoLinksBarredFromPublic(
+    summaries.map((summary) => ({
+      key: summary.id,
+      ownerPersonId: summary.owner.id,
+      matchId: summary.match?.id,
+      eventId: summary.event?.id,
+    })),
+    now,
+  );
+  return summaries.filter((summary) => !barred.has(summary.id));
+}
+
 export async function loadPublicVideos(input: {
   readonly eventId?: string;
   readonly matchId?: string;
   readonly ownerHandle?: string;
   readonly liveOnly?: boolean;
+  readonly now?: Date;
 }): Promise<readonly VideoSummary[]> {
   requireDatabase();
   const database = getDatabase();
@@ -2870,7 +2946,7 @@ export async function loadPublicVideos(input: {
           eq(videos.recordingVisibility, "public"),
         ),
       );
-  return loadVideoSummaries({
+  const summaries = await loadVideoSummaries({
     where: and(
       visibility,
       input.eventId ? eq(videos.eventId, input.eventId) : undefined,
@@ -2890,13 +2966,18 @@ export async function loadPublicVideos(input: {
           )
         : undefined,
     ),
-    limit: 50,
+    // Read past the page so the gate below cannot leave it short.
+    limit: 100,
   });
+  return (
+    await withoutBarredLinkedVideos(summaries, input.now ?? new Date())
+  ).slice(0, 50);
 }
 
 export async function loadMatchVideosForActor(input: {
   readonly actor: ApiActor;
   readonly matchId: string;
+  readonly now?: Date;
 }): Promise<readonly VideoSummary[]> {
   requireDatabase();
   const publicVisibility = or(
@@ -2907,7 +2988,7 @@ export async function loadMatchVideosForActor(input: {
       eq(videos.recordingVisibility, "public"),
     ),
   );
-  return loadVideoSummaries({
+  const summaries = await loadVideoSummaries({
     where: and(
       eq(videos.matchId, input.matchId),
       inArray(videos.status, [...PUBLIC_VIDEO_STATUSES]),
@@ -2921,8 +3002,47 @@ export async function loadMatchVideosForActor(input: {
         )`,
       ),
     ),
-    limit: 50,
+    limit: 100,
   });
+  // The viewer's own videos, and ones they are tagged in, are theirs to see.
+  // Everything else is here only because it is public, so the gate applies.
+  const others = summaries.filter(
+    (summary) => summary.owner.id !== input.actor.personId,
+  );
+  const tagged = new Set(
+    others.length === 0
+      ? []
+      : (
+          await getDatabase()
+            .select({ videoId: videoParticipants.videoId })
+            .from(videoParticipants)
+            .where(
+              and(
+                eq(videoParticipants.personId, input.actor.personId),
+                inArray(
+                  videoParticipants.videoId,
+                  others.map((summary) => summary.id),
+                ),
+              ),
+            )
+        ).map((row) => row.videoId),
+  );
+  const shown = new Set(
+    (
+      await withoutBarredLinkedVideos(
+        others.filter((summary) => !tagged.has(summary.id)),
+        input.now ?? new Date(),
+      )
+    ).map((summary) => summary.id),
+  );
+  return summaries
+    .filter(
+      (summary) =>
+        summary.owner.id === input.actor.personId ||
+        tagged.has(summary.id) ||
+        shown.has(summary.id),
+    )
+    .slice(0, 50);
 }
 
 async function resolveShareAccess(
@@ -3057,11 +3177,30 @@ export async function loadVideoPlayback(input: {
     : video.recordingVisibility === "public"
       ? "public"
       : "link-only";
-  if (!isOwner && !isLinkedPlayer && visibility !== "public" && !shareLinkId) {
-    throw new VideoServiceError(
-      "PLAYBACK_FORBIDDEN",
-      "This private video requires its share link.",
-    );
+  if (!isOwner && !isLinkedPlayer && !shareLinkId) {
+    // "Public" on a video linked to a match or event holds only while its
+    // uploader has standing to show it there; otherwise it plays by link.
+    const publiclyPlayable =
+      visibility === "public" &&
+      (
+        await videoLinksBarredFromPublic(
+          [
+            {
+              key: video.id,
+              ownerPersonId: video.ownerPersonId,
+              matchId: video.matchId,
+              eventId: video.eventId,
+            },
+          ],
+          input.now,
+        )
+      ).size === 0;
+    if (!publiclyPlayable) {
+      throw new VideoServiceError(
+        "PLAYBACK_FORBIDDEN",
+        "This private video requires its share link.",
+      );
+    }
   }
   let provider: "cloudflare" | "r2";
   let playbackId: string | undefined;

@@ -191,6 +191,34 @@ describe("bracket", () => {
     expect(inTree("td-match--live")).toEqual(["sf1"]);
   });
 
+  it("a match with an address is one link named by its sentence; others have none", () => {
+    const linked = rounds.map((round, index) =>
+      index === 1
+        ? {
+            ...round,
+            matches: round.matches.map((match) => ({
+              ...match,
+              href: `/events/open/matches/${match.id}`,
+            })),
+          }
+        : round,
+    );
+    const renderer = render(
+      <BracketTree label="Coed AA" mode="tree" rounds={linked} />,
+    );
+    const tree = classed(renderer, "td-bracket__tree")[0]!;
+    const links = tree.findAll(
+      (node) => node.type === "a" && node.props.className === "td-match__link",
+    );
+    expect(links.map((link) => link.props.href)).toEqual([
+      "/events/open/matches/sf1",
+      "/events/open/matches/sf2",
+    ]);
+    expect(textOf(links[0]!)).toBe(
+      bracketMatchLabel(linked[1]!.matches[0]!, "Semifinals"),
+    );
+  });
+
   it("says each match in one sentence", () => {
     expect(bracketMatchLabel(rounds[1]!.matches[0]!, "Semifinals")).toBe(
       "Semifinals. Ortega / Lim (following) 18 against Haas / Brandt 16. Live, Set 2. Court 1",

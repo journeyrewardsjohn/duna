@@ -216,6 +216,11 @@ export interface BracketMatchData {
   readonly meta?: string;
   /** A short state in words: "Up next", "Set 2". */
   readonly note?: string;
+  /**
+   * The match's own page. When set, the whole match is a link to it, named
+   * by the match's sentence.
+   */
+  readonly href?: string;
 }
 
 export interface BracketRoundData {

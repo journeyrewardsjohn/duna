@@ -2,9 +2,9 @@ import "@/components/live/live.css";
 import type { Metadata } from "next";
 import {
   eventSectionMetadata,
-  EventSubPage,
   loadEventFrame,
 } from "@/components/live/event-frame";
+import { EventSubPage } from "@/components/live/event-sub-page";
 import { LiveCourts } from "@/components/live/live-views";
 import { getServerCaller } from "@/lib/api";
 

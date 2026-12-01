@@ -3,7 +3,7 @@ import { SectionHeadline } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SubjectDay } from "@/components/live/day-views";
-import { EventFloatingAction } from "@/components/live/event-fab";
+import { LaterEventFloatingAction as EventFloatingAction } from "@/components/live/deferred";
 import {
   EventSectionIndex,
   EventStateChip,
