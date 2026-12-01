@@ -314,7 +314,7 @@
       }
     }
 
-    .adm-grid > :is(article, a) {
+    .adm-grid > :is(article, a, label) {
       padding: var(--td-space-4);
       border: 1px solid var(--td-line);
       border-radius: var(--td-radius-lg);
@@ -372,6 +372,7 @@
       gap: var(--td-space-2);
     }
 
+    .adm-tool label[data-selected],
     .adm-tool article[aria-current="true"],
     .adm-tool article[data-champion] {
       border-color: var(--td-text);

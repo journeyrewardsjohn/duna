@@ -1,19 +1,23 @@
 "use client";
-
+import {
+  Button,
+  Checkbox,
+  Chip,
+  Field,
+  Input,
+  Textarea,
+} from "@duna/ui/tideline";
 import type { AdminOrganizationDetail } from "@duna/api";
-import { Badge } from "@duna/ui";
-import { Check, CircleAlert, Percent, RefreshCw } from "lucide-react";
 import { useActionState } from "react";
 import {
   updateOrganizationCommissionAction,
   type OrganizationCommissionActionState,
-} from "@/components/admin/tool-actions";
-
+} from "./tool-actions";
+import { FormNotice } from "./tool-parts";
 const initialState: OrganizationCommissionActionState = {
   status: "idle",
   message: "",
 };
-
 export function OrganizationCommissionControls({
   billing,
   canManage,
@@ -27,18 +31,16 @@ export function OrganizationCommissionControls({
   );
   const policy = billing.commission;
   return (
-    <section className="hq-card admin-org-panel admin-org-fee-policy">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Commercial policy</span>
+          <span className="td-meta">Commercial policy</span>
           <h2>Organization transaction fee</h2>
         </div>
-        <span className="admin-org-fee-policy__rate">
-          <Percent aria-hidden size={18} /> {policy.rateBps / 100}%
-        </span>
+        <span>{policy.rateBps / 100}%</span>
       </header>
 
-      <div className="admin-org-fee-policy__summary">
+      <div>
         <dl>
           <div>
             <dt>Configured plan</dt>
@@ -58,7 +60,7 @@ export function OrganizationCommissionControls({
           </div>
         </dl>
         <aside>
-          <Badge
+          <Chip
             tone={
               policy.stripeSyncStatus === "synced"
                 ? "positive"
@@ -68,7 +70,7 @@ export function OrganizationCommissionControls({
             }
           >
             Stripe metadata {policy.stripeSyncStatus}
-          </Badge>
+          </Chip>
           <p>
             Duna calculates the fee from this saved policy for every connected
             payment. Stripe account metadata mirrors it for operations; each
@@ -79,12 +81,12 @@ export function OrganizationCommissionControls({
       </div>
 
       {!canManage && (
-        <p className="admin-org-fee-policy__restricted">
+        <p>
           Super Admin access is required to change or synchronize this policy.
         </p>
       )}
       {canManage && (
-        <form action={action} className="admin-org-fee-policy__form">
+        <form action={action}>
           <input
             name="organizationId"
             type="hidden"
@@ -119,20 +121,20 @@ export function OrganizationCommissionControls({
               </span>
             </label>
           </fieldset>
-          <label>
-            <span>Override percentage</span>
-            <input
-              defaultValue={(policy.overrideRateBps ?? policy.rateBps) / 100}
+          <Field label="Override percentage">
+            <Input
+              defaultValue={String(
+                (policy.overrideRateBps ?? policy.rateBps) / 100,
+              )}
               max="25"
               min="0"
               name="overridePercent"
               step="0.01"
               type="number"
             />
-          </label>
-          <label className="admin-org-fee-policy__reason">
-            <span>Audit reason</span>
-            <textarea
+          </Field>
+          <Field label="Audit reason">
+            <Textarea
               maxLength={500}
               minLength={10}
               name="reason"
@@ -140,36 +142,17 @@ export function OrganizationCommissionControls({
               required
               rows={3}
             />
-          </label>
-          <label className="admin-org-fee-policy__confirm">
-            <input name="confirmed" type="checkbox" value="true" />
-            <span>
-              I reviewed the effective rate and understand it will apply to new
-              Stripe Connect payments.
-            </span>
-          </label>
+          </Field>
+          <Checkbox
+            name="confirmed"
+            value="true"
+            label="I reviewed the effective rate and understand it will apply to new Stripe Connect payments."
+          />
           <footer>
-            {state.status !== "idle" && (
-              <p
-                className={`operator-action-notice operator-action-notice--${state.status}`}
-                role={state.status === "error" ? "alert" : "status"}
-              >
-                {state.status === "success" ? (
-                  <Check aria-hidden size={15} />
-                ) : (
-                  <CircleAlert aria-hidden size={15} />
-                )}
-                {state.message}
-              </p>
-            )}
-            <button
-              className="hq-button hq-button--primary"
-              disabled={pending}
-              type="submit"
-            >
-              <RefreshCw aria-hidden size={15} />
+            <FormNotice state={state} />
+            <Button disabled={pending} type="submit" variant="primary">
               {pending ? "Saving policy…" : "Save and sync policy"}
-            </button>
+            </Button>
           </footer>
         </form>
       )}

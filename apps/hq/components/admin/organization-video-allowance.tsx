@@ -1,62 +1,43 @@
 "use client";
-
-import type { AdminOrganizationDetail, VideoAllowanceGrant } from "@duna/api";
-import { Badge } from "@duna/ui";
 import {
-  Check,
-  CircleAlert,
-  Clock3,
-  Radio,
-  Trash2,
-  UploadCloud,
-  UsersRound,
-} from "lucide-react";
+  Button,
+  Checkbox,
+  Chip,
+  Field,
+  Input,
+  Select,
+  Textarea,
+} from "@duna/ui/tideline";
+import type { AdminOrganizationDetail, VideoAllowanceGrant } from "@duna/api";
 import { useActionState } from "react";
 import {
   grantOrganizationVideoAllowanceAction,
   revokeOrganizationVideoAllowanceAction,
   type OrganizationVideoAllowanceActionState,
-} from "@/components/admin/tool-actions";
-
+} from "./tool-actions";
+import { FormNotice } from "./tool-parts";
 const initialState: OrganizationVideoAllowanceActionState = {
   status: "idle",
   message: "",
 };
-
 function hours(seconds: number): string {
-  return (seconds / 3_600).toLocaleString("en-US", {
+  return (seconds / 3600).toLocaleString("en-US", {
     maximumFractionDigits: 2,
   });
 }
-
 function date(value: string): string {
   return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeZone: "UTC",
   }).format(new Date(value));
 }
-
 function ActionNotice({
   state,
 }: {
   readonly state: OrganizationVideoAllowanceActionState;
 }) {
-  if (state.status === "idle") return null;
-  return (
-    <p
-      className={`operator-action-notice operator-action-notice--${state.status}`}
-      role={state.status === "error" ? "alert" : "status"}
-    >
-      {state.status === "success" ? (
-        <Check aria-hidden size={15} />
-      ) : (
-        <CircleAlert aria-hidden size={15} />
-      )}
-      {state.message}
-    </p>
-  );
+  return <FormNotice state={state} />;
 }
-
 function AllowanceGrantRow({
   canManage,
   grant,
@@ -71,15 +52,9 @@ function AllowanceGrantRow({
     initialState,
   );
   return (
-    <article className="admin-org-video-grant">
-      <div className="admin-org-video-grant__identity">
-        <span>
-          {grant.targetType === "organization" ? (
-            <UsersRound aria-hidden size={17} />
-          ) : (
-            <UploadCloud aria-hidden size={17} />
-          )}
-        </span>
+    <article>
+      <div>
+        <span>{grant.targetType === "organization" ? null : null}</span>
         <div>
           <strong>{grant.targetName}</strong>
           <small>
@@ -94,43 +69,34 @@ function AllowanceGrantRow({
           </small>
         </div>
       </div>
-      <Badge tone={grant.active ? "positive" : "neutral"}>
+      <Chip tone={grant.active ? "positive" : "neutral"}>
         {grant.active ? "Active" : grant.revokedAt ? "Revoked" : "Expired"}
-      </Badge>
+      </Chip>
       {grant.active && canManage && (
-        <form action={action} className="admin-org-video-grant__revoke">
+        <form action={action}>
           <input
             name="scopeOrganizationId"
             type="hidden"
             value={organizationId}
           />
           <input name="grantId" type="hidden" value={grant.id} />
-          <input
+          <Input
             aria-label={`Reason to revoke video hours for ${grant.targetName}`}
             minLength={10}
             name="reason"
             placeholder="Why these extra hours are ending"
             required
           />
-          <label>
-            <input name="confirmed" required type="checkbox" value="true" />
-            Confirm
-          </label>
-          <button
-            className="hq-button hq-button--secondary"
-            disabled={pending}
-            type="submit"
-          >
-            <Trash2 aria-hidden size={14} />
+          <Checkbox label="Confirm" name="confirmed" required value="true" />
+          <Button disabled={pending} type="submit" variant="secondary">
             {pending ? "Revoking…" : "Revoke"}
-          </button>
+          </Button>
           <ActionNotice state={state} />
         </form>
       )}
     </article>
   );
 }
-
 export function OrganizationVideoAllowanceControls({
   detail,
 }: {
@@ -143,25 +109,24 @@ export function OrganizationVideoAllowanceControls({
   const allowance = detail.videoAllowance;
   const canManage = detail.canManageCommission;
   return (
-    <section className="hq-card admin-org-panel admin-org-video-policy">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Video allowances</span>
+          <span className="td-meta">Video allowances</span>
           <h2>Upload + live-stream hours</h2>
           <p>
             Add temporary or recurring hours to the shared organization pool or
             to an individual member&apos;s personal studio.
           </p>
         </div>
-        <Badge tone={allowance.payAsYouGo ? "positive" : "neutral"}>
+        <Chip tone={allowance.payAsYouGo ? "positive" : "neutral"}>
           {allowance.payAsYouGo
             ? "Pay as you go enabled"
             : "Monthly limits enforced"}
-        </Badge>
+        </Chip>
       </header>
 
-      <div className="admin-org-video-policy__scope-rule">
-        <Radio aria-hidden size={21} />
+      <div>
         <div>
           <strong>Usage follows the workspace where capture starts.</strong>
           <p>
@@ -173,9 +138,8 @@ export function OrganizationVideoAllowanceControls({
         </div>
       </div>
 
-      <div className="admin-org-video-policy__meters">
+      <div>
         <article>
-          <UploadCloud aria-hidden size={19} />
           <span>
             <small>Upload allowance this month</small>
             <strong>{hours(allowance.totalUploadSeconds)} hours</strong>
@@ -188,7 +152,6 @@ export function OrganizationVideoAllowanceControls({
           </small>
         </article>
         <article>
-          <Radio aria-hidden size={19} />
           <span>
             <small>Live-stream allowance this month</small>
             <strong>{hours(allowance.totalLiveSeconds)} hours</strong>
@@ -203,33 +166,32 @@ export function OrganizationVideoAllowanceControls({
       </div>
 
       {canManage ? (
-        <form action={action} className="admin-org-video-policy__form">
+        <form action={action}>
           <input
             name="scopeOrganizationId"
             type="hidden"
             value={detail.organization.id}
           />
-          <div className="admin-org-video-policy__fields">
-            <label className="admin-org-video-policy__target">
-              <span>Credit these hours to</span>
-              <select
+          <div className="adm-fields">
+            <Field label="Credit these hours to">
+              <Select
                 defaultValue={`organization:${detail.organization.id}`}
                 name="target"
                 required
-              >
-                <option value={`organization:${detail.organization.id}`}>
-                  {detail.organization.name} · shared organization pool
-                </option>
-                {detail.people.map((person) => (
-                  <option key={person.id} value={`person:${person.id}`}>
-                    {person.displayName} · personal studio
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Extra upload hours</span>
-              <input
+                options={[
+                  {
+                    value: String(`organization:${detail.organization.id}`),
+                    label: ` ${detail.organization.name} \u00B7 shared organization pool `,
+                  },
+                  ...detail.people.map((person) => ({
+                    value: String(`person:${person.id}`),
+                    label: ` ${person.displayName} \u00B7 personal studio `,
+                  })),
+                ]}
+              />
+            </Field>
+            <Field label="Extra upload hours">
+              <Input
                 defaultValue="0"
                 max="10000"
                 min="0"
@@ -238,10 +200,9 @@ export function OrganizationVideoAllowanceControls({
                 step="0.25"
                 type="number"
               />
-            </label>
-            <label>
-              <span>Extra live hours</span>
-              <input
+            </Field>
+            <Field label="Extra live hours">
+              <Input
                 defaultValue="0"
                 max="10000"
                 min="0"
@@ -250,19 +211,22 @@ export function OrganizationVideoAllowanceControls({
                 step="0.25"
                 type="number"
               />
-            </label>
-            <label>
-              <span>Grant duration</span>
-              <select defaultValue="current-period" name="cadence">
-                <option value="current-period">
-                  This month · through {date(allowance.periodEndsAt)}
-                </option>
-                <option value="recurring">Every month until revoked</option>
-              </select>
-            </label>
-            <label className="admin-org-video-policy__reason">
-              <span>Audit reason</span>
-              <textarea
+            </Field>
+            <Field label="Grant duration">
+              <Select
+                defaultValue="current-period"
+                name="cadence"
+                options={[
+                  {
+                    value: "current-period",
+                    label: ` This month \u00B7 through ${date(allowance.periodEndsAt)} `,
+                  },
+                  { value: "recurring", label: "Every month until revoked" },
+                ]}
+              />
+            </Field>
+            <Field label="Audit reason">
+              <Textarea
                 maxLength={500}
                 minLength={10}
                 name="reason"
@@ -270,39 +234,37 @@ export function OrganizationVideoAllowanceControls({
                 required
                 rows={3}
               />
-            </label>
+            </Field>
           </div>
-          <label className="admin-org-video-policy__confirm">
-            <input name="confirmed" required type="checkbox" value="true" />
-            <span>
-              <Clock3 aria-hidden size={16} /> I reviewed the target, both hour
-              amounts, and whether this repeats monthly.
-            </span>
-          </label>
+          <Checkbox
+            name="confirmed"
+            required
+            value="true"
+            label={
+              <>
+                I reviewed the target, both hour amounts, and whether this
+                repeats monthly.
+              </>
+            }
+          />
           <footer>
             <ActionNotice state={state} />
-            <button
-              className="hq-button hq-button--primary"
-              disabled={pending}
-              type="submit"
-            >
+            <Button disabled={pending} type="submit" variant="primary">
               {pending ? "Adding hours…" : "Add video hours"}
-            </button>
+            </Button>
           </footer>
         </form>
       ) : (
-        <p className="admin-org-fee-policy__restricted">
-          Super Admin access is required to add or revoke video hours.
-        </p>
+        <p>Super Admin access is required to add or revoke video hours.</p>
       )}
 
-      <section className="admin-org-video-policy__grants">
+      <section>
         <header>
           <div>
-            <span className="hq-eyebrow">Allowance register</span>
+            <span className="td-meta">Allowance register</span>
             <h3>Granted hours</h3>
           </div>
-          <Badge>{allowance.grants.length}</Badge>
+          <Chip>{allowance.grants.length}</Chip>
         </header>
         {allowance.grants.map((grant) => (
           <AllowanceGrantRow
@@ -313,7 +275,7 @@ export function OrganizationVideoAllowanceControls({
           />
         ))}
         {allowance.grants.length === 0 && (
-          <p className="hq-empty">
+          <p className="adm-quiet adm-empty">
             No Super Admin video-hour grants have been recorded for this
             organization.
           </p>

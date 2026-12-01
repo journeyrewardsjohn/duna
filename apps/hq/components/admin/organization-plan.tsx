@@ -1,30 +1,29 @@
 "use client";
-
+import {
+  Button,
+  Checkbox,
+  Chip,
+  Field,
+  Input,
+  Select,
+  Textarea,
+} from "@duna/ui/tideline";
 import type { AdminOrganizationDetail } from "@duna/api";
 import {
   ORGANIZATION_PLAN_IDS,
   ORGANIZATION_PLANS,
   type OrganizationPlanId,
 } from "@duna/core";
-import { Badge } from "@duna/ui";
-import {
-  Check,
-  CircleAlert,
-  CreditCard,
-  RefreshCw,
-  ShieldCheck,
-} from "lucide-react";
 import { useActionState, useState } from "react";
 import {
   updateOrganizationPlanPolicyAction,
   type OrganizationPlanActionState,
-} from "@/components/admin/tool-actions";
-
+} from "./tool-actions";
+import { FormNotice } from "./tool-parts";
 const initialState: OrganizationPlanActionState = {
   status: "idle",
   message: "",
 };
-
 function money(amountMinor: number): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -32,11 +31,9 @@ function money(amountMinor: number): string {
     maximumFractionDigits: 0,
   }).format(amountMinor / 100);
 }
-
 function planName(plan: OrganizationPlanId): string {
   return ORGANIZATION_PLANS[plan].productName;
 }
-
 export function OrganizationPlanControls({
   billing,
   canManage,
@@ -68,27 +65,26 @@ export function OrganizationPlanControls({
   );
   const stripeEligible =
     policy.hasStripeSubscription && selectedPlan !== "coach";
-
   return (
-    <section className="hq-card admin-org-panel admin-org-plan-policy">
-      <header className="hq-card-heading">
+    <section className="adm-card">
+      <header className="adm-card__head">
         <div>
-          <span className="hq-eyebrow">Plan + subscription</span>
+          <span className="td-meta">Plan + subscription</span>
           <h2>Organization plan</h2>
           <p>
             Assign Duna access immediately, then optionally synchronize the paid
             plan and discount to its existing Stripe subscription.
           </p>
         </div>
-        <Badge
+        <Chip
           tone={policy.source === "admin-assigned" ? "warning" : "positive"}
         >
           {planName(policy.effectivePlan)} ·{" "}
           {policy.source.replaceAll("-", " ")}
-        </Badge>
+        </Chip>
       </header>
 
-      <div className="admin-org-plan-policy__summary">
+      <div>
         <div>
           <small>Effective access</small>
           <strong>{planName(policy.effectivePlan)}</strong>
@@ -116,19 +112,19 @@ export function OrganizationPlanControls({
       </div>
 
       {!canManage ? (
-        <p className="admin-org-fee-policy__restricted">
+        <p>
           Super Admin access is required to change plan access or Stripe
           billing.
         </p>
       ) : (
-        <form action={action} className="admin-org-plan-policy__form">
+        <form action={action}>
           <input
             name="organizationId"
             type="hidden"
             value={policy.organizationId}
           />
 
-          <fieldset className="admin-org-plan-policy__access">
+          <fieldset>
             <legend>Who controls access?</legend>
             <label>
               <input
@@ -164,16 +160,13 @@ export function OrganizationPlanControls({
             </label>
           </fieldset>
 
-          <fieldset className="admin-org-plan-grid">
+          <fieldset className="adm-grid">
             <legend>Choose plan</legend>
             {ORGANIZATION_PLAN_IDS.map((planId) => {
               const plan = ORGANIZATION_PLANS[planId];
               const selected = selectedPlan === planId;
               return (
-                <label
-                  className={`admin-org-plan-card${selected ? " admin-org-plan-card--selected" : ""}`}
-                  key={plan.id}
-                >
+                <label data-selected={selected ? "" : undefined} key={plan.id}>
                   <input
                     checked={selected}
                     name="plan"
@@ -187,16 +180,14 @@ export function OrganizationPlanControls({
                     type="radio"
                     value={plan.id}
                   />
-                  <span className="admin-org-plan-card__check">
-                    {selected && <Check aria-hidden size={15} />}
-                  </span>
+                  <span>{selected && null}</span>
                   <small>{plan.name}</small>
                   <strong>{plan.productName}</strong>
-                  <span className="admin-org-plan-card__price">
+                  <span>
                     {money(plan.monthlyPriceMinor)}
                     <small>/ month</small>
                   </span>
-                  <span className="admin-org-plan-card__annual">
+                  <span>
                     {plan.id === "coach"
                       ? "No software subscription"
                       : `${money(plan.annualPriceMinor)} with annual prepay`}
@@ -204,18 +195,17 @@ export function OrganizationPlanControls({
                   <p>{plan.tagline}</p>
                   <ul>
                     <li>{plan.defaultCommissionBps / 100}% organization fee</li>
-                    <li>{plan.monthlyUploadSeconds / 3_600} upload hours</li>
-                    <li>{plan.monthlyLiveSeconds / 3_600} live hours</li>
+                    <li>{plan.monthlyUploadSeconds / 3600} upload hours</li>
+                    <li>{plan.monthlyLiveSeconds / 3600} live hours</li>
                   </ul>
                 </label>
               );
             })}
           </fieldset>
 
-          <section className="admin-org-stripe-policy">
+          <section>
             <header>
               <div>
-                <CreditCard aria-hidden size={19} />
                 <span>
                   <strong>Stripe subscription</strong>
                   <small>
@@ -225,23 +215,19 @@ export function OrganizationPlanControls({
                   </small>
                 </span>
               </div>
-              <label className="operator-switch">
-                <input
-                  checked={synchronizeStripe}
-                  disabled={!stripeEligible}
-                  name="synchronizeStripe"
-                  onChange={(event) => {
-                    setSynchronizeStripe(event.target.checked);
-                    if (!event.target.checked) setDiscountMode("preserve");
-                  }}
-                  type="checkbox"
-                  value="true"
-                />
-                <span>
-                  <strong>Update Stripe</strong>
-                  Plan change takes effect without a mid-cycle proration.
-                </span>
-              </label>
+              <Checkbox
+                checked={synchronizeStripe}
+                disabled={!stripeEligible}
+                name="synchronizeStripe"
+                onCheckedChange={(next) => {
+                  const checked = next === true;
+                  setSynchronizeStripe(checked);
+                  if (!checked) setDiscountMode("preserve");
+                }}
+                value="true"
+                label="Update Stripe"
+                description="Plan change takes effect without a mid-cycle proration."
+              />
             </header>
             {selectedPlan === "coach" && (
               <p>
@@ -256,35 +242,35 @@ export function OrganizationPlanControls({
               </p>
             )}
             {synchronizeStripe && (
-              <div className="admin-org-stripe-policy__discount">
-                <label>
-                  <span>Discount action</span>
-                  <select
+              <div>
+                <Field label="Discount action">
+                  <Select
                     name="discountMode"
-                    onChange={(event) =>
+                    onValueChange={(value) =>
                       setDiscountMode(
-                        event.target.value as "preserve" | "clear" | "apply",
+                        (value ?? "") as "preserve" | "clear" | "apply",
                       )
                     }
                     value={discountMode}
-                  >
-                    <option value="preserve">
-                      Keep current Stripe discount
-                    </option>
-                    <option value="apply">Apply a new discount</option>
-                    <option value="clear">Remove Stripe discounts</option>
-                  </select>
-                </label>
+                    options={[
+                      {
+                        value: "preserve",
+                        label: "Keep current Stripe discount",
+                      },
+                      { value: "apply", label: "Apply a new discount" },
+                      { value: "clear", label: "Remove Stripe discounts" },
+                    ]}
+                  />
+                </Field>
                 {discountMode === "apply" && (
                   <>
-                    <label>
-                      <span>Percent off</span>
-                      <input
-                        defaultValue={
+                    <Field label="Percent off">
+                      <Input
+                        defaultValue={String(
                           policy.discount?.percentBps
                             ? policy.discount.percentBps / 100
-                            : 100
-                        }
+                            : 100,
+                        )}
                         max="100"
                         min="0.01"
                         name="discountPercent"
@@ -292,41 +278,38 @@ export function OrganizationPlanControls({
                         step="0.01"
                         type="number"
                       />
-                    </label>
-                    <label>
-                      <span>Duration</span>
-                      <select
+                    </Field>
+                    <Field label="Duration">
+                      <Select
                         name="discountDuration"
-                        onChange={(event) =>
+                        onValueChange={(value) =>
                           setDiscountDuration(
-                            event.target.value as
-                              "once" | "repeating" | "forever",
+                            (value ?? "") as "once" | "repeating" | "forever",
                           )
                         }
                         value={discountDuration}
-                      >
-                        <option value="once">Next invoice</option>
-                        <option
-                          disabled={policy.interval === "year"}
-                          value="repeating"
-                        >
-                          First X months
-                        </option>
-                        <option value="forever">Forever</option>
-                      </select>
-                    </label>
+                        options={[
+                          { value: "once", label: "Next invoice" },
+                          {
+                            value: "repeating",
+                            label: "First X months",
+                            disabled: policy.interval === "year",
+                          },
+                          { value: "forever", label: "Forever" },
+                        ]}
+                      />
+                    </Field>
                     {discountDuration === "repeating" && (
-                      <label>
-                        <span>Number of months</span>
-                        <input
-                          defaultValue={policy.discount?.months ?? 3}
+                      <Field label="Number of months">
+                        <Input
+                          defaultValue={String(policy.discount?.months ?? 3)}
                           max="36"
                           min="1"
                           name="discountMonths"
                           required
                           type="number"
                         />
-                      </label>
+                      </Field>
                     )}
                     {policy.interval === "year" && (
                       <p>
@@ -342,16 +325,11 @@ export function OrganizationPlanControls({
             {!synchronizeStripe && (
               <input name="discountMode" type="hidden" value="preserve" />
             )}
-            {policy.stripeSyncError && (
-              <p className="admin-org-stripe-policy__error">
-                <CircleAlert aria-hidden size={15} /> {policy.stripeSyncError}
-              </p>
-            )}
+            {policy.stripeSyncError && <p>{policy.stripeSyncError}</p>}
           </section>
 
-          <label className="admin-org-plan-policy__reason">
-            <span>Audit reason</span>
-            <textarea
+          <Field label="Audit reason">
+            <Textarea
               maxLength={500}
               minLength={10}
               name="reason"
@@ -359,35 +337,22 @@ export function OrganizationPlanControls({
               required
               rows={3}
             />
-          </label>
-          <label className="admin-org-plan-policy__confirm">
-            <input name="confirmed" required type="checkbox" value="true" />
-            <span>
-              <ShieldCheck aria-hidden size={16} />I reviewed the access source,
-              plan, and any Stripe discount. I understand a Stripe sync changes
-              the customer&apos;s real subscription.
-            </span>
-          </label>
+          </Field>
+          <Checkbox
+            name="confirmed"
+            required
+            value="true"
+            label={
+              <>
+                I reviewed the access source, plan, and any Stripe discount. I
+                understand a Stripe sync changes the customer&apos;s real
+                subscription.
+              </>
+            }
+          />
           <footer>
-            {state.status !== "idle" && (
-              <p
-                className={`operator-action-notice operator-action-notice--${state.status}`}
-                role={state.status === "error" ? "alert" : "status"}
-              >
-                {state.status === "success" ? (
-                  <Check aria-hidden size={15} />
-                ) : (
-                  <CircleAlert aria-hidden size={15} />
-                )}
-                {state.message}
-              </p>
-            )}
-            <button
-              className="hq-button hq-button--primary"
-              disabled={pending}
-              type="submit"
-            >
-              <RefreshCw aria-hidden size={15} />
+            <FormNotice state={state} />
+            <Button disabled={pending} type="submit" variant="primary">
               {pending
                 ? "Applying…"
                 : synchronizeStripe
@@ -395,7 +360,7 @@ export function OrganizationPlanControls({
                   : accessMode === "admin-assigned"
                     ? "Assign plan access"
                     : "Follow Stripe billing"}
-            </button>
+            </Button>
           </footer>
         </form>
       )}
