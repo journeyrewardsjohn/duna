@@ -1,16 +1,25 @@
 "use client";
 
+/**
+ * The Duna Vision remote (`/vision/remote/[token]`): a second phone or a
+ * laptop aligns the court over the recording phone's preview, sets the match
+ * and the camera, and starts or ends the recording. The link is the key; the
+ * server checks it on every read and write. Steps and commands unchanged.
+ */
 import type { VisionSession, VisionSessionSettings } from "@duna/api";
+import { Icon } from "@duna/ui/icons";
 import {
-  Camera,
-  Check,
-  CircleStop,
-  Focus,
-  Radio,
-  Ruler,
-  Save,
-  Settings2,
-} from "lucide-react";
+  Button,
+  Field,
+  FilterChip,
+  Glass,
+  Input,
+  Notice,
+  SectionHeadline,
+  StatusChip,
+  Surface,
+  Switch,
+} from "@duna/ui/tideline";
 import {
   useEffect,
   useRef,
@@ -21,7 +30,7 @@ import {
 import {
   refreshVisionRemoteAction,
   updateVisionRemoteAction,
-} from "@/app/(legacy)/vision/remote/[token]/actions";
+} from "@/app/(next)/(site)/vision/remote/[token]/actions";
 
 const defaultCorners = [
   { x: 0.33, y: 0.26 },
@@ -74,7 +83,7 @@ function statusLabel(session: VisionSession) {
   return session.remoteConnected ? "Camera connected" : "Waiting for camera";
 }
 
-export function VisionRemoteControl({
+export function VisionRemote({
   initialSession,
   token,
 }: {
@@ -263,58 +272,93 @@ export function VisionRemoteControl({
     }));
   };
 
+  const choice = (
+    label: string,
+    active: boolean,
+    onPress: () => void,
+    disabled = false,
+  ) => (
+    <FilterChip
+      disabled={disabled || closed}
+      key={label}
+      onPressedChange={onPress}
+      pressed={active}
+    >
+      {label}
+    </FilterChip>
+  );
+
   return (
-    <main className="vision-remote" data-zone="operator">
-      <header className="vision-remote__header">
-        <div className="vision-remote__brand">
-          <span>D</span>
-          <div>
-            <strong>DUNA VISION</strong>
-            <small>REMOTE CAMERA CONTROL</small>
-          </div>
-        </div>
-        <span
-          className={`vision-remote__status vision-remote__status--${session.status}`}
-        >
-          <Radio aria-hidden size={14} /> {statusLabel(session)}
-        </span>
-      </header>
+    <main className="jn-page jn-page--wide vr" id="main" tabIndex={-1}>
+      <Surface as="section" className="jn-hero" variant="night-court">
+        <SectionHeadline level={1}>{session.title}</SectionHeadline>
+        <p className="jn-from">Duna Vision · remote camera control</p>
+        <p className="jn-lead">
+          Match every visible line and the top of the net. Court boundaries may
+          extend beyond the preview; that lowers analytics confidence but never
+          blocks capture.
+        </p>
+        <Glass className="vr-bar" variant="compact">
+          <StatusChip
+            tone={
+              recording
+                ? "live"
+                : closed
+                  ? "warn"
+                  : session.remoteConnected
+                    ? "ok"
+                    : "neutral"
+            }
+          >
+            {statusLabel(session)}
+          </StatusChip>
+          <Button
+            data-agent-confirm={
+              recording
+                ? `Ends the ${captureNoun}`
+                : `Starts the ${captureNoun}`
+            }
+            disabled={closed}
+            icon={<Icon name={recording ? "close" : "record"} />}
+            loading={isPending}
+            onClick={() => commit(settings, recording ? "ended" : "recording")}
+            variant="light"
+          >
+            {recording ? `End ${captureNoun}` : `Start ${captureNoun}`}
+          </Button>
+        </Glass>
+      </Surface>
 
-      <section className="vision-remote__hero">
-        <div>
-          <span>ACTIVE SESSION</span>
-          <h1>{session.title}</h1>
-          <p>
-            Match every visible line and the top of the net. Court boundaries
-            may extend beyond the preview; that lowers analytics confidence but
-            never blocks capture.
-          </p>
-        </div>
-        <button
-          className={recording ? "is-ending" : undefined}
-          disabled={closed || isPending}
-          onClick={() => commit(settings, recording ? "ended" : "recording")}
-          type="button"
+      {closed ? (
+        <Notice
+          title={
+            session.status === "expired"
+              ? "This remote link expired"
+              : "This recording has ended"
+          }
+          tone="warning"
         >
-          {recording ? <CircleStop aria-hidden /> : <Camera aria-hidden />}
-          {recording ? `End ${captureNoun}` : `Start ${captureNoun}`}
-        </button>
-      </section>
-
-      <div className="vision-remote__layout">
-        <section className="vision-remote__preview-card">
-          <div className="vision-remote__section-heading">
-            <div>
-              <span>LIVE CAMERA</span>
-              <h2>Align the court</h2>
-            </div>
-            <Focus aria-hidden />
+          {session.status === "expired"
+            ? "Open Duna Vision on the recording phone and share a new remote link to control it again."
+            : "The camera has stopped. The video appears in the film library of the person who recorded it once it is processed."}
+          <div className="jn-actions">
+            <Button href="/app/video" size="sm" variant="secondary">
+              Film library
+            </Button>
           </div>
+        </Notice>
+      ) : null}
+
+      <div className="vr-layout">
+        <section aria-labelledby="vr-align" className="vr-card">
+          <h2 className="vr-h2" id="vr-align">
+            Align the court
+          </h2>
           <div
-            className="vision-remote__stage"
+            className="vr-stage"
+            onPointerCancel={() => setDragging(undefined)}
             onPointerMove={moveLandmark}
             onPointerUp={() => setDragging(undefined)}
-            onPointerCancel={() => setDragging(undefined)}
             ref={stage}
           >
             {session.previewDataUrl ? (
@@ -324,24 +368,20 @@ export function VisionRemoteControl({
                 src={session.previewDataUrl}
               />
             ) : (
-              <div className="vision-remote__waiting">
-                <Camera aria-hidden />
+              <div className="vr-waiting">
+                <Icon name="video" />
                 <strong>Waiting for camera preview</strong>
                 <span>Keep Duna Vision open on the recording phone.</span>
               </div>
             )}
-            <svg
-              aria-hidden
-              className="vision-remote__court"
-              viewBox="0 0 100 100"
-            >
+            <svg aria-hidden className="vr-court" viewBox="0 0 100 100">
               <polygon
                 points={corners
                   .map((corner) => `${corner.x * 100},${corner.y * 100}`)
                   .join(" ")}
               />
               <line
-                className="is-ground-net"
+                className="vr-court__ground"
                 x1={netLine[0].x * 100}
                 x2={netLine[1].x * 100}
                 y1={netLine[0].y * 100}
@@ -349,7 +389,7 @@ export function VisionRemoteControl({
               />
               {netTopLine && (
                 <line
-                  className="is-net-top"
+                  className="vr-court__top"
                   x1={netTopLine[0].x * 100}
                   x2={netTopLine[1].x * 100}
                   y1={netTopLine[0].y * 100}
@@ -359,14 +399,14 @@ export function VisionRemoteControl({
               {netTopLine && antennaPoints && (
                 <>
                   <line
-                    className="is-antenna"
+                    className="vr-court__antenna"
                     x1={netTopLine[0].x * 100}
                     x2={antennaPoints[0].x * 100}
                     y1={netTopLine[0].y * 100}
                     y2={antennaPoints[0].y * 100}
                   />
                   <line
-                    className="is-antenna"
+                    className="vr-court__antenna"
                     x1={netTopLine[1].x * 100}
                     x2={antennaPoints[1].x * 100}
                     y1={netTopLine[1].y * 100}
@@ -377,8 +417,9 @@ export function VisionRemoteControl({
             </svg>
             {corners.map((corner, index) => (
               <button
-                aria-label={`Court corner ${index + 1}`}
-                className={`vision-remote__corner${visible(corner) ? "" : " is-offscreen"}`}
+                aria-label={`Court corner ${index + 1}${visible(corner) ? "" : ", off screen"}`}
+                className="vr-anchor"
+                data-offscreen={visible(corner) ? undefined : ""}
                 key={index}
                 onPointerDown={(event) => {
                   event.currentTarget.setPointerCapture(event.pointerId);
@@ -396,7 +437,8 @@ export function VisionRemoteControl({
             {netTopLine?.map((point, index) => (
               <button
                 aria-label={`Net top ${index === 0 ? "left" : "right"}`}
-                className="vision-remote__corner vision-remote__corner--net"
+                className="vr-anchor"
+                data-kind="net"
                 key={`net-${index}`}
                 onPointerDown={(event) => {
                   event.currentTarget.setPointerCapture(event.pointerId);
@@ -414,7 +456,8 @@ export function VisionRemoteControl({
             {antennaPoints?.map((point, index) => (
               <button
                 aria-label={`Antenna tip ${index === 0 ? "left" : "right"}`}
-                className="vision-remote__corner vision-remote__corner--antenna"
+                className="vr-anchor"
+                data-kind="antenna"
                 key={`antenna-${index}`}
                 onPointerDown={(event) => {
                   event.currentTarget.setPointerCapture(event.pointerId);
@@ -430,108 +473,86 @@ export function VisionRemoteControl({
               </button>
             ))}
           </div>
-          <p className="vision-remote__preview-meta">
+          <p className="td-meta">
             {session.previewCapturedAt
               ? `Preview refreshed ${new Date(session.previewCapturedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}`
               : "Preview will appear when the camera is ready."}
           </p>
         </section>
 
-        <section className="vision-remote__controls">
-          <div className="vision-remote__section-heading">
-            <div>
-              <span>MATCH + CAMERA</span>
-              <h2>Recording setup</h2>
-            </div>
-            <Settings2 aria-hidden />
-          </div>
-
-          <label>
-            <span>Team on the left</span>
-            <input
+        <section aria-labelledby="vr-setup" className="vr-card">
+          <h2 className="vr-h2" id="vr-setup">
+            Recording setup
+          </h2>
+          <Field label="Team on the left">
+            <Input
               maxLength={80}
-              onChange={(event) => updateSetting("teamA", event.target.value)}
+              onValueChange={(value) =>
+                updateSetting("teamA", String(value ?? ""))
+              }
               value={settings.teamA}
             />
-          </label>
-          <label>
-            <span>Team on the right</span>
-            <input
+          </Field>
+          <Field label="Team on the right">
+            <Input
               maxLength={80}
-              onChange={(event) => updateSetting("teamB", event.target.value)}
+              onValueChange={(value) =>
+                updateSetting("teamB", String(value ?? ""))
+              }
               value={settings.teamB}
             />
-          </label>
+          </Field>
 
-          <fieldset>
+          <fieldset className="vr-set">
             <legend>Court size</legend>
-            <div className="vision-remote__choices">
+            <div className="vr-choices">
               {[
                 { label: "Full 16 × 8m", length: 16, width: 8 },
                 { label: "Short 12 × 6m", length: 12, width: 6 },
-              ].map((option) => (
-                <button
-                  className={
-                    settings.courtLengthMeters === option.length
-                      ? "is-active"
-                      : undefined
-                  }
-                  key={option.label}
-                  onClick={() =>
+              ].map((option) =>
+                choice(
+                  option.label,
+                  settings.courtLengthMeters === option.length,
+                  () =>
                     setSettings((current) => ({
                       ...current,
                       courtLengthMeters: option.length,
                       courtWidthMeters: option.width,
-                    }))
-                  }
-                  type="button"
-                >
-                  <Ruler aria-hidden size={16} /> {option.label}
-                </button>
-              ))}
+                    })),
+                ),
+              )}
             </div>
           </fieldset>
 
-          <fieldset>
+          <fieldset className="vr-set">
             <legend>Net height</legend>
-            <div className="vision-remote__choices vision-remote__choices--three">
+            <div className="vr-choices">
               {[
                 { label: "Men", value: 2.43 },
                 { label: "Women", value: 2.24 },
                 { label: "Junior", value: 2.12 },
-              ].map((option) => (
-                <button
-                  className={
-                    settings.netHeightMeters === option.value
-                      ? "is-active"
-                      : undefined
-                  }
-                  key={option.label}
-                  onClick={() => updateSetting("netHeightMeters", option.value)}
-                  type="button"
-                >
-                  {option.label}
-                  <small>{option.value.toFixed(2)}m</small>
-                </button>
-              ))}
+              ].map((option) =>
+                choice(
+                  `${option.label} ${option.value.toFixed(2)}m`,
+                  settings.netHeightMeters === option.value,
+                  () => updateSetting("netHeightMeters", option.value),
+                ),
+              )}
             </div>
           </fieldset>
 
-          <fieldset>
+          <fieldset className="vr-set">
             <legend>Court landmarks</legend>
-            <p className="vision-remote__field-help">
+            <p className="td-meta">
               Use a tight-space preset when fencing prevents the near line from
               appearing. Then drag the visible anchors, net tape, and antenna
               tips.
             </p>
-            <div className="vision-remote__choices vision-remote__choices--three">
-              <button
-                className={
-                  settings.calibrationMode === "automatic"
-                    ? "is-active"
-                    : undefined
-                }
-                onClick={() =>
+            <div className="vr-choices">
+              {choice(
+                "Camera estimate",
+                settings.calibrationMode === "automatic",
+                () =>
                   setSettings((current) => ({
                     ...current,
                     corners: undefined,
@@ -541,17 +562,12 @@ export function VisionRemoteControl({
                     nearLineVisible: undefined,
                     edgeVisibility: undefined,
                     calibrationMode: "automatic",
-                  }))
-                }
-                type="button"
-              >
-                Camera estimate
-              </button>
-              <button
-                className={
-                  settings.nearLineVisible === false ? "is-active" : undefined
-                }
-                onClick={() =>
+                  })),
+              )}
+              {choice(
+                "Near line off-screen",
+                settings.nearLineVisible === false,
+                () =>
                   applyCorners(
                     [
                       corners[0]!,
@@ -560,61 +576,47 @@ export function VisionRemoteControl({
                       { x: corners[3]!.x, y: 1.14 },
                     ],
                     "assisted",
-                  )
-                }
-                type="button"
-              >
-                Near line off-screen
-              </button>
-              <button
-                className={
-                  settings.nearLineVisible === true ? "is-active" : undefined
-                }
-                onClick={() =>
+                  ),
+              )}
+              {choice(
+                "All lines visible",
+                settings.nearLineVisible === true,
+                () =>
                   applyCorners(
                     corners.map((point) => ({
                       x: Math.max(0.05, Math.min(0.95, point.x)),
                       y: Math.max(0.08, Math.min(0.9, point.y)),
                     })),
                     "assisted",
-                  )
-                }
-                type="button"
-              >
-                All lines visible
-              </button>
+                  ),
+              )}
             </div>
-            <div className="vision-remote__choices">
-              <button
-                className={netTopLine ? "is-active" : undefined}
-                onClick={markNetTop}
-                type="button"
-              >
-                {netTopLine ? "Clear net top" : "Mark net top"}
-              </button>
-              <button
-                className={settings.antennaPoints ? "is-active" : undefined}
-                disabled={!netTopLine}
-                onClick={() =>
+            <div className="vr-choices">
+              {choice(
+                netTopLine ? "Clear net top" : "Mark net top",
+                Boolean(netTopLine),
+                markNetTop,
+              )}
+              {choice(
+                `Antennas ${settings.antennaPoints ? "marked" : "optional"}`,
+                Boolean(settings.antennaPoints),
+                () =>
                   setSettings((current) => ({
                     ...current,
                     antennaPoints: current.antennaPoints
                       ? undefined
                       : suggestedAntennaPoints,
                     calibrationMode: "manual",
-                  }))
-                }
-                type="button"
-              >
-                Antennas {settings.antennaPoints ? "marked" : "optional"}
-              </button>
+                  })),
+                !netTopLine,
+              )}
             </div>
           </fieldset>
 
-          <label className="vision-remote__range">
+          <label className="vr-range">
             <span>
-              Camera height
-              <strong>
+              Camera height{" "}
+              <strong className="td-num">
                 {(settings.cameraHeightMeters ?? 2.5).toFixed(1)}m
               </strong>
             </span>
@@ -630,35 +632,35 @@ export function VisionRemoteControl({
             />
           </label>
 
-          <label className="vision-remote__toggle">
-            <span>
-              <strong>Show live score</strong>
-              <small>Overlay the linked match in the lower-right corner.</small>
-            </span>
-            <input
-              checked={settings.overlayScoreboard}
-              onChange={(event) =>
-                updateSetting("overlayScoreboard", event.target.checked)
-              }
-              type="checkbox"
-            />
-          </label>
+          <Switch
+            checked={settings.overlayScoreboard}
+            description="Overlay the linked match in the lower-right corner."
+            label="Show live score"
+            onCheckedChange={(checked) =>
+              updateSetting("overlayScoreboard", checked === true)
+            }
+          />
 
-          {error && <p className="vision-remote__error">{error}</p>}
-          {notice && (
-            <p className="vision-remote__notice">
-              <Check aria-hidden size={16} /> {notice}
-            </p>
-          )}
-          <button
-            className="vision-remote__save"
-            disabled={closed || isPending}
-            onClick={() => commit(settings, "ready")}
-            type="button"
-          >
-            <Save aria-hidden />
-            {isPending ? "Saving…" : "Save alignment"}
-          </button>
+          {error ? (
+            <Notice role="alert" title="That change wasn’t saved" tone="danger">
+              {error} The remote now shows what the camera has.
+            </Notice>
+          ) : null}
+          {notice ? (
+            <Notice role="status" tone="positive">
+              {notice}
+            </Notice>
+          ) : null}
+          <div className="jn-actions">
+            <Button
+              disabled={closed}
+              loading={isPending}
+              onClick={() => commit(settings, "ready")}
+              variant="primary"
+            >
+              Save alignment
+            </Button>
+          </div>
         </section>
       </div>
     </main>

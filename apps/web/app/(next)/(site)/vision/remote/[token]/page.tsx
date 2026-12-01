@@ -1,6 +1,9 @@
+import "@/components/join/join.css";
+import "@/components/vision/vision.css";
+
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { VisionRemoteControl } from "@/components/vision-remote-control";
+import { JoinMissing } from "@/components/join/join-states";
+import { VisionRemote } from "@/components/vision/vision-remote";
 import { getServerCaller } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +24,14 @@ export default async function VisionRemotePage({
   const session = await caller.public
     .visionRemoteSession({ token })
     .catch(() => undefined);
-  if (!session) notFound();
-
-  return <VisionRemoteControl initialSession={session} token={token} />;
+  if (!session) {
+    return (
+      <JoinMissing
+        askWho="the person recording (Duna Vision on the recording phone shows a new remote link)"
+        icon="video"
+        what="remote link"
+      />
+    );
+  }
+  return <VisionRemote initialSession={session} token={token} />;
 }
