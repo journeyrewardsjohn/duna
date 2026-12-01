@@ -13329,3 +13329,5 @@ export * from "./schema/live";
 export * from "./schema/stream-hosts";
 // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
 export * from "./schema/premium-iap";
+// Club brand tools (BRAND): logo versions, brand media and card backgrounds.
+export * from "./schema/brand";

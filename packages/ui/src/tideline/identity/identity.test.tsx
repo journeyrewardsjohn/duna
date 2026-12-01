@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { CardArt } from "./card-art";
 import { ClubLockup, ClubMark } from "./club-mark";
 import { MembershipCard } from "./membership-card";
 import type { WalletCard } from "./membership-card-types";
@@ -387,5 +388,92 @@ describe("WalletStack", () => {
     expect(text(render(<WalletStack cards={[]} />))).toContain(
       "No club cards yet.",
     );
+  });
+});
+
+describe("a club's published card background on the web", () => {
+  const art = {
+    source: "upload",
+    poster: "https://media.test/poster.png",
+    still: "https://media.test/still.png",
+    loop: { mp4: "https://media.test/loop.mp4", bytes: 640_000 },
+  } as const;
+  const media = (queries: Record<string, boolean>) => {
+    (globalThis as { matchMedia?: unknown }).matchMedia = (query: string) => ({
+      matches: Object.entries(queries).some(
+        ([key, value]) => value && query.includes(key),
+      ),
+      addEventListener() {},
+      removeEventListener() {},
+    });
+  };
+  const connection = (value: unknown) =>
+    Object.defineProperty(globalThis.navigator, "connection", {
+      configurable: true,
+      value,
+    });
+  const shown = (animate = true, bytes: number = art.loop.bytes) => {
+    const renderer = render(
+      <CardArt
+        animate={animate}
+        art={{ ...art, loop: { ...art.loop, bytes } }}
+      />,
+    );
+    const videos = renderer.root.findAll((node) => node.type === "video");
+    return {
+      video: videos[0]?.props as Record<string, unknown> | undefined,
+      image: renderer.root.find((node) => node.type === "img").props.src,
+      hold: renderer.root.find((node) => node.type === "span").props[
+        "data-hold"
+      ],
+    };
+  };
+  afterEach(() => {
+    media({});
+    connection(undefined);
+  });
+
+  it("plays muted and looping over the poster, with no controls", () => {
+    const { video, image, hold } = shown();
+    expect(image).toBe(art.poster);
+    expect(hold).toBeUndefined();
+    expect(video).toMatchObject({
+      muted: true,
+      loop: true,
+      autoPlay: true,
+      playsInline: true,
+      poster: art.poster,
+      "aria-hidden": "true",
+    });
+    expect(video?.controls).toBeUndefined();
+  });
+
+  it("shows the still and no video when the person prefers reduced motion", () => {
+    media({ "prefers-reduced-motion": true });
+    expect(shown()).toEqual({
+      video: undefined,
+      image: art.still,
+      hold: "reduced-motion",
+    });
+  });
+
+  it("holds the poster for data saver and for a card that is not selected", () => {
+    media({ "prefers-reduced-data": true });
+    expect(shown()).toMatchObject({ video: undefined, hold: "data-saver" });
+    media({});
+    expect(shown(false)).toMatchObject({
+      video: undefined,
+      hold: "not-selected",
+    });
+  });
+
+  it("downloads nothing over 1.5 MB on a cellular connection", () => {
+    connection({ type: "cellular" });
+    expect(shown(true, 1_500_001)).toMatchObject({
+      video: undefined,
+      image: art.poster,
+      hold: "cellular-cap",
+    });
+    expect(shown(true, 1_500_000).video).toBeDefined();
   });
 });

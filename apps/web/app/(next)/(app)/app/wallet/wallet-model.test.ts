@@ -315,3 +315,48 @@ describe("buildWalletModel", () => {
     expect(new Set(model.cards.map((c) => JSON.stringify(c.art))).size).toBe(8);
   });
 });
+
+describe("a club's published card background on the web wallet", () => {
+  const background = {
+    organizationId: "o-1",
+    loopUrl: "https://media.test/loop.mp4",
+    loopBytes: 2_400_000,
+    posterUrl: "https://media.test/poster.png",
+    stillUrl: "https://media.test/still.png",
+    contrast: null,
+  };
+
+  it("replaces that club's art with the poster, still and loop, and carries the loop's size", () => {
+    const model = buildWalletModel(
+      base({
+        clubs: {
+          state: "ok",
+          data: [
+            club(),
+            club({ organizationId: "o-2", organizationName: "Tide" }),
+          ],
+        },
+        backgrounds: [background],
+      }),
+    );
+    const mine = model.cards.find((card) => card.id === "o-1")!;
+    expect(mine.art).toEqual({
+      source: "upload",
+      poster: background.posterUrl,
+      still: background.stillUrl,
+      loop: { mp4: background.loopUrl, bytes: 2_400_000 },
+    });
+    // The name and balance sit on a strong scrim until a measurement exists.
+    expect(mine.contrast).toMatchObject({ text: "salt", ratio: 5 });
+    expect(mine.fact).toMatchObject({ count: 8 });
+    const other = model.cards.find((card) => card.id === "o-2")!;
+    expect(other.art?.source).not.toBe("upload");
+    expect(other.contrast).toBeUndefined();
+  });
+
+  it("changes nothing for clubs without one", () => {
+    expect(buildWalletModel(base({ backgrounds: [] })).cards).toEqual(
+      buildWalletModel(base()).cards,
+    );
+  });
+});

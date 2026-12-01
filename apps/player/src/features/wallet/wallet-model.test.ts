@@ -316,3 +316,63 @@ describe("preview", () => {
     expect(demoCount(undefined)).toBe(5);
   });
 });
+
+describe("a club's published card background in the Player wallet", () => {
+  const first = input().clubs.state === "ok" ? input().clubs : null;
+  const club = first!.state === "ok" ? first!.data[0]!.organizationId : "";
+  const background = {
+    organizationId: club,
+    loopUrl: "https://media.test/loop.mp4",
+    loopBytes: 640_000,
+    posterUrl: "https://media.test/poster.png",
+    stillUrl: "https://media.test/still.png",
+    contrast: null,
+  };
+
+  it("plays on that club's card and leaves every other card on today's art", () => {
+    const plain = buildWalletModel(input());
+    const model = buildWalletModel(input({ backgrounds: [background] }));
+    const card = model.cards.find((item) => item.id === club)!;
+    expect(card.art).toEqual({
+      source: "upload",
+      poster: background.posterUrl,
+      still: background.stillUrl,
+      loop: { mp4: background.loopUrl, bytes: 640_000 },
+    });
+    // Nothing measured: a strong scrim keeps the name and balance legible.
+    expect(card.contrast).toMatchObject({ text: "salt", ratio: 5 });
+    expect(card.contrast!.bottom).toBeGreaterThanOrEqual(0.7);
+    for (const other of model.cards.filter((item) => item.id !== club)) {
+      expect(other.art).toEqual(
+        plain.cards.find((p) => p.id === other.id)!.art,
+      );
+      expect(other.contrast).toBeUndefined();
+    }
+  });
+
+  it("uses the scrim measured from the poster when there is one", () => {
+    const model = buildWalletModel(
+      input({
+        backgrounds: [
+          {
+            ...background,
+            contrast: {
+              text: "night",
+              scrim: "#f4f2ec",
+              glow: "#d9c3a0",
+              top: 0.3,
+              bottom: 0.4,
+              ratio: 5.6,
+            },
+          },
+        ],
+      }),
+    );
+    expect(
+      model.cards.find((item) => item.id === club)!.contrast,
+    ).toMatchObject({
+      text: "night",
+      bottom: 0.4,
+    });
+  });
+});

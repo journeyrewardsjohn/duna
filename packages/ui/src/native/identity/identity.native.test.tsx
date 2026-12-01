@@ -33,6 +33,7 @@ import {
   scalePath,
   type NativeWalletCard,
 } from "./index";
+import { CardArtProvider } from "./CardArt";
 import { CardFlip, FLIP_MS, FLIP_REDUCED_MS } from "./CardFlip";
 import { MembershipCard } from "./MembershipCard";
 import { MembershipPass, QrCode } from "./MembershipPass";
@@ -511,5 +512,84 @@ describe("Solar", () => {
       const source = readFileSync(join(here, name), "utf8");
       expect(source, name).not.toMatch(/solar|#f2542d/i);
     }
+  });
+});
+
+describe("a club's published card background on native", () => {
+  const art: CardArtSource = {
+    source: "upload",
+    poster: "https://media.test/poster.png",
+    still: "https://media.test/still.png",
+    loop: { mp4: "https://media.test/loop.mp4", bytes: 640_000 },
+  };
+  const shown = (
+    provider: Partial<Parameters<typeof CardArtProvider>[0]> = {},
+    options: { animate?: boolean; reduceMotion?: boolean; bytes?: number } = {},
+  ) => {
+    const played: string[] = [];
+    const view = render(
+      createElement(
+        MotionPreference,
+        { reduceMotion: options.reduceMotion ?? false },
+        createElement(CardArtProvider, {
+          renderLoop: ({ uri }) => {
+            played.push(uri);
+            return null;
+          },
+          ...provider,
+          children: createElement(MembershipCard, {
+            animate: options.animate ?? true,
+            card: card({
+              art:
+                options.bytes === undefined
+                  ? art
+                  : { ...art, loop: { ...art.loop!, bytes: options.bytes } },
+            }),
+            width: 350,
+          }),
+        }),
+      ),
+    );
+    const poster = view.root.findByProps({ testID: "card-art-poster" });
+    return { played, image: poster.props.source.uri as string };
+  };
+
+  it("plays the loop over its poster for the selected card", () => {
+    expect(shown()).toEqual({
+      played: ["https://media.test/loop.mp4"],
+      image: "https://media.test/poster.png",
+    });
+  });
+
+  it("shows the still and plays nothing under Reduce Motion", () => {
+    expect(shown({}, { reduceMotion: true })).toEqual({
+      played: [],
+      image: "https://media.test/still.png",
+    });
+  });
+
+  it("holds the poster off screen, in low power, in Low Data Mode and when not selected", () => {
+    for (const held of [
+      shown({ visible: false }),
+      shown({ motion: false }),
+      shown({ dataSaver: true }),
+      shown({}, { animate: false }),
+    ])
+      expect(held).toEqual({
+        played: [],
+        image: "https://media.test/poster.png",
+      });
+  });
+
+  it("plays on mobile data only at or under 1.5 MB", () => {
+    expect(shown({ cellular: true }, { bytes: 1_500_000 }).played).toHaveLength(
+      1,
+    );
+    expect(shown({ cellular: true }, { bytes: 1_500_001 }).played).toHaveLength(
+      0,
+    );
+    expect(
+      shown({ cellular: false }, { bytes: 9_000_000 }).played,
+    ).toHaveLength(1);
   });
 });
