@@ -17,10 +17,11 @@ import {
   Surface,
   TimelineRow,
 } from "@duna/ui/tideline";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "@/components/site/site-link";
 import {
   clock,
+  correctionSentence,
   courtLabel,
   dayRows,
   matchData,
@@ -82,6 +83,29 @@ function Paths({
         </PathBranches>
       ) : null}
     </>
+  );
+}
+
+/**
+ * What a corrected result changed for this team, in one sentence. The
+ * reason is the club's own and is never shown.
+ */
+function CorrectionNote({
+  day,
+  timeZone,
+  who,
+}: {
+  readonly day: LiveDay;
+  readonly timeZone: string;
+  readonly who: "you" | "they";
+}) {
+  const sentence = correctionSentence(day, timeZone, who);
+  if (!sentence) return null;
+  return (
+    <p className="live-corrected-note" data-correction>
+      <Icon name="info" size="inline" />
+      <span>{sentence}</span>
+    </p>
   );
 }
 
@@ -250,6 +274,7 @@ export function SubjectDay({
         )}
         <LiveSyncNote sync={sync} what="this player's day" />
       </Surface>
+      <CorrectionNote day={day} timeZone={timeZone} who="they" />
 
       {day.entries.map((entry) =>
         entry.team ? (
@@ -363,6 +388,8 @@ export function MyDay({
   live,
   who,
   directionsHref,
+  keepScore,
+  placing,
 }: {
   readonly slug: string;
   readonly initial: {
@@ -377,6 +404,13 @@ export function MyDay({
     | { readonly kind: "junior"; readonly name: string };
   /** Directions to the venue, when the event has a place. */
   readonly directionsHref?: string;
+  /**
+   * "Keep score" for one match (or why not), as the server decided when
+   * the page was rendered. Shown only while that match is still the next.
+   */
+  readonly keepScore?: { readonly matchId: string; readonly offer: ReactNode };
+  /** Shown under the day once results are confirmed: the final placing. */
+  readonly placing?: ReactNode;
 }) {
   const [data, setData] = useState(initial);
   const { day, snapshot } = data;
@@ -484,7 +518,12 @@ export function MyDay({
                   </Glass>
                 ) : null}
               </div>
+              {keepScore && keepScore.matchId === next.id
+                ? keepScore.offer
+                : null}
             </>
+          ) : placing ? (
+            placing
           ) : (
             <p className="live-myday__when">
               {day.entries.some((entry) => entry.matches.length)
@@ -511,6 +550,11 @@ export function MyDay({
         ) : null}
       </Surface>
 
+      <CorrectionNote
+        day={day}
+        timeZone={timeZone}
+        who={who.kind === "you" ? "you" : "they"}
+      />
       <div className="live-myday__body">
         <section aria-labelledby="myday-day" className="live-block">
           <h2 className="live-h2" id="myday-day">

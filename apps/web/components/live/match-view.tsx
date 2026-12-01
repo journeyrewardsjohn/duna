@@ -124,8 +124,8 @@ export function MatchWatch({
           {keeper && live ? <li data-scorekeeper>{keeper}</li> : null}
           {match.state === "result-pending" ? (
             <li data-pending>
-              This score was sent by a player. It stands when the other team
-              or the club confirms it.
+              This score was sent by a player. It stands when the other team or
+              the club confirms it.
             </li>
           ) : null}
           {match.corrected ? (

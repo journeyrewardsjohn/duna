@@ -533,9 +533,11 @@ export function LiveCourts({
                         </span>
                       </Link>
                     </>
-                  ) : entry.next
-                      ? `${matchTeams(entry.next)}. ${entry.next.divisionName}, ${entry.next.label}`
-                      : "Nothing planned here yet"
+                  ) : entry.next ? (
+                    `${matchTeams(entry.next)}. ${entry.next.divisionName}, ${entry.next.label}`
+                  ) : (
+                    "Nothing planned here yet"
+                  )
                 }
                 status={courtStatus(on, entry.next, timeZone)}
                 teams={

@@ -87,7 +87,6 @@ export function useMatchTrail(
       .catch(() => undefined);
     return () => controller.abort();
     // `initial` is the server render: it never changes for a mounted panel.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId, entries]);
   return held && held.matchId === matchId ? held.trail : undefined;
 }
