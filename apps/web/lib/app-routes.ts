@@ -172,6 +172,14 @@ export const APP_ROUTES = {
     "Your court, your matches in order and what comes next at an event",
     { listed: false, rebuilt: true },
   ),
+  eventScore: route(
+    "/app/events/[slug]/score/[matchId]",
+    "play",
+    "Keep score",
+    "score",
+    "Call each point of an event match from your phone",
+    { listed: false, rebuilt: true },
+  ),
 
   // Improve: rating and results, film, health and the player profile.
   performance: route(

@@ -64,8 +64,11 @@ export default async function EventMatchPage({ params }: Props) {
   if (watch.status !== "ok" || !watch.value.changed) {
     throw new Error(`Match ${matchId} did not load`);
   }
-  const { changed: _changed, version, ...initial } = watch.value;
-  const snapshot = frame.live.status === "ok" ? frame.live.value.snapshot : null;
+  // The poll's own fields ride along; the view reads the match only.
+  const initial = watch.value;
+  const version = initial.version;
+  const snapshot =
+    frame.live.status === "ok" ? frame.live.value.snapshot : null;
   // The match must belong to this event's public draw.
   if (
     !snapshot?.divisions.some((division) =>
