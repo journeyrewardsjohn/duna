@@ -4,8 +4,11 @@ import {
   Button,
   ErrorState,
   FilterChip,
+  FloatingAction,
+  Icon,
   OfflineBanner,
   Segmented,
+  Surface,
   useDebouncedCallback,
 } from "@duna/ui/tideline";
 import dynamic from "next/dynamic";
@@ -21,6 +24,7 @@ import {
   useTransition,
 } from "react";
 import type { MapArea, MapPoint } from "./discover-map";
+import { resultHeadline } from "./headline";
 import type { MapPresence } from "./map-presence";
 import type { DiscoverResults, ResultRow } from "./results";
 import { ResultItem, type RowHandlers } from "./result-list";
@@ -29,7 +33,6 @@ import {
   DEFAULT_DISCOVER_STATE,
   discoverHref,
   type DiscoverState,
-  discoverTitle,
   WHAT_OPTIONS,
   whenLabel,
   widerRadius,
@@ -84,10 +87,12 @@ function summaryLine(state: DiscoverState, results: DiscoverResults) {
 }
 
 /**
- * Find a game: the search bar, the results grouped by day then time, and
- * the map beside them (phones: a list / map switch, the list in a sheet
- * over the map). Every change is an address, pushed without a full reload:
- * shareable, and the back button walks back through searches.
+ * Find a game: the search pill, one headline that says what was found,
+ * filter chips, then a white list (the start time largest in every row)
+ * beside one rounded map panel. Phones swap list and map with the floating
+ * button, the list riding in a sheet over the map. Every change is an
+ * address, pushed without a full reload: shareable, and the back button
+ * walks back through searches.
  */
 export function DiscoverView({
   state,
@@ -104,23 +109,6 @@ export function DiscoverView({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detent, setDetent] = useState<Detent>("half");
   const list = useRef<HTMLDivElement>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const stick = useRef<HTMLDivElement>(null);
-
-  // The map and the day headings sit under the sticky search: keep its
-  // height in a variable so nothing hides behind it.
-  useEffect(() => {
-    const element = stick.current;
-    if (!element || !root.current) return;
-    const observer = new ResizeObserver(() =>
-      root.current?.style.setProperty(
-        "--dv-stick-h",
-        `${element.offsetHeight}px`,
-      ),
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
 
   // The server's answer is the truth once it lands.
   useEffect(() => setShown(state), [state]);
@@ -213,6 +201,8 @@ export function DiscoverView({
       true,
     );
 
+  const showAs = (view: "list" | "map") => change({ ...shown, view }, true);
+
   // The sheet: a handle that drags between three heights; a tap or Enter
   // moves to the next one. It settles without overshoot.
   const drag = useRef<{ y: number; moved: boolean } | null>(null);
@@ -246,6 +236,7 @@ export function DiscoverView({
       : ""
   }`;
   const listKey = discoverHref({ ...state, view: "list" }, basePath);
+  const headline = failure ? ["Find a game"] : resultHeadline(state, results);
 
   let index = 0;
   const body = (
@@ -255,15 +246,6 @@ export function DiscoverView({
       data-pending={pending || undefined}
       ref={list}
     >
-      <p aria-live="polite" className="dv-list__summary" role="status">
-        {failure ? "Results didn't load" : summaryLine(state, results)}
-        {results.resolvedFrom ? (
-          <span className="dv-list__resolved">
-            {" "}
-            · for “{results.resolvedFrom}”
-          </span>
-        ) : null}
-      </p>
       {failure ? (
         <ErrorState
           message="Something went wrong on our side, not yours. Try again in a moment. If it keeps happening, send Duna support the reference."
@@ -273,15 +255,16 @@ export function DiscoverView({
         />
       ) : null}
       {empty ? (
-        <section aria-labelledby="dv-empty-title" className="dv-empty">
-          <h2 className="dv-empty__title" id="dv-empty-title">
-            No games match {results.whereText === "Anywhere" ? "" : "in "}
-            {results.whereText === "Anywhere"
-              ? "anywhere"
-              : results.whereText}{" "}
-            {whenLabel(state.when, state.time).toLowerCase()}.
-          </h2>
-          <p className="dv-empty__lead">Widen the search in one tap:</p>
+        <Surface
+          aria-labelledby="dv-title"
+          as="section"
+          className="dv-empty"
+          variant="first-light"
+        >
+          <p className="dv-empty__lead">
+            Clubs list their games on Duna as they plan them. Widen the search
+            in one tap:
+          </p>
           <div className="dv-empty__actions">
             {state.when.kind !== "preset" ||
             state.when.preset !== "any" ||
@@ -338,30 +321,30 @@ export function DiscoverView({
               </Button>
             ) : null}
           </div>
-          {results.nearby.length > 0 ? (
-            <>
-              <h3 className="site-label dv-empty__nearby">
-                Nearest to {results.whereText}
-              </h3>
-              <ul className="dv-rows">
-                {results.nearby.map((row, at) => (
-                  <ResultItem
-                    handlers={handlers}
-                    index={at}
-                    key={row.id}
-                    row={row}
-                    session={Boolean(row.startsAt)}
-                  />
-                ))}
-              </ul>
-            </>
-          ) : null}
           <p className="dv-empty__score">
             Played somewhere we don’t list?{" "}
             <a className="site-textbutton" href={addScoreHref}>
               Add a score
             </a>
           </p>
+        </Surface>
+      ) : null}
+      {empty && results.nearby.length > 0 ? (
+        <section aria-labelledby="dv-nearby" className="dv-day">
+          <h2 className="dv-day__title" id="dv-nearby">
+            Nearest to {results.whereText}
+          </h2>
+          <ul className="dv-rows">
+            {results.nearby.map((row, at) => (
+              <ResultItem
+                handlers={handlers}
+                index={at}
+                key={row.id}
+                row={row}
+                session={Boolean(row.startsAt)}
+              />
+            ))}
+          </ul>
         </section>
       ) : null}
       <div className="dv-groups" key={listKey}>
@@ -407,16 +390,18 @@ export function DiscoverView({
         ) : null}
       </div>
       <aside aria-label="About this search" className="dv-notes">
-        <div className="dv-note">
-          <p className="dv-note__title">Not seeing your court?</p>
-          <p>
-            Add where you played and your score. We check new courts before
-            they’re listed for everyone.
-          </p>
-          <a className="site-textbutton" href={addScoreHref}>
-            Add a court and a score
-          </a>
-        </div>
+        {empty ? null : (
+          <div className="dv-note">
+            <p className="dv-note__title">Not seeing your court?</p>
+            <p>
+              Add where you played and your score. We check new courts before
+              they’re listed for everyone.
+            </p>
+            <a className="site-textbutton" href={addScoreHref}>
+              Add a court and a score
+            </a>
+          </div>
+        )}
         <details className="dv-note">
           <summary className="dv-note__title">How this search works</summary>
           <p>
@@ -437,71 +422,77 @@ export function DiscoverView({
       data-map={mapGone ? "off" : undefined}
       data-view={mapView ? "map" : "list"}
       data-wide={wide || undefined}
-      ref={root}
     >
       <OfflineBanner writes="refused" />
-      <header className="dv-head">
-        <h1 className="dv-head__title">
-          {results.resolvedFrom
-            ? `Games near ${results.whereText}`
-            : discoverTitle(state)}
-        </h1>
-      </header>
-      <div className="dv-stick" ref={stick}>
+      <div className="dv-top td-rise">
         <DiscoverSearchBar
           onChange={(next) => change(next, true)}
           pending={pending}
           state={shown}
           whereText={results.whereText}
         />
-        <div className="dv-filters">
-          <div aria-label="Quick filters" className="dv-chips" role="group">
-            {WHAT_OPTIONS.map((option) => (
-              <FilterChip
-                key={option.id}
-                onPressedChange={(pressed) =>
-                  change({
-                    ...shown,
-                    what: pressed
-                      ? WHAT_OPTIONS.map((item) => item.id).filter(
-                          (id) => id === option.id || shown.what.includes(id),
-                        )
-                      : shown.what.filter((id) => id !== option.id),
-                  })
-                }
-                pressed={shown.what.includes(option.id)}
-              >
-                {option.label}
-              </FilterChip>
-            ))}
-            {shown.what.length > 0 ? (
-              <button
-                className="site-textbutton dv-chips__clear"
-                onClick={() => change({ ...shown, what: [] }, true)}
-                type="button"
-              >
-                Clear
-              </button>
-            ) : null}
-          </div>
-          {mapGone ? null : (
-            <Segmented
-              aria-label="Show results as"
-              className="dv-switch"
-              onValueChange={(value) =>
-                change(
-                  { ...shown, view: value === "map" ? "map" : "list" },
-                  true,
-                )
-              }
-              options={[
-                { value: "list", label: "List" },
-                { value: "map", label: "Map" },
-              ]}
-              value={shown.view}
-            />
+      </div>
+      <header className="dv-head td-rise">
+        <h1 className="td-section-headline dv-head__title" id="dv-title">
+          {headline.map((part, at) =>
+            typeof part === "string" ? (
+              part
+            ) : (
+              <span className="td-num" key={at}>
+                {part.count}
+              </span>
+            ),
           )}
+        </h1>
+        <p aria-live="polite" className="dv-head__lead" role="status">
+          {failure ? "Results didn't load" : summaryLine(state, results)}
+          {results.resolvedFrom ? (
+            <span> · for “{results.resolvedFrom}”</span>
+          ) : null}
+        </p>
+      </header>
+      <div className="dv-filters td-rise">
+        <div aria-label="Quick filters" className="dv-chips" role="group">
+          {WHAT_OPTIONS.map((option) => (
+            <FilterChip
+              key={option.id}
+              onPressedChange={(pressed) =>
+                change({
+                  ...shown,
+                  what: pressed
+                    ? WHAT_OPTIONS.map((item) => item.id).filter(
+                        (id) => id === option.id || shown.what.includes(id),
+                      )
+                    : shown.what.filter((id) => id !== option.id),
+                })
+              }
+              pressed={shown.what.includes(option.id)}
+            >
+              {option.label}
+            </FilterChip>
+          ))}
+          {shown.what.length > 0 ? (
+            <button
+              className="site-textbutton dv-chips__clear"
+              onClick={() => change({ ...shown, what: [] }, true)}
+              type="button"
+            >
+              Clear
+            </button>
+          ) : null}
         </div>
+        {mapGone ? null : (
+          <Segmented
+            aria-label="Show results as"
+            className="dv-switch"
+            onValueChange={(value) => showAs(value === "map" ? "map" : "list")}
+            options={[
+              { value: "list", label: "List" },
+              { value: "map", label: "Map" },
+            ]}
+            value={shown.view}
+          />
+        )}
       </div>
       <div className="dv-body">
         {wide || !mapView ? (
@@ -561,6 +552,16 @@ export function DiscoverView({
           </div>
         )}
       </div>
+      {mapGone ? null : (
+        // Phones: the page's one floating action swaps list and map.
+        <FloatingAction
+          className="dv-fab"
+          collapsed={false}
+          icon={<Icon name={mapView ? "layout" : "map"} />}
+          label={mapView ? "Show list" : "Show map"}
+          onClick={() => showAs(mapView ? "list" : "map")}
+        />
+      )}
     </div>
   );
 }

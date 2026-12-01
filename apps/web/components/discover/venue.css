@@ -1,0 +1,734 @@
+/*
+ * The venue page (`vn-*`), public and signed in (SITE-4, Tideline 5): the
+ * photograph across the page with soft corners, the name alone on white,
+ * court time as pills you tap with the booking summary floating beside
+ * them, the light today on Golden hour with the sun's arc on glass, games
+ * and coaches on hairlines, and getting there. Imported by the two venue
+ * pages only, with map.css. Tokens only (literal lengths are drawn sizes
+ * and layout maxima), the `site` layer, no imports, no important flag.
+ */
+@layer ui-sdk, tideline, site;
+
+@layer site {
+  .td {
+    .vn-main-wrap {
+      display: block;
+      padding-bottom: clamp(56px, 8vw, 112px);
+    }
+
+    .vn {
+      display: grid;
+      min-width: 0;
+    }
+
+    /* ---------- The photograph ---------- */
+
+    .vn-photo {
+      margin: var(--td-space-3) 0 0;
+
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 3;
+        border-radius: var(--td-radius-panel);
+        object-fit: cover;
+
+        @media (min-width: 760px) {
+          aspect-ratio: 21 / 9;
+        }
+      }
+    }
+
+    /* No photograph: a quiet First light band with the club's mark. */
+    .vn-photo__none {
+      display: grid;
+      min-height: 200px;
+      place-content: center;
+      justify-items: center;
+      gap: var(--td-space-3);
+      padding: var(--td-space-6);
+
+      @media (min-width: 760px) {
+        min-height: 300px;
+      }
+    }
+
+    .vn-photo__caption {
+      color: var(--td-text-2);
+      font: 400 14px/1.4 var(--td-font-ui);
+    }
+
+    /* ---------- The body: one column, the booking card beside it ---------- */
+
+    .vn-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 820px;
+
+      > * {
+        grid-column: 1;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .vn-body[data-book] {
+        grid-template-columns: minmax(0, 1fr) 380px;
+        column-gap: clamp(48px, 6vw, 88px);
+        max-width: none;
+
+        /* The booking's pickers sit in the column; its card beside it. */
+        .vn-book {
+          display: contents;
+        }
+
+        .vn-book__pickers {
+          grid-column: 1;
+        }
+
+        .vn-book__card {
+          position: sticky;
+          inset-block-start: calc(
+            var(--site-header-height, 68px) + var(--td-space-6)
+          );
+          grid-column: 2;
+          grid-row: 1 / span 12;
+          align-self: start;
+          margin-block-start: 40px;
+          border: 0;
+          box-shadow: var(--td-shadow-floating);
+        }
+
+        .vn-book__more {
+          grid-column: 1;
+        }
+      }
+    }
+
+    .vn-head {
+      display: grid;
+      gap: var(--td-space-4);
+      justify-items: start;
+      padding-block-start: var(--td-space-8);
+
+      @media (min-width: 760px) {
+        padding-block-start: 40px;
+      }
+    }
+
+    .vn-club {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      margin: 0;
+      color: var(--td-text-2);
+      font: 400 15px/1.4 var(--td-font-ui);
+    }
+
+    .vn-sec,
+    .vn-book__pickers {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-4);
+      min-width: 0;
+      margin-block-start: 56px;
+
+      @media (min-width: 760px) {
+        margin-block-start: 72px;
+      }
+    }
+
+    .vn-h2 {
+      margin: 0;
+      font: 400 clamp(26px, 2.4vw, 32px) / 1.15 var(--td-font-brand);
+      letter-spacing: -0.02em;
+    }
+
+    .vn-quiet {
+      display: grid;
+      gap: var(--td-space-2);
+      justify-items: start;
+      color: var(--td-text-2);
+
+      p {
+        margin: 0;
+      }
+    }
+
+    /* ---------- Court time ---------- */
+
+    .vn-book__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--td-space-2) var(--td-space-4);
+    }
+
+    .vn-book__row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3);
+    }
+
+    .vn-book__label {
+      margin: var(--td-space-2) 0 0;
+      font: 500 15px/22px var(--td-font-ui);
+    }
+
+    .vn-grid {
+      display: grid;
+      gap: var(--td-space-4);
+    }
+
+    .vn-grid__court {
+      display: grid;
+      gap: var(--td-space-2);
+
+      @media (min-width: 560px) {
+        grid-template-columns: 96px minmax(0, 1fr);
+        align-items: center;
+        gap: var(--td-space-3);
+      }
+    }
+
+    .vn-grid__name {
+      font: 500 14px/20px var(--td-font-ui);
+    }
+
+    .vn-times {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--td-space-2);
+
+      @media (min-width: 560px) {
+        display: flex;
+        flex-wrap: wrap;
+      }
+    }
+
+    .vn-time,
+    .vn-times__ghost {
+      height: 44px;
+      min-width: 0;
+      border-radius: var(--td-radius-pill);
+
+      @media (min-width: 560px) {
+        min-width: 92px;
+      }
+    }
+
+    .vn-times__ghost {
+      background: var(--td-surface-subtle);
+    }
+
+    /* A free hour is a pill you tap; the chosen one fills with ink. */
+    .vn-time {
+      display: inline-grid;
+      place-items: center;
+      padding: 0 var(--td-space-3);
+      border: 0;
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line-strong);
+      color: var(--td-text);
+      font: 500 13px/1 var(--td-font-ui);
+      white-space: nowrap;
+      cursor: pointer;
+      transition:
+        background-color var(--td-duration-quick) var(--td-ease-ui),
+        color var(--td-duration-quick) var(--td-ease-ui),
+        box-shadow var(--td-duration-quick) var(--td-ease-ui);
+
+      &:hover {
+        box-shadow: inset 0 0 0 1.5px var(--td-text);
+      }
+
+      &[aria-pressed="true"] {
+        background: var(--td-action);
+        box-shadow: none;
+        color: var(--td-on-action);
+      }
+
+      &:focus-visible {
+        box-shadow:
+          inset 0 0 0 1.5px var(--td-text),
+          var(--td-focus-ring);
+        outline: none;
+      }
+
+      /* Not free at this court: struck through, not a control. */
+      &[data-taken] {
+        background: var(--td-surface-subtle);
+        box-shadow: none;
+        color: var(--td-text-3);
+        cursor: default;
+      }
+    }
+
+    .vn-book__all {
+      justify-self: start;
+      min-height: 44px;
+    }
+
+    .vn-book__empty {
+      display: grid;
+      justify-items: start;
+      gap: var(--td-space-3);
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .vn-forming {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .vn-forming__list,
+    .vn-players {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .vn-players {
+      gap: var(--td-space-2);
+    }
+
+    .vn-forming__item {
+      display: grid;
+      grid-template-columns: 80px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--td-space-3);
+      padding-block: var(--td-space-4);
+      border-bottom: 1px solid var(--td-line);
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .vn-forming__time {
+      font: 300 22px/1 var(--td-font-ui);
+      letter-spacing: -0.02em;
+    }
+
+    .vn-forming__title {
+      font: 500 15px/22px var(--td-font-ui);
+    }
+
+    /* The booking summary: the only thing on the page with a shadow, and
+       only where it floats (beside the pickers on wide screens). */
+    .vn-book__card {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-4);
+      min-width: 0;
+      margin-block-start: var(--td-space-6);
+      padding: var(--td-space-6);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-panel);
+      background: var(--td-surface);
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .vn-book__choice {
+      font: 400 clamp(22px, 2vw, 26px) / 1.2 var(--td-font-brand);
+      letter-spacing: -0.02em;
+    }
+
+    .vn-kv {
+      display: grid;
+      margin: 0;
+
+      > div {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--td-space-4);
+        padding-block: var(--td-space-3);
+        border-bottom: 1px solid var(--td-line);
+        font: 400 14.5px/1.4 var(--td-font-ui);
+      }
+
+      dt {
+        color: var(--td-text-2);
+      }
+
+      dd {
+        margin: 0;
+        text-align: end;
+      }
+    }
+
+    .vn-book__actions {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .vn-book__notice {
+      margin: 0;
+      padding: var(--td-space-3) var(--td-space-4);
+      border-radius: var(--td-radius-field);
+      background: var(--td-info-wash);
+      color: var(--td-text);
+      font: var(--td-type-body);
+    }
+
+    .vn-book__more {
+      margin-block-start: var(--td-space-4);
+    }
+
+    @media (min-width: 760px) {
+      .td-fbar.vn-fbar {
+        display: none;
+      }
+    }
+
+    /* Room under the page for the bar on phones. */
+    @media (max-width: 759.98px) {
+      .vn-main-wrap:has(.vn-fbar:not([data-concealed])) {
+        padding-block-end: 120px;
+      }
+    }
+
+    /* ---------- The light today ---------- */
+
+    .vn-light {
+      display: grid;
+      gap: var(--td-space-6);
+      padding: var(--td-space-6) var(--td-space-5);
+
+      @media (min-width: 900px) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+        align-items: center;
+        gap: var(--td-space-8);
+        padding: 40px;
+      }
+    }
+
+    .vn-light__copy {
+      display: grid;
+      gap: var(--td-space-3);
+      align-content: start;
+
+      p {
+        margin: 0;
+        max-width: 40ch;
+        color: var(--td-ink-2, var(--td-text-2));
+        font: 400 16px/1.5 var(--td-font-ui);
+      }
+    }
+
+    .vn-light__credit {
+      font-size: 13px;
+    }
+
+    .vn-light__pane {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-5);
+    }
+
+    .vn-sunarc {
+      display: block;
+      width: 100%;
+      stroke-width: 1.75;
+    }
+
+    .vn-sunarc__faint {
+      stroke: color-mix(in srgb, var(--td-on-sf) 50%, transparent);
+    }
+
+    .vn-sunarc__path {
+      stroke: var(--td-on-sf);
+    }
+
+    .vn-sunarc__sun {
+      fill: var(--td-on-sf);
+    }
+
+    /* ---------- Rows: games and coaches here ---------- */
+
+    .vn-rows {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--td-line);
+      list-style: none;
+    }
+
+    .vn-row {
+      position: relative;
+      display: grid;
+      grid-template-columns: 84px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--td-space-4);
+      padding-block: var(--td-space-4);
+      border-bottom: 1px solid var(--td-line);
+    }
+
+    .vn-row__when {
+      display: grid;
+      gap: 3px;
+
+      time,
+      > span {
+        font: 300 26px/1 var(--td-font-ui);
+        letter-spacing: -0.02em;
+      }
+
+      small {
+        color: var(--td-text-2);
+        font: 400 12.5px/1.2 var(--td-font-ui);
+        letter-spacing: 0;
+      }
+    }
+
+    .vn-row__body {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .vn-row__link {
+      color: var(--td-text);
+      font: 500 16px/1.35 var(--td-font-ui);
+      text-decoration: none;
+      overflow-wrap: anywhere;
+
+      &::after {
+        position: absolute;
+        inset: 0;
+        content: "";
+      }
+
+      &:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      &:focus-visible {
+        outline: none;
+
+        &::after {
+          border-radius: var(--td-radius-field);
+          box-shadow: var(--td-focus-ring);
+        }
+      }
+    }
+
+    .vn-row__detail {
+      color: var(--td-text-2);
+      font: 400 14px/1.4 var(--td-font-ui);
+    }
+
+    .vn-row__act {
+      display: inline-flex;
+      min-height: 36px;
+      align-items: center;
+      padding: 0 var(--td-space-4);
+      border-radius: var(--td-radius-pill);
+      box-shadow: inset 0 0 0 1px var(--td-line-strong);
+      font: 500 14px/1 var(--td-font-ui);
+    }
+
+    .vn-row:hover .vn-row__act {
+      box-shadow: inset 0 0 0 1.5px var(--td-text);
+    }
+
+    .vn-row--person {
+      grid-template-columns: 48px minmax(0, 1fr) auto;
+    }
+
+    .vn-row__mark {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+
+      img {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        object-fit: cover;
+      }
+    }
+
+    /* ---------- Getting there ---------- */
+
+    .vn-there__place {
+      margin: 0;
+      font: 400 17px/1.5 var(--td-font-ui);
+    }
+
+    .vn-there__links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2) var(--td-space-6);
+      margin: 0;
+    }
+
+    .vn-map {
+      height: clamp(260px, 32vw, 360px);
+      margin-block-start: var(--td-space-2);
+    }
+
+    /* ---------- The review sheet ---------- */
+
+    .vn-price {
+      margin: 0;
+      font: 600 15px/22px var(--td-font-ui);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .vn-court {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: var(--td-space-3);
+      align-items: center;
+      min-height: 56px;
+      padding: var(--td-space-3) var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+      cursor: pointer;
+
+      &:has(input:checked) {
+        border-color: var(--td-action);
+      }
+
+      &:has(input:focus-visible) {
+        box-shadow: var(--td-focus-ring);
+      }
+    }
+
+    .vn-court__radio {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      accent-color: var(--td-action);
+    }
+
+    .vn-court__text {
+      display: grid;
+      min-width: 0;
+    }
+
+    /* The review sheet. */
+    .vn-review {
+      form {
+        display: grid;
+        gap: var(--td-space-5);
+      }
+    }
+
+    .vn-review__facts {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+
+      div {
+        display: grid;
+        grid-template-columns: 72px minmax(0, 1fr);
+        gap: var(--td-space-3);
+      }
+
+      dt {
+        color: var(--td-text-3);
+        font: var(--td-type-meta);
+      }
+
+      dd {
+        margin: 0;
+        font-weight: 600;
+      }
+    }
+
+    .vn-review__group {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .vn-review__line {
+      margin: 0;
+      color: var(--td-text-2);
+    }
+
+    .vn-players__item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 40px;
+      padding-inline: var(--td-space-3);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-subtle);
+    }
+
+    .vn-players__remove {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      border: 0;
+      background: none;
+      color: var(--td-text-2);
+      cursor: pointer;
+    }
+
+    .vn-invite {
+      display: flex;
+      gap: var(--td-space-2);
+      align-items: center;
+
+      > :first-child {
+        flex: 1;
+      }
+    }
+
+    .vn-policy {
+      max-height: 160px;
+      overflow: auto;
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      font: var(--td-type-body);
+
+      &:focus-visible {
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    .vn-review__total {
+      display: grid;
+      gap: var(--td-space-1);
+    }
+
+    .vn-review__amount {
+      font: 600 26px/32px var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .vn-light .vn-h2 {
+      color: var(--td-ink);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .td {
+      .vn-time {
+        transition-duration: var(--td-duration-fade-reduced);
+      }
+    }
+  }
+}

@@ -83,10 +83,10 @@ test.describe("VI-2 Look around without an account", () => {
       .click();
     await expectPageReady(page, "Manhattan Beach Pier");
     await expect(
-      page.getByRole("heading", { level: 2, name: "Book a court" }),
+      page.getByRole("heading", { level: 2, name: "Games here this week" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { level: 2, name: "On this week" }),
+      page.getByRole("heading", { level: 2, name: "Getting there" }),
     ).toBeVisible();
   });
   test("VI-2.8 Booking from a club's offering asks the visitor to sign in and returns them to its checkout", async ({

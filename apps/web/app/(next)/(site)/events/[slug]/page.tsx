@@ -1,4 +1,5 @@
 import "../../detail.css";
+import "../../event-detail.css";
 import "@/components/live/live.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";

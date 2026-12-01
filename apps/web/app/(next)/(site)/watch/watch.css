@@ -1,0 +1,160 @@
+/*
+ * The watch page (`/watch/[videoId]`): the title, the video in a rounded
+ * Night court panel with its score and private overlays, and its details.
+ * Rows, tiles and the conversation are components/public/public.css.
+ * Tokens only; the `site` layer; no legacy sheet, no important flag.
+ */
+@layer site {
+  .td {
+    .pub-whero {
+      display: grid;
+      gap: var(--td-space-6);
+      padding-block-start: var(--td-space-8);
+
+      @media (min-width: 900px) {
+        padding-block-start: 48px;
+      }
+
+      .td-section-headline--page {
+        max-width: 22ch;
+        font-size: clamp(36px, 4.4vw, 64px);
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .pub-whero__copy {
+      display: grid;
+      gap: var(--td-space-4);
+
+      .pub-byline a {
+        color: var(--td-text);
+        font-weight: 500;
+      }
+    }
+
+    .pub-whero__facts {
+      display: grid;
+      gap: var(--td-space-4);
+      justify-items: start;
+
+      .pub-facts {
+        width: 100%;
+      }
+
+      .pub-facts a {
+        color: var(--td-text);
+      }
+    }
+
+    .pub-player {
+      padding: clamp(8px, 1vw, 12px);
+    }
+
+    .pub-player__frame {
+      position: relative;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--td-radius-card);
+      background: var(--td-brand-night-court);
+
+      iframe,
+      video {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: var(--td-brand-night-court);
+      }
+    }
+
+    .pub-player__none {
+      display: grid;
+      place-items: center;
+      height: 100%;
+      margin: 0;
+      color: var(--td-on-sf-muted);
+    }
+
+    /* The score at this moment, solid (not glass: it sits on moving video). */
+    .pub-player__score,
+    .pub-player__health {
+      position: absolute;
+      margin: 0;
+      padding: var(--td-space-2) var(--td-space-3);
+      border-radius: var(--td-radius-field);
+      background: color-mix(
+        in srgb,
+        var(--td-brand-night-court) 86%,
+        transparent
+      );
+      color: var(--td-on-sf);
+      font-size: 13px;
+      pointer-events: none;
+    }
+
+    .pub-player__score {
+      inset-block-start: var(--td-space-3);
+      inset-inline-start: var(--td-space-3);
+      display: grid;
+      gap: 2px;
+      min-width: 180px;
+    }
+
+    .pub-player__set {
+      margin: 0;
+      color: var(--td-on-sf-muted);
+      font-size: 12px;
+    }
+
+    .pub-player__team {
+      display: grid;
+      grid-template-columns: 10px minmax(0, 1fr) auto 28px;
+      gap: var(--td-space-2);
+      align-items: center;
+      margin: 0;
+
+      b {
+        text-align: end;
+        font-weight: 600;
+      }
+    }
+
+    .pub-player__serve {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--td-radius-pill);
+
+      &[data-serving] {
+        background: var(--td-on-sf);
+      }
+    }
+
+    .pub-player__name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pub-player__sets {
+      color: var(--td-on-sf-muted);
+    }
+
+    .pub-player__health {
+      inset-block-start: var(--td-space-3);
+      inset-inline-end: var(--td-space-3);
+      display: grid;
+
+      small {
+        color: var(--td-on-sf-muted);
+        font-size: 12px;
+      }
+    }
+
+    @media (max-width: 559.98px) {
+      .pub-player__score {
+        min-width: 150px;
+        font-size: 12px;
+      }
+    }
+  }
+}

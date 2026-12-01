@@ -1,0 +1,279 @@
+/*
+ * A coach's public profile (Tideline 5, board "Coach page"). Imported by the
+ * coach route only, after detail.css (the shared frame). Tokens only, the
+ * `site` layer. The openings card is the page's one floating thing (the
+ * only shadow), and only on wide screens; on phones it is in the flow.
+ */
+@layer site {
+  .td {
+    .co-top {
+      display: grid;
+      gap: var(--td-space-10);
+      padding-block-start: clamp(20px, 3vw, 40px);
+
+      @media (min-width: 1000px) {
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+        gap: var(--td-space-10) clamp(48px, 6vw, 96px);
+        align-items: start;
+      }
+    }
+
+    .co-hero {
+      display: grid;
+      gap: var(--td-space-4);
+      justify-items: start;
+      min-width: 0;
+
+      .td-section-headline {
+        margin-block-start: var(--td-space-2);
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .co-byline {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      margin: 0;
+      color: var(--td-text);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .co-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      margin: var(--td-space-1) 0 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        padding: 0 var(--td-space-4);
+        border-radius: var(--td-radius-pill);
+        box-shadow: inset 0 0 0 1px var(--td-line-strong);
+        color: var(--td-text);
+        font-size: 14px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+    }
+
+    /* ---------- Next openings ---------- */
+
+    .co-openings {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+
+      @media (min-width: 1000px) {
+        position: sticky;
+        inset-block-start: calc(var(--site-header-height) + var(--td-space-6));
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        padding: var(--td-space-6);
+        border-radius: var(--td-radius-card);
+        background: var(--td-surface);
+        box-shadow: var(--td-shadow-float);
+      }
+
+      .site-meta {
+        margin-block-start: calc(var(--td-space-2) * -1);
+      }
+    }
+
+    .co-slots {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--td-space-2);
+      margin: var(--td-space-2) 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .co-slot {
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 2px;
+      min-height: 64px;
+      padding: var(--td-space-2) var(--td-space-1);
+      border-radius: var(--td-radius-field);
+      box-shadow: inset 0 0 0 1px var(--td-line-strong);
+      color: var(--td-text);
+      font-size: 13px;
+      line-height: 1.3;
+      text-align: center;
+      text-decoration: none;
+      transition:
+        background-color var(--td-duration-hover) var(--td-ease-ui),
+        box-shadow var(--td-duration-hover) var(--td-ease-ui);
+
+      > span:first-child {
+        color: var(--td-text-2);
+      }
+
+      strong {
+        font-size: 16px;
+      }
+
+      &:hover {
+        box-shadow: inset 0 0 0 1px var(--td-text);
+      }
+
+      &[aria-current] {
+        background: var(--td-action);
+        box-shadow: none;
+        color: var(--td-on-action);
+
+        > span:first-child {
+          color: inherit;
+        }
+      }
+
+      &:focus-visible {
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    .co-kv {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--td-space-1) var(--td-space-3);
+      margin: var(--td-space-2) 0 0;
+      padding-block: var(--td-space-3);
+      border-bottom: 1px solid var(--td-line);
+      color: var(--td-text-2);
+      font-size: 14px;
+    }
+
+    .co-openings__message {
+      justify-self: center;
+    }
+
+    .co-openings .td-btn {
+      margin-block-start: var(--td-space-2);
+    }
+
+    .co-photo {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--td-radius-card);
+
+      img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      @media (min-width: 1000px) {
+        grid-column: 1;
+      }
+    }
+
+    /* ---------- Ways to train, hours, events, clubs: hairline rows ---------- */
+
+    .co-rows {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border-bottom: 1px solid var(--td-line);
+
+      > li {
+        border-top: 1px solid var(--td-line);
+      }
+    }
+
+    .co-way,
+    .co-event,
+    .co-club {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: var(--td-space-4);
+      align-items: center;
+      min-height: 72px;
+      padding-block: var(--td-space-4);
+      color: var(--td-text);
+      text-decoration: none;
+    }
+
+    .co-way > svg {
+      color: var(--td-text-2);
+    }
+
+    .co-way__what {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+
+      a {
+        color: inherit;
+        text-decoration: none;
+
+        &:hover {
+          text-decoration: underline;
+          text-decoration-thickness: 1px;
+          text-underline-offset: 4px;
+        }
+      }
+    }
+
+    .co-way__price {
+      text-align: end;
+    }
+
+    .co-event,
+    .co-club {
+      &:hover :is(strong, .site-h4) {
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+      }
+
+      &:focus-visible {
+        border-radius: var(--td-radius-xs);
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    .co-event > .club-num {
+      min-width: 92px;
+      color: var(--td-text-2);
+      font-size: 14px;
+    }
+
+    .co-hours {
+      display: grid;
+      gap: 0 var(--td-space-8);
+      margin: 0;
+
+      @media (min-width: 760px) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      div {
+        display: grid;
+        gap: 2px;
+        padding-block: var(--td-space-4);
+        border-top: 1px solid var(--td-line);
+      }
+
+      dt {
+        font-weight: 600;
+      }
+
+      dd {
+        margin: 0;
+        color: var(--td-text-2);
+      }
+    }
+  }
+}

@@ -35,6 +35,7 @@ export const publicWeb: SurfaceContract = {
     "apps/web/app/(next)/",
     "apps/web/components/site/",
     "apps/web/components/legal/",
+    "apps/web/components/public/",
   ],
   checks: [
     ...[
@@ -96,6 +97,43 @@ export const publicWeb: SurfaceContract = {
     },
     { kind: "absent", path: "apps/web/app/layout.tsx" },
     { kind: "absent", path: "apps/web/app/page.tsx" },
+    // SITE-V2B: the public player, match, live and watch pages moved out
+    // of (legacy) at the same addresses; their old parts are deleted.
+    ...[
+      "apps/web/app/(legacy)/players/[handle]/page.tsx",
+      "apps/web/app/(legacy)/matches/[matchId]/page.tsx",
+      "apps/web/app/(legacy)/live/[matchId]/page.tsx",
+      "apps/web/app/(legacy)/watch/[videoId]/page.tsx",
+      "apps/web/components/player-follow-button.tsx",
+      "apps/web/components/partnership-history-card.tsx",
+      "apps/web/components/rating-trend-chart.tsx",
+      "apps/web/components/pro-stat-trend-chart.tsx",
+      "apps/web/components/match-journal-panel.tsx",
+      "apps/web/components/public-live-score.tsx",
+    ].map((path) => ({
+      kind: "absent" as const,
+      path,
+      message:
+        "Player, match, live and watch pages live in app/(next)/(site) on components/public; the old page and its parts are deleted",
+    })),
+    {
+      kind: "treeExcludes",
+      root: "apps/web/components/public",
+      values: [...legacySheets, "lucide-react"],
+      message:
+        "components/public renders in app/(next): design-system parts and @duna/ui icons only",
+    },
+    ...(
+      [
+        ["players/[handle]", "canonical"],
+        ["matches/[matchId]", "canonical"],
+      ] as const
+    ).map(([route, value]) => ({
+      kind: "includes" as const,
+      file: `apps/web/app/(next)/(site)/${route}/page.tsx`,
+      values: [value, '"text/markdown"', "application/ld+json"],
+      message: `/${route} keeps its canonical address, Markdown companion and structured data`,
+    })),
     {
       kind: "includes",
       file: "apps/web/app/(next)/(site)/legal/layout.tsx",
@@ -112,7 +150,7 @@ export const publicWeb: SurfaceContract = {
     {
       // Tideline 5: on a phone the page's one dark button floats.
       kind: "includes",
-      file: "apps/web/components/site/site-fab.tsx",
+      file: "apps/web/components/site/site-fab-action.tsx",
       values: ["<FloatingAction", 'className="site-fab"'],
       message:
         "The site's phone action is the design system's FloatingAction (docs/design/tideline-5.md)",

@@ -1,4 +1,5 @@
 import "../../../../detail.css";
+import "../../../club.css";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";

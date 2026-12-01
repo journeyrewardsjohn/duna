@@ -3,6 +3,7 @@ import "./add-score.css";
 
 import { ADD_SCORE_DRAFT_COOKIE, type AddScoreReadResult } from "@duna/api";
 import { log } from "@duna/observability";
+import { SectionHeadline } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -78,10 +79,10 @@ export default async function AddScorePage({
   return (
     <main className="as-page" id="main" tabIndex={-1}>
       <section aria-labelledby="as-title" className="site-wrap as-hero">
-        <h1 className="site-display as-hero__title" id="as-title">
+        <SectionHeadline className="td-rise" id="as-title" level={1}>
           Add a score. See where you start.
-        </h1>
-        <p className="site-lead as-hero__lead">
+        </SectionHeadline>
+        <p className="site-lead td-rise">
           Tell us where you played and how it went. See what the result would do
           for your Sand Rating, then save it to your name.
         </p>
