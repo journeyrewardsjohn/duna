@@ -106,6 +106,7 @@ export default async function CatalogCheckoutPage({
         </div>
       </Surface>
       <CatalogCheckoutPanel
+        club={{ catalog: storefront.catalog, venues: storefront.venues }}
         dunaServiceFeeWaived={playerSettings?.dunaPlus.active ?? false}
         initialCheckoutSessionId={
           query.checkout === "success" ? query.session_id : undefined

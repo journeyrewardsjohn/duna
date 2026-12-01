@@ -56,6 +56,7 @@ export {
   cardPassBack,
   clubMembershipStatus,
   clubSummaryCard,
+  creditsFact,
   defaultCardArt,
   DUNA_ART_SET,
   formatCardDate,

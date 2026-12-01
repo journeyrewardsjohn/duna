@@ -9,6 +9,7 @@ import { formatMoney } from "@duna/core";
 import {
   assignWalletArt,
   clubSummaryCard,
+  creditsFact,
   formatCardDate,
   orderWalletCards,
   type ClubWalletSummary,
@@ -110,6 +111,8 @@ export interface ClubSheet {
   readonly credits?: {
     readonly count: number;
     readonly expiry?: string;
+    /** Where "Add credits" leads: the club's own credit packs. */
+    readonly addHref?: string;
   };
   readonly upcoming: readonly SheetRow[];
   readonly recent: readonly SheetRow[];
@@ -286,10 +289,12 @@ function clubSheet(
     clubHref,
     planLine: planLine(summary, tz),
     ...(banner ? { banner } : {}),
-    ...(summary.credits > 0 || summary.nextExpirationAt
+    // Always shown, a zero balance too: it is where "Add credits" lives.
+    ...(summary.status !== "closed"
       ? {
           credits: {
             count: summary.credits,
+            addHref: `${clubHref}#join`,
             ...(summary.nextExpirationAt && summary.nextExpiringCredits
               ? {
                   expiry: `${summary.nextExpiringCredits} expire ${date(summary.nextExpirationAt, tz, true)}`,
@@ -351,10 +356,7 @@ export function buildWalletModel(input: WalletModelInput): WalletModel {
         chip: "Junior",
         status: "active",
         number: null,
-        fact: {
-          kind: "credits",
-          text: `${row.dependentCredits} credit${row.dependentCredits === 1 ? "" : "s"}`,
-        },
+        fact: creditsFact(row.dependentCredits),
         pass: null,
       });
       sheets[row.organizationId] = {

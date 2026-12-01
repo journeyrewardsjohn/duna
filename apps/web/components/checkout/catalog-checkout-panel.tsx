@@ -26,10 +26,17 @@ import {
   NotConfigured,
   Progress,
 } from "@duna/ui/tideline";
+import { payButton, type CheckoutRequirement } from "@duna/tideline-core/pay-button";
+import {
+  creditChange,
+  purchaseConfirmation,
+  type ConfirmationClub,
+} from "@duna/tideline-core/purchase-confirmation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import {
   catalogOfferEligibilityAction,
   catalogCheckoutStatusAction,
+  clubCreditsAction,
   startCatalogCheckoutAction,
 } from "@/app/(next)/(site)/clubs/[slug]/products/[productSlug]/checkout/actions";
 import { catalogAuthenticationHref } from "@/lib/catalog-auth";
@@ -39,7 +46,21 @@ import {
   saveCatalogCheckoutResumeIntent,
   type CatalogCheckoutResumeIntent,
 } from "@/lib/catalog-checkout-resume";
+import { offeringIncludes } from "@/components/club/offers";
 import { WaiverSignaturePanel } from "@/components/waiver/waiver-signature-panel";
+import {
+  calendarHref,
+  directionsHref,
+  nextStepHref,
+} from "./confirmation-links";
+import {
+  PurchaseConfirmation,
+  type ConfirmationCredits,
+} from "./purchase-confirmation";
+
+/** The balance before a purchase, kept across the trip to the payment page. */
+const creditsBeforeKey = (organizationId: string) =>
+  `duna:credits-before:${organizationId}`;
 
 function money(amountMinor: number, currency: string): string {
   return new Intl.NumberFormat("en-US", {
@@ -149,7 +170,21 @@ export function CatalogCheckoutPanel({
   membershipOffers,
   itemWaiverRequirements,
   membershipWaiverRequirements = [],
+  club,
 }: {
+  /** The club's offers and venues, for where a confirmation leads. */
+  readonly club: ConfirmationClub & {
+    readonly catalog: readonly PublicCatalogItem[];
+    readonly venues: readonly {
+      readonly id: string;
+      readonly name: string;
+      readonly courtCount: number;
+      readonly latitude?: number;
+      readonly longitude?: number;
+      readonly addressLine1?: string;
+      readonly locality?: string;
+    }[];
+  };
   readonly item: PublicCatalogItem;
   readonly organization: {
     readonly id: string;
@@ -203,6 +238,18 @@ export function CatalogCheckoutPanel({
   const [customerPaymentSchedule, setCustomerPaymentSchedule] = useState<
     CustomerPaymentSchedule | undefined
   >();
+  // The requirement the pay button last pointed at, to outline and say.
+  const [pointed, setPointed] = useState<{
+    readonly id: string;
+    readonly nonce: number;
+  }>();
+  const [completedOrderId, setCompletedOrderId] = useState<string>();
+  const [bookedSession, setBookedSession] = useState<{
+    readonly startsAt: string;
+    readonly endsAt: string;
+    readonly timezone: string;
+  }>();
+  const [credits, setCredits] = useState<ConfirmationCredits>();
   const [isPending, startTransition] = useTransition();
   const variantSelectId = useId();
   const sessionSelectId = useId();
@@ -413,6 +460,9 @@ export function CatalogCheckoutPanel({
         setCustomerPaymentSchedule(response.status.paymentSchedule);
         if (response.status.complete) {
           setComplete(true);
+          setCompletedOrderId(response.status.orderId);
+          setBookedSession(response.status.session);
+          void showCreditChange();
           setCompletionMode("purchase");
           setNotice(
             response.status.paymentSchedule
@@ -538,6 +588,37 @@ export function CatalogCheckoutPanel({
     window.location.assign(authenticationHref);
   };
 
+  /** The club balance before this purchase, for the roll afterwards. */
+  const rememberCreditsBefore = () => {
+    try {
+      window.sessionStorage.setItem(
+        creditsBeforeKey(organization.id),
+        String(walletCredits),
+      );
+    } catch {
+      // Without storage the confirmation simply shows no roll.
+    }
+  };
+  /** Reads the server's balance now and rolls from the remembered one. */
+  const showCreditChange = async () => {
+    let before: number | undefined;
+    try {
+      const stored = window.sessionStorage.getItem(
+        creditsBeforeKey(organization.id),
+      );
+      window.sessionStorage.removeItem(creditsBeforeKey(organization.id));
+      before = stored === null ? undefined : Number(stored);
+    } catch {
+      before = undefined;
+    }
+    const after = await clubCreditsAction(organization.id);
+    const change = creditChange({
+      before: Number.isFinite(before) ? before : undefined,
+      after: after.ok ? after.credits : undefined,
+    });
+    if (change) setCredits({ clubName: organization.name, ...change });
+  };
+
   const startMembershipCheckout = (resuming = false) => {
     if (!membershipOffer || !membershipVariant || !membershipPrice) return;
     if (!resuming) setNotice(undefined);
@@ -626,10 +707,18 @@ export function CatalogCheckoutPanel({
         return;
       }
       if (response.result.checkoutUrl) {
+        rememberCreditsBefore();
         window.location.assign(response.result.checkoutUrl);
         return;
       }
       setComplete(true);
+      setCompletedOrderId(response.result.orderId);
+      const booked = item.upcomingOccurrences.find(
+        (occurrence) => occurrence.key === occurrenceId,
+      );
+      if (fixedSession && booked) setBookedSession(booked);
+      rememberCreditsBefore();
+      void showCreditChange();
       setResumingCheckout(false);
       setCompletionMode(
         response.result.mode === "cash-reservation"
@@ -694,6 +783,102 @@ export function CatalogCheckoutPanel({
   const blocked =
     (membershipStep ? !canStartMembership : !canPurchase) ||
     (Boolean(membershipDisclosure) && !membershipPolicyAccepted);
+  // What the buyer still has to choose or agree to. The button is never
+  // silently off for these: it says which one, and a tap leads to it.
+  const requirements: readonly CheckoutRequirement[] = membershipStep
+    ? [
+        {
+          id: "add-membership",
+          name: membershipOffer?.title ?? "the membership",
+          kind: "choice",
+          prompt: `Add ${membershipOffer?.title ?? "the membership"} to continue`,
+          satisfied: addMembership,
+        },
+        ...(membershipDisclosure
+          ? [
+              {
+                id: "membership-terms",
+                name: "the membership terms",
+                kind: "agreement" as const,
+                satisfied: membershipPolicyAccepted,
+              },
+            ]
+          : []),
+      ]
+    : [
+        ...(fixedSession
+          ? [
+              {
+                id: "session",
+                name: "a session",
+                kind: "choice" as const,
+                prompt: "Choose a session to continue",
+                satisfied: Boolean(occurrenceId),
+              },
+            ]
+          : []),
+        ...(requiresRecordingConsent
+          ? [
+              {
+                id: "recording",
+                name: "the recording and transcript notice",
+                kind: "agreement" as const,
+                satisfied: recordingConsentAccepted,
+              },
+            ]
+          : []),
+        ...(membershipDisclosure
+          ? [
+              {
+                id: "membership-terms",
+                name: "the membership terms",
+                kind: "agreement" as const,
+                satisfied: membershipPolicyAccepted,
+              },
+            ]
+          : []),
+      ];
+  // What no tap here can fix (payments not set up, no stock, not enough
+  // credits): the button is off and the reason is written under it.
+  const unavailable = membershipStep
+    ? !(
+        membershipOffer &&
+        membershipVariant &&
+        membershipPrice &&
+        organization.paymentsReady
+      )
+    : !(
+        variant &&
+        price &&
+        available &&
+        (!requiresMembership || memberActive) &&
+        (paymentMethod !== "card" || organization.paymentsReady) &&
+        (paymentMethod !== "credit" || walletCredits >= creditTotal) &&
+        (!fixedSession || item.upcomingOccurrences.length > 0)
+      );
+  const readyLabel = membershipIncluded
+    ? "Book with membership"
+    : membershipStep
+      ? "Add membership, then continue"
+      : paymentMethod === "cash"
+        ? "Reserve · pay in person"
+        : paymentMethod === "credit"
+          ? `Use ${creditTotal} credits`
+          : "Continue to payment";
+  const pay = payButton({ requirements, readyLabel });
+  const pointedAt = (id: string) =>
+    pointed?.id === id && pay.target === id ? pointed.nonce : undefined;
+  const required = (id: string) => ({
+    id: `ck-required-${id}`,
+    "data-pointed": pointedAt(id) === undefined ? undefined : "",
+    tabIndex: -1,
+  });
+  const needed = (id: string) =>
+    pointedAt(id) === undefined ? null : (
+      <p className="ck-needed" role="alert">
+        {pay.label}
+      </p>
+    );
   const cardNeedsSetup =
     !organization.paymentsReady &&
     !membershipIncluded &&
@@ -704,7 +889,113 @@ export function CatalogCheckoutPanel({
       ? `${creditTotal} credits`
       : money(checkoutTotal, currency);
 
+  const waiverToSign = (
+    requirementsToSign: readonly WaiverRequirement[],
+  ) =>
+    requirementsToSign.some((requirement) => !requirement.complete) ? (
+      <div className="ck-summary">
+        <WaiverSignaturePanel
+          onSigned={() => window.location.reload()}
+          organizationId={organization.id}
+          requirements={requirementsToSign}
+        />
+      </div>
+    ) : null;
+
+  if (complete) {
+    // The purchase is confirmed: end where it is used, never on the form.
+    const venue = club.venues[0];
+    const confirmation = purchaseConfirmation({
+      item,
+      club,
+      includes: offeringIncludes(item),
+      occurrence: bookedSession
+        ? {
+            startsAt: bookedSession.startsAt,
+            endsAt: bookedSession.endsAt,
+            label: new Intl.DateTimeFormat("en-US", {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+              timeZone: bookedSession.timezone,
+              timeZoneName: "short",
+            }).format(new Date(bookedSession.startsAt)),
+          }
+        : undefined,
+      reserved: completionMode === "cash-reservation",
+    });
+    const booking =
+      confirmation.next.kind === "booking" ? confirmation.next : undefined;
+    const directions = booking && venue ? directionsHref(venue) : undefined;
+    return (
+      <>
+        <PurchaseConfirmation
+          confirmation={confirmation}
+          credits={credits}
+          nextDownload={booking ? `${item.slug}.ics` : undefined}
+          nextHref={
+            booking
+              ? calendarHref({
+                  uid: completedOrderId ?? item.id,
+                  title: `${item.title} · ${organization.name}`,
+                  startsAt: booking.startsAt,
+                  endsAt: booking.endsAt,
+                  location: venue?.name,
+                })
+              : nextStepHref(
+                  confirmation.next,
+                  { slug: organization.slug, catalog: club.catalog },
+                  completedOrderId,
+                )
+          }
+          secondary={[
+            ...(directions
+              ? [{ label: "Directions", href: directions, external: true }]
+              : []),
+            ...(booking
+              ? [{ label: "Your bookings", href: "/app/play" }]
+              : []),
+            {
+              label: `Back to ${organization.name}`,
+              href: `/clubs/${organization.slug}`,
+            },
+          ]}
+        >
+          {notice && completionMode === "cash-reservation" ? (
+            <p className="ck-confirm__label">{notice}</p>
+          ) : null}
+        </PurchaseConfirmation>
+        {customerPaymentSchedule ? (
+          <PaymentScheduleCard schedule={customerPaymentSchedule} />
+        ) : null}
+        {waiverToSign(itemWaiverRequirements)}
+      </>
+    );
+  }
+
   return (
+    <>
+      {membershipComplete && memberActive && membershipOffer ? (
+        <PurchaseConfirmation
+          confirmation={{
+            heading: "You're a member",
+            lines: [
+              ...(membershipOffer.shortSummary
+                ? [membershipOffer.shortSummary]
+                : []),
+              ...offeringIncludes(membershipOffer).slice(0, 4),
+            ],
+            next: {
+              kind: "resume-purchase",
+              itemId: item.id,
+              label: `Continue with ${item.title}`,
+            },
+          }}
+          nextHref="#purchase"
+        />
+      ) : null}
     <section aria-labelledby="ck-purchase" className="ck-summary" id="purchase">
       <header className="ck-between">
         <h2 className="ck-h2" id="ck-purchase">
@@ -776,7 +1067,7 @@ export function CatalogCheckoutPanel({
         </div>
       )}
       {fixedSession && (
-        <div className="td-field">
+        <div className="td-field ck-required" {...required("session")}>
           <label className="td-field__label" htmlFor={sessionSelectId}>
             Choose your session
           </label>
@@ -812,10 +1103,11 @@ export function CatalogCheckoutPanel({
           <p className="td-field__hint" id={`${sessionSelectId}-hint`}>
             Times only appear when the required coaching team is available.
           </p>
+          {needed("session")}
         </div>
       )}
       {requiresRecordingConsent && (
-        <div className="ck-doc">
+        <div className="ck-doc ck-required" {...required("recording")}>
           <Checkbox
             checked={recordingConsentAccepted}
             description="I understand this coaching session is configured to record and transcribe the Google Meet. Duna stores the recording, transcript, AI summary, and action items with this session record."
@@ -824,6 +1116,7 @@ export function CatalogCheckoutPanel({
               setRecordingConsentAccepted(checked === true)
             }
           />
+          {needed("recording")}
         </div>
       )}
       {!membershipIncluded &&
@@ -1012,7 +1305,7 @@ export function CatalogCheckoutPanel({
         </div>
       ) : null}
       {membershipStep && (
-        <div className="ck-doc">
+        <div className="ck-doc ck-required" {...required("add-membership")}>
           <Checkbox
             checked={addMembership}
             description={`Required for this purchase${
@@ -1030,6 +1323,7 @@ export function CatalogCheckoutPanel({
             label={`Add ${membershipOffer?.title ?? `${organization.name} membership`}`}
             onCheckedChange={(checked) => setAddMembership(checked === true)}
           />
+          {needed("add-membership")}
         </div>
       )}
       {item.type === "good" && (
@@ -1113,7 +1407,7 @@ export function CatalogCheckoutPanel({
         <Progress aria-label="Returning to secure checkout" value={null} />
       ) : null}
       {membershipDisclosure && (
-        <div className="ck-doc">
+        <div className="ck-doc ck-required" {...required("membership-terms")}>
           <Checkbox
             checked={membershipPolicyAccepted}
             description={membershipDisclosure}
@@ -1122,6 +1416,7 @@ export function CatalogCheckoutPanel({
               setMembershipPolicyAccepted(checked === true)
             }
           />
+          {needed("membership-terms")}
         </div>
       )}
       {cardNeedsSetup ? (
@@ -1143,9 +1438,21 @@ export function CatalogCheckoutPanel({
                 ? `Uses ${creditTotal} ${organization.name} credits for ${item.title}`
                 : `Continues to payment of ${totalWords} for ${item.title}`
         }
-        disabled={blocked || complete}
+        disabled={unavailable || complete}
         loading={isPending}
         onClick={() => {
+          if (!pay.ready && pay.target) {
+            // Scroll to what is missing, outline it and say what to do.
+            setPointed({ id: pay.target, nonce: Date.now() });
+            const target = document.getElementById(
+              `ck-required-${pay.target}`,
+            );
+            target?.scrollIntoView({ block: "center", behavior: "smooth" });
+            target?.focus({ preventScroll: true });
+            return;
+          }
+          if (blocked) return;
+          setPointed(undefined);
           if (membershipStep) startMembershipCheckout();
           else startCheckout();
         }}
@@ -1158,16 +1465,11 @@ export function CatalogCheckoutPanel({
             ? completionMode === "cash-reservation"
               ? "Reserved"
               : "Purchased"
-            : membershipIncluded
-              ? "Book with membership"
-              : membershipStep
-                ? "Add membership, then continue"
-                : paymentMethod === "cash"
-                  ? "Reserve · pay in person"
-                  : paymentMethod === "credit"
-                    ? `Use ${creditTotal} credits`
-                    : "Continue to payment"}
+            : pay.label}
       </Button>
+      {pay.remaining && !complete ? (
+        <p className="ck-copy">{pay.remaining}</p>
+      ) : null}
       {paymentMethod === "cash" && (
         <p className="ck-copy">
           Duna records a 24-hour reservation. Pay {organization.name} directly
@@ -1179,7 +1481,8 @@ export function CatalogCheckoutPanel({
         walletCredits < creditTotal && (
           <p className="ck-copy" role="status">
             You need {creditTotal - walletCredits} more {organization.name}{" "}
-            credits.
+            credits.{" "}
+            <a href={`/clubs/${organization.slug}#join`}>Add credits</a>
           </p>
         )}
       {membershipStep && !membershipOffer && (
@@ -1202,16 +1505,7 @@ export function CatalogCheckoutPanel({
             ? `${organization.name} credits stay with this club.`
             : `Reserve now; ${organization.name} collects payment in person.`}
       </p>
-      {complete ? (
-        <div className="ck-actions">
-          <Button href="/app/play" variant="secondary">
-            View your plans
-          </Button>
-          <Button href={`/clubs/${organization.slug}`} variant="ghost">
-            Back to {organization.name}
-          </Button>
-        </div>
-      ) : null}
     </section>
+    </>
   );
 }

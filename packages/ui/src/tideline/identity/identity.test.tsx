@@ -124,6 +124,37 @@ describe("MembershipCard", () => {
     expect(words).not.toContain("Check-in pass");
   });
 
+  it("a balance is set large on the face, at zero too, and named for screen readers", () => {
+    const renderer = render(
+      <MembershipCard
+        art={{ source: "set", key: "ocean-teal" }}
+        chip="Annual"
+        club={club}
+        fact={{ kind: "credits", text: "0 credits", count: 0, unit: "credits" }}
+        member="Noa Williams"
+        plan="Annual member"
+        status="active"
+      />,
+    );
+    const count = renderer.root.find(
+      (node) => node.props.className === "td-mcard__balance-count",
+    );
+    const unit = renderer.root.find(
+      (node) => node.props.className === "td-mcard__balance-unit",
+    );
+    expect(count.children).toEqual(["0"]);
+    expect(unit.children).toEqual(["credits"]);
+    // No small fact chip beside it.
+    expect(
+      renderer.root.findAll(
+        (node) => node.props.className === "td-mcard__fact",
+      ),
+    ).toHaveLength(0);
+    expect(
+      renderer.root.find((node) => node.type === "article").props["aria-label"],
+    ).toBe("Sunset Beach Club, Annual member, active, 0 credits");
+  });
+
   it("state is a chip in words; pending has no fact and no number", () => {
     const paused = text(
       render(

@@ -10,6 +10,7 @@ import { formatMoney } from "@duna/core";
 import {
   assignWalletArt,
   clubSummaryCard,
+  creditsFact,
   formatCardDate,
   orderWalletCards,
   type ClubWalletSummary,
@@ -398,10 +399,7 @@ export function buildWalletModel(input: WalletModelInput): WalletModel {
       chip: "Junior",
       status: "active",
       number: null,
-      fact: {
-        kind: "credits",
-        text: `${row.dependentCredits} credit${row.dependentCredits === 1 ? "" : "s"}`,
-      },
+      fact: creditsFact(row.dependentCredits),
       // Needs API: a junior's own pass, readable by their guardian.
       pass: null,
     });

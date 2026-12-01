@@ -219,6 +219,17 @@ function Sheet({
               {sheet.credits.expiry ? ` · ${sheet.credits.expiry}` : ""}
             </span>
           </p>
+          {sheet.credits.addHref ? (
+            <div className="apw-links">
+              <Button
+                data-testid="wallet-add-credits"
+                href={sheet.credits.addHref}
+                size="sm"
+              >
+                Add credits
+              </Button>
+            </div>
+          ) : null}
         </section>
       ) : null}
       <section aria-labelledby="apw-next" className="apw-section">

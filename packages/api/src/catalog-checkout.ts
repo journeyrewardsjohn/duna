@@ -327,6 +327,12 @@ export interface CatalogCheckoutStatus {
   readonly paymentSchedule?: Awaited<
     ReturnType<typeof loadCustomerPaymentSchedule>
   >;
+  /** The session this purchase booked, so a confirmation ends on it. */
+  readonly session?: {
+    readonly startsAt: string;
+    readonly endsAt: string;
+    readonly timezone: string;
+  };
 }
 
 function currency(value: string): CurrencyCode {
@@ -3285,8 +3291,25 @@ export async function getCatalogCheckoutStatus(
     orderId: order.id,
     buyerPersonId: personId,
   });
+  const session = fulfillment?.catalogSessionOccurrenceId
+    ? await database.query.catalogSessionOccurrences.findFirst({
+        where: eq(
+          catalogSessionOccurrences.id,
+          fulfillment.catalogSessionOccurrenceId,
+        ),
+      })
+    : undefined;
   return {
     orderId: order.id,
+    ...(session
+      ? {
+          session: {
+            startsAt: session.startsAt.toISOString(),
+            endsAt: session.endsAt.toISOString(),
+            timezone: session.timezone,
+          },
+        }
+      : {}),
     orderStatus: order.status,
     fulfillmentStatus:
       fulfillment?.status === "held" ||

@@ -217,9 +217,20 @@ export function MembershipCard(props: MembershipCardProps) {
             {meta ? <span className="td-mcard__meta">{meta}</span> : null}
           </span>
           {fact && status !== "pending" ? (
-            <span className="td-mcard__fact" data-kind={fact.kind}>
-              {fact.text}
-            </span>
+            fact.count !== undefined ? (
+              <span
+                className="td-mcard__balance"
+                data-kind={fact.kind}
+                data-testid="mcard-balance"
+              >
+                <span className="td-mcard__balance-count">{fact.count}</span>
+                <span className="td-mcard__balance-unit">{fact.unit}</span>
+              </span>
+            ) : (
+              <span className="td-mcard__fact" data-kind={fact.kind}>
+                {fact.text}
+              </span>
+            )
           ) : null}
         </span>
       )}

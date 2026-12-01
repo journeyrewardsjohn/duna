@@ -130,3 +130,19 @@ export async function catalogCheckoutStatusAction(checkoutSessionId: string) {
     };
   }
 }
+
+/** The signed-in player's credit balance at one club, as the server has it. */
+export async function clubCreditsAction(organizationId: string) {
+  try {
+    const caller = await getServerCaller();
+    const wallets = await caller.player.organizationWallets();
+    return {
+      ok: true as const,
+      credits:
+        wallets.find((wallet) => wallet.organizationId === organizationId)
+          ?.credits ?? 0,
+    };
+  } catch {
+    return { ok: false as const };
+  }
+}

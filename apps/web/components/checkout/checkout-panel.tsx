@@ -30,6 +30,7 @@ import {
   Rise,
   useOnline,
 } from "@duna/ui/tideline";
+import { payButton, type CheckoutRequirement } from "@duna/tideline-core/pay-button";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   checkoutStatusAction,
@@ -368,14 +369,46 @@ export function CheckoutPanel({
         (slot.mode === "duna" && Boolean(slot.personId)) ||
         (slot.mode === "invite" && slot.inviteTarget.trim().length >= 3),
     );
-  const canCheckout =
-    Boolean(
-      purchaseKind === "ticket"
-        ? selectedTicket
-        : selectedParticipantEligibility.eligible,
-    ) &&
-    rosterComplete &&
-    policiesAccepted;
+  // Who or what is being bought must be valid; no tap on this page fixes
+  // that, so the button is off and the page says why.
+  const purchasable = Boolean(
+    purchaseKind === "ticket"
+      ? selectedTicket
+      : selectedParticipantEligibility.eligible,
+  );
+  // What the buyer still has to do here. The button is never silently off
+  // for these: it names the first one and a tap leads to it.
+  const checkoutRequirements: readonly CheckoutRequirement[] = [
+    ...(organizingTeam
+      ? [
+          {
+            id: "team",
+            name: "your team",
+            kind: "choice" as const,
+            prompt: "Complete your team to continue",
+            satisfied: rosterComplete,
+          },
+        ]
+      : []),
+    ...requiredPolicies.map((policy) => ({
+      id: `policy-${policy.id}`,
+      name: policy.title,
+      kind: "agreement" as const,
+      mustRead: policy.kind === "waiver" || Boolean(policy.requireFullScroll),
+      read: readPolicyIds.includes(policy.id),
+      satisfied: acceptedPolicyIds.includes(policy.id),
+    })),
+  ];
+  const [pointed, setPointed] = useState<string>();
+  const pay = payButton({
+    requirements: checkoutRequirements,
+    readyLabel:
+      pricing.totalMinor > 0
+        ? `Continue to payment · ${formatMoney(pricing.totalMinor, price.currency)}`
+        : purchaseKind === "ticket"
+          ? "Confirm free tickets"
+          : "Confirm free registration",
+  });
 
   useEffect(() => {
     const requiredSlots = Math.max(0, selectedTeamSize - 1);
@@ -639,12 +672,23 @@ export function CheckoutPanel({
               />
             )}
           <div className="ck-actions">
+            {/* End where the purchase is used: an entry on the player's
+                own page for this event, tickets and waits in their plans. */}
             <Button
-              href="/app/play"
+              data-testid="event-confirmation-next"
+              href={
+                !ticketPurchase && !waiting
+                  ? `/app/events/${event.slug}`
+                  : "/app/play"
+              }
               iconEnd={<Icon name="chevron-right" />}
               variant="primary"
             >
-              View your plans
+              {ticketPurchase
+                ? "See your tickets"
+                : waiting
+                  ? "View your plans"
+                  : "See your entry"}
             </Button>
             <Button href={`/events/${event.slug}`} variant="secondary">
               Back to the event
@@ -1032,7 +1076,15 @@ export function CheckoutPanel({
         )}
 
         {organizingTeam && (
-          <section aria-labelledby="ck-step-team" className="ck-step">
+          <section
+            aria-labelledby="ck-step-team"
+            className="ck-step ck-required"
+            data-pointed={
+              pointed === "team" && pay.target === "team" ? "" : undefined
+            }
+            id="ck-required-team"
+            tabIndex={-1}
+          >
             <div className="ck-step__head">
               <span aria-hidden="true" className="ck-step__n">
                 3
@@ -1048,6 +1100,11 @@ export function CheckoutPanel({
               your checkout starts; the team confirms when every player joins
               and completes required agreements.
             </p>
+            {pointed === "team" && pay.target === "team" ? (
+              <p className="ck-needed" role="alert">
+                {pay.label}
+              </p>
+            ) : null}
             <ul className="ck-rows">
               <li className="ck-row">
                 <Avatar
@@ -1296,8 +1353,17 @@ export function CheckoutPanel({
                   policy.kind === "waiver" || policy.requireFullScroll;
                 const read = !mustRead || readPolicyIds.includes(policy.id);
                 const accepted = acceptedPolicyIds.includes(policy.id);
+                const pointedHere =
+                  pointed === `policy-${policy.id}` &&
+                  pay.target === pointed;
                 return (
-                  <article className="ck-doc" key={policy.id}>
+                  <article
+                    className="ck-doc ck-required"
+                    data-pointed={pointedHere ? "" : undefined}
+                    id={`ck-required-policy-${policy.id}`}
+                    key={policy.id}
+                    tabIndex={-1}
+                  >
                     <header className="ck-between">
                       <p className="ck-fact">
                         <Icon name="policy" />
@@ -1355,6 +1421,11 @@ export function CheckoutPanel({
                         )
                       }
                     />
+                    {pointedHere ? (
+                      <p className="ck-needed" role="alert">
+                        {pay.label}
+                      </p>
+                    ) : null}
                   </article>
                 );
               })}
@@ -1532,9 +1603,20 @@ export function CheckoutPanel({
               ? `Continues to payment of ${money(pricing.totalMinor, price.currency)} for ${event.title}`
               : `Confirms a free registration for ${event.title}`
           }
-          disabled={!canCheckout || !online}
+          disabled={!purchasable || !online}
           loading={isPending}
           onClick={() => {
+            if (!pay.ready && pay.target) {
+              // Scroll to what is missing, outline it and say what to do.
+              setPointed(pay.target);
+              const target = document.getElementById(
+                `ck-required-${pay.target}`,
+              );
+              target?.scrollIntoView({ block: "center", behavior: "smooth" });
+              target?.focus({ preventScroll: true });
+              return;
+            }
+            setPointed(undefined);
             setError(undefined);
             startTransition(async () => {
               const response = await startEventCheckoutAction({
@@ -1604,17 +1686,7 @@ export function CheckoutPanel({
           size="lg"
           variant="primary"
         >
-          {isPending
-            ? "Securing your purchase…"
-            : !rosterComplete
-              ? "Complete your team"
-              : !policiesAccepted
-                ? "Review required agreements"
-                : pricing.totalMinor > 0
-                  ? `Continue to payment · ${money(pricing.totalMinor, price.currency)}`
-                  : purchaseKind === "ticket"
-                    ? "Confirm free tickets"
-                    : "Confirm free registration"}
+          {isPending ? "Securing your purchase…" : pay.label}
         </Button>
         {!online ? (
           <p className="ck-copy" role="status">
