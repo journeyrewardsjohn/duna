@@ -90,13 +90,13 @@ function ClubPlan({
   const free = card.monthlyMinor === 0;
   const content = (
     <>
-      <div className="site-plan__head">
+      <div className="site-pplan__head">
         <h2 className="site-h3" id={`plan-${card.id}`}>
           {card.name}
         </h2>
         <p className="site-meta">{card.tagline}</p>
       </div>
-      <p className="site-plan__amount">
+      <p className="site-pplan__amount">
         <Price card={card} interval={interval} />
       </p>
       <p className="site-meta">{altLine(card, interval)}</p>
@@ -107,7 +107,7 @@ function ClubPlan({
       >
         {card.cta.label}
       </LinkButton>
-      <ul className="site-plan__list">
+      <ul className="site-pplan__list">
         <li>
           <Icon name="check" size="control" />
           <span data-testid={`fee-${card.id}`}>{card.feeLine}</span>
@@ -123,7 +123,7 @@ function ClubPlan({
   );
   const props = {
     "aria-labelledby": `plan-${card.id}`,
-    className: "site-plan",
+    className: "site-pplan",
     "data-plan": card.id,
   };
   // Free sits on First light and holds the page's one dark button; the paid
@@ -141,7 +141,7 @@ function ClubPlan({
 export function ClubPlans() {
   const [interval] = useContext(IntervalContext);
   return (
-    <div aria-live="polite" className="site-plans" id="plans-clubs">
+    <div aria-live="polite" className="site-pplans" id="plans-clubs">
       {clubPlanCards((id) => clubSignupHref(id)).map((card) => (
         <ClubPlan card={card} interval={interval} key={card.id} />
       ))}

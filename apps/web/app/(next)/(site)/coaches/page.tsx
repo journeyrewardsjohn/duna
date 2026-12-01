@@ -280,7 +280,7 @@ export default function CoachesPage() {
                   <span className="site-meta">Next payout</span>
                   <span className="site-example">Example</span>
                 </p>
-                <p className="site-payout td-num">$412.00</p>
+                <p className="site-payfig td-num">$412.00</p>
                 <ul className="site-kv">
                   <li>
                     <span>Private lesson</span>

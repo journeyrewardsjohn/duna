@@ -1188,7 +1188,7 @@
       line-height: 1.1;
     }
 
-    .site-payout {
+    .site-payfig {
       margin: var(--td-space-2) 0 0;
       font: 500 36px/1.1 var(--td-font-mono);
       letter-spacing: -0.02em;
@@ -1300,7 +1300,7 @@
 
     /* Three plans side by side with no borders; the price is the largest
        thing in each. Free is the First light surface. */
-    .site-plans {
+    .site-pplans {
       display: grid;
       gap: 14px;
 
@@ -1310,7 +1310,7 @@
       }
     }
 
-    .site-plan {
+    .site-pplan {
       display: grid;
       align-content: start;
       gap: var(--td-space-4);
@@ -1318,7 +1318,7 @@
       padding: 26px var(--td-space-6);
       border-radius: var(--td-radius-panel);
 
-      &:not(.td-surface) {
+      &:not(.td-sf) {
         background: var(--td-surface-sunken);
       }
 
@@ -1335,12 +1335,19 @@
       }
     }
 
-    .site-plan__head {
+    .site-pplan__head {
       display: grid;
       gap: var(--td-space-2);
+
+      /* Two lines of tagline in every plan, so the prices line up. */
+      @media (min-width: 900px) {
+        .site-meta {
+          min-height: 2.9em;
+        }
+      }
     }
 
-    .site-plan__amount {
+    .site-pplan__amount {
       margin: 0;
       font: 300 clamp(56px, 5.2vw, 72px) / 1 var(--td-font-ui);
       letter-spacing: -0.04em;
@@ -1353,7 +1360,7 @@
       }
     }
 
-    .site-plan__list {
+    .site-pplan__list {
       display: grid;
       gap: 10px;
       margin: 0;

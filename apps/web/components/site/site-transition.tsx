@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 export function SiteTransition({ children }: { readonly children: ReactNode }) {
   const pathname = usePathname();
   return (
-    <div className="site-stage">
+    <div className="site-view">
       <PageTransition className="site-page" routeKey={pathname}>
         {children}
       </PageTransition>
