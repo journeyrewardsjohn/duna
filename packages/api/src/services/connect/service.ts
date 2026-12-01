@@ -658,6 +658,9 @@ async function revokeSession(
   ]);
 }
 
+/** How long after a rotation the old token is refused without ending the session. */
+export const REFRESH_RACE_SECONDS = 20;
+
 /** `grant_type=refresh_token`: rotate; a reused token ends the session. */
 export async function refreshSiteSession(input: {
   readonly refreshToken: string;
@@ -679,9 +682,17 @@ export async function refreshSiteSession(input: {
   if (!rotated) {
     const used = await database.query.connectRefreshTokens.findFirst({
       where: eq(connectRefreshTokens.tokenHash, hash),
-      columns: { sessionId: true },
+      columns: { sessionId: true, rotatedAt: true },
     });
-    if (used) {
+    // Two requests from the same site can refresh at the same moment (two
+    // tabs, or two page loads racing). The loser presents a token the winner
+    // rotated a moment ago: refuse it, but do not treat it as theft. Only a
+    // token presented well after its rotation ends the session.
+    const racedAt = used?.rotatedAt?.getTime();
+    const raced =
+      racedAt !== undefined &&
+      input.now.getTime() - racedAt <= REFRESH_RACE_SECONDS * 1_000;
+    if (used && !raced) {
       await revokeSession(used.sessionId, "refresh-reuse", input.now);
       log.warn("connect.refresh.reuse_detected", {
         sessionId: used.sessionId,

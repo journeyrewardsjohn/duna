@@ -255,6 +255,10 @@ pages show the club's name on Duna's own look.
   in constant time.
 - **Refresh tokens.** 32 random bytes, hashed at rest, rotated on every use;
   reuse revokes the session and the remembered approval; 30-day idle expiry.
+  One exception keeps real members signed in: a token presented again within
+  20 seconds of its rotation (two tabs or two page loads refreshing at once)
+  is refused with `invalid_grant` but does not end the session. Keep the
+  tokens from the request that succeeded and ignore the one that failed.
 - **Access tokens.** HS256 JWTs signed with a Connect-only key, with issuer
   `https://duna.coach/connect`, audience `duna-api:club-site` and type
   `duna-site-access`, carrying the person, club, origin and session. A WorkOS

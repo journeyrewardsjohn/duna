@@ -342,16 +342,17 @@ describe("refresh tokens and revocation", () => {
       refreshToken: second.refreshToken,
       now,
     });
-    // Reusing the first token: refused, and the family ends.
+    // Reusing the first token well after it was rotated: refused, and the family ends.
+    const later = new Date(now.getTime() + 60_000);
     await expect(
-      refreshSiteSession({ refreshToken: first.refreshToken, now }),
+      refreshSiteSession({ refreshToken: first.refreshToken, now: later }),
     ).rejects.toMatchObject({ code: "invalid_grant" });
     await expect(
-      refreshSiteSession({ refreshToken: third.refreshToken, now }),
+      refreshSiteSession({ refreshToken: third.refreshToken, now: later }),
     ).rejects.toMatchObject({ code: "invalid_grant" });
-    const claims = await verifySiteAccessToken(third.accessToken, now);
-    expect(await isSiteSessionActive(claims, now)).toBe(false);
-    expect(await resolveSiteActor(third.accessToken, now)).toBeUndefined();
+    const claims = await verifySiteAccessToken(third.accessToken, later);
+    expect(await isSiteSessionActive(claims, later)).toBe(false);
+    expect(await resolveSiteActor(third.accessToken, later)).toBeUndefined();
     // The approval is forgotten with it.
     expect(
       await hasActiveGrant({
@@ -360,6 +361,29 @@ describe("refresh tokens and revocation", () => {
         originId: (await client()).origin.id,
       }),
     ).toBe(false);
+  });
+
+  it("two refreshes racing: the loser is refused but the session survives", async () => {
+    const first = await signIn();
+    const winner = await refreshSiteSession({
+      refreshToken: first.refreshToken,
+      now,
+    });
+    // The same token again a moment later, as a second tab would send it.
+    await expect(
+      refreshSiteSession({
+        refreshToken: first.refreshToken,
+        now: new Date(now.getTime() + 2_000),
+      }),
+    ).rejects.toMatchObject({ code: "invalid_grant" });
+    const claims = await verifySiteAccessToken(winner.accessToken, now);
+    expect(await isSiteSessionActive(claims, now)).toBe(true);
+    // The winner's new token still works.
+    const next = await refreshSiteSession({
+      refreshToken: winner.refreshToken,
+      now: new Date(now.getTime() + 5_000),
+    });
+    expect(next.refreshToken).not.toBe(winner.refreshToken);
   });
 
   it("expire after 30 idle days", async () => {
