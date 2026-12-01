@@ -23,8 +23,11 @@ export const loadSnapshot = cache(
     if (loaded.status !== "ok") return loaded;
     // No version was sent, so the answer is always the whole snapshot.
     if (!loaded.value.changed) return { status: "missing" };
-    const { changed: _changed, version, ...snapshot } = loaded.value;
-    return { status: "ok", value: { snapshot, version } };
+    const { event, courts, divisions, version } = loaded.value;
+    return {
+      status: "ok",
+      value: { snapshot: { event, courts, divisions }, version },
+    };
   },
 );
 

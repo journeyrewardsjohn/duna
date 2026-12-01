@@ -24,6 +24,7 @@ const player = (personId: string): ApiActor => ({
   organizationId: undefined,
   roles: ["player"],
   scopes: [...scopesForRoles(["player"])],
+  ageBand: "adult",
   isDemo: true,
 });
 const slug = liveDemoDayIds.slug;

@@ -127,7 +127,9 @@ test.describe("VI-2 Look around without an account", () => {
     await expect(page.getByText("Junior Private")).toHaveCount(0);
     await expect(entries.getByText("Seed 2")).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Bracket and results" }),
+      page
+        .getByRole("navigation", { name: "Event sections" })
+        .getByRole("link", { name: "Bracket" }),
     ).toHaveAttribute("href", "/events/sunset-open-qualifier/bracket");
   });
   test("VI-2.6 A club's membership is shown as its card, and Join leads to the offer", async ({

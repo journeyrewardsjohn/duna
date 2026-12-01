@@ -37,10 +37,16 @@ function harness(
     },
     now: () => clock,
   };
-  const load = vi.fn(async (version: string, _signal: AbortSignal) => {
-    const next = answers.shift();
-    return next ? next(version) : { changed: false as const, version };
-  });
+  const load = vi.fn(
+    async (
+      version: string,
+      signal: AbortSignal,
+    ): Promise<PollAnswer<string>> => {
+      if (signal.aborted) throw new Error("abort");
+      const next = answers.shift();
+      return next ? next(version) : { changed: false as const, version };
+    },
+  );
   const states: PollState[] = [];
   const data: string[] = [];
   const poller = createPoller<string>({

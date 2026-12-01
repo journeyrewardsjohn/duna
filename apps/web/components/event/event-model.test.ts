@@ -1,4 +1,4 @@
-import type { EventSummary, TournamentCompetitionSnapshot } from "@duna/api";
+import type { EventSummary } from "@duna/api";
 import { demoEvents } from "@duna/core/demo";
 import { describe, expect, it } from "vitest";
 import {
