@@ -7,7 +7,7 @@
  * Two implementations: the real one (./higgsfield-provider.ts) and the fake
  * below, which drives every test and the demo and makes no network call.
  */
-import { providerStatus } from "../../provider-readiness";
+import { isVideoServiceConfigured } from "../platform-secrets/video-service";
 import type { ComposedCardBackgroundRequest } from "./direction";
 import { encodePng } from "./png";
 
@@ -143,11 +143,11 @@ export function createFakeCardBackgroundProvider(
 }
 
 /**
- * Is the video service set up here? Read only through the provider registry
- * (names of settings, never a value). `HIGGSFIELD_API_TOKEN` and
- * `HIGGSFIELD_WORKSPACE_ID` are required; `HIGGSFIELD_API_URL` and
- * `HIGGSFIELD_CARD_VIDEO_MODEL` are optional.
+ * Is the video service set up here? What a Super Admin saved in Duna Admin
+ * (Video service), else the server settings `HIGGSFIELD_API_TOKEN` and
+ * `HIGGSFIELD_WORKSPACE_ID`; resolved in one place
+ * (../platform-secrets/video-service.ts). Never returns a value.
  */
-export function isCardBackgroundServiceConfigured(): boolean {
-  return providerStatus("imageGeneration") !== "not-configured";
+export function isCardBackgroundServiceConfigured(): Promise<boolean> {
+  return isVideoServiceConfigured();
 }

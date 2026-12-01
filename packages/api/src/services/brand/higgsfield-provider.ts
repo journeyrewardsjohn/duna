@@ -5,8 +5,9 @@
  * that frame back to that frame. The opening frame is therefore exactly the
  * loop's poster.
  *
- * Settings are read only through `providerStatus("imageGeneration")` and the
- * provider module; nothing here reads, prints or logs a credential. Every
+ * Settings are resolved only in ../platform-secrets/video-service.ts (saved
+ * in Duna Admin first, then the server settings) and used by the provider
+ * module; nothing here reads, prints or logs a credential. Every
  * outbound call goes through `withProviderCall` (ids and timings only).
  */
 import {
@@ -18,6 +19,7 @@ import {
   type HiggsfieldJob,
 } from "../../higgsfield";
 import { withProviderCall } from "../../observability";
+import { videoServiceModel } from "../platform-secrets/video-service";
 import { LOGO_IMPROVE_DIRECTION } from "./direction";
 import { brandLimits } from "./limits";
 import type { LogoImprover } from "./logo";
@@ -27,14 +29,6 @@ import type {
   ProviderFile,
   ProviderRef,
 } from "./video-provider";
-
-const DEFAULT_VIDEO_MODEL = "seedance1_5";
-
-/** The video model: a name, not a secret. Falls back when unset or malformed. */
-function videoModel(): string {
-  const chosen = process.env.HIGGSFIELD_CARD_VIDEO_MODEL?.trim() ?? "";
-  return /^[a-z0-9_]{2,48}$/.test(chosen) ? chosen : DEFAULT_VIDEO_MODEL;
-}
 
 const done = (job: HiggsfieldJob) => job.status.toLowerCase() === "completed";
 const failed = (job: HiggsfieldJob) =>
@@ -132,7 +126,8 @@ export function createHiggsfieldCardBackgroundProvider(): CardBackgroundProvider
             async () => {
               const frameId = await uploadHiggsfieldReference(frameUrl);
               return createHiggsfieldVideo({
-                jobType: videoModel(),
+                // A name, not a secret; malformed or unset falls back.
+                jobType: await videoServiceModel(),
                 prompt: String(ref.prompt),
                 startImageId: frameId,
                 endImageId: frameId,

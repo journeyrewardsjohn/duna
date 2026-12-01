@@ -950,7 +950,7 @@ export async function processPendingPlayerMediaWorkflows(input?: {
   readonly limit?: number;
 }) {
   requireDatabase();
-  if (!isHiggsfieldConfigured()) {
+  if (!(await isHiggsfieldConfigured())) {
     return { started: 0, completed: 0, failed: 0, pending: 0, skipped: true };
   }
   const now = new Date();

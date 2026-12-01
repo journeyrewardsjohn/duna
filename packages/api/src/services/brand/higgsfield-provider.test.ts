@@ -28,6 +28,8 @@ const composed = composeCardBackgroundRequest({
 });
 
 beforeEach(() => {
+  // No database here: the settings resolve from the server settings alone.
+  vi.stubEnv("DATABASE_URL", "");
   provider.uploadHiggsfieldReference.mockImplementation(
     async (url: string) => `media:${url}`,
   );
@@ -47,14 +49,14 @@ afterEach(() => {
 });
 
 describe("the card background maker", () => {
-  it("is configured only when both settings hold a value", () => {
+  it("is configured only when both settings hold a value", async () => {
     vi.stubEnv("HIGGSFIELD_API_TOKEN", "");
     vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "");
-    expect(isCardBackgroundServiceConfigured()).toBe(false);
+    expect(await isCardBackgroundServiceConfigured()).toBe(false);
     vi.stubEnv("HIGGSFIELD_API_TOKEN", "set");
-    expect(isCardBackgroundServiceConfigured()).toBe(false);
+    expect(await isCardBackgroundServiceConfigured()).toBe(false);
     vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "set");
-    expect(isCardBackgroundServiceConfigured()).toBe(true);
+    expect(await isCardBackgroundServiceConfigured()).toBe(true);
   });
 
   it("paints the opening frame, then loops from that frame back to it", async () => {

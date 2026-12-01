@@ -326,6 +326,7 @@ test.describe("HQ route walk as Duna staff (demo mode)", () => {
     "/admin/audit",
     "/admin/health",
     "/admin/stream-services",
+    "/admin/video-service",
     "/admin/people",
     "/admin/sand-data",
     "/admin/pro-tour",

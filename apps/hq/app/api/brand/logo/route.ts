@@ -133,7 +133,7 @@ export async function POST(request: Request) {
     }
 
     if (intent === "improve") {
-      if (demo || !isCardBackgroundServiceConfigured())
+      if (demo || !(await isCardBackgroundServiceConfigured()))
         return answer(
           200,
           "not-configured",

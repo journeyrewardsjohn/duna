@@ -32,6 +32,7 @@ export * from "./contracts/people";
 export * from "./contracts/reports";
 export * from "./contracts/marketing";
 export * from "./contracts/stream-hosts";
+export * from "./contracts/platform-secrets";
 export * from "./contracts/brand";
 export * from "./contracts/live-streams";
 export * from "./auth";

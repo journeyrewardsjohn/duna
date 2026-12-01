@@ -169,7 +169,7 @@ export const providerRegistry = {
   imageGeneration: {
     label: "Higgsfield (image and video generation)",
     productionNote:
-      "A Higgsfield workspace and API token. Also makes club membership card backgrounds and logo improvements.",
+      "A Higgsfield workspace and API token, pasted by a Super Admin in Duna Admin › Video service (sealed in Duna Database) or, as the fallback, set as HIGGSFIELD_API_TOKEN and HIGGSFIELD_WORKSPACE_ID. Also makes club membership card backgrounds and logo improvements.",
     requires: [["HIGGSFIELD_API_TOKEN"], ["HIGGSFIELD_WORKSPACE_ID"]],
     features: [],
   },

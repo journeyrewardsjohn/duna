@@ -182,6 +182,101 @@ export async function changeStreamHostAction(input: {
   );
 }
 
+/** Refusals of the video service connection that are written for people. */
+const videoServiceRefusals = [
+  "CONFLICT",
+  "PRECONDITION_FAILED",
+  "TOO_MANY_REQUESTS",
+] as const;
+
+type VideoServiceField = "apiToken" | "workspaceId" | "model";
+type VideoServiceCheck = {
+  readonly outcome: "accepted" | "rejected" | "unreachable" | "nothing-to-test";
+  readonly tested: "pasted" | "saved" | "server-setting" | null;
+};
+
+/**
+ * Saves or replaces the video generation service's pasted values (sealed
+ * by the API). The person has confirmed it. The values are passed straight
+ * to the API: never logged, never returned. After a save the saved values
+ * are tried once with a read-only call, so the page can say when they last
+ * worked; a failed try does not undo the save.
+ */
+export async function saveVideoServiceAction(input: {
+  readonly apiToken: string;
+  readonly workspaceId: string;
+  /** Undefined leaves the saved model alone; "" clears it. */
+  readonly model?: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<
+  SetupResult<{
+    readonly changed: readonly VideoServiceField[];
+    readonly check: VideoServiceCheck | null;
+  }>
+> {
+  return run(
+    "videoService.save",
+    "/admin/video-service",
+    async (caller) => {
+      const { changed } = await caller.admin.videoService.save({
+        apiToken: input.apiToken || undefined,
+        workspaceId: input.workspaceId || undefined,
+        model: input.model,
+        reason: input.reason.trim(),
+        confirmed: true,
+        idempotencyKey: uuid(input.idempotencyKey),
+      });
+      const check =
+        changed.includes("apiToken") || changed.includes("workspaceId")
+          ? await caller.admin.videoService.test({}).catch(() => null)
+          : null;
+      return { changed, check };
+    },
+    videoServiceRefusals,
+  );
+}
+
+/** One read-only call with the pasted values, or with the ones in use. */
+export async function testVideoServiceAction(input: {
+  readonly apiToken: string;
+  readonly workspaceId: string;
+}): Promise<SetupResult<VideoServiceCheck>> {
+  return run(
+    "videoService.test",
+    "/admin/video-service",
+    (caller) =>
+      caller.admin.videoService.test({
+        apiToken: input.apiToken || undefined,
+        workspaceId: input.workspaceId || undefined,
+      }),
+    videoServiceRefusals,
+  );
+}
+
+/** Deletes the saved values. The person has confirmed it. */
+export async function disconnectVideoServiceAction(input: {
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<
+  SetupResult<{
+    readonly removed: readonly VideoServiceField[];
+    readonly fallsBackToServerSetting: boolean;
+  }>
+> {
+  return run(
+    "videoService.disconnect",
+    "/admin/video-service",
+    (caller) =>
+      caller.admin.videoService.disconnect({
+        reason: input.reason.trim(),
+        confirmed: true,
+        idempotencyKey: uuid(input.idempotencyKey),
+      }),
+    videoServiceRefusals,
+  );
+}
+
 /** A flag's settings as typed: a JSON object, or nothing if it is not one. */
 function flagConfiguration(
   source: string,
