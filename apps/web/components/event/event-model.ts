@@ -1,4 +1,4 @@
-import type { EventSummary, TournamentCompetitionSnapshot } from "@duna/api";
+import type { EventSummary } from "@duna/api";
 import {
   formatVenueTime,
   participationToken,
@@ -173,74 +173,6 @@ export function lowestEntry(event: Pick<EventSummary, "divisions" | "price">): {
     }),
     from: new Set(amounts.map((amount) => amount.amountMinor)).size > 1,
   };
-}
-
-export type CompetitionMatch =
-  TournamentCompetitionSnapshot["divisions"][number]["matches"][number];
-
-export interface ScheduleRow {
-  readonly id: string;
-  readonly division: string;
-  readonly label: string;
-  readonly court?: string;
-  readonly time?: string;
-  readonly status: "scheduled" | "live" | "final";
-  readonly sets: readonly (readonly [number, number])[];
-  /** The existing live page (it enforces each player's privacy itself). */
-  readonly href?: string;
-}
-
-/**
- * The published schedule and results, without team or player names (a
- * signed-out visitor never sees who is playing; juniors are never named).
- */
-export function scheduleRows(
-  snapshot: TournamentCompetitionSnapshot | undefined,
-): readonly ScheduleRow[] {
-  if (!snapshot) return [];
-  return snapshot.divisions
-    .flatMap((division) =>
-      division.matches.map((match) => {
-        const status: ScheduleRow["status"] =
-          match.score?.status === "live"
-            ? "live"
-            : match.score?.status === "complete" ||
-                match.score?.status === "forfeit" ||
-                match.completedAt
-              ? "final"
-              : "scheduled";
-        return {
-          id: match.id,
-          division: division.name,
-          label: match.label,
-          ...(match.courtName ? { court: match.courtName } : {}),
-          ...(match.scheduledAt
-            ? {
-                time: formatVenueTime(
-                  match.scheduledAt,
-                  snapshot.session.timezone,
-                  "en-US",
-                  { weekday: "short", hour: "numeric", minute: "2-digit" },
-                ),
-              }
-            : {}),
-          status,
-          sets: match.score?.sets ?? [],
-          ...(status === "live"
-            ? { href: `/live/${match.id}` }
-            : status === "final"
-              ? { href: `/matches/${match.id}` }
-              : {}),
-          sortAt: match.scheduledAt ?? match.startedAt ?? "",
-        };
-      }),
-    )
-    .toSorted((left, right) => left.sortAt.localeCompare(right.sortAt))
-    .map((row): ScheduleRow => {
-      const { sortAt, ...rest } = row;
-      void sortAt;
-      return rest;
-    });
 }
 
 /** Directions to the venue (a plain search link; no key, no tracking). */

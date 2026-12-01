@@ -1,4 +1,4 @@
-import type { EventSummary, TournamentCompetitionSnapshot } from "@duna/api";
+import type { EventSummary } from "@duna/api";
 import { demoEvents } from "@duna/core/demo";
 import { describe, expect, it } from "vitest";
 import {
@@ -9,7 +9,6 @@ import {
   eventPhase,
   eventWhen,
   lowestEntry,
-  scheduleRows,
 } from "./event-model";
 
 const tournament = demoEvents.find(
@@ -99,90 +98,6 @@ describe("dates in the venue's time zone", () => {
     expect(when.day).toBe("Saturday, December 12");
     expect(when.time).toBe("9:00 AM – 5:00 PM PST");
     expect(when.multiDay).toBe(false);
-  });
-});
-
-describe("schedule and results", () => {
-  const snapshot = {
-    session: {
-      id: "00000000-0000-4000-8000-000000000201",
-      title: "Open",
-      status: "live",
-      timezone: "America/Los_Angeles",
-      updatedAt: "2026-12-12T17:00:00.000Z",
-    },
-    divisions: [
-      {
-        id: "00000000-0000-4000-8000-000000000202",
-        name: "Open",
-        competitionVersion: 1,
-        format: "single-elimination",
-        pools: [],
-        rounds: [],
-        matches: [
-          {
-            id: "00000000-0000-4000-8000-000000000203",
-            logicalId: "W1-1",
-            bracket: "winners",
-            round: 1,
-            position: 1,
-            label: "Round 1 · Match 1",
-            status: "live",
-            teamA: {
-              id: "00000000-0000-4000-8000-000000000301",
-              name: "Hidden A",
-            },
-            courtName: "Court 2",
-            scheduledAt: "2026-12-12T17:00:00.000Z",
-            score: { status: "live", sets: [[12, 10]] },
-          },
-          {
-            id: "00000000-0000-4000-8000-000000000204",
-            logicalId: "W1-2",
-            bracket: "winners",
-            round: 1,
-            position: 2,
-            label: "Round 1 · Match 2",
-            status: "complete",
-            scheduledAt: "2026-12-12T16:00:00.000Z",
-            score: {
-              status: "complete",
-              sets: [
-                [21, 15],
-                [21, 18],
-              ],
-            },
-          },
-          {
-            id: "00000000-0000-4000-8000-000000000205",
-            logicalId: "W2-1",
-            bracket: "winners",
-            round: 2,
-            position: 1,
-            label: "Semifinal",
-            status: "scheduled",
-            scheduledAt: "2026-12-12T19:00:00.000Z",
-          },
-        ],
-      },
-    ],
-  } as unknown as TournamentCompetitionSnapshot;
-
-  it("sorts by time, links live to the live page and finals to the match page, names no team", () => {
-    const rows = scheduleRows(snapshot);
-    expect(rows.map((row) => row.status)).toEqual([
-      "final",
-      "live",
-      "scheduled",
-    ]);
-    expect(rows[1]!.href).toBe("/live/00000000-0000-4000-8000-000000000203");
-    expect(rows[0]!.href).toBe("/matches/00000000-0000-4000-8000-000000000204");
-    expect(rows[2]!.href).toBeUndefined();
-    expect(JSON.stringify(rows)).not.toContain("Hidden A");
-  });
-
-  it("no snapshot, no rows", () => {
-    expect(scheduleRows(undefined)).toEqual([]);
   });
 });
 
