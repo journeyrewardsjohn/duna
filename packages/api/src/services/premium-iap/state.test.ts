@@ -5,7 +5,11 @@ import {
 } from "@duna/core";
 import { describe, expect, it } from "vitest";
 import { renewalPayload, transactionPayload } from "./apple-chain.test-support";
-import { appleGrantingEnvironment, appleIapConfiguration } from "./config";
+import {
+  appleGrantingEnvironments,
+  appleIapConfiguration,
+  appleSandboxAllowed,
+} from "./config";
 import {
   AppleFactsError,
   appleSubscriptionGrants,
@@ -226,7 +230,9 @@ describe("whether a stored subscription gives Premium", () => {
     gracePeriodExpiresAt: null,
     revokedAt: null,
   };
-  const production = { now, grants: "production" as const };
+  const production = { now, grants: ["production"] as const };
+  const both = { now, grants: ["production", "sandbox"] as const };
+  const test = { now, grants: ["sandbox"] as const };
 
   it("active before its end; a grace period before its own end", () => {
     expect(appleSubscriptionGrants(row, production)).toBe(true);
@@ -274,45 +280,65 @@ describe("whether a stored subscription gives Premium", () => {
     ).toBe(false);
   });
 
-  it("a sandbox subscription never gives Premium on a production server", () => {
+  it("a sandbox subscription gives Premium on production only while the server allows it, and only while active", () => {
     const sandbox = { ...row, environment: "sandbox" };
+    expect(appleSubscriptionGrants(sandbox, both)).toBe(true);
+    // The same clock as any other: past its end it gives nothing.
+    expect(
+      appleSubscriptionGrants({ ...sandbox, expiresAt: new Date(past) }, both),
+    ).toBe(false);
+    expect(
+      appleSubscriptionGrants({ ...sandbox, status: "expired" }, both),
+    ).toBe(false);
+    // With test purchases turned off.
     expect(appleSubscriptionGrants(sandbox, production)).toBe(false);
-    expect(appleSubscriptionGrants(sandbox, { now, grants: "sandbox" })).toBe(
-      true,
-    );
-    // And a real purchase gives nothing on a test server.
-    expect(appleSubscriptionGrants(row, { now, grants: "sandbox" })).toBe(
-      false,
-    );
+    expect(appleSubscriptionGrants(sandbox, test)).toBe(true);
+    // A real purchase gives nothing on a test server.
+    expect(appleSubscriptionGrants(row, test)).toBe(false);
+    expect(appleSubscriptionGrants(row, both)).toBe(true);
   });
 });
 
 describe("configuration", () => {
   const env = (values: Record<string, string>) => values as NodeJS.ProcessEnv;
 
-  it("production grants production only; there is no setting to change that", () => {
-    expect(appleGrantingEnvironment(env({ VERCEL_ENV: "production" }))).toBe(
-      "production",
-    );
+  it("production grants production, and the sandbox unless APPLE_IAP_ALLOW_SANDBOX is off", () => {
     expect(
-      appleGrantingEnvironment(
-        env({ VERCEL_ENV: "production", NODE_ENV: "development" }),
-      ),
-    ).toBe("production");
-    expect(appleGrantingEnvironment(env({ NODE_ENV: "production" }))).toBe(
+      appleGrantingEnvironments(env({ VERCEL_ENV: "production" })),
+    ).toEqual(["production", "sandbox"]);
+    expect(appleGrantingEnvironments(env({ NODE_ENV: "production" }))).toEqual([
       "production",
-    );
+      "sandbox",
+    ]);
+    for (const off of ["false", "0", "off", "no", " FALSE "]) {
+      expect(
+        appleGrantingEnvironments(
+          env({ VERCEL_ENV: "production", APPLE_IAP_ALLOW_SANDBOX: off }),
+        ),
+      ).toEqual(["production"]);
+      expect(appleSandboxAllowed(env({ APPLE_IAP_ALLOW_SANDBOX: off }))).toBe(
+        false,
+      );
+    }
+    for (const on of ["", "true", "1", "anything"]) {
+      expect(appleSandboxAllowed(env({ APPLE_IAP_ALLOW_SANDBOX: on }))).toBe(
+        true,
+      );
+    }
+    expect(appleSandboxAllowed(env({}))).toBe(true);
+  });
+
+  it("a test server grants the sandbox only, whatever the setting", () => {
     expect(
-      appleGrantingEnvironment(
+      appleGrantingEnvironments(
         env({ VERCEL_ENV: "preview", NODE_ENV: "production" }),
       ),
-    ).toBe("sandbox");
-    expect(appleGrantingEnvironment(env({ NODE_ENV: "test" }))).toBe("sandbox");
+    ).toEqual(["sandbox"]);
     expect(
-      appleGrantingEnvironment(
-        env({ VERCEL_ENV: "production", APPLE_IAP_ENVIRONMENT: "sandbox" }),
+      appleGrantingEnvironments(
+        env({ NODE_ENV: "test", APPLE_IAP_ALLOW_SANDBOX: "false" }),
       ),
-    ).toBe("production");
+    ).toEqual(["sandbox"]);
   });
 
   it("is not configured until issuer, key id and key are all set", () => {

@@ -74,6 +74,13 @@ export interface DunaPlusEntitlement {
    * in-app purchase. Absent for complimentary access and for none.
    */
   readonly source?: "web" | "app_store";
+  /**
+   * An App Store purchase from Apple's test environment (App Review,
+   * TestFlight). It gives access and is `kind: "paid"` for what Premium
+   * unlocks, but no money changed hands: never count it as revenue or as a
+   * paying member.
+   */
+  readonly testPurchase?: boolean;
 }
 
 export interface MembershipPlanOffer {
@@ -172,6 +179,7 @@ export async function getDunaPlusEntitlement(
         startsAt: apple.startsAt?.toISOString(),
         endsAt: apple.endsAt?.toISOString(),
         source: "app_store",
+        ...(apple.testPurchase ? { testPurchase: true } : {}),
       }
     : undefined;
   if (web && appStore) {

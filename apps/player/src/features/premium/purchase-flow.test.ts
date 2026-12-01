@@ -103,6 +103,21 @@ describe("buying Premium", () => {
     expect(finish).toHaveBeenCalledTimes(1);
   });
 
+  it("a test purchase (App Review, TestFlight) turns on and says nothing was charged", async () => {
+    const { purchase } = bought();
+    const result = await runPurchase({
+      store: store({ purchase: async () => purchase }),
+      standing: free,
+      productId: MONTHLY,
+      appAccountToken: me,
+      verify: async () => ({ ...active, testPurchase: true }),
+    });
+    expect(result).toMatchObject({ phase: "done", testPurchase: true });
+    const copy = resultCopy(result, () => "Premium")!;
+    expect(copy.heading).toBe("Premium is on");
+    expect(copy.body).toMatch(/Test purchase.*Nothing was charged/);
+  });
+
   it("is never 'on' because StoreKit said purchased: only the server's answer counts", async () => {
     const { purchase, finish } = bought();
     const result = await runPurchase({

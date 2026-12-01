@@ -440,51 +440,199 @@ describe("a purchase presented by the app", () => {
   });
 });
 
-describe("Apple's test environment", () => {
-  it("never gives Premium on a production server", async () => {
+describe("Apple's test environment on the production server", () => {
+  const sandboxPurchase = (
+    id: string,
+    overrides: Record<string, unknown> = {},
+  ) => purchase(id, { environment: "Sandbox", ...overrides });
+
+  it("grants while Apple says the test subscription is active, as a test purchase", async () => {
     const result = await verifyApplePurchase({
       personId: alice,
-      signedTransaction: purchase("2001", { environment: "Sandbox" }),
+      signedTransaction: sandboxPurchase("2001"),
       now,
       seams,
     });
-    expect(result.outcome).toBe("wrong_environment");
-    expect(result.message).toMatch(/test environment/);
+    expect(result).toMatchObject({
+      outcome: "active",
+      plan: "premium",
+      testPurchase: true,
+    });
     expect((await rows("2001"))[0]).toMatchObject({
       environment: "sandbox",
       status: "active",
     });
-    expect((await entitlement(alice)).active).toBe(false);
+    expect(await entitlement(alice)).toMatchObject({
+      active: true,
+      kind: "paid",
+      source: "app_store",
+      testPurchase: true,
+    });
+    const status = await loadPremiumStatus({
+      personId: alice,
+      adult: true,
+      now,
+    });
+    expect(status.appStore).toMatchObject({ testPurchase: true });
+    // A real purchase is not marked.
+    const real = await verifyApplePurchase({
+      personId: bella,
+      signedTransaction: purchase("2002"),
+      now,
+      seams,
+    });
+    expect(real).toMatchObject({ outcome: "active", testPurchase: false });
+    expect((await entitlement(bella)).testPurchase).toBeUndefined();
+  });
 
-    // Nor through a notification.
+  it("lapses when the test subscription ends: by the clock, and by Apple's notice", async () => {
+    await verifyApplePurchase({
+      personId: alice,
+      signedTransaction: sandboxPurchase("2003", {
+        expiresDate: at("2026-12-01T12:10:00Z"),
+      }),
+      now,
+      seams,
+    });
+    expect((await entitlement(alice)).active).toBe(true);
+    // Five minutes after its end, with no notice from Apple at all.
+    expect(
+      (await getDunaPlusEntitlement(alice, new Date("2026-12-01T12:15:00Z")))
+        .active,
+    ).toBe(false);
+    // And at once when Apple says it expired.
+    await deliver(
+      notification({
+        type: "EXPIRED",
+        status: 2,
+        signedDate: signedNow + 120_000,
+        transaction: {
+          originalTransactionId: "2003",
+          transactionId: "2003",
+          environment: "Sandbox",
+          expiresDate: at("2026-12-01T12:01:00Z"),
+        },
+        renewal: { originalTransactionId: "2003", autoRenewStatus: 0 },
+      }),
+    );
+    expect((await entitlement(alice)).active).toBe(false);
+    // Presenting it again finds nothing to turn on.
+    apple.get("2003")!.status = 2;
+    apple.get("2003")!.transaction = transactionPayload({
+      originalTransactionId: "2003",
+      transactionId: "2003",
+      environment: "Sandbox",
+      expiresDate: at("2026-12-01T12:01:00Z"),
+      signedDate: signedNow + 180_000,
+    });
+    const again = await verifyApplePurchase({
+      personId: alice,
+      signedTransaction: chain.sign(apple.get("2003")!.transaction),
+      now,
+      seams,
+    });
+    expect(again).toMatchObject({ outcome: "inactive", reason: "expired" });
+  });
+
+  it("a test notification attaches and grants like a real one, and one account still owns it", async () => {
     expect(
       await deliver(
         notification({
           type: "SUBSCRIBED",
           status: 1,
           transaction: {
-            originalTransactionId: "2002",
-            transactionId: "2002",
+            originalTransactionId: "2004",
+            transactionId: "2004",
             environment: "Sandbox",
             appAccountToken: alice,
           },
-          renewal: { originalTransactionId: "2002" },
+          renewal: { originalTransactionId: "2004" },
         }),
       ),
     ).toBe("applied");
-    expect((await entitlement(alice)).active).toBe(false);
+    expect(await entitlement(alice)).toMatchObject({
+      active: true,
+      testPurchase: true,
+    });
+    const stolen = await verifyApplePurchase({
+      personId: bella,
+      signedTransaction: sandboxPurchase("2004", { appAccountToken: alice }),
+      now,
+      seams,
+    });
+    expect(stolen.outcome).toBe("other_account");
+    expect((await entitlement(bella)).active).toBe(false);
+  });
 
-    // The same rows give Premium on a test server, and real ones do not.
+  it("with APPLE_IAP_ALLOW_SANDBOX off, a test purchase is refused in plain words and gives nothing", async () => {
+    vi.stubEnv("APPLE_IAP_ALLOW_SANDBOX", "false");
+    const result = await verifyApplePurchase({
+      personId: alice,
+      signedTransaction: sandboxPurchase("2005"),
+      now,
+      seams,
+    });
+    expect(result.outcome).toBe("wrong_environment");
+    expect(result.message).toMatch(/test environment/);
+    expect(result.message).toMatch(/turned off/);
+    expect(result.message).toMatch(/Nothing was charged/);
+    expect((await entitlement(alice)).active).toBe(false);
+    // Real purchases are untouched by the setting.
+    expect(
+      (
+        await verifyApplePurchase({
+          personId: bella,
+          signedTransaction: purchase("2006"),
+          now,
+          seams,
+        })
+      ).outcome,
+    ).toBe("active");
+    // Turning it back on gives the recorded test purchase its access again.
+    vi.stubEnv("APPLE_IAP_ALLOW_SANDBOX", "");
+    expect(await entitlement(alice)).toMatchObject({
+      active: true,
+      testPurchase: true,
+    });
+  });
+
+  it("a test server gives Premium for test purchases only", async () => {
     vi.stubEnv("VERCEL_ENV", "preview");
-    expect((await entitlement(alice)).active).toBe(true);
+    expect(
+      (
+        await verifyApplePurchase({
+          personId: alice,
+          signedTransaction: sandboxPurchase("2007"),
+          now,
+          seams,
+        })
+      ).outcome,
+    ).toBe("active");
     const real = await verifyApplePurchase({
       personId: bella,
-      signedTransaction: purchase("2003"),
+      signedTransaction: purchase("2008"),
       now,
       seams,
     });
     expect(real.outcome).toBe("wrong_environment");
+    expect(real.message).toMatch(/test server/);
     expect((await entitlement(bella)).active).toBe(false);
+  });
+
+  it("a real subscription is preferred over a test one of the same plan", async () => {
+    await verifyApplePurchase({
+      personId: alice,
+      signedTransaction: sandboxPurchase("2009"),
+      now,
+      seams,
+    });
+    await verifyApplePurchase({
+      personId: alice,
+      signedTransaction: purchase("2010"),
+      now,
+      seams,
+    });
+    expect((await entitlement(alice)).testPurchase).toBeUndefined();
   });
 });
 

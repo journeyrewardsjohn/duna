@@ -288,9 +288,9 @@ export function deriveAppleState(input: {
 /**
  * Whether a stored subscription gives Premium on this server right now.
  *
- * A subscription from Apple's test environment gives nothing on a
- * production server, and a production one gives nothing on a test server:
- * `environment` must be the one this server grants.
+ * `environment` must be one this server grants (./config.ts): a production
+ * server grants the sandbox only while that is allowed, and a test server
+ * never grants a real purchase.
  */
 export function appleSubscriptionGrants(
   subscription: {
@@ -302,10 +302,17 @@ export function appleSubscriptionGrants(
     readonly gracePeriodExpiresAt: Date | null;
     readonly revokedAt: Date | null;
   },
-  context: { readonly now: Date; readonly grants: AppleEnvironment },
+  context: {
+    readonly now: Date;
+    readonly grants: readonly AppleEnvironment[];
+  },
 ): boolean {
   if (!subscription.personId) return false;
-  if (subscription.environment !== context.grants) return false;
+  if (
+    !(context.grants as readonly string[]).includes(subscription.environment)
+  ) {
+    return false;
+  }
   if (subscription.revokedAt) return false;
   if (!premiumIapProduct(subscription.productId)) return false;
   if (subscription.status === "active") {

@@ -37,6 +37,8 @@ export const premiumStatusSchema = z.object({
       /** The product it changes to at the next renewal, when not the same. */
       changesTo: z.object({ plan, interval }).nullable(),
       priceIncreasePending: z.boolean(),
+      /** Bought in Apple's test environment: shown as "Test purchase". */
+      testPurchase: z.boolean(),
     })
     .nullable(),
   /** What StoreKit is told this purchase is for (the account, as a UUID). */
@@ -81,6 +83,7 @@ export const premiumVerifyResultSchema = z.object({
   productId: z.string().optional(),
   expiresAt: z.iso.datetime().nullable().optional(),
   inGracePeriod: z.boolean().optional(),
+  testPurchase: z.boolean().optional(),
   reason: z
     .enum(["expired", "billing_retry", "refunded", "revoked"])
     .optional(),

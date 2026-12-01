@@ -4,11 +4,9 @@
  * each plan includes.
  *
  * "Includes" lists only what the server enforces today, with the plan's own
- * hours. No line is a promise the code does not keep. One enforced rule is
- * left off on purpose: Premium members get a larger monthly grant of
- * free-play credits for picks. Those credits are "never bought", and a paid
- * plan's sales screen is not the place to say otherwise (the owner's call;
- * see docs/product/premium-in-app-purchase.md).
+ * hours and the picks grant read from the rule that enforces them. No line
+ * is a promise the code does not keep. Picks credits are free-play only and
+ * are said to have no cash value.
  */
 import {
   MEMBERSHIP_PLANS,
@@ -19,6 +17,7 @@ import {
 } from "@duna/core";
 import type { PremiumStatus } from "../../contracts/premium-iap";
 import { getDunaPlusEntitlement } from "../../membership";
+import { predictionCreditRules } from "../../prediction-market";
 import { appleIapConfigured } from "./config";
 import { loadAppleEntitlementSafely } from "./index";
 
@@ -34,6 +33,7 @@ export function premiumIncludes(plan: PaidMembershipPlanId): readonly string[] {
     `${hours(definition.monthlyLiveSeconds)} of live broadcasting each month`,
     "Add your own stream to any match of an event, and share video of matches you are not playing in",
     "Comment on matches and keep a private match journal",
+    `${predictionCreditRules.premiumMonthlyGrantCredits.toLocaleString("en-US")} free-play credits for picks each month (${predictionCreditRules.memberMonthlyGrantCredits} without Premium). Free-play credits have no cash value`,
     "More than one open-court alert at a time",
     "No Duna service fee on eligible bookings",
   ];
@@ -107,6 +107,7 @@ export async function loadPremiumStatus(input: {
             ? { plan: changesTo.plan, interval: changesTo.interval }
             : null,
           priceIncreasePending: apple.priceIncreasePending,
+          testPurchase: apple.testPurchase,
         }
       : null,
     appAccountToken: input.personId,

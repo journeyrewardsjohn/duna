@@ -53,6 +53,10 @@ describe("player.premium", () => {
       "30 hours of uploaded video each month (4 hours without Premium)",
     );
     expect(plus!.includes).toContain("8 hours of live broadcasting each month");
+    // The picks grant is the server's own numbers, and says what credits are.
+    expect(premium!.includes).toContain(
+      "1,000 free-play credits for picks each month (100 without Premium). Free-play credits have no cash value",
+    );
     for (const line of [...premium!.includes, ...plus!.includes]) {
       expect(line).not.toMatch(/insight|priority|rating history/i);
     }

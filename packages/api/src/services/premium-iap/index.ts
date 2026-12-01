@@ -12,8 +12,10 @@
  * - `loadAppleEntitlement`: the Apple half of `getDunaPlusEntitlement`.
  *
  * One subscription (Apple's original transaction id) belongs to one Duna
- * account for good. A subscription from Apple's test environment gives
- * nothing on a production server.
+ * account for good. A subscription from Apple's test environment (App
+ * Review, TestFlight) gives Premium only while Apple says it is active and
+ * only while `APPLE_IAP_ALLOW_SANDBOX` is on; it is a "Test purchase" and is
+ * never revenue.
  *
  * Logs carry an event name and a reason code only: no transaction id, no
  * product, no person, no price.
@@ -34,7 +36,7 @@ import {
 import { log, report } from "@duna/observability";
 import { and, eq, inArray } from "drizzle-orm";
 import { appStoreReader, type AppStoreReader } from "./app-store-api";
-import { appleGrantingEnvironment, appleIapConfiguration } from "./config";
+import { appleGrantingEnvironments, appleIapConfiguration } from "./config";
 import { AppleJwsError, verifyAppleJws } from "./jws";
 import {
   AppleFactsError,
@@ -54,8 +56,9 @@ import {
 
 export { appStoreReader, type AppStoreReader } from "./app-store-api";
 export {
-  appleGrantingEnvironment,
+  appleGrantingEnvironments,
   appleIapConfiguration,
+  appleSandboxAllowed,
   appleIapConfigured,
 } from "./config";
 export { AppleJwsError } from "./jws";
@@ -80,7 +83,7 @@ export const APPLE_PURCHASE_MESSAGES = {
   confirming:
     "Apple has not confirmed this purchase yet. You do not need to buy again: Premium turns on by itself as soon as Apple confirms it.",
   sandbox_on_production:
-    "This purchase was made in Apple's test environment, so it does not turn on Premium here.",
+    "This purchase was made in Apple's test environment, and test purchases are turned off here, so it does not turn on Premium. Nothing was charged.",
   production_on_test:
     "This is a real App Store purchase, and this is a test server. It is kept by the App Store and turns on Premium in the released app.",
 } as const;
@@ -93,6 +96,8 @@ export type ApplePurchaseResult =
       readonly productId: string;
       readonly expiresAt: string | null;
       readonly inGracePeriod: boolean;
+      /** Bought in Apple's test environment: no money changed hands. */
+      readonly testPurchase: boolean;
       readonly message: string;
     }
   | {
@@ -320,13 +325,16 @@ async function storeAppleState(input: {
 
 function purchaseResult(
   row: AppleSubscriptionRow,
-  context: { readonly now: Date; readonly grants: AppleEnvironment },
+  context: {
+    readonly now: Date;
+    readonly grants: readonly AppleEnvironment[];
+  },
 ): ApplePurchaseResult {
-  if (row.environment !== context.grants) {
+  if (!(context.grants as readonly string[]).includes(row.environment)) {
     return {
       outcome: "wrong_environment",
       message:
-        context.grants === "production"
+        row.environment === "sandbox"
           ? APPLE_PURCHASE_MESSAGES.sandbox_on_production
           : APPLE_PURCHASE_MESSAGES.production_on_test,
     };
@@ -341,6 +349,7 @@ function purchaseResult(
       productId: product.productId,
       expiresAt: row.expiresAt?.toISOString() ?? null,
       inGracePeriod,
+      testPurchase: row.environment === "sandbox",
       message: inGracePeriod
         ? "Premium is on. Apple could not take the last payment and is trying again: update your payment method in your Apple Account to keep it."
         : "Premium is on.",
@@ -396,7 +405,7 @@ export async function verifyApplePurchase(input: {
   if (presented.bundleId !== configuration.bundleId) return invalid("bundle");
   if (!premiumIapProduct(presented.productId)) return invalid("product");
 
-  const grants = appleGrantingEnvironment(environment);
+  const grants = appleGrantingEnvironments(environment);
   const context = { now: input.now, grants };
 
   // Refuse another account's subscription before asking Apple anything.
@@ -644,6 +653,11 @@ export interface AppleEntitlement {
   readonly autoRenew: boolean;
   readonly autoRenewProductId: string | null;
   readonly priceIncreasePending: boolean;
+  /**
+   * From Apple's test environment (App Review, TestFlight): access, but no
+   * money. Anything that counts revenue or paying members must leave it out.
+   */
+  readonly testPurchase: boolean;
 }
 
 function entitlementOf(
@@ -662,6 +676,7 @@ function entitlementOf(
     autoRenew: row.autoRenew,
     autoRenewProductId: row.autoRenewProductId,
     priceIncreasePending: row.priceIncreaseStatus === "pending",
+    testPurchase: row.environment === "sandbox",
   };
 }
 
@@ -674,14 +689,14 @@ export async function loadAppleEntitlement(
   now: Date,
   environment: NodeJS.ProcessEnv = process.env,
 ): Promise<AppleEntitlement | undefined> {
-  const grants = appleGrantingEnvironment(environment);
+  const grants = appleGrantingEnvironments(environment);
   const rows = await getDatabase()
     .select()
     .from(appleSubscriptions)
     .where(
       and(
         eq(appleSubscriptions.personId, personId),
-        eq(appleSubscriptions.environment, grants),
+        inArray(appleSubscriptions.environment, [...grants]),
         inArray(appleSubscriptions.status, ["active", "grace_period"]),
       ),
     );
@@ -692,6 +707,8 @@ export async function loadAppleEntitlement(
     .sort(
       (a, b) =>
         Number(b.plan === "premium-plus") - Number(a.plan === "premium-plus") ||
+        // A real subscription before a test one.
+        Number(a.testPurchase) - Number(b.testPurchase) ||
         (b.endsAt?.getTime() ?? 0) - (a.endsAt?.getTime() ?? 0),
     )[0];
 }

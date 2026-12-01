@@ -11,6 +11,8 @@
  *   APPLE_IAP_BUNDLE_ID     Optional; the Player app's bundle id.
  *   APPLE_IAP_APP_APPLE_ID  Optional; the app's numeric Apple ID. When set,
  *                           production notifications must carry it.
+ *   APPLE_IAP_ALLOW_SANDBOX Optional, default on. Off: a production server
+ *                           refuses purchases from Apple's test environment.
  *
  * Until the first three are set, in-app purchase is "not available": the
  * server says so and the app hides the purchase.
@@ -55,20 +57,42 @@ export function appleIapConfigured(
 }
 
 /**
- * The Apple environment whose subscriptions give Premium on this server.
- *
- * Production unless the deployment is positively known not to be: a Vercel
- * preview or development deployment, or a process not running in production
- * mode (a developer's machine, a test). There is no setting that makes a
- * production server accept Apple's test environment.
+ * Whether a production server accepts purchases made in Apple's test
+ * environment. `APPLE_IAP_ALLOW_SANDBOX`, ON unless set to false / 0 / off /
+ * no. App Review and every TestFlight tester buy in the sandbox against the
+ * production server, so it must be on for review and for TestFlight; the
+ * owner may turn it off afterwards.
  */
-export function appleGrantingEnvironment(
+export function appleSandboxAllowed(
   environment: NodeJS.ProcessEnv = process.env,
-): AppleEnvironment {
+): boolean {
+  const value = environment.APPLE_IAP_ALLOW_SANDBOX?.trim().toLowerCase();
+  return !(value && ["false", "0", "off", "no"].includes(value));
+}
+
+function productionDeployment(environment: NodeJS.ProcessEnv): boolean {
   const deployment = environment.VERCEL_ENV?.trim();
-  if (deployment === "production") return "production";
-  if (deployment === "preview" || deployment === "development") {
-    return "sandbox";
-  }
-  return environment.NODE_ENV === "production" ? "production" : "sandbox";
+  if (deployment === "production") return true;
+  if (deployment === "preview" || deployment === "development") return false;
+  return environment.NODE_ENV === "production";
+}
+
+/**
+ * The Apple environments whose subscriptions give Premium on this server.
+ *
+ * - A production deployment: production always, and the sandbox while
+ *   `APPLE_IAP_ALLOW_SANDBOX` is on. A sandbox subscription gives Premium
+ *   only while Apple says it is active (it renews on Apple's fast clock and
+ *   ends by itself within about an hour), is stored as `sandbox`, is shown
+ *   as a "Test purchase" and is never revenue.
+ * - Anything else (a Preview deployment, a developer's machine, a test):
+ *   the sandbox only. A real purchase gives nothing on a test server.
+ */
+export function appleGrantingEnvironments(
+  environment: NodeJS.ProcessEnv = process.env,
+): readonly AppleEnvironment[] {
+  if (!productionDeployment(environment)) return ["sandbox"];
+  return appleSandboxAllowed(environment)
+    ? ["production", "sandbox"]
+    : ["production"];
 }

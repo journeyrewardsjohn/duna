@@ -74,6 +74,8 @@ export interface ServerVerdict {
   readonly plan?: PlanId;
   readonly interval?: Interval;
   readonly expiresAt?: string | null;
+  /** Bought in Apple's test environment: nothing was charged. */
+  readonly testPurchase?: boolean;
 }
 
 /** What the server says the person has now (`player.premium.status`). */
@@ -99,6 +101,7 @@ export type PurchasePhase =
       readonly plan: PlanId;
       readonly interval?: Interval;
       readonly expiresAt?: string | null;
+      readonly testPurchase?: boolean;
     }
   | { readonly phase: "pending" }
   | { readonly phase: "cancelled" }
@@ -276,6 +279,7 @@ export async function confirmWithServer(
       plan: last.plan,
       interval: last.interval,
       expiresAt: last.expiresAt,
+      ...(last.testPurchase ? { testPurchase: true } : {}),
     };
   }
   return refusal(last);
@@ -461,8 +465,9 @@ export function resultCopy(
     case "done":
       return {
         heading: `${planName(phase.plan)} is on`,
-        body:
-          phase.how === "restored"
+        body: phase.testPurchase
+          ? "Test purchase, made in Apple's test environment. Nothing was charged, and it ends by itself."
+          : phase.how === "restored"
             ? "Your App Store subscription is restored on this account."
             : "Apple confirmed your purchase and Duna has turned it on.",
       };

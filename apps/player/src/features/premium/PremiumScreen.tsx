@@ -104,7 +104,11 @@ function standingLines(status: PremiumStatus): {
     };
   }
   const until = dayText(appStore?.endsAt ?? entitlement.endsAt);
-  const lines: string[] = ["Billed by Apple through the App Store."];
+  const lines: string[] = [
+    appStore?.testPurchase
+      ? "Test purchase, made in Apple's test environment. Nothing was charged, and it ends by itself."
+      : "Billed by Apple through the App Store.",
+  ];
   if (appStore?.inGracePeriod) {
     lines.push(
       `Apple could not take the last payment and is trying again. Premium stays on${until ? ` until ${until}` : ""}: update your payment method in your Apple Account to keep it.`,
@@ -128,7 +132,10 @@ function standingLines(status: PremiumStatus): {
       "Apple is asking you to agree to a new price. Without your answer the subscription ends instead of renewing.",
     );
   }
-  return { chip, lines };
+  return {
+    chip: appStore?.testPurchase ? `${chip} · Test purchase` : chip,
+    lines,
+  };
 }
 
 function Includes({

@@ -30,10 +30,20 @@ id changes there, it must change in App Store Connect too.
   is for (`appAccountToken`, the account's id). A different account presenting the same
   transaction is refused: "This App Store subscription already belongs to another Duna account.
   Sign in to that account and choose Restore purchases." Restore on the right account works.
-- **Apple's test environment never gives Premium in production.** A sandbox purchase (TestFlight,
-  a sandbox tester, App Review) is verified and recorded with `environment = sandbox`; a production
-  deployment only reads `production` rows. There is no setting that changes this. A Preview
-  deployment is the reverse: it gives Premium for sandbox purchases only.
+- **Apple's test environment works against production.** App Review and every TestFlight tester
+  buy in Apple's sandbox against the production server. The server tells the two apart from the
+  environment in the data Apple signed, checks a sandbox transaction with Apple's sandbox service,
+  records it with `environment = sandbox`, and gives Premium for exactly as long as Apple says the
+  test subscription is active (it renews on Apple's fast clock and ends by itself within about an
+  hour). A test purchase is shown as "Test purchase" on the Premium screen, and is never revenue:
+  no price is stored for any App Store subscription, and anything that counts paying members must
+  leave out `environment = sandbox` (`testPurchase` on the entitlement). HQ does not show the
+  entitlement today.
+- **`APPLE_IAP_ALLOW_SANDBOX`** is on unless set to `false`. With it off, a production server
+  refuses a test purchase: "This purchase was made in Apple's test environment, and test purchases
+  are turned off here, so it does not turn on Premium. Nothing was charged." It must be on during
+  App Review and for TestFlight; the owner may turn it off afterwards. A Preview deployment accepts
+  test purchases only, whatever the setting.
 - **Notifications.** Apple posts App Store Server Notifications (version 2) to
   `/api/apple/app-store/notifications`. Each is signature-checked, handled once, and ignored if it
   is older than what is stored.
@@ -131,7 +141,8 @@ storefront, so whatever is picked here is what people see.
   > auto-renewal terms, how to cancel, and links to the Terms of Use and Privacy Policy. "Restore
   > purchases" and "Manage subscription" are on the same screen. Court bookings, lessons and club
   > memberships in the app are real-world services sold by clubs and are paid with the club's own
-  > payment sheet, not in-app purchase.
+  > payment sheet, not in-app purchase. A purchase made in the sandbox turns Premium on in the app
+  > and is labelled "Test purchase".
 
 - App Review Information must have a working demo account (an adult account: a junior account
   cannot buy).
@@ -141,23 +152,23 @@ storefront, so whatever is picked here is what people see.
 App › App Information › App Store Server Notifications. Choose **Version 2** for both.
 
 - Production Server URL: `https://duna.coach/api/apple/app-store/notifications`
-- Sandbox Server URL: the same path on the Preview deployment used for testing (see the test
-  script). If there is none, use the production address: sandbox notifications are recorded there
-  and give nothing.
+- Sandbox Server URL: the same address, `https://duna.coach/api/apple/app-store/notifications`.
+  Test purchases are made against production, so their notifications belong there.
 
 ### 6. Credentials the server needs
 
 App Store Connect › Users and Access › Integrations › **In-App Purchase** › generate a key. Then
-set these on the **web** project in Duna Hosting (Production, and Preview for sandbox testing). The
+set these on the **web** project in Duna Hosting (Production). The
 Player API is served by the web project.
 
-| Name                     | What goes in it                                                         |
-| ------------------------ | ----------------------------------------------------------------------- |
-| `APPLE_IAP_ISSUER_ID`    | The Issuer ID shown at the top of the In-App Purchase keys page         |
-| `APPLE_IAP_KEY_ID`       | The Key ID of the key just generated                                    |
-| `APPLE_IAP_PRIVATE_KEY`  | The whole downloaded `.p8` file as text (it can be downloaded once)     |
-| `APPLE_IAP_APP_APPLE_ID` | Optional. The app's numeric Apple ID (App Information). Stricter checks |
-| `APPLE_IAP_BUNDLE_ID`    | Not needed. Defaults to `com.duna.player`                               |
+| Name                      | What goes in it                                                               |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| `APPLE_IAP_ISSUER_ID`     | The Issuer ID shown at the top of the In-App Purchase keys page               |
+| `APPLE_IAP_KEY_ID`        | The Key ID of the key just generated                                          |
+| `APPLE_IAP_PRIVATE_KEY`   | The whole downloaded `.p8` file as text (it can be downloaded once)           |
+| `APPLE_IAP_APP_APPLE_ID`  | Optional. The app's numeric Apple ID (App Information). Stricter checks       |
+| `APPLE_IAP_ALLOW_SANDBOX` | Not needed. On by default; set `false` to refuse test purchases in production |
+| `APPLE_IAP_BUNDLE_ID`     | Not needed. Defaults to `com.duna.player`                                     |
 
 The values are read in `packages/api/src/services/premium-iap/config.ts`. They are never logged or
 returned. Until the first three are set, in-app purchase is off.
@@ -172,26 +183,24 @@ returned. Until the first three are set, in-app purchase is off.
 
 ## Decisions waiting for the owner
 
-1. **App Review buys in Apple's test environment.** With "sandbox never gives Premium in
-   production", the reviewer's purchase is verified and recorded but Premium does not turn on, and
-   the app says "This purchase was made in Apple's test environment, so it does not turn on Premium
-   here." Apple can reject for that. The usual answer is a narrow exception (for example one named
-   review account for which a sandbox subscription counts). It is not built, because it contradicts
-   the rule as written. Decide before submitting.
-2. **Picks credits.** The server gives Premium members a larger monthly grant of free-play credits
-   for picks. The Premium screen does not list it: the credits are described everywhere as "never
-   bought", and a paid plan's sales screen saying otherwise is the owner's call (and App Review's
-   rules on contests apply). One line in `services/premium-iap/status.ts` adds it.
+1. **Turn test purchases off after review?** `APPLE_IAP_ALLOW_SANDBOX=false` stops sandbox
+   purchases giving Premium in production. It also stops TestFlight testers and any later App
+   Review of an update from buying, so the default (on) is the safe one to keep.
+2. **Picks credits are listed.** The server gives Premium 1,000 free-play credits for picks each
+   month (100 without). The Premium screen says so, with "Free-play credits have no cash value".
+   App Review's rules on contests apply to that line; remove it in
+   `services/premium-iap/status.ts` if review objects.
 3. **The video studio** (`apps/player/video-studio.tsx`) still says "Live needs Premium+" with no
    way to the Premium screen. That file is outside this package. Premium is reachable from the
    profile (Memberships and billing) and from Performance in depth.
 
 ## Sandbox test script
 
-Needs: the products created (they work in sandbox before review), the credentials set on a Preview
-deployment, a build of the app that points at that Preview deployment, and a Sandbox Apple Account
-(Users and Access › Sandbox). In sandbox a monthly subscription renews every 5 minutes and ends
-after about 12 renewals.
+Works against production. Needs: the products created (they work in the sandbox before review),
+the credentials set on web Production, a TestFlight build, and a Sandbox Apple Account (Users and
+Access › Sandbox; a TestFlight build also buys in the sandbox with a normal Apple Account). In the
+sandbox a monthly subscription renews every 5 minutes and ends by itself after about 12 renewals.
+Every purchase in this script shows "Test purchase" and charges nothing.
 
 1. **Not configured.** Before setting the credentials, open Profile › Memberships and billing › See Duna Premium. Expect: the
    plans and what they include, "Not available yet", no price and no Subscribe button.
@@ -218,9 +227,9 @@ after about 12 renewals.
     expect Premium to stay on during the grace period with the message about the payment method,
     then off.
 13. **Refund** (a refund request in the sandbox): expect Premium off within a minute.
-14. **Production never accepts sandbox.** Point the same build at production and buy with the
-    sandbox account. Expect: "This purchase was made in Apple's test environment, so it does not
-    turn on Premium here."
+14. **Test purchases turned off.** Set `APPLE_IAP_ALLOW_SANDBOX=false` on a Preview-of-production
+    or briefly on production, and buy. Expect: "This purchase was made in Apple's test environment,
+    and test purchases are turned off here…". Set it back.
 15. **Web subscriber.** Sign in with an account that has Premium from the web. Expect: its plan,
     "Billed through duna.coach", and no Subscribe button.
 16. **Web guard.** With an App Store subscription active, try to start Premium checkout on the web.
