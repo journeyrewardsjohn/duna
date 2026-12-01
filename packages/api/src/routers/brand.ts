@@ -153,7 +153,8 @@ export const brandOperatorRouter = router({
   studio: read.output(brandStudioSchema).query(async ({ ctx }) => {
     // Set up here, and not switched off (the flag is a kill switch).
     const configured =
-      isCardBackgroundServiceConfigured() && (await generationEnabled(ctx));
+      (await isCardBackgroundServiceConfigured()) &&
+      (await generationEnabled(ctx));
     if (usesDemoData()) {
       return {
         canEdit: canEditBrand(ctx.actor.roles),
@@ -197,7 +198,7 @@ export const brandOperatorRouter = router({
     .mutation(async ({ ctx, input }) => {
       noDemo();
       if (
-        !isCardBackgroundServiceConfigured() ||
+        !(await isCardBackgroundServiceConfigured()) ||
         !(await generationEnabled(ctx))
       )
         providerNotConfigured("imageGeneration");

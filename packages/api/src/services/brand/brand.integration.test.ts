@@ -354,7 +354,7 @@ describe("the logo", () => {
     // The migration's own statements, run again over a row saved the old way.
     const migration = readFileSync(
       new URL(
-        "../../../../db/drizzle/0135_club_logo_slots.sql",
+        "../../../../db/drizzle/0136_club_logo_slots.sql",
         import.meta.url,
       ),
       "utf8",

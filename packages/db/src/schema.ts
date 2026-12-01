@@ -13353,3 +13353,5 @@ export * from "./schema/check-in";
 export * from "./schema/premium-iap";
 // Club brand tools (BRAND): logo versions, brand media and card backgrounds.
 export * from "./schema/brand";
+// VAULT: platform integration credentials pasted in Duna Admin, sealed at rest.
+export * from "./schema/platform-secrets";

@@ -1,10 +1,16 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  checkHiggsfieldCredentials,
   createHiggsfieldImage,
   createHiggsfieldVideo,
   getHiggsfieldJob,
   uploadHiggsfieldReference,
 } from "./higgsfield";
+
+// No database here: the settings resolve from the server settings alone.
+beforeEach(() => {
+  vi.stubEnv("DATABASE_URL", "");
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -165,5 +171,65 @@ describe("Higgsfield artwork provider", () => {
       }),
     ).rejects.toThrow("The video model name is not valid.");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("checking credentials with the video service", () => {
+  const credentials = {
+    apiUrl: "https://service.example.test/fnf",
+    token: "fake-token-NOT-REAL-0000000000000000",
+    workspaceId: "fake-workspace-NOT-REAL",
+  };
+
+  it.each([
+    [401, "rejected"],
+    [403, "rejected"],
+    [404, "accepted"],
+    [200, "accepted"],
+    [429, "unreachable"],
+    [500, "unreachable"],
+    [503, "unreachable"],
+  ] as const)("reads HTTP %i as %s", async (status, outcome) => {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ detail: "x" }), { status }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(checkHiggsfieldCredentials(credentials)).resolves.toBe(
+      outcome,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes one read-only request to the service's own address and follows no redirect", async () => {
+    const fetchMock = vi.fn<
+      (url: string, init: RequestInit) => Promise<Response>
+    >(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await checkHiggsfieldCredentials(credentials);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(
+      "https://service.example.test/fnf/developer/v2alpha/jobs/00000000-0000-4000-8000-000000000000",
+    );
+    expect(init).toMatchObject({
+      method: "GET",
+      redirect: "error",
+      headers: {
+        Authorization: `Bearer ${credentials.token}`,
+        "hf-workspace-id": credentials.workspaceId,
+      },
+    });
+    expect(init.body).toBeUndefined();
+  });
+
+  it("says nothing can be said when the service does not answer, without the credentials in an error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error(`network down ${credentials.token}`);
+      }),
+    );
+    await expect(checkHiggsfieldCredentials(credentials)).resolves.toBe(
+      "unreachable",
+    );
   });
 });

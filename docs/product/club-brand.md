@@ -126,7 +126,7 @@ the sizes, not of the first drawing.
 | `organization_logo_versions` | One save of the logos. `slots` holds each slot the club filled: the upload it came from, the ground behind it, its sizes, and the vector for an SVG used as it came. One active version per club. |
 | `organization_themes`        | `logo_set` (the set every surface resolves from), and the four older fields written from it.                                                                                                      |
 
-Migration `0135_club_logo_slots` adds `logo_set` and `slots` and **carries
+Migration `0136_club_logo_slots` adds `logo_set` and `slots` and **carries
 existing logos over**: each club's saved square mark and wide wordmark
 become its two light-ground slots, with the ground they were saved on; the
 dark-ground slots are automatic and borrow them.
@@ -254,19 +254,67 @@ still shown and Generate is replaced by HQ's set-up sentence: staff read
 "Making card backgrounds isn't available yet. An owner or admin of _club_
 can get it set up."; the owner reads what it needs.
 
-### Settings the owner must supply (Duna Hosting, HQ project)
+### Connecting the service: paste, test, save (Duna Admin)
 
-Read only through the provider registry (`providerStatus("imageGeneration")`
-in `packages/core/src/providers.ts`); values are never printed or logged.
+The owner connects the service in **Duna Admin › Video service**
+(`/admin/video-service`), with no server setting and no redeploy:
 
-| Setting                       | Needed   | For                                                           |
-| ----------------------------- | -------- | ------------------------------------------------------------- |
-| `HIGGSFIELD_API_TOKEN`        | yes      | The image and video service (also "Improve it")               |
-| `HIGGSFIELD_WORKSPACE_ID`     | yes      | The same                                                      |
-| `BLOB_READ_WRITE_TOKEN`       | yes      | Duna Hosting's file storage (already used by every HQ upload) |
-| `CRON_SECRET`                 | yes      | The once-a-minute job (already used by HQ's other jobs)       |
-| `HIGGSFIELD_CARD_VIDEO_MODEL` | optional | The video model's name; default `seedance1_5`                 |
-| `HIGGSFIELD_API_URL`          | optional | The service's address, if it changes                          |
+1. Open the page (Super Admin only).
+2. Paste the token and the workspace id of the Higgsfield account Duna
+   uses. The fields are password fields, never pre-filled.
+3. **Test connection**: one read-only request (it asks for a job that does
+   not exist; nothing is generated or charged). "Not refused" means the
+   service answered and did not turn the credentials away; the first real
+   generation is the final proof.
+4. Write a reason and **Save**. Duna asks first. From the next request,
+   card backgrounds, "Improve it" and player media use the saved values.
+
+After saving, the page shows only "ending in" the last four characters,
+who saved them and when, and the last successful check. **Replace** changes
+either value; **Disconnect** deletes them (asked first) and says whether a
+server setting takes over. Every change is in the audit log with who, when,
+which value and the reason; never the value. A platform admin who is not a
+Super Admin sees only "Connected" or "Not connected".
+
+How it is kept (`packages/api/src/services/platform-secrets`):
+
+- Sealed with AES-256-GCM, a random nonce for each value, a key derived for
+  each named value, and a key id so the key can be rotated. The plaintext is
+  never written to Duna Database, a log, an audit row, an error report or an
+  API response.
+- Read from the primary database, held in server memory for 30 seconds at
+  most, and **fails closed**: saved values that cannot be read (wrong or
+  missing key, a changed row) mean "not connected"; the server settings are
+  not used in their place.
+- **Order**: what is saved here first, then the server settings below. One
+  helper (`resolveVideoServiceSettings`) serves card backgrounds, logo
+  improvement and Player intelligence.
+
+**One setting the owner sets once: `PLATFORM_SECRETS_KEY`** (Duna Hosting,
+in the **HQ** project and the **Web** project, the same value in both: Web
+runs the player-media job). It is the key that seals what is pasted: a
+base64-encoded 32-byte value, for example from `openssl rand -base64 32`.
+Without it the page says saving isn't available and names the setting;
+testing still works, and the server settings below still work. To rotate:
+put the new key in `PLATFORM_SECRETS_KEY` with a new label in
+`PLATFORM_SECRETS_KEY_ID` (default `k1`), move the old one to
+`PLATFORM_SECRETS_OLD_KEYS` as `k1:<old key>`, press Replace on the page,
+then remove the old key. Losing the key loses nothing but the saved values:
+paste them again.
+
+### Settings on the server (Duna Hosting, HQ project)
+
+Values are never printed or logged.
+
+| Setting                       | Needed    | For                                                                |
+| ----------------------------- | --------- | ------------------------------------------------------------------ |
+| `PLATFORM_SECRETS_KEY`        | yes, once | Seals what is pasted in Duna Admin › Video service (HQ + Web)      |
+| `BLOB_READ_WRITE_TOKEN`       | yes       | Duna Hosting's file storage (already used by every HQ upload)      |
+| `CRON_SECRET`                 | yes       | The once-a-minute job (already used by HQ's other jobs)            |
+| `HIGGSFIELD_API_TOKEN`        | fallback  | Used only when nothing is saved in Duna Admin                      |
+| `HIGGSFIELD_WORKSPACE_ID`     | fallback  | The same                                                           |
+| `HIGGSFIELD_CARD_VIDEO_MODEL` | optional  | The video model's name; default `seedance1_5` (or set on the page) |
+| `HIGGSFIELD_API_URL`          | optional  | The service's address, if it changes (never taken from a form)     |
 
 The kill switch is the feature flag `brand.cardBackgrounds` (on by
 default): off, the studio stays visible, nothing is queued and the service
