@@ -684,3 +684,9 @@ export const liveChangeFeeSchema = z.object({
     underpaidMinor: z.number().int().nonnegative(),
   }),
 });
+
+/** The inferred answers, for the screens that render them. */
+export type LiveSnapshotAnswer = z.infer<typeof liveSnapshotSchema>;
+export type LiveEventDay = z.infer<typeof liveEventDaySchema>;
+export type LivePlayerEventDay = z.infer<typeof livePlayerEventDaySchema>;
+export type LiveEventPlayers = z.infer<typeof liveEventPlayersSchema>;

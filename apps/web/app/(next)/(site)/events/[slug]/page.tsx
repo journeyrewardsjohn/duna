@@ -1,4 +1,5 @@
 import "../../detail.css";
+import "@/components/live/live.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -17,6 +18,7 @@ import {
   discoveryHref,
 } from "@/components/site/search/search-query";
 import { eventJsonLd } from "@/components/event/structured-data";
+import { loadLiveViewer, loadSnapshot } from "@/components/live/live-data";
 import { siteOgImage } from "@/components/site/og";
 import { getServerCaller, getServerContext } from "@/lib/api";
 import {
@@ -131,11 +133,12 @@ export default async function EventRoute({
   const startsSoon =
     Date.parse(event.value.startsAt) - now < 72 * 3_600_000 &&
     Date.parse(event.value.endsAt) > now;
-  const [competition, organiser, videos, predictions, forecast] =
+  const [snapshot, organiser, videos, predictions, forecast] =
     await Promise.all([
+      // The live answer (courts, pools, bracket): only a tournament has one.
       event.value.kind === "tournament"
-        ? caller.public.tournamentCompetition({ slug }).catch(() => undefined)
-        : Promise.resolve(undefined),
+        ? loadSnapshot(slug)
+        : Promise.resolve({ status: "missing" as const }),
       organizationSlug
         ? caller.public
             .organizationStorefront({ slug: organizationSlug })
@@ -185,10 +188,13 @@ export default async function EventRoute({
         live: video.status === "live",
       })),
     predictionCount: predictions?.markets.length ?? 0,
-    hasDraw: Boolean(competition?.divisions.length),
     ...(conditions ? { conditions } : {}),
     ...(nearbyHref ? { nearbyHref } : {}),
   };
+  const liveViewer =
+    snapshot.status === "ok"
+      ? await loadLiveViewer(snapshot.value.snapshot.event.id)
+      : undefined;
   return (
     <>
       <script
@@ -198,8 +204,21 @@ export default async function EventRoute({
         type="application/ld+json"
       />
       <EventPage
-        competition={competition}
         event={event.value}
+        live={
+          snapshot.status === "ok" && liveViewer
+            ? {
+                snapshot: snapshot.value.snapshot,
+                version: snapshot.value.version,
+                viewer: {
+                  signedIn: liveViewer.signedIn,
+                  entrant: liveViewer.entrant,
+                  ownTeamIds: liveViewer.ownTeamIds,
+                  followedTeamIds: liveViewer.followedTeamIds,
+                },
+              }
+            : undefined
+        }
         extras={extras}
         organiserColor={clubThemeView(organiser?.theme).color}
         viewer={viewer}
