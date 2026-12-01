@@ -49,6 +49,13 @@ export interface MatchCameraDeps {
   readonly now: () => Date;
   /** Kept across a restart, so a recovered recording still finds its video. */
   readonly save: (camera: MatchCamera | undefined) => void;
+  /**
+   * Starts telling the match this camera is still filming; returns the stop.
+   * Runs from the moment the phone joins until its recording is queued or it
+   * leaves. A reservation picked up after a restart is not checked in: its
+   * recording is over.
+   */
+  readonly checkIn?: (videoId: string) => () => void;
 }
 
 /** A reservation older than this belongs to a recording that is long over. */
@@ -124,7 +131,10 @@ export function createMatchCameraSession(
     | { matchId: string; wanted: boolean; done: Promise<CameraJoinOutcome> }
     | undefined;
 
+  let stopCheckIn: (() => void) | undefined;
   const set = (next: MatchCamera | undefined) => {
+    stopCheckIn?.();
+    stopCheckIn = next ? deps.checkIn?.(next.videoId) : undefined;
     camera = next;
     deps.save(next);
   };
@@ -206,6 +216,60 @@ export function createMatchCameraSession(
     },
     leave,
   };
+}
+
+// --- "Still filming" ---------------------------------------------------------
+
+/** How often a camera tells its match it is still filming. */
+export const CAMERA_CHECK_IN_MS = 60_000;
+
+export type CameraCheckInStatus = "live" | "ended" | "removed" | "none";
+
+/**
+ * Tells the match, once a minute, that this camera is still filming. A match
+ * shows a camera that has gone quiet for five minutes as ended, so a phone
+ * that dies or loses its signal does not stay "live" there.
+ *
+ * It stops by itself when the server says the angle is no longer live (the
+ * broadcast was finished, the club took it off, or it was quiet too long).
+ * A failed call is simply tried again at the next minute: nothing here can
+ * affect the recording. Returns the stop.
+ */
+export function startCameraCheckIn(
+  videoId: string,
+  deps: {
+    readonly touch: (input: { readonly videoId: string }) => Promise<{
+      readonly touched: boolean;
+      readonly status: CameraCheckInStatus;
+    }>;
+    readonly every: (run: () => void, ms: number) => unknown;
+    readonly cancel: (timer: unknown) => void;
+    readonly onGone?: (status: CameraCheckInStatus) => void;
+  },
+): () => void {
+  let stopped = false;
+  let asking = false;
+  function stop(): void {
+    if (stopped) return;
+    stopped = true;
+    deps.cancel(timer);
+  }
+  const timer = deps.every(() => {
+    if (stopped || asking) return;
+    asking = true;
+    void deps
+      .touch({ videoId })
+      .then((answer) => {
+        if (stopped || answer.touched) return;
+        stop();
+        deps.onGone?.(answer.status);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        asking = false;
+      });
+  }, CAMERA_CHECK_IN_MS);
+  return stop;
 }
 
 /** What the record setup says after a second phone tried to join. */

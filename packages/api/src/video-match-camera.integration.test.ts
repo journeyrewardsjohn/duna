@@ -413,3 +413,40 @@ describe("a live broadcast as a camera on its match", () => {
     expect(await streamRow(session.video.id)).toBeUndefined();
   });
 });
+
+describe("a camera says it is still filming", () => {
+  it("stays live while it checks in, reads as ended after five quiet minutes, and is not revived", async () => {
+    const matchId = await womenOne();
+    const joined = await join(friend, matchId, await code(player, matchId));
+    if (!joined.joined) throw new Error(joined.message);
+    const touch = (minutes: number, actor = friend) =>
+      api(actor, later(minutes)).touchMatchCamera({ videoId: joined.videoId });
+
+    // Once a minute for twenty minutes: still live.
+    for (let minute = 1; minute <= 20; minute += 1) {
+      expect(await touch(minute)).toEqual({ touched: true, status: "live" });
+    }
+    // Someone else cannot keep it alive, or learn that it exists.
+    expect(await touch(21, player)).toEqual({ touched: false, status: "none" });
+    // The phone goes quiet for more than five minutes.
+    expect(await touch(26.5)).toEqual({ touched: false, status: "ended" });
+    expect(await touch(27)).toEqual({ touched: false, status: "ended" });
+
+    // The recording still uploads into its reserved video afterwards.
+    const session = await upload(friend, matchId, joined.videoId, later(50));
+    expect(session.videoId).toBe(joined.videoId);
+  });
+
+  it("is told when the club has taken it off the match", async () => {
+    const matchId = await womenOne();
+    const joined = await join(friend, matchId, await code(player, matchId));
+    if (!joined.joined) throw new Error(joined.message);
+    await callerFor(owner, later(2)).player.live.streams.remove({
+      streamId: joined.streamId,
+      idempotencyKey: key(),
+    });
+    expect(
+      await api(friend, later(3)).touchMatchCamera({ videoId: joined.videoId }),
+    ).toEqual({ touched: false, status: "removed" });
+  });
+});
