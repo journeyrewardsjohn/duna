@@ -682,6 +682,7 @@ export function liveDemoDaySummary(now: number = Date.now()): EventSummary {
       division(liveDemoDayIds.coed, "Coed AA", 8),
       division(liveDemoDayIds.women, "Women's Open", 8),
       division(liveDemoDayIds.juniors, "Juniors", 4),
+      division(liveDemoDayIds.men, "Men's Open", 4),
     ],
     features: [],
     attendees: [],

@@ -49,6 +49,7 @@ import {
   type PrizePlace,
 } from "@duna/league-engine";
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { stableHash } from "../../canonical";
 import type { ApiActor } from "../../context";
 import { moneyVisibilityFor } from "../../money-visibility";
 import {
@@ -683,7 +684,7 @@ export async function setDivisionPrizes(
     current &&
     current.mode === next.mode &&
     current.poolShareBps === next.poolShareBps &&
-    JSON.stringify(current.places) === JSON.stringify(next.places);
+    stableHash(current.places) === stableHash(next.places);
   if (!same && (current || next.mode !== "none")) {
     await getTransactionalDatabase().transaction(async (transaction) => {
       const tx: LiveTx = transaction;
@@ -995,7 +996,7 @@ export async function editPrizeSplit(
   const split = [...input.split].sort((left, right) =>
     left.personId.localeCompare(right.personId),
   );
-  if (JSON.stringify(split) !== JSON.stringify(award.split)) {
+  if (stableHash(split) !== stableHash(award.split)) {
     await getTransactionalDatabase().transaction(async (transaction) => {
       const tx: LiveTx = transaction;
       await tx

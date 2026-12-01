@@ -7,7 +7,8 @@
  *
  * Names, scores and amounts are illustrative.
  */
-import { demoOrganization } from "@duna/core/demo";
+import type { EventSummary } from "@duna/core";
+import { demoEvents, demoOrganization } from "@duna/core/demo";
 import { demoId } from "@duna/core/demo/ids";
 import { generateSingleElimination } from "@duna/league-engine";
 import type { LiveEvent, LiveMatch, LivePerson, LiveTeam } from "./types";
@@ -186,4 +187,57 @@ export function liveDemoClassic(now: number = Date.now()): LiveEvent {
     changes: [],
     calls: [],
   };
+}
+
+/**
+ * The finished event as the public event the site reads
+ * (`public.eventBySlug`). Reached by its address; not in the demo listings.
+ */
+export function liveDemoClassicSummary(now: number = Date.now()): EventSummary {
+  const anchor = Math.floor(now / TEN_MINUTES) * TEN_MINUTES - DAY;
+  const base = demoEvents[0]!;
+  const template = base.divisions![0]!;
+  return {
+    ...base,
+    id: liveDemoClassicIds.session,
+    slug: liveDemoClassicIds.slug,
+    title: "Golden Hour Classic",
+    shortSummary:
+      "Four teams, one afternoon. The results are confirmed and the final placings are in.",
+    description:
+      "A single-elimination afternoon for the club's members. The results are confirmed: see the final placings and the bracket as it was played.",
+    startsAt: new Date(anchor - 480 * 60_000).toISOString(),
+    endsAt: new Date(anchor - 240 * 60_000).toISOString(),
+    spotsRemaining: 0,
+    capacity: 4,
+    divisions: [
+      {
+        ...template,
+        id: liveDemoClassicIds.division,
+        name: "Men's Open",
+        description: undefined,
+        spotsRemaining: 0,
+        capacity: 4,
+        minimumTeams: 4,
+        maximumTeams: 4,
+      },
+    ],
+    features: [],
+    attendees: [],
+    registrationTeams: [],
+    tags: ["Doubles", "Single elimination"],
+    lifecycleStatus: "completed",
+    live: false,
+  };
+}
+
+/** True for the slug or session of the finished demo event. */
+export function isLiveDemoClassic(where: {
+  readonly slug?: string;
+  readonly sessionId?: string;
+}): boolean {
+  return (
+    where.slug === liveDemoClassicIds.slug ||
+    where.sessionId === liveDemoClassicIds.session
+  );
 }
