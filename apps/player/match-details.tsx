@@ -24,7 +24,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   Image,
-  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -136,6 +135,7 @@ export function NativeMatchDetails({
   client,
   match,
   onClose,
+  onPremium,
   publicClient,
   shareToken,
   transcribeVoice,
@@ -144,6 +144,8 @@ export function NativeMatchDetails({
   readonly client?: DunaApiClient;
   readonly match?: MatchSummary;
   readonly onClose: () => void;
+  /** Opens the Premium screen, with what the person was doing here. */
+  readonly onPremium?: (reason: "journal" | "comments") => void;
   readonly publicClient?: DunaApiClient;
   readonly shareToken?: string;
   readonly transcribeVoice?: (input: {
@@ -595,10 +597,8 @@ export function NativeMatchDetails({
                   >
                     <Button
                       kind="quiet"
-                      label="View Premium"
-                      onPress={() =>
-                        void Linking.openURL(`${dunaWebUrl}/app/settings`)
-                      }
+                      label="See Duna Premium"
+                      onPress={() => onPremium?.("journal")}
                       testID="match-premium"
                     />
                   </GateCard>
@@ -683,10 +683,20 @@ export function NativeMatchDetails({
                   posting={commenting}
                 />
               ) : (
-                <Notice icon="key" tone="info">
-                  {journal?.access.reason ??
-                    "Verified Player Premium members can comment."}
-                </Notice>
+                <>
+                  <Notice icon="key" tone="info">
+                    {journal?.access.reason ??
+                      "Verified Player Premium members can comment."}
+                  </Notice>
+                  {journal?.access.verified && !journal.access.paidPremium ? (
+                    <Button
+                      kind="quiet"
+                      label="See Duna Premium"
+                      onPress={() => onPremium?.("comments")}
+                      testID="match-comments-premium"
+                    />
+                  ) : null}
+                </>
               )}
             </View>
           </View>

@@ -344,6 +344,30 @@ APNS_PRO_BUNDLE_ID
 should set the explicit Player and Pro bundle names. `APNS_PRIVATE_KEY` is
 server-only `.p8` material.
 
+## Duna Premium in-app purchase (App Store)
+
+```text
+APPLE_IAP_ISSUER_ID
+APPLE_IAP_KEY_ID
+APPLE_IAP_PRIVATE_KEY
+APPLE_IAP_BUNDLE_ID
+APPLE_IAP_APP_APPLE_ID
+APPLE_IAP_ALLOW_SANDBOX
+```
+
+Server-side only, read in `packages/api/src/services/premium-iap/config.ts`.
+The first three are the In-App Purchase key from App Store Connect (Users and
+Access › Integrations › In-App Purchase): the issuer id, the key id and the
+`.p8` file as text. Until all three are set, `player.premium.status` says
+in-app purchase is not available and the Player app does not offer it.
+`APPLE_IAP_BUNDLE_ID` defaults to `com.duna.player`. `APPLE_IAP_APP_APPLE_ID`
+is optional: when set, production notifications must carry it. `APPLE_IAP_ALLOW_SANDBOX` is on unless set to `false`: a production deployment
+then also accepts purchases from Apple's test environment (App Review and
+TestFlight buy there), for as long as Apple says they are active, stored as
+`sandbox`, shown as "Test purchase" and never revenue. A Preview deployment
+accepts test purchases only. The owner's steps are in
+`docs/product/premium-in-app-purchase.md`.
+
 Optional Expo Push access tokens:
 
 ```text

@@ -13330,3 +13330,5 @@ export * from "./schema/stream-hosts";
 // CHECKIN: the pass behind the wallet code, check-in settings, the arrival
 // ledger and staff arrivals.
 export * from "./schema/check-in";
+// PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
+export * from "./schema/premium-iap";

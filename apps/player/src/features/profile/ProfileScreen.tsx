@@ -501,6 +501,10 @@ export function ProfileScreen() {
       </ScrollView>
       <SubscriptionsSheet
         onClose={() => setSheet(null)}
+        onPremium={() => {
+          setSheet(null);
+          shell.open("premium");
+        }}
         visible={sheet === "subscriptions"}
       />
       <NotificationsSheet

@@ -23,6 +23,7 @@
     "./sendblue-ingress": "./src/sendblue-ingress.ts",
     "./concierge-webhooks": "./src/concierge-webhooks.ts",
     "./invite-sms-webhook": "./src/services/invites/webhook.ts",
+    "./premium-iap-webhook": "./src/services/premium-iap/webhook.ts",
     "./website-billing": "./src/website-billing.ts",
     "./sendblue-outbox": "./src/sendblue-outbox.ts",
     "./website-service": "./src/website-service.ts",

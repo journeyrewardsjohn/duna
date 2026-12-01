@@ -34,6 +34,7 @@ import {
   or,
 } from "drizzle-orm";
 import type { ApiActor } from "./context";
+import { loadAppleEntitlementSafely } from "./services/premium-iap";
 import {
   createBillingPortalSession,
   cancelMembershipSubscription,
@@ -68,6 +69,18 @@ export interface DunaPlusEntitlement {
   readonly label: string;
   readonly startsAt?: string;
   readonly endsAt?: string;
+  /**
+   * Where a paid entitlement is billed: Duna Pay on the web, or Apple's
+   * in-app purchase. Absent for complimentary access and for none.
+   */
+  readonly source?: "web" | "app_store";
+  /**
+   * An App Store purchase from Apple's test environment (App Review,
+   * TestFlight). It gives access and is `kind: "paid"` for what Premium
+   * unlocks, but no money changed hands: never count it as revenue or as a
+   * paying member.
+   */
+  readonly testPurchase?: boolean;
 }
 
 export interface MembershipPlanOffer {
@@ -110,7 +123,7 @@ export async function getDunaPlusEntitlement(
     return { active: false, kind: "none", plan: "free", label: "Free" };
   }
   const database = getDatabase();
-  const [person, paid] = await Promise.all([
+  const [person, paid, apple] = await Promise.all([
     database.query.people.findFirst({
       columns: { id: true, email: true },
       where: eq(people.id, personId),
@@ -136,22 +149,45 @@ export async function getDunaPlusEntitlement(
       .orderBy(desc(memberships.updatedAt))
       .limit(1)
       .then((rows) => rows[0]),
+    // Premium bought in the iOS app. A failed read counts as "none" here,
+    // so it never takes away what the web subscription gives.
+    loadAppleEntitlementSafely(personId, now),
   ]);
-  if (
+  // One entitlement, two sources: each is judged by itself, so one lapsing
+  // never ends the other, and holding both gives one plan (the higher).
+  const web: DunaPlusEntitlement | undefined =
     paid &&
     (!paid.pausedUntil || paid.pausedUntil <= now) &&
     (!paid.currentPeriodEndsAt || paid.currentPeriodEndsAt >= now)
-  ) {
-    const plan = membershipPlanForTierCode(paid.tierCode);
-    return {
-      active: true,
-      kind: "paid",
-      plan,
-      label: MEMBERSHIP_PLANS[plan].name,
-      startsAt: paid.currentPeriodStartsAt?.toISOString(),
-      endsAt: paid.currentPeriodEndsAt?.toISOString(),
-    };
+      ? {
+          active: true,
+          kind: "paid",
+          plan: membershipPlanForTierCode(paid.tierCode),
+          label:
+            MEMBERSHIP_PLANS[membershipPlanForTierCode(paid.tierCode)].name,
+          startsAt: paid.currentPeriodStartsAt?.toISOString(),
+          endsAt: paid.currentPeriodEndsAt?.toISOString(),
+          source: "web",
+        }
+      : undefined;
+  const appStore: DunaPlusEntitlement | undefined = apple
+    ? {
+        active: true,
+        kind: "paid",
+        plan: apple.plan,
+        label: MEMBERSHIP_PLANS[apple.plan].name,
+        startsAt: apple.startsAt?.toISOString(),
+        endsAt: apple.endsAt?.toISOString(),
+        source: "app_store",
+        ...(apple.testPurchase ? { testPurchase: true } : {}),
+      }
+    : undefined;
+  if (web && appStore) {
+    return appStore.plan === "premium-plus" && web.plan !== "premium-plus"
+      ? appStore
+      : web;
   }
+  if (web ?? appStore) return (web ?? appStore)!;
   if (!person) {
     return { active: false, kind: "none", plan: "free", label: "Free" };
   }

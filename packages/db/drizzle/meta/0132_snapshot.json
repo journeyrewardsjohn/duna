@@ -1,5 +1,5 @@
 {
-  "id": "b0d060d4-4883-4d20-93fb-836d95a05a85",
+  "id": "58c1f184-067d-4394-8c6e-43826fa78508",
   "prevId": "3d1ee26a-1d41-4a23-a79e-3ee884bb6bf8",
   "version": "7",
   "dialect": "postgresql",
@@ -64559,54 +64559,244 @@
       },
       "isRLSEnabled": false
     },
-    "public.check_in_settings": {
-      "name": "check_in_settings",
+    "public.apple_notifications": {
+      "name": "apple_notifications",
       "schema": "",
       "columns": {
-        "organization_id": {
-          "name": "organization_id",
+        "id": {
+          "name": "id",
           "type": "uuid",
           "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "notification_id": {
+          "name": "notification_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
           "notNull": true
         },
-        "opens_minutes_before": {
-          "name": "opens_minutes_before",
-          "type": "integer",
+        "notification_type": {
+          "name": "notification_type",
+          "type": "varchar(48)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subtype": {
+          "name": "subtype",
+          "type": "varchar(48)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "environment": {
+          "name": "environment",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_transaction_id": {
+          "name": "original_transaction_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signed_at": {
+          "name": "signed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
-          "default": 60
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "apple_notification_id_unique": {
+          "name": "apple_notification_id_unique",
+          "columns": [
+            {
+              "expression": "notification_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
-        "closes_minutes_after_end": {
-          "name": "closes_minutes_after_end",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
+        "apple_notification_transaction_idx": {
+          "name": "apple_notification_transaction_idx",
+          "columns": [
+            {
+              "expression": "original_transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "signed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "apple_notification_environment_valid": {
+          "name": "apple_notification_environment_valid",
+          "value": "\"apple_notifications\".\"environment\" IN ('sandbox', 'production')"
         },
-        "auto_confirm": {
-          "name": "auto_confirm",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "auto_confirm_seconds": {
-          "name": "auto_confirm_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 3
-        },
-        "self_check_in": {
-          "name": "self_check_in",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "updated_by_person_id": {
-          "name": "updated_by_person_id",
+        "apple_notification_outcome_valid": {
+          "name": "apple_notification_outcome_valid",
+          "value": "\"apple_notifications\".\"outcome\" IN ('applied', 'stale', 'ignored')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.apple_subscriptions": {
+      "name": "apple_subscriptions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
           "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "original_transaction_id": {
+          "name": "original_transaction_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "latest_transaction_id": {
+          "name": "latest_transaction_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purchased_at": {
+          "name": "purchased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "grace_period_expires_at": {
+          "name": "grace_period_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_renew": {
+          "name": "auto_renew",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "auto_renew_product_id": {
+          "name": "auto_renew_product_id",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "price_increase_status": {
+          "name": "price_increase_status",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "app_account_token": {
+          "name": "app_account_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state_signed_at": {
+          "name": "state_signed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_notification_type": {
+          "name": "last_notification_type",
+          "type": "varchar(48)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_notification_subtype": {
+          "name": "last_notification_subtype",
+          "type": "varchar(48)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_notification_id": {
+          "name": "last_notification_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_notification_at": {
+          "name": "last_notification_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -64625,164 +64815,12 @@
           "default": "now()"
         }
       },
-      "indexes": {},
-      "foreignKeys": {
-        "check_in_settings_organization_id_organizations_id_fk": {
-          "name": "check_in_settings_organization_id_organizations_id_fk",
-          "tableFrom": "check_in_settings",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "check_in_settings_updated_by_person_id_people_id_fk": {
-          "name": "check_in_settings_updated_by_person_id_people_id_fk",
-          "tableFrom": "check_in_settings",
-          "tableTo": "people",
-          "columnsFrom": ["updated_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "check_in_settings_window_valid": {
-          "name": "check_in_settings_window_valid",
-          "value": "\"check_in_settings\".\"opens_minutes_before\" BETWEEN 0 AND 240 AND \"check_in_settings\".\"closes_minutes_after_end\" BETWEEN 0 AND 240"
-        },
-        "check_in_settings_countdown_valid": {
-          "name": "check_in_settings_countdown_valid",
-          "value": "\"check_in_settings\".\"auto_confirm_seconds\" BETWEEN 2 AND 10"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.check_ins": {
-      "name": "check_ins",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_kind": {
-          "name": "target_kind",
-          "type": "varchar(24)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_title": {
-          "name": "target_title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "participation_id": {
-          "name": "participation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "place_id": {
-          "name": "place_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "surface": {
-          "name": "surface",
-          "type": "varchar(8)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "method": {
-          "name": "method",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_by_person_id": {
-          "name": "recorded_by_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "overridden_blockers": {
-          "name": "overridden_blockers",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "override_reason": {
-          "name": "override_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checked_in_at": {
-          "name": "checked_in_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
       "indexes": {
-        "check_in_person_target_unique": {
-          "name": "check_in_person_target_unique",
+        "apple_subscription_original_transaction_unique": {
+          "name": "apple_subscription_original_transaction_unique",
           "columns": [
             {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_id",
+              "expression": "original_transaction_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -64793,17 +64831,23 @@
           "method": "btree",
           "with": {}
         },
-        "check_in_org_time_idx": {
-          "name": "check_in_org_time_idx",
+        "apple_subscription_person_idx": {
+          "name": "apple_subscription_person_idx",
           "columns": [
             {
-              "expression": "organization_id",
+              "expression": "person_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "checked_in_at",
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -64816,40 +64860,13 @@
         }
       },
       "foreignKeys": {
-        "check_ins_organization_id_organizations_id_fk": {
-          "name": "check_ins_organization_id_organizations_id_fk",
-          "tableFrom": "check_ins",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "check_ins_person_id_people_id_fk": {
-          "name": "check_ins_person_id_people_id_fk",
-          "tableFrom": "check_ins",
+        "apple_subscriptions_person_id_people_id_fk": {
+          "name": "apple_subscriptions_person_id_people_id_fk",
+          "tableFrom": "apple_subscriptions",
           "tableTo": "people",
           "columnsFrom": ["person_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "check_ins_place_id_venues_id_fk": {
-          "name": "check_ins_place_id_venues_id_fk",
-          "tableFrom": "check_ins",
-          "tableTo": "venues",
-          "columnsFrom": ["place_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "check_ins_recorded_by_person_id_people_id_fk": {
-          "name": "check_ins_recorded_by_person_id_people_id_fk",
-          "tableFrom": "check_ins",
-          "tableTo": "people",
-          "columnsFrom": ["recorded_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -64857,343 +64874,21 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "check_in_target_kind_valid": {
-          "name": "check_in_target_kind_valid",
-          "value": "\"check_ins\".\"target_kind\" IN ('catalog-session', 'session', 'court-booking', 'match', 'member-entry')"
+        "apple_subscription_environment_valid": {
+          "name": "apple_subscription_environment_valid",
+          "value": "\"apple_subscriptions\".\"environment\" IN ('sandbox', 'production')"
         },
-        "check_in_surface_valid": {
-          "name": "check_in_surface_valid",
-          "value": "\"check_ins\".\"surface\" IN ('desk', 'pro', 'self')"
+        "apple_subscription_status_valid": {
+          "name": "apple_subscription_status_valid",
+          "value": "\"apple_subscriptions\".\"status\" IN ('active', 'grace_period', 'billing_retry', 'expired', 'refunded', 'revoked')"
         },
-        "check_in_method_valid": {
-          "name": "check_in_method_valid",
-          "value": "\"check_ins\".\"method\" IN ('scanner', 'camera', 'search', 'typed-code', 'app')"
+        "apple_subscription_price_increase_valid": {
+          "name": "apple_subscription_price_increase_valid",
+          "value": "\"apple_subscriptions\".\"price_increase_status\" IS NULL OR \"apple_subscriptions\".\"price_increase_status\" IN ('pending', 'accepted')"
         },
-        "check_in_override_reason_required": {
-          "name": "check_in_override_reason_required",
-          "value": "cardinality(\"check_ins\".\"overridden_blockers\") = 0 OR length(btrim(coalesce(\"check_ins\".\"override_reason\", ''))) >= 3"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.member_passes": {
-      "name": "member_passes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pass_key": {
-          "name": "pass_key",
-          "type": "varchar(26)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "signing_secret": {
-          "name": "signing_secret",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'active'"
-        },
-        "issued_at": {
-          "name": "issued_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_by_person_id": {
-          "name": "revoked_by_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoke_reason": {
-          "name": "revoke_reason",
-          "type": "varchar(24)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "member_pass_key_unique": {
-          "name": "member_pass_key_unique",
-          "columns": [
-            {
-              "expression": "pass_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "member_pass_person_active_unique": {
-          "name": "member_pass_person_active_unique",
-          "columns": [
-            {
-              "expression": "person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"member_passes\".\"status\" = 'active'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "member_passes_person_id_people_id_fk": {
-          "name": "member_passes_person_id_people_id_fk",
-          "tableFrom": "member_passes",
-          "tableTo": "people",
-          "columnsFrom": ["person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "member_passes_revoked_by_person_id_people_id_fk": {
-          "name": "member_passes_revoked_by_person_id_people_id_fk",
-          "tableFrom": "member_passes",
-          "tableTo": "people",
-          "columnsFrom": ["revoked_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "member_pass_status_valid": {
-          "name": "member_pass_status_valid",
-          "value": "\"member_passes\".\"status\" IN ('active', 'revoked')"
-        },
-        "member_pass_key_shape": {
-          "name": "member_pass_key_shape",
-          "value": "\"member_passes\".\"pass_key\" ~ '^[0-9A-HJKMNP-TV-Z]{26}$'"
-        },
-        "member_pass_revocation_valid": {
-          "name": "member_pass_revocation_valid",
-          "value": "(\"member_passes\".\"status\" = 'revoked') = (\"member_passes\".\"revoked_at\" IS NOT NULL)"
-        },
-        "member_pass_revoke_reason_valid": {
-          "name": "member_pass_revoke_reason_valid",
-          "value": "\"member_passes\".\"revoke_reason\" IS NULL OR \"member_passes\".\"revoke_reason\" IN ('lost', 'stolen', 'replaced', 'left-club')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.staff_arrivals": {
-      "name": "staff_arrivals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "local_date": {
-          "name": "local_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "arrived_at": {
-          "name": "arrived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "place_id": {
-          "name": "place_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "surface": {
-          "name": "surface",
-          "type": "varchar(8)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "method": {
-          "name": "method",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_by_person_id": {
-          "name": "recorded_by_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sessions": {
-          "name": "sessions",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "staff_arrival_person_day_unique": {
-          "name": "staff_arrival_person_day_unique",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "local_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "staff_arrival_org_day_idx": {
-          "name": "staff_arrival_org_day_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "local_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "staff_arrivals_organization_id_organizations_id_fk": {
-          "name": "staff_arrivals_organization_id_organizations_id_fk",
-          "tableFrom": "staff_arrivals",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "staff_arrivals_person_id_people_id_fk": {
-          "name": "staff_arrivals_person_id_people_id_fk",
-          "tableFrom": "staff_arrivals",
-          "tableTo": "people",
-          "columnsFrom": ["person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "staff_arrivals_place_id_venues_id_fk": {
-          "name": "staff_arrivals_place_id_venues_id_fk",
-          "tableFrom": "staff_arrivals",
-          "tableTo": "venues",
-          "columnsFrom": ["place_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "staff_arrivals_recorded_by_person_id_people_id_fk": {
-          "name": "staff_arrivals_recorded_by_person_id_people_id_fk",
-          "tableFrom": "staff_arrivals",
-          "tableTo": "people",
-          "columnsFrom": ["recorded_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "staff_arrival_surface_valid": {
-          "name": "staff_arrival_surface_valid",
-          "value": "\"staff_arrivals\".\"surface\" IN ('desk', 'pro', 'self')"
-        },
-        "staff_arrival_method_valid": {
-          "name": "staff_arrival_method_valid",
-          "value": "\"staff_arrivals\".\"method\" IN ('scanner', 'camera', 'search', 'typed-code', 'app')"
+        "apple_subscription_revoked_has_date": {
+          "name": "apple_subscription_revoked_has_date",
+          "value": "\"apple_subscriptions\".\"status\" NOT IN ('refunded', 'revoked') OR \"apple_subscriptions\".\"revoked_at\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false

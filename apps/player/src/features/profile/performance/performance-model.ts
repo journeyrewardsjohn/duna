@@ -416,6 +416,6 @@ export const SETTINGS_LINKS = [
   { title: "Notifications", anchor: "#notifications", icon: "phone-bubble" },
   { title: "Privacy and safety", anchor: "#privacy", icon: "policy" },
   { title: "Language and units", anchor: "#profile", icon: "sort" },
-  { title: "Manage Duna+", anchor: "#membership", icon: "member-card" },
+  { title: "Duna Premium", anchor: "#membership", icon: "member-card" },
   { title: "Delete my account", anchor: "#privacy", icon: "delete" },
 ] as const;
