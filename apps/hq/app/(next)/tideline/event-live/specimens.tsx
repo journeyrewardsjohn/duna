@@ -1,7 +1,14 @@
 "use client";
 
 import { CourtScoring } from "@/components/events/desk-scoring";
+import {
+  ConfirmResults,
+  FinishEvent,
+  ReopenResults,
+  UnpublishEvent,
+} from "@/components/events/event-finish";
 import { EventPrizes } from "@/components/events/event-prizes";
+import { demoEventIds } from "@/components/events/events-demo";
 import {
   fixtureAwards,
   fixturePrizes,
@@ -161,6 +168,34 @@ export function EventLiveSpecimens({ show }: { readonly show: string }) {
             />
           </Specimen>
         </>
+      ) : null}
+      {show === "finish" ? (
+        <Specimen title="Finish, confirm, reopen, unpublish (the demo events)">
+          <div className="ev-desk__row">
+            <FinishEvent
+              facts={{ id: demoEventIds.live, title: "Golden Hour Open" }}
+            />
+            <ConfirmResults
+              facts={{
+                id: demoEventIds.finished,
+                title: "Golden Hour Classic",
+              }}
+              variant="secondary"
+            />
+            <ReopenResults
+              facts={{
+                id: demoEventIds.finished,
+                title: "Golden Hour Classic",
+              }}
+            />
+            <UnpublishEvent
+              facts={{
+                id: demoEventIds.draftLeague,
+                title: "Thursday night league",
+              }}
+            />
+          </div>
+        </Specimen>
       ) : null}
       {on("scoring") ? (
         <>
