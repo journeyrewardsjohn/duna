@@ -35,6 +35,12 @@ export interface ScanCapture {
   readonly reset: () => void;
   /** Characters of the burst in progress (for a "reading…" hint). */
   readonly pending: () => number;
+  /**
+   * Whether a key at `at` belongs to a burst already under way. The page
+   * uses it to stop a scanner's Enter from pressing whatever button has
+   * focus.
+   */
+  readonly inBurst: (at: number) => boolean;
 }
 
 const TERMINATORS = new Set(["Enter", "Tab"]);
@@ -46,10 +52,13 @@ export function createScanCapture(
   const maxLength = options.maxLength ?? 220;
   let burst = "";
   let last = Number.NEGATIVE_INFINITY;
+  /** When the last scan completed: its trailing Enter is part of it. */
+  let completed = Number.NEGATIVE_INFINITY;
 
   const reset = () => {
     burst = "";
     last = Number.NEGATIVE_INFINITY;
+    completed = Number.NEGATIVE_INFINITY;
   };
 
   const take = (): ScannedPass | undefined => {
@@ -61,6 +70,9 @@ export function createScanCapture(
   return {
     reset,
     pending: () => burst.length,
+    inBurst: (at) =>
+      (burst.length >= 6 && at - last <= maxGapMs) ||
+      at - completed <= maxGapMs,
     press(key, at) {
       const fast = at - last <= maxGapMs;
       if (TERMINATORS.has(key)) {
@@ -81,6 +93,7 @@ export function createScanCapture(
       const found = findPassCode(burst);
       if (found?.format !== "pass") return undefined;
       reset();
+      completed = at;
       return found;
     },
   };

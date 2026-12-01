@@ -15,9 +15,9 @@
  * scans (`scan-model.ts`).
  */
 import {
+  findPassCode,
   normalizeDunaMemberId,
   parseAdmissionCredential,
-  parseDunaMemberCredential,
 } from "@duna/core";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -59,6 +59,8 @@ import {
   LEDGER_LIMIT,
   OUTCOME_LOOK,
   cameraState,
+  checkInConfirmResult,
+  checkInStep,
   clearsTyped,
   failureResult,
   ledgerEntry,
@@ -70,20 +72,15 @@ import {
   readLedger,
   registrationResult,
   ticketResult,
+  type CheckInChoice,
   type CredentialKind,
   type ScanLedgerEntry,
   type ScanResult,
   type ScannerMode,
 } from "./scan-model";
 
-interface MemberActivityCandidate {
-  readonly activityType: "session" | "court-booking" | "pickup";
-  readonly activityId: string;
-  readonly participationId: string;
-  readonly title: string;
-  readonly startsAt: string;
-  readonly venueName: string;
-}
+/** One thing the person could be checked in to (`operator.checkIn`). */
+type MemberActivityCandidate = CheckInChoice;
 
 interface MemberSelection {
   /** Where the code came from, so a typed one is cleared once it is taken. */
@@ -252,8 +249,9 @@ export function CheckInScreen({ onClose }: { readonly onClose: () => void }) {
     selectedActivity?: MemberActivityCandidate,
   ): Promise<Validation> {
     const credential = parseAdmissionCredential(payload);
+    // A Duna pass code, the earlier credential or a typed member number.
     const isMember = Boolean(
-      parseDunaMemberCredential(payload) || normalizeDunaMemberId(payload),
+      findPassCode(payload) || normalizeDunaMemberId(payload),
     );
     if (!client || preview || !deviceId)
       return { kind: "result", result: notLiveResult(expectedMode) };
@@ -263,28 +261,57 @@ export function CheckInScreen({ onClose }: { readonly onClose: () => void }) {
     const mismatch = mismatchResult(expectedMode, found);
     if (mismatch) return { kind: "result", result: mismatch };
     if (expectedMode === "player-check-in" && isMember) {
-      const member = await client.operator.scanDunaMember.mutate({
-        credential: payload,
-        selectedActivityType: selectedActivity?.activityType,
-        selectedActivityId: selectedActivity?.activityId,
-        deviceId,
-        scannedAt,
-        offline,
-        idempotencyKey: Crypto.randomUUID(),
-      });
-      if (member.selectionRequired)
+      // The same two calls HQ's scan station makes (docs/product/check-in.md):
+      // the server decides who it is, what they can be checked in to and
+      // what this coach may see.
+      const confirm = async (playerName: string, choice: CheckInChoice) =>
+        checkInConfirmResult(
+          await client.operator.checkIn.confirm.mutate({
+            personId: choice.personId,
+            target: {
+              kind: choice.activityType as "catalog-session",
+              id: choice.activityId,
+            },
+            at: scannedAt,
+            surface: "pro",
+            method: source === "camera" ? "camera" : "typed-code",
+            idempotencyKey: Crypto.randomUUID(),
+          }),
+          playerName,
+          choice,
+        );
+      if (selectedActivity) {
         return {
-          kind: "choose",
-          selection: {
-            source,
-            payload,
-            scannedAt,
-            playerName: member.playerName ?? "Duna member",
-            ...(member.memberId ? { memberId: member.memberId } : {}),
-            candidates: member.candidates,
-          },
+          kind: "result",
+          result: await confirm(
+            memberSelection?.playerName ?? "Member",
+            selectedActivity,
+          ),
         };
-      return { kind: "result", result: memberResult(member) };
+      }
+      const step = checkInStep(
+        await client.operator.checkIn.resolve.mutate({
+          code: payload,
+          at: scannedAt,
+        }),
+      );
+      if (step.kind === "result") return step;
+      if (step.kind === "confirm") {
+        return {
+          kind: "result",
+          result: await confirm(step.playerName, step.choice),
+        };
+      }
+      return {
+        kind: "choose",
+        selection: {
+          source,
+          payload,
+          scannedAt,
+          playerName: step.playerName,
+          candidates: step.choices,
+        },
+      };
     }
     if (expectedMode === "player-check-in") {
       const registration = await client.operator.scanPlayerRegistration.mutate({

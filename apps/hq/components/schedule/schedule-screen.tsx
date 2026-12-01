@@ -1471,6 +1471,9 @@ function ScheduleActions({
             Who is free…
           </Button>
         ) : null}
+        <Button href={hqHref("scheduleCheckIn")} variant="ghost">
+          Check-in
+        </Button>
       </div>
       <div className="sch-actions--phone">
         <Menu

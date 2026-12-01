@@ -1,0 +1,341 @@
+"use client";
+
+import type { CheckInPerson, CheckInSettings, CheckInToday } from "@duna/api";
+import { findPassCode, normalizeDunaMemberId } from "@duna/core";
+import { hqHref } from "@duna/core/hq-routes";
+import { Icon } from "@duna/ui/icons";
+import {
+  Avatar,
+  Button,
+  Chip,
+  EmptyState,
+  Notice,
+  OfflineBanner,
+  SearchField,
+  Switch,
+  toast,
+  useAsyncSearch,
+} from "@duna/ui/tideline";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  checkInTodayAction,
+  saveCheckInSettingsAction,
+  searchCheckInPeopleAction,
+} from "@/app/(next)/(hq)/schedule/check-in/actions";
+import { unwrap } from "../money/money-action-result";
+import { PageHeader } from "../shell/page-header";
+import { CameraScanner } from "./camera-scanner";
+import { CheckInCard } from "./check-in-card";
+import { timeOf, type Cue, type Method } from "./check-in-model";
+import { playCue, readMuted, writeMuted } from "./check-in-sounds";
+import { useCheckIn, type CheckedIn } from "./use-check-in";
+import { useScanCapture } from "./use-scan-capture";
+
+type TodayEntry = CheckInToday["entries"][number];
+
+/**
+ * The front desk's scan station (CHECKIN). Open on a tablet or a laptop, it
+ * is always ready: a barcode scanner types the pass code and the result is
+ * on screen within a second, with one large "Check in". The camera and a
+ * name do the same. Sound and colour say checked in, needs attention or not
+ * found; today's check-ins run down the side.
+ */
+export function ScanStation({
+  clubName,
+  timeZone,
+  dateLabel,
+  canManage,
+  canSearch,
+  initialSettings,
+  initialToday,
+}: {
+  readonly clubName: string;
+  readonly timeZone: string;
+  readonly dateLabel: string;
+  /** May change the club's check-in settings (staff who manage sessions). */
+  readonly canManage: boolean;
+  /** May find people by name (the desk). */
+  readonly canSearch: boolean;
+  readonly initialSettings: CheckInSettings;
+  readonly initialToday: readonly TodayEntry[];
+}) {
+  const [muted, setMuted] = useState(false);
+  const [autoConfirm, setAutoConfirm] = useState(initialSettings.autoConfirm);
+  const [savingAuto, setSavingAuto] = useState(false);
+  const [served, setServed] = useState(initialToday);
+  const [mine, setMine] = useState<readonly CheckedIn[]>([]);
+  useEffect(() => setMuted(readMuted()), []);
+
+  const onCue = useCallback((cue: Cue) => playCue(cue, readMuted()), []);
+  const onCheckedIn = useCallback((entry: CheckedIn) => {
+    setMine((current) => [entry, ...current]);
+    // The club's own list, when Duna has it (other desks' check-ins too).
+    void checkInTodayAction()
+      .then((answer) => {
+        if (answer.ok) setServed(answer.data.entries);
+      })
+      .catch(() => undefined);
+  }, []);
+  const { view, scan, confirm, retry, reset } = useCheckIn({
+    onCue,
+    onCheckedIn,
+  });
+
+  const submit = useCallback(
+    (input: { code?: string; personId?: string; method: Method }) =>
+      void scan(input),
+    [scan],
+  );
+  useScanCapture(
+    useCallback(
+      (found) => submit({ code: found.code, method: "scanner" }),
+      [submit],
+    ),
+  );
+
+  // Back to "Ready to scan" by itself once a check-in is done.
+  const done = view.kind === "done";
+  useEffect(() => {
+    if (!done) return;
+    const timer = window.setTimeout(reset, 6000);
+    return () => window.clearTimeout(timer);
+  }, [done, reset]);
+
+  const search = useAsyncSearch<CheckInPerson>({
+    minLength: 2,
+    debounceMs: 200,
+    getKey: (person) => person.id,
+    search: async (query) => {
+      // A pass code typed or scanned into the box is not a name.
+      if (findPassCode(query) || normalizeDunaMemberId(query)) return [];
+      return [...unwrap(await searchCheckInPeopleAction(query))];
+    },
+  });
+  const typedCode =
+    findPassCode(search.query)?.code ?? normalizeDunaMemberId(search.query);
+  const submitSearch = () => {
+    if (typedCode) {
+      submit({ code: typedCode, method: "typed-code" });
+      search.setQuery("");
+      return;
+    }
+    search.submit();
+  };
+
+  // The switch on this page wins over what a resolve answers, so the desk
+  // sees the change at once.
+  const shown = useMemo(
+    () =>
+      view.kind === "result"
+        ? {
+            ...view,
+            resolve: {
+              ...view.resolve,
+              settings: { ...view.resolve.settings, autoConfirm },
+            },
+          }
+        : view,
+    [view, autoConfirm],
+  );
+
+  const today = useMemo(() => {
+    const seen = new Set<string>();
+    const rows = [
+      ...mine.map((entry) => ({
+        id: entry.id,
+        person: entry.person,
+        title: entry.match.title,
+        checkedInAt: entry.checkedInAt,
+        overridden: entry.overridden,
+        role: entry.match.role,
+      })),
+      ...served,
+    ];
+    return rows
+      .filter((row) => {
+        const key = `${row.person.id}:${row.title}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((left, right) => right.checkedInAt.localeCompare(left.checkedInAt));
+  }, [mine, served]);
+
+  const changeAuto = async (next: boolean) => {
+    setSavingAuto(true);
+    try {
+      const saved = unwrap(
+        await saveCheckInSettingsAction({
+          autoConfirm: next,
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      );
+      setAutoConfirm(saved.autoConfirm);
+      toast.success(
+        saved.autoConfirm
+          ? "Auto check-in is on for the club"
+          : "Auto check-in is off",
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "The setting was not saved. Try again.",
+      );
+    } finally {
+      setSavingAuto(false);
+    }
+  };
+
+  return (
+    <div className="ci">
+      <PageHeader
+        actions={
+          <Button href={hqHref("schedule")} variant="ghost">
+            Open Schedule
+          </Button>
+        }
+        description={`${clubName} · ${dateLabel}`}
+        title="Check-in"
+      />
+      <OfflineBanner writes="queued" />
+      <div className="ci-layout">
+        <section aria-label="Scan" className="ci-main">
+          <div aria-live="polite" className="ci-live">
+            <CheckInCard
+              clubName={clubName}
+              idle={
+                <div className="ci-ready" data-testid="check-in-ready">
+                  <span aria-hidden="true" className="ci-ready__mark">
+                    <Icon name="member-card" />
+                  </span>
+                  <p className="ci-ready__title">Ready to scan</p>
+                  <p className="ci-quiet">
+                    Scan a pass with the scanner, hold it up to the camera, or
+                    find someone by name. No need to click anything first.
+                  </p>
+                </div>
+              }
+              onConfirm={(match, reason) => void confirm(match, reason)}
+              onReset={reset}
+              onRetry={retry}
+              timeZone={timeZone}
+              view={shown}
+            />
+          </div>
+
+          <div className="ci-tools">
+            {canSearch ? (
+              <SearchField
+                label="Find someone by name"
+                messages={{
+                  empty: () =>
+                    "Nobody at this club matches. Check the spelling, or scan their pass.",
+                }}
+                onSubmit={submitSearch}
+                onValueChange={search.setQuery}
+                placeholder="A name, or a pass code"
+                resultCount={search.results.length}
+                stale={search.stale}
+                status={typedCode ? "idle" : search.status}
+                value={search.query}
+              >
+                {typedCode ? (
+                  <p className="ci-quiet">Press Enter to look up this code.</p>
+                ) : search.results.length > 0 ? (
+                  <ul aria-label="People" className="ci-found">
+                    {search.results.map((person) => (
+                      <li key={person.id}>
+                        <button
+                          className="ci-hit"
+                          onClick={() => {
+                            submit({ personId: person.id, method: "search" });
+                            search.setQuery("");
+                          }}
+                          type="button"
+                        >
+                          <Avatar
+                            decorative
+                            name={person.displayName}
+                            size="sm"
+                            src={person.photoUrl}
+                          />
+                          <span>{person.displayName}</span>
+                          {person.isJunior ? (
+                            <Chip kind="taxonomy">Junior</Chip>
+                          ) : null}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </SearchField>
+            ) : (
+              <Notice title="Scan a pass to check someone in" tone="warning">
+                You can check in the people on sessions you coach, and mark
+                yourself arrived. The front desk can find anyone by name.
+              </Notice>
+            )}
+            <CameraScanner
+              onScan={(code) => submit({ code, method: "camera" })}
+              paused={view.kind !== "idle" && view.kind !== "done"}
+            />
+          </div>
+
+          <div className="ci-settings">
+            <Switch
+              checked={!muted}
+              description="A sound for checked in, needs attention and not found."
+              label="Sounds"
+              onCheckedChange={(on: boolean) => {
+                setMuted(!on);
+                writeMuted(!on);
+                if (on) playCue("success", false);
+              }}
+            />
+            {canManage ? (
+              <Switch
+                checked={autoConfirm}
+                description="When a scan matches exactly one thing and nothing is in the way, check in after a short countdown you can stop. For the whole club."
+                disabled={savingAuto}
+                label="Check in by itself"
+                onCheckedChange={(on: boolean) => void changeAuto(on)}
+              />
+            ) : null}
+          </div>
+        </section>
+
+        <aside aria-label="Checked in today" className="ci-side">
+          <h2 className="ci-h">
+            <span>Checked in today</span>
+            <span className="ci-num">{today.length}</span>
+          </h2>
+          {today.length === 0 ? (
+            <EmptyState icon="member-card" title="Nobody yet today" />
+          ) : (
+            <ol className="ci-today">
+              {today.map((entry) => (
+                <li className="ci-today__row" key={entry.id}>
+                  <span className="ci-num ci-today__time">
+                    {timeOf(entry.checkedInAt, timeZone)}
+                  </span>
+                  <span className="ci-today__who">
+                    <strong>{entry.person.displayName}</strong>
+                    <span className="ci-quiet">{entry.title}</span>
+                  </span>
+                  {entry.role === "coach" ? (
+                    <Chip kind="taxonomy">Coach</Chip>
+                  ) : entry.overridden ? (
+                    <Chip kind="status" tone="warning">
+                      Checked in anyway
+                    </Chip>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

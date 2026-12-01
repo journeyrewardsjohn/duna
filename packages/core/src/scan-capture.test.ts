@@ -92,6 +92,21 @@ describe("scanner-speed keyboard capture", () => {
     expect(capture.press("Enter", typed.at + 500)).toBeUndefined();
   });
 
+  it("knows when an Enter belongs to a scan (so it must not press a button)", () => {
+    const capture = createScanCapture();
+    const typed = type(capture, [...code.slice(0, 12)], 8);
+    expect(capture.inBurst(typed.at)).toBe(true);
+    expect(capture.inBurst(typed.at + 400)).toBe(false);
+    // The Enter a scanner sends straight after a complete code.
+    const whole = type(capture, [...code.slice(12)], 8, typed.at);
+    expect(whole.scans).toHaveLength(1);
+    expect(capture.inBurst(whole.at)).toBe(true);
+    expect(capture.inBurst(whole.at + 400)).toBe(false);
+    capture.reset();
+    type(capture, [..."ok"], 8);
+    expect(capture.inBurst(1_020)).toBe(false);
+  });
+
   it("forgets on reset", () => {
     const capture = createScanCapture();
     const half = type(capture, [...code.slice(0, 30)], 8);

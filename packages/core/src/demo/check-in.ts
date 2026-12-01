@@ -399,6 +399,7 @@ export function demoCheckInResolve(input: {
       .sort(
         (left, right) =>
           order[left.state] - order[right.state] ||
+          Number(!left.booked) - Number(!right.booked) ||
           left.startsAt.localeCompare(right.startsAt),
       ),
   };

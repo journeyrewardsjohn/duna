@@ -16,6 +16,9 @@ import {
   stateOf,
   ticketResult,
   type ScanOutcome,
+  checkInConfirmResult,
+  checkInStep,
+  type CheckInAnswerMatch,
 } from "./scan-model";
 
 describe("the camera's states", () => {
@@ -352,5 +355,138 @@ describe("the scans kept on this phone", () => {
     expect(clearsTyped("wrong")).toBe(false);
     expect(clearsTyped("refused")).toBe(false);
     expect(clearsTyped("pending")).toBe(false);
+  });
+});
+
+describe("smart check-in (operator.checkIn)", () => {
+  const person = { id: "p1", displayName: "Noa Williams" };
+  const match = (
+    overrides: Partial<CheckInAnswerMatch> = {},
+  ): CheckInAnswerMatch => ({
+    target: { kind: "catalog-session", id: "s1" },
+    title: "Morning skills class",
+    startsAt: "2026-12-01T17:00:00.000Z",
+    placeName: "Pier Courts",
+    courtName: "Court 2",
+    role: "player",
+    state: "ready",
+    blockers: [],
+    ...overrides,
+  });
+
+  it("checks in without another tap when exactly one thing is ready", () => {
+    const step = checkInStep({
+      outcome: "matched",
+      person,
+      matches: [
+        match(),
+        match({
+          target: { kind: "match", id: "m1" },
+          state: "blocked",
+          blockers: [{ code: "too-early" }],
+        }),
+      ],
+    });
+    expect(step).toEqual({
+      kind: "confirm",
+      playerName: "Noa Williams",
+      choice: {
+        personId: "p1",
+        activityType: "catalog-session",
+        activityId: "s1",
+        participationId: "s1",
+        title: "Morning skills class",
+        startsAt: "2026-12-01T17:00:00.000Z",
+        venueName: "Pier Courts · Court 2",
+      },
+    });
+  });
+
+  it("asks which one when more than one thing is ready", () => {
+    const step = checkInStep({
+      outcome: "matched",
+      person,
+      matches: [match(), match({ target: { kind: "member-entry", id: "o1" } })],
+    });
+    expect(step.kind).toBe("choose");
+    expect(step.kind === "choose" && step.choices).toHaveLength(2);
+  });
+
+  it("says what is in the way, in words, and checks nobody in", () => {
+    const step = checkInStep({
+      outcome: "matched",
+      person,
+      matches: [
+        match({
+          state: "blocked",
+          blockers: [{ code: "payment-owed" }, { code: "waiver-unsigned" }],
+        }),
+      ],
+    });
+    expect(step.kind === "result" && step.result).toMatchObject({
+      outcome: "blocked",
+      headline: "Noa Williams",
+    });
+    const detail = step.kind === "result" ? step.result.detail : "";
+    expect(detail).toContain("Morning skills class · Pier Courts · Court 2");
+    expect(detail).toContain("Payment is owed");
+    expect(detail).toContain("waiver is not signed");
+    expect(detail).toContain("Nobody was checked in");
+    // A coach never sees an amount: the answer carries none to show.
+    expect(detail).not.toMatch(/\$|\d+\.\d\d/);
+    expect(OUTCOME_LOOK.blocked.label).toBe("Not checked in yet");
+  });
+
+  it("names every answer that has no person", () => {
+    for (const outcome of [
+      "not-found",
+      "pass-revoked",
+      "not-at-this-club",
+      "not-on-your-sessions",
+    ] as const) {
+      const step = checkInStep({ outcome, matches: [] });
+      expect(step.kind).toBe("result");
+      expect(step.kind === "result" && step.result.headline).not.toBe("");
+    }
+    expect(
+      checkInStep({ outcome: "matched", person, matches: [] }),
+    ).toMatchObject({ result: { outcome: "wrong" } });
+    expect(
+      checkInStep({
+        outcome: "matched",
+        person,
+        matches: [match({ state: "checked-in" })],
+      }),
+    ).toMatchObject({ result: { outcome: "already" } });
+  });
+
+  it("reads the confirm answer", () => {
+    const choice = { title: "Morning skills class", activityType: "session" };
+    expect(
+      checkInConfirmResult({ status: "checked-in" }, "Noa Williams", choice),
+    ).toMatchObject({ outcome: "accepted", headline: "Noa Williams" });
+    expect(
+      checkInConfirmResult({ status: "checked-in" }, "Theo Park", {
+        title: "Coaching 3 sessions today",
+        activityType: "staff-arrival",
+      }).detail,
+    ).toBe("Coaching 3 sessions today · arrival recorded");
+    expect(
+      checkInConfirmResult(
+        { status: "already-checked-in" },
+        "Noa Williams",
+        choice,
+      ).outcome,
+    ).toBe("already");
+    expect(
+      checkInConfirmResult(
+        {
+          status: "refused",
+          refusal: { message: "Something needs sorting before check-in." },
+        },
+        "Noa Williams",
+        choice,
+      ),
+    ).toMatchObject({ outcome: "blocked" });
   });
 });

@@ -188,7 +188,7 @@ export async function resolveCheckIn(input: {
     outcome: CheckInResolve["outcome"],
     extra: Partial<CheckInResolve> = {},
   ): CheckInResolve => {
-    log.info("check_in.resolved", {
+    log.info("checkIn.scan.resolved", {
       organizationId: input.organizationId,
       outcome,
       matches: 0,
@@ -236,7 +236,7 @@ export async function resolveCheckIn(input: {
     visible.map((candidate) => candidate.match),
     { at: input.at, placeId: input.placeId },
   );
-  log.info("check_in.resolved", {
+  log.info("checkIn.scan.resolved", {
     organizationId: input.organizationId,
     outcome: "matched",
     matches: matches.length,
@@ -462,7 +462,7 @@ async function recordArrival(input: {
       });
     }
   }
-  log.info("check_in.confirmed", {
+  log.info("checkIn.arrival.confirmed", {
     organizationId: input.organizationId,
     kind: target.kind,
     surface: input.surface,

@@ -21,6 +21,8 @@ export const hqRoutes = {
 
   /** Schedule (H-SCHEDULE): the club calendar, its filters in the query string. */
   schedule: "/schedule",
+  /** The front desk's scan station (CHECKIN): scan a pass, check someone in. */
+  scheduleCheckIn: "/schedule/check-in",
 
   // People and play.
   /** People (H-PEOPLE): the list, adding, importing, merging, each person. */

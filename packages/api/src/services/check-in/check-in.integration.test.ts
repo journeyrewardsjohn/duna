@@ -763,10 +763,10 @@ describe("confirm", () => {
     await api(frontDesk).operator.checkIn.resolve({ code, at: iso });
     await confirm(frontDesk, booked, target);
     const lines = JSON.stringify(
-      info.mock.calls.filter(([event]) => String(event).startsWith("check_in")),
+      info.mock.calls.filter(([event]) => String(event).startsWith("checkIn.")),
     );
-    expect(lines).toContain("check_in.resolved");
-    expect(lines).toContain("check_in.confirmed");
+    expect(lines).toContain("checkIn.scan.resolved");
+    expect(lines).toContain("checkIn.arrival.confirmed");
     for (const secret of [booked, "Player 1", code, parsePassCode(code)!.key]) {
       expect(lines).not.toContain(secret);
     }
