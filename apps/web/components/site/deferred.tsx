@@ -23,7 +23,6 @@ import type { ConceptSetupRead } from "./concepts/concept-setup-read";
 import type { ConceptTeamWeek } from "./concepts/concept-team-week";
 import type { ConceptWatch } from "./concepts/concept-watch";
 import { deferHydration } from "./defer-hydration";
-import type { StoryScroller } from "./home/story-scroller";
 import type { PlayerFinder } from "./pro/player-finder";
 
 export const LaterConceptAskDuna = deferHydration<
@@ -105,10 +104,6 @@ export const LaterConceptWatch = deferHydration<
 >(() =>
   import("./concepts/concept-watch").then((module) => module.ConceptWatch),
 );
-
-export const LaterStoryScroller = deferHydration<
-  ComponentProps<typeof StoryScroller>
->(() => import("./home/story-scroller").then((module) => module.StoryScroller));
 
 export const LaterFeeCalculator = deferHydration<Record<string, never>>(() =>
   import("./pricing/fee-calculator").then((module) => module.FeeCalculator),

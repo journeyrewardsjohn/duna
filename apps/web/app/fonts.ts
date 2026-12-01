@@ -8,8 +8,10 @@ import { Geist, Geist_Mono, Jost } from "next/font/google";
  * `@duna/ui/tideline/tokens`) read those variables, at the root and in every
  * nested `.td` scope, so they always resolve to these self-hosted faces:
  *
- * - `--duna-font-brand` → `--td-font-brand`  Jost Medium 500: marketing
- *   headlines and ONE title per screen, never below 22px, never on a numeral.
+ * - `--duna-font-brand` → `--td-font-brand`  Jost, the variable face: Light
+ *   300 for the large headline of a section (Tideline 5), Regular 400 from 24
+ *   to 32 px and on photographs, Medium 500 for small titles and app screens.
+ *   Never below 18px, never on a numeral.
  * - `--duna-font-ui`    → `--td-font-ui` (and display, numeric)  Geist: every
  *   other word, and numerals (600, tabular).
  * - `--duna-font-mono`  → `--td-font-mono`  Geist Mono: codes, small
@@ -25,7 +27,7 @@ export const jost = Jost({
   subsets: ["latin"],
   style: "normal",
   variable: "--duna-font-brand",
-  weight: "500",
+  // No `weight`: the variable file, so 300, 400 and 500 are one download.
 });
 
 export const geist = Geist({

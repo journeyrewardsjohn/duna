@@ -1,7 +1,7 @@
 "use client";
 
-import { Icon, Segmented } from "@duna/ui/tideline";
-import { useState } from "react";
+import { Icon, Segmented, Surface } from "@duna/ui/tideline";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { LinkButton } from "../link-button";
 import { clubSignupHref, siteLinks } from "../links";
 import {
@@ -14,137 +14,167 @@ import {
 
 type Interval = "month" | "year";
 
-function PlanCard({
+const IntervalContext = createContext<
+  readonly [Interval, (next: Interval) => void]
+>(["month", () => undefined]);
+
+/**
+ * Holds the Monthly / Yearly choice for the pricing page, so the switch in
+ * the hero changes which price leads in the club plans and the player rows.
+ * The other price is always written underneath: nothing is hidden from a
+ * visitor without script.
+ */
+export function PricingInterval({
+  children,
+}: {
+  readonly children: ReactNode;
+}) {
+  const state = useState<Interval>("month");
+  return (
+    <IntervalContext.Provider value={state}>
+      {children}
+    </IntervalContext.Provider>
+  );
+}
+
+/** The Monthly / Yearly switch. */
+export function IntervalSwitch() {
+  const [interval, setInterval] = useContext(IntervalContext);
+  return (
+    <Segmented
+      aria-label="Billing period"
+      onValueChange={(value) => setInterval(value as Interval)}
+      options={[
+        { value: "month", label: "Monthly" },
+        { value: "year", label: "Yearly" },
+      ]}
+      value={interval}
+    />
+  );
+}
+
+function altLine(card: PlanCardModel, interval: Interval): string {
+  if (card.monthlyMinor === 0 && card.annualMinor === 0) {
+    return "No monthly fee";
+  }
+  const saving = yearlySavingMinor(card);
+  return interval === "month"
+    ? `or ${dollars(card.annualMinor)} a year${saving > 0 ? `, saving ${dollars(saving)}` : ""}`
+    : `or ${dollars(card.monthlyMinor)} a month`;
+}
+
+function Price({
   card,
   interval,
 }: {
   readonly card: PlanCardModel;
   readonly interval: Interval;
 }) {
-  const free = card.monthlyMinor === 0 && card.annualMinor === 0;
-  const primary = interval === "month" ? card.monthlyMinor : card.annualMinor;
-  const saving = yearlySavingMinor(card);
-  const href =
-    card.audience === "clubs"
-      ? clubSignupHref(card.id, interval, "pricing")
-      : card.cta.href;
   return (
-    <article
-      aria-labelledby={`plan-${card.id}`}
-      className="site-price-card"
-      data-featured={card.featured ? "" : undefined}
-      data-plan={card.id}
-    >
-      <header className="site-price-card__head">
-        <h3 className="site-h3" id={`plan-${card.id}`}>
+    <>
+      <span className="td-num" data-testid={`price-${card.id}`}>
+        {dollars(interval === "month" ? card.monthlyMinor : card.annualMinor)}
+      </span>{" "}
+      <small>{interval === "month" ? "a month" : "a year"}</small>
+    </>
+  );
+}
+
+function ClubPlan({
+  card,
+  interval,
+}: {
+  readonly card: PlanCardModel;
+  readonly interval: Interval;
+}) {
+  const free = card.monthlyMinor === 0;
+  const content = (
+    <>
+      <div className="site-plan__head">
+        <h2 className="site-h3" id={`plan-${card.id}`}>
           {card.name}
-        </h3>
-      </header>
-      <p className="site-price-card__price">
-        <span className="td-num" data-testid={`price-${card.id}`}>
-          {dollars(primary)}
-        </span>
-        <span className="site-meta">
-          {free ? "forever" : interval === "month" ? "a month" : "a year"}
-        </span>
+        </h2>
+        <p className="site-meta">{card.tagline}</p>
+      </div>
+      <p className="site-plan__amount">
+        <Price card={card} interval={interval} />
       </p>
-      <p className="site-meta site-price-card__alt">
-        {free
-          ? "No monthly fee"
-          : interval === "month"
-            ? `or ${dollars(card.annualMinor)} a year${saving > 0 ? `, saving ${dollars(saving)}` : ""}`
-            : `or ${dollars(card.monthlyMinor)} a month`}
-      </p>
-      <p className="site-price-card__fee" data-testid={`fee-${card.id}`}>
-        {card.feeLine}
-      </p>
-      <p className="site-body">{card.tagline}</p>
-      <ul className="site-price-card__list">
+      <p className="site-meta">{altLine(card, interval)}</p>
+      <LinkButton
+        className={free ? "site-wide-only" : undefined}
+        href={clubSignupHref(card.id, interval, "pricing")}
+        variant={free ? "primary" : "secondary"}
+      >
+        {card.cta.label}
+      </LinkButton>
+      <ul className="site-plan__list">
+        <li>
+          <Icon name="check" size="control" />
+          <span data-testid={`fee-${card.id}`}>{card.feeLine}</span>
+        </li>
         {card.inclusions.map((item) => (
           <li key={item}>
-            <Icon name="check" size="inline" />
+            <Icon name="check" size="control" />
             <span>{item}</span>
           </li>
         ))}
       </ul>
-      <LinkButton
-        block
-        href={href}
-        variant={card.featured ? "primary" : "secondary"}
-      >
-        {card.cta.label}
-      </LinkButton>
-    </article>
+    </>
+  );
+  const props = {
+    "aria-labelledby": `plan-${card.id}`,
+    className: "site-plan",
+    "data-plan": card.id,
+  };
+  // Free sits on First light and holds the page's one dark button; the paid
+  // plans are quiet grey with outline buttons.
+  return free ? (
+    <Surface as="article" variant="first-light" {...props}>
+      {content}
+    </Surface>
+  ) : (
+    <article {...props}>{content}</article>
   );
 }
 
-/**
- * The plan cards for both audiences, from the plan tables in code. Both
- * groups are always on the page (each with its own heading), so nothing is
- * hidden from a visitor without script; the Monthly / Yearly switch changes
- * which price leads, and the other is always written underneath.
- */
-export function PlanCards() {
-  const [interval, setInterval] = useState<Interval>("month");
-  const clubs = clubPlanCards((id) => clubSignupHref(id));
+/** The three club and coach plans, side by side, from the plan table. */
+export function ClubPlans() {
+  const [interval] = useContext(IntervalContext);
+  return (
+    <div aria-live="polite" className="site-plans" id="plans-clubs">
+      {clubPlanCards((id) => clubSignupHref(id)).map((card) => (
+        <ClubPlan card={card} interval={interval} key={card.id} />
+      ))}
+    </div>
+  );
+}
+
+/** The player plans as plain rows: the name, what it changes, the price. */
+export function PlayerPlans() {
+  const [interval] = useContext(IntervalContext);
   const players = playerPlanCards(siteLinks.premium, siteLinks.signUp);
   return (
-    <div className="site-price-groups">
-      <div className="site-price-switches">
-        <nav aria-label="Plans for" className="site-price-jump">
-          <a href="#plans-clubs">Clubs and coaches</a>
-          <a href="#plans-players">Players</a>
-        </nav>
-        <Segmented
-          aria-label="Billing period"
-          onValueChange={(value) => setInterval(value as Interval)}
-          options={[
-            { value: "month", label: "Monthly" },
-            { value: "year", label: "Yearly" },
-          ]}
-          value={interval}
-        />
-      </div>
-      <section
-        aria-labelledby="plans-clubs-title"
-        className="site-price-group"
-        id="plans-clubs"
-      >
-        <div className="site-price-group__head">
-          <h2 className="site-h2" id="plans-clubs-title">
-            Clubs and coaches
-          </h2>
-          <p className="site-body">
-            Every plan has every feature. A bigger plan costs more a month and
-            takes a smaller fee on what you sell.
-          </p>
-        </div>
-        <div className="site-price-cards" aria-live="polite">
-          {clubs.map((card) => (
-            <PlanCard card={card} interval={interval} key={card.id} />
-          ))}
-        </div>
-      </section>
-      <section
-        aria-labelledby="plans-players-title"
-        className="site-price-group"
-        id="plans-players"
-      >
-        <div className="site-price-group__head">
-          <h2 className="site-h2" id="plans-players-title">
-            Players
-          </h2>
-          <p className="site-body">
-            Finding games, booking, keeping score and your Sand Rating are free.
-            Premium takes the service fee off your bookings and adds video.
-          </p>
-        </div>
-        <div className="site-price-cards" aria-live="polite">
-          {players.map((card) => (
-            <PlanCard card={card} interval={interval} key={card.id} />
-          ))}
-        </div>
-      </section>
-    </div>
+    <ul aria-live="polite" className="site-rows" id="plans-players">
+      {players.map((card) => (
+        <li className="site-row" data-plan={card.id} key={card.id}>
+          <span className="site-row__text">
+            <b className="site-h4">{card.name}</b>
+            <span className="site-meta">
+              {card.feeLine}
+              {card.monthlyMinor > 0 ? `, ${altLine(card, interval)}` : ""}
+            </span>
+          </span>
+          <span className="site-row__price">
+            {card.monthlyMinor === 0 ? (
+              <span className="td-num" data-testid={`price-${card.id}`}>
+                {dollars(0)}
+              </span>
+            ) : (
+              <Price card={card} interval={interval} />
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

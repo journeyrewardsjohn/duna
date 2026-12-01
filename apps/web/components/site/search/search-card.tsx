@@ -1,9 +1,10 @@
 "use client";
 
-import { buttonClassName, Icon, type IconName } from "@duna/ui/tideline";
+import { buttonClassName, FloatingAction, Icon } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
 import {
   type FormEvent,
+  type MouseEvent,
   lazy,
   Suspense,
   useEffect,
@@ -41,10 +42,10 @@ function usePhone() {
   );
 }
 
-const FIELDS: ReadonlyArray<{ id: Field; label: string; icon: IconName }> = [
-  { id: "where", label: "Where", icon: "pin" },
-  { id: "when", label: "When", icon: "schedule" },
-  { id: "what", label: "What", icon: "ball" },
+const FIELDS: ReadonlyArray<{ id: Field; label: string }> = [
+  { id: "where", label: "Where" },
+  { id: "when", label: "When" },
+  { id: "what", label: "What" },
 ];
 
 function Row({
@@ -69,7 +70,6 @@ function Row({
       onClick={() => onOpen(field.id)}
       type="button"
     >
-      <Icon name={field.icon} size="control" />
       <span className="site-search__key">{field.label}</span>
       <span
         className="site-search__value"
@@ -82,13 +82,15 @@ function Row({
 }
 
 /**
- * The home page's primary action: Where · When · What as three stacked rows
- * (labels always visible), then Search. On desktop each row opens its
- * picker under the card; on a phone the search is a full-screen sheet with
- * the three stacked and a sticky Search. Submitting opens the discovery page
- * (`/discover`) with the parameters it reads. Without script the form still
- * submits and lands on discovery for this week, anywhere. The pickers live
- * in `SearchPickers`, loaded after the first screen.
+ * The home page's search, docked on the hero photograph in a glass frame:
+ * Where, When and What with their labels, then "Find a game". On desktop each
+ * field opens its picker under the dock. On a phone the dock is one line
+ * that says the search in words and opens a full-screen sheet with the three
+ * stacked; the floating "Find a game" button opens the same sheet. Submitting
+ * opens discovery (`/discover`) with the parameters it reads. Without script
+ * the form, the phone line and the floating button all land on discovery for
+ * this week, anywhere. The pickers live in `SearchPickers`, loaded after the
+ * first screen.
  */
 export function SearchCard() {
   const router = useRouter();
@@ -139,6 +141,15 @@ export function SearchCard() {
     router.push(discoveryHref(state));
   };
 
+  const where = whereText(state.where);
+  const when = whenText(state.when);
+  const what = whatText(state);
+  const openSheet = (event: MouseEvent) => {
+    event.preventDefault();
+    setPickersWanted(true);
+    setSheetOpen(true);
+  };
+
   return (
     <div className="site-search" id="search">
       <form
@@ -162,30 +173,47 @@ export function SearchCard() {
                 state.surface === "any"
               }
               value={
-                field.id === "where"
-                  ? whereText(state.where)
-                  : field.id === "when"
-                    ? whenText(state.when)
-                    : whatText(state)
+                field.id === "where" ? where : field.id === "when" ? when : what
               }
             />
           ))}
         </div>
-        <div className="site-search__go">
-          <span className="site-meta">
-            Open games, clinics, leagues and courts
+        <a
+          aria-expanded={sheetOpen}
+          aria-haspopup="dialog"
+          aria-label={`Search: ${where}, ${when}, ${what}`}
+          className="site-search__line"
+          href="/discover"
+          onClick={openSheet}
+          role="button"
+        >
+          <Icon name="search" size="nav" />
+          <span className="site-search__line-text">
+            <b>
+              {where}, {when.toLowerCase()}
+            </b>
+            <span>{what}</span>
           </span>
-          <button
-            className={buttonClassName({ variant: "primary" })}
-            type="submit"
-          >
-            <span className="td-btn__icon td-btn__icon--start">
-              <Icon name="search" size="inline" />
-            </span>
-            <span className="td-btn__label">Search</span>
-          </button>
-        </div>
+          <Icon name="chevron-down" size="control" />
+        </a>
+        <button
+          className={buttonClassName({ variant: "primary" }, "site-search__go")}
+          type="submit"
+        >
+          <span className="td-btn__icon td-btn__icon--start">
+            <Icon name="search" size="control" />
+          </span>
+          <span className="td-btn__label">Find a game</span>
+        </button>
       </form>
+      <FloatingAction
+        className="site-fab"
+        concealed={sheetOpen}
+        href="/discover"
+        icon={<Icon name="search" />}
+        label="Find a game"
+        onClick={openSheet}
+      />
       {pickersWanted ? (
         <Suspense fallback={null}>
           <SearchPickers

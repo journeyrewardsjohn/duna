@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Icon,
   Sheet,
   SheetClose,
   SheetContent,
@@ -10,7 +9,8 @@ import {
 import Link from "@/components/site/site-link";
 import { usePathname } from "next/navigation";
 import { AccountLink } from "./account-link";
-import { siteNavigation } from "./links";
+import { siteMenuNavigation } from "./links";
+import { MenuGlyph } from "./menu-glyph";
 import { AudienceCta, AudienceSwitch, isCurrent } from "./site-header";
 
 export interface SiteMenuProps {
@@ -20,7 +20,7 @@ export interface SiteMenuProps {
 }
 
 /**
- * The phone and tablet menu (under 1080 px): the page links, the audience
+ * The phone and tablet menu (under 1080 px): every page link, the audience
  * switch, sign in and the call to action in a sheet. Loaded on its own after
  * the first screen settles, or at once when the menu button is pressed
  * (`SiteHeader`), so the sheet's script is not part of every first view.
@@ -38,11 +38,11 @@ export function SiteMenu({
         className="site-header__menu"
         variant="secondary"
       >
-        <Icon name="more" size="control" />
+        <MenuGlyph />
       </SheetTrigger>
       <SheetContent className="site-menu" closeLabel="Close menu" title="Menu">
         <nav aria-label="Main" className="site-menu__nav">
-          {siteNavigation.map((item) => (
+          {siteMenuNavigation.map((item) => (
             <Link
               aria-current={isCurrent(pathname, item.href) ? "page" : undefined}
               href={item.href}
