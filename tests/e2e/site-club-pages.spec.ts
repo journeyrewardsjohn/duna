@@ -19,7 +19,7 @@ const PAGES = [
   { path: "/coaches/theopark", h1: "Theo Park" },
 ] as const;
 
-/** Selectors that exist only in the legacy sheets (app/(legacy)). */
+/** Selectors that existed only in the deleted legacy sheets. */
 const LEGACY_MARKERS = [".site-loading", ".duna-loader", ".checkout-page"];
 
 async function expectNoHorizontalOverflow(page: Page) {

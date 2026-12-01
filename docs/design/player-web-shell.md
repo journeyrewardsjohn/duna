@@ -62,51 +62,18 @@ and ignores an id that is not one of their juniors, so the cookie never grants
 anything. The API still authorises every read and write as the guardian.
 While acting, a band on every screen says "You're acting for Remy Lewis" with
 "Back to my account", the top bar says "Remy's account", and Home shows
-Remy's plans only. Pages still in `(legacy)` show the guardian's own account
-and the band says so. In demo mode only the `parent` persona has a household.
+Remy's plans only. Pages whose reads are the signed-in person's own (Health,
+Messages, Film, My picks, live scoring) say so instead of showing the junior's. In demo mode only the `parent` persona has a household.
 
-## Move a legacy `/app` page into the shell
+## Every page is in the shell (WEB-LAST, 1 December 2026)
 
-1. `git mv "apps/web/app/(legacy)/app/wallet" "apps/web/app/(next)/(app)/app/wallet"`
-   (same address; fix `@/app/(legacy)/…` imports).
-2. Rebuild `page.tsx` on `@duna/ui/tideline` (example below); read the person
-   with `getAppSession()` (server) or `useAppShell()` (client). Respect
-   `session.actingFor` (show whose data it is) and `session.junior`.
-3. In `lib/app-routes.ts` set the entry's `rebuilt: true`. The shell now
-   navigates to it without a full page load; the route-table test checks the
-   page lives in the tree the table says.
-4. Delete the old page's components, style rules and tests; add styles to
-   `app-shell.css` (tokens only) under a page prefix.
-5. Look at it at 1440, 1024 and 375 px, light and dark, as a player, a parent
-   acting for a junior and a brand-new player (`duna-demo-player=first-day`).
-
-```tsx
-// apps/web/app/(next)/(app)/app/wallet/page.tsx
-import { Card, EmptyState } from "@duna/ui/tideline";
-import type { Metadata } from "next";
-import { getAppSession } from "@/components/app-shell/session";
-import { getServerCaller } from "@/lib/api";
-
-export const metadata: Metadata = { title: "Wallet" };
-
-export default async function WalletPage() {
-  const session = await getAppSession();
-  const wallet = await (await getServerCaller()).player.wallet();
-  const whose = session.actingFor?.firstName ?? "Your";
-  return (
-    <div className="apw">
-      <h1 className="td-display">
-        {whose === "Your" ? "Your wallet" : `${whose}'s wallet`}
-      </h1>
-      {wallet.entries.length ? (
-        <Card>…</Card>
-      ) : (
-        <EmptyState title="Nothing here yet" />
-      )}
-    </div>
-  );
-}
-```
+The `(legacy)` route group, its layout and its five sheets are deleted. Every
+`/app/**` page lives in `app/(next)/(app)/app/` with `rebuilt: true` in
+`lib/app-routes.ts`. A new page: add its route-table entry, read the person
+with `getAppSession()` (server) or `useAppShell()` (client), respect
+`session.actingFor` and `session.junior`, put its styles in one token-only
+sheet beside its components (own prefix, `@layer app`), and give it
+`loading.tsx`.
 
 ## Home
 
@@ -164,8 +131,8 @@ the sheet (`player.css`, `pp-*`) in `components/player/`.
   `/add-score`; `result-copy.test.ts` imports both and fails on any drift
   (Needs core: move them to a shared package). `/app/score` saves through
   `recordCompletedMatch` with Duna players or people added by name and lands
-  on the result. Live point-by-point scoring stays on the old design at
-  `/app/score/live` (`?match=` redirects there) until it is rebuilt.
+  on the result. `?match=` goes to live point-by-point scoring at
+  `/app/score/live` (below).
 - **Profile and settings**: privacy in sentences (`privacy-model.ts`) with the
   public preview; the consent text shown is the text recorded.
 - **Demo switches** (demo mode, `DUNA_DEMO_PERSONAS=enabled`, never on
@@ -173,3 +140,24 @@ the sheet (`player.css`, `pp-*`) in `components/player/`.
   plans dated from today), `duna-demo-side=opponent` (see a demo result as the
   other side). Specs: `tests/e2e/player-plans-results.spec.ts`; persona steps
   PL-3.1, PL-4.1 to PL-4.4, PA-1.1, PA-5.1.
+
+## The last pages (WEB-LAST)
+
+| Address                                  | Components and sheet                                   | Notes                                                                                                                                              |
+| ---------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/app/checkout/[slug]`                   | `components/checkout/checkout-panel.tsx`, `ck-*`       | Same steps, lines and agreements; `priceConsumerOrder` computes the lines, the server starts and confirms payment                                  |
+| `/app/score/live`                        | `components/live/casual-start.tsx`, `casual-score.tsx` | A match outside an event, on the event score sheet's parts; `?watch=` goes to `/app/score`; an event's match goes to its own sheet                 |
+| `/app/health`                            | `components/player/health/`, `hl-*`                    | Mirrors the Player app: "How ready am I today?", the drivers, the check-in on the page, "Who can see this". Same reads; no health value in any log |
+| `/app/messages`, `/app/messages/connect` | `components/player/messages/`, `ms-*`                  | Inbox and thread (two panes from 1,024 px); every form also works without script                                                                   |
+| `/app/video`, `/app/video/[videoId]`     | `components/player/video/`, `vd-*`                     | The film library and one recording with its report                                                                                                 |
+| `/app/wallet/predictions`                | `components/player/picks/`, `pk-*`                     | "My picks": free-play credits only, with the Player app's "for fun, no cash value" sentence; adults only                                           |
+
+Outside the app shell, in the site shell (`app/(next)/(site)`): the signed-out
+event cart `/checkout/[slug]`, the club catalog checkout
+`/clubs/[slug]/products/[productSlug]/checkout` (`components/checkout/`), the
+link landings `/join/{guardian,match,organization,team}/[token]`
+(`components/join/`, `jn-*`: a Night court surface with the facts in glass,
+the action on white; an unknown, expired, cancelled, used or wrong-account
+link each says so), `/waivers/complete` (`components/waiver/`, `wv-*`) and the
+Duna Vision remote `/vision/remote/[token]` (`components/vision/`, `vr-*`).
+The `/sign-in/start` and `/sign-up/start` handlers sit under `(auth)`.

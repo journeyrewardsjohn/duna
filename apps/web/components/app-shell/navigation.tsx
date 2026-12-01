@@ -17,9 +17,9 @@ import {
 import type { AppSession } from "./session-types";
 
 /**
- * A link inside the app. Pages rebuilt in `app/(next)/(app)` share the
- * shell's document, so they get client navigation; everything else (pages
- * still in `(legacy)`, the public site) is a full page load.
+ * A link inside the app. The app's own pages (`app/(next)/(app)`) get client
+ * navigation; anything else (the public site, another origin) is a plain
+ * link and a full page load.
  */
 export function AppLink({
   href,

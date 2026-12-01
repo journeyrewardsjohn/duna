@@ -43,14 +43,12 @@ export const siteLinks = {
 } as const;
 
 /**
- * Pages still served by the `(legacy)` root layout. Navigating to one from a
- * rebuilt page is a full page load, so `SiteLink` never prefetches them (a
- * prefetch would only download the legacy stylesheet). Remove an entry when
- * its page moves into `app/(next)`.
+ * Addresses `SiteLink` never prefetches: sign-in and sign-up hand off to the
+ * identity provider, so a prefetch buys nothing.
  */
 const crossDocumentPrefixes = ["/sign-in", "/sign-up"] as const;
 
-/** Whether `href` leaves the rebuilt site's document for a `(legacy)` page. */
+/** Whether `href` is one of the addresses that are never prefetched. */
 export function isCrossDocumentPath(href: string): boolean {
   const path = href.split(/[?#]/)[0] ?? "";
   return crossDocumentPrefixes.some(

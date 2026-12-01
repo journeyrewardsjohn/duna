@@ -34,9 +34,8 @@ export const viewport: Viewport = {
 };
 
 /**
- * The root layout of every rebuilt public page (route group `(next)`). Its
- * document is separate from `(legacy)`'s, so it ships only the design
- * system's CSS. The body is the design-system scope (`td`); the boot script,
+ * The web app's one root layout (route group `(next)`): the public site, the
+ * Player app and sign-in. It ships only the design system's CSS. The body is the design-system scope (`td`); the boot script,
  * its first child, sets the theme and the audience before the first paint.
  * No client provider wraps the pages: the Player app's layout brings the
  * session provider for `/app/**`, and the public header asks for the session

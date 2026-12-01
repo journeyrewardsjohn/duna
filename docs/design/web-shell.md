@@ -1,5 +1,8 @@
 # The public site shell and the `(next)` route group (apps/web)
 
+> **1 December 2026 (WEB-LAST):** `app/(legacy)` and its sheets are deleted. `app/(next)` is the
+> web app's only root layout; the mentions of `(legacy)` below are history.
+
 Work package SITE-1 (28 November 2026). How duna.coach's rebuilt pages are laid
 out, what the shell gives a page, and how a later package adds a page or moves
 one out of `(legacy)`. The design is [`website.md`](website.md); the decision to

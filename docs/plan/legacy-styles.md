@@ -1,5 +1,8 @@
 # Legacy styles: owner decision, 28 November 2026 (supersedes the cascade-layering plan)
 
+> **Web is done (WEB-LAST, 1 December 2026).** `apps/web/app/(legacy)`, its layout and its five
+> sheets are deleted; `apps/web` has one root layout, `app/(next)`. What follows still describes HQ.
+
 Owner: "Get rid of the HQ visual comparison tool hard requirements asap so that stops wasting time and
 money." and "get rid of the legacy rules all together and re-write them entirely for our new system.
 Those old rules have no place here and I approve removing them and rethinking in Tideline and our

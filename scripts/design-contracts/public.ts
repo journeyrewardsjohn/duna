@@ -22,9 +22,9 @@ const legacySheets = [
  * Owners: SITE-1…SITE-10 (the rebuilt site in `app/(next)`), P3/P4 for
  * discovery and club pages until they move.
  *
- * The web app has two root layouts (docs/design/web-shell.md):
- * `app/(next)` for pages on the design system, `app/(legacy)` for pages not
- * rebuilt yet. Separate documents, separate CSS.
+ * The web app has one root layout, `app/(next)` (docs/design/web-shell.md):
+ * every page is on the design system. The `(legacy)` group and its sheets
+ * were deleted by WEB-LAST (1 December 2026) and must not come back.
  */
 export const publicWeb: SurfaceContract = {
   surface: "public",
@@ -37,12 +37,49 @@ export const publicWeb: SurfaceContract = {
     "apps/web/components/legal/",
     "apps/web/components/public/",
     "apps/web/components/pro/",
+    // WEB-LAST: the checkouts, the link landings, the waiver and the remote.
+    "apps/web/components/checkout/",
+    "apps/web/components/join/",
+    "apps/web/components/waiver/",
+    "apps/web/components/vision/",
+    "apps/web/components/live/",
   ],
   checks: [
+    // WEB-LAST: the old route group, its layout and its five sheets are gone.
     ...[
-      "apps/web/app/(next)/layout.tsx",
-      "apps/web/app/(legacy)/layout.tsx",
-    ].map((file) => ({
+      "apps/web/app/(legacy)",
+      "apps/web/components/checkout-panel.tsx",
+      "apps/web/components/catalog-checkout-panel.tsx",
+      "apps/web/components/public-event-registration.tsx",
+      "apps/web/components/player-shell.tsx",
+      "apps/web/components/site-header.tsx",
+      "apps/web/components/live-scoreboard.tsx",
+      "apps/web/components/match-recorder.tsx",
+      "apps/web/components/vision-remote-control.tsx",
+    ].map(
+      (path) =>
+        ({
+          kind: "absent",
+          path,
+          message:
+            "The (legacy) route group and the components only it used are deleted (WEB-LAST); every web page lives in app/(next)",
+        }) as const,
+    ),
+    ...[
+      "apps/web/components/checkout",
+      "apps/web/components/join",
+      "apps/web/components/waiver",
+      "apps/web/components/vision",
+    ].map(
+      (root) =>
+        ({
+          kind: "treeExcludes",
+          root,
+          values: [...legacySheets, "lucide-react"],
+          message: `${root} renders in app/(next): design-system parts and Tideline icons only`,
+        }) as const,
+    ),
+    ...["apps/web/app/(next)/layout.tsx"].map((file) => ({
       kind: "includes" as const,
       file,
       values: [
