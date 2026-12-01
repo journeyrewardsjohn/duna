@@ -54,7 +54,7 @@ import {
   moneyKeys,
   personActor,
   staffActor,
-} from "./live-event.test-kit";
+} from "./live-event.test-support";
 import { live, seedOpenPayments, seedTournament } from "./live.test-support";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });

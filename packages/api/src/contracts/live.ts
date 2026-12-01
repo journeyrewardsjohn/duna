@@ -105,7 +105,7 @@ export const liveMatchActivitySchema = z.object({
   at: dateTime,
 });
 
-export const liveMatchSchema = z.object({
+const liveMatchShape = z.object({
   id,
   divisionId: id,
   divisionName: z.string(),
@@ -165,7 +165,15 @@ export const liveMatchSchema = z.object({
    */
   corrected: z.object({ at: dateTime, afterPlay: z.boolean() }).optional(),
 });
-export type LiveMatchCard = z.infer<typeof liveMatchSchema>;
+/**
+ * A match as every answer carries it. An interface, so that the many
+ * answers holding matches refer to it by name: the router's type stays
+ * small enough for the compiler to write out.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface LiveMatchCard extends z.infer<typeof liveMatchShape> {}
+export const liveMatchSchema: z.ZodType<LiveMatchCard, LiveMatchCard> =
+  liveMatchShape;
 
 const outcomeTarget = z.object({
   id,

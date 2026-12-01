@@ -372,7 +372,10 @@ describe("the second demo event: finished and confirmed", () => {
         surface: "player",
         idempotencyKey: key(),
       }),
-    ).rejects.toMatchObject({ code: "CONFLICT" });
+    ).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "This event is finished, so scoring is closed.",
+    });
     // The prize pool is public; the awards are the club's money.
     expect(
       await api().public.live.prizes({ slug: classic.slug }),

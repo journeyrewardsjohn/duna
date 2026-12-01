@@ -94,6 +94,12 @@ function demoScore(matchId: string) {
 
 function requirePlayable(matchId: string) {
   const found = demoCard(matchId);
+  if (found.event.finishedAt) {
+    throw new LiveError(
+      "PRECONDITION_FAILED",
+      "This event is finished, so scoring is closed.",
+    );
+  }
   if (found.match.status !== "live" && found.match.status !== "scheduled") {
     throw new LiveError(
       "CONFLICT",

@@ -43,13 +43,17 @@ import {
 } from "../../catalog-booking.test-support";
 import type { ApiActor } from "../../context";
 import {
+  loadPublicEventTeamPredictionDefinitions,
+  loadPublicMatchPredictionDefinition,
+} from "../../prediction-market";
+import {
   callerFor,
   key,
   kit,
   moneyKeys,
   staffActor,
   stubPush,
-} from "./live-event.test-kit";
+} from "./live-event.test-support";
 import { live, seedOpenPayments, seedTournament } from "./live.test-support";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
@@ -844,6 +848,37 @@ describe("5c. prize awards", () => {
     const confirmed = await finishAndConfirm();
     expect(confirmed).toMatchObject({ teamsPlaced: 4, prizeAwards: 0 });
     expect(await awards()).toEqual([]);
+  });
+});
+
+describe("5e. no picks on a junior division", () => {
+  it("offers no prediction on a junior match, a junior team or a division with an age cap", async () => {
+    const women = await t.match(live.womenBracket, "women-w-r1-m1");
+    const junior = await t.match(live.juniorsBracket, "juniors-w-r1-m1");
+    expect(await loadPublicMatchPredictionDefinition(women.id)).toMatchObject({
+      subjectType: "match",
+      subjectId: women.id,
+    });
+    expect(
+      await loadPublicMatchPredictionDefinition(junior.id),
+    ).toBeUndefined();
+    // "Who wins the event": adult teams only.
+    const event = await loadPublicEventTeamPredictionDefinitions(live.slug);
+    const offered = event!.entries.map((entry) => entry.externalTeamId);
+    expect(offered).toContain(live.team("women", 1));
+    for (let seed = 1; seed <= 4; seed += 1)
+      expect(offered).not.toContain(live.team("juniors", seed));
+    // An age cap makes a division a junior division, whoever is in it.
+    await pg.query(
+      `update divisions set settings = settings || '{"ageMaximum": 18}'::jsonb where id = $1`,
+      [live.women],
+    );
+    expect(await loadPublicMatchPredictionDefinition(women.id)).toBeUndefined();
+    expect(
+      (await loadPublicEventTeamPredictionDefinitions(live.slug))!.entries.map(
+        (entry) => entry.externalTeamId,
+      ),
+    ).not.toContain(live.team("women", 1));
   });
 });
 

@@ -53,7 +53,7 @@ import {
   personActor,
   staffActor,
   stubPush,
-} from "./live-event.test-kit";
+} from "./live-event.test-support";
 import { live, playerName, seedTournament } from "./live.test-support";
 import { resolveDivision } from "./model";
 import type { LiveDivision, LiveMatch } from "./types";
