@@ -31,6 +31,24 @@ const dateTime = z.iso.datetime({ offset: true });
 const idempotencyKey = z.uuid();
 const deviceId = z.string().trim().min(3).max(128);
 
+/**
+ * An entry of the point log as Duna Live returns it: the shared score
+ * events, plus `final` on a set score (the set was closed at that score
+ * for the team ahead: a time cap).
+ */
+export const liveScoreEventSchema = z.union([
+  z.object({
+    id: z.string().uuid(),
+    type: z.literal("set-score-recorded"),
+    setIndex: z.number().int().nonnegative(),
+    a: z.number().int().nonnegative(),
+    b: z.number().int().nonnegative(),
+    final: z.boolean().optional(),
+    occurredAt: z.iso.datetime(),
+  }),
+  scoreEventSchema,
+]);
+
 /** How long a reason a person types may be. */
 export const LIVE_REASON_MAXIMUM = 280;
 /**
@@ -88,7 +106,7 @@ export const liveScoringStateSchema = z.discriminatedUnion("changed", [
     match: liveMatchSchema,
     format: matchFormatSchema,
     /** The point log, oldest first. */
-    events: z.array(scoreEventSchema),
+    events: z.array(liveScoreEventSchema),
     score: scoreStateSchema,
     /** The numbers the next entry from the scoring device carries. */
     nextSequence: z.number().int().positive(),

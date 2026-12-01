@@ -289,10 +289,11 @@ export function planCorrection(
       competitionInput(hypothetical).matches,
       resolved.resolved.assignments,
     ).map((entry) => {
-      const base = logicalOf.get(entry.id)!;
-      const { teamAId: _a, teamBId: _b, ...rest } = base;
+      const rest: Record<string, unknown> = { ...logicalOf.get(entry.id)! };
+      delete rest.teamAId;
+      delete rest.teamBId;
       return {
-        ...rest,
+        ...(rest as Omit<LiveMatch, "teamAId" | "teamBId">),
         ...(entry.teamAId ? { teamAId: entry.teamAId } : {}),
         ...(entry.teamBId ? { teamBId: entry.teamBId } : {}),
       };
@@ -749,10 +750,8 @@ export async function applyCorrection(
           now: input.now,
         });
         if (old.ratingAppliedAt) voidedRated.push(chosenId);
-        const { voided: _voided, ...format } = old.format as Record<
-          string,
-          unknown
-        >;
+        const format: Record<string, unknown> = { ...old.format };
+        delete format.voided;
         await transaction
           .update(matches)
           .set({

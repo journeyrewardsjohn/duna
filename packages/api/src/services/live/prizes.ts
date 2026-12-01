@@ -413,8 +413,9 @@ async function describeEvent(
 }
 
 const publicShape = (entry: Awaited<ReturnType<typeof describeDivision>>) => {
-  const { pool: _pool, ...rest } = entry as typeof entry & { pool?: Pool };
-  return rest;
+  const rest: typeof entry & { pool?: Pool } = { ...entry };
+  delete rest.pool;
+  return rest as Omit<typeof rest, "pool">;
 };
 
 /**
