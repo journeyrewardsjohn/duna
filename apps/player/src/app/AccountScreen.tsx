@@ -450,6 +450,41 @@ export function AccountScreen() {
         </View>
 
         <View style={{ gap: tokens.space["2"] }}>
+          <SectionHead title="Privacy" />
+          <Pressable
+            accessibilityHint="Arrival check-in, sharing your ETA and games near you"
+            accessibilityLabel="Location"
+            accessibilityRole="button"
+            onPress={() => {
+              haptics.selection();
+              shell.open("account", { subject: "location" });
+            }}
+            style={({ pressed }) => [
+              styles.org,
+              {
+                borderRadius: tokens.radius.xl,
+                padding: tokens.space["3"],
+                gap: tokens.space["3"],
+                backgroundColor: colors.surface,
+                borderColor: colors.line,
+              },
+              pressed ? PRESSED : null,
+            ]}
+            testID="account-location"
+          >
+            <Icon name="locate" size="control" tone="text-2" />
+            <View style={styles.flex}>
+              <Text variant="phone-body" weight={600}>
+                Location
+              </Text>
+              <Text tone="text-2" variant="phone-meta">
+                Arrival check-in, your ETA and games near you
+              </Text>
+            </View>
+            <Icon name="chevron-right" size="inline" tone="text-3" />
+          </Pressable>
+        </View>
+        <View style={{ gap: tokens.space["2"] }}>
           <SectionHead title="Appearance" />
           <Rise delay={120}>
             <View
