@@ -294,6 +294,40 @@ account (`adult_required`); the video must belong to the caller
   `remove` work for a capture stream as for a link (the person who added
   it, or the club).
 
+**Built on this seam (PAIRING-2, 1 December 2026).** Filming an event's
+match with the Player app's recorder puts that phone on the match as a
+camera:
+
+- `player.joinMatchAsCamera({ matchId, title, joinToken?, deviceLabel?,
+idempotencyKey })` reserves the `videos` row the phone will record into
+  (`source: "upload"`, `status: "draft"`, private) and calls `attachStream`
+  with it. It answers `{ joined: true, videoId, streamId, byline }` or
+  `{ joined: false, refusal, message }`; a refusal deletes the reserved row
+  and never stops the recording (the video is then an ordinary upload to the
+  person's own Film). A second phone calls it as soon as its code is
+  scanned, because the code lasts 15 minutes and a match lasts longer; the
+  phone that started filming calls it, with no code, once its recording has
+  started.
+- `player.beginVideoUpload` takes that `videoId` and fills the reserved row
+  instead of making a new one, then marks the angle ended. A reservation
+  that is missing, someone else's or for another match is ignored and a new
+  video is made.
+- `player.leaveMatchCamera({ videoId })` removes the angle and the reserved
+  row when the phone leaves without a recording.
+- Who may show the recording publicly (`packages/api/src/video-link-gate.ts`)
+  follows the stream: an invited camera has its inviter's standing, and a
+  camera that was removed from the match is not shown publicly against it.
+- Not built: attaching a live broadcast (`createLiveVideo`) as a camera;
+  ending an angle whose phone vanished mid-recording (it stays "live" until
+  the person or the club ends it); playing a camera's recording on the
+  match screens. To play one, mount the existing players with the stream's
+  `play.videoId`: `WatchPlayer` (`apps/web/components/public/watch-player.tsx`,
+  fed by `public.videoPlayback`) and `VideoPlayerModal`
+  (`apps/player/video-studio.tsx`, given the `VideoSummary` from
+  `player.matchVideos` or `public.videos`). A recording its owner kept
+  private is absent from those lists and refuses playback, so show the
+  byline with "recording kept private".
+
 **Second-camera join tokens.** A person who may add a stream to a match as
 the club, a player in it or a player's guardian (never a fan) mints a code
 for that one match. Another signed-in person presents it as `joinToken`
