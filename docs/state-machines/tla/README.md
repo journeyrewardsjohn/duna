@@ -1,0 +1,105 @@
+# TLA+ specifications
+
+Ten modules for the machines where concurrency, money or cross-machine interaction make errors likely. Each module models the code **as built**, step by step, and carries boolean constants (`Fix…`) for the smallest change that removes a failure. A configuration in `cfg/` picks the constants and the properties to check; `checks.tsv` lists every configuration with the result it must give; `check.sh` reruns them all and rewrites [`RESULTS.md`](RESULTS.md).
+
+## Running
+
+```
+make tools                       # once: downloads the official tla2tools.jar (TLA+ release v1.8.0) into ~/.cache/duna-tla
+JAVA=/path/to/java make check    # all 69 checks, about 25 seconds; rewrites RESULTS.md
+make check MODULE=Premium        # one module
+```
+
+A Java runtime (11 or newer) is needed; nothing is installed system-wide and the jar is not committed. The last run (1 December 2026) used OpenJDK 17.0.20 and the jar from release tag v1.8.0 (TLC reports itself as version 2026.12.01.201816, rev faafd17): 69 of 69 as expected.
+
+How to read a result: an **as-built** row that says `violates:<Property>` is a finding (the trace is in the TLC log, the plain-words scenario is in `../FINDINGS.md`). A **fixed** row must say `pass`. Two rows are controls: `premium-noguard-apple` shows the Apple signed-date guard is what makes that half correct, and `streams-asbuilt-recovers` is the witness that a lost camera can become live again.
+
+## How the environment is modelled
+
+- **Webhooks late, duplicated, out of order:** the outside system's truth (a payment, a subscription, a provider event) is kept in the state and the handler may fire at any later moment, in any order. Where the code de-duplicates by event id, a repeat is a no-op and is not modelled; where it does not (the video provider webhook), repeats are allowed.
+- **Crash between two steps:** every handler that commits more than once is split into one action per commit. A crash is the next action never happening; where the code cannot resume, there is an explicit `Crash` action or the resuming action is left out of the fairness condition.
+- **People** (buyers, staff, the other team) are never forced to act. **System actors** (webhook projection, the sweep, crons, timers) are weakly fair, but only where such an actor exists in the code.
+
+## The models
+
+| Module           | What it covers                                                                                                                                                                    | Actors                                                           | Bounds                                                                    |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `CheckoutBundle` | A purchase held for a required membership: two orders, card authorisation captured later or credits debited first, settle, release, the cleanup sweep, a manual membership refund | buyer, payment webhook / direct read, sweep, staff               | one bundle, one credit; a staff refund only after the hold resolves       |
+| `CheckoutHosted` | One order on the hosted page: decline, success, page expiry, the three webhooks in any order, a court hold that lapses, automatic refund                                          | buyer, three webhooks, clock                                     | one order, one decline, one success                                       |
+| `Premium`        | Entitlement from Apple and the web: purchase, renew, fail, expire, refund; notices reordered, repeated or lost; sandbox and production; the purchase block in each direction      | person, Apple, web processor, a re-read job (only when fixed)    | 3 Apple changes, 3 web changes; all 8 environment combinations at 2 and 1 |
+| `Scoring`        | The scorekeeper turn, two devices with offline queues, stale replacement, staff removal, the club's score override                                                                | two scorers, staff, clock                                        | 2 devices, 3 points, 1 override                                           |
+| `Bracket`        | Reported / standing results, advancement, a correction with replay or let-it-stand racing the start of the final                                                                  | scorers, the other team, desk, timer (only when fixed)           | two semi-finals and a final, one correction                               |
+| `Session`        | Capacity, pre-check and claim, payment lapse, waitlist offers by two concurrent runs, the minimum-players decision and refunds                                                    | three people, two offer runs, decision cron                      | 3 people; capacity 2 / minimum 2 and capacity 1 / minimum 1               |
+| `Event`          | Draft → Published → Closed → Seeded → Live → Finished → Confirmed, unpublish, reopen, a scoring claim racing finish, prize awards across result versions                          | owner, entrants, scorer, desk                                    | 2 teams, 1 match, 2 result versions                                       |
+| `Streams`        | A camera stream and its video: heartbeat, lost, revive, dead, reports and hide, removal, provider webhooks, Premium lapse, the three public read paths                            | adder, viewers, club, provider, readers, a job (only when fixed) | 1 camera, 3 viewers, 2 provider events repeated freely                    |
+| `CheckIn`        | Window, payment blocker, desk override, self check-in with a client time, two desks at once, a crash between the two commits, cancellation racing check-in                        | two desk staff, the member, clock                                | 1 person, 1 session, 3 time points                                        |
+| `Arrival`        | Two switch changes at once; an ETA report racing "stop sharing"                                                                                                                   | two writers, one reporter                                        | 3 switches, 1 report                                                      |
+
+## Properties
+
+Safety (invariants) and liveness (under the fairness above). "As built" says what TLC found on the unmodified model.
+
+| Module         | Property                                                                                     | Kind     | As built                                  |
+| -------------- | -------------------------------------------------------------------------------------------- | -------- | ----------------------------------------- |
+| CheckoutBundle | `CreditsConserved`: credits are never created, lost or spent twice                           | safety   | holds                                     |
+| CheckoutBundle | `HoldNeverReleasedOncePaid`, `PaidPurchaseKeepsItsPlace`, `NoCaptureForAnEndedOrder`         | safety   | hold                                      |
+| CheckoutBundle | `BothOrNeither`: never a paid membership whose purchase was let go                           | safety   | **violated** (F1)                         |
+| CheckoutBundle | `SettledMeansAlive`: a purchase marked settled is not a cancelled order                      | safety   | **violated** (F1)                         |
+| CheckoutBundle | `HeldResolves`: every held purchase is eventually completed or released                      | liveness | **violated** (F1 card; F22 credits)       |
+| CheckoutBundle | `PaidMembershipDelivers`: a paid membership eventually delivers the purchase or is refunded  | liveness | **violated** (F1)                         |
+| CheckoutHosted | `NoMoneyOnADeadOrder`: no money held for a failed or cancelled order                         | safety   | **violated** (F2)                         |
+| CheckoutHosted | `PaidStaysPaid`: a late webhook never ends a paid order                                      | safety   | **violated** (F12)                        |
+| CheckoutHosted | `ChargeResolves`: every charge is applied or returned                                        | liveness | **violated** (F2; F3 with a court hold)   |
+| Premium        | `EntitledIffASource`, `ProductionStaysInProduction`, `SandboxOffMeansOff`                    | safety   | hold in all 8 environment combinations    |
+| Premium        | `AppleConverges`: all notices delivered, in any order ⇒ the row is Apple's truth             | safety   | holds (and fails without the guard)       |
+| Premium        | `NoAccessAfterDeliveredRefund`                                                               | safety   | holds                                     |
+| Premium        | `WebConverges`: the same for web events                                                      | safety   | **violated** (F8)                         |
+| Premium        | `NeverBilledTwice`                                                                           | safety   | **violated** (F9)                         |
+| Premium        | `PayingAppleGetsPremium`: a paying subscriber eventually has Premium                         | liveness | **violated** (F10)                        |
+| Scoring        | `OnlyHolderAppends`: only the holder's points land                                           | safety   | **violated** (F13)                        |
+| Scoring        | `RemovedStaysOut`: a removed scorekeeper returns only by claiming                            | safety   | **violated** (F6)                         |
+| Scoring        | `ServerNeverAhead`: no point is counted twice                                                | safety   | **violated** (F7)                         |
+| Scoring        | `NothingPutAside`: no recorded point is thrown away                                          | safety   | **violated**, also with every fix on (F5) |
+| Scoring        | `QuietMeansRight`: everything sent ⇒ the server has the true score                           | safety   | holds once fixed                          |
+| Bracket        | `ChampionPlayed`                                                                             | safety   | holds                                     |
+| Bracket        | `FinalHasTheWinners`: a final in play has the winners on record unless a person let it stand | safety   | **violated** (F14)                        |
+| Bracket        | `BothDecidedSeatsTheFinal`                                                                   | liveness | **violated** (F11)                        |
+| Bracket        | `ReportedResolves`: a reported score is eventually confirmed or corrected                    | liveness | **violated** (F4)                         |
+| Session        | `CapacityHolds`: capacity is never exceeded                                                  | safety   | holds                                     |
+| Session        | `CancelledRefundsEveryone`                                                                   | liveness | holds                                     |
+| Session        | `OffersFit`: places taken plus places offered fit the capacity                               | safety   | **violated** (F15)                        |
+| Session        | `NeverCancelledWithTheMinimum`                                                               | safety   | **violated** (F16)                        |
+| Event          | `DraftHasNoEntries`, `LiveHasEveryone`, `OneAwardPerTeamAndVersion`                          | safety   | hold                                      |
+| Event          | `FinishedIsQuiet`, `ConfirmedIsDecided`                                                      | safety   | **violated** (F17)                        |
+| Event          | `OwedMeansConfirmed`, `NeverPaidOnOpenResults`                                               | safety   | **violated** (F18)                        |
+| Streams        | `HiddenNotListed`                                                                            | safety   | holds                                     |
+| Streams        | `LostResolves`: a lost camera returns, ends or dies                                          | liveness | holds                                     |
+| Streams        | `RemovedShowsNowhere`                                                                        | safety   | **violated** (F19)                        |
+| Streams        | `LapsedFanNotPublic`                                                                         | safety   | **violated** (F20)                        |
+| Streams        | `DeletedStaysDeleted`                                                                        | safety   | **violated** (F21)                        |
+| Streams        | `DeadIsEnded`                                                                                | liveness | **violated** (F23)                        |
+| CheckIn        | `OwingNeedsOverride`, `AttendedMeansCheckedIn`                                               | safety   | hold                                      |
+| CheckIn        | `LedgerMatchesAttendance`                                                                    | safety   | **violated** (F24)                        |
+| CheckIn        | `CancelledStaysCancelled`                                                                    | safety   | **violated** (F25)                        |
+| CheckIn        | `SelfOnlyInTheWindow`                                                                        | safety   | **violated** (F26)                        |
+| Arrival        | `EveryChangeSticks`                                                                          | safety   | **violated** (F27)                        |
+| Arrival        | `OffMeansDeleted`                                                                            | safety   | **violated** (F28)                        |
+
+## Where a model was tightened
+
+A first run sometimes found a trace the code does not permit, or one that is real but not the one worth reporting. These are the changes made, so nobody mistakes a bound for a proof.
+
+- **CheckoutBundle:** the buyer can pay the membership sheet only after confirming the first sheet (`auth`), because the client shows the sheets in that order (`apps/player/src/features/clubs/page/use-club-page.ts` `pay`). A staff refund of the membership is allowed only after the hold resolves: nothing in code links the two orders, so a refund in between leaves the hold open for ever; that is reported in the inventory (held-purchases gap 6), not as a TLC finding.
+- **Premium:** a purchase is stored at once on the side that sold it, because both clients verify straight after buying. Without that, TLC reports double billing through the few seconds before the first store; the trace kept is the one through a failed web card. The Apple re-read is forced only when `FixReconcile` is on, which is exactly the missing job.
+- **Scoring:** "one scorekeeper" is true by construction (the claim is one transaction under the match lock plus a unique index), so the model checks the stronger statements about whose points land. `NothingPutAside` stays violated with every fix on: keeping an offline scorer's points after three silent minutes needs a product decision, not a guard.
+- **Event:** results can be confirmed only once the match has been started (the "leave undecided" path is not explored).
+- **Session:** the offers check uses capacity 1 because three people cannot produce two waiting entries behind a capacity of 2.
+
+## Bounds too small to mean much
+
+- One bundle, one order, one camera, one person at check-in: nothing here says anything about two purchases, two cameras or two people interfering with each other.
+- `Premium` explores three changes per source; a longer history (two renewals and a refund of an earlier period) is not reached.
+- `Bracket` has one downstream match. A replay that creates a new conflict one round later (`planCorrection` loops for this) is not explored.
+- `Scoring` has no sets, no undo and no final point; the hand-over to result confirmation is modelled only in `Bracket`.
+- `Event` has one division and one match; seeding, draws and schedules are single steps.
+- Time is a flag or a three-value clock everywhere; no real durations are checked.
