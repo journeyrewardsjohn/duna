@@ -272,6 +272,22 @@ export const ROUTES = {
     "Programs, practice and coaching notes",
     { legacy: false, ownTitle: true, band: "night-court" },
   ),
+  // Tryouts and teams (TEAMS-APP): a tryout result (`targetId` is the
+  // result; `subject` "replay" plays the reveal again) and a team's page
+  // (`targetId` is the team, `personId` a junior a guardian acts for).
+  // Opened from Training, Home's notices and the results push; never listed.
+  teamResult: route("improve", "Tryout results", "whistle", "Your result", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
+  team: route("improve", "Team", "users", "Your team, coaches and practices", {
+    legacy: false,
+    listed: false,
+    ownTitle: true,
+    chrome: "screen",
+  }),
   // The profile (M-P5): the person first, then four named sections.
   you: route(
     "improve",

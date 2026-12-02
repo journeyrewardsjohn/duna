@@ -15,6 +15,8 @@ import {
   type PoolRow,
 } from "../event-day";
 import { Icon } from "../icons/Icon";
+import { teamColour } from "../identity/team-colour";
+import { OutcomeMoment } from "../outcome";
 import {
   FloatingAction,
   FloatingBar,
@@ -118,6 +120,7 @@ export function Tideline5Gallery() {
   const [played, setPlayed] = useState(false);
   const [score, setScore] = useState(18);
   const [chosen, setChosen] = useState(false);
+  const [replay, setReplay] = useState(0);
   const gap = tokens.space["4"];
   return (
     <View style={{ gap }} testID="tideline-5-gallery">
@@ -252,6 +255,25 @@ export function Tideline5Gallery() {
         state={score === 18 ? "ready" : "saved"}
         team="Ortega / Lim"
         value={score}
+      />
+      <OutcomeMoment
+        crossTo={teamColour("tide", tokens).ground}
+        kind="won"
+        radius="panel"
+        style={{ padding: tokens.space["5"], gap: tokens.space["3"] }}
+        testID="gallery-outcome"
+        trigger={replay}
+      >
+        <Text variant="phone-heading">A moment lands</Text>
+        <Text variant="phone-meta">
+          The mark builds, one rally of rings, one throw of sand, then the
+          ground crosses to a second colour.
+        </Text>
+      </OutcomeMoment>
+      <StateAction
+        kind="quiet"
+        label="Replay the moment"
+        onPress={() => setReplay((value) => value + 1)}
       />
       <View style={{ height: 200 }}>
         <NoticePill aboveBar={chosen}>2 courts left at 7:00 PM</NoticePill>

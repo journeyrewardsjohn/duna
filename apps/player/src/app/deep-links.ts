@@ -57,6 +57,13 @@ export type PlayerDeepLink =
       /** Film only: the invitation from the phone already filming. */
       readonly joinToken?: string;
     }
+  /**
+   * Tryouts and teams (TEAMS-APP): a result from the "Tryout results are
+   * in" push (`duna://teams/results/<resultId>`) and a team's page
+   * (`duna://teams/<teamId>`).
+   */
+  | { readonly kind: "team-result"; readonly resultId: string }
+  | { readonly kind: "team"; readonly teamId: string }
   /** An event's final results (M-LIVE-2): `duna://events/<slug>/results`. */
   | { readonly kind: "event-results"; readonly slug: string }
   | {
@@ -116,6 +123,10 @@ export function parsePlayerDeepLink(
   if (url === "duna://find" || url?.startsWith("duna://find?")) {
     return { kind: "find" };
   }
+  const teamResult = url?.match(/^duna:\/\/teams\/results\/([^/?#]+)/)?.[1];
+  if (teamResult) return { kind: "team-result", resultId: teamResult };
+  const team = url?.match(/^duna:\/\/teams\/([^/?#]+)/)?.[1];
+  if (team && team !== "results") return { kind: "team", teamId: team };
   const eventMatch =
     url?.match(/^duna:\/\/events\/([^/?#]+)\/matches\/([^/?#]+)/) ??
     url?.match(/^https?:\/\/[^/]+\/events\/([^/?#]+)\/matches\/([^/?#]+)/);
@@ -235,6 +246,15 @@ export function deepLinkNavigation(link: PlayerDeepLink): ShellAction | null {
         targetId: safeDecode(link.slug),
         subject: safeDecode(link.matchId),
       };
+    case "team-result":
+      // Opened cold, a result sits on Training.
+      return {
+        type: "open",
+        route: "teamResult",
+        targetId: safeDecode(link.resultId),
+      };
+    case "team":
+      return { type: "open", route: "team", targetId: safeDecode(link.teamId) };
     case "booking":
       // The booking opens as a sheet over Plans.
       return { type: "open", route: "plans" };

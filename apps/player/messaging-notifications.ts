@@ -108,6 +108,17 @@ function openMessagingResponse(
     void Linking.openURL(deepLink);
     return;
   }
+  // Tryout results open the result, sealed until the person opens it
+  // (`duna://teams/results/<resultId>`, routed by `deep-links.ts`).
+  const teams = response.notification.request.content.data;
+  if (
+    teams?.type === "duna.training-teams" &&
+    typeof teams.deepLink === "string" &&
+    teams.deepLink.startsWith("duna://teams/")
+  ) {
+    void Linking.openURL(teams.deepLink);
+    return;
+  }
   // Duna Live notices open the event's day; a corrected result opens its
   // match and confirmed results the final results (`notice-link.ts`). The
   // shell routes the link (`deep-links.ts`).

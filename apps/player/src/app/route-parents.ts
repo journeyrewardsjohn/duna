@@ -43,6 +43,9 @@ export const COLD_PARENTS = {
   video: null,
   health: null,
   training: null,
+  // A result and a team's page sit on Training, where tryouts show.
+  teamResult: "training",
+  team: "training",
   you: null,
   // Connect
   messages: null,

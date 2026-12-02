@@ -23,6 +23,7 @@ import { MoreScreen } from "../features/more";
 import { NotesScreen } from "../features/notes";
 import { PersonScreen } from "../features/people";
 import { AttendanceScreen, SessionScreen } from "../features/session";
+import { MyTeamsScreen } from "../features/teams/MyTeamsScreen";
 import { colors, rgba } from "../shared/palette";
 import { AccountScreen } from "./AccountScreen";
 import type { ShellNavigation } from "./ShellContext";
@@ -133,6 +134,7 @@ export const SCREENS = {
   people: (entry) => (
     <PersonScreen key={entry.personId} personId={entry.personId} />
   ),
+  teams: () => <MyTeamsScreen />,
   film: (_entry, { shell }) => (
     <CoachVideoScreen onClose={shell.closeWindow} palette={legacyPalette()} />
   ),

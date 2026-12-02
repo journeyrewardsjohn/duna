@@ -45,6 +45,7 @@ import { SectionHead, usePaneEdges } from "../../app/ui";
 import { useEntrance } from "../../shared/entrance";
 import { Button, Chip, useLargeText } from "../messages/parts";
 import { DunaTextInput } from "../score/duna-text";
+import { TeamsSection } from "../teams/TeamsSection";
 import { previewTraining, type TrainingEvent } from "./preview-training";
 import {
   blockGroups,
@@ -559,6 +560,8 @@ export function TrainingScreen() {
               </Text>
             </View>
           ) : null}
+
+          <TeamsSection />
 
           {practice ? (
             <View style={{ gap: tokens.space["3"] }}>

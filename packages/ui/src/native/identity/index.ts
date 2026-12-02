@@ -61,3 +61,10 @@ export {
   type PassText,
 } from "./model";
 export { scalePath } from "./paths";
+export {
+  isTeamColourKey,
+  TEAM_COLOUR_KEYS,
+  teamColour,
+  type TeamColour,
+  type TeamColourKey,
+} from "./team-colour";
