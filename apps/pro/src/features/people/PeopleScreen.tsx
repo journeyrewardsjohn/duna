@@ -206,6 +206,13 @@ export function PeopleList({ selectedId }: { readonly selectedId?: string }) {
         Also in {tabTitle("people", shell.audience)}
       </Text>
       <Row
+        icon="users"
+        onPress={() => shell.open("teams")}
+        summary="Program teams you coach: rosters and next practices"
+        testID="people-teams"
+        title="My teams"
+      />
+      <Row
         icon="film"
         onPress={() => shell.open("film")}
         summary="Coach video and clips for your players"

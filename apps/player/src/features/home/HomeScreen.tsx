@@ -56,6 +56,7 @@ import { useShell } from "../../app/ShellContext";
 import { LiveEventCard, useLiveEventReach } from "../event-day/LiveEventCard";
 import { ShellStatus } from "../../app/ShellStatus";
 import { Card, Row, SectionHead, StatusChip, usePaneEdges } from "../../app/ui";
+import { TeamNoticesHome } from "../teams/TeamsSection";
 import { PersonAvatar } from "../../shared/PersonAvatar";
 import type { HomeArrangement } from "../../app/layout-plan";
 import {
@@ -510,6 +511,7 @@ export function HomeWeek({
   };
   return (
     <View style={styles.column}>
+      <TeamNoticesHome />
       {model.needsYou.length ? (
         <View style={styles.block}>
           <SectionHead title="Needs you" />

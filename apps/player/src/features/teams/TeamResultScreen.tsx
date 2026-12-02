@@ -1,0 +1,669 @@
+/**
+ * A tryout result (TEAMS-APP), what the push "Tryout results are in" and the
+ * in-app notice open (`duna://teams/results/<resultId>`, route `teamResult`).
+ *
+ * - Sealed: Night court, "Teams are out.", "Open it when you're ready.", the
+ *   program on a sealed card, a line when a guardian got it too, and one
+ *   button, "See your team". The person chooses the moment.
+ * - Revealed: `openResult` records the first open and returns the team.
+ *   The ground crosses to the team's colour, the mark builds with one rally
+ *   of rings and one throw of sand (medium impact as it completes), then
+ *   "You made <team>." (success), the coaches, teammates one by one (a light
+ *   tick each), the first practice and "Meet your team". Reduced motion:
+ *   everything at once. An opened result shows at rest; the team page's
+ *   "Replay the reveal" opens this route with `subject: "replay"`.
+ * - Not placed: a plain First light screen with the club's note and its next
+ *   step. No sealed card, no rings, no share.
+ */
+import { StatusBar } from "expo-status-bar";
+import { useContext, useEffect, useMemo, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import {
+  DunaMark,
+  Glass,
+  Icon,
+  LoadingState,
+  OutcomeMoment,
+  Rise,
+  Surface,
+  Text,
+  Title,
+  useHaptics,
+  useReducedMotion,
+  useTheme,
+} from "@duna/ui/native";
+import { teamColour } from "@duna/ui/native/identity";
+import { usePane } from "@duna/ui/native/layout";
+import { usePlayerRuntime } from "../../../runtime";
+import {
+  RouteChromeContext,
+  RouteEntryContext,
+  useShell,
+} from "../../app/ShellContext";
+import { usePaneEdges } from "../../app/ui";
+import { BackControl } from "../../shared/BackControl";
+import { SurfaceTopRow } from "../event-day/parts";
+import { Button } from "../messages/parts";
+import { useReadableInset } from "../score/parts";
+import {
+  CoachLine,
+  FailureState,
+  MateTile,
+  TeamTitle,
+  coachLines,
+} from "./parts";
+import {
+  MATES_SHOWN,
+  firstPracticeLines,
+  guardianLine,
+  madeTitle,
+  publishedLine,
+  revealMates,
+  revealPlan,
+  rosterLine,
+  type ResultCard,
+  type Reveal,
+} from "./teams-model";
+import {
+  previewNotPlaced,
+  useTeams,
+  failureOf,
+  type Failure,
+} from "./use-teams";
+
+type Made = Extract<Reveal, { outcome: "made" }>;
+type NotPlaced = Extract<Reveal, { outcome: "not-placed" }>;
+
+/** The sides of a screen: the pane's safe edges and a readable column. */
+function useSides() {
+  const edges = usePaneEdges();
+  const inset = useReadableInset(20);
+  return {
+    edges,
+    side: {
+      paddingLeft: edges.left + inset,
+      paddingRight: edges.right + inset,
+    },
+  };
+}
+
+function Sealed({
+  card,
+  opening,
+  failure,
+  onOpen,
+}: {
+  readonly card: ResultCard;
+  readonly opening: boolean;
+  readonly failure?: Failure;
+  readonly onOpen: () => void;
+}) {
+  const { colors, tokens } = useTheme();
+  const { settings } = usePlayerRuntime();
+  const { edges, side } = useSides();
+  const junior = Boolean(
+    settings?.profile.ageBand && settings.profile.ageBand !== "adult",
+  );
+  const line = guardianLine(card, junior);
+  return (
+    <Surface
+      radius="none"
+      style={[
+        styles.fill,
+        {
+          paddingTop: edges.top + tokens.space["2"],
+          paddingBottom: edges.bottom + tokens.space["6"],
+          gap: tokens.space["5"],
+          ...side,
+        },
+      ]}
+      testID="team-sealed"
+      variant="night-court"
+    >
+      <SurfaceTopRow />
+      <View style={[styles.fill, styles.centre, { gap: tokens.space["5"] }]}>
+        <Rise>
+          <Glass
+            style={{
+              alignItems: "center",
+              gap: tokens.space["2"],
+              paddingVertical: tokens.space["6"],
+              paddingHorizontal: tokens.space["5"],
+            }}
+            testID="team-sealed-card"
+          >
+            <Rise delay={200} from="top" mode="grow">
+              <View
+                style={[styles.seam, { backgroundColor: colors["glass-edge"] }]}
+              />
+            </Rise>
+            <DunaMark color={tokens.brand.dune} decorative size={28} />
+            <Text
+              style={[styles.centred, { color: colors["on-sf"] }]}
+              variant="phone-heading"
+            >
+              {card.programTitle}
+            </Text>
+            <Text
+              style={[styles.centred, { color: colors["on-sf-muted"] }]}
+              variant="phone-meta"
+            >
+              {[card.organizationName, publishedLine(card.publishedAt)].join(
+                " · ",
+              )}
+            </Text>
+            {card.actingAsGuardian ? (
+              <Text
+                style={[styles.centred, { color: colors["on-sf-muted"] }]}
+                variant="phone-meta"
+              >
+                {`For ${card.person.displayName}`}
+              </Text>
+            ) : null}
+          </Glass>
+        </Rise>
+        <Rise delay={120}>
+          <View style={{ gap: tokens.space["2"] }}>
+            <Title
+              size={32}
+              style={[styles.centred, { color: colors["on-sf"] }]}
+            >
+              Teams are out.
+            </Title>
+            <Text
+              style={[styles.centred, { color: colors["on-sf-muted"] }]}
+              variant="phone-body"
+            >
+              Open it when you&apos;re ready.
+            </Text>
+          </View>
+        </Rise>
+        {line ? (
+          <Rise delay={240}>
+            <View style={[styles.row, styles.centreRow]}>
+              <Icon
+                color={colors["on-sf-muted"]}
+                name="junior-guardian"
+                size="inline"
+              />
+              <Text
+                style={[styles.shrink, { color: colors["on-sf-muted"] }]}
+                testID="team-sealed-guardian"
+                variant="phone-meta"
+              >
+                {line}
+              </Text>
+            </View>
+          </Rise>
+        ) : null}
+      </View>
+      {failure ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.centred, { color: colors["on-sf"] }]}
+          variant="phone-meta"
+        >
+          {failure.kind === "offline"
+            ? "You're offline. Your result opens as soon as the connection returns."
+            : failure.kind === "missing"
+              ? "This result isn't available any more. Your club can tell you more."
+              : `Your result didn't open. Try again. Reference ${failure.reference}.`}
+        </Text>
+      ) : null}
+      <Button
+        busy={opening}
+        label={opening ? "Opening…" : "See your team"}
+        onPress={onOpen}
+        testID="team-see"
+      />
+    </Surface>
+  );
+}
+
+function Revealed({
+  reveal,
+  animate,
+  actingFor,
+}: {
+  readonly reveal: Made;
+  readonly animate: boolean;
+  /** The junior a guardian opened this for. */
+  readonly actingFor?: string;
+}) {
+  const shell = useShell();
+  const haptics = useHaptics();
+  const reduceMotion = useReducedMotion();
+  const pane = usePane();
+  const { colors, tokens } = useTheme();
+  const { edges, side } = useSides();
+  const team = reveal.team;
+  const colour = teamColour(team.colourKey, tokens);
+  const mates = revealMates(reveal);
+  const shown = mates.slice(0, MATES_SHOWN);
+  const more = mates.length - shown.length;
+  const plan = useMemo(
+    () => revealPlan(shown.length, reduceMotion || !animate),
+    [animate, reduceMotion, shown.length],
+  );
+  const practice = reveal.firstPractice
+    ? firstPracticeLines(reveal.firstPractice)
+    : null;
+  const coaches = coachLines(team);
+  // Four teammates a row on a phone, more in a wider pane.
+  const columns = pane.width >= 600 ? 6 : 4;
+  const inner = Math.max(
+    240,
+    (pane.width || 390) - 2 * (side.paddingLeft - edges.left) - 32,
+  );
+  const tile = Math.floor((inner - (columns - 1) * 8) / columns);
+
+  useEffect(() => {
+    if (!animate) return;
+    const timers = plan.haptics.map(({ at, kind }) =>
+      setTimeout(() => {
+        if (kind === "medium") haptics.confirmed(1);
+        else if (kind === "success") haptics.confirmed(2);
+        else haptics.pointScored();
+      }, at),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [animate, haptics, plan]);
+
+  const meet = () => {
+    shell.open("team", {
+      targetId: team.teamId,
+      ...(actingFor ? { personId: actingFor } : {}),
+    });
+  };
+
+  return (
+    <OutcomeMoment
+      crossTo={colour.ground}
+      kind="won"
+      play={animate}
+      style={[
+        styles.fill,
+        {
+          paddingTop: edges.top + tokens.space["2"],
+          paddingBottom: edges.bottom + tokens.space["6"],
+          ...side,
+        },
+      ]}
+      testID="team-reveal"
+      top={<SurfaceTopRow />}
+    >
+      <View style={{ gap: tokens.space["4"], paddingTop: tokens.space["4"] }}>
+        <Rise appear={animate} delay={plan.title}>
+          <View style={{ gap: tokens.space["1"], alignItems: "center" }}>
+            <TeamTitle
+              name={team.name}
+              testID="team-made-title"
+              text={madeTitle(team.name)}
+            />
+            <Text
+              style={[styles.centred, { color: colors["on-sf-muted"] }]}
+              variant="phone-body"
+            >
+              {`${team.programTitle} · ${team.organizationName}`}
+            </Text>
+          </View>
+        </Rise>
+        {coaches.length ? (
+          <Rise appear={animate} delay={plan.coaches}>
+            <Glass
+              style={{ gap: tokens.space["3"], padding: tokens.space["4"] }}
+            >
+              {coaches.map((coach, index) => (
+                <CoachLine
+                  key={`${coach.name}-${index}`}
+                  name={coach.name}
+                  role={coach.role}
+                  size={index === 0 ? 44 : 36}
+                />
+              ))}
+            </Glass>
+          </Rise>
+        ) : null}
+        {mates.length ? (
+          <Glass
+            style={{ gap: tokens.space["3"], padding: tokens.space["4"] }}
+            testID="team-mates"
+          >
+            <Rise appear={animate} delay={plan.coaches + 240}>
+              <Text
+                style={{ color: colors["on-sf-muted"] }}
+                variant="phone-meta"
+              >
+                {`Your teammates · ${rosterLine(team.players.length)}`}
+              </Text>
+            </Rise>
+            <View style={[styles.grid, { gap: 8 }]}>
+              {shown.map((mate, index) => (
+                <Rise
+                  appear={animate}
+                  delay={plan.mates[index] ?? 0}
+                  key={mate.personId}
+                >
+                  <MateTile mate={mate} width={tile} />
+                </Rise>
+              ))}
+              {more > 0 ? (
+                <Rise appear={animate} delay={plan.mates.at(-1) ?? 0}>
+                  <View
+                    accessibilityLabel={`${more} more`}
+                    accessible
+                    style={[styles.moreTile, { width: tile }]}
+                  >
+                    <View
+                      style={[
+                        styles.moreDot,
+                        { borderColor: colors["glass-edge"] },
+                      ]}
+                    >
+                      <Text
+                        style={{ color: colors["on-sf"] }}
+                        variant="phone-meta"
+                        weight={600}
+                      >
+                        {`+${more}`}
+                      </Text>
+                    </View>
+                    <Text
+                      style={{ color: colors["on-sf"] }}
+                      variant="phone-meta"
+                    >
+                      more
+                    </Text>
+                  </View>
+                </Rise>
+              ) : null}
+            </View>
+          </Glass>
+        ) : null}
+        {practice ? (
+          <Rise appear={animate} delay={plan.practice}>
+            <Glass
+              style={[styles.row, { padding: tokens.space["4"] }]}
+              testID="team-first-practice"
+            >
+              <Icon color={colors["on-sf"]} name="schedule" size="control" />
+              <View style={styles.shrink}>
+                <Text
+                  style={{ color: colors["on-sf"] }}
+                  variant="phone-body"
+                  weight={600}
+                >
+                  {practice.title}
+                </Text>
+                <Text
+                  style={{ color: colors["on-sf-muted"] }}
+                  variant="phone-meta"
+                >
+                  {practice.detail}
+                </Text>
+              </View>
+            </Glass>
+          </Rise>
+        ) : null}
+        <Rise appear={animate} delay={plan.action}>
+          <Button label="Meet your team" onPress={meet} testID="team-meet" />
+        </Rise>
+      </View>
+    </OutcomeMoment>
+  );
+}
+
+function NotPlacedView({ reveal }: { readonly reveal: NotPlaced }) {
+  const chrome = useContext(RouteChromeContext);
+  const { colors, tokens } = useTheme();
+  const { edges, side } = useSides();
+  return (
+    <Surface
+      radius="none"
+      style={[
+        styles.fill,
+        {
+          paddingTop: edges.top + tokens.space["2"],
+          paddingBottom: edges.bottom + tokens.space["8"],
+          gap: tokens.space["5"],
+          ...side,
+        },
+      ]}
+      testID="team-not-placed"
+      variant="first-light"
+    >
+      {chrome.ownsStatusBar ? <StatusBar style="dark" /> : null}
+      {chrome.onBack ? (
+        <View style={styles.top}>
+          <BackControl
+            onPress={chrome.onBack}
+            testID="team-back"
+            to={chrome.backLabel}
+          />
+        </View>
+      ) : null}
+      <Rise>
+        <View style={{ gap: tokens.space["2"] }}>
+          <Title size={30}>Tryout results are in.</Title>
+          <Text tone="text-2" variant="phone-body">
+            You were not placed on a team this season.
+          </Text>
+          <Text tone="text-2" variant="phone-meta">
+            {`${reveal.programTitle} · ${reveal.organizationName}`}
+          </Text>
+        </View>
+      </Rise>
+      <Rise delay={120}>
+        <View
+          style={[
+            styles.note,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.line,
+              borderRadius: tokens.radius.card,
+              padding: tokens.space["4"],
+              gap: tokens.space["2"],
+            },
+          ]}
+          testID="team-club-note"
+        >
+          <Text tone="text-2" variant="phone-meta" weight={600}>
+            {`A note from ${reveal.organizationName}`}
+          </Text>
+          <Text variant="phone-body">{reveal.note}</Text>
+        </View>
+      </Rise>
+      {reveal.nextProgram ? (
+        <Rise delay={240}>
+          <View
+            style={[
+              styles.note,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.line,
+                borderRadius: tokens.radius.card,
+                padding: tokens.space["4"],
+                gap: tokens.space["1"],
+              },
+            ]}
+            testID="team-next-step"
+          >
+            <Text tone="text-2" variant="phone-meta" weight={600}>
+              Next step from the club
+            </Text>
+            <View style={styles.row}>
+              <Icon name="whistle" size="control" />
+              <Text style={styles.shrink} variant="phone-body" weight={600}>
+                {reveal.nextProgram.title}
+              </Text>
+            </View>
+            <Text tone="text-2" variant="phone-meta">
+              {`Ask ${reveal.organizationName} how to join. It shows in Training once you're in.`}
+            </Text>
+          </View>
+        </Rise>
+      ) : null}
+    </Surface>
+  );
+}
+
+export function TeamResultScreen() {
+  const entry = useContext(RouteEntryContext);
+  const haptics = useHaptics();
+  const { colors, tokens } = useTheme();
+  const { isOffline } = usePlayerRuntime();
+  const teams = useTeams();
+  const { edges, side } = useSides();
+  const resultId = entry?.targetId ?? "";
+  const replay = entry?.subject === "replay";
+  const previewNot = teams.preview && entry?.subject === "not-placed";
+  const card = teams.results.find((item) => item.resultId === resultId);
+  const [reveal, setReveal] = useState<Reveal>();
+  const [animate, setAnimate] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [failure, setFailure] = useState<Failure>();
+
+  const open = async (play: boolean) => {
+    setOpening(true);
+    setFailure(undefined);
+    try {
+      const next = await teams.openResult(resultId);
+      setAnimate(play && next.outcome === "made");
+      setReveal(next);
+    } catch (error) {
+      haptics.refused();
+      setFailure(failureOf(error, "player.teams.open_failed", isOffline));
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  // An opened or not-placed result, and a replay, open without the card.
+  const state = card?.state;
+  useEffect(() => {
+    if (reveal || opening || failure) return;
+    if (previewNot) {
+      setReveal(previewNotPlaced(resultId));
+      return;
+    }
+    if (!state) return;
+    if (state === "sealed" && !replay) return;
+    void open(replay);
+  }, [state, previewNot, replay, resultId]);
+
+  let body;
+  if (reveal?.outcome === "made")
+    body = (
+      <Revealed
+        actingFor={card?.actingAsGuardian ? card.person.personId : undefined}
+        animate={animate}
+        reveal={reveal}
+      />
+    );
+  else if (reveal?.outcome === "not-placed")
+    body = <NotPlacedView reveal={reveal} />;
+  else if (card?.state === "sealed" && !replay)
+    body = (
+      <Sealed
+        card={card}
+        failure={failure}
+        onOpen={() => void open(true)}
+        opening={opening}
+      />
+    );
+  else
+    body = (
+      <Surface
+        radius="none"
+        style={[
+          styles.fill,
+          {
+            paddingTop: edges.top + tokens.space["2"],
+            paddingBottom: edges.bottom + tokens.space["6"],
+            gap: tokens.space["4"],
+            ...side,
+          },
+        ]}
+        testID="team-result-waiting"
+        variant="night-court"
+      >
+        <SurfaceTopRow />
+        {(failure ?? (teams.phase === "failed" ? teams.failure : undefined)) ? (
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderRadius: tokens.radius.card,
+              padding: tokens.space["4"],
+            }}
+          >
+            <FailureState
+              failure={(failure ?? teams.failure)!}
+              missing={{
+                title: "This result isn't here",
+                text: "The club may have withdrawn it. Your club can tell you more.",
+              }}
+              onRetry={() => {
+                setFailure(undefined);
+                if (card) void open(replay);
+                else void teams.refresh();
+              }}
+              what="your result"
+            />
+          </View>
+        ) : teams.phase === "ready" && !card ? (
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderRadius: tokens.radius.card,
+              padding: tokens.space["4"],
+            }}
+          >
+            <FailureState
+              failure={{ kind: "missing" }}
+              missing={{
+                title: "This result isn't here",
+                text: "The club may have withdrawn it. Your club can tell you more.",
+              }}
+              onRetry={() => void teams.refresh()}
+              what="your result"
+            />
+          </View>
+        ) : (
+          <LoadingState label="Opening your result" loading skeleton="card" />
+        )}
+      </Surface>
+    );
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.grow}
+      style={{ backgroundColor: colors.ground }}
+      testID="team-result"
+    >
+      {body}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  grow: { flexGrow: 1 },
+  fill: { flexGrow: 1 },
+  centre: { justifyContent: "center" },
+  centred: { textAlign: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  centreRow: { justifyContent: "center", gap: 8 },
+  shrink: { flexShrink: 1, minWidth: 0 },
+  seam: { width: 1, height: 28 },
+  grid: { flexDirection: "row", flexWrap: "wrap" },
+  moreTile: { alignItems: "center", gap: 6 },
+  moreDot: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  note: { borderWidth: StyleSheet.hairlineWidth },
+  top: { minHeight: 44, justifyContent: "center", alignItems: "flex-start" },
+});
