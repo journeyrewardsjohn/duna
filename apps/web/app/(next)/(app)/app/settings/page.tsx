@@ -47,7 +47,8 @@ export default async function SettingsPage({
       </div>
     );
   }
-  const { session, settings, familyWallets, readiness, studio } = loaded.value;
+  const { session, settings, familyWallets, readiness, studio, clubSites } =
+    loaded.value;
   const membershipNotice =
     membership === "success"
       ? "Payment accepted. Premium shows here as soon as the payment is confirmed."
@@ -65,6 +66,7 @@ export default async function SettingsPage({
         readiness={readiness}
         settings={settings}
         studio={studio}
+        clubSites={clubSites}
       />
     </div>
   );

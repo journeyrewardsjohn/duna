@@ -1,29 +1,18 @@
 "use server";
 
-import { DUNA_ORGANIZATION_CONTEXT_COOKIE } from "@duna/api";
 import { log } from "@duna/observability";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { getServerCaller } from "@/lib/api";
 import { ACTING_FOR_COOKIE, ACTING_FOR_MAX_AGE } from "./acting-for";
+import { selectPlayerOrganization } from "./organization-context";
 import { getAppSession } from "./session";
 
 /** Makes one of the person's clubs the active one (the club switcher). */
 export async function switchPlayerOrganization(
   organizationId: string,
 ): Promise<{ readonly organizationId: string }> {
-  const caller = await getServerCaller();
-  const selection = await caller.player.validateOrganizationSelection({
-    organizationId,
-  });
-  const cookieStore = await cookies();
-  cookieStore.set(DUNA_ORGANIZATION_CONTEXT_COOKIE, selection.organizationId, {
-    httpOnly: true,
-    maxAge: 60 * 60 * 24 * 90,
-    path: "/",
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-  });
+  const selection = await selectPlayerOrganization(organizationId);
   revalidatePath("/app", "layout");
   return selection;
 }

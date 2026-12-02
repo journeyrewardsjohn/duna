@@ -13358,3 +13358,5 @@ export * from "./schema/premium-iap";
 export * from "./schema/brand";
 // VAULT: platform integration credentials pasted in Duna Admin, sealed at rest.
 export * from "./schema/platform-secrets";
+// CONNECT: "Sign in with Duna" for a club's own website.
+export * from "./schema/connect";

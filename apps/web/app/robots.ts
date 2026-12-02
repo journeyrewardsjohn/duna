@@ -10,6 +10,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           "/api/",
           "/app/",
+          "/connect/",
           "/join/",
           "/sign-in",
           "/sign-up",

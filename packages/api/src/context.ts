@@ -29,6 +29,12 @@ import { scopesForRoles } from "./role-scopes";
 
 export { scopesForRoles };
 import { requestedDemoPersonaRoles } from "./demo-persona";
+import { isSiteSessionActive } from "./services/connect/service";
+import {
+  isConnectConfigured,
+  looksLikeSiteAccessToken,
+  verifySiteAccessToken,
+} from "./services/connect/tokens";
 
 export type ApiAgeBand = "unknown" | "under-13" | "teen" | "adult";
 
@@ -40,6 +46,16 @@ export interface ApiActor {
   readonly scopes: readonly string[];
   readonly ageBand: ApiAgeBand;
   readonly isDemo: boolean;
+  /**
+   * Set only for a call made with a club website's site token (Duna
+   * Connect). The organization is fixed to the token's; ../auth.ts allows
+   * such a call only the procedures in ./services/connect/site-gate.ts.
+   */
+  readonly siteSession?: {
+    readonly organizationId: string;
+    readonly origin: string;
+    readonly sessionId: string;
+  };
 }
 
 export interface ApiContext {
@@ -81,6 +97,12 @@ interface ApiContextInput {
   readonly ipAddress?: string;
   readonly userAgent?: string;
   readonly now?: Date;
+  /**
+   * Duna Connect: accept a club website's site token. Only the tRPC route
+   * (`apps/web/app/api/trpc`) sets this; everywhere else (MCP, Ask Duna,
+   * uploads, messaging, HQ) a site token is anonymous.
+   */
+  readonly acceptSiteTokens?: boolean;
 }
 
 export function createDemoActor(
@@ -532,6 +554,29 @@ export async function createApiContextFromRequest(
     userAgent: input?.userAgent,
     now: input?.now,
   };
+  // Duna Connect: a bearer that claims to be a Duna site token never goes to
+  // the WorkOS path. It is verified here or the request is anonymous.
+  const bearer = request.headers.get("authorization");
+  const token = bearer?.startsWith("Bearer ")
+    ? bearer.slice("Bearer ".length)
+    : undefined;
+  if (token && looksLikeSiteAccessToken(token)) {
+    if (!input?.acceptSiteTokens) {
+      log.info("connect.token.refused_surface", { requestId: base.requestId });
+      return createApiContext({ ...base, useDemoActor: false });
+    }
+    const actor = await resolveSiteActor(token, base.now ?? new Date()).catch(
+      (error: unknown) => {
+        log.info("connect.token.unauthenticated", {
+          requestId: base.requestId,
+          reason: error instanceof Error ? error.name : "unknown",
+        });
+        return undefined;
+      },
+    );
+    return createApiContext({ ...base, actor, useDemoActor: false });
+  }
+
   const credentials = resolveWorkOSCredentials();
   if (!credentials) {
     // Test-only persona switch (Q0): see ./demo-persona.ts for its gates.
@@ -602,4 +647,50 @@ export async function createApiContextFromWorkOSSession(
     dunaOrganizationId: session.dunaOrganizationId,
   });
   return createApiContext({ ...base, actor, useDemoActor: false });
+}
+
+/**
+ * Duna Connect: the actor for a club website's site token. The person is the
+ * token's; the organization is fixed to the token's; roles are only player
+ * (and guardian, for their own dependents), never a staff or platform role.
+ * A revoked, idle-expired or origin-removed session is anonymous.
+ */
+export async function resolveSiteActor(
+  token: string,
+  now: Date,
+): Promise<ApiActor | undefined> {
+  if (!isDatabaseConfigured() || !isConnectConfigured()) return undefined;
+  const claims = await verifySiteAccessToken(token, now);
+  if (!(await isSiteSessionActive(claims, now))) return undefined;
+  const database = getDatabase();
+  const person = await database.query.people.findFirst({
+    where: eq(people.id, claims.personId),
+  });
+  if (!person) return undefined;
+  const guardianshipRows = await database
+    .select({ minorId: guardianships.minorId })
+    .from(guardianships)
+    .where(
+      and(
+        eq(guardianships.guardianId, person.id),
+        inArray(guardianships.reviewStatus, ["pending", "verified"]),
+      ),
+    )
+    .limit(1);
+  const roles: PersonRole[] =
+    guardianshipRows.length > 0 ? ["player", "guardian"] : ["player"];
+  return {
+    personId: person.id,
+    displayName: person.displayName,
+    roles,
+    organizationId: claims.organizationId,
+    scopes: scopesForRoles(roles),
+    ageBand: currentAgeBand(person, now),
+    isDemo: false,
+    siteSession: {
+      organizationId: claims.organizationId,
+      origin: claims.origin,
+      sessionId: claims.sessionId,
+    },
+  };
 }

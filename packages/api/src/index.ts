@@ -36,6 +36,7 @@ export * from "./contracts/stream-hosts";
 export * from "./contracts/platform-secrets";
 export * from "./contracts/brand";
 export * from "./contracts/live-streams";
+export * from "./contracts/connect";
 export * from "./auth";
 export * from "./account-deletion";
 export * from "./admission-service";

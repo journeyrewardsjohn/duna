@@ -1,5 +1,6 @@
 import {
   type AccountDeletionReadiness,
+  type ConnectSiteOrigins,
   type OperatorWorkspace,
   type PlayerSettings,
   unavailableAccountDeletionReadiness,
@@ -75,6 +76,7 @@ export interface SettingsContext {
   readonly canChangeLegal: boolean;
   readonly canSeeWaivers: boolean;
   readonly canChangeWaivers: boolean;
+  readonly canChangeSites: boolean;
   readonly capabilities: SettingsCapabilities;
 }
 
@@ -91,6 +93,7 @@ export const settingsContext = cache(async (): Promise<SettingsContext> => {
     canChangeLegal: hasScope(session, SETTINGS_SCOPES.legalWrite),
     canSeeWaivers: hasScope(session, SETTINGS_SCOPES.waiversRead),
     canChangeWaivers: hasScope(session, SETTINGS_SCOPES.waiversWrite),
+    canChangeSites: hasScope(session, SETTINGS_SCOPES.sites),
     capabilities: capabilitiesFrom(procedurePaths()),
   };
 });
@@ -105,6 +108,8 @@ const loadWorkspace = cache(async (): Promise<Loaded<OperatorWorkspace>> =>
 /** The club's business facts: no money in here. */
 export interface BusinessFacts {
   readonly name: string;
+  /** The club's address on duna.coach (`/clubs/<slug>`). */
+  readonly slug: string;
   readonly timeZone: string;
   readonly volleyballTypes: readonly ("beach" | "indoor")[];
   readonly legal: LegalAddress;
@@ -120,6 +125,7 @@ export const loadBusiness = cache(async (): Promise<Loaded<BusinessFacts>> => {
     state: "ok",
     data: {
       name: organization.name,
+      slug: organization.slug,
       timeZone: organization.timezone,
       volleyballTypes: [...organization.volleyballTypes],
       legal: {
@@ -196,6 +202,15 @@ export const loadWaivers = cache(async (): Promise<Loaded<WaiverWorkspace>> => {
     "waivers",
   );
 });
+
+/** Club website sign-in (CONNECT): the club's allowed website origins. */
+export const loadSiteOrigins = cache(
+  async (): Promise<Loaded<ConnectSiteOrigins>> =>
+    settle(
+      async () => (await getServerCaller()).operator.connect.origins(),
+      "site-origins",
+    ),
+);
 
 export interface AccountData {
   readonly settings: PlayerSettings;

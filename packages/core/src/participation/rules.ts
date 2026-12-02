@@ -10,7 +10,10 @@ import {
   MAX_PARTICIPATION_CREDITS_PER_PLAYER,
   MAX_PARTICIPATION_LOCK_MINUTES,
   MAX_PARTICIPATION_PRICE_TIERS,
+  MAX_PARTICIPATION_SOLO_PRIVATE_OPENS_MINUTES,
+  MIN_PARTICIPATION_SOLO_PRIVATE_OPENS_MINUTES,
   PARTICIPATION_POLICY,
+  PARTICIPATION_SOLO_PRIVATE_DEFAULT_OPENS_MINUTES,
 } from "./policy";
 
 export type ParticipationUnit = "player" | "team";
@@ -24,6 +27,18 @@ export interface ParticipationPriceTier {
   readonly maxParticipants: number;
   readonly creditsPerPlayer?: number;
   readonly amountMinorPerPlayer?: number;
+}
+
+/**
+ * The solo private offer: when only one player has booked a session that
+ * would be called off, that player may choose to run it as a private lesson
+ * instead. Credits only; the club types the price (never a default).
+ */
+export interface ParticipationSoloPrivateOffer {
+  /** Credits the one player pays in total for the private (at least what they hold). */
+  readonly privateCredits: number;
+  /** How long before the lock the offer opens to a sole booked player. */
+  readonly opensMinutesBeforeLock: number;
 }
 
 /** The stored rule (JSON on the host object, the club default, the snapshot). */
@@ -49,6 +64,11 @@ export interface ParticipationRuleV2 {
    * save (decision 2); kept so existing bookings settle as they agreed.
    */
   readonly legacySettlementBasis?: "attendance";
+  /**
+   * Optional: a sole booked player may run it as a private lesson instead of
+   * the call-off. Only with `minimumPolicy: "cancel"` and a minimum of 2+.
+   */
+  readonly soloPrivateOffer?: ParticipationSoloPrivateOffer;
 }
 
 /** A rule with every default filled in and the real capacity attached. */
@@ -158,6 +178,39 @@ function readTiers(value: unknown): ParticipationPriceTier[] {
 }
 
 /**
+ * Leniently reads a stored solo private offer. Only a rule that cancels
+ * under a minimum of 2 or more can carry one; anything malformed is no offer.
+ */
+function readSoloPrivateOffer(
+  value: unknown,
+  rule: { readonly minimumPolicy: ParticipationPolicy; readonly min: number },
+): ParticipationSoloPrivateOffer | undefined {
+  const offer = record(value);
+  if (!offer || rule.minimumPolicy !== "cancel" || rule.min < 2) {
+    return undefined;
+  }
+  const credits = whole(offer.privateCredits);
+  if (
+    credits === undefined ||
+    credits < 1 ||
+    credits > MAX_PARTICIPATION_CREDITS_PER_PLAYER
+  ) {
+    return undefined;
+  }
+  const opens = whole(offer.opensMinutesBeforeLock);
+  return {
+    privateCredits: credits,
+    opensMinutesBeforeLock:
+      opens === undefined
+        ? PARTICIPATION_SOLO_PRIVATE_DEFAULT_OPENS_MINUTES
+        : Math.min(
+            MAX_PARTICIPATION_SOLO_PRIVATE_OPENS_MINUTES,
+            Math.max(MIN_PARTICIPATION_SOLO_PRIVATE_OPENS_MINUTES, opens),
+          ),
+  };
+}
+
+/**
  * Leniently reads a stored rule, version 2 or the 289 shape (version 1:
  * `cutoffMinutesBeforeStart`, `settlementBasis`, `creditTiers`). Returns
  * undefined when the value is not a rule. Never trust stored JSON without it.
@@ -176,12 +229,18 @@ export function readParticipationRuleV2(
     Array.isArray(input.tiers) ? input.tiers : input.creditTiers,
   );
   const split = whole(input.splitCostMinor);
+  const minimumPolicy: ParticipationPolicy =
+    input.minimumPolicy === "cancel" ? "cancel" : "run";
+  const soloPrivateOffer = readSoloPrivateOffer(input.soloPrivateOffer, {
+    minimumPolicy,
+    min: Math.max(1, min),
+  });
   return {
     version: 2,
     unit: input.unit === "team" ? "team" : "player",
     minParticipants: Math.max(1, min),
     ...(max !== undefined && max >= 1 ? { maxParticipants: max } : {}),
-    minimumPolicy: input.minimumPolicy === "cancel" ? "cancel" : "run",
+    minimumPolicy,
     ...(lock !== undefined
       ? {
           lockMinutesBeforeStart: Math.min(
@@ -203,6 +262,7 @@ export function readParticipationRuleV2(
     input.legacySettlementBasis === "attendance"
       ? { legacySettlementBasis: "attendance" as const }
       : {}),
+    ...(soloPrivateOffer ? { soloPrivateOffer } : {}),
   };
 }
 
@@ -809,6 +869,66 @@ export function validateParticipationRuleV2(
     }
   }
 
+  let soloPrivateOffer: ParticipationSoloPrivateOffer | undefined;
+  if (input.soloPrivateOffer !== undefined && input.soloPrivateOffer !== null) {
+    const offer = record(input.soloPrivateOffer);
+    const credits =
+      offer?.privateCredits === undefined || offer.privateCredits === null
+        ? undefined
+        : whole(offer.privateCredits);
+    const rawOpens = offer?.opensMinutesBeforeLock;
+    const opens =
+      rawOpens === undefined || rawOpens === null ? undefined : whole(rawOpens);
+    // The lowest price a player can already be holding for one place.
+    const held = Math.max(
+      context.creditCost ?? 0,
+      participationReservePerPlayer(tiers, "credits") ?? 0,
+    );
+    if (!offer) {
+      issues.push("Set up the private-lesson offer again.");
+    } else if (context.forClubDefault) {
+      issues.push(
+        "A private-lesson offer is set on each offering, not the club default.",
+      );
+    } else if (policy !== "cancel" || (min ?? 1) < 2) {
+      issues.push(
+        "A private-lesson offer needs a minimum of 2 or more players and a session that is cancelled when fewer book.",
+      );
+    } else if (
+      credits === undefined ||
+      credits < 1 ||
+      credits > MAX_PARTICIPATION_CREDITS_PER_PLAYER
+    ) {
+      issues.push(
+        "Enter what a private lesson costs, a whole number of credits, 1 or more.",
+      );
+    } else if (context.allowCredits === false) {
+      issues.push(
+        "A private-lesson offer is paid in credits. Turn on credit payment first.",
+      );
+    } else if (credits < held) {
+      issues.push(
+        `A private lesson must cost at least ${plural(held, "credit")}, what a player already pays to book.`,
+      );
+    } else if (
+      rawOpens !== undefined &&
+      rawOpens !== null &&
+      (opens === undefined ||
+        opens < MIN_PARTICIPATION_SOLO_PRIVATE_OPENS_MINUTES ||
+        opens > MAX_PARTICIPATION_SOLO_PRIVATE_OPENS_MINUTES)
+    ) {
+      issues.push(
+        "Open the private-lesson offer between 30 minutes and 7 days before we decide.",
+      );
+    } else {
+      soloPrivateOffer = {
+        privateCredits: credits,
+        opensMinutesBeforeLock:
+          opens ?? PARTICIPATION_SOLO_PRIVATE_DEFAULT_OPENS_MINUTES,
+      };
+    }
+  }
+
   if (issues.length > 0) return { issues, warnings: [] };
   const rule: ParticipationRuleV2 = {
     version: 2,
@@ -823,6 +943,7 @@ export function validateParticipationRuleV2(
     ...(typeof input.effectiveFrom === "string"
       ? { effectiveFrom: input.effectiveFrom }
       : {}),
+    ...(soloPrivateOffer ? { soloPrivateOffer } : {}),
   };
   const warnings =
     capacity !== undefined && PARTICIPATION_POLICY.revenueCliffIsWarning
@@ -965,7 +1086,13 @@ export function resolveParticipationRules(input: {
   ) {
     return {
       rule: resolveParticipationRuleV2(
-        { ...clubDefault, tiers: [], splitCostMinor: undefined },
+        {
+          ...clubDefault,
+          tiers: [],
+          splitCostMinor: undefined,
+          // Prices, the private offer's included, are set per offering.
+          soloPrivateOffer: undefined,
+        },
         context,
       ),
       source: "club-default",
@@ -1090,6 +1217,15 @@ export function serializeParticipationRule(
     ...(rule.effectiveFrom ? { effectiveFrom: rule.effectiveFrom } : {}),
     ...(rule.legacySettlementBasis
       ? { legacySettlementBasis: rule.legacySettlementBasis }
+      : {}),
+    ...(rule.soloPrivateOffer
+      ? {
+          soloPrivateOffer: {
+            privateCredits: rule.soloPrivateOffer.privateCredits,
+            opensMinutesBeforeLock:
+              rule.soloPrivateOffer.opensMinutesBeforeLock,
+          },
+        }
       : {}),
   };
 }

@@ -10,3 +10,4 @@ export * from "./state";
 export * from "./copy";
 export * from "./display";
 export * from "./sentence";
+export * from "./solo-private";

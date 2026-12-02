@@ -88,6 +88,20 @@ Do not add the GitHub secret name to application code.
 There is no WorkOS client secret in the native apps. Native authorization uses
 PKCE and the server endpoints under `/api/auth/mobile/*`.
 
+### Duna Connect (club website sign-in)
+
+| Name                        | Class         | Consumer/purpose                                                                                                   |
+| --------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `DUNA_CONNECT_TOKEN_SECRET` | Server secret | Web only. Signs the access tokens club websites receive from `/api/connect/token` (HS256, at least 32 characters). |
+
+Optional. When it is not set, Web derives a Connect-only key from
+`WORKOS_COOKIE_PASSWORD` (HMAC with a Connect label, so the cookie key itself
+never signs a token), and production works without a new variable. Setting
+it later, or rotating it, ends every club website's current access tokens
+(sites refresh and continue; refresh tokens are not affected). Without
+either value, or without `DATABASE_URL`, Connect answers "not configured".
+See [`product/connect.md`](product/connect.md).
+
 ## Native app public runtime
 
 | Name                           | App         | Purpose                                           |

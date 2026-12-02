@@ -967,6 +967,20 @@
       "when": 1796167574966,
       "tag": "0137_arrival",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1796174968780,
+      "tag": "0138_participation_solo_private_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1796174977640,
+      "tag": "0139_duna_connect",
+      "breakpoints": true
     }
   ]
 }

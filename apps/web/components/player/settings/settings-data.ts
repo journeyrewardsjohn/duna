@@ -7,6 +7,7 @@ import type { AppSession } from "@/components/app-shell/session-types";
 import { getServerCaller } from "@/lib/api";
 import { settleServerRead, type ServerRead } from "@/lib/server-read";
 import type {
+  ClubSiteConnection,
   DeletionReadiness,
   FamilyWallet,
   MediaStudio,
@@ -34,6 +35,7 @@ export interface SettingsData {
   readonly familyWallets: readonly FamilyWallet[];
   readonly readiness: DeletionReadiness;
   readonly studio: MediaStudio | null;
+  readonly clubSites: readonly ClubSiteConnection[];
 }
 
 /** The person's settings, with the parts that can fail alone kept apart. */
@@ -42,16 +44,20 @@ export async function loadSettingsPage(): Promise<ServerRead<SettingsData>> {
   return settleServerRead(async () => {
     const caller = await getServerCaller();
     const noDatabase = demoWithoutDatabase(session.demo);
-    const [settings, familyWallets, readiness, studio] = await Promise.all([
-      loadSettings(),
-      noDatabase
-        ? Promise.resolve([])
-        : caller.player.familyWallets().catch(() => []),
-      caller.player
-        .accountDeletionReadiness()
-        .catch(() => unavailableAccountDeletionReadiness),
-      caller.player.playerMediaStudio().catch(() => null),
-    ]);
+    const [settings, familyWallets, readiness, studio, clubSites] =
+      await Promise.all([
+        loadSettings(),
+        noDatabase
+          ? Promise.resolve([])
+          : caller.player.familyWallets().catch(() => []),
+        caller.player
+          .accountDeletionReadiness()
+          .catch(() => unavailableAccountDeletionReadiness),
+        caller.player.playerMediaStudio().catch(() => null),
+        noDatabase
+          ? Promise.resolve([])
+          : caller.player.connect.sites().catch(() => []),
+      ]);
     const visibility = await demoVisibility(session);
     return {
       session,
@@ -61,6 +67,7 @@ export async function loadSettingsPage(): Promise<ServerRead<SettingsData>> {
       familyWallets,
       readiness,
       studio,
+      clubSites,
     };
   }, "web.settings.read_failed");
 }

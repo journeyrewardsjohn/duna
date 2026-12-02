@@ -5,6 +5,7 @@ import {
   observeProcedure,
 } from "./observability/trpc";
 import { consumeRateLimit, e2eRateLimitMultiplier } from "./rate-limit";
+import { siteProcedureDecision } from "./services/connect/site-gate";
 
 export interface ProcedurePolicy {
   requiredScope?: string;
@@ -40,7 +41,38 @@ export const createCallerFactory = t.createCallerFactory;
  * duration, result code, request / actor / organisation ids (never input),
  * and unexpected failures reported once.
  */
-const observedProcedure = t.procedure.use((opts) => observeProcedure(opts));
+/**
+ * Duna Connect: a call made with a club website's site token
+ * (`actor.siteSession`) may reach only the procedures listed in
+ * ./services/connect/site-gate.ts, each limited to the token's organization. This is
+ * the one place it is enforced; nothing is allowed by default.
+ */
+const siteSessionGate = t.middleware(
+  async ({ ctx, path, type, getRawInput, next }) => {
+    const session = ctx.actor?.siteSession;
+    if (!session) return next();
+    const decision = siteProcedureDecision(path, type);
+    if (decision.kind === "public") {
+      // Public reads run as anonymous: no member data rides along.
+      return next({ ctx: { ...ctx, actor: undefined } });
+    }
+    const { policy } = decision;
+    if (policy.before) {
+      await policy.before({
+        session,
+        personId: ctx.actor!.personId,
+        input: await getRawInput(),
+      });
+    }
+    const result = await next();
+    if (!result.ok || !policy.after) return result;
+    return { ...result, data: policy.after(result.data, session) };
+  },
+);
+
+const observedProcedure = t.procedure
+  .use((opts) => observeProcedure(opts))
+  .use(siteSessionGate);
 
 export interface RateLimitPolicy {
   readonly id: string;

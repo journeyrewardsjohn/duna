@@ -1,0 +1,2 @@
+ALTER TABLE "participation_notices" DROP CONSTRAINT "participation_notices_kind_valid";--> statement-breakpoint
+ALTER TABLE "participation_notices" ADD CONSTRAINT "participation_notices_kind_valid" CHECK ("participation_notices"."kind" IN ('booked-needs-players', 'needs-players-reminder', 'confirmed', 'cancelled-low', 'cancelled-club', 'lock-extended', 'moved', 'waitlist-offer', 'place-refilled', 'staff-at-risk-digest', 'staff-cancelled', 'refund-attention', 'solo-private-offer', 'solo-private-confirmed', 'staff-private'));
