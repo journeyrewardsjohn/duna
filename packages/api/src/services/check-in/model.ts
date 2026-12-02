@@ -16,6 +16,8 @@ export const CHECK_IN_DEFAULTS: CheckInSettings = {
   autoConfirm: false,
   autoConfirmSeconds: 3,
   selfCheckIn: false,
+  arrivalCheckIn: true,
+  arrivalRadiusMeters: 150,
 };
 
 /** Things that start within this long are listed as "too early". */

@@ -1,11 +1,10 @@
 # Club brand tools: logo and membership card background (BRAND)
 
 Built 1 December 2026. Home in HQ: **Club setup › Identity**, sections
-**Logo** and **Card background** (under **Brand**, which keeps the club's
-colour, names, club-page photo and voice). The card itself is specified in
+**Brand** (logos, colour, names, club page) and **Card background**. The card itself is specified in
 [`docs/design/wallet.md`](../design/wallet.md).
 
-Only a club's **owner or an admin** changes its logo or card background
+Only a club's **owner or an admin** changes its brand or card background
 (the roles `owner`, `admin`, `super-admin`; checked on the server in every
 service, not by hiding buttons). Managers, front desk and coaches can read
 the studio and see what is published. Every change writes an `audit_log`
@@ -21,46 +20,123 @@ row. Nothing here touches money.
 > on how to create great looping videos with slower movement for the
 > membership card backgrounds."
 
-## Logo
+## Brand: one section (BRAND-2, 1 December 2026)
 
-1. **Upload.** PNG, JPG, SVG or WebP, up to 4 MB (an SVG up to 500 KB);
-   a raster logo between 64 and 4,096 px on each side. The server decides
-   what a file is from its own bytes, never its name or the type the browser
-   claimed, and never runs or renders it. An **SVG is rewritten to a safe
-   form** before it is stored: only drawing elements and drawing attributes
-   survive (scripts, event handlers, `foreignObject`, embedded or linked
-   images, links, animation, external `url()` and `href` targets, entities
-   and style sheets are removed; simple `.class { fill }` rules are folded
-   into attributes so exported logos keep their colours). Duna only ever
-   shows a logo through an image element.
-2. **Crop and pad.** Two shapes, each with its own size, position (drag, or
-   arrow keys) and background (clear, light = Salt, dark = Night Court):
-   the **square mark** and the **wide wordmark** (4 : 1). The surfaces
-   underneath follow the crop live: the HQ top bar, the club page header, a
-   membership card, and the mark and wordmark on a light and a dark ground.
-3. **Save.** The browser sends the two cropped masters (PNG, 1024 × 1024 and
-   1200 × 300); **the server makes every size** and stores them.
-4. **Improve it** (only shown when the image service is set up, and not for
-   an SVG): asks for a copy with a flat background removed and more pixels,
-   and shows it **beside the original** to accept or reject. Nothing changes
-   until the person chooses and saves. The first upload is always kept, and
-   "Use my original again" returns to it.
+After using the first version the owner said: "now the settings seems
+redundant and worse. The logo uploader is good, but I still may want a logo
+for light and for dark. We should accept SVG logos too, AND I may want a
+horizontal logo and a logo for square usage separately too (with light and
+dark). Make that screen work intelligently."
+
+Club setup › Identity now has **one Brand section**: logos, colour and
+names, club page, with one **Save brand** (and **Publish brand**, a
+confirmed step). The separate Logo section and the older logo fields are
+gone. Where each old control went:
+
+| Old control (Brand form)                                                             | Now                                                                                                               |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Logo (address + upload, no preview)                                                  | Logo slot "Square, for light backgrounds"                                                                         |
+| Image tile (address + upload)                                                        | Any slot with a ground behind it ("Ground behind it: Light / Dark")                                               |
+| Logo for dark backgrounds / for light backgrounds                                    | The two "for dark backgrounds" / "for light backgrounds" slots, square and horizontal                             |
+| "How your mark is drawn" (logo, tile, monogram)                                      | Decided by the slots: a clear logo sits on the club colour, one with a ground is a tile, no logos is the monogram |
+| Name on your mark and card, Club colour (with the contrast verdict), Membership name | Unchanged, under "Colour and names"                                                                               |
+| Club page photo or video, Video cover image                                          | Unchanged, and now shown as soon as they are uploaded                                                             |
+| Club page layout, Cards on your page, Your club's voice                              | Unchanged                                                                                                         |
+| Save draft / Publish brand                                                           | Save brand (everything, logos included) / Publish brand                                                           |
+| Fonts                                                                                | Never editable in the form (always Satoshi); unchanged                                                            |
+
+**Who may change it.** Only the owner or an admin, for the whole section:
+`operator.updateTheme` now refuses managers, front desk and coaches too
+(it used to accept anyone with `sessions:write`). They see the section
+read-only with "Only your club's owner or an admin can change the brand.
+Ask your club's owner if something here needs to change."
+
+### Four logo slots
+
+Square and horizontal, each **for light backgrounds** and **for dark
+backgrounds**. Each slot takes its own upload: PNG, JPG, WebP or SVG, up to
+4 MB (an SVG up to 500 KB; a raster logo 64 to 4,096 px a side). The server
+decides what a file is from its own bytes and never runs or renders it. An
+**SVG is rewritten to a safe form** before it is stored (only drawing
+elements and attributes survive; scripts, event handlers, `foreignObject`,
+embedded or linked images, links, animation, external `url()` / `href`
+targets, entities and style sheets are removed; simple `.class { fill }`
+rules are folded into attributes).
+
+**Only one upload is needed.** A slot the club has not filled is
+**automatic**: it borrows the best logo the club has and says so ("Using
+your square logo here until you add a horizontal one."; "Using the light
+version: add a dark one if this is hard to read."). "Use automatic" clears
+a slot back to that.
+
+**Contrast check.** Each slot measures the logo it shows against its ground
+(the share of the logo's visible area that stands out) and warns in plain
+words when it will be hard to see, with the fixes one tap away: **Put a
+dark (or light) ground behind it**, and **Improve it** where the image
+service is set up (a before / after the person accepts or rejects; the
+original is kept).
+
+**Crop is not forced.** A logo is placed to fit. **Adjust** opens size,
+position (drag or arrow keys) and the ground behind it for that slot.
+
+**Preview before saving.** Under the slots, the real surfaces are drawn from
+the logos as they would be saved, in Light and Dark: the Duna HQ sidebar,
+the club page header, the Player app's club header and a membership card.
+
+### One resolver for every surface
+
+`resolveClubLogo(set, { shape, ground })` in `@duna/tideline-core`
+(`club-logo.ts`). In order: the club's own logo for that shape and ground;
+the same shape for the other ground; the other shape for this ground; the
+other shape for the other ground; else nothing, and the surface draws the
+monogram. `clubMarkLogo` (the square mark, on the ground the club colour
+makes) and `clubWordmark` (the horizontal logo, only when the club has
+one) are built on it. The HQ screen's notes and previews call the same
+functions.
+
+| Surface                                       | Draws                                                                 |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| Public club page header                       | The horizontal logo for the page's ground; else the square mark       |
+| Duna HQ sidebar, expanded                     | The horizontal logo; else the square mark and the name                |
+| Duna HQ sidebar collapsed, Club setup, People | The square mark                                                       |
+| Player app club header                        | The square mark (PNG)                                                 |
+| Wallet card, web and Player                   | The square mark and the club's colour (`player.brand.clubIdentities`) |
+| Offering pages on the web                     | The square mark                                                       |
+
+A club saved before the slots is read through the same resolver from its
+older theme fields (`clubLogoSet`). The four older fields are still written
+on every save, from the resolver, for readers that have not moved
+(club websites, the setup read).
+
+### SVG: vector where it can be
+
+An SVG that is used as it came (not resized, moved or given a ground) keeps
+its safe vector beside the PNG; web surfaces draw the vector, the apps and
+anything that needs pixels draw the PNG. **The PNG is drawn by the browser
+of the person saving** and sent as the slot's master; the server makes every
+size from that. Duna has no image library on the server to draw an SVG
+itself (that needs a dependency), so "rasterised server-side" is true of
+the sizes, not of the first drawing.
 
 ### What is stored
 
-| Table                        | What                                                                                                                                                                                                  |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `organization_brand_assets`  | Every file a club gave Duna for its brand: `logo-original`, `logo-improved`, `inspiration-image`, `inspiration-video` (with the still frame Duna reads). Never deleted; removing stamps `removed_at`. |
-| `organization_logo_versions` | One saved logo: the asset it came from, each shape's ground, the crop, and the address of every size. One active version per club; older ones stay.                                                   |
-| `organization_themes`        | `logo_url` is set to the 512 px square when its ground is clear (drawn on the club colour); with a light or dark ground it becomes `mark_url` (an edge-to-edge tile) and `logo_url` is cleared.       |
+| Table                        | What                                                                                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `organization_brand_assets`  | Every file a club gave Duna for its brand (`logo-original`, `logo-improved`, `inspiration-image`, `inspiration-video`). Never deleted; removing stamps `removed_at`.                              |
+| `organization_logo_versions` | One save of the logos. `slots` holds each slot the club filled: the upload it came from, the ground behind it, its sizes, and the vector for an SVG used as it came. One active version per club. |
+| `organization_themes`        | `logo_set` (the set every surface resolves from), and the four older fields written from it.                                                                                                      |
 
-Sizes made on the server (PNG, in Duna Hosting's file storage under
-`brand/<organization id>/logo/<version id>/`):
+Migration `0136_club_logo_slots` adds `logo_set` and `slots` and **carries
+existing logos over**: each club's saved square mark and wide wordmark
+become its two light-ground slots, with the ground they were saved on; the
+dark-ground slots are automatic and borrow them.
 
-| Shape         | Master      | Sizes (width)        |
-| ------------- | ----------- | -------------------- |
-| Square mark   | 1024 × 1024 | 512, 256, 128, 64    |
-| Wide wordmark | 1200 × 300  | 800 × 200, 400 × 100 |
+Sizes made on the server (PNG, under `brand/<organization id>/logo/<version id>/`):
+
+| Shape      | Master      | Sizes (width)        |
+| ---------- | ----------- | -------------------- |
+| Square     | 1024 × 1024 | 512, 256, 128, 64    |
+| Horizontal | 1200 × 300  | 800 × 200, 400 × 100 |
 
 ## Membership card background
 
@@ -178,19 +254,67 @@ still shown and Generate is replaced by HQ's set-up sentence: staff read
 "Making card backgrounds isn't available yet. An owner or admin of _club_
 can get it set up."; the owner reads what it needs.
 
-### Settings the owner must supply (Duna Hosting, HQ project)
+### Connecting the service: paste, test, save (Duna Admin)
 
-Read only through the provider registry (`providerStatus("imageGeneration")`
-in `packages/core/src/providers.ts`); values are never printed or logged.
+The owner connects the service in **Duna Admin › Video service**
+(`/admin/video-service`), with no server setting and no redeploy:
 
-| Setting                       | Needed   | For                                                           |
-| ----------------------------- | -------- | ------------------------------------------------------------- |
-| `HIGGSFIELD_API_TOKEN`        | yes      | The image and video service (also "Improve it")               |
-| `HIGGSFIELD_WORKSPACE_ID`     | yes      | The same                                                      |
-| `BLOB_READ_WRITE_TOKEN`       | yes      | Duna Hosting's file storage (already used by every HQ upload) |
-| `CRON_SECRET`                 | yes      | The once-a-minute job (already used by HQ's other jobs)       |
-| `HIGGSFIELD_CARD_VIDEO_MODEL` | optional | The video model's name; default `seedance1_5`                 |
-| `HIGGSFIELD_API_URL`          | optional | The service's address, if it changes                          |
+1. Open the page (Super Admin only).
+2. Paste the token and the workspace id of the Higgsfield account Duna
+   uses. The fields are password fields, never pre-filled.
+3. **Test connection**: one read-only request (it asks for a job that does
+   not exist; nothing is generated or charged). "Not refused" means the
+   service answered and did not turn the credentials away; the first real
+   generation is the final proof.
+4. Write a reason and **Save**. Duna asks first. From the next request,
+   card backgrounds, "Improve it" and player media use the saved values.
+
+After saving, the page shows only "ending in" the last four characters,
+who saved them and when, and the last successful check. **Replace** changes
+either value; **Disconnect** deletes them (asked first) and says whether a
+server setting takes over. Every change is in the audit log with who, when,
+which value and the reason; never the value. A platform admin who is not a
+Super Admin sees only "Connected" or "Not connected".
+
+How it is kept (`packages/api/src/services/platform-secrets`):
+
+- Sealed with AES-256-GCM, a random nonce for each value, a key derived for
+  each named value, and a key id so the key can be rotated. The plaintext is
+  never written to Duna Database, a log, an audit row, an error report or an
+  API response.
+- Read from the primary database, held in server memory for 30 seconds at
+  most, and **fails closed**: saved values that cannot be read (wrong or
+  missing key, a changed row) mean "not connected"; the server settings are
+  not used in their place.
+- **Order**: what is saved here first, then the server settings below. One
+  helper (`resolveVideoServiceSettings`) serves card backgrounds, logo
+  improvement and Player intelligence.
+
+**One setting the owner sets once: `PLATFORM_SECRETS_KEY`** (Duna Hosting,
+in the **HQ** project and the **Web** project, the same value in both: Web
+runs the player-media job). It is the key that seals what is pasted: a
+base64-encoded 32-byte value, for example from `openssl rand -base64 32`.
+Without it the page says saving isn't available and names the setting;
+testing still works, and the server settings below still work. To rotate:
+put the new key in `PLATFORM_SECRETS_KEY` with a new label in
+`PLATFORM_SECRETS_KEY_ID` (default `k1`), move the old one to
+`PLATFORM_SECRETS_OLD_KEYS` as `k1:<old key>`, press Replace on the page,
+then remove the old key. Losing the key loses nothing but the saved values:
+paste them again.
+
+### Settings on the server (Duna Hosting, HQ project)
+
+Values are never printed or logged.
+
+| Setting                       | Needed    | For                                                                |
+| ----------------------------- | --------- | ------------------------------------------------------------------ |
+| `PLATFORM_SECRETS_KEY`        | yes, once | Seals what is pasted in Duna Admin › Video service (HQ + Web)      |
+| `BLOB_READ_WRITE_TOKEN`       | yes       | Duna Hosting's file storage (already used by every HQ upload)      |
+| `CRON_SECRET`                 | yes       | The once-a-minute job (already used by HQ's other jobs)            |
+| `HIGGSFIELD_API_TOKEN`        | fallback  | Used only when nothing is saved in Duna Admin                      |
+| `HIGGSFIELD_WORKSPACE_ID`     | fallback  | The same                                                           |
+| `HIGGSFIELD_CARD_VIDEO_MODEL` | optional  | The video model's name; default `seedance1_5` (or set on the page) |
+| `HIGGSFIELD_API_URL`          | optional  | The service's address, if it changes (never taken from a form)     |
 
 The kill switch is the feature flag `brand.cardBackgrounds` (on by
 default): off, the studio stays visible, nothing is queued and the service
@@ -253,13 +377,16 @@ no model). Test scenarios: cookie `duna-demo-brand` = `not-configured`,
 - **The scrim is measured on the server only for a PNG poster.** For a JPEG
   or WebP poster the studio's browser measures it at publish when storage
   lets it read the image; otherwise the strong default scrim is used.
-- **The wide wordmark is stored and previewed but no screen draws it yet**
-  (the club page and the app still draw the square mark).
+- **Emails and share cards do not carry a club logo** (none of Duna's
+  emails draw one today), so the horizontal logo has no email use yet.
+- **The Player app's club header draws the square mark only**; there is no
+  wide space for a horizontal logo there.
+- **A logo from before the slots cannot be adjusted or kept alongside new
+  uploads**: saving new logos replaces it (the screen says so).
+- **The contrast check needs the browser to read the logo's pixels.** For a
+  saved logo that carries its own ground, or one storage will not let the
+  page read, no warning is shown.
 - **A video as inspiration contributes one frame**, not its motion.
-- **The older Brand form still saves for managers and front desk**
-  (`operator.updateTheme` asks for `sessions:write`): colour, names, layout,
-  voice. Only the new logo and card background changes are owner / admin
-  only.
 - **Apple and Google Wallet passes** do not carry the background.
 - **A club choosing a still, or a piece of the Duna art set**, from HQ (the
   rest of the card designer in `wallet.md` §6).

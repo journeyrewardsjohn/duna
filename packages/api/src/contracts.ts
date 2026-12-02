@@ -1,5 +1,6 @@
 import { MEMBERSHIP_PLAN_IDS, PARTICIPATION_STATES } from "@duna/core";
 import { z } from "zod";
+import { clubLogoSetSchema } from "./contracts/brand";
 import { liveStreamRefusalSchema } from "./contracts/live-streams";
 
 export const currencySchema = z.enum(["USD", "CAD", "AUD", "BRL", "EUR"]);
@@ -5881,6 +5882,8 @@ export const operatorThemeSchema = z.object({
   markUrl: z.string().optional(),
   logoLightUrl: z.string().optional(),
   logoDarkUrl: z.string().optional(),
+  /** BRAND: the saved logo slots; read with `clubLogoSet(theme)`. */
+  logos: clubLogoSetSchema.optional(),
   heroMediaType: z.enum(["image", "video"]).optional(),
   heroMediaUrl: z.string().optional(),
   heroPosterUrl: z.string().optional(),

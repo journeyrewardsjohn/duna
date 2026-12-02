@@ -69,6 +69,8 @@ export function ScanStation({
 }) {
   const [muted, setMuted] = useState(false);
   const [autoConfirm, setAutoConfirm] = useState(initialSettings.autoConfirm);
+  const [byArrival, setByArrival] = useState(initialSettings.arrivalCheckIn);
+  const [byTap, setByTap] = useState(initialSettings.selfCheckIn);
   const [savingAuto, setSavingAuto] = useState(false);
   const [served, setServed] = useState(initialToday);
   const [mine, setMine] = useState<readonly CheckedIn[]>([]);
@@ -189,6 +191,40 @@ export function ScanStation({
       })
       .sort((left, right) => right.checkedInAt.localeCompare(left.checkedInAt));
   }, [mine, served]);
+
+  /** How members may check themselves in from their own phone (ARRIVAL). */
+  const changeSelf = async (
+    patch: { arrivalCheckIn: boolean } | { selfCheckIn: boolean },
+  ) => {
+    setSavingAuto(true);
+    try {
+      const saved = unwrap(
+        await saveCheckInSettingsAction({
+          ...patch,
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      );
+      setByArrival(saved.arrivalCheckIn);
+      setByTap(saved.selfCheckIn);
+      toast.success(
+        "arrivalCheckIn" in patch
+          ? saved.arrivalCheckIn
+            ? "Members can check in by arrival"
+            : "Check-in by arrival is off"
+          : saved.selfCheckIn
+            ? "Members can check in with a tap"
+            : "Check-in with a tap is off",
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "The setting was not saved. Try again.",
+      );
+    } finally {
+      setSavingAuto(false);
+    }
+  };
 
   const changeAuto = async (next: boolean) => {
     setSavingAuto(true);
@@ -347,6 +383,28 @@ export function ScanStation({
                 disabled={savingAuto}
                 label="Check in by itself"
                 onCheckedChange={(on: boolean) => void changeAuto(on)}
+              />
+            ) : null}
+            {canManage ? (
+              <Switch
+                checked={byArrival}
+                description={`A member's own phone checks them in when it is at the club (within ${initialSettings.arrivalRadiusMeters} m), inside the check-in window. Duna checks the position; a phone can be made to report a false one, so the desk can always undo a check-in. For the whole club.`}
+                disabled={savingAuto}
+                label="Members check in by arrival"
+                onCheckedChange={(on: boolean) =>
+                  void changeSelf({ arrivalCheckIn: on })
+                }
+              />
+            ) : null}
+            {canManage ? (
+              <Switch
+                checked={byTap}
+                description="From their own phone with one tap and no location. Duna cannot tell where the phone is. For the whole club."
+                disabled={savingAuto}
+                label="Members check in with a tap"
+                onCheckedChange={(on: boolean) =>
+                  void changeSelf({ selfCheckIn: on })
+                }
               />
             ) : null}
           </div>

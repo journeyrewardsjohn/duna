@@ -258,6 +258,17 @@ authenticates `/api/cloudflare/stream/webhook`. The last three are optional;
 see [`VIDEO_PLATFORM.md`](VIDEO_PLATFORM.md) before setting a recording
 retention period, because it deletes recordings.
 
+## Platform secrets (Duna Admin › Video service)
+
+| Name                        | Class         | Purpose                                                                                                                       |
+| --------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `PLATFORM_SECRETS_KEY`      | Server secret | Base64-encoded 32-byte key that seals credentials pasted in Duna Admin; HQ and Web, same value (`docs/product/club-brand.md`) |
+| `PLATFORM_SECRETS_KEY_ID`   | Server config | Optional label of that key, stored with each sealed value (default `k1`)                                                      |
+| `PLATFORM_SECRETS_OLD_KEYS` | Server secret | Optional `id:base64,id:base64`: earlier keys that still open old values during a rotation                                     |
+
+`HIGGSFIELD_API_TOKEN` and `HIGGSFIELD_WORKSPACE_ID` are the fallback when
+nothing is saved on that page.
+
 ## Health encryption
 
 | Name                         | Class         | Purpose                                                     |

@@ -544,3 +544,83 @@
     }
   }
 }
+
+/* ---------- Team arrivals on the desk (ARRIVAL) ---------- */
+@layer hq {
+  .ev-desk {
+    .ev-desk__arrivals {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .ev-desk__arrivalshead {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2);
+    }
+
+    .ev-desk__arrivalshead .ev-desk__h {
+      margin: 0;
+    }
+
+    .ev-desk__arrivalcols {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      align-items: start;
+      gap: var(--td-space-3);
+    }
+
+    .ev-desk__arrival {
+      display: grid;
+      justify-items: start;
+      gap: var(--td-space-2);
+      min-width: 0;
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface);
+    }
+
+    .ev-desk__arrivalname,
+    .ev-desk__arrivalline {
+      margin: 0;
+    }
+
+    .ev-desk__arrivalname {
+      color: var(--td-text);
+      font-weight: 600;
+    }
+
+    .ev-desk__arrivalline {
+      color: var(--td-text-2);
+    }
+
+    .ev-desk__arrivallist {
+      display: grid;
+      gap: var(--td-space-1);
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ev-desk__arrivallist li {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .ev-desk__arrivallist li > span:first-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .ev-desk__arrivallist [data-state="not-yet"] {
+      color: var(--td-text-3);
+    }
+  }
+}

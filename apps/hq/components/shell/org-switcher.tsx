@@ -1,5 +1,6 @@
 "use client";
 
+import { clubMarkLogo, clubWordmark } from "@duna/tideline-core";
 import { hqHref } from "@duna/core/hq-routes";
 import { Icon } from "@duna/ui/icons";
 import {
@@ -78,6 +79,11 @@ export function OrgSwitcher({
   const name = session.organization?.name ?? "Choose a club";
   const role = session.roleLabel ?? "Duna HQ";
   const entries = orgSwitcherEntries(session);
+  const brand = session.organization ? session.brand : undefined;
+  const light = clubWordmark(brand?.logos, "light")?.url;
+  const wordmark = light
+    ? { light, dark: clubWordmark(brand?.logos, "dark")?.url ?? light }
+    : null;
   return (
     <Menu
       onAction={async (value) => {
@@ -97,11 +103,44 @@ export function OrgSwitcher({
         data-collapsed={collapsed || undefined}
         variant="ghost"
       >
-        <ClubMark decorative name={name} size="sm" />
-        <span className="hqs-club__text">
-          <span className="hqs-club__name">{name}</span>
-          <span className="hqs-club__role">{role}</span>
-        </span>
+        {/* Expanded, a club with a horizontal logo shows it; the square mark
+            (or the monogram) everywhere else. One resolver decides. */}
+        {wordmark && !collapsed ? (
+          <span className="hqs-club__text hqs-club__text--wordmark">
+            <span className="hqs-club__wordmark">
+              <img
+                alt={name}
+                className="hqs-club__wordmark-image hqs-club__wordmark-image--light"
+                src={wordmark.light}
+              />
+              <img
+                alt=""
+                aria-hidden="true"
+                className="hqs-club__wordmark-image hqs-club__wordmark-image--dark"
+                src={wordmark.dark}
+              />
+            </span>
+            <span className="hqs-club__role">{role}</span>
+          </span>
+        ) : (
+          <>
+            <ClubMark
+              decorative
+              name={name}
+              size="sm"
+              {...(brand
+                ? {
+                    color: brand.color,
+                    ...clubMarkLogo(brand.logos, brand.color),
+                  }
+                : {})}
+            />
+            <span className="hqs-club__text">
+              <span className="hqs-club__name">{name}</span>
+              <span className="hqs-club__role">{role}</span>
+            </span>
+          </>
+        )}
         <Icon className="hqs-club__chevron" name="chevron-down" size="inline" />
       </MenuTrigger>
       <MenuContent className="hqs-club-menu">

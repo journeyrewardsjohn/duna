@@ -33,6 +33,9 @@ export const demoPersonaRoles = {
   // A Duna staff member (H-LAST): the Super Admin role, for the Duna Admin
   // browser tests. Honoured under exactly the same guard as every persona.
   "duna-staff": ["super-admin", "player"],
+  // A Duna platform admin who is not a Super Admin (VAULT), for the pages
+  // that show such a person less. Honoured under the same guard.
+  "duna-admin": ["admin", "player"],
   // Signed out: no actor at all.
   visitor: [],
 } as const satisfies Record<string, readonly PersonRole[]>;

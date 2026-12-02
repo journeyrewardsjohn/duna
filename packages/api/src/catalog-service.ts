@@ -1715,6 +1715,7 @@ export async function loadOperatorCommerceWorkspace(
         markUrl: themeRow.markUrl ?? undefined,
         logoLightUrl: themeRow.logoLightUrl ?? undefined,
         logoDarkUrl: themeRow.logoDarkUrl ?? undefined,
+        logos: themeRow.logoSet ?? undefined,
         heroMediaType:
           themeRow.heroMediaType === "image" ||
           themeRow.heroMediaType === "video"
@@ -2142,6 +2143,7 @@ export async function loadPublicOrganizationStorefront(
         markUrl: themeRow.markUrl ?? undefined,
         logoLightUrl: themeRow.logoLightUrl ?? undefined,
         logoDarkUrl: themeRow.logoDarkUrl ?? undefined,
+        logos: themeRow.logoSet ?? undefined,
         heroMediaType:
           themeRow.heroMediaType === "image" ||
           themeRow.heroMediaType === "video"

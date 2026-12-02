@@ -180,6 +180,25 @@
       white-space: nowrap;
     }
 
+    /* BRAND: a club's horizontal logo in the expanded sidebar, one per ground. */
+    .hqs-club__wordmark-image {
+      display: block;
+      width: auto;
+      max-width: 100%;
+      height: 1.75rem;
+      object-fit: contain;
+      object-position: left center;
+    }
+
+    .hqs-club__wordmark-image--dark,
+    [data-theme="dark"] .hqs-club__wordmark-image--light {
+      display: none;
+    }
+
+    [data-theme="dark"] .hqs-club__wordmark-image--dark {
+      display: block;
+    }
+
     .hqs-club__chevron {
       flex: none;
       color: var(--td-text-3);

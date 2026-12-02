@@ -1,3 +1,5 @@
+import { clubLogoSet, resolveClubLogo } from "@duna/tideline-core";
+
 import {
   clubThemeView,
   contrast,
@@ -21,7 +23,8 @@ import {
  *   with the club's own safe fallback after it; without the licence, the
  *   safe fallback alone (Duna never loads a club font file, so a licensed
  *   face shows only where the visitor already has it);
- * - the club's logo when it is an https or same-site image, else nothing
+ * - the club's logo for the page's ground (`resolveClubLogo`) when it is an
+ *   https or same-site image, else nothing
  *   (the page shows the club's name in the heading face, never a broken
  *   image).
  *
@@ -101,8 +104,16 @@ export function hostedClubView(
     canvas && ink && contrast(toHex(canvas), toHex(ink)) >= 4.5
       ? { ground: toHex(canvas), ink: toHex(ink) }
       : { ground: SALT, ink: NIGHT_COURT };
+  // The page's own ground decides which of the club's logos is drawn (the
+  // same resolver as every other surface); a light logo is never put on a
+  // light page when the club has one that reads.
+  const onDark =
+    contrast(ground.ground, SALT) > contrast(ground.ground, NIGHT_COURT);
   const logo = safeImageUrl(
-    view.mark.logo ?? view.mark.logoLight ?? view.mark.tile,
+    resolveClubLogo(clubLogoSet(theme), {
+      shape: "square",
+      ground: onDark ? "dark" : "light",
+    })?.entry.url,
   );
   return {
     name,

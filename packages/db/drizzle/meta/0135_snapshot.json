@@ -1,5 +1,5 @@
 {
-  "id": "32b936c4-6ec7-47a8-84be-1e7c17425864",
+  "id": "a86c6447-6d2f-4bb5-904c-d47175ca7fa7",
   "prevId": "6cfbdd8c-bc77-477b-b739-c3978f2ce609",
   "version": "7",
   "dialect": "postgresql",
@@ -59417,7 +59417,7 @@
         },
         "participation_notices_kind_valid": {
           "name": "participation_notices_kind_valid",
-          "value": "\"participation_notices\".\"kind\" IN ('booked-needs-players', 'needs-players-reminder', 'confirmed', 'cancelled-low', 'cancelled-club', 'lock-extended', 'moved', 'waitlist-offer', 'place-refilled', 'staff-at-risk-digest', 'staff-cancelled', 'refund-attention', 'solo-private-offer', 'solo-private-confirmed', 'staff-private')"
+          "value": "\"participation_notices\".\"kind\" IN ('booked-needs-players', 'needs-players-reminder', 'confirmed', 'cancelled-low', 'cancelled-club', 'lock-extended', 'moved', 'waitlist-offer', 'place-refilled', 'staff-at-risk-digest', 'staff-cancelled', 'refund-attention')"
         },
         "participation_notices_channel_valid": {
           "name": "participation_notices_channel_valid",
@@ -66121,6 +66121,141 @@
         "organization_logo_versions_wide_ground_check": {
           "name": "organization_logo_versions_wide_ground_check",
           "value": "\"organization_logo_versions\".\"wide_ground\" IN ('transparent', 'light', 'dark')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.platform_secrets": {
+      "name": "platform_secrets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(96)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ciphertext": {
+          "name": "ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nonce": {
+          "name": "nonce",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth_tag": {
+          "name": "auth_tag",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_id": {
+          "name": "key_id",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hint": {
+          "name": "hint",
+          "type": "varchar(4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "set_by_person_id": {
+          "name": "set_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "set_at": {
+          "name": "set_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_verified_at": {
+          "name": "last_verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "platform_secrets_name_unique": {
+          "name": "platform_secrets_name_unique",
+          "columns": [
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "platform_secrets_set_by_person_id_people_id_fk": {
+          "name": "platform_secrets_set_by_person_id_people_id_fk",
+          "tableFrom": "platform_secrets",
+          "tableTo": "people",
+          "columnsFrom": ["set_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "platform_secrets_name_check": {
+          "name": "platform_secrets_name_check",
+          "value": "\"platform_secrets\".\"name\" ~ '^[a-z][a-zA-Z0-9]*(\\.[a-z][a-zA-Z0-9]*)+$'"
+        },
+        "platform_secrets_version_check": {
+          "name": "platform_secrets_version_check",
+          "value": "\"platform_secrets\".\"version\" >= 1"
+        },
+        "platform_secrets_sealed_check": {
+          "name": "platform_secrets_sealed_check",
+          "value": "char_length(\"platform_secrets\".\"ciphertext\") > 0 AND char_length(\"platform_secrets\".\"nonce\") = 16 AND char_length(\"platform_secrets\".\"auth_tag\") = 24"
         }
       },
       "isRLSEnabled": false

@@ -1,9 +1,9 @@
 import { hqHref } from "@duna/core/hq-routes";
+import { clubLogoSet, clubMarkLogo } from "@duna/tideline-core";
 import type { Metadata } from "next";
 import { loadBrandStudio } from "@/components/brand/brand-data";
 import { CardStudio } from "@/components/brand/card-studio";
-import { LogoStudio } from "@/components/brand/logo-studio";
-import { BrandEditor } from "@/components/setup/brand-editor";
+import { BrandSection } from "@/components/brand/brand-section";
 import { IdentityProfile } from "@/components/setup/identity-profile";
 import { KnowledgeList } from "@/components/setup/knowledge-list";
 import { RereadCard } from "@/components/setup/reread-card";
@@ -21,8 +21,8 @@ export const metadata: Metadata = { title: "Club identity" };
 
 /**
  * Club setup › Identity (S-Club-Identity): the club's profile as settings
- * written as sentences, its brand (mark, colour, card and club page in
- * light and dark), its logo (upload, crop, sizes), its membership card
+ * written as sentences, its brand in one section (four logo slots, colour,
+ * names, club page, previewed in light and dark), its membership card
  * background, what Duna knows about it, and "Read my website again".
  * Each value says where it came from.
  */
@@ -35,23 +35,17 @@ export default async function IdentityPage() {
     loadBrandStudio(),
   ]);
   const club = workspace.state === "ok" ? workspace.data : undefined;
-  const logo = brand.state === "ok" ? brand.data.logo.version : null;
-  const mark = logo?.sizes.square["256"] ?? null;
-  // The club's mark as members' cards draw it: the saved logo, else the theme's.
+  // The club's mark as members' cards draw it, through the one resolver.
   const cardClub = club
     ? {
         name: club.theme.brandDisplayName ?? club.organization.name,
         color: club.theme.palette.primary,
-        logo:
-          logo?.squareGround === "transparent"
-            ? mark
-            : logo
-              ? null
-              : (club.theme.logoUrl ?? null),
-        tile:
-          logo && logo.squareGround !== "transparent"
-            ? mark
-            : (club.theme.markUrl ?? null),
+        ...clubMarkLogo(
+          brand.state === "ok"
+            ? brand.data.logo.logos
+            : clubLogoSet(club.theme),
+          club.theme.palette.primary,
+        ),
       }
     : undefined;
   // Why the brand tools cannot be shown, when they cannot.
@@ -108,41 +102,19 @@ export default async function IdentityPage() {
         ) : null}
       </PageSection>
       <PageSection id="brand" title="Brand">
-        {workspace.state === "ok" ? (
-          <BrandEditor
-            clubName={workspace.data.organization.name}
-            organizationId={workspace.data.organization.id}
-            theme={workspace.data.theme}
-          />
-        ) : (
-          <SetupBlockState
-            loaded={workspace}
-            organization={context.organization}
-            retryHref={hqHref("setupIdentity")}
-            what="your club's brand"
-          />
-        )}
-      </PageSection>
-      <PageSection id="logo" title="Logo">
-        {brand.state === "ok" && club && cardClub ? (
-          <LogoStudio
-            canEdit={brand.data.canEdit}
-            clubName={cardClub.name}
-            color={club.theme.palette.primary}
-            demo={brand.data.demo}
-            improveAvailable={brand.data.logo.improveAvailable}
-            membershipName={club.theme.membershipProgramName}
-            original={brand.data.logo.original}
-            source={brand.data.logo.source}
-            storageConfigured={brand.data.storageConfigured}
-            version={brand.data.logo.version}
+        {brand.state === "ok" && club ? (
+          <BrandSection
+            clubName={club.organization.name}
+            organizationId={club.organization.id}
+            studio={brand.data}
+            theme={club.theme}
           />
         ) : brandProblem ? (
           <SetupBlockState
             loaded={brandProblem}
             organization={context.organization}
             retryHref={hqHref("setupIdentity")}
-            what="your club's logo"
+            what="your club's brand"
           />
         ) : null}
       </PageSection>

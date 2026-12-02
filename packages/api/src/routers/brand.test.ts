@@ -89,4 +89,48 @@ describe("brand router seam", () => {
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
+
+  it("lets only an owner or admin change the brand through the theme too", async () => {
+    const theme = {
+      palette: {
+        primary: "#1f6f78",
+        accent: "#bdd2d9",
+        sand: "#e5f1f5",
+        ink: "#2d4d57",
+        canvas: "#f6f5f1",
+        success: "#2f6b3a",
+      },
+      typography: { heading: "Satoshi" as const, body: "Satoshi" as const },
+      fontLicenseConfirmed: false,
+      safeFallbackFont: "Arial, Helvetica, sans-serif",
+      cardStyle: "soft" as const,
+      profileLayout: "editorial" as const,
+      publish: false,
+      confirmed: true as const,
+    };
+    let key = 0;
+    const save = (...roles: Parameters<typeof as>) =>
+      as(...roles).operator.updateTheme({
+        ...theme,
+        idempotencyKey: `15000000-0000-4000-8000-0000000001${String((key += 1)).padStart(2, "0")}`,
+      });
+    for (const role of ["manager", "front-desk"] as const)
+      await expect(save(role)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(save("coach")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    // An owner gets past the role check (and then meets the demo's missing database).
+    for (const role of ["owner", "super-admin"] as const)
+      await expect(save(role)).rejects.not.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("answers a club's colour and logos to its staff and to members' wallets", async () => {
+    await expect(
+      as("manager").operator.brand.identity(),
+    ).resolves.toMatchObject({
+      color: null,
+      logos: {},
+    });
+    await expect(
+      as("player").player.brand.clubIdentities({ organizationIds: [] }),
+    ).resolves.toEqual([]);
+  });
 });

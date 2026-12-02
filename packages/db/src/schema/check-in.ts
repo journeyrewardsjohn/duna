@@ -9,7 +9,8 @@
  *   keeps the row (who, when, why) and a new one is issued.
  * - `check_in_settings`: a club's window, its auto-confirm switch and whether
  *   members may check themselves in. No row means the defaults (60 minutes
- *   before the start until the end; auto-confirm off; self check-in off).
+ *   before the start until the end; auto-confirm off; typed self check-in
+ *   off; check-in by arrival on, within 150 metres).
  * - `check_ins`: the arrival ledger, one row per person per thing they were
  *   checked in to. It is NOT attendance: attendance is still written only by
  *   the existing writers (session, court booking, match, catalog session),
@@ -64,6 +65,8 @@ export const checkInMethods = [
   "search",
   "typed-code",
   "app",
+  /** The member's own phone, at the place (docs/product/arrival.md). */
+  "arrival",
 ] as const;
 
 export const memberPasses = pgTable(
@@ -131,6 +134,15 @@ export const checkInSettings = pgTable(
     autoConfirmSeconds: integer("auto_confirm_seconds").notNull().default(3),
     /** Members may check themselves in from their own phone. Off by default. */
     selfCheckIn: boolean("self_check_in").notNull().default(false),
+    /**
+     * Members may check themselves in when their phone is at the place
+     * (ARRIVAL). On by default: the position is checked by the server.
+     */
+    arrivalCheckIn: boolean("arrival_check_in").notNull().default(true),
+    /** How close to the place counts as there, in metres. */
+    arrivalRadiusMeters: integer("arrival_radius_meters")
+      .notNull()
+      .default(150),
     updatedByPersonId: uuid("updated_by_person_id").references(
       () => people.id,
       { onDelete: "set null" },
@@ -142,6 +154,10 @@ export const checkInSettings = pgTable(
     check(
       "check_in_settings_window_valid",
       sql`${table.opensMinutesBefore} BETWEEN 0 AND 240 AND ${table.closesMinutesAfterEnd} BETWEEN 0 AND 240`,
+    ),
+    check(
+      "check_in_settings_arrival_radius_valid",
+      sql`${table.arrivalRadiusMeters} BETWEEN 50 AND 1000`,
     ),
     check(
       "check_in_settings_countdown_valid",

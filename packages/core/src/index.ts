@@ -30,6 +30,7 @@ export * from "./wallet-pass";
 export * from "./member-credential";
 export * from "./pass-code";
 export * from "./scan-capture";
+export * from "./arrival";
 export * from "./markdown";
 export * from "./audiences";
 export * from "./participation";

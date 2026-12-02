@@ -53,6 +53,7 @@ import {
   setAutoAssignAction,
 } from "@/app/(next)/(hq)/events/live-actions";
 import { MoneyActionError, unwrap } from "../money/money-action-result";
+import { DeskArrivals } from "./desk-arrivals";
 import { NonMemberEntry } from "./desk-members";
 import { CourtScoring } from "./desk-scoring";
 import {
@@ -562,6 +563,10 @@ export function EventDesk({
           <Notice title={PHASE_WORDS[desk.event.phase].label} tone="info">
             {PHASE_WORDS[desk.event.phase].detail}
           </Notice>
+        ) : null}
+
+        {controls?.queue && poll ? (
+          <DeskArrivals eventId={eventId} version={desk.version} />
         ) : null}
 
         <div className="ev-desk__cols">

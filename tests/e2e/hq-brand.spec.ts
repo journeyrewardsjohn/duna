@@ -1,9 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
- * The club brand tools (BRAND) in Club setup › Identity, in demo mode: a
- * logo uploaded, cropped and saved (Duna makes the sizes; a double click
- * saves once; a file that is not an image is refused by its bytes), and a
+ * The club brand tools (BRAND) in Club setup › Identity, in demo mode: one
+ * Brand section with four logo slots (one upload fills the rest; each slot
+ * takes its own; a hard-to-see logo is warned about with its fix; a slot
+ * clears to automatic; one save, once; a file that is not an image is
+ * refused by its bytes), and a
  * card background generated, previewed on a real card and published (the
  * fake maker walks queued → making → ready with the loop made in code).
  * Also: the video service not set up, a request that fails with its
@@ -27,7 +29,7 @@ async function open(page: Page, scenario?: string) {
     "Club identity",
   );
   return {
-    logo: page.getByRole("region", { name: "Logo", exact: true }),
+    brand: page.getByRole("region", { name: "Brand", exact: true }),
     card: page.getByRole("region", { name: "Card background" }),
   };
 }
@@ -42,100 +44,210 @@ test.beforeEach(async ({}, testInfo) => {
   );
 });
 
-test("a logo is uploaded, cropped, saved once and shown on every surface", async ({
-  page,
-}) => {
-  const { logo } = await open(page);
-  await expect(logo.getByText("No logo yet.")).toBeVisible();
-  let requests = 0;
-  page.on("request", (request) => {
-    if (request.url().endsWith("/api/brand/logo")) requests += 1;
+const svg = (fill: string, width = 200, height = 200, extra = "") =>
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"${extra}><rect x="10" y="10" width="${width - 20}" height="${height - 20}" rx="16" fill="${fill}"/></svg>`,
+  );
+const slotNames = {
+  squareLight: "Square, for light backgrounds",
+  squareDark: "Square, for dark backgrounds",
+  wideLight: "Horizontal, for light backgrounds",
+  wideDark: "Horizontal, for dark backgrounds",
+} as const;
+const upload = (slot: Locator, name: string, buffer: Buffer) =>
+  slot.locator('input[type="file"]').setInputFiles({
+    name,
+    mimeType: name.endsWith(".svg") ? "image/svg+xml" : "image/png",
+    buffer,
   });
 
+test("one upload fills every slot, and says where each logo comes from", async ({
+  page,
+}) => {
+  const { brand } = await open(page);
+  const slot = (name: string) =>
+    brand.getByRole("region", { name, exact: true });
+  // One Brand section: no second logo section, no address fields for logos.
+  await expect(
+    page.getByRole("region", { name: "Logo", exact: true }),
+  ).toHaveCount(0);
+  await expect(brand.getByLabel("Logo for dark backgrounds")).toHaveCount(0);
+  for (const name of Object.values(slotNames)) {
+    await expect(slot(name)).toContainText("Automatic. No logo yet.");
+    await expect(
+      slot(name).getByRole("button", { name: "Upload" }),
+    ).toBeVisible();
+  }
+
   // Not an image, whatever it is called: refused before and after sending.
-  const file = logo.getByLabel("Logo file");
-  await file.setInputFiles({
+  const squareLight = slot(slotNames.squareLight);
+  await squareLight.locator('input[type="file"]').setInputFiles({
     name: "notes.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4"),
   });
-  await expect(logo.getByRole("alert")).toHaveText(
+  await expect(brand.getByRole("alert")).toHaveText(
     "Use a PNG, JPG, SVG or WebP image for your logo.",
   );
-  // Called a PNG, but its bytes are a script: the server refuses it.
   const refused = page.waitForResponse((response) =>
     response.url().endsWith("/api/brand/logo"),
   );
-  await file.setInputFiles({
-    name: "logo.png",
-    mimeType: "image/png",
-    buffer: Buffer.from("#!/bin/sh\necho not a picture\n"),
-  });
-  expect((await refused).status()).toBe(400);
-  await expect(logo.getByRole("alert")).toHaveText(
-    /^Use a PNG, JPG, SVG or WebP image for your logo\./,
+  await upload(
+    squareLight,
+    "logo.png",
+    Buffer.from("#!/bin/sh\necho not a picture\n"),
   );
-  await expect(
-    logo.getByRole("button", { name: "Upload a logo" }),
-  ).toBeEnabled();
-  await expect(logo.getByRole("group", { name: "Square mark" })).toHaveCount(0);
+  expect((await refused).status()).toBe(400);
+  await expect(squareLight).toContainText("Automatic. No logo yet.");
 
-  // An SVG is accepted in its safe form (the script never reaches the page).
-  await file.setInputFiles({
-    name: "logo.svg",
-    mimeType: "image/svg+xml",
-    buffer: Buffer.from(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 80" onload="window.__ran = 1"><script>window.__ran = 1</script><rect width="200" height="80" rx="16" fill="#1f6f78"/><circle cx="60" cy="40" r="22" fill="#f4f2ec"/></svg>',
+  // An SVG is accepted in its safe form and kept as a vector, with no crop asked for.
+  await upload(
+    squareLight,
+    "logo.svg",
+    Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" onload="window.__ran = 1"><script>window.__ran = 1</script><rect x="20" y="20" width="160" height="160" rx="24" fill="#1f6f78"/></svg>',
     ),
-  });
-  const square = logo.getByRole("group", { name: "Square mark" });
-  const wide = logo.getByRole("group", { name: "Wide wordmark" });
-  await expect(square).toBeVisible();
-  await expect(wide).toBeVisible();
+  );
+  await expect(squareLight).toContainText("Your SVG, kept as a vector.");
   expect(await page.evaluate(() => "__ran" in window)).toBe(false);
-  await expect(logo.getByText("Your logo isn't saved yet.")).toBeVisible();
-  // A vector logo has nothing to improve.
-  await expect(logo.getByRole("button", { name: "Improve it" })).toHaveCount(0);
+  await expect(squareLight.getByRole("slider")).toHaveCount(0);
+  await expect(squareLight.getByRole("status")).toHaveCount(0);
 
-  // Crop: size, position by keyboard, and a ground per shape.
-  await square.getByLabel("Size").fill("1.4");
-  await expect(square.getByText("140%")).toBeVisible();
-  await square.getByRole("img").focus();
-  await page.keyboard.press("ArrowRight");
-  await square.getByRole("radio", { name: "Dark" }).click();
-  await wide.getByRole("radio", { name: "Light" }).click();
-  await square.getByRole("button", { name: "Centre it" }).click();
-  await expect(square.getByText("100%")).toBeVisible();
+  // The other three borrow it, and say so.
+  await expect(slot(slotNames.squareDark)).toContainText(
+    "Automatic. Using the light version: add a dark one if this is hard to read.",
+  );
+  for (const name of [slotNames.wideLight, slotNames.wideDark])
+    await expect(slot(name)).toContainText(
+      "Automatic. Using your square logo here until you add a horizontal one.",
+    );
+  for (const name of Object.values(slotNames))
+    await expect(slot(name).getByRole("img")).toHaveAttribute(
+      "src",
+      /^data:image\/png;base64,/,
+    );
 
-  // The surfaces follow the crop before anything is saved.
-  const surfaces = logo.getByRole("group", { name: "How your logo looks" });
+  // The real surfaces follow at once, in light and in dark, before saving.
+  const surfaces = brand.getByRole("group", {
+    name: "How your logos look in light",
+  });
   for (const name of [
-    "Duna HQ, top bar",
+    "Duna HQ sidebar",
     "Club page",
+    "Player app",
     "Membership card",
-    "On a light ground",
-    "On a dark ground",
   ])
     await expect(surfaces.getByText(name, { exact: true })).toBeVisible();
-
-  const before = requests;
-  await logo.getByRole("button", { name: "Save logo" }).dblclick();
-  await expect(page.getByText("Logo saved").first()).toBeVisible();
-  expect(requests - before).toBe(1);
-  await expect(square).toHaveCount(0);
-  await expect(logo.getByText("Your logo isn't saved yet.")).toHaveCount(0);
-  // What shows now are the sizes Duna made on the server (PNG).
-  const wordmark = surfaces.getByRole("img", { name: /wordmark$/ }).first();
-  await expect(wordmark).toHaveAttribute("src", /^data:image\/png;base64,/);
-  expect(
-    await wordmark.evaluate((image: HTMLImageElement) => [
-      image.naturalWidth,
-      image.naturalHeight,
-    ]),
-  ).toEqual([800, 200]);
   await expect(
-    logo.getByRole("button", { name: "Upload a different logo" }),
+    surfaces.locator('img[src^="data:image/png"]').first(),
   ).toBeVisible();
+  await brand.getByRole("radio", { name: "Dark", exact: true }).first().click();
+  await expect(
+    brand.getByRole("group", { name: "How your logos look in dark" }),
+  ).toBeVisible();
+  await expect(
+    brand.getByText("Brand changes aren't saved yet."),
+  ).toBeVisible();
+});
+
+test("each slot takes its own logo, warns when it is hard to see, clears, and all save at once", async ({
+  page,
+}) => {
+  const { brand } = await open(page);
+  const slot = (name: string) =>
+    brand.getByRole("region", { name, exact: true });
+  const squareLight = slot(slotNames.squareLight);
+  const wideDark = slot(slotNames.wideDark);
+  const wideLight = slot(slotNames.wideLight);
+
+  // A pale horizontal logo, for dark backgrounds. It is all the club has, so
+  // the light slot borrows it, warns that it is hard to see, and offers the fix.
+  await upload(wideDark, "wide.svg", svg("#f4f2ec", 400, 100));
+  await expect(wideDark).toContainText("Your SVG, kept as a vector.");
+  await expect(wideDark.getByRole("status")).toHaveCount(0);
+  await expect(wideLight).toContainText(
+    "Automatic. Using the dark version: add a light one if this is hard to read.",
+  );
+  await expect(wideLight.getByRole("status")).toHaveText(
+    "This logo is hard to see on a light background. Put a dark ground behind it, or add a dark-coloured version.",
+  );
+  await wideLight
+    .getByRole("button", { name: "Put a dark ground behind it" })
+    .click();
+  await expect(wideLight).toContainText("Your upload.");
+  await expect(wideLight.getByRole("status")).toHaveCount(0);
+
+  // A white square logo for light backgrounds: the same warning, the same fix.
+  await upload(squareLight, "white.svg", svg("#ffffff"));
+  await expect(squareLight.getByRole("status")).toContainText(
+    "hard to see on a light background",
+  );
+  await squareLight
+    .getByRole("button", { name: "Put a dark ground behind it" })
+    .click();
+  await expect(squareLight.getByRole("status")).toHaveCount(0);
+  await expect(squareLight).toContainText("Your upload.");
+
+  // Adjusting is there when wanted: size, position, ground.
+  await wideDark.getByRole("button", { name: "Adjust" }).click();
+  await wideDark.getByLabel("Size").fill("1.3");
+  await expect(wideDark.getByText("130%")).toBeVisible();
+  await wideDark.getByRole("img").focus();
+  await page.keyboard.press("ArrowRight");
+  await wideDark.getByRole("button", { name: "Fit it again" }).click();
+  await expect(wideDark.getByText("100%")).toBeVisible();
+  await wideDark.getByRole("button", { name: "Done adjusting" }).click();
+
+  // A slot goes back to automatic. Now that a logo that reads on light exists
+  // (the square one, on its ground), the pale wordmark is not borrowed there.
+  await wideLight.getByRole("button", { name: "Use automatic" }).click();
+  await expect(wideLight).toContainText(
+    "Automatic. Using your square logo here until you add a horizontal one.",
+  );
+  await expect(wideLight.getByRole("status")).toHaveCount(0);
+
+  // Wide spaces draw the horizontal logo where it reads: on dark, not on light.
+  await expect(
+    brand
+      .getByRole("group", { name: "How your logos look in light" })
+      .locator("img.brand-surface__wide"),
+  ).toHaveCount(0);
+  await brand.getByRole("radio", { name: "Dark", exact: true }).first().click();
+  await expect(
+    brand
+      .getByRole("group", { name: "How your logos look in dark" })
+      .locator("img.brand-surface__wide"),
+  ).toHaveCount(2);
+
+  // One save for the whole section, once.
+  let saves = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/brand/logo")) saves += 1;
+  });
+  await brand.getByRole("button", { name: "Save brand" }).dblclick();
+  await expect(page.getByText("Brand saved").first()).toBeVisible();
+  expect(saves).toBe(1);
+  await expect(squareLight).toContainText("Your logo.");
+  await expect(wideDark).toContainText("Your logo.");
+  await expect(wideLight).toContainText("Automatic. Using your square logo");
+  await expect(slot(slotNames.squareDark)).toContainText(
+    "Automatic. Using the light version",
+  );
+  // What shows now are the sizes Duna made on the server (PNG).
+  expect(
+    await wideDark
+      .getByRole("img")
+      .evaluate((image: HTMLImageElement) => [
+        image.naturalWidth,
+        image.naturalHeight,
+      ]),
+  ).toEqual([800, 200]);
+  await expect(brand.getByText("Brand changes aren't saved yet.")).toHaveCount(
+    0,
+  );
+  await expect(
+    brand.getByRole("button", { name: "Save brand" }),
+  ).toBeDisabled();
 });
 
 test("a card background is generated, previewed on a real card and published", async ({
@@ -287,17 +399,13 @@ test("a spent allowance stops Generate and says when more arrive", async ({
 
 test("the brand tools fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  const { logo, card } = await open(page);
-  await logo.getByLabel("Logo file").setInputFiles({
-    name: "logo.svg",
-    mimeType: "image/svg+xml",
-    buffer: Buffer.from(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 80"><rect width="200" height="80" fill="#1f6f78"/></svg>',
-    ),
+  const { brand, card } = await open(page);
+  const wide = brand.getByRole("region", {
+    name: slotNames.wideLight,
+    exact: true,
   });
-  await expect(
-    logo.getByRole("group", { name: "Wide wordmark" }),
-  ).toBeVisible();
+  await upload(wide, "logo.svg", svg("#1f6f78", 400, 100));
+  await expect(wide).toContainText("Your SVG, kept as a vector.");
   await expect(card.getByRole("button", { name: "Generate" })).toBeVisible();
   expect(
     await page.evaluate(

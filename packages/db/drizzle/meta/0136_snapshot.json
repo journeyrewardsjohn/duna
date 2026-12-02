@@ -1,6 +1,6 @@
 {
-  "id": "14eb8c36-2093-4252-af4b-0168222655aa",
-  "prevId": "32b936c4-6ec7-47a8-84be-1e7c17425864",
+  "id": "9272abbe-42f7-4790-8929-2b92d3741437",
+  "prevId": "a86c6447-6d2f-4bb5-904c-d47175ca7fa7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -21422,6 +21422,12 @@
         "logo_dark_url": {
           "name": "logo_dark_url",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "logo_set": {
+          "name": "logo_set",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -59417,7 +59423,7 @@
         },
         "participation_notices_kind_valid": {
           "name": "participation_notices_kind_valid",
-          "value": "\"participation_notices\".\"kind\" IN ('booked-needs-players', 'needs-players-reminder', 'confirmed', 'cancelled-low', 'cancelled-club', 'lock-extended', 'moved', 'waitlist-offer', 'place-refilled', 'staff-at-risk-digest', 'staff-cancelled', 'refund-attention', 'solo-private-offer', 'solo-private-confirmed', 'staff-private')"
+          "value": "\"participation_notices\".\"kind\" IN ('booked-needs-players', 'needs-players-reminder', 'confirmed', 'cancelled-low', 'cancelled-club', 'lock-extended', 'moved', 'waitlist-offer', 'place-refilled', 'staff-at-risk-digest', 'staff-cancelled', 'refund-attention')"
         },
         "participation_notices_channel_valid": {
           "name": "participation_notices_channel_valid",
@@ -66008,6 +66014,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "slots": {
+          "name": "slots",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
         "crop": {
           "name": "crop",
           "type": "jsonb",
@@ -66125,8 +66138,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.connect_authorization_codes": {
-      "name": "connect_authorization_codes",
+    "public.platform_secrets": {
+      "name": "platform_secrets",
       "schema": "",
       "columns": {
         "id": {
@@ -66136,406 +66149,74 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "code_hash": {
-          "name": "code_hash",
-          "type": "varchar(64)",
+        "name": {
+          "name": "name",
+          "type": "varchar(96)",
           "primaryKey": false,
           "notNull": true
         },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin_id": {
-          "name": "origin_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "grant_id": {
-          "name": "grant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "redirect_uri": {
-          "name": "redirect_uri",
+        "ciphertext": {
+          "name": "ciphertext",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "code_challenge": {
-          "name": "code_challenge",
-          "type": "varchar(128)",
+        "nonce": {
+          "name": "nonce",
+          "type": "varchar(24)",
           "primaryKey": false,
           "notNull": true
         },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "consumed_at": {
-          "name": "consumed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "connect_authorization_codes_hash_unique": {
-          "name": "connect_authorization_codes_hash_unique",
-          "columns": [
-            {
-              "expression": "code_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "connect_authorization_codes_expiry_idx": {
-          "name": "connect_authorization_codes_expiry_idx",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "connect_authorization_codes_person_id_people_id_fk": {
-          "name": "connect_authorization_codes_person_id_people_id_fk",
-          "tableFrom": "connect_authorization_codes",
-          "tableTo": "people",
-          "columnsFrom": ["person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connect_authorization_codes_organization_id_organizations_id_fk": {
-          "name": "connect_authorization_codes_organization_id_organizations_id_fk",
-          "tableFrom": "connect_authorization_codes",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connect_authorization_codes_origin_id_connect_site_origins_id_fk": {
-          "name": "connect_authorization_codes_origin_id_connect_site_origins_id_fk",
-          "tableFrom": "connect_authorization_codes",
-          "tableTo": "connect_site_origins",
-          "columnsFrom": ["origin_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connect_authorization_codes_grant_id_connect_site_grants_id_fk": {
-          "name": "connect_authorization_codes_grant_id_connect_site_grants_id_fk",
-          "tableFrom": "connect_authorization_codes",
-          "tableTo": "connect_site_grants",
-          "columnsFrom": ["grant_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.connect_refresh_tokens": {
-      "name": "connect_refresh_tokens",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "rotated_at": {
-          "name": "rotated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "connect_refresh_tokens_hash_unique": {
-          "name": "connect_refresh_tokens_hash_unique",
-          "columns": [
-            {
-              "expression": "token_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "connect_refresh_tokens_session_idx": {
-          "name": "connect_refresh_tokens_session_idx",
-          "columns": [
-            {
-              "expression": "session_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "connect_refresh_tokens_session_id_connect_site_sessions_id_fk": {
-          "name": "connect_refresh_tokens_session_id_connect_site_sessions_id_fk",
-          "tableFrom": "connect_refresh_tokens",
-          "tableTo": "connect_site_sessions",
-          "columnsFrom": ["session_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.connect_site_grants": {
-      "name": "connect_site_grants",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin_id": {
-          "name": "origin_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "granted_at": {
-          "name": "granted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_reason": {
-          "name": "revoked_reason",
+        "auth_tag": {
+          "name": "auth_tag",
           "type": "varchar(32)",
           "primaryKey": false,
+          "notNull": true
+        },
+        "key_id": {
+          "name": "key_id",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hint": {
+          "name": "hint",
+          "type": "varchar(4)",
+          "primaryKey": false,
           "notNull": false
-        }
-      },
-      "indexes": {
-        "connect_site_grants_live_unique": {
-          "name": "connect_site_grants_live_unique",
-          "columns": [
-            {
-              "expression": "person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "origin_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"connect_site_grants\".\"revoked_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         },
-        "connect_site_grants_origin_idx": {
-          "name": "connect_site_grants_origin_idx",
-          "columns": [
-            {
-              "expression": "origin_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "connect_site_grants_person_id_people_id_fk": {
-          "name": "connect_site_grants_person_id_people_id_fk",
-          "tableFrom": "connect_site_grants",
-          "tableTo": "people",
-          "columnsFrom": ["person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connect_site_grants_organization_id_organizations_id_fk": {
-          "name": "connect_site_grants_organization_id_organizations_id_fk",
-          "tableFrom": "connect_site_grants",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connect_site_grants_origin_id_connect_site_origins_id_fk": {
-          "name": "connect_site_grants_origin_id_connect_site_origins_id_fk",
-          "tableFrom": "connect_site_grants",
-          "tableTo": "connect_site_origins",
-          "columnsFrom": ["origin_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.connect_site_origins": {
-      "name": "connect_site_origins",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
           "notNull": true,
-          "default": "gen_random_uuid()"
+          "default": 1
         },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin": {
-          "name": "origin",
-          "type": "varchar(300)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "added_by_person_id": {
-          "name": "added_by_person_id",
+        "set_by_person_id": {
+          "name": "set_by_person_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "added_at": {
-          "name": "added_at",
+        "set_at": {
+          "name": "set_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
         },
-        "removed_by_person_id": {
-          "name": "removed_by_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "removed_at": {
-          "name": "removed_at",
+        "last_verified_at": {
+          "name": "last_verified_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "updated_at": {
           "name": "updated_at",
@@ -66546,68 +66227,28 @@
         }
       },
       "indexes": {
-        "connect_site_origins_live_unique": {
-          "name": "connect_site_origins_live_unique",
+        "platform_secrets_name_unique": {
+          "name": "platform_secrets_name_unique",
           "columns": [
             {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "origin",
+              "expression": "name",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"connect_site_origins\".\"removed_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "connect_site_origins_organization_idx": {
-          "name": "connect_site_origins_organization_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "connect_site_origins_organization_id_organizations_id_fk": {
-          "name": "connect_site_origins_organization_id_organizations_id_fk",
-          "tableFrom": "connect_site_origins",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connect_site_origins_added_by_person_id_people_id_fk": {
-          "name": "connect_site_origins_added_by_person_id_people_id_fk",
-          "tableFrom": "connect_site_origins",
+        "platform_secrets_set_by_person_id_people_id_fk": {
+          "name": "platform_secrets_set_by_person_id_people_id_fk",
+          "tableFrom": "platform_secrets",
           "tableTo": "people",
-          "columnsFrom": ["added_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "connect_site_origins_removed_by_person_id_people_id_fk": {
-          "name": "connect_site_origins_removed_by_person_id_people_id_fk",
-          "tableFrom": "connect_site_origins",
-          "tableTo": "people",
-          "columnsFrom": ["removed_by_person_id"],
+          "columnsFrom": ["set_by_person_id"],
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -66617,183 +66258,17 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "connect_site_origins_lower_check": {
-          "name": "connect_site_origins_lower_check",
-          "value": "\"connect_site_origins\".\"origin\" = lower(\"connect_site_origins\".\"origin\")"
+        "platform_secrets_name_check": {
+          "name": "platform_secrets_name_check",
+          "value": "\"platform_secrets\".\"name\" ~ '^[a-z][a-zA-Z0-9]*(\\.[a-z][a-zA-Z0-9]*)+$'"
         },
-        "connect_site_origins_scheme_check": {
-          "name": "connect_site_origins_scheme_check",
-          "value": "\"connect_site_origins\".\"origin\" LIKE 'https://%' OR \"connect_site_origins\".\"origin\" LIKE 'http://localhost:%' OR \"connect_site_origins\".\"origin\" LIKE 'http://127.0.0.1:%'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.connect_site_sessions": {
-      "name": "connect_site_sessions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
+        "platform_secrets_version_check": {
+          "name": "platform_secrets_version_check",
+          "value": "\"platform_secrets\".\"version\" >= 1"
         },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin_id": {
-          "name": "origin_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "grant_id": {
-          "name": "grant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin": {
-          "name": "origin",
-          "type": "varchar(300)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_used_at": {
-          "name": "last_used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_reason": {
-          "name": "revoked_reason",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "connect_site_sessions_person_idx": {
-          "name": "connect_site_sessions_person_idx",
-          "columns": [
-            {
-              "expression": "person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "connect_site_sessions_grant_idx": {
-          "name": "connect_site_sessions_grant_idx",
-          "columns": [
-            {
-              "expression": "grant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "connect_site_sessions_origin_idx": {
-          "name": "connect_site_sessions_origin_idx",
-          "columns": [
-            {
-              "expression": "origin_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "connect_site_sessions_person_id_people_id_fk": {
-          "name": "connect_site_sessions_person_id_people_id_fk",
-          "tableFrom": "connect_site_sessions",
-          "tableTo": "people",
-          "columnsFrom": ["person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connect_site_sessions_organization_id_organizations_id_fk": {
-          "name": "connect_site_sessions_organization_id_organizations_id_fk",
-          "tableFrom": "connect_site_sessions",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connect_site_sessions_origin_id_connect_site_origins_id_fk": {
-          "name": "connect_site_sessions_origin_id_connect_site_origins_id_fk",
-          "tableFrom": "connect_site_sessions",
-          "tableTo": "connect_site_origins",
-          "columnsFrom": ["origin_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "connect_site_sessions_grant_id_connect_site_grants_id_fk": {
-          "name": "connect_site_sessions_grant_id_connect_site_grants_id_fk",
-          "tableFrom": "connect_site_sessions",
-          "tableTo": "connect_site_grants",
-          "columnsFrom": ["grant_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "connect_site_sessions_reason_check": {
-          "name": "connect_site_sessions_reason_check",
-          "value": "\"connect_site_sessions\".\"revoked_reason\" IS NULL OR \"connect_site_sessions\".\"revoked_reason\" IN ('signed-out', 'member-revoked', 'origin-removed', 'refresh-reuse')"
+        "platform_secrets_sealed_check": {
+          "name": "platform_secrets_sealed_check",
+          "value": "char_length(\"platform_secrets\".\"ciphertext\") > 0 AND char_length(\"platform_secrets\".\"nonce\") = 16 AND char_length(\"platform_secrets\".\"auth_tag\") = 24"
         }
       },
       "isRLSEnabled": false

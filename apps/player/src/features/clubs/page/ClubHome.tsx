@@ -6,6 +6,7 @@
  * reading ground.
  */
 import { nativeMapUrl } from "@duna/core";
+import { clubLogoSet, clubMarkLogo } from "@duna/tideline-core";
 import { useEffect } from "react";
 import { Image, Linking, Platform, StyleSheet, View } from "react-native";
 import { Numerals, Rise, Text, useTheme } from "@duna/ui/native";
@@ -124,9 +125,11 @@ export function ClubHome({
           mark={
             <ClubMark
               color={theme.palette.primary}
-              logo={theme.logoUrl ?? theme.markUrl}
-              logoDark={theme.logoDarkUrl}
-              logoLight={theme.logoLightUrl}
+              {...clubMarkLogo(
+                clubLogoSet(theme),
+                theme.palette.primary,
+                "native",
+              )}
               name={displayName}
             />
           }

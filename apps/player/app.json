@@ -38,8 +38,8 @@
         "NSHealthShareUsageDescription": "Duna reads only the Apple Health categories you choose to build private, personalized Readiness, Sleep and Strain trends, compare those patterns with your matches, and align heart rate with your Duna Vision recordings.",
         "NSHealthUpdateUsageDescription": "Duna does not write to or change Apple Health. HealthKit access is read-only so you can choose the data behind your private performance timeline, personal insights and video overlays.",
         "NSContactsUsageDescription": "Duna uses only the contacts you pick to find partners you already play with or to send a one-time game invitation.",
-        "NSLocationWhenInUseUsageDescription": "Duna uses your location to show courts, clubs and games near you. If you choose Share trip ETA, Duna shares only a short-lived distance and arrival time with your coach before a session.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Only after you choose Share trip ETA, Duna keeps your arrival time on the Lock Screen current in the background. It stops on its own 30 minutes after the session starts and never stores your raw location.",
+        "NSLocationWhenInUseUsageDescription": "Duna uses your location to check you in when you arrive at a club you are booked at, to tell your coach about how many minutes away you are before a session, and to show courts, clubs and games near you. You choose which in Account, under Location.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "With Always, Duna can notice that you have arrived at a club you are booked at today, and tell your coach about how many minutes away you are, while the app is closed. It watches only the places you are booked at today, uses low-power location, and never stores where you have been.",
         "UIBackgroundModes": ["location", "remote-notification"],
         "NSMotionUsageDescription": "Duna reads the phone's tilt while you record so the court stays level and the score overlay sits upright. Nothing about your movement is stored."
       },
@@ -124,8 +124,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Duna uses your location to show courts, clubs and games near you. If you choose Share trip ETA, Duna shares only a short-lived distance and arrival time with your coach before a session.",
-          "locationAlwaysAndWhenInUsePermission": "Only after you choose Share trip ETA, Duna keeps your arrival time on the Lock Screen current in the background. It stops on its own 30 minutes after the session starts and never stores your raw location.",
+          "locationWhenInUsePermission": "Duna uses your location to check you in when you arrive at a club you are booked at, to tell your coach about how many minutes away you are before a session, and to show courts, clubs and games near you. You choose which in Account, under Location.",
+          "locationAlwaysAndWhenInUsePermission": "With Always, Duna can notice that you have arrived at a club you are booked at today, and tell your coach about how many minutes away you are, while the app is closed. It watches only the places you are booked at today, uses low-power location, and never stores where you have been.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true,

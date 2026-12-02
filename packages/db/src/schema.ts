@@ -1399,6 +1399,25 @@ export const organizationThemes = pgTable(
     markUrl: text("mark_url"),
     logoLightUrl: text("logo_light_url"),
     logoDarkUrl: text("logo_dark_url"),
+    /**
+     * BRAND: the club's saved logo slots (`ClubLogoSet` in
+     * @duna/tideline-core): square and wide, each for light and dark
+     * grounds. Null for a club that has not saved logos; readers then fall
+     * back to the four fields above (`clubLogoSet`).
+     */
+    logoSet: jsonb("logo_set").$type<
+      Partial<
+        Record<
+          "square-light" | "square-dark" | "wide-light" | "wide-dark",
+          {
+            readonly url: string;
+            readonly vectorUrl?: string;
+            readonly backing: "transparent" | "light" | "dark";
+            readonly tone?: "light" | "dark" | "mixed";
+          }
+        >
+      >
+    >(),
     heroMediaType: varchar("hero_media_type", { length: 16 }),
     heroMediaUrl: text("hero_media_url"),
     heroPosterUrl: text("hero_poster_url"),
@@ -13330,9 +13349,14 @@ export * from "./schema/stream-hosts";
 // CHECKIN: the pass behind the wallet code, check-in settings, the arrival
 // ledger and staff arrivals.
 export * from "./schema/check-in";
+// ARRIVAL: location switches, the latest ETA per commitment, the latest
+// nearby area. No coordinates.
+export * from "./schema/arrival";
 // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
 export * from "./schema/premium-iap";
 // Club brand tools (BRAND): logo versions, brand media and card backgrounds.
 export * from "./schema/brand";
+// VAULT: platform integration credentials pasted in Duna Admin, sealed at rest.
+export * from "./schema/platform-secrets";
 // CONNECT: "Sign in with Duna" for a club's own website.
 export * from "./schema/connect";

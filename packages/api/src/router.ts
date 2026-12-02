@@ -43,11 +43,13 @@ import { usesDemoData } from "./services/data-source";
 import { messagingRouter } from "./messaging-router";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
+import { videoServiceAdminRouter } from "./routers/platform-secrets";
 import { streamHostsAdminRouter } from "./routers/stream-hosts";
 import { premiumIapPlayerRouter } from "./routers/premium-iap";
 import { loadAppleEntitlementSafely } from "./services/premium-iap";
 import { setupOperatorRouter } from "./routers/setup";
 import { brandOperatorRouter, brandPlayerRouter } from "./routers/brand";
+import { assertBrandEditor } from "./services/brand/shared";
 import { payOperatorRouter } from "./routers/pay";
 import { teamAvailabilityOperatorRouter } from "./routers/team-availability";
 import { scheduleOperatorRouter } from "./routers/schedule";
@@ -88,6 +90,7 @@ import {
   addScorePublicRouter,
 } from "./routers/add-score";
 import { checkInOperatorRouter, checkInPlayerRouter } from "./routers/check-in";
+import { arrivalOperatorRouter, arrivalPlayerRouter } from "./routers/arrival";
 import { invitesPlayerRouter } from "./routers/invites";
 import {
   connectOperatorRouter,
@@ -8900,6 +8903,8 @@ const playerRouter = router({
   live: livePlayerRouter,
   // CHECKIN: a member checks themselves in (the arrival seam).
   checkIn: checkInPlayerRouter,
+  // ARRIVAL: location switches, today's commitments, ETA, nearby area.
+  arrival: arrivalPlayerRouter,
   // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
   premium: premiumIapPlayerRouter,
   // CONNECT: club websites the member is signed in to, and what a club
@@ -11848,6 +11853,8 @@ const operatorRouter = router({
         request: input,
         ctx,
         execute: async () => {
+          // BRAND-2: a club's brand is its owner's (or an admin's) to change.
+          assertBrandEditor(ctx.actor!);
           try {
             return await updateOrganizationTheme({
               actor: ctx.actor!,
@@ -14535,6 +14542,8 @@ const operatorRouter = router({
   live: liveOperatorRouter,
   // CHECKIN: one scan of a pass checks a person in to the right thing.
   checkIn: checkInOperatorRouter,
+  // ARRIVAL: who's coming to a session; team arrivals at an event's desk.
+  arrival: arrivalOperatorRouter,
 });
 
 const agentConfirmationSchema = z.object({
@@ -16929,6 +16938,8 @@ const adminRouter = router({
   addScore: addScoreAdminRouter,
   // STREAM-ALLOW: services a pasted stream link may come from (./routers/stream-hosts.ts).
   streamHosts: streamHostsAdminRouter,
+  // VAULT: the video generation service's pasted connection (./routers/platform-secrets.ts).
+  videoService: videoServiceAdminRouter,
 });
 
 // The root router's type is written out by name. Left to be inferred, the

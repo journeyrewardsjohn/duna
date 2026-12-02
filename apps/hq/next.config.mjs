@@ -4,6 +4,10 @@ import { withEve } from "eve/next";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
+  // The dev server would otherwise print every server action's arguments
+  // to the terminal. HQ's actions carry message bodies, personal details
+  // and (Duna Admin › Video service) pasted credentials: never log them.
+  logging: { serverFunctions: false },
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: [

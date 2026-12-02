@@ -324,7 +324,23 @@ export function ClubPage({
       {/* ---------- First screen ---------- */}
       <section aria-labelledby="club-title" className="site-wrap cl-hero">
         <div className="cl-hero__copy td-rise">
-          <LaterClubMark {...club} decorative size="lg" />
+          {theme.wordmark.light ? (
+            // The club's horizontal logo, where the page has the room for it.
+            <span aria-hidden="true" className="cl-wordmark">
+              <img
+                alt=""
+                className="cl-wordmark__image cl-wordmark__image--light"
+                src={theme.wordmark.light}
+              />
+              <img
+                alt=""
+                className="cl-wordmark__image cl-wordmark__image--dark"
+                src={theme.wordmark.dark ?? theme.wordmark.light}
+              />
+            </span>
+          ) : (
+            <LaterClubMark {...club} decorative size="lg" />
+          )}
           <SectionHeadline id="club-title" level={1}>
             {name}
           </SectionHeadline>
