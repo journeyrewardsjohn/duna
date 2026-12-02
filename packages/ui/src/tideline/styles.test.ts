@@ -192,6 +192,12 @@ describe("Tideline stylesheet rules", () => {
         // the pool row's warm (once).
         "td-updating-line",
         "td-warm",
+        // The outcome moment (once each; the ring fills forwards only).
+        "td-outcome-line",
+        "td-outcome-crest",
+        "td-outcome-ring",
+        "td-outcome-fade",
+        "td-outcome-fall",
       ]),
     );
     const marker = "@media (prefers-reduced-motion: reduce)";

@@ -172,6 +172,32 @@ export const APP_ROUTES = {
     { listed: false, rebuilt: true },
   ),
 
+  // Tryouts and teams (TEAMS-WEB): sign up, open the result, meet the team.
+  teams: route(
+    "/app/teams",
+    "play",
+    "Tryouts and teams",
+    "users",
+    "Tryouts to sign up for, your results and your team",
+    { rebuilt: true },
+  ),
+  teamResult: route(
+    "/app/teams/results/[resultId]",
+    "play",
+    "Tryout results",
+    "league",
+    "Open your result when you're ready",
+    { listed: false, rebuilt: true },
+  ),
+  teamPage: route(
+    "/app/teams/[teamId]",
+    "play",
+    "Your team",
+    "users",
+    "Coaches, teammates and next practices",
+    { listed: false, rebuilt: true },
+  ),
+
   eventDay: route(
     "/app/events/[slug]",
     "play",
