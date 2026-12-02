@@ -27,7 +27,8 @@ export type AuthorizeParse =
 
 type Query = Readonly<Record<string, string | readonly string[] | undefined>>;
 
-const SLUG = /^[a-z0-9-]{1,64}$/;
+/** A club's address name. Duna ends them in letters and digits of either case. */
+const SLUG = /^[A-Za-z0-9-]{1,64}$/;
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 /** Printable ASCII, 1–512 characters: echoed back to the site exactly. */
 const STATE = /^[!-~]{1,512}$/;

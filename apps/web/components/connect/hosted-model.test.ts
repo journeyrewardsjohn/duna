@@ -35,6 +35,21 @@ describe("hostedClubRoute", () => {
     });
   });
 
+  it("reads a club name that ends in capitals and digits", () => {
+    expect(
+      hostedClubRoute("/clubs/beach-test-X3N0ZSW4/member?to=wallet"),
+    ).toEqual({ kind: "member", slug: "beach-test-X3N0ZSW4" });
+    expect(
+      hostedClubRoute(
+        "/connect/authorize?organization=beach-test-X3N0ZSW4&redirect_uri=https%3A%2F%2Fbeachelite.org%2Fcb&state=s",
+      ),
+    ).toEqual({
+      kind: "connect",
+      slug: "beach-test-X3N0ZSW4",
+      redirectUri: "https://beachelite.org/cb",
+    });
+  });
+
   it("is nothing for any other page", () => {
     for (const path of ["/app", "/clubs/beach-test", "/events/x", "/connect"]) {
       expect(hostedClubRoute(path), path).toBeUndefined();
