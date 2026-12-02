@@ -56,6 +56,10 @@ export const hqRoutes = {
   trainingProgram: "/training/programs/[programId]",
   trainingProgramCalendar: "/training/programs/[programId]/calendar",
   trainingProgramAthletes: "/training/programs/[programId]/athletes",
+  /** Tryouts (TEAMS-HQ): sessions, sign-ups, attendance, coach scores and notes. */
+  trainingProgramTryouts: "/training/programs/[programId]/tryouts",
+  /** The team builder (TEAMS-HQ): draft, publish, and changes after publishing. */
+  trainingProgramTeams: "/training/programs/[programId]/teams",
   trainingProgramPlans: "/training/programs/[programId]/plans",
   trainingProgramSettings: "/training/programs/[programId]/settings",
   /** One practice or event: coaches, plan or focus, cancel, after practice. */
