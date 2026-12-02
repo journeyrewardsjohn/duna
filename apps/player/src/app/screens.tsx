@@ -9,6 +9,7 @@
  * `useShell()` and `useContext(RouteEntryContext)` instead.
  */
 import type { ReactNode } from "react";
+import { LocationSettingsScreen } from "../features/arrival/LocationSettingsScreen";
 import { PlansScreen } from "../features/calendar/PlansScreen";
 import { EventDayScreen } from "../features/event-day/EventDayScreen";
 import { EventMatchScreen } from "../features/event-day/EventMatchScreen";
@@ -127,5 +128,11 @@ export const SCREENS = {
   predictions: () => <MyPicksScreen />,
   // Duna Premium: reads its route entry (what the person was doing).
   premium: (entry) => <PremiumScreen key={entry.subject ?? "premium"} />,
-  account: () => <AccountScreen />,
+  // Account; "Location" is the same route pushed with a `subject`.
+  account: (entry) =>
+    entry.subject === "location" ? (
+      <LocationSettingsScreen />
+    ) : (
+      <AccountScreen />
+    ),
 } satisfies Record<RouteKey, Renderer>;

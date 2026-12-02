@@ -28,6 +28,10 @@
     {
       "path": "/api/cron/add-score-cleanup",
       "schedule": "25 5 * * *"
+    },
+    {
+      "path": "/api/cron/arrival-retention",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

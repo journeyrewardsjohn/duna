@@ -7,23 +7,31 @@
  * `recordActivityAttendance`). This service chooses the writer, then adds a
  * row to the arrival ledger and the audit log.
  */
-import { normalizeDunaMemberId } from "@duna/core";
+import {
+  judgeArrivalEvidence,
+  normalizeDunaMemberId,
+  type ArrivalPlace,
+} from "@duna/core";
 import {
   auditLog,
   checkIns,
   checkInSettings,
   getDatabase,
+  guardianships,
+  locationPreferences,
   organizationMemberships,
   organizationParticipants,
   people,
   staffArrivals,
+  venues,
 } from "@duna/db";
 import { log } from "@duna/observability";
 import { localDateOf } from "@duna/scheduling";
-import { and, desc, eq, gt, ilike, inArray, or } from "drizzle-orm";
+import { and, desc, eq, gt, ilike, inArray, isNotNull, or } from "drizzle-orm";
 import { recordActivityAttendance } from "../../attendance-service";
 import { stableHash } from "../../canonical";
 import type {
+  CheckInArrivalEvidence,
   CheckInConfirm,
   CheckInMatch,
   CheckInPerson,
@@ -274,7 +282,8 @@ async function writeAttendance(input: {
   readonly recorder: ApiActor;
   readonly bySelf: boolean;
   readonly surface: "desk" | "pro" | "self";
-  readonly method: "scanner" | "camera" | "search" | "typed-code" | "app";
+  readonly method:
+    "scanner" | "camera" | "search" | "typed-code" | "app" | "arrival";
   readonly placeId?: string;
   readonly localDate: string;
   readonly overridden: boolean;
@@ -384,7 +393,8 @@ async function recordArrival(input: {
   readonly recorder: ApiActor;
   readonly bySelf: boolean;
   readonly surface: "desk" | "pro" | "self";
-  readonly method: "scanner" | "camera" | "search" | "typed-code" | "app";
+  readonly method:
+    "scanner" | "camera" | "search" | "typed-code" | "app" | "arrival";
   readonly placeId?: string;
   readonly localDate: string;
   readonly override?: { readonly reason: string };
@@ -796,6 +806,10 @@ const SELF_WORDS: Record<CheckInSelfTodo["code"], string> = {
   TOO_EARLY: "Check-in has not opened yet.",
   TOO_LATE: "This has ended.",
   ASK_THE_DESK: "Your coach or the front desk will check you in.",
+  NOT_AT_THE_PLACE:
+    "Your phone does not seem to be at the club yet. Check in when you arrive, or at the front desk.",
+  LOCATION_NOT_FRESH:
+    "Duna could not get a recent, precise position from this phone. Try again outdoors, or check in at the front desk.",
 };
 
 function selfTodo(candidate: CheckInCandidate): CheckInSelfTodo[] {
@@ -822,16 +836,77 @@ function selfTodo(candidate: CheckInCandidate): CheckInSelfTodo[] {
   });
 }
 
+/** The club's places that have a map position (an arrival is compared with them). */
+async function loadArrivalPlaces(
+  organizationId: string,
+  placeId?: string,
+): Promise<ArrivalPlace[]> {
+  const rows = await getDatabase()
+    .select({
+      id: venues.id,
+      latitude: venues.latitude,
+      longitude: venues.longitude,
+    })
+    .from(venues)
+    .where(
+      and(
+        eq(venues.organizationId, organizationId),
+        isNotNull(venues.latitude),
+        isNotNull(venues.longitude),
+        ...(placeId ? [eq(venues.id, placeId)] : []),
+      ),
+    )
+    .limit(25);
+  return rows.map((row) => ({
+    id: row.id,
+    latitude: row.latitude!,
+    longitude: row.longitude!,
+  }));
+}
+
+/** The junior a guardian is acting for, when the guardianship is verified. */
+async function guardedJunior(input: {
+  readonly guardianId: string;
+  readonly juniorId: string;
+}): Promise<{ readonly canApproveSpending: boolean } | undefined> {
+  const [row] = await getDatabase()
+    .select({ canApproveSpending: guardianships.canApproveSpending })
+    .from(guardianships)
+    .where(
+      and(
+        eq(guardianships.guardianId, input.guardianId),
+        eq(guardianships.minorId, input.juniorId),
+        eq(guardianships.verified, true),
+        eq(guardianships.reviewStatus, "verified"),
+      ),
+    )
+    .limit(1);
+  return row;
+}
+
 /**
  * A member checks themselves in (`player.checkIn.self`). The same matches
  * and the same writers as the desk; nothing can be overridden, and a coach's
  * arrival is not offered here.
+ *
+ * Two ways in, each a club setting: **by arrival** (the phone sends its
+ * position, which must be recent, precise and within the club's radius of
+ * the place; on by default) and **by a tap alone** (off by default). The
+ * position is compared and dropped: it is never stored or logged. What
+ * stands in the way is said first, in order (pay, sign), so the app can
+ * walk through it before the position matters.
+ *
+ * A junior checks in by arrival only, and only when arrival check-in is on
+ * for them (a guardian turns it on for a junior under 13). A verified
+ * guardian may do it from their own phone with `forPersonId`.
  */
 export async function selfCheckIn(input: {
   readonly actor: ApiActor;
   readonly organizationId: string;
   readonly target?: CheckInTarget;
   readonly placeId?: string;
+  readonly arrival?: CheckInArrivalEvidence;
+  readonly forPersonId?: string;
   readonly at: Date;
   readonly idempotencyKey: string;
   readonly requestId: string;
@@ -846,11 +921,34 @@ export async function selfCheckIn(input: {
   });
   const only = (code: CheckInSelfTodo["code"]) =>
     refuse([{ code, message: SELF_WORDS[code] }]);
-  const person = await loadPerson(input.actor.personId);
+  const forJunior =
+    input.forPersonId && input.forPersonId !== input.actor.personId
+      ? input.forPersonId
+      : undefined;
+  const guardianship = forJunior
+    ? await guardedJunior({
+        guardianId: input.actor.personId,
+        juniorId: forJunior,
+      })
+    : undefined;
+  if (forJunior && !guardianship) {
+    throw new CheckInError("NOT_FOUND", "This person was not found.");
+  }
+  const person = await loadPerson(forJunior ?? input.actor.personId);
   if (!person)
     throw new CheckInError("NOT_FOUND", "This person was not found.");
-  if (person.isMinor || input.actor.ageBand !== "adult") {
-    return only("ASK_THE_DESK");
+  const junior =
+    person.isMinor || (!forJunior && input.actor.ageBand !== "adult");
+  if (junior) {
+    // A junior: by arrival only, and only when it is on for them.
+    const [preference] = await getDatabase()
+      .select({ arrivalCheckIn: locationPreferences.arrivalCheckIn })
+      .from(locationPreferences)
+      .where(eq(locationPreferences.personId, person.id))
+      .limit(1);
+    if (!input.arrival || !preference?.arrivalCheckIn) {
+      return only("ASK_THE_DESK");
+    }
   }
   // The member sees their own payment state and amount; no staff actions.
   const loaded = await loadFor({
@@ -859,18 +957,32 @@ export async function selfCheckIn(input: {
     at: input.at,
     viewer: {
       paidState: true,
-      amounts: true,
+      // Their own money; a guardian sees a junior's when they may spend for them.
+      amounts: guardianship ? guardianship.canApproveSpending : true,
       takesPayment: false,
       staffActions: false,
     },
   });
-  if (!loaded.settings.selfCheckIn) return only("SELF_CHECK_IN_OFF");
+  const byArrival = Boolean(input.arrival) && loaded.settings.arrivalCheckIn;
+  const byTap = loaded.settings.selfCheckIn && !junior;
+  if (!byArrival && !byTap) return only("SELF_CHECK_IN_OFF");
+  // Where the phone is, judged once against all the club's mapped places:
+  // it ranks the matches (the place it is at first) and gates the write.
+  const judge = async (placeId?: string) =>
+    judgeArrivalEvidence({
+      evidence: input.arrival!,
+      places: await loadArrivalPlaces(input.organizationId, placeId),
+      radiusMeters: loaded.settings.arrivalRadiusMeters,
+      now: input.now,
+    });
+  const anywhere = byArrival ? await judge() : undefined;
+  const atPlaceId = anywhere?.ok ? anywhere.placeId : input.placeId;
   const candidates = loaded.candidates.filter(
     (candidate) => candidate.match.target.kind !== "staff-arrival",
   );
   const ranked = rankMatches(
     candidates.map((candidate) => candidate.match),
-    { at: input.at, placeId: input.placeId },
+    { at: input.at, placeId: atPlaceId },
   );
   const byMatch = (match: CheckInMatch) =>
     candidates.find((candidate) =>
@@ -913,6 +1025,29 @@ export async function selfCheckIn(input: {
   }
   const candidate = byMatch(chosen);
   if (chosen.state === "blocked") return refuse(selfTodo(candidate));
+  // Nothing else is in the way: now the position decides. A thing with a
+  // place of its own must be that place; one without may be any of the
+  // club's places.
+  const placed =
+    byArrival && chosen.placeId ? await judge(chosen.placeId) : undefined;
+  // A place with no map position cannot be compared: any club place counts.
+  const verdict =
+    placed && !(placed.ok === false && placed.reason === "unmapped")
+      ? placed
+      : anywhere;
+  if (!verdict?.ok && !byTap) {
+    log.info("checkIn.arrival.refused", {
+      organizationId: input.organizationId,
+      kind: chosen.target.kind,
+      reason: verdict?.reason ?? "none",
+    });
+    return only(
+      verdict?.reason === "stale" || verdict?.reason === "vague"
+        ? "LOCATION_NOT_FRESH"
+        : "NOT_AT_THE_PLACE",
+    );
+  }
+  const by = verdict?.ok ? ("arrival" as const) : ("app" as const);
   const written = await recordArrival({
     candidate,
     personId: person.id,
@@ -926,8 +1061,8 @@ export async function selfCheckIn(input: {
     },
     bySelf: true,
     surface: "self",
-    method: "app",
-    placeId: input.placeId,
+    method: by,
+    placeId: verdict?.ok ? verdict.placeId : (chosen.placeId ?? input.placeId),
     localDate: loaded.clock.localDate,
     idempotencyKey: input.idempotencyKey,
     requestId: input.requestId,
@@ -941,7 +1076,38 @@ export async function selfCheckIn(input: {
     target: chosen.target,
     title: chosen.title,
     checkedInAt: input.at.toISOString(),
+    by,
     matches: [],
     todo: [],
   };
 }
+
+/**
+ * The self seam's own reading of one person's matches at a club, for the
+ * arrival package: what they could check in to, as they themselves see it.
+ */
+export async function loadSelfMatches(input: {
+  readonly organizationId: string;
+  readonly personId: string;
+  readonly at: Date;
+}) {
+  const loaded = await loadFor({
+    ...input,
+    viewer: {
+      paidState: true,
+      amounts: false,
+      takesPayment: false,
+      staffActions: false,
+    },
+  });
+  return {
+    settings: loaded.settings,
+    candidates: loaded.candidates.filter(
+      (candidate) =>
+        candidate.match.target.kind !== "staff-arrival" &&
+        candidate.match.target.kind !== "member-entry",
+    ),
+  };
+}
+
+export { loadArrivalPlaces, staffAccess as checkInStaffAccess };

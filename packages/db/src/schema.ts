@@ -13349,6 +13349,9 @@ export * from "./schema/stream-hosts";
 // CHECKIN: the pass behind the wallet code, check-in settings, the arrival
 // ledger and staff arrivals.
 export * from "./schema/check-in";
+// ARRIVAL: location switches, the latest ETA per commitment, the latest
+// nearby area. No coordinates.
+export * from "./schema/arrival";
 // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
 export * from "./schema/premium-iap";
 // Club brand tools (BRAND): logo versions, brand media and card backgrounds.

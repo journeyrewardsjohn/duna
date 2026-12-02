@@ -22,6 +22,7 @@ import { BandGlass } from "../../app/BrandBand";
 import { Card } from "../../app/ui";
 import { SheetTopRow } from "../../shared/BackControl";
 import { PersonAvatar } from "../../shared/PersonAvatar";
+import { BookingCheckIn } from "../arrival/BookingCheckIn";
 import { Button } from "../messages/parts";
 import { ErrorNote } from "../pickup/parts";
 import {
@@ -266,6 +267,12 @@ export function BookingManagementModal({
                     : undefined
                 }
                 primary={primary === "payment"}
+              />
+            ) : null}
+            {!cancelled ? (
+              <BookingCheckIn
+                onLeave={finish}
+                targetIds={[booking.sessionId, booking.id]}
               />
             ) : null}
             <Rise>

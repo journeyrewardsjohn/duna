@@ -114,6 +114,8 @@ export async function loadCheckInSettings(
         autoConfirm: row.autoConfirm,
         autoConfirmSeconds: row.autoConfirmSeconds,
         selfCheckIn: row.selfCheckIn,
+        arrivalCheckIn: row.arrivalCheckIn,
+        arrivalRadiusMeters: row.arrivalRadiusMeters,
       }
     : CHECK_IN_DEFAULTS;
 }

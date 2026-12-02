@@ -76,6 +76,7 @@ import { FindPlayer } from "./FindPlayer";
 import { EventControls } from "./event";
 import { KobHeats, useCompetition } from "./KobHeats";
 import { ChoiceChips, SurfaceTopRow } from "./parts";
+import { TeamArrivals } from "./TeamArrivals";
 import { previewDeskEvent } from "./preview-desk";
 import type { LiveDesk } from "./types";
 import { useDesk } from "./use-desk";
@@ -843,6 +844,12 @@ export function CourtsScreen({
               </View>
             ))}
           </View>
+        ) : null}
+        {director && sessionId && !preview ? (
+          <TeamArrivals
+            onChanged={(text) => changed(text)}
+            sessionId={sessionId}
+          />
         ) : null}
         <KobHeats
           canScore={desk.can.score}

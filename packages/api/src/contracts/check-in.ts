@@ -132,8 +132,15 @@ export const checkInSettingsSchema = z.object({
   closesMinutesAfterEnd: z.number().int().min(0).max(240),
   autoConfirm: z.boolean(),
   autoConfirmSeconds: z.number().int().min(2).max(10),
-  /** Members may check themselves in from their own phone. */
+  /** Members may check themselves in from their own phone, with a tap. */
   selfCheckIn: z.boolean(),
+  /**
+   * Members may check themselves in when their phone is at the place
+   * (docs/product/arrival.md). The server checks the position.
+   */
+  arrivalCheckIn: z.boolean(),
+  /** How close to the place counts as there. */
+  arrivalRadiusMeters: z.number().int().min(50).max(1000),
 });
 
 export const checkInSurfaceSchema = z.enum(["desk", "pro"]);
@@ -159,7 +166,7 @@ export const checkInResolveInputSchema = z
     path: ["code"],
   });
 
-export const checkInResolveSchema = z.object({
+const checkInResolveShape = z.object({
   /**
    * `matched`: `person` and `matches` are set (matches may be empty: "not
    * booked on anything"). The others carry no person.
@@ -214,7 +221,7 @@ export const checkInRefusalCodeSchema = z.enum([
   "TARGET_NOT_AVAILABLE",
 ]);
 
-export const checkInConfirmSchema = z.object({
+const checkInConfirmShape = z.object({
   status: z.enum(["checked-in", "already-checked-in", "refused"]),
   target: checkInTargetSchema,
   checkedInAt: z.iso.datetime().optional(),
@@ -242,7 +249,7 @@ export const checkInTodayEntrySchema = z.object({
   role: z.enum(["player", "coach"]),
 });
 
-export const checkInTodaySchema = z.object({
+const checkInTodayShape = z.object({
   localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   entries: z.array(checkInTodayEntrySchema).readonly(),
 });
@@ -278,12 +285,29 @@ export const checkInReplacePassSchema = z.object({
  * (the arrival package calls this when the phone is at the club). The
  * server decides everything; a place or a time the phone sends is a hint.
  */
+/**
+ * Where the phone says it is, sent only with a self check-in. The server
+ * compares it with the place and forgets it: it is never stored or logged.
+ */
+export const checkInArrivalEvidenceSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  /** The phone's own estimate of how far off the position may be. */
+  accuracyMeters: z.number().min(0).max(5000),
+  /** When the phone took the position. */
+  capturedAt: z.iso.datetime(),
+});
+
 export const checkInSelfInputSchema = z.object({
   organizationId: z.string().uuid(),
   /** Omit to let the server choose when exactly one thing is ready. */
   target: checkInTargetSchema.optional(),
   placeId: z.string().uuid().optional(),
   at: z.iso.datetime(),
+  /** The phone's position: makes this a check-in "by arrival". */
+  arrival: checkInArrivalEvidenceSchema.optional(),
+  /** A guardian's phone, for their junior. Omit for oneself. */
+  forPersonId: z.string().uuid().optional(),
   idempotencyKey: z.string().uuid(),
 });
 
@@ -299,6 +323,10 @@ export const checkInSelfRefusalCodeSchema = z.enum([
   "TOO_LATE",
   /** A junior's own account: a coach or the desk checks juniors in. */
   "ASK_THE_DESK",
+  /** The phone is not at the place (or the place has no map position). */
+  "NOT_AT_THE_PLACE",
+  /** The position was too old or too vague to count. */
+  "LOCATION_NOT_FRESH",
 ]);
 
 /** What the member must do first; their own money, so the amount is theirs to see. */
@@ -314,7 +342,7 @@ export const checkInSelfTodoSchema = z.object({
   opensAt: z.iso.datetime().optional(),
 });
 
-export const checkInSelfSchema = z.object({
+const checkInSelfShape = z.object({
   /**
    * `checked-in` / `already-checked-in`: done. `choose`: more than one thing
    * is ready; call again with a `target` from `matches`. `refused`: see
@@ -324,6 +352,8 @@ export const checkInSelfSchema = z.object({
   target: checkInTargetSchema.optional(),
   title: z.string().optional(),
   checkedInAt: z.iso.datetime().optional(),
+  /** How it was accepted: the phone was at the place, or a tap alone. */
+  by: z.enum(["arrival", "app"]).optional(),
   matches: z.array(checkInMatchSchema).readonly(),
   todo: z.array(checkInSelfTodoSchema).readonly(),
 });
@@ -336,8 +366,29 @@ export type CheckInMatch = z.infer<typeof checkInMatchSchema>;
 export type CheckInPerson = z.infer<typeof checkInPersonSchema>;
 export type CheckInMembership = z.infer<typeof checkInMembershipSchema>;
 export type CheckInSettings = z.infer<typeof checkInSettingsSchema>;
-export type CheckInResolve = z.infer<typeof checkInResolveSchema>;
-export type CheckInConfirm = z.infer<typeof checkInConfirmSchema>;
-export type CheckInToday = z.infer<typeof checkInTodaySchema>;
-export type CheckInSelf = z.infer<typeof checkInSelfSchema>;
 export type CheckInSelfTodo = z.infer<typeof checkInSelfTodoSchema>;
+export type CheckInArrivalEvidence = z.infer<
+  typeof checkInArrivalEvidenceSchema
+>;
+
+/*
+ * The large outputs are named interfaces, and their schemas are typed by
+ * them, so the app router's declaration refers to each by name instead of
+ * writing its whole shape out (the router's declaration is close to the
+ * compiler's size limit, TS7056).
+ */
+/* eslint-disable @typescript-eslint/no-empty-object-type */
+
+export interface CheckInResolve extends z.infer<typeof checkInResolveShape> {}
+export const checkInResolveSchema: z.ZodType<CheckInResolve> =
+  checkInResolveShape;
+
+export interface CheckInSelf extends z.infer<typeof checkInSelfShape> {}
+export const checkInSelfSchema: z.ZodType<CheckInSelf> = checkInSelfShape;
+
+export interface CheckInToday extends z.infer<typeof checkInTodayShape> {}
+export const checkInTodaySchema: z.ZodType<CheckInToday> = checkInTodayShape;
+
+export interface CheckInConfirm extends z.infer<typeof checkInConfirmShape> {}
+export const checkInConfirmSchema: z.ZodType<CheckInConfirm> =
+  checkInConfirmShape;

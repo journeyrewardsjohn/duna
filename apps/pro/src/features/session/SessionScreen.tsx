@@ -39,7 +39,7 @@ import { previewOperatorMatches } from "../../shared/preview-operator-matches";
 import { conditionsAt, dateKeyOf, type CourtMatch } from "../today/day-model";
 import { DayConditionsLine } from "../today/parts";
 import { useDay } from "../today/use-day";
-import { ArrivalsCard } from "./ArrivalsCard";
+import { WhoIsComingCard } from "./WhoIsComingCard";
 import { pendingForSession } from "./attendance-queue";
 import { ConfirmSheet } from "./ConfirmSheet";
 import type { Failure } from "./failure";
@@ -510,13 +510,13 @@ function ReadySession({
   );
 
   const arrivals =
-    detail.source === "calendar" &&
-    (phase === "soon" || phase === "live") &&
-    rosterCount > 0 ? (
-      <ArrivalsCard
-        expectedPlayers={rosterCount}
-        sessionId={detail.id}
+    (phase === "soon" || phase === "live") && rosterCount > 0 ? (
+      <WhoIsComingCard
         startsAt={new Date(detail.startsAt).toISOString()}
+        target={{
+          kind: detail.source === "calendar" ? "session" : "catalog-session",
+          id: detail.id,
+        }}
         title={detail.title}
         venueName={detail.venueName}
       />
