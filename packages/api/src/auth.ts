@@ -82,29 +82,38 @@ export interface RateLimitPolicy {
   readonly scope?: "actor" | "organization" | "ip";
 }
 
+async function consumePolicy(
+  policy: RateLimitPolicy,
+  ctx: ApiContext,
+): Promise<{ readonly allowed: boolean; readonly retryAfterSeconds: number }> {
+  const identity =
+    policy.scope === "organization"
+      ? (ctx.actor?.organizationId ?? ctx.actor?.personId)
+      : policy.scope === "ip"
+        ? ctx.ipAddress
+        : (ctx.actor?.personId ?? ctx.ipAddress);
+  // 1 everywhere except the Playwright web servers; always 1 in production.
+  const multiplier = e2eRateLimitMultiplier();
+  return consumeRateLimit({
+    key: `${policy.id}:${identity ?? "anonymous"}`,
+    capacity: policy.capacity * multiplier,
+    refillPerMinute: policy.refillPerMinute * multiplier,
+    cost: policy.cost,
+    now: ctx.now,
+  });
+}
+
+function rateLimitExceeded(retryAfterSeconds: number): TRPCError {
+  return new TRPCError({
+    code: "TOO_MANY_REQUESTS",
+    message: `Rate limit exceeded. Retry in ${retryAfterSeconds} seconds.`,
+  });
+}
+
 export function rateLimitMiddleware(policy: RateLimitPolicy) {
   return t.middleware(async ({ ctx, next }) => {
-    const identity =
-      policy.scope === "organization"
-        ? (ctx.actor?.organizationId ?? ctx.actor?.personId)
-        : policy.scope === "ip"
-          ? ctx.ipAddress
-          : (ctx.actor?.personId ?? ctx.ipAddress);
-    // 1 everywhere except the Playwright web servers; always 1 in production.
-    const multiplier = e2eRateLimitMultiplier();
-    const decision = await consumeRateLimit({
-      key: `${policy.id}:${identity ?? "anonymous"}`,
-      capacity: policy.capacity * multiplier,
-      refillPerMinute: policy.refillPerMinute * multiplier,
-      cost: policy.cost,
-      now: ctx.now,
-    });
-    if (!decision.allowed) {
-      throw new TRPCError({
-        code: "TOO_MANY_REQUESTS",
-        message: `Rate limit exceeded. Retry in ${decision.retryAfterSeconds} seconds.`,
-      });
-    }
+    const decision = await consumePolicy(policy, ctx);
+    if (!decision.allowed) throw rateLimitExceeded(decision.retryAfterSeconds);
     return next();
   });
 }
@@ -125,13 +134,22 @@ const requireActor = t.middleware(({ ctx, next }) => {
   return next({ ctx: { ...ctx, actor: ctx.actor } });
 });
 
-export const protectedProcedure = observedProcedure.use(requireActor).use(
-  rateLimitMiddleware({
-    id: "authenticated",
-    capacity: 180,
-    refillPerMinute: 180,
-  }),
-);
+const authenticatedPolicy: RateLimitPolicy = {
+  id: "authenticated",
+  capacity: 180,
+  refillPerMinute: 180,
+};
+
+const organizationPolicy: RateLimitPolicy = {
+  id: "organization",
+  capacity: 1_200,
+  refillPerMinute: 1_200,
+  scope: "organization",
+};
+
+export const protectedProcedure = observedProcedure
+  .use(requireActor)
+  .use(rateLimitMiddleware(authenticatedPolicy));
 
 export const adultProcedure = protectedProcedure.use(
   t.middleware(({ ctx, next }) => {
@@ -155,42 +173,59 @@ export function requireScope(scope: string) {
       });
     }
     if (!ctx.actor.scopes.includes("*") && !ctx.actor.scopes.includes(scope)) {
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: `Missing required scope: ${scope}`,
-      });
+      throw missingScope(scope);
     }
     return next({ ctx: { ...ctx, actor: ctx.actor } });
   });
 }
 
+function missingScope(scope: string): TRPCError {
+  return new TRPCError({
+    code: "FORBIDDEN",
+    message: `Missing required scope: ${scope}`,
+  });
+}
+
 export function organizationProcedure(scope: string) {
-  return protectedProcedure
-    .meta({ requiredScope: scope, organizationScoped: true })
-    .use(requireScope(scope))
-    .use(
-      rateLimitMiddleware({
-        id: "organization",
-        capacity: 1_200,
-        refillPerMinute: 1_200,
-        scope: "organization",
-      }),
-    )
-    .use(({ ctx, next }) => {
-      if (!ctx.actor.organizationId) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "An organization context is required",
+  return (
+    observedProcedure
+      .use(requireActor)
+      .meta({ requiredScope: scope, organizationScoped: true })
+      // The person's budget, the permission and the organisation's budget,
+      // refused in that order as before. Each budget is a write to the
+      // primary, and every HQ page makes several of these calls, so the two
+      // travel together instead of one after the other. A call the person
+      // may not make is never charged to the organisation.
+      .use(async ({ ctx, next }) => {
+        const permitted =
+          ctx.actor.scopes.includes("*") || ctx.actor.scopes.includes(scope);
+        const [person, organization] = await Promise.all([
+          consumePolicy(authenticatedPolicy, ctx),
+          permitted ? consumePolicy(organizationPolicy, ctx) : undefined,
+        ]);
+        if (!person.allowed) throw rateLimitExceeded(person.retryAfterSeconds);
+        if (!permitted) throw missingScope(scope);
+        if (organization && !organization.allowed) {
+          throw rateLimitExceeded(organization.retryAfterSeconds);
+        }
+        return next({ ctx: { ...ctx, actor: ctx.actor } });
+      })
+      .use(({ ctx, next }) => {
+        if (!ctx.actor.organizationId) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "An organization context is required",
+          });
+        }
+        return next({
+          ctx: {
+            ...ctx,
+            actor: ctx.actor,
+            organizationId: ctx.actor.organizationId,
+          },
         });
-      }
-      return next({
-        ctx: {
-          ...ctx,
-          actor: ctx.actor,
-          organizationId: ctx.actor.organizationId,
-        },
-      });
-    });
+      })
+  );
 }
 
 export const adminProcedure = protectedProcedure.use(
