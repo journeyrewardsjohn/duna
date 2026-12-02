@@ -1,0 +1,680 @@
+/*
+ * Tryouts and teams on the Player web (`tm-*`, TEAMS-WEB): the hub, the
+ * sealed card and the reveal, the not-placed page and the team page.
+ * Imported by those pages only, after player.css. Tokens only (`--td-*`), in
+ * the `app` layer. The mark's moment is the kit's `OutcomeMoment`; the beats
+ * around it are here and follow the approved prototype. Every beat is an
+ * entrance that plays once; under reduced motion everything shows at once
+ * with the 200 ms token fade.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    /* ------------------------------------------------------------ hub */
+
+    .tm-section {
+      display: grid;
+      min-width: 0;
+      align-content: start;
+      gap: var(--td-space-3);
+
+      & > h2 {
+        margin: 0;
+      }
+    }
+
+    .tm-list {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .tm-result {
+      display: grid;
+      align-items: start;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--td-space-3) var(--td-space-4);
+
+      & p,
+      & h3 {
+        margin: 0;
+      }
+
+      @media (min-width: 768px) {
+        align-items: center;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+      }
+    }
+
+    .tm-result__icon {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface-subtle);
+      color: var(--td-text);
+    }
+
+    .tm-result__text {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-1);
+    }
+
+    .tm-result__actions {
+      grid-column: 1 / -1;
+
+      @media (min-width: 768px) {
+        grid-column: auto;
+        justify-content: flex-end;
+      }
+    }
+
+    .tm-notices {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+      list-style: none;
+
+      & > li + li {
+        border-top: 1px solid var(--td-line);
+      }
+    }
+
+    .tm-notice {
+      display: grid;
+      min-height: 56px;
+      align-items: center;
+      padding: var(--td-space-3) var(--td-space-4);
+      border-radius: var(--td-radius-lg);
+      color: var(--td-text);
+      gap: var(--td-space-3);
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      text-decoration: none;
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: var(--td-focus-ring);
+      }
+
+      &:hover .tm-notice__title {
+        text-decoration: underline;
+      }
+    }
+
+    .tm-notice__icon {
+      display: grid;
+      color: var(--td-text-2);
+      place-items: center;
+    }
+
+    .tm-notice__text {
+      display: grid;
+      min-width: 0;
+      gap: 2px;
+    }
+
+    .tm-notice__title {
+      font: var(--td-type-label);
+      overflow-wrap: anywhere;
+    }
+
+    .tm-notice[data-unread] .tm-notice__title {
+      font-weight: 600;
+    }
+
+    .tm-tryout__body {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .tm-tryout__head {
+      display: grid;
+      gap: var(--td-space-1);
+
+      & p {
+        margin: 0;
+      }
+    }
+
+    .tm-tryout__title {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .tm-facts {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+    }
+
+    .tm-fact {
+      display: grid;
+      align-items: start;
+      gap: var(--td-space-2);
+      grid-template-columns: auto minmax(0, 1fr);
+
+      & dt {
+        display: grid;
+        padding-top: 2px;
+        color: var(--td-text-2);
+      }
+
+      & dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .tm-note {
+      margin: 0;
+      color: var(--td-text-2);
+    }
+
+    .tm-people {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--td-line);
+      list-style: none;
+    }
+
+    .tm-person {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      padding-block: var(--td-space-3) 0;
+      gap: var(--td-space-2) var(--td-space-4);
+
+      & + & {
+        margin-top: var(--td-space-3);
+        border-top: 1px solid var(--td-line);
+      }
+    }
+
+    .tm-person__who {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
+    .tm-person__name {
+      font: var(--td-type-label);
+    }
+
+    .tm-person__actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
+    /* ---------------------------------------------- the result stage */
+
+    .tm-result-page {
+      gap: var(--td-space-4);
+    }
+
+    .tm-stage {
+      position: relative;
+      display: grid;
+      overflow: hidden;
+      min-height: min(44rem, calc(100dvh - 12rem));
+      padding: var(--td-space-8) var(--td-space-5);
+      isolation: isolate;
+      text-align: center;
+
+      @media (max-width: 767px) {
+        padding: var(--td-space-6) var(--td-space-4);
+      }
+    }
+
+    /*
+     * The team's colour: one light from the top over Night court, kept dark
+     * enough for white words (a pale colour such as Dune is mixed further
+     * into Night court).
+     */
+    .tm-stage__ground {
+      position: absolute;
+      z-index: 0;
+      background:
+        radial-gradient(
+          120% 70% at 50% 0%,
+          color-mix(in oklab, var(--tm-team) 78%, transparent),
+          transparent 72%
+        ),
+        linear-gradient(
+          180deg,
+          color-mix(in oklab, var(--tm-team) 46%, var(--td-brand-night-court)),
+          var(--td-brand-night-court)
+        );
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .tm-stage__content {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      width: 100%;
+      max-width: 32rem;
+      align-content: center;
+      justify-items: center;
+      margin-inline: auto;
+      gap: var(--td-space-3);
+    }
+
+    .tm-stage__mark {
+      margin-bottom: var(--td-space-4);
+      color: var(--td-on-sf);
+    }
+
+    .tm-stage__title {
+      margin: 0;
+      color: var(--td-on-sf);
+      overflow-wrap: anywhere;
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: var(--td-focus-ring);
+      }
+    }
+
+    .tm-stage__sub,
+    .tm-stage__line {
+      max-width: 34ch;
+      margin: 0;
+      color: var(--td-on-sf-muted);
+    }
+
+    .tm-stage__line {
+      font: var(--td-type-meta);
+    }
+
+    .tm-stage__body {
+      display: grid;
+      width: 100%;
+      margin-top: var(--td-space-4);
+      gap: var(--td-space-3);
+      text-align: start;
+    }
+
+    .tm-stage__actions {
+      display: flex;
+      width: 100%;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: var(--td-space-4);
+      gap: var(--td-space-2);
+
+      @media (max-width: 767px) {
+        & > .td-btn {
+          flex: 1 1 auto;
+        }
+      }
+    }
+
+    /* The sealed card: a seam down the middle and the mark as the seal. */
+    .tm-sealed {
+      position: relative;
+      display: grid;
+      overflow: hidden;
+      width: 100%;
+      min-height: 12rem;
+      align-content: center;
+      justify-items: center;
+      margin-bottom: var(--td-space-4);
+      gap: var(--td-space-1);
+    }
+
+    .tm-sealed__seam {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1.5px;
+      background: var(--td-glass-edge);
+      translate: -50% 0;
+    }
+
+    .tm-sealed__seal {
+      position: relative;
+      display: grid;
+      width: 48px;
+      height: 48px;
+      margin-bottom: var(--td-space-2);
+      border-radius: var(--td-radius-pill);
+      background: var(--td-on-sf);
+      color: var(--td-brand-night-court);
+      place-items: center;
+
+      & svg {
+        width: 15px;
+        height: 19px;
+        fill: currentcolor;
+      }
+    }
+
+    .tm-sealed__program {
+      position: relative;
+      font: var(--td-type-label);
+    }
+
+    .tm-sealed__meta {
+      position: relative;
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-meta);
+    }
+
+    .tm-coach-list {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      gap: var(--td-space-3);
+      list-style: none;
+    }
+
+    .tm-coach {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+    }
+
+    .tm-coach__text {
+      display: grid;
+      gap: 2px;
+
+      & > span {
+        color: var(--td-on-sf-muted);
+        font: var(--td-type-meta);
+      }
+    }
+
+    .tm-mates {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .tm-mates__label {
+      margin: 0;
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-meta);
+    }
+
+    .tm-mates__grid {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      gap: var(--td-space-3) var(--td-space-2);
+      grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+      list-style: none;
+    }
+
+    .tm-mate {
+      display: grid;
+      justify-items: center;
+      gap: var(--td-space-1);
+      font: var(--td-type-meta);
+      overflow-wrap: anywhere;
+      text-align: center;
+    }
+
+    .tm-mate__more {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--td-glass-edge);
+      border-radius: var(--td-radius-pill);
+      font-family: var(--td-font-numeric);
+      font-weight: 600;
+      place-items: center;
+    }
+
+    .tm-next {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+    }
+
+    .tm-next__text {
+      display: grid;
+      gap: 2px;
+
+      & > span {
+        color: var(--td-on-sf-muted);
+        font: var(--td-type-meta);
+      }
+    }
+
+    /*
+     * Jost never sets a numeral: a team name with a digit in it is set in
+     * the UI face, at the same size.
+     */
+    .tm-ui-face {
+      font-family: var(--td-font-ui);
+      letter-spacing: 0;
+    }
+
+    /* ---------------------------------------------------- not placed */
+
+    .tm-plain {
+      display: grid;
+      padding: var(--td-space-8) var(--td-space-6);
+      gap: var(--td-space-3);
+
+      & p {
+        margin: 0;
+      }
+
+      @media (max-width: 767px) {
+        padding: var(--td-space-6) var(--td-space-4);
+      }
+    }
+
+    .tm-plain__title {
+      margin: 0;
+    }
+
+    .tm-plain__block {
+      display: grid;
+      margin-top: var(--td-space-3);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+      gap: var(--td-space-2);
+    }
+
+    .tm-plain__label {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .tm-plain__note {
+      white-space: pre-line;
+    }
+
+    .tm-plain__next {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--td-space-3);
+
+      & > span {
+        display: grid;
+        gap: 2px;
+      }
+    }
+
+    .tm-plain__private {
+      margin-top: var(--td-space-2);
+    }
+
+    .tm-plain__actions {
+      display: flex;
+      flex-wrap: wrap;
+      margin-top: var(--td-space-3);
+      gap: var(--td-space-2);
+    }
+
+    /* ----------------------------------------------------- team page */
+
+    .tm-team__head {
+      display: grid;
+      align-items: end;
+      gap: var(--td-space-4);
+      grid-template-columns: auto minmax(0, 1fr);
+
+      & p {
+        margin: 0;
+      }
+
+      & .pp-head__actions {
+        grid-column: 1 / -1;
+      }
+
+      @media (min-width: 768px) {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+
+        & .pp-head__actions {
+          grid-column: auto;
+        }
+      }
+    }
+
+    .tm-team__swatch {
+      width: 56px;
+      height: 56px;
+      align-self: center;
+      border-radius: var(--td-radius-lg);
+      background: var(--tm-team);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+    }
+
+    .tm-team__heading {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-1);
+    }
+
+    .tm-team__grid {
+      display: grid;
+      gap: var(--td-space-6);
+
+      @media (min-width: 1024px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .tm-roster,
+    .tm-practices,
+    .tm-quiet {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      gap: var(--td-space-3);
+      list-style: none;
+    }
+
+    .tm-roster--grid {
+      grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    }
+
+    .tm-roster__item {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: var(--td-space-3);
+    }
+
+    .tm-roster__text {
+      display: grid;
+      min-width: 0;
+      gap: 2px;
+      overflow-wrap: anywhere;
+    }
+
+    .tm-practice {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--td-space-3);
+    }
+
+    .tm-practice__text {
+      display: grid;
+      gap: 2px;
+    }
+
+    .tm-quiet__item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--td-space-2);
+
+      & > svg {
+        flex: none;
+        margin-top: 3px;
+        color: var(--td-text-2);
+      }
+    }
+
+    .tm-back {
+      display: inline-flex;
+      min-height: 48px;
+      align-items: center;
+      color: var(--td-link);
+      gap: var(--td-space-1);
+    }
+
+    /* --------------------------------------------------------- motion */
+
+    @media (prefers-reduced-motion: no-preference) {
+      /* A beat: Rise at its time (--tm-d), once. */
+      .tm-in {
+        animation: tm-rise var(--td-duration-rise) var(--td-ease-rise)
+          var(--tm-d, 0ms) both;
+      }
+
+      /* The ground crosses from Night court to the team's colour. */
+      .tm-stage__ground {
+        animation: tm-fade 1100ms var(--td-ease-rise) 260ms both;
+      }
+
+      .tm-plain {
+        animation: tm-fade var(--td-duration-fade-reduced) var(--td-ease-ui)
+          both;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      /* Everything at once, with the 200 ms token fade. */
+      .tm-in,
+      .tm-stage__ground,
+      .tm-plain {
+        animation: tm-fade var(--td-duration-fade-reduced) var(--td-ease-ui)
+          both;
+      }
+    }
+  }
+
+  @keyframes tm-rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+
+  @keyframes tm-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

@@ -1,0 +1,208 @@
+/* Tideline outcome: the Duna mark building to tell how something ended (OutcomeMoment). Plays once; nothing loops. Rules: see styles.css and docs/design/tideline-components.md. */
+@layer tideline {
+  .td {
+    .td-outcome {
+      --td-outcome-w: calc(var(--td-outcome-h) * 59 / 74);
+      position: relative;
+      display: inline-grid;
+      width: var(--td-outcome-w);
+      height: var(--td-outcome-h);
+      flex: none;
+      place-items: center;
+      color: inherit;
+    }
+
+    .td-outcome__mark {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      fill: currentcolor;
+    }
+
+    .td-outcome__line {
+      transform-box: fill-box;
+      transform-origin: center bottom;
+    }
+
+    .td-outcome__crest {
+      transform-box: fill-box;
+      transform-origin: left center;
+    }
+
+    /* Step back: at rest the outer crests stand back. */
+    .td-outcome--step-back .td-outcome__crest:is(:nth-child(2), :nth-child(3)) {
+      opacity: 0.16;
+    }
+
+    /* Fall back: the outer crests are faint and the inner one has fallen. */
+    .td-outcome--fall-back .td-outcome__crest:is(:nth-child(2), :nth-child(3)) {
+      opacity: 0.14;
+    }
+
+    .td-outcome--fall-back .td-outcome__crest:nth-child(1) {
+      opacity: 0;
+    }
+
+    /*
+     * A ring of the rally. Invisible at rest, and its animation fills
+     * forwards only: during its delay it keeps the resting state, so it can
+     * never show before its turn.
+     */
+    .td-outcome__ring {
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      left: 50%;
+      width: calc(var(--td-outcome-h) * 0.73);
+      height: calc(var(--td-outcome-h) * 0.7);
+      border: 1.5px solid var(--td-brand-dune);
+      border-radius: 50%;
+      opacity: 0;
+      pointer-events: none;
+      translate: -50% -50%;
+    }
+
+    /* The sand: centred on the mark, from 1.5 marks above to 3.5 below. */
+    .td-outcome__sand {
+      position: absolute;
+      z-index: 3;
+      top: calc(var(--td-outcome-h) * -1.5);
+      left: 50%;
+      width: calc(var(--td-outcome-h) * 6);
+      height: calc(var(--td-outcome-h) * 5);
+      pointer-events: none;
+      translate: -50% 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .td-outcome__line {
+        animation: td-outcome-line var(--td-duration-rise) var(--td-ease-rise)
+          backwards;
+      }
+
+      .td-outcome__crest {
+        animation: td-outcome-crest var(--td-duration-cross)
+          var(--td-ease-cross) backwards;
+      }
+
+      .td-outcome__crest:nth-child(1) {
+        animation-delay: 200ms;
+      }
+
+      .td-outcome__crest:nth-child(2) {
+        animation-delay: 320ms;
+      }
+
+      .td-outcome__crest:nth-child(3) {
+        animation-delay: 440ms;
+      }
+
+      .td-outcome__ring {
+        animation: td-outcome-ring 1300ms var(--td-ease-rise)
+          var(--td-outcome-ring-delay, 620ms) forwards;
+      }
+
+      /* Lost: the mark builds, then the outer crests step back. */
+      .td-outcome--step-back .td-outcome__crest:nth-child(2) {
+        opacity: 1;
+        animation:
+          td-outcome-crest var(--td-duration-cross) var(--td-ease-cross) 320ms
+            backwards,
+          td-outcome-recede 700ms var(--td-ease-rise) 1250ms forwards;
+      }
+
+      .td-outcome--step-back .td-outcome__crest:nth-child(3) {
+        opacity: 1;
+        animation:
+          td-outcome-crest var(--td-duration-cross) var(--td-ease-cross) 440ms
+            backwards,
+          td-outcome-recede 700ms var(--td-ease-rise) 1130ms forwards;
+      }
+
+      /* Failed: one crest reaches for the line and falls back. */
+      .td-outcome--fall-back
+        .td-outcome__crest:is(:nth-child(2), :nth-child(3)) {
+        animation: td-outcome-fade 400ms var(--td-ease-rise) 300ms backwards;
+      }
+
+      .td-outcome--fall-back .td-outcome__crest:nth-child(1) {
+        animation: td-outcome-fall 900ms var(--td-ease-rise) 300ms both;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      /* The finished mark at once, faded in; no rings, no sand. */
+      .td-outcome {
+        animation: td-outcome-fade var(--td-duration-fade-reduced)
+          var(--td-ease-ui) backwards;
+      }
+
+      .td-outcome__ring,
+      .td-outcome__sand {
+        display: none;
+      }
+    }
+  }
+
+  @keyframes td-outcome-line {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
+  @keyframes td-outcome-crest {
+    from {
+      opacity: 0;
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes td-outcome-ring {
+    from {
+      opacity: 0.6;
+      transform: scale(0.7);
+    }
+
+    to {
+      opacity: 0;
+      transform: scale(4.6);
+    }
+  }
+
+  @keyframes td-outcome-recede {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+
+    to {
+      opacity: 0.16;
+      transform: scaleX(0.9);
+    }
+  }
+
+  @keyframes td-outcome-fall {
+    0% {
+      opacity: 0;
+      transform: scaleX(0);
+    }
+
+    45% {
+      opacity: 0.95;
+      transform: scaleX(0.6);
+    }
+
+    100% {
+      opacity: 0;
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes td-outcome-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
