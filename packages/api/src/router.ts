@@ -1,3 +1,48 @@
+import {
+  adminOverviewOutput,
+  adminVideoOverviewOutput,
+  adminVisionOverviewOutput,
+  catalogCheckoutResultOutput,
+  courtAvailabilityOutput,
+  courtCheckoutResultOutput,
+  eventCheckoutResultOutput,
+  eventDraftEditorOutput,
+  eventSummaryOutput,
+  healthDashboardOutput,
+  healthProfileOutput,
+  liveVideoSessionOutput,
+  matchJournalWorkspaceOutput,
+  matchScoringStateOutput,
+  matchSummaryOutput,
+  operatorDashboardOutput,
+  operatorDivisionDetailOutput,
+  operatorMemberProfileOutput,
+  operatorMutationResultOutput,
+  operatorPaymentWorkspaceOutput,
+  operatorSessionDetailOutput,
+  operatorWorkspaceOutput,
+  organizationMoneyWorkspaceOutput,
+  organizationSummaryOutput,
+  playerDashboardOutput,
+  playerSettingsOutput,
+  playerTrainingWorkspaceOutput,
+  predictionDiscoveryOutput,
+  predictionMarketOutput,
+  predictionWalletOutput,
+  pricingOutput,
+  publicCoachOutput,
+  publicOrganizationStorefrontOutput,
+  tournamentCompetitionSnapshotOutput,
+  trainingDrillOutput,
+  trainingWorkspaceOutput,
+  venueLayoutWorkspaceOutput,
+  videoAnalysisReportOutput,
+  videoPlaybackOutput,
+  videoStudioOutput,
+  videoSummaryOutput,
+  videoUploadSessionOutput,
+  visionSessionOutput,
+} from "./router-outputs";
 import { participationDemo } from "@duna/core/demo/participation";
 import { redactMoney, redactMoneyMetrics } from "./money-visibility";
 import {
@@ -123,10 +168,7 @@ import {
 import {
   accountDeletionReadinessSchema,
   adminOrganizationDetailSchema,
-  adminOverviewSchema,
   adminQueueSchema,
-  adminVisionOverviewSchema,
-  adminVideoOverviewSchema,
   superAdminMutationResultSchema,
   superAdminPeopleOverviewSchema,
   superAdminPersonProfileSchema,
@@ -139,7 +181,6 @@ import {
   billingAddressSchema,
   creditPacksSchema,
   paymentOutcomeSchema,
-  catalogCheckoutResultSchema,
   catalogCheckoutStatusSchema,
   catalogSessionBookingResultSchema,
   catalogSessionCancellationResultSchema,
@@ -155,18 +196,14 @@ import {
   audienceRuleAstSchema,
   audienceSummarySchema,
   transactionSummarySchema,
-  courtAvailabilitySchema,
   courtBookingMatchSchema,
   courtBookingInviteSummarySchema,
   courtBookingInventorySchema,
   courtCheckoutQuoteSchema,
-  courtCheckoutResultSchema,
   courtCheckoutStatusSchema,
   courtHoldResultSchema,
   eventSummarySchema,
-  eventDraftEditorSchema,
   kobCompetitionConfigSchema,
-  eventCheckoutResultSchema,
   eventCheckoutStatusSchema,
   featureFlagCollectionSchema,
   featureFlagSummarySchema,
@@ -177,14 +214,11 @@ import {
   guardianReviewResultSchema,
   healthCategorySchema,
   healthCheckInInputSchema,
-  healthDashboardSchema,
-  healthProfileSchema,
   healthSampleInputSchema,
   healthSharingScopeSchema,
   healthStorefrontCountrySchema,
   matchSummarySchema,
   matchJournalNoteSchema,
-  matchJournalWorkspaceSchema,
   communityAccessSchema,
   communityCommentSchema,
   communitySubjectSchema,
@@ -192,18 +226,11 @@ import {
   matchAvailabilityCandidateSchema,
   matchAvailabilityPostSchema,
   memberCheckInResultSchema,
-  operatorDashboardSchema,
   operatorActivityDetailSchema,
-  operatorDivisionDetailSchema,
-  operatorMemberProfileSchema,
   operatorMutationResultSchema,
   operatorPaymentCollectionSchema,
   operatorPaymentStartSchema,
-  operatorPaymentWorkspaceSchema,
   operatorScorableMatchSchema,
-  operatorSessionDetailSchema,
-  operatorWorkspaceSchema,
-  organizationMoneyWorkspaceSchema,
   publicVenueLayoutSchema,
   publicCatalogRecommendationsSchema,
   organizationCommissionPolicySchema,
@@ -215,20 +242,14 @@ import {
   playerInvitationSchema,
   playerCoachingNoteSchema,
   playerAdmissionPassesSchema,
-  playerDashboardSchema,
   playerVirtualSessionRecordsSchema,
   playerMemberCardSchema,
   playerRegistrationScanResultSchema,
   playerOrganizationAccessSchema,
-  playerSettingsSchema,
   playerWalletSchema,
   adminPredictionOverviewSchema,
-  predictionDiscoverySchema,
   predictionMarketSchema,
-  predictionWalletSchema,
-  pricingSchema,
   publicCoachSchema,
-  publicOrganizationStorefrontSchema,
   registrationResultSchema,
   scoreStateSchema,
   stripeAccountReadinessResultSchema,
@@ -243,32 +264,25 @@ import {
   ticketApprovalSummarySchema,
   ticketScanResultSchema,
   tournamentScheduleSchema,
-  tournamentCompetitionSnapshotSchema,
   venueSummarySchema,
   venueLayoutAssetSchema,
   venueLayoutCourtAssignmentPlanSchema,
   venueLayoutGeometrySchema,
-  venueLayoutWorkspaceSchema,
   waiverWorkspaceSchema,
   waiverRequirementSchema,
   courtCalibrationSchema,
   dunaPlusGrantSchema,
-  liveVideoSessionSchema,
   videoAssociationOptionSchema,
   videoAllowanceGrantSchema,
   videoMetricsSchema,
   videoAnalysisMarkerInputSchema,
-  videoAnalysisReportSchema,
   videoAnalysisRunSchema,
   videoPerformanceReviewSchema,
   visionImprovementProposalQueueSchema,
-  videoPlaybackSchema,
-  videoStudioSchema,
   videoSummarySchema,
   videoUploadPartUrlSchema,
   matchCameraJoinInputSchema,
   matchCameraJoinSchema,
-  videoUploadSessionSchema,
   visionSessionSchema,
   visionSessionSettingsSchema,
   visionTimelineEventSchema,
@@ -603,9 +617,7 @@ import {
   importTrainingTournamentInputSchema,
   recordTrainingOutcomeInputSchema,
   removeTrainingProgramEventInputSchema,
-  playerTrainingWorkspaceSchema,
   submitTrainingAthleteResponseInputSchema,
-  trainingDrillSchema,
   trainingEventSchema,
   trainingPracticePlanVersionsInputSchema,
   trainingProgramEventsInputSchema,
@@ -613,7 +625,6 @@ import {
   trainingProgramVersionsInputSchema,
   trainingVersionHistoryEntrySchema,
   trainingTournamentImportSchema,
-  trainingWorkspaceSchema,
   restoreTrainingPracticePlanArchiveInputSchema,
   restoreTrainingPracticePlanVersionInputSchema,
   restoreTrainingProgramArchiveInputSchema,
@@ -1948,6 +1959,19 @@ const videoVenueInputSchema = z
     },
   );
 
+/*
+ * Two large public outputs the services return as inferred types. Named, the
+ * router's declaration refers to them instead of writing each shape out.
+ */
+/* eslint-disable @typescript-eslint/no-empty-object-type */
+export interface PublicProEventOutput extends NonNullable<
+  Awaited<ReturnType<typeof loadPublicProEvent>>
+> {}
+export interface PublicProMatchOutput extends NonNullable<
+  Awaited<ReturnType<typeof loadPublicProMatch>>
+> {}
+/* eslint-enable @typescript-eslint/no-empty-object-type */
+
 const publicRouter = router({
   health: publicProcedure
     .output(
@@ -1993,7 +2017,7 @@ const publicRouter = router({
         platform: z.enum(["ios", "web"]),
       }),
     )
-    .output(videoPlaybackSchema)
+    .output(videoPlaybackOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadVideoPlayback({
@@ -2038,7 +2062,7 @@ const publicRouter = router({
     }),
   liveMatch: publicProcedure
     .input(z.object({ matchId: z.string().uuid() }))
-    .output(matchScoringStateSchema)
+    .output(matchScoringStateOutput)
     .query(async ({ input }) => {
       try {
         return await loadPublicMatchScoringState(input.matchId);
@@ -2048,7 +2072,7 @@ const publicRouter = router({
     }),
   matchDetails: publicProcedure
     .input(z.object({ matchId: z.string().uuid() }))
-    .output(matchSummarySchema)
+    .output(matchSummaryOutput)
     .query(async ({ input }) => {
       const match = await loadPublicImportedMatchSummary(input.matchId);
       if (!match) throw new TRPCError({ code: "NOT_FOUND" });
@@ -2077,7 +2101,7 @@ const publicRouter = router({
       }),
     )
     .input(z.object({ token: z.string().trim().min(32).max(160) }))
-    .output(visionSessionSchema)
+    .output(visionSessionOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadRemoteVisionSession({
@@ -2105,7 +2129,7 @@ const publicRouter = router({
         expectedVersion: z.number().int().positive().optional(),
       }),
     )
-    .output(visionSessionSchema)
+    .output(visionSessionOutput)
     .mutation(async ({ input, ctx }) => {
       try {
         return await updateRemoteVisionSession({ ...input, now: ctx.now });
@@ -2152,7 +2176,7 @@ const publicRouter = router({
     }),
   eventBySlug: publicProcedure
     .input(z.object({ slug: z.string().min(1) }))
-    .output(eventSummarySchema)
+    .output(eventSummaryOutput)
     .query(async ({ input, ctx }) => {
       const event = await getRepository().public.eventBySlug(input.slug);
       if (!event) throw new TRPCError({ code: "NOT_FOUND" });
@@ -2160,7 +2184,7 @@ const publicRouter = router({
     }),
   tournamentCompetition: publicProcedure
     .input(z.object({ slug: z.string().min(1) }))
-    .output(tournamentCompetitionSnapshotSchema)
+    .output(tournamentCompetitionSnapshotOutput)
     .query(async ({ input }) => {
       // Demo mode: the demo tournament's published draw (SITE-5).
       if (usesDemoData()) {
@@ -2204,7 +2228,7 @@ const publicRouter = router({
         durationMinutes: z.number().int().min(15).max(480),
       }),
     )
-    .output(courtAvailabilitySchema)
+    .output(courtAvailabilityOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadCourtAvailability({
@@ -2408,7 +2432,7 @@ const publicRouter = router({
         .object({ limit: z.number().int().min(1).max(20).default(8) })
         .optional(),
     )
-    .output(predictionDiscoverySchema)
+    .output(predictionDiscoveryOutput)
     .query(({ input, ctx }) =>
       loadPredictionDiscovery({
         viewerPersonId: ctx.actor?.personId,
@@ -2418,7 +2442,7 @@ const publicRouter = router({
     ),
   proEvent: publicProcedure
     .input(z.object({ slug: z.string().trim().min(1).max(180) }))
-    .query(async ({ input, ctx }) => {
+    .query(async ({ input, ctx }): Promise<PublicProEventOutput> => {
       const event = await loadPublicProEvent(
         input.slug,
         ctx.actor?.personId,
@@ -2442,7 +2466,7 @@ const publicRouter = router({
         matchId: z.string().uuid(),
       }),
     )
-    .query(async ({ input, ctx }) => {
+    .query(async ({ input, ctx }): Promise<PublicProMatchOutput> => {
       const match = await loadPublicProMatch(
         input.eventSlug,
         input.matchId,
@@ -2459,7 +2483,7 @@ const publicRouter = router({
         matchId: z.string().uuid(),
       }),
     )
-    .output(predictionMarketSchema)
+    .output(predictionMarketOutput)
     .query(async ({ input, ctx }) => {
       const event = await loadPublicProEvent(
         input.eventSlug,
@@ -2793,7 +2817,7 @@ const publicRouter = router({
     })),
   matchPredictionMarket: publicProcedure
     .input(z.object({ matchId: z.string().uuid() }))
-    .output(predictionMarketSchema)
+    .output(predictionMarketOutput)
     .query(async ({ input, ctx }) => {
       const definition = await loadPublicMatchPredictionDefinition(
         input.matchId,
@@ -2818,7 +2842,7 @@ const publicRouter = router({
     }),
   organizationBySlug: publicProcedure
     .input(z.object({ slug: z.string().min(1) }))
-    .output(organizationSummarySchema)
+    .output(organizationSummaryOutput)
     .query(async ({ input }) => {
       const organization = await getRepository().public.organizationBySlug(
         input.slug,
@@ -2828,7 +2852,7 @@ const publicRouter = router({
     }),
   organizationStorefront: publicProcedure
     .input(z.object({ slug: z.string().trim().min(1).max(64) }))
-    .output(publicOrganizationStorefrontSchema)
+    .output(publicOrganizationStorefrontOutput)
     .query(async ({ input, ctx }) => {
       // Demo mode (no database): the demo clubs' storefronts (SITE-5).
       if (usesDemoData()) {
@@ -2875,7 +2899,7 @@ const publicRouter = router({
         organizationSlug: z.string().trim().min(1).max(64).optional(),
       }),
     )
-    .output(publicCoachSchema)
+    .output(publicCoachOutput)
     .query(async ({ input }) => {
       const coach = await loadPublicCoach(input.handle, input.organizationSlug);
       if (!coach) throw new TRPCError({ code: "NOT_FOUND" });
@@ -2926,7 +2950,7 @@ const playerRouter = router({
   matchJournal: protectedProcedure
     .use(requireScope("matches:read"))
     .input(z.object({ matchId: z.string().uuid() }))
-    .output(matchJournalWorkspaceSchema)
+    .output(matchJournalWorkspaceOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadMatchJournal({
@@ -3124,7 +3148,7 @@ const playerRouter = router({
     }),
   trainingWorkspace: protectedProcedure
     .use(requireScope("profile:read"))
-    .output(playerTrainingWorkspaceSchema)
+    .output(playerTrainingWorkspaceOutput)
     .query(async ({ ctx }) => {
       try {
         return await loadPlayerTrainingWorkspace({
@@ -3405,7 +3429,7 @@ const playerRouter = router({
   // H1: age, consent and region are enforced in the Health service
   // (services/health/policy.ts), not by the retired adult-only gate.
   healthDashboard: protectedProcedure
-    .output(healthDashboardSchema)
+    .output(healthDashboardOutput)
     .query(async ({ ctx }) => {
       try {
         return await loadHealthDashboard({
@@ -3422,7 +3446,7 @@ const playerRouter = router({
   // (services/health/policy.ts), not by the retired adult-only gate.
   healthProfile: protectedProcedure
     .input(z.object({ personId: z.string().uuid() }))
-    .output(healthProfileSchema)
+    .output(healthProfileOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadHealthProfile({
@@ -3674,7 +3698,7 @@ const playerRouter = router({
       }),
     ),
   videoStudio: protectedProcedure
-    .output(videoStudioSchema)
+    .output(videoStudioOutput)
     .query(async ({ ctx }) => {
       try {
         return await loadVideoStudio(ctx.actor!, ctx.now);
@@ -3745,7 +3769,7 @@ const playerRouter = router({
     ),
   videoAnalysisReport: protectedProcedure
     .input(z.object({ videoId: z.string().uuid() }))
-    .output(videoAnalysisReportSchema)
+    .output(videoAnalysisReportOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadVideoAnalysisReport({
@@ -3837,7 +3861,7 @@ const playerRouter = router({
       }),
     )
     .input(videoAnalysisMarkerInputSchema)
-    .output(videoAnalysisReportSchema)
+    .output(videoAnalysisReportOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -3877,7 +3901,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(videoAnalysisReportSchema)
+    .output(videoAnalysisReportOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -3971,7 +3995,7 @@ const playerRouter = router({
     ),
   visionSession: protectedProcedure
     .input(z.object({ sessionId: z.string().uuid() }))
-    .output(visionSessionSchema)
+    .output(visionSessionOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadOwnedVisionSession({
@@ -3993,7 +4017,7 @@ const playerRouter = router({
         expectedVersion: z.number().int().positive().optional(),
       }),
     )
-    .output(visionSessionSchema)
+    .output(visionSessionOutput)
     .mutation(async ({ input, ctx }) => {
       try {
         return await updateOwnedVisionSession({
@@ -4073,7 +4097,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(visionSessionSchema)
+    .output(visionSessionOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -4166,7 +4190,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(liveVideoSessionSchema)
+    .output(liveVideoSessionOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -4226,7 +4250,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(videoSummarySchema)
+    .output(videoSummaryOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -4258,7 +4282,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(videoSummarySchema)
+    .output(videoSummaryOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -4397,7 +4421,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(videoSummarySchema)
+    .output(videoSummaryOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -4539,7 +4563,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(videoUploadSessionSchema)
+    .output(videoUploadSessionOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -4593,7 +4617,7 @@ const playerRouter = router({
     }),
   resumeVideoUpload: protectedProcedure
     .input(z.object({ videoId: z.string().uuid() }))
-    .output(videoUploadSessionSchema)
+    .output(videoUploadSessionOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await resumeVideoUpload({ actor: ctx.actor!, ...input });
@@ -4655,7 +4679,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(videoSummarySchema)
+    .output(videoSummaryOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -4707,7 +4731,7 @@ const playerRouter = router({
       }),
     ),
   predictionWallet: protectedProcedure
-    .output(predictionWalletSchema)
+    .output(predictionWalletOutput)
     .query(({ ctx }) =>
       loadPredictionWallet({ personId: ctx.actor!.personId, now: ctx.now }),
     ),
@@ -5182,11 +5206,11 @@ const playerRouter = router({
       }),
     ),
   dashboard: protectedProcedure
-    .output(playerDashboardSchema)
+    .output(playerDashboardOutput)
     .query(({ ctx }) => getRepository().player.dashboard(ctx.actor!.personId)),
   tournamentCompetition: protectedProcedure
     .input(z.object({ sessionId: z.string().uuid() }))
-    .output(tournamentCompetitionSnapshotSchema)
+    .output(tournamentCompetitionSnapshotOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadTournamentCompetitionSnapshot({
@@ -5235,7 +5259,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -5516,7 +5540,7 @@ const playerRouter = router({
           .optional(),
       }),
     )
-    .output(catalogCheckoutResultSchema)
+    .output(catalogCheckoutResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -5980,7 +6004,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -6009,7 +6033,7 @@ const playerRouter = router({
     ),
   matchById: protectedProcedure
     .input(z.object({ matchId: z.string().uuid() }))
-    .output(matchSummarySchema)
+    .output(matchSummaryOutput)
     .query(async ({ input, ctx }) => {
       const match = (
         await getRepository().player.matchHistory(ctx.actor!.personId)
@@ -6019,7 +6043,7 @@ const playerRouter = router({
     }),
   matchScoringState: protectedProcedure
     .input(z.object({ matchId: z.string().uuid() }))
-    .output(matchScoringStateSchema)
+    .output(matchScoringStateOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadMatchScoringState({
@@ -6093,7 +6117,7 @@ const playerRouter = router({
           },
         ),
     )
-    .output(matchScoringStateSchema)
+    .output(matchScoringStateOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -6203,7 +6227,7 @@ const playerRouter = router({
           }
         }),
     )
-    .output(matchScoringStateSchema)
+    .output(matchScoringStateOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -6425,7 +6449,7 @@ const playerRouter = router({
     .output(playerWalletSchema)
     .query(({ ctx }) => getRepository().player.wallet(ctx.actor!.personId)),
   settings: protectedProcedure
-    .output(playerSettingsSchema)
+    .output(playerSettingsOutput)
     .query(({ ctx }) => getRepository().player.settings(ctx.actor!.personId)),
   playerFollowState: protectedProcedure
     .input(z.object({ playerPersonId: z.string().uuid() }))
@@ -7373,7 +7397,7 @@ const playerRouter = router({
         isDunaPlus: z.boolean(),
       }),
     )
-    .output(pricingSchema)
+    .output(pricingOutput)
     .query(({ input }) =>
       priceConsumerOrder({
         items: input.items,
@@ -7464,7 +7488,7 @@ const playerRouter = router({
           "Added players must be distinct and fit within the match capacity",
         ),
     )
-    .output(eventSummarySchema)
+    .output(eventSummaryOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -7924,7 +7948,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(courtCheckoutResultSchema)
+    .output(courtCheckoutResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -8119,7 +8143,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(courtCheckoutResultSchema)
+    .output(courtCheckoutResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -8161,7 +8185,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(courtCheckoutResultSchema)
+    .output(courtCheckoutResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -8234,7 +8258,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(eventCheckoutResultSchema)
+    .output(eventCheckoutResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -8348,7 +8372,7 @@ const playerRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -9128,7 +9152,7 @@ const operatorRouter = router({
       }),
     ),
   dashboard: organizationProcedure("reports:read")
-    .output(operatorDashboardSchema)
+    .output(operatorDashboardOutput)
     .query(async ({ ctx }) =>
       redactMoneyMetrics(
         await getRepository().operator.dashboard(ctx.actor!.organizationId!),
@@ -9136,7 +9160,7 @@ const operatorRouter = router({
       ),
     ),
   workspace: organizationProcedure("sessions:read")
-    .output(operatorWorkspaceSchema)
+    .output(operatorWorkspaceOutput)
     .query(async ({ ctx }) =>
       redactMoney(
         "workspace",
@@ -9352,7 +9376,7 @@ const operatorRouter = router({
       }),
     ),
   moneyWorkspace: organizationProcedure("payments:read")
-    .output(organizationMoneyWorkspaceSchema)
+    .output(organizationMoneyWorkspaceOutput)
     .query(({ ctx }) =>
       ctx.actor!.isDemo && !process.env.DATABASE_URL
         ? loadDemoOrganizationMoneyWorkspace(ctx.now)
@@ -9461,7 +9485,7 @@ const operatorRouter = router({
       }),
     ),
   trainingWorkspace: organizationProcedure("training:read")
-    .output(trainingWorkspaceSchema)
+    .output(trainingWorkspaceOutput)
     .query(async ({ ctx }) => {
       try {
         return await loadTrainingWorkspace({
@@ -9528,7 +9552,7 @@ const operatorRouter = router({
       }),
     )
     .input(draftTrainingDrillInputSchema)
-    .output(trainingDrillSchema)
+    .output(trainingDrillOutput)
     .mutation(async ({ input, ctx }) => {
       try {
         return await draftTrainingDrill(input, ctx.now);
@@ -10085,7 +10109,7 @@ const operatorRouter = router({
     ),
   venueLayoutWorkspace: organizationProcedure("sessions:read")
     .input(z.object({ venueId: z.string().uuid() }))
-    .output(venueLayoutWorkspaceSchema)
+    .output(venueLayoutWorkspaceOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadVenueLayoutWorkspace({
@@ -10113,7 +10137,7 @@ const operatorRouter = router({
       }
     }),
   paymentWorkspace: organizationProcedure("payments:read")
-    .output(operatorPaymentWorkspaceSchema)
+    .output(operatorPaymentWorkspaceOutput)
     .query(async ({ ctx }) => {
       try {
         return await loadOperatorPaymentWorkspace({
@@ -10293,7 +10317,7 @@ const operatorRouter = router({
         period: z.enum(["week", "month", "quarter", "year"]),
       }),
     )
-    .output(operatorPaymentWorkspaceSchema)
+    .output(operatorPaymentWorkspaceOutput)
     .mutation(async ({ input, ctx }) => {
       try {
         return await setOperatorEarningsGoal({
@@ -10307,7 +10331,7 @@ const operatorRouter = router({
     }),
   memberProfile: organizationProcedure("members:read")
     .input(z.object({ personId: z.string().uuid() }))
-    .output(operatorMemberProfileSchema)
+    .output(operatorMemberProfileOutput)
     .query(async ({ input, ctx }) =>
       redactMoney(
         "memberProfile",
@@ -10330,7 +10354,7 @@ const operatorRouter = router({
     ),
   memberHealthProfile: organizationProcedure("members:read")
     .input(z.object({ personId: z.string().uuid() }))
-    .output(healthProfileSchema)
+    .output(healthProfileOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadOperatorMemberHealthProfile({
@@ -10477,7 +10501,7 @@ const operatorRouter = router({
     }),
   sessionDetail: organizationProcedure("sessions:read")
     .input(z.object({ sessionId: z.string().uuid() }))
-    .output(operatorSessionDetailSchema)
+    .output(operatorSessionDetailOutput)
     .query(async ({ input, ctx }) =>
       redactMoney(
         "sessionDetail",
@@ -10520,7 +10544,7 @@ const operatorRouter = router({
     }),
   divisionDetail: organizationProcedure("sessions:read")
     .input(z.object({ divisionId: z.string().uuid() }))
-    .output(operatorDivisionDetailSchema)
+    .output(operatorDivisionDetailOutput)
     .query(async ({ input, ctx }) =>
       redactMoney(
         "divisionDetail",
@@ -10533,7 +10557,7 @@ const operatorRouter = router({
     ),
   tournamentCompetition: organizationProcedure("sessions:read")
     .input(z.object({ sessionId: z.string().uuid() }))
-    .output(tournamentCompetitionSnapshotSchema)
+    .output(tournamentCompetitionSnapshotOutput)
     .query(({ input }) =>
       loadTournamentCompetitionSnapshot({
         sessionId: input.sessionId,
@@ -10656,7 +10680,7 @@ const operatorRouter = router({
           }
         }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -10687,7 +10711,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -10714,7 +10738,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -10741,7 +10765,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -10770,7 +10794,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -10800,7 +10824,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -10828,7 +10852,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -10864,7 +10888,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -10910,7 +10934,7 @@ const operatorRouter = router({
           message: "Add a session note or record a voice note.",
         }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -10946,7 +10970,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -10980,7 +11004,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11020,7 +11044,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11164,7 +11188,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11258,7 +11282,7 @@ const operatorRouter = router({
     }),
   eventDraft: organizationProcedure("sessions:read")
     .input(z.object({ sessionId: z.string().uuid() }))
-    .output(eventDraftEditorSchema)
+    .output(eventDraftEditorOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadEventDraft(
@@ -11354,7 +11378,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11442,7 +11466,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11482,7 +11506,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11543,7 +11567,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11577,7 +11601,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11613,7 +11637,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11644,7 +11668,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11686,7 +11710,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11721,7 +11745,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11783,7 +11807,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11822,7 +11846,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11852,7 +11876,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11885,7 +11909,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11923,7 +11947,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11957,7 +11981,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -11989,7 +12013,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12021,7 +12045,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12062,7 +12086,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12096,7 +12120,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12124,7 +12148,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12153,7 +12177,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12183,7 +12207,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12222,7 +12246,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12251,7 +12275,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12280,7 +12304,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12311,7 +12335,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12339,7 +12363,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12369,7 +12393,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12419,7 +12443,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12458,7 +12482,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12491,7 +12515,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12528,7 +12552,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12634,7 +12658,7 @@ const operatorRouter = router({
       }),
     ),
   organization: organizationProcedure("members:read")
-    .output(organizationSummarySchema)
+    .output(organizationSummaryOutput)
     .query(({ ctx }) =>
       getRepository().operator.organization(ctx.actor!.organizationId!),
     ),
@@ -12680,7 +12704,7 @@ const operatorRouter = router({
           "Provide a delivery destination for the player or their guardian.",
         ),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12748,7 +12772,7 @@ const operatorRouter = router({
           "Provide an email address or mobile number.",
         ),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12853,7 +12877,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12891,7 +12915,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -12930,7 +12954,7 @@ const operatorRouter = router({
     }),
   matchScoringState: organizationProcedure("matches:score")
     .input(z.object({ matchId: z.string().uuid() }))
-    .output(matchScoringStateSchema)
+    .output(matchScoringStateOutput)
     .query(async ({ input, ctx }) => {
       try {
         return await loadOperatorMatchScoringState({
@@ -12959,7 +12983,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(matchScoringStateSchema)
+    .output(matchScoringStateOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13066,7 +13090,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13115,7 +13139,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13159,7 +13183,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13196,7 +13220,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13226,7 +13250,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13255,7 +13279,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13284,7 +13308,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13317,7 +13341,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13347,7 +13371,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13393,7 +13417,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13451,7 +13475,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13498,7 +13522,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13574,7 +13598,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13646,7 +13670,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13681,7 +13705,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13716,7 +13740,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13750,7 +13774,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13781,7 +13805,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13829,7 +13853,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13866,7 +13890,7 @@ const operatorRouter = router({
     })),
   createEventDraft: organizationProcedure("sessions:write")
     .input(createEventDraftInputSchema)
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13898,7 +13922,7 @@ const operatorRouter = router({
         }),
       ),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13928,7 +13952,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -13970,7 +13994,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -14020,7 +14044,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -14061,7 +14085,7 @@ const operatorRouter = router({
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(operatorMutationResultSchema)
+    .output(operatorMutationResultOutput)
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -14503,7 +14527,7 @@ const agentRouter = router({
 
 const adminRouter = router({
   overview: adminProcedure
-    .output(adminOverviewSchema)
+    .output(adminOverviewOutput)
     .query(() => getRepository().admin.overview()),
   predictionMarkets: adminProcedure
     .output(adminPredictionOverviewSchema)
@@ -14721,7 +14745,7 @@ const adminRouter = router({
       }),
     ),
   videoOverview: adminProcedure
-    .output(adminVideoOverviewSchema)
+    .output(adminVideoOverviewOutput)
     .query(async ({ ctx }) => {
       try {
         return await loadAdminVideoOverview(
@@ -14733,7 +14757,7 @@ const adminRouter = router({
       }
     }),
   visionOverview: adminProcedure
-    .output(adminVisionOverviewSchema)
+    .output(adminVisionOverviewOutput)
     .query(async ({ ctx }) => {
       try {
         return await loadAdminVisionOverview(ctx.actor!);

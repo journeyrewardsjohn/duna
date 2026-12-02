@@ -14,6 +14,11 @@
  * Shapes in ../contracts/live-event.ts; services in ../services/live/.
  * Every write is idempotent and audited. docs/product/duna-live.md.
  */
+import {
+  liveCorrectionPreviewOutput,
+  liveEndMatchPreviewOutput,
+  liveScoringWriteOutput,
+} from "../router-outputs";
 import { TRPCError } from "@trpc/server";
 import {
   organizationProcedure,
@@ -54,12 +59,10 @@ import {
   liveCorrectMatchResultInputSchema,
   liveCorrectMatchResultSchema,
   liveCorrectionPreviewInputSchema,
-  liveCorrectionPreviewSchema,
   liveCorrectionsInputSchema,
   liveCorrectionsSchema,
   liveEndMatchInputSchema,
   liveEndMatchPreviewInputSchema,
-  liveEndMatchPreviewSchema,
   liveEndSetInputSchema,
   liveEntryExceptionInputSchema,
   liveEntryExceptionSchema,
@@ -86,7 +89,6 @@ import {
   liveScoringHeartbeatSchema,
   liveScoringStateInputSchema,
   liveScoringStateSchema,
-  liveScoringWriteSchema,
   liveSetScoreAccessInputSchema,
   liveTakeOverScoringInputSchema,
   liveUndoPointInputSchema,
@@ -294,7 +296,7 @@ export const liveScoringRouter = router({
   /** Points, timeouts and undos from the device's queue, oldest first. */
   recordPoint: scorer
     .input(liveRecordPointInputSchema)
-    .output(liveScoringWriteSchema)
+    .output(liveScoringWriteOutput)
     .mutation(({ input, ctx }) => {
       if (usesDemoData())
         return guardedLive(async () => liveEventDemo.write(input.matchId));
@@ -316,7 +318,7 @@ export const liveScoringRouter = router({
     }),
   undo: scorer
     .input(liveUndoPointInputSchema)
-    .output(liveScoringWriteSchema)
+    .output(liveScoringWriteOutput)
     .mutation(({ input, ctx }) => {
       if (usesDemoData())
         return guardedLive(async () => liveEventDemo.write(input.matchId));
@@ -331,7 +333,7 @@ export const liveScoringRouter = router({
   /** Close the set in play at its score (a time cap). */
   endSet: scorer
     .input(liveEndSetInputSchema)
-    .output(liveScoringWriteSchema)
+    .output(liveScoringWriteOutput)
     .mutation(({ input, ctx }) => {
       if (usesDemoData())
         return guardedLive(async () => liveEventDemo.write(input.matchId));
@@ -346,7 +348,7 @@ export const liveScoringRouter = router({
   /** Before the entry that ends the match: the final score, what advances. */
   endMatchPreview: protectedProcedure
     .input(liveEndMatchPreviewInputSchema)
-    .output(liveEndMatchPreviewSchema)
+    .output(liveEndMatchPreviewOutput)
     .query(({ input, ctx }) =>
       guardedLive(async () =>
         usesDemoData()
@@ -357,7 +359,7 @@ export const liveScoringRouter = router({
   /** A retirement, or closing the last set at its score. */
   endMatch: scorer
     .input(liveEndMatchInputSchema)
-    .output(liveScoringWriteSchema)
+    .output(liveScoringWriteOutput)
     .mutation(({ input, ctx }) => {
       if (usesDemoData())
         return guardedLive(async () => liveEventDemo.write(input.matchId));
@@ -535,7 +537,7 @@ export const liveCorrectionProcedures = {
   /** Exactly what a correction changes, and which later matches need a choice. */
   correctMatchResultPreview: results
     .input(liveCorrectionPreviewInputSchema)
-    .output(liveCorrectionPreviewSchema)
+    .output(liveCorrectionPreviewOutput)
     .query(({ input, ctx }) =>
       guardedLive(async () =>
         usesDemoData()

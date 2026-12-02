@@ -7,6 +7,7 @@
  * only the buyer or the person the lesson is for can read or book it). No
  * money moves here: the lesson is already paid.
  */
+import { lessonBookingOutput } from "../router-outputs";
 import {
   demoLessonBooking,
   demoLessonToSchedule,
@@ -15,7 +16,6 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, rateLimitMiddleware, router } from "../auth";
 import {
-  lessonBookingSchema,
   lessonToScheduleInputSchema,
   lessonToScheduleSchema,
   scheduleLessonInputSchema,
@@ -75,7 +75,7 @@ export const lessonsPlayerRouter = router({
       }),
     )
     .input(scheduleLessonInputSchema)
-    .output(lessonBookingSchema)
+    .output(lessonBookingOutput)
     .mutation(async ({ ctx, input }) => {
       if (usesDemoData()) return demoLessonBooking(input);
       try {

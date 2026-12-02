@@ -14,6 +14,7 @@
  * ../services/live/streams.ts. Every write is idempotent and audited.
  * docs/design/duna-live-streams.md.
  */
+import { liveOperatorStreamsOutput } from "../router-outputs";
 import {
   organizationProcedure,
   protectedProcedure,
@@ -32,7 +33,6 @@ import {
   liveOperatorStreamAddInputSchema,
   liveOperatorStreamRemoveInputSchema,
   liveOperatorStreamsInputSchema,
-  liveOperatorStreamsSchema,
   liveResolveStreamReportsInputSchema,
   liveResolveStreamReportsSchema,
   liveRevokeJoinTokenInputSchema,
@@ -278,7 +278,7 @@ export const liveStreamsOperatorProcedures = {
   /** Every stream of the event with who added it, and the reports queue. */
   streams: read
     .input(liveOperatorStreamsInputSchema)
-    .output(liveOperatorStreamsSchema)
+    .output(liveOperatorStreamsOutput)
     .query(({ input, ctx }) =>
       guardedLive(async () => {
         if (usesDemoData()) return liveStreamsDemo.operatorStreams(input);

@@ -15,6 +15,7 @@
  * Every procedure answers from @duna/core/demo/check-in in demo mode. Every
  * write carries an idempotency key and is audited.
  */
+import { checkInSearchOutput, checkInSettingsOutput } from "../router-outputs";
 import {
   demoCheckInConfirm,
   demoCheckInResolve,
@@ -38,11 +39,9 @@ import {
   checkInResolveInputSchema,
   checkInResolveSchema,
   checkInSearchInputSchema,
-  checkInSearchSchema,
   checkInSelfInputSchema,
   checkInSelfSchema,
   checkInSetSettingsInputSchema,
-  checkInSettingsSchema,
   checkInTodayInputSchema,
   checkInTodaySchema,
 } from "../contracts/check-in";
@@ -269,7 +268,7 @@ export const checkInOperatorRouter = router({
   search: staff
     .use(scans)
     .input(checkInSearchInputSchema)
-    .output(checkInSearchSchema)
+    .output(checkInSearchOutput)
     .query(({ ctx, input }) => {
       if (usesDemoData()) {
         if (
@@ -294,7 +293,7 @@ export const checkInOperatorRouter = router({
     }),
 
   /** The club's window, auto-confirm and self check-in. */
-  settings: staff.output(checkInSettingsSchema).query(({ ctx }) => {
+  settings: staff.output(checkInSettingsOutput).query(({ ctx }) => {
     if (usesDemoData()) {
       demoViewer(ctx.actor);
       return { ...demoCheckInSettings };
@@ -309,7 +308,7 @@ export const checkInOperatorRouter = router({
 
   setSettings: staff
     .input(checkInSetSettingsInputSchema)
-    .output(checkInSettingsSchema)
+    .output(checkInSettingsOutput)
     .mutation(({ ctx, input }) => {
       const { idempotencyKey, ...patch } = input;
       if (usesDemoData()) {

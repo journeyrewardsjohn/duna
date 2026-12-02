@@ -11,6 +11,7 @@
  * and throws `notImplementedYet` otherwise. No payment provider or app store
  * is called from a stub.
  */
+import { feesQuoteOutput } from "../router-outputs";
 import { feesDemo } from "@duna/core/demo/fees";
 import { TRPCError } from "@trpc/server";
 import type { CurrencyCode } from "@duna/pricing";
@@ -27,7 +28,6 @@ import {
   feesPlatformSummarySchema,
   feesPremiumStateSchema,
   feesQuoteInputSchema,
-  feesQuoteSchema,
   feesStartPremiumInputSchema,
   feesStartPremiumResultSchema,
 } from "../contracts/fees";
@@ -124,7 +124,7 @@ export const feesPlayerRouter = router({
   /** Price a purchase with every fee shown up front; records `pay_fee_quotes`. */
   quote: protectedProcedure
     .input(feesQuoteInputSchema)
-    .output(feesQuoteSchema)
+    .output(feesQuoteOutput)
     .mutation(({ ctx, input }) => {
       if (usesDemoData()) {
         return (

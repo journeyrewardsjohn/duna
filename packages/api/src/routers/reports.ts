@@ -9,18 +9,16 @@
  * for `members:read` actors; a coach's are the people they coach. Read-only;
  * demo mode answers from @duna/core/demo/reports.
  */
+import { reportsOverviewOutput } from "../router-outputs";
 import { log } from "@duna/observability";
 import { organizationProcedure, router } from "../auth";
-import {
-  reportsOverviewInputSchema,
-  reportsOverviewSchema,
-} from "../contracts/reports";
+import { reportsOverviewInputSchema } from "../contracts/reports";
 import { loadReportsOverview } from "../services/reports";
 
 export const reportsOperatorRouter = router({
   overview: organizationProcedure("reports:read")
     .input(reportsOverviewInputSchema)
-    .output(reportsOverviewSchema)
+    .output(reportsOverviewOutput)
     .query(async ({ input, ctx }) => {
       const answer = await loadReportsOverview({
         actor: ctx.actor,

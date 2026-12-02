@@ -14,6 +14,10 @@
  * `notImplementedYet` until B2 lands them. No processor call is ever made
  * from a stub.
  */
+import {
+  payObligationDetailOutput,
+  payObligationsPageOutput,
+} from "../router-outputs";
 import { payDemo } from "@duna/core/demo/pay";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -27,10 +31,8 @@ import {
   payDisputesPageSchema,
   payHoldSchema,
   payMoneyHomeSchema,
-  payObligationDetailSchema,
   payObligationInputSchema,
   payObligationsInputSchema,
-  payObligationsPageSchema,
   payOnboardingSessionSchema,
   payPayoutSettingsSchema,
   payPublishGateInputSchema,
@@ -184,7 +186,7 @@ export const payOperatorRouter = router({
   /** Obligations (one per sold line) with release progress. */
   obligations: read
     .input(payObligationsInputSchema)
-    .output(payObligationsPageSchema)
+    .output(payObligationsPageOutput)
     .query(({ ctx, input }) => {
       if (usesDemoData()) {
         return {
@@ -201,7 +203,7 @@ export const payOperatorRouter = router({
   /** One obligation with its release schedule, delivery events and refunds. */
   obligation: read
     .input(payObligationInputSchema)
-    .output(payObligationDetailSchema)
+    .output(payObligationDetailOutput)
     .query(({ ctx, input }) => {
       if (usesDemoData()) {
         const item = payDemo.obligations.find(

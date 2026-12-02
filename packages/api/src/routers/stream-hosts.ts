@@ -13,6 +13,7 @@
  * `loadStreamHostRules()` (../services/stream-hosts) to the pure
  * `isAllowedStreamHost` from @duna/core.
  */
+import { streamHostChangeOutput } from "../router-outputs";
 import { TRPCError } from "@trpc/server";
 import {
   publicProcedure,
@@ -23,7 +24,6 @@ import {
 import type { ApiActor } from "../context";
 import {
   streamHostAddInputSchema,
-  streamHostChangeSchema,
   streamHostListSchema,
   streamHostRemoveInputSchema,
   streamHostSetActiveInputSchema,
@@ -109,7 +109,7 @@ export const streamHostsAdminRouter = router({
   /** Links from this host become attachable, shown to players and guardians. */
   add: change
     .input(streamHostAddInputSchema)
-    .output(streamHostChangeSchema)
+    .output(streamHostChangeOutput)
     .mutation(({ input, ctx }) =>
       once(ctx, "admin.streamHosts.add", input, () =>
         addStreamHost(writer(ctx), input),
@@ -119,7 +119,7 @@ export const streamHostsAdminRouter = router({
   /** Takes the host off the list; its row and who removed it are kept. */
   remove: change
     .input(streamHostRemoveInputSchema)
-    .output(streamHostChangeSchema)
+    .output(streamHostChangeOutput)
     .mutation(({ input, ctx }) =>
       once(ctx, "admin.streamHosts.remove", input, () =>
         changeStreamHost(writer(ctx), {
@@ -133,7 +133,7 @@ export const streamHostsAdminRouter = router({
   /** Turns a host off (its links stop being accepted and shown) or back on. */
   setActive: change
     .input(streamHostSetActiveInputSchema)
-    .output(streamHostChangeSchema)
+    .output(streamHostChangeOutput)
     .mutation(({ input, ctx }) =>
       once(ctx, "admin.streamHosts.setActive", input, () =>
         changeStreamHost(writer(ctx), {

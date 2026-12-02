@@ -14,6 +14,7 @@
  * procedure logs the path and outcome only). The idempotency record is
  * keyed on the field names and the reason, never on a pasted value.
  */
+import { videoServiceSaveResultOutput } from "../router-outputs";
 import { TRPCError } from "@trpc/server";
 import {
   adminProcedure,
@@ -27,7 +28,6 @@ import {
   videoServiceDisconnectInputSchema,
   videoServiceDisconnectResultSchema,
   videoServiceSaveInputSchema,
-  videoServiceSaveResultSchema,
   videoServiceStatusSchema,
   videoServiceTestInputSchema,
   videoServiceTestResultSchema,
@@ -147,7 +147,7 @@ export const videoServiceAdminRouter = router({
   /** Saves or replaces pasted values, sealed. Returns the field names changed. */
   save: change
     .input(videoServiceSaveInputSchema)
-    .output(videoServiceSaveResultSchema)
+    .output(videoServiceSaveResultOutput)
     .mutation(({ input, ctx }) => {
       const apiToken = input.apiToken?.trim() || undefined;
       const workspaceId = input.workspaceId?.trim() || undefined;
