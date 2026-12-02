@@ -178,14 +178,20 @@ function TeamCard({ team }: { readonly team: MyTeam }) {
             />
           );
           return onRoster ? (
-            <Row
+            // The row's own padding sits outside the card's edge, so the
+            // avatar lines up with the rows that do not open a page.
+            <View
               key={player.personId}
-              leading={avatar}
-              onPress={() =>
-                shell.open("people", { personId: player.personId })
-              }
-              title={player.displayName}
-            />
+              style={{ marginHorizontal: -tokens.space["4"] }}
+            >
+              <Row
+                leading={avatar}
+                onPress={() =>
+                  shell.open("people", { personId: player.personId })
+                }
+                title={player.displayName}
+              />
+            </View>
           ) : (
             <View
               accessibilityLabel={player.displayName}

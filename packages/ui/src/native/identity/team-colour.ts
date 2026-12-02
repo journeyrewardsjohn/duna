@@ -45,7 +45,7 @@ const SPEC: Record<
   },
   tide: {
     name: "Tide",
-    ground: (ramp) => ramp["tide-800"],
+    ground: (ramp) => ramp["tide-900"],
     swatch: (ramp) => ramp["tide-400"],
   },
   reef: {

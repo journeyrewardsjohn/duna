@@ -251,11 +251,12 @@ function Revealed({
   const coaches = coachLines(team);
   // Four teammates a row on a phone, more in a wider pane.
   const columns = pane.width >= 600 ? 6 : 4;
-  const inner = Math.max(
-    240,
-    (pane.width || 390) - 2 * (side.paddingLeft - edges.left) - 32,
+  // The grid's own measured width (0 until the first layout pass).
+  const [gridWidth, setGridWidth] = useState(0);
+  const tile = Math.max(
+    56,
+    Math.floor(((gridWidth || 300) - (columns - 1) * 8) / columns),
   );
-  const tile = Math.floor((inner - (columns - 1) * 8) / columns);
 
   useEffect(() => {
     if (!animate) return;
@@ -337,7 +338,12 @@ function Revealed({
                 {`Your teammates · ${rosterLine(team.players.length)}`}
               </Text>
             </Rise>
-            <View style={[styles.grid, { gap: 8 }]}>
+            <View
+              onLayout={(event) =>
+                setGridWidth(Math.floor(event.nativeEvent.layout.width))
+              }
+              style={[styles.grid, { gap: 8 }]}
+            >
               {shown.map((mate, index) => (
                 <Rise
                   appear={animate}

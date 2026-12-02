@@ -26,7 +26,7 @@ import { tokenEasing } from "../motion/easing";
 import { useReducedMotion } from "../motion/reduced-motion";
 import { verbTiming } from "../motion/timing";
 import { runWithWatchdog, settleValues } from "../motion/watchdog";
-import { Surface, type SurfaceVariant } from "../site/Surface";
+import { isGlassGround, Surface, type SurfaceVariant } from "../site/Surface";
 import { useTheme } from "../theme/ThemeProvider";
 import { sandThrow } from "./sand";
 
@@ -242,7 +242,9 @@ export function OutcomeMoment({
     };
   }, [crossTo, grains, play, reduceMotion, rings, trigger, values]);
 
-  const markColor = useMarkColor();
+  // On the dark grounds the mark is Dune (brand book); on first light, ink.
+  const lightMark = useMarkColor();
+  const markColor = isGlassGround(ground) ? tokens.brand.dune : lightMark;
   const ringColor = tokens.brand.dune;
   const sandTones = [
     tokens.brand.dune,
