@@ -1,0 +1,744 @@
+/**
+ * Tryouts and teams (TEAMS-A), the player's side and Pro's My teams.
+ *
+ * A player procedure answers for the caller or a junior they are the
+ * verified guardian of; someone else's ids answer NOT_FOUND. Nothing here
+ * selects a coach score, a tryout note or a change note: the reads name
+ * their columns, and the output schemas have no field for them.
+ */
+import {
+  getDatabase,
+  getTransactionalDatabase,
+  organizationMemberships,
+  organizationParticipants,
+  organizations,
+  trainingEvents,
+  trainingPrograms,
+  trainingTeamCoaches,
+  trainingTeamNotices,
+  trainingTeamPlayers,
+  trainingTeamResults,
+  trainingTeamSets,
+  trainingTeams,
+  trainingTryoutAttendees,
+  trainingTryouts,
+  venues,
+} from "@duna/db";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notInArray,
+  or,
+} from "drizzle-orm";
+import type { z } from "zod";
+import type {
+  trainingTeamsMyResultsSchema,
+  trainingTeamsMyTeamsSchema,
+  trainingTeamsNoticesSchema,
+  trainingTeamsOpenTryoutSchema,
+  trainingTeamsOpenTryoutsSchema,
+  trainingTeamsPracticeSchema,
+  trainingTeamsRevealSchema,
+  trainingTeamsTeamPageSchema,
+} from "../../contracts/training-teams";
+import type { ApiActor } from "../../context";
+import { noticeTexts } from "./notices";
+import {
+  actingFor,
+  conflict,
+  followedPeople,
+  loadPersonFacts,
+  notFound,
+  staffPersonRef,
+  teammateRef,
+  type TrainingContext,
+} from "./shared";
+
+type TeamPage = z.infer<typeof trainingTeamsTeamPageSchema>;
+type Practice = z.infer<typeof trainingTeamsPracticeSchema>;
+type OpenTryout = z.infer<typeof trainingTeamsOpenTryoutSchema>;
+
+const OPEN_TRYOUT_LIMIT = 30;
+const RESULT_LIMIT = 30;
+const NOTICE_LIMIT = 50;
+const PRACTICE_LIMIT = 5;
+const CLOSED_PROGRAM_STATUSES = ["archived"] as const;
+
+// -------------------------------------------------------------- team page
+
+async function nextPractices(
+  programId: string,
+  now: Date,
+  limit = PRACTICE_LIMIT,
+): Promise<Practice[]> {
+  const rows = await getDatabase()
+    .select({
+      id: trainingEvents.id,
+      title: trainingEvents.title,
+      startsAt: trainingEvents.startsAt,
+      endsAt: trainingEvents.endsAt,
+      timezone: trainingEvents.timezone,
+      venueName: venues.name,
+    })
+    .from(trainingEvents)
+    .leftJoin(venues, eq(venues.id, trainingEvents.venueId))
+    .where(
+      and(
+        eq(trainingEvents.programId, programId),
+        gt(trainingEvents.startsAt, now),
+        ne(trainingEvents.status, "cancelled"),
+      ),
+    )
+    .orderBy(asc(trainingEvents.startsAt))
+    .limit(limit);
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    startsAt: row.startsAt.toISOString(),
+    endsAt: row.endsAt.toISOString(),
+    timezone: row.timezone,
+    ...(row.venueName ? { venueName: row.venueName } : {}),
+  }));
+}
+
+/** The team page of a published, active team. */
+export async function buildTeamPage(
+  teamId: string,
+  now: Date,
+  /** Coaches see full names; players see juniors as "Ada L.". */
+  view: "player" | "coach" = "player",
+): Promise<TeamPage | undefined> {
+  const [row] = await getDatabase()
+    .select({
+      teamId: trainingTeams.id,
+      name: trainingTeams.name,
+      colourKey: trainingTeams.colourKey,
+      programId: trainingPrograms.id,
+      programTitle: trainingPrograms.title,
+      organizationName: organizations.name,
+    })
+    .from(trainingTeams)
+    .innerJoin(trainingTeamSets, eq(trainingTeamSets.id, trainingTeams.setId))
+    .innerJoin(
+      trainingPrograms,
+      eq(trainingPrograms.id, trainingTeamSets.programId),
+    )
+    .innerJoin(
+      organizations,
+      eq(organizations.id, trainingTeams.organizationId),
+    )
+    .where(
+      and(
+        eq(trainingTeams.id, teamId),
+        eq(trainingTeams.status, "active"),
+        eq(trainingTeamSets.status, "published"),
+      ),
+    );
+  if (!row) return undefined;
+  const [coaches, players, practices] = await Promise.all([
+    getDatabase()
+      .select({
+        personId: trainingTeamCoaches.personId,
+        role: trainingTeamCoaches.role,
+      })
+      .from(trainingTeamCoaches)
+      .where(eq(trainingTeamCoaches.teamId, teamId))
+      .orderBy(asc(trainingTeamCoaches.createdAt)),
+    getDatabase()
+      .select({ personId: trainingTeamPlayers.personId })
+      .from(trainingTeamPlayers)
+      .where(eq(trainingTeamPlayers.teamId, teamId))
+      .orderBy(asc(trainingTeamPlayers.createdAt)),
+    nextPractices(row.programId, now),
+  ]);
+  const facts = await loadPersonFacts([
+    ...coaches.map((coach) => coach.personId),
+    ...players.map((player) => player.personId),
+  ]);
+  const head = coaches.find((coach) => coach.role === "head");
+  return {
+    teamId: row.teamId,
+    programId: row.programId,
+    programTitle: row.programTitle,
+    organizationName: row.organizationName,
+    name: row.name,
+    colourKey: row.colourKey as TeamPage["colourKey"],
+    ...(head
+      ? { headCoach: staffPersonRef(facts.get(head.personId), head.personId) }
+      : {}),
+    assistants: coaches
+      .filter((coach) => coach.role === "assistant")
+      .map((coach) =>
+        staffPersonRef(facts.get(coach.personId), coach.personId),
+      ),
+    players: players
+      .map((player) =>
+        view === "coach"
+          ? staffPersonRef(facts.get(player.personId), player.personId)
+          : teammateRef(facts.get(player.personId), player.personId),
+      )
+      .sort((a, b) => a.displayName.localeCompare(b.displayName)),
+    nextPractices: practices,
+  };
+}
+
+export async function teamPage(
+  actor: ApiActor,
+  input: { readonly teamId: string; readonly personId?: string },
+  now: Date,
+): Promise<TeamPage> {
+  const people = input.personId
+    ? [(await actingFor(actor, input.personId)).personId]
+    : await followedPeople(actor);
+  const [member] = await getDatabase()
+    .select({ personId: trainingTeamPlayers.personId })
+    .from(trainingTeamPlayers)
+    .where(
+      and(
+        eq(trainingTeamPlayers.teamId, input.teamId),
+        inArray(trainingTeamPlayers.personId, people),
+      ),
+    )
+    .limit(1);
+  const page = member ? await buildTeamPage(input.teamId, now) : undefined;
+  if (!page) notFound("This team was not found.");
+  return page;
+}
+
+// ----------------------------------------------------------------- results
+
+export async function myResults(
+  actor: ApiActor,
+): Promise<z.infer<typeof trainingTeamsMyResultsSchema>> {
+  const people = await followedPeople(actor);
+  const rows = await getDatabase()
+    .select({
+      resultId: trainingTeamResults.id,
+      personId: trainingTeamResults.personId,
+      outcome: trainingTeamResults.outcome,
+      teamId: trainingTeamResults.teamId,
+      openedAt: trainingTeamResults.openedAt,
+      notifiedAt: trainingTeamResults.notifiedAt,
+      publishedAt: trainingTeamSets.publishedAt,
+      programId: trainingPrograms.id,
+      programTitle: trainingPrograms.title,
+      organizationName: organizations.name,
+    })
+    .from(trainingTeamResults)
+    .innerJoin(
+      trainingTeamSets,
+      eq(trainingTeamSets.id, trainingTeamResults.setId),
+    )
+    .innerJoin(
+      trainingPrograms,
+      eq(trainingPrograms.id, trainingTeamSets.programId),
+    )
+    .innerJoin(
+      organizations,
+      eq(organizations.id, trainingTeamResults.organizationId),
+    )
+    .where(
+      and(
+        inArray(trainingTeamResults.personId, people),
+        eq(trainingTeamResults.visible, true),
+        isNull(trainingTeamResults.withdrawnAt),
+        eq(trainingTeamSets.status, "published"),
+      ),
+    )
+    .orderBy(desc(trainingTeamResults.notifiedAt))
+    .limit(RESULT_LIMIT);
+  const facts = await loadPersonFacts(rows.map((row) => row.personId));
+  return {
+    items: rows.map((row) => {
+      const opened = row.outcome === "made" && row.openedAt !== null;
+      return {
+        resultId: row.resultId,
+        programId: row.programId,
+        programTitle: row.programTitle,
+        organizationName: row.organizationName,
+        person: {
+          personId: row.personId,
+          displayName: facts.get(row.personId)?.displayName ?? "Player",
+        },
+        actingAsGuardian: row.personId !== actor.personId,
+        state:
+          row.outcome === "not-placed"
+            ? "not-placed"
+            : opened
+              ? "opened"
+              : "sealed",
+        publishedAt: (
+          row.publishedAt ??
+          row.notifiedAt ??
+          new Date(0)
+        ).toISOString(),
+        ...(opened && row.teamId ? { teamId: row.teamId } : {}),
+      };
+    }),
+  };
+}
+
+/** Opens (or replays) a result; the first open records `opened_at`. */
+export async function openResult(
+  actor: ApiActor,
+  resultId: string,
+  now: Date,
+): Promise<z.infer<typeof trainingTeamsRevealSchema>> {
+  const people = await followedPeople(actor);
+  const [row] = await getDatabase()
+    .select({
+      id: trainingTeamResults.id,
+      personId: trainingTeamResults.personId,
+      outcome: trainingTeamResults.outcome,
+      teamId: trainingTeamResults.teamId,
+      openedAt: trainingTeamResults.openedAt,
+      programTitle: trainingPrograms.title,
+      organizationName: organizations.name,
+      notPlacedNote: trainingTeamSets.notPlacedNote,
+      nextProgramId: trainingTeamSets.notPlacedNextProgramId,
+    })
+    .from(trainingTeamResults)
+    .innerJoin(
+      trainingTeamSets,
+      eq(trainingTeamSets.id, trainingTeamResults.setId),
+    )
+    .innerJoin(
+      trainingPrograms,
+      eq(trainingPrograms.id, trainingTeamSets.programId),
+    )
+    .innerJoin(
+      organizations,
+      eq(organizations.id, trainingTeamResults.organizationId),
+    )
+    .where(
+      and(
+        eq(trainingTeamResults.id, resultId),
+        inArray(trainingTeamResults.personId, people),
+        eq(trainingTeamResults.visible, true),
+        isNull(trainingTeamResults.withdrawnAt),
+        eq(trainingTeamSets.status, "published"),
+      ),
+    );
+  if (!row) notFound("This result was not found.");
+  const facts = await loadPersonFacts([row.personId]);
+  const person = {
+    personId: row.personId,
+    displayName: facts.get(row.personId)?.displayName ?? "Player",
+  };
+  if (row.outcome === "not-placed") {
+    const [next] = row.nextProgramId
+      ? await getDatabase()
+          .select({ id: trainingPrograms.id, title: trainingPrograms.title })
+          .from(trainingPrograms)
+          .where(eq(trainingPrograms.id, row.nextProgramId))
+      : [];
+    return {
+      outcome: "not-placed",
+      resultId: row.id,
+      person,
+      programTitle: row.programTitle,
+      organizationName: row.organizationName,
+      note: row.notPlacedNote ?? "",
+      ...(next
+        ? { nextProgram: { programId: next.id, title: next.title } }
+        : {}),
+    };
+  }
+  const team = row.teamId ? await buildTeamPage(row.teamId, now) : undefined;
+  if (!team) notFound("This result was not found.");
+  if (!row.openedAt) {
+    await getDatabase()
+      .update(trainingTeamResults)
+      .set({ openedAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(trainingTeamResults.id, row.id),
+          isNull(trainingTeamResults.openedAt),
+        ),
+      );
+  }
+  const [firstPractice] = team.nextPractices;
+  return {
+    outcome: "made",
+    resultId: row.id,
+    person,
+    team,
+    ...(firstPractice ? { firstPractice } : {}),
+  };
+}
+
+// ---------------------------------------------------------------- tryouts
+
+async function clubsOf(personIds: readonly string[]): Promise<string[]> {
+  const [participants, members] = await Promise.all([
+    getDatabase()
+      .select({ organizationId: organizationParticipants.organizationId })
+      .from(organizationParticipants)
+      .where(
+        and(
+          inArray(organizationParticipants.personId, [...personIds]),
+          eq(organizationParticipants.status, "active"),
+        ),
+      ),
+    getDatabase()
+      .select({ organizationId: organizationMemberships.organizationId })
+      .from(organizationMemberships)
+      .where(
+        and(
+          inArray(organizationMemberships.personId, [...personIds]),
+          eq(organizationMemberships.active, true),
+        ),
+      ),
+  ]);
+  return [
+    ...new Set([
+      ...participants.map((row) => row.organizationId),
+      ...members.map((row) => row.organizationId),
+    ]),
+  ];
+}
+
+/**
+ * Tryouts the caller (and juniors they act for) can sign up for: open and
+ * not over, in their clubs, or of one program when `programId` is given
+ * (the program page). Tryouts they are already on stay listed.
+ */
+export async function openTryouts(
+  actor: ApiActor,
+  input: { readonly programId?: string },
+  now: Date,
+): Promise<z.infer<typeof trainingTeamsOpenTryoutsSchema>> {
+  const people = await followedPeople(actor);
+  const signedUpTryouts = await getDatabase()
+    .select({ tryoutId: trainingTryoutAttendees.tryoutId })
+    .from(trainingTryoutAttendees)
+    .where(inArray(trainingTryoutAttendees.personId, people));
+  const mine = signedUpTryouts.map((row) => row.tryoutId);
+  const clubs = input.programId ? [] : await clubsOf(people);
+  if (!input.programId && clubs.length === 0 && mine.length === 0) {
+    return { items: [] };
+  }
+  const scope = input.programId
+    ? eq(trainingTryouts.programId, input.programId)
+    : or(
+        clubs.length
+          ? inArray(trainingTryouts.organizationId, clubs)
+          : undefined,
+        mine.length ? inArray(trainingTryouts.id, mine) : undefined,
+      );
+  const rows = await getDatabase()
+    .select({
+      tryout: trainingTryouts,
+      programTitle: trainingPrograms.title,
+      timezone: trainingPrograms.timezone,
+      organizationName: organizations.name,
+      venueName: venues.name,
+    })
+    .from(trainingTryouts)
+    .innerJoin(
+      trainingPrograms,
+      eq(trainingPrograms.id, trainingTryouts.programId),
+    )
+    .innerJoin(
+      organizations,
+      eq(organizations.id, trainingTryouts.organizationId),
+    )
+    .leftJoin(venues, eq(venues.id, trainingTryouts.venueId))
+    .where(
+      and(
+        scope,
+        eq(trainingTryouts.status, "scheduled"),
+        gt(trainingTryouts.endsAt, now),
+        isNull(trainingPrograms.cancelledAt),
+        notInArray(trainingPrograms.status, [...CLOSED_PROGRAM_STATUSES]),
+        mine.length
+          ? or(
+              eq(trainingTryouts.signupOpen, true),
+              inArray(trainingTryouts.id, mine),
+            )
+          : eq(trainingTryouts.signupOpen, true),
+      ),
+    )
+    .orderBy(asc(trainingTryouts.startsAt))
+    .limit(OPEN_TRYOUT_LIMIT);
+  return { items: await withPeople(rows, people, actor.personId) };
+}
+
+async function withPeople(
+  rows: readonly {
+    tryout: typeof trainingTryouts.$inferSelect;
+    programTitle: string;
+    timezone: string;
+    organizationName: string;
+    venueName: string | null;
+  }[],
+  people: readonly string[],
+  selfId: string,
+): Promise<OpenTryout[]> {
+  if (rows.length === 0) return [];
+  const [signups, facts] = await Promise.all([
+    getDatabase()
+      .select({
+        tryoutId: trainingTryoutAttendees.tryoutId,
+        personId: trainingTryoutAttendees.personId,
+      })
+      .from(trainingTryoutAttendees)
+      .where(
+        and(
+          inArray(
+            trainingTryoutAttendees.tryoutId,
+            rows.map((row) => row.tryout.id),
+          ),
+          inArray(trainingTryoutAttendees.personId, [...people]),
+        ),
+      ),
+    loadPersonFacts(people),
+  ]);
+  const signed = new Set(
+    signups.map((row) => `${row.tryoutId}:${row.personId}`),
+  );
+  return rows.map(({ tryout, ...row }) => ({
+    id: tryout.id,
+    programId: tryout.programId,
+    programTitle: row.programTitle,
+    organizationName: row.organizationName,
+    title: tryout.title,
+    startsAt: tryout.startsAt.toISOString(),
+    endsAt: tryout.endsAt.toISOString(),
+    timezone: row.timezone,
+    ...(row.venueName ? { venueName: row.venueName } : {}),
+    ...(tryout.placeNote ? { placeNote: tryout.placeNote } : {}),
+    ...(tryout.note ? { note: tryout.note } : {}),
+    signupOpen: tryout.signupOpen,
+    people: people.map((personId) => ({
+      personId,
+      displayName: facts.get(personId)?.displayName ?? "Player",
+      self: personId === selfId,
+      signedUp: signed.has(`${tryout.id}:${personId}`),
+    })),
+  }));
+}
+
+async function tryoutForPlayer(actor: ApiActor, tryoutId: string, now: Date) {
+  const people = await followedPeople(actor);
+  const [row] = await getDatabase()
+    .select({
+      tryout: trainingTryouts,
+      programTitle: trainingPrograms.title,
+      timezone: trainingPrograms.timezone,
+      organizationName: organizations.name,
+      venueName: venues.name,
+      programCancelledAt: trainingPrograms.cancelledAt,
+    })
+    .from(trainingTryouts)
+    .innerJoin(
+      trainingPrograms,
+      eq(trainingPrograms.id, trainingTryouts.programId),
+    )
+    .innerJoin(
+      organizations,
+      eq(organizations.id, trainingTryouts.organizationId),
+    )
+    .leftJoin(venues, eq(venues.id, trainingTryouts.venueId))
+    .where(eq(trainingTryouts.id, tryoutId));
+  if (!row) notFound("This tryout was not found.");
+  const { programCancelledAt, ...rest } = row;
+  return {
+    row: rest,
+    people,
+    ended: row.tryout.endsAt <= now,
+    programCancelledAt,
+  };
+}
+
+/** Sign up yourself, or a junior you are the verified guardian of. */
+export async function signUp(
+  actor: ApiActor,
+  input: { readonly tryoutId: string; readonly personId?: string },
+  now: Date,
+): Promise<OpenTryout> {
+  const target = await actingFor(actor, input.personId);
+  const { row, people, ended, programCancelledAt } = await tryoutForPlayer(
+    actor,
+    input.tryoutId,
+    now,
+  );
+  if (
+    row.tryout.status !== "scheduled" ||
+    !row.tryout.signupOpen ||
+    ended ||
+    programCancelledAt
+  ) {
+    conflict("Sign-up for this tryout is closed.");
+  }
+  await getTransactionalDatabase()
+    .insert(trainingTryoutAttendees)
+    .values({
+      tryoutId: row.tryout.id,
+      organizationId: row.tryout.organizationId,
+      personId: target.personId,
+      source: target.asGuardian ? "guardian" : "self",
+      addedByPersonId: actor.personId,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoNothing();
+  const [tryout] = await withPeople([row], people, actor.personId);
+  return tryout!;
+}
+
+/** Withdraw before staff mark attendance. */
+export async function withdraw(
+  actor: ApiActor,
+  input: { readonly tryoutId: string; readonly personId?: string },
+  now: Date,
+): Promise<OpenTryout> {
+  const target = await actingFor(actor, input.personId);
+  const { row, people } = await tryoutForPlayer(actor, input.tryoutId, now);
+  const [existing] = await getDatabase()
+    .select({ attendance: trainingTryoutAttendees.attendance })
+    .from(trainingTryoutAttendees)
+    .where(
+      and(
+        eq(trainingTryoutAttendees.tryoutId, row.tryout.id),
+        eq(trainingTryoutAttendees.personId, target.personId),
+      ),
+    );
+  if (existing && existing.attendance !== "unmarked") {
+    conflict("Attendance is already recorded; ask the club to change it.");
+  }
+  if (existing) {
+    await getTransactionalDatabase()
+      .delete(trainingTryoutAttendees)
+      .where(
+        and(
+          eq(trainingTryoutAttendees.tryoutId, row.tryout.id),
+          eq(trainingTryoutAttendees.personId, target.personId),
+          eq(trainingTryoutAttendees.attendance, "unmarked"),
+        ),
+      );
+  }
+  const [tryout] = await withPeople([row], people, actor.personId);
+  return tryout!;
+}
+
+// ----------------------------------------------------------------- notices
+
+export async function myNotices(
+  actor: ApiActor,
+): Promise<z.infer<typeof trainingTeamsNoticesSchema>> {
+  const rows = await getDatabase()
+    .select()
+    .from(trainingTeamNotices)
+    .where(eq(trainingTeamNotices.recipientPersonId, actor.personId))
+    .orderBy(desc(trainingTeamNotices.createdAt))
+    .limit(NOTICE_LIMIT);
+  // A notice about a result that was withdrawn no longer points anywhere.
+  const withdrawn = new Set(
+    (rows.some((row) => row.resultId)
+      ? await getDatabase()
+          .select({ id: trainingTeamResults.id })
+          .from(trainingTeamResults)
+          .where(
+            and(
+              inArray(
+                trainingTeamResults.id,
+                rows.flatMap((row) => (row.resultId ? [row.resultId] : [])),
+              ),
+              or(
+                eq(trainingTeamResults.visible, false),
+                isNotNull(trainingTeamResults.withdrawnAt),
+              ),
+            ),
+          )
+      : []
+    ).map((row) => row.id),
+  );
+  const visible = rows.filter(
+    (row) => !row.resultId || !withdrawn.has(row.resultId),
+  );
+  const texts = await noticeTexts(visible);
+  return {
+    items: visible.map((row) => ({
+      id: row.id,
+      kind: row.kind as "results" | "moved" | "coach-changed",
+      ...texts.get(row.id)!,
+      aboutPersonId: row.aboutPersonId,
+      ...(row.resultId ? { resultId: row.resultId } : {}),
+      ...(row.kind !== "results" && row.teamId ? { teamId: row.teamId } : {}),
+      createdAt: row.createdAt.toISOString(),
+      ...(row.readAt ? { readAt: row.readAt.toISOString() } : {}),
+    })),
+  };
+}
+
+export async function readNotice(
+  actor: ApiActor,
+  noticeId: string,
+  now: Date,
+): Promise<{ readonly read: boolean }> {
+  const rows = await getDatabase()
+    .update(trainingTeamNotices)
+    .set({ readAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(trainingTeamNotices.id, noticeId),
+        eq(trainingTeamNotices.recipientPersonId, actor.personId),
+        isNull(trainingTeamNotices.readAt),
+      ),
+    )
+    .returning({ id: trainingTeamNotices.id });
+  if (rows.length === 0) {
+    const [exists] = await getDatabase()
+      .select({ id: trainingTeamNotices.id })
+      .from(trainingTeamNotices)
+      .where(
+        and(
+          eq(trainingTeamNotices.id, noticeId),
+          eq(trainingTeamNotices.recipientPersonId, actor.personId),
+        ),
+      );
+    if (!exists) notFound("This notice was not found.");
+  }
+  return { read: true };
+}
+
+// --------------------------------------------------------------- Pro (coach)
+
+/** Published teams the caller coaches in this organisation. */
+export async function myTeams(
+  context: TrainingContext,
+): Promise<z.infer<typeof trainingTeamsMyTeamsSchema>> {
+  const rows = await getDatabase()
+    .select({
+      teamId: trainingTeamCoaches.teamId,
+      role: trainingTeamCoaches.role,
+    })
+    .from(trainingTeamCoaches)
+    .innerJoin(trainingTeams, eq(trainingTeams.id, trainingTeamCoaches.teamId))
+    .innerJoin(trainingTeamSets, eq(trainingTeamSets.id, trainingTeams.setId))
+    .where(
+      and(
+        eq(trainingTeamCoaches.personId, context.actor.personId),
+        eq(trainingTeams.organizationId, context.organizationId),
+        eq(trainingTeamSets.status, "published"),
+      ),
+    )
+    .limit(30);
+  const pages = await Promise.all(
+    rows.map(async (row) => {
+      const page = await buildTeamPage(row.teamId, context.now, "coach");
+      return page
+        ? { ...page, role: row.role as "head" | "assistant" }
+        : undefined;
+    }),
+  );
+  return { items: pages.filter((page) => page !== undefined) };
+}

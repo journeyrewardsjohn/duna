@@ -13360,3 +13360,5 @@ export * from "./schema/brand";
 export * from "./schema/platform-secrets";
 // CONNECT: "Sign in with Duna" for a club's own website.
 export * from "./schema/connect";
+// TEAMS-A: tryouts, program teams, results (the reveal), changes, notices.
+export * from "./schema/training-teams";

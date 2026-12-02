@@ -981,6 +981,13 @@
       "when": 1796174977640,
       "tag": "0139_duna_connect",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1796233394399,
+      "tag": "0140_training_teams",
+      "breakpoints": true
     }
   ]
 }

@@ -32,6 +32,10 @@
     {
       "path": "/api/cron/arrival-retention",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/training-teams",
+      "schedule": "*/5 * * * *"
     }
   ]
 }
