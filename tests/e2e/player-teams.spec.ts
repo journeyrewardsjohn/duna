@@ -3,24 +3,21 @@ import { expectAccessible } from "./personas/support/a11y";
 
 /**
  * Tryouts and teams on the Player web (TEAMS-WEB, docs/plan/tryouts-teams.md).
- * Demo mode: the demo player (Mara Lewis) has one sealed result for
- * "Sunset Juniors 16U" and made Tide; one "second look" tryout is open. The
- * test-only `duna-demo-result=not-placed` turns that result into one where
- * she was not placed (never on production; components/player/teams/teams-data.ts).
+ * Demo mode (`@duna/core/demo/training-teams`): the demo player (Mara
+ * Lewis) has a sealed result for "Fall competition build", where she made
+ * Tide, and an older one for "Summer elite", where she was not placed; one
+ * "second look" tryout is open.
  */
 const webBaseUrl =
   process.env.PLAYWRIGHT_BASE_URL ??
   `http://127.0.0.1:${process.env.PLAYWRIGHT_WEB_PORT ?? "3000"}`;
 
-async function signIn(page: Page, extra: Record<string, string> = {}) {
-  await page.context().addCookies([
-    { name: "duna-demo-persona", value: "player", url: webBaseUrl },
-    ...Object.entries(extra).map(([name, value]) => ({
-      name,
-      value,
-      url: webBaseUrl,
-    })),
-  ]);
+async function signIn(page: Page) {
+  await page
+    .context()
+    .addCookies([
+      { name: "duna-demo-persona", value: "player", url: webBaseUrl },
+    ]);
   const octet = () => Math.floor(Math.random() * 250) + 1;
   await page.setExtraHTTPHeaders({
     "x-forwarded-for": `10.${octet()}.${octet()}.${octet()}`,
@@ -50,7 +47,7 @@ test("the sealed card opens to the reveal, and the reveal leads to the team page
   await expect(page.getByText(/Tide/)).toHaveCount(0);
   // The open tryout, with its day, time and place, and Sign up.
   await expect(
-    page.getByRole("heading", { name: "Sunset Juniors 16U second look" }),
+    page.getByRole("heading", { name: "Fall competition build second look" }),
   ).toBeVisible();
   await expect(page.getByText("Courts 1–4, north of the pier")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign up" })).toBeVisible();
@@ -133,7 +130,7 @@ test("under reduced motion the reveal shows everything at once", async ({
 test("not placed: a plain page with the club's note and the next step, no seal and no rings", async ({
   page,
 }) => {
-  await signIn(page, { "duna-demo-result": "not-placed" });
+  await signIn(page);
   await page.goto("/app/teams");
   await page.getByRole("link", { name: "Read the result" }).click();
   await expect(
@@ -146,9 +143,10 @@ test("not placed: a plain page with the club's note and the next step, no seal a
     page.getByRole("heading", { name: /A note from / }),
   ).toBeVisible();
   await expect(page.getByText(/Thank you for trying out/)).toBeVisible();
+  await expect(page.getByText("Spring juniors", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("Sunset Development", { exact: true }),
-  ).toBeVisible();
+    page.getByRole("link", { name: "Message coach" }),
+  ).toHaveAttribute("href", "/app/messages?club=south-bay-volleyball");
   await expect(page.getByText("Teams are out.")).toHaveCount(0);
   await expect(page.locator(".td-outcome")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /share/i })).toHaveCount(0);

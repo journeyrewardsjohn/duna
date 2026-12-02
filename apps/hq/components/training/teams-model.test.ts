@@ -153,6 +153,18 @@ describe("teams model", () => {
     expect(quiet.sentence).toMatch(/not the 5/);
   });
 
+  it("says how many verified guardians are told when the check counts them", () => {
+    expect(
+      publishAudience(draft, { count: 5, notify: true }, 23).sentence,
+    ).toMatch(/and 23 verified guardians of the juniors among them\.$/);
+    expect(
+      publishAudience(draft, { count: 5, notify: false }, 1).sentence,
+    ).toMatch(/and 1 verified guardian of the juniors/);
+    expect(
+      publishAudience(draft, { count: 5, notify: false }, 0).sentence,
+    ).toMatch(/No junior among them has a verified guardian/);
+  });
+
   it("takes a publish time between a minute and 90 days ahead", () => {
     const now = Date.parse("2026-12-02T18:00:00Z");
     expect(publishTimeProblem(undefined, now)).toMatch(/Choose/);

@@ -7,7 +7,6 @@
  * page never grants that itself.
  */
 import { revalidatePath } from "next/cache";
-import { getAppSession } from "@/components/app-shell/session";
 import { getServerCaller } from "@/lib/api";
 import type { ActionResult } from "../action-result";
 import { runAction } from "../server-action";
@@ -45,7 +44,7 @@ export async function openResultAction(input: {
   readonly resultId: string;
 }): Promise<ActionResult<Reveal>> {
   return runAction("web.teams.open_result_failed", async () => {
-    const reveal = await openResult(await getAppSession(), input);
+    const reveal = await openResult(input);
     revalidatePath(TEAMS_PATH);
     return reveal;
   });

@@ -1,7 +1,9 @@
 import {
   trainingTeamsDemo as demo,
   trainingTeamsDemoIds,
+  trainingTeamsDemoPreview,
 } from "@duna/core/demo/training-teams";
+import { trainingProgramsDemoIds } from "@duna/core/demo/training-programs";
 import { describe, expect, it, vi } from "vitest";
 import { createApiContext, createDemoActor } from "../context";
 import { createCaller } from "../router";
@@ -14,6 +16,7 @@ import {
   trainingTeamsNoticesSchema,
   trainingTeamsOpenTryoutsSchema,
   trainingTeamsPublishCheckSchema,
+  trainingTeamsRevealPreviewSchema,
   trainingTeamsRevealSchema,
   trainingTeamsScoreSchema,
   trainingTeamsTeamPageSchema,
@@ -34,11 +37,30 @@ describe("training-teams demo fixtures", () => {
     trainingTeamsOpenTryoutsSchema.parse(demo.openTryouts);
     trainingTeamsMyResultsSchema.parse(demo.myResults);
     trainingTeamsRevealSchema.parse(demo.reveal);
+    trainingTeamsRevealSchema.parse(demo.notPlacedReveal);
+    trainingTeamsRevealPreviewSchema.parse(
+      trainingTeamsDemoPreview(
+        demo.draft.teams[1]!.players[0]!.person.personId,
+      ),
+    );
     trainingTeamsTeamPageSchema.parse(demo.teamPage);
     trainingTeamsNoticesSchema.parse(demo.notices);
   });
 
-  it("hold the Sunset Juniors 16U numbers", () => {
+  it("sit on the training programs' demo programs", () => {
+    expect(trainingTeamsDemoIds.program).toBe(
+      trainingProgramsDemoIds.activeProgram,
+    );
+    expect(demo.notPlacedReveal.nextProgram.programId).toBe(
+      trainingProgramsDemoIds.draftProgram,
+    );
+    expect(demo.myResults.items.map((card) => card.state)).toEqual([
+      "sealed",
+      "not-placed",
+    ]);
+  });
+
+  it("hold the Fall competition build numbers", () => {
     expect(demo.tryout.counts).toEqual({
       signedUp: 27,
       attended: 24,
@@ -87,6 +109,24 @@ describe("training-teams router in demo mode", () => {
       programId: trainingTeamsDemoIds.program,
     });
     expect(draft.status).toBe("draft");
+    // A second change, sent with the version the first returned, saves too.
+    const first = await operator.renameTeam({
+      programId: trainingTeamsDemoIds.program,
+      version: draft.version,
+      teamId: trainingTeamsDemoIds.tide,
+      name: "Tide Blue",
+    });
+    expect(first.outcome).toBe("saved");
+    const second = await operator.renameTeam({
+      programId: trainingTeamsDemoIds.program,
+      version: first.draft.version,
+      teamId: trainingTeamsDemoIds.tide,
+      name: "Tide",
+    });
+    expect(second).toMatchObject({
+      outcome: "saved",
+      draft: { version: draft.version + 2 },
+    });
     const stale = await operator.renameTeam({
       programId: trainingTeamsDemoIds.program,
       version: draft.version - 1,
@@ -94,6 +134,16 @@ describe("training-teams router in demo mode", () => {
       name: "Tide Blue",
     });
     expect(stale.outcome).toBe("stale");
+    const check = await operator.publishCheck({
+      programId: trainingTeamsDemoIds.program,
+    });
+    expect(check.guardians).toEqual({ placed: 18, withNotPlaced: 23 });
+    const preview = await operator.previewReveal({
+      programId: trainingTeamsDemoIds.program,
+      personId: demo.draft.teams[1]!.players[0]!.person.personId,
+    });
+    expect(preview.team.name).toBe("Swell");
+    expect(JSON.stringify(preview)).not.toMatch(/"(score|averageScore|note)"/);
     const published = await operator.publishNow({
       programId: trainingTeamsDemoIds.program,
       version: draft.version,
@@ -109,6 +159,14 @@ describe("training-teams router in demo mode", () => {
     expect(reveal.outcome).toBe("made");
     const page = await player.teamPage({ teamId: trainingTeamsDemoIds.tide });
     expect(page.headCoach?.displayName).toBe("Maya Rivera");
+    expect(page.resultId).toBe(trainingTeamsDemoIds.result);
+    const notPlaced = await player.openResult({
+      resultId: trainingTeamsDemoIds.notPlacedResult,
+    });
+    expect(notPlaced).toMatchObject({
+      outcome: "not-placed",
+      club: { slug: expect.any(String) },
+    });
     expect(JSON.stringify(await player.openTryouts({}))).not.toMatch(/score/i);
   });
 });

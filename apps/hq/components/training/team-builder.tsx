@@ -1,5 +1,6 @@
 "use client";
 
+import type { TrainingTeamsRevealPreview } from "@duna/api";
 import { Icon } from "@duna/ui/icons";
 import {
   Avatar,
@@ -9,6 +10,7 @@ import {
   DialogClose,
   DialogContent,
   EmptyResults,
+  ErrorState,
   errorToast,
   Field,
   Input,
@@ -23,6 +25,7 @@ import {
   RadioOption,
   SearchField,
   Select,
+  Skeleton,
   Textarea,
   toast,
   useAction,
@@ -40,6 +43,7 @@ import {
 } from "react";
 import {
   draftWriteAction,
+  revealPreviewAction,
   teamChangesAction,
   unschedulePublishAction,
 } from "@/app/(next)/(hq)/training/teams-actions";
@@ -67,7 +71,6 @@ import {
   savedAtWords,
   scoreWords,
   teamColours,
-  teammateName,
   teamOfPlayer,
   whenWords,
   whoIsTold,
@@ -79,11 +82,6 @@ const report = reportFailure("hq.training_teams.write_failed");
 export interface CoachOption {
   readonly personId: string;
   readonly displayName: string;
-}
-
-export interface PracticeWords {
-  readonly when: string;
-  readonly where?: string;
 }
 
 type SaveState =
@@ -307,7 +305,6 @@ export function TeamBuilder({
   changes: initialChanges,
   changesFailed = false,
   coaches,
-  firstPractice,
   nextPrograms,
 }: {
   readonly initial: Draft;
@@ -315,7 +312,6 @@ export function TeamBuilder({
   /** The history could not be read (the builder still works). */
   readonly changesFailed?: boolean;
   readonly coaches: readonly CoachOption[];
-  readonly firstPractice?: PracticeWords;
   readonly nextPrograms: readonly { id: string; title: string }[];
 }) {
   const { draft, save, write, replace, version } = useDraftWriter(initial);
@@ -732,7 +728,6 @@ export function TeamBuilder({
       />
       <RevealPreview
         draft={draft}
-        firstPractice={firstPractice}
         onClose={() => setPreviewing(false)}
         open={previewing}
       />
@@ -1448,23 +1443,70 @@ function RemoveDialog({
   );
 }
 
+type PreviewState =
+  | { readonly state: "loading" }
+  | { readonly state: "ok"; readonly data: TrainingTeamsRevealPreview }
+  | {
+      readonly state: "failed";
+      readonly message: string;
+      readonly reference?: string;
+    };
+
+/**
+ * "Preview the reveal": what the chosen placed player would see, read from
+ * the saved draft (`previewReveal`), so it is the player's own view:
+ * juniors as "Ada L.", the program's next practice.
+ */
 function RevealPreview({
   open,
   draft,
-  firstPractice,
   onClose,
 }: {
   readonly open: boolean;
   readonly draft: Draft;
-  readonly firstPractice?: PracticeWords;
   readonly onClose: () => void;
 }) {
   const placed = draft.teams.flatMap((team) =>
     team.players.map((player) => ({ player, team })),
   );
   const [chosen, setChosen] = useState<string | undefined>();
+  const [attempt, setAttempt] = useState(0);
+  const [preview, setPreview] = useState<PreviewState>({ state: "loading" });
   const pick =
     placed.find((item) => item.player.person.personId === chosen) ?? placed[0];
+  const personId = pick?.player.person.personId;
+
+  useEffect(() => {
+    if (!open || !personId) return;
+    let live = true;
+    setPreview({ state: "loading" });
+    void revealPreviewAction({ programId: draft.programId, personId })
+      .then((result) => {
+        if (!live) return;
+        setPreview(
+          result.ok
+            ? { state: "ok", data: result.data }
+            : {
+                state: "failed",
+                message: result.message,
+                ...(result.reference ? { reference: result.reference } : {}),
+              },
+        );
+      })
+      .catch(() => {
+        if (live) {
+          setPreview({
+            state: "failed",
+            message:
+              "Could not reach Duna. Check the connection and try again.",
+          });
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, [attempt, draft.programId, draft.version, open, personId]);
+
   return (
     <Dialog
       holdsInput={false}
@@ -1490,11 +1532,21 @@ function RevealPreview({
                   value={pick.player.person.personId}
                 />
               </Field>
-              <RevealCard
-                firstPractice={firstPractice}
-                player={pick.player}
-                team={pick.team}
-              />
+              {preview.state === "loading" ? (
+                <div aria-busy="true" role="status">
+                  <Skeleton kind="lines" label="Reading the reveal" lines={4} />
+                </div>
+              ) : preview.state === "failed" ? (
+                <ErrorState
+                  compact
+                  message={preview.message}
+                  onRetry={() => setAttempt((n) => n + 1)}
+                  reference={preview.reference}
+                  title="Could not show the preview"
+                />
+              ) : (
+                <RevealCard preview={preview.data} />
+              )}
               {draft.status !== "published" ? (
                 <p className="tr-quiet">Nothing is sent until you publish.</p>
               ) : null}
@@ -1512,30 +1564,22 @@ function RevealPreview({
 }
 
 function RevealCard({
-  player,
-  team,
-  firstPractice,
+  preview,
 }: {
-  readonly player: DraftPlayer;
-  readonly team: DraftTeam;
-  readonly firstPractice?: PracticeWords;
+  readonly preview: TrainingTeamsRevealPreview;
 }) {
-  const head = headCoachOf(team);
-  const assistants = team.coaches.filter((coach) => coach.role === "assistant");
+  const { team, person, firstPractice } = preview;
   const teammates = team.players
-    .filter((item) => item.person.personId !== player.person.personId)
-    .map((item) => teammateName(item.person, item.isMinor))
-    .sort((a, b) => a.localeCompare(b));
+    .filter((item) => item.personId !== person.personId)
+    .map((item) => item.displayName);
   const colour = colourOf(team.colourKey);
   return (
     <article
-      aria-label={`What ${player.person.displayName} sees`}
+      aria-label={`What ${person.displayName} sees`}
       className="tt-reveal"
       style={{ "--tt-team": colour.token } as CSSProperties}
     >
-      <p className="tt-reveal__eyebrow">
-        {`${player.person.displayName}, you made`}
-      </p>
+      <p className="tt-reveal__eyebrow">{`${person.displayName}, you made`}</p>
       <p className="tt-reveal__team">
         <span aria-hidden="true" className="tt-swatch" />
         {team.name}
@@ -1543,13 +1587,13 @@ function RevealCard({
       <dl className="tt-reveal__facts">
         <div>
           <dt>Head coach</dt>
-          <dd>{head?.person.displayName ?? "Not set yet"}</dd>
+          <dd>{team.headCoach?.displayName ?? "Not set yet"}</dd>
         </div>
-        {assistants.length > 0 ? (
+        {team.assistants.length > 0 ? (
           <div>
-            <dt>{assistants.length === 1 ? "Assistant" : "Assistants"}</dt>
+            <dt>{team.assistants.length === 1 ? "Assistant" : "Assistants"}</dt>
             <dd>
-              {assistants.map((coach) => coach.person.displayName).join(", ")}
+              {team.assistants.map((coach) => coach.displayName).join(", ")}
             </dd>
           </div>
         ) : null}
@@ -1561,7 +1605,10 @@ function RevealCard({
           <dt>First practice</dt>
           <dd className="tt-num-line">
             {firstPractice
-              ? [firstPractice.when, firstPractice.where]
+              ? [
+                  `${whenWords(firstPractice.startsAt, firstPractice.timezone)} ${zoneName(firstPractice.timezone, new Date(firstPractice.startsAt))}`,
+                  firstPractice.venueName,
+                ]
                   .filter(Boolean)
                   .join(" · ")
               : "Nothing on the program's calendar yet"}

@@ -25,13 +25,15 @@ export type Practice = TeamPage["nextPractices"][number];
 
 function formatIn(
   iso: string,
-  timeZone: string,
+  /** Absent: the device's zone. */
+  timeZone: string | undefined,
   options: Intl.DateTimeFormatOptions,
 ): string {
   try {
-    return new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(
-      new Date(iso),
-    );
+    return new Intl.DateTimeFormat("en-US", {
+      ...options,
+      ...(timeZone ? { timeZone } : {}),
+    }).format(new Date(iso));
   } catch {
     return new Intl.DateTimeFormat("en-US", options).format(new Date(iso));
   }
@@ -105,18 +107,37 @@ export function rosterLine(count: number): string {
   return `${count} on the roster`;
 }
 
-/** "Published Nov 27, 6:00 PM" (the device's timezone: no program zone is sent). */
-export function publishedLine(iso: string): string {
-  const date = new Date(iso);
-  const day = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-  }).format(date);
-  const time = new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-  return `Published ${day}, ${time}`;
+function zoneLabel(iso: string, timeZone: string | undefined) {
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZoneName: "short",
+      ...(timeZone ? { timeZone } : {}),
+    })
+      .formatToParts(new Date(iso))
+      .find((part) => part.type === "timeZoneName")?.value;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * "Published Nov 27, 6:00 PM" in the program's timezone, with the zone named
+ * when it is not the device's ("… 6:00 PM PST"). Without a program zone,
+ * the device's.
+ */
+export function publishedLine(
+  iso: string,
+  timeZone?: string,
+  deviceTimeZone?: string,
+): string {
+  const day = formatIn(iso, timeZone, { month: "short", day: "numeric" });
+  const time = formatIn(iso, timeZone, { hour: "numeric", minute: "2-digit" });
+  const line = `Published ${day}, ${time}`;
+  if (!timeZone) return line;
+  const programZone = zoneLabel(iso, timeZone);
+  return programZone && programZone !== zoneLabel(iso, deviceTimeZone)
+    ? `${line} ${programZone}`
+    : line;
 }
 
 function firstName(displayName: string): string {

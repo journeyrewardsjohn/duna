@@ -369,6 +369,8 @@ export function whoIsTold(draft: Draft, op: DraftOp): string {
 export function publishAudience(
   draft: Draft,
   notPlaced: { readonly count: number; readonly notify: boolean },
+  /** Verified guardians notified, from the publish check (each counted once). */
+  guardians?: number,
 ) {
   const placed = draft.teams.flatMap((team) => team.players);
   const juniors =
@@ -388,10 +390,21 @@ export function publishAudience(
         : `not the ${notPlaced.count} who came and were not placed`,
     );
   }
+  const guardianWords =
+    guardians === undefined
+      ? juniors > 0
+        ? `, and the verified guardians of the ${juniors} ${juniors === 1 ? "junior" : "juniors"} among them`
+        : ""
+      : guardians > 0
+        ? `, and ${guardians} verified ${guardians === 1 ? "guardian" : "guardians"} of the juniors among them`
+        : juniors > 0
+          ? ". No junior among them has a verified guardian to tell"
+          : "";
   return {
     players,
     juniors,
-    sentence: `${parts.join("; ")}${juniors > 0 ? `, and the verified guardians of the ${juniors} ${juniors === 1 ? "junior" : "juniors"} among them` : ""}.`,
+    ...(guardians !== undefined ? { guardians } : {}),
+    sentence: `${parts.join("; ")}${guardianWords}.`,
   };
 }
 

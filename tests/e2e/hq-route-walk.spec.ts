@@ -143,13 +143,9 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.trainingProgramAthletes]: [
     `/training/programs/${program}/athletes`,
   ],
-  // Tryouts and teams' demo program (`@duna/core/demo/training-teams`).
-  [hqRoutes.trainingProgramTryouts]: [
-    "/training/programs/d0250000-0000-4000-8000-000000000001/tryouts",
-  ],
-  [hqRoutes.trainingProgramTeams]: [
-    "/training/programs/d0250000-0000-4000-8000-000000000001/teams",
-  ],
+  // Tryouts and teams' demo sits on the same program.
+  [hqRoutes.trainingProgramTryouts]: [`/training/programs/${program}/tryouts`],
+  [hqRoutes.trainingProgramTeams]: [`/training/programs/${program}/teams`],
   [hqRoutes.trainingProgramPlans]: [`/training/programs/${program}/plans`],
   [hqRoutes.trainingProgramSettings]: [
     `/training/programs/${program}/settings`,

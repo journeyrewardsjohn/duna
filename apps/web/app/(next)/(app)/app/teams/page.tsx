@@ -175,7 +175,11 @@ function ResultRow({
         <p className="td-meta">
           {card.organizationName} ·{" "}
           <span className="td-num">
-            {publishedLine(card.publishedAt, viewerTimeZone)}
+            {publishedLine(
+              card.publishedAt,
+              card.timezone ?? viewerTimeZone,
+              viewerTimeZone,
+            )}
           </span>
         </p>
         <p>{resultCardLine(card)}</p>

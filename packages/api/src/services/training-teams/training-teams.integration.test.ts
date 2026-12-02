@@ -53,6 +53,7 @@ import {
   trainingTeamsNoticesSchema,
   trainingTeamsOpenTryoutSchema,
   trainingTeamsOpenTryoutsSchema,
+  trainingTeamsRevealPreviewSchema,
   trainingTeamsRevealSchema,
   trainingTeamsTeamPageSchema,
 } from "../../contracts/training-teams";
@@ -71,6 +72,7 @@ import {
   openResult,
   openTryouts,
   placePlayer,
+  previewReveal,
   publishCheck,
   publishNow,
   removeCoach,
@@ -592,6 +594,15 @@ describe("publishing", () => {
     ).toBe(1);
   });
 
+  it("counts the verified guardians publishing notifies", async () => {
+    await runTryout();
+    await buildTeams();
+    const check = await publishCheck(lead, ids.program);
+    // The junior on Tide has one verified guardian; the unguarded junior's
+    // guardian is not verified and the absent junior is not told anyway.
+    expect(check.guardians).toEqual({ placed: 1, withNotPlaced: 1 });
+  });
+
   it("records 'not configured' and calls no provider without push credentials", async () => {
     delete process.env.EXPO_ACCESS_TOKEN;
     await runTryout();
@@ -687,6 +698,7 @@ describe("players, guardians and privacy", () => {
       actingAsGuardian: false,
     });
     expect(mine.items[0]).not.toHaveProperty("teamId");
+    expect(mine.items[0]!.timezone).toBe("UTC");
 
     const reveal = await openResult(
       player(players[0]!),
@@ -723,7 +735,13 @@ describe("players, guardians and privacy", () => {
     expect(forJunior.outcome).toBe("made");
     await expect(
       teamPage(player(ids.guardian), { teamId: tide, personId: junior }, now),
-    ).resolves.toMatchObject({ name: "Tide" });
+    ).resolves.toMatchObject({
+      name: "Tide",
+      resultId: guardianView.items[0]!.resultId,
+    });
+    await expect(
+      teamPage(player(players[0]!), { teamId: tide }, now),
+    ).resolves.toMatchObject({ resultId: mine.items[0]!.resultId });
 
     // Not a guardian, an unverified guardian and a stranger see nothing.
     await expect(
@@ -756,7 +774,72 @@ describe("players, guardians and privacy", () => {
       note: "Thank you for trying out.",
       nextProgram: { programId: ids.nextProgram, title: "Sunset Development" },
     });
+    // No public offering for the next program and no published contact
+    // page for the club: no link and no way to message.
+    if (reveal.outcome !== "not-placed") throw new Error("expected not placed");
+    expect(reveal.nextProgram).not.toHaveProperty("href");
+    expect(reveal).not.toHaveProperty("club");
     expect(JSON.stringify(reveal)).not.toMatch(/Tide|Swell/);
+  });
+
+  it("links the next step and offers the club's messages once they exist", async () => {
+    await published();
+    await pg.exec(`
+      INSERT INTO catalog_items (id, organization_id, type, subtype, slug, title, status, visibility)
+        VALUES ('70000000-0000-4000-8000-000000000a01', '${academy.org}', 'service', 'program', 'sunset-dev-winter', 'Sunset Development', 'active', 'public');
+      UPDATE training_programs SET catalog_item_id = '70000000-0000-4000-8000-000000000a01'
+        WHERE id = '${ids.nextProgram}';
+      INSERT INTO organization_themes (organization_id, published_at)
+        VALUES ('${academy.org}', now())
+        ON CONFLICT (organization_id) DO UPDATE SET published_at = now();
+    `);
+    const results = await myResults(player(players[5]!));
+    const reveal = await openResult(
+      player(players[5]!),
+      results.items[0]!.resultId,
+      now,
+    );
+    if (reveal.outcome !== "not-placed") throw new Error("expected not placed");
+    const slug = (
+      await pg.query<{ slug: string }>(
+        `SELECT slug FROM organizations WHERE id = $1`,
+        [academy.org],
+      )
+    ).rows[0]!.slug;
+    expect(reveal.nextProgram?.href).toBe(
+      `/clubs/${slug}/products/sunset-dev-winter`,
+    );
+    // The club by its public slug and name: nothing about a staff member.
+    expect(Object.keys(reveal.club ?? {}).sort()).toEqual(["name", "slug"]);
+    expect(reveal.club?.slug).toBe(slug);
+  });
+
+  it("previews a placed player's reveal from the draft, for staff only", async () => {
+    await runTryout();
+    const { tide } = await buildTeams();
+    const preview = await previewReveal(lead, {
+      programId: ids.program,
+      personId: players[0]!,
+    });
+    expect(preview.team).toMatchObject({ teamId: tide, name: "Tide" });
+    expect(preview.team.headCoach?.personId).toBe(academy.coach);
+    // As a teammate sees them: the junior is "Ada L.".
+    expect(preview.team.players.map((mate) => mate.displayName)).toContain(
+      "Ada L.",
+    );
+    expect(preview.firstPractice?.title).toBe("First practice");
+    // Nothing recorded, nobody told.
+    expect(await count("training_team_results")).toBe(0);
+    expect(await count("training_team_notices")).toBe(0);
+    await expect(
+      previewReveal(lead, { programId: ids.program, personId: players[5]! }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      previewReveal(assistantCoach, {
+        programId: ids.program,
+        personId: players[0]!,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it("never lets a coach score or note reach a player procedure", async () => {
@@ -779,6 +862,16 @@ describe("players, guardians and privacy", () => {
         (error) => error.message,
       ),
     );
+    // The staff preview shows what a player would see, so it keeps their privacy.
+    outputs.push(
+      await previewReveal(lead, { programId: ids.program, personId: junior }),
+    );
+    // The not-placed result's club, next step and the card's timezone.
+    const notPlaced = await myResults(player(players[5]!));
+    outputs.push(notPlaced);
+    outputs.push(
+      await openResult(player(players[5]!), notPlaced.items[0]!.resultId, now),
+    );
     const text = JSON.stringify(outputs);
     expect(text).not.toContain(SECRET_NOTE);
     expect(text).not.toMatch(/"score"|"averageScore"|scoreHalfPoints/);
@@ -789,6 +882,7 @@ describe("players, guardians and privacy", () => {
       trainingTeamsOpenTryoutSchema,
       trainingTeamsMyResultsSchema,
       trainingTeamsRevealSchema,
+      trainingTeamsRevealPreviewSchema,
       trainingTeamsTeamPageSchema,
       trainingTeamsNoticesSchema,
     ]) {

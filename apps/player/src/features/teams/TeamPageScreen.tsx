@@ -31,7 +31,7 @@ import {
   coachLines,
 } from "./parts";
 import { rosterLine } from "./teams-model";
-import { useTeamPage, useTeams } from "./use-teams";
+import { useTeamPage } from "./use-teams";
 
 export function TeamPageScreen() {
   const entry = useContext(RouteEntryContext);
@@ -42,12 +42,8 @@ export function TeamPageScreen() {
   const teamId = entry?.targetId;
   const personId = entry?.personId;
   const { page, loading, failure, reload } = useTeamPage(teamId, personId);
-  const teams = useTeams();
-  const result = teams.results.find(
-    (card) =>
-      card.teamId === teamId &&
-      (personId ? card.person.personId === personId : !card.actingAsGuardian),
-  );
+  // The result that put this person on the team, named by `teamPage`.
+  const resultId = page?.resultId;
   const side = {
     paddingLeft: edges.left + inset,
     paddingRight: edges.right + inset,
@@ -68,13 +64,13 @@ export function TeamPageScreen() {
       top={
         <SurfaceTopRow
           action={
-            result
+            resultId
               ? {
                   label: "Replay the reveal",
                   icon: "media-play",
                   onPress: () =>
                     shell.open("teamResult", {
-                      targetId: result.resultId,
+                      targetId: resultId,
                       subject: "replay",
                     }),
                   testID: "team-replay",

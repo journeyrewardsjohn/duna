@@ -6,10 +6,8 @@ import {
   loadTeamDraft,
   programForTab,
 } from "@/components/training/teams-data";
-import { whenWords } from "@/components/training/teams-model";
 import {
   loadCoaches,
-  loadProgramSessions,
   loadPrograms,
   trainingContext,
 } from "@/components/training/training-data";
@@ -57,25 +55,13 @@ export default async function ProgramTeamsPage({
     );
   }
 
-  const [changes, coaches, sessions, programs] = await Promise.all([
+  const [changes, coaches, programs] = await Promise.all([
     draft.data.status === "published"
       ? loadTeamChanges(programId)
       : Promise.resolve(undefined),
     loadCoaches(),
-    full
-      ? loadProgramSessions(full.id, full.startDate, full.endDate)
-      : Promise.resolve(undefined),
     loadPrograms(),
   ]);
-  const next =
-    sessions?.state === "ok"
-      ? [...sessions.data.items]
-          .filter(
-            (session) =>
-              session.status !== "cancelled" && session.startsAt > context.now,
-          )
-          .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
-      : undefined;
   const nextPrograms =
     programs.state === "ok"
       ? programs.data.items
@@ -103,13 +89,6 @@ export default async function ProgramTeamsPage({
           : changes
             ? { changesFailed: true }
             : {})}
-        {...(next
-          ? {
-              firstPractice: {
-                when: whenWords(next.startsAt, draft.data.timezone),
-              },
-            }
-          : {})}
       />
     </ProgramScreen>
   );

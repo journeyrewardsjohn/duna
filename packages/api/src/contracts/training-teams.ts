@@ -289,6 +289,17 @@ export const trainingTeamsPublishCheckSchema = z.object({
     attendedNotPlaced: z.number().int().min(0),
   }),
   attendedNotPlaced: z.array(trainingTeamsPersonSchema),
+  /**
+   * Verified guardians who get their own notice: those of the placed
+   * juniors, and of everyone told when the club's note goes to the people
+   * who came and were not placed. Each guardian counts once.
+   */
+  guardians: z
+    .object({
+      placed: z.number().int().min(0),
+      withNotPlaced: z.number().int().min(0),
+    })
+    .optional(),
 });
 
 export const trainingTeamsPublishNowInputSchema = z.object({
@@ -349,6 +360,11 @@ export const trainingTeamsPracticeSchema = z.object({
 
 export const trainingTeamsTeamPageSchema = z.object({
   teamId: w3IdSchema,
+  /**
+   * Player view only: the result that put the person this page is read for
+   * on this team, for "Replay the reveal". Absent when they have none.
+   */
+  resultId: w3IdSchema.optional(),
   programId: w3IdSchema,
   programTitle: z.string(),
   organizationName: z.string(),
@@ -423,6 +439,8 @@ export const trainingTeamsResultCardSchema = z.object({
   actingAsGuardian: z.boolean(),
   state: z.enum(["sealed", "opened", "not-placed"]),
   publishedAt: w3DateTimeSchema,
+  /** The program's timezone, for the time on the card. */
+  timezone: z.string().min(1).optional(),
   /** Present once opened, for the "replay" link. */
   teamId: w3IdSchema.optional(),
 });
@@ -449,11 +467,40 @@ export const trainingTeamsRevealSchema = z.discriminatedUnion("outcome", [
     programTitle: z.string(),
     organizationName: z.string(),
     note: z.string(),
+    /**
+     * The club's next-step program. `href` is present only when a page for
+     * it exists: the club's public offering page for the program.
+     */
     nextProgram: z
-      .object({ programId: w3IdSchema, title: z.string() })
+      .object({
+        programId: w3IdSchema,
+        title: z.string(),
+        href: z
+          .string()
+          .regex(/^\/clubs\/[^/]+\/products\/[^/]+$/)
+          .optional(),
+      })
       .optional(),
+    /**
+     * Present when the player can message the club (its contact page is
+     * published): the club's public slug and name, which is what
+     * `messaging.contactClub` takes. Never a staff member's own details.
+     */
+    club: z.object({ slug: z.string().min(1), name: z.string() }).optional(),
   }),
 ]);
+
+/** Staff only: what one placed player would see from the current draft. */
+export const trainingTeamsRevealPreviewInputSchema = z.object({
+  programId: w3IdSchema,
+  personId: w3IdSchema,
+});
+export const trainingTeamsRevealPreviewSchema = z.object({
+  person: z.object({ personId: w3IdSchema, displayName: z.string() }),
+  /** The team as that player would see it (juniors as "Ada L."). */
+  team: trainingTeamsTeamPageSchema,
+  firstPractice: trainingTeamsPracticeSchema.optional(),
+});
 
 export const trainingTeamsTeamPageInputSchema = z.object({
   teamId: w3IdSchema,
@@ -527,6 +574,9 @@ export interface TrainingTeamsNotices extends z.infer<
   typeof trainingTeamsNoticesSchema
 > {}
 export type TrainingTeamsReveal = z.infer<typeof trainingTeamsRevealSchema>;
+export interface TrainingTeamsRevealPreview extends z.infer<
+  typeof trainingTeamsRevealPreviewSchema
+> {}
 
 export const trainingTeamsDraftOutput: z.ZodType<
   TrainingTeamsDraft,
@@ -588,3 +638,7 @@ export const trainingTeamsRevealOutput: z.ZodType<
   TrainingTeamsReveal,
   z.input<typeof trainingTeamsRevealSchema>
 > = trainingTeamsRevealSchema;
+export const trainingTeamsRevealPreviewOutput: z.ZodType<
+  TrainingTeamsRevealPreview,
+  z.input<typeof trainingTeamsRevealPreviewSchema>
+> = trainingTeamsRevealPreviewSchema;

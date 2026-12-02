@@ -94,6 +94,37 @@ describe("OutcomeMoment", () => {
     expect(animation).not.toMatch(/\bboth\b/);
   });
 
+  it("each ring starts around the whole mark, clear, fades in over the first fifth, then grows and fades out", () => {
+    const ring = css.slice(css.indexOf(".td-outcome__ring {"));
+    const rule = ring.slice(0, ring.indexOf("}"));
+    const size = (prop: string) =>
+      Number(
+        rule.match(
+          new RegExp(
+            `\\n\\s*${prop}: calc\\(var\\(--td-outcome-h\\) \\* ([\\d.]+)\\);`,
+          ),
+        )?.[1],
+      );
+    // The mark is 59 by 74: the circle through its corners, in mark heights.
+    const diagonal = Math.hypot(59 / 74, 1);
+    expect(size("width")).toBeGreaterThanOrEqual(diagonal);
+    expect(size("height")).toBe(size("width"));
+    expect(rule).toContain("box-sizing: content-box;");
+    const frames = css.slice(css.indexOf("@keyframes td-outcome-ring"));
+    const body = frames.slice(0, frames.indexOf("\n  }\n"));
+    const at = (stop: string) => {
+      const from = body.indexOf(`${stop} {`);
+      return body.slice(from, body.indexOf("}", from));
+    };
+    expect(at("0%")).toMatch(/opacity: 0;/);
+    expect(at("0%")).toMatch(/transform: scale\(1\);/);
+    expect(at("20%")).toMatch(/opacity: 0\.55;/);
+    expect(at("100%")).toMatch(/opacity: 0;/);
+    expect(at("100%")).toMatch(/transform: scale\([2-9][\d.]*\);/);
+    // Never smaller than its start: nothing of it is drawn inside the mark.
+    expect(body).not.toMatch(/scale\(0\./);
+  });
+
   it("under reduced motion the finished mark fades in over the token fade, with no rings and no sand", () => {
     const reduced = css.slice(
       css.indexOf("@media (prefers-reduced-motion: reduce)"),

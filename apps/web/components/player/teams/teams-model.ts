@@ -232,26 +232,50 @@ export function sealedCompanionLine(
   return undefined;
 }
 
-/** The result for a team page's "Replay the reveal": the one that put this person on it. */
-export function resultForTeam(
-  results: readonly ResultCard[],
-  team: Pick<TeamPage, "teamId" | "programId">,
-  personId: string | undefined,
-): ResultCard | undefined {
-  const mine = results.filter(
-    (card) =>
-      card.state !== "not-placed" &&
-      (!personId || card.person.personId === personId),
-  );
-  return (
-    mine.find((card) => card.teamId === team.teamId) ??
-    mine.find((card) => card.programId === team.programId)
-  );
+/** "Replay the reveal" on a team page: the result the API names, if any. */
+export function replayHref(
+  team: Pick<TeamPage, "resultId">,
+): string | undefined {
+  return team.resultId ? `${resultPath(team.resultId)}?replay=1` : undefined;
 }
 
-/** "Published Sat, Nov 28, 6:00 PM" in the viewer's zone (the result has no place). */
-export function publishedLine(iso: string, timeZone?: string): string {
-  return `Published ${dayLabel(iso, timeZone)}, ${clockLabel(iso, timeZone)}`;
+/**
+ * "Message coach" on a not-placed result: the club's first-message page
+ * (`/app/messages?club=<slug>`), only when the API says the club can be
+ * messaged.
+ */
+export function messageClubHref(
+  reveal: Pick<NotPlacedReveal, "club">,
+): string | undefined {
+  return reveal.club
+    ? `/app/messages?club=${encodeURIComponent(reveal.club.slug)}`
+    : undefined;
+}
+
+function zoneLabel(iso: string, timeZone: string): string | undefined {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZoneName: "short",
+    timeZone: safeZone(timeZone),
+  })
+    .formatToParts(new Date(iso))
+    .find((part) => part.type === "timeZoneName")?.value;
+}
+
+/**
+ * "Published Sat, Nov 28, 6:00 PM" in the program's timezone, with the zone
+ * named when it is not the viewer's ("… 6:00 PM PST").
+ */
+export function publishedLine(
+  iso: string,
+  timeZone?: string,
+  viewerTimeZone?: string,
+): string {
+  const line = `Published ${dayLabel(iso, timeZone)}, ${clockLabel(iso, timeZone)}`;
+  if (!timeZone || !viewerTimeZone) return line;
+  const zone = zoneLabel(iso, timeZone);
+  return zone && zone !== zoneLabel(iso, viewerTimeZone)
+    ? `${line} ${zone}`
+    : line;
 }
 
 /** "10 on the roster". */

@@ -4,63 +4,25 @@ import "server-only";
  * The reads behind Tryouts and teams (TEAMS-WEB), through
  * `player.trainingTeams.*` as the signed-in person. Each part of the hub can
  * fail alone and says so; the result and team pages need their one read.
- *
- * Demo switch (demo mode, `DUNA_DEMO_PERSONAS=enabled`, never production;
- * see ../demo.ts): `duna-demo-result=not-placed` turns the demo player's
- * result into one where they were not placed, so the persona and e2e suites
- * can walk that page. The words are the demo club's published note.
+ * In demo mode the demo player has a sealed result and an older one where
+ * they were not placed (`@duna/core/demo/training-teams`).
  */
-import { trainingTeamsDemo } from "@duna/core/demo/training-teams";
-import { cookies } from "next/headers";
 import { getAppSession } from "@/components/app-shell/session";
 import type { AppSession } from "@/components/app-shell/session-types";
 import { getServerCaller } from "@/lib/api";
 import { settleServerRead, type ServerRead } from "@/lib/server-read";
-import { demoSwitchesAllowed, demoWithoutDatabase } from "../demo";
 import type {
   Notice,
-  NotPlacedReveal,
   OpenTryout,
   ResultCard,
   Reveal,
   TeamPage,
 } from "./teams-model";
 
-export const DEMO_RESULT_COOKIE = "duna-demo-result";
-
-/** True when the demo player's result should read "not placed". */
-export async function demoNotPlaced(session: AppSession): Promise<boolean> {
-  if (!demoSwitchesAllowed() || !demoWithoutDatabase(session.demo))
-    return false;
-  return (await cookies()).get(DEMO_RESULT_COOKIE)?.value === "not-placed";
-}
-
-function demoNotPlacedReveal(card: ResultCard): NotPlacedReveal {
-  const published = trainingTeamsDemo.published.notPlaced;
-  return {
-    outcome: "not-placed",
-    resultId: card.resultId,
-    person: card.person,
-    programTitle: card.programTitle,
-    organizationName: card.organizationName,
-    note: published.note,
-    nextProgram: {
-      programId: published.nextProgramId,
-      title: "Sunset Development",
-    },
-  };
-}
-
-const notPlacedCard = (card: ResultCard): ResultCard => ({
-  ...card,
-  state: "not-placed",
-  teamId: undefined,
-});
-
-async function readResults(session: AppSession): Promise<ResultCard[]> {
+async function readResults(): Promise<ResultCard[]> {
   const caller = await getServerCaller();
   const { items } = await caller.player.trainingTeams.myResults();
-  return (await demoNotPlaced(session)) ? items.map(notPlacedCard) : items;
+  return items;
 }
 
 export interface TeamsHubData {
@@ -84,7 +46,7 @@ export async function loadTeamsHub(programId?: string): Promise<TeamsHubData> {
         ).items,
       "web.teams.tryouts_failed",
     ),
-    settleServerRead(() => readResults(session), "web.teams.results_failed"),
+    settleServerRead(() => readResults(), "web.teams.results_failed"),
     settleServerRead(
       async () => (await caller.player.trainingTeams.notices()).items,
       "web.teams.notices_failed",
@@ -118,28 +80,21 @@ export async function loadResult(
 ): Promise<ServerRead<ResultData>> {
   const session = await getAppSession();
   return settleServerRead(async () => {
-    const card = (await readResults(session)).find(
+    const card = (await readResults()).find(
       (item) => item.resultId === resultId,
     );
     if (!card) return { kind: "missing", session } as const;
     if (card.state === "sealed" && !replay)
       return { kind: "sealed", session, card } as const;
-    const reveal = await openResult(session, card);
+    const reveal = await openResult(card);
     return { kind: "open", session, card, reveal } as const;
   }, "web.teams.result_failed");
 }
 
 /** Opens (or replays) a result: the reveal, or the not-placed words. */
 export async function openResult(
-  session: AppSession,
-  card: Pick<ResultCard, "resultId"> & Partial<ResultCard>,
+  card: Pick<ResultCard, "resultId">,
 ): Promise<Reveal> {
-  if (await demoNotPlaced(session)) {
-    const full = (await readResults(session)).find(
-      (item) => item.resultId === card.resultId,
-    );
-    if (full) return demoNotPlacedReveal(full);
-  }
   const caller = await getServerCaller();
   return caller.player.trainingTeams.openResult({ resultId: card.resultId });
 }
@@ -149,10 +104,10 @@ export type TeamData =
   | {
       readonly kind: "team";
       readonly session: AppSession;
+      /** With `resultId` when this person's result put them on it. */
       readonly team: TeamPage;
       /** Whose place on the team this page is about. */
       readonly personId?: string;
-      readonly results: readonly ResultCard[];
       readonly notices: readonly Notice[];
     };
 
@@ -177,19 +132,15 @@ export async function loadTeam(
         return { kind: "missing", session } as const;
       throw error;
     }
-    const [results, notices] = await Promise.all([
-      readResults(session).catch(() => [] as ResultCard[]),
-      caller.player.trainingTeams
-        .notices()
-        .then((answer) => answer.items)
-        .catch(() => [] as Notice[]),
-    ]);
+    const notices = await caller.player.trainingTeams
+      .notices()
+      .then((answer) => answer.items)
+      .catch(() => [] as Notice[]);
     return {
       kind: "team",
       session,
       team,
       ...(personId ? { personId } : {}),
-      results,
       notices: notices.filter(
         (notice) => notice.kind !== "results" && notice.teamId === team.teamId,
       ),

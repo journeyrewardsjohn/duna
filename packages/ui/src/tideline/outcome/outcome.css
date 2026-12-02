@@ -46,17 +46,20 @@
     }
 
     /*
-     * A ring of the rally. Invisible at rest, and its animation fills
-     * forwards only: during its delay it keeps the resting state, so it can
-     * never show before its turn.
+     * A ring of the rally, drawn around the mark and never inside it: it
+     * starts as the circle through the mark's corners (the mark is 59 by 74,
+     * so its diagonal is 1.28 heights) plus the stroke. Invisible at rest,
+     * and its animation fills forwards only: during its delay it keeps the
+     * resting state, so it can never show before its turn.
      */
     .td-outcome__ring {
       position: absolute;
       z-index: 1;
       top: 50%;
       left: 50%;
-      width: calc(var(--td-outcome-h) * 0.73);
-      height: calc(var(--td-outcome-h) * 0.7);
+      box-sizing: content-box;
+      width: calc(var(--td-outcome-h) * 1.28);
+      height: calc(var(--td-outcome-h) * 1.28);
       border: 1.5px solid var(--td-brand-dune);
       border-radius: 50%;
       opacity: 0;
@@ -159,15 +162,20 @@
     }
   }
 
+  /* Clear and already around the mark; in to 0.55 over the first fifth; out as it grows. */
   @keyframes td-outcome-ring {
-    from {
-      opacity: 0.6;
-      transform: scale(0.7);
+    0% {
+      opacity: 0;
+      transform: scale(1);
     }
 
-    to {
+    20% {
+      opacity: 0.55;
+    }
+
+    100% {
       opacity: 0;
-      transform: scale(4.6);
+      transform: scale(2.6);
     }
   }
 

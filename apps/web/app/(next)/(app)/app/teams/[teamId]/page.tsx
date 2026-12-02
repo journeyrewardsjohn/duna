@@ -6,10 +6,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { ReadFailed } from "@/components/player/states";
 import { loadTeam } from "@/components/player/teams/teams-data";
-import {
-  resultForTeam,
-  TEAMS_PATH,
-} from "@/components/player/teams/teams-model";
+import { replayHref, TEAMS_PATH } from "@/components/player/teams/teams-model";
 import { TeamView } from "@/components/player/teams/team-view";
 
 export const metadata: Metadata = { title: "Your team" };
@@ -80,17 +77,13 @@ export default async function TeamPage({
         )
       : undefined;
   const whose = junior ? `${junior.firstName}’s team` : undefined;
-  const replay = resultForTeam(
-    data.results,
-    data.team,
-    data.personId ?? data.session.person?.id,
-  );
+  const replay = replayHref(data.team);
   return (
     <TeamView
       notices={data.notices}
       team={data.team}
       viewerTimeZone={viewerTimeZone}
-      {...(replay ? { replay } : {})}
+      {...(replay ? { replayHref: replay } : {})}
       {...(whose ? { whose } : {})}
     />
   );

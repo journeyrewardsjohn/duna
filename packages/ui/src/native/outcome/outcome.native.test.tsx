@@ -6,12 +6,18 @@
  */
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MARK_RATIO } from "../brand/marks";
 import { teamColour, TEAM_COLOUR_KEYS } from "../identity/team-colour";
 import { MotionPreference } from "../motion";
 import { render } from "../test-support/render";
 import { testAnimations } from "../test-support/react-native";
 import { nativeTokens } from "../tokens";
-import { OUTCOME_TIMING, OutcomeMoment } from "./OutcomeMoment";
+import {
+  OUTCOME_TIMING,
+  OutcomeMoment,
+  RING_MOTION,
+  ringStartDiameter,
+} from "./OutcomeMoment";
 import { sandThrow } from "./sand";
 
 const timings = () =>
@@ -64,6 +70,48 @@ describe("OutcomeMoment", () => {
     expect(built).not.toHaveBeenCalled();
     vi.advanceTimersByTime(OUTCOME_TIMING.markBuilt);
     expect(built).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws every ring around the mark, never inside it, and clear until its own start", () => {
+    const tree = render(
+      createElement(OutcomeMoment, { kind: "won", testID: "moment" }),
+    );
+    const rings = tree.root.findAll(
+      (node) =>
+        node.props.testID === "moment-ring" && typeof node.type === "string",
+    );
+    expect(rings).toHaveLength(3);
+    // The hero mark is 96 tall: its corners sit on a circle this wide.
+    const diagonal = Math.hypot(96 * MARK_RATIO, 96);
+    expect(ringStartDiameter(96)).toBeGreaterThan(diagonal);
+    for (const ring of rings) {
+      const style = Object.assign(
+        {},
+        ...([ring.props.style].flat(2) as object[]),
+      ) as {
+        width: number;
+        height: number;
+        opacity: {
+          interpolate: { inputRange: number[]; outputRange: number[] };
+        };
+        transform: {
+          scale: {
+            interpolate: { inputRange: number[]; outputRange: number[] };
+          };
+        }[];
+      };
+      // Its starting size encloses the whole mark.
+      expect(style.width).toBe(ringStartDiameter(96));
+      expect(style.height).toBe(style.width);
+      const scale = style.transform[0]!.scale.interpolate;
+      expect(scale.outputRange[0]).toBe(1);
+      expect(scale.outputRange.at(-1)).toBe(RING_MOTION.endScale);
+      // Clear at rest and through its delay; to about 0.55 in the first
+      // fifth of its run; gone at the end.
+      const opacity = style.opacity.interpolate;
+      expect(opacity.inputRange).toEqual([0, 0.2, 1]);
+      expect(opacity.outputRange).toEqual([0, 0.55, 0]);
+    }
   });
 
   it("a done moment only builds the mark", () => {

@@ -5,6 +5,7 @@ import type {
   TrainingTeamsChanges,
   TrainingTeamsDraftWrite,
   TrainingTeamsPublishCheck,
+  TrainingTeamsRevealPreview,
   TrainingTeamsTryout,
   trainingTeamsCreateTryoutInputSchema,
   trainingTeamsNotPlacedSchema,
@@ -272,6 +273,14 @@ export async function publishCheckAction(
   return run("publishCheck", async () =>
     (await teams()).publishCheck({ programId }),
   );
+}
+
+/** What one placed player would see from the saved draft (read-only). */
+export async function revealPreviewAction(input: {
+  readonly programId: string;
+  readonly personId: string;
+}): Promise<Result<TrainingTeamsRevealPreview>> {
+  return run("previewReveal", async () => (await teams()).previewReveal(input));
 }
 
 type NotPlaced = z.input<typeof trainingTeamsNotPlacedSchema>;

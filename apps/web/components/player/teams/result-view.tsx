@@ -29,12 +29,14 @@ import {
   useAction,
 } from "@duna/ui/tideline";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { AppLink } from "@/components/app-shell/navigation";
 import { unwrap } from "../action-result";
 import { openResultAction } from "./actions";
 import {
   dayLabel,
   firstName,
   type MadeReveal,
+  messageClubHref,
   nameHasDigits,
   type NotPlacedReveal,
   publishedLine,
@@ -137,7 +139,11 @@ function Sealed({
           <span className="tm-sealed__meta">
             {card.organizationName} ·{" "}
             <span className="td-num">
-              {publishedLine(card.publishedAt, viewerTimeZone)}
+              {publishedLine(
+                card.publishedAt,
+                card.timezone ?? viewerTimeZone,
+                viewerTimeZone,
+              )}
             </span>
           </span>
           {card.actingAsGuardian ? (
@@ -342,6 +348,8 @@ function NotPlaced({
   const who = card.actingAsGuardian
     ? `${firstName(reveal.person.displayName)} was`
     : "You were";
+  const message = messageClubHref(reveal);
+  const next = reveal.nextProgram;
   return (
     <Surface
       as="section"
@@ -364,7 +372,7 @@ function NotPlaced({
         </h2>
         <p className="tm-plain__note">{reveal.note}</p>
       </section>
-      {reveal.nextProgram ? (
+      {next ? (
         <section aria-labelledby="tm-plain-next" className="tm-plain__block">
           <h2 className="tm-plain__label" id="tm-plain-next">
             A next step
@@ -372,9 +380,17 @@ function NotPlaced({
           <p className="tm-plain__next">
             <Icon name="lesson" size="control" />
             <span>
-              <strong>{reveal.nextProgram.title}</strong>
+              {next.href ? (
+                <AppLink href={next.href}>
+                  <strong>{next.title}</strong>
+                </AppLink>
+              ) : (
+                <strong>{next.title}</strong>
+              )}
               <span className="td-meta">
-                Ask {reveal.organizationName} about a place in it.
+                {next.href
+                  ? "See what it involves and how to join."
+                  : `Ask ${reveal.organizationName} about a place in it.`}
               </span>
             </span>
           </p>
@@ -384,10 +400,12 @@ function NotPlaced({
         This result is private. Nothing about it is posted anywhere.
       </p>
       <div className="tm-plain__actions">
-        <Button href="/app/messages" variant="primary">
-          Message the club
-        </Button>
-        <Button href={TEAMS_PATH} variant="ghost">
+        {message ? (
+          <Button href={message} variant="primary">
+            Message coach
+          </Button>
+        ) : null}
+        <Button href={TEAMS_PATH} variant={message ? "ghost" : "secondary"}>
           Back to tryouts and teams
         </Button>
       </div>

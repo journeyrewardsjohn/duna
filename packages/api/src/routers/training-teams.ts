@@ -18,6 +18,7 @@
 import {
   trainingTeamsDemo as demo,
   trainingTeamsDemoIds,
+  trainingTeamsDemoPreview,
 } from "@duna/core/demo/training-teams";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -51,6 +52,8 @@ import {
   trainingTeamsRenameTeamInputSchema,
   trainingTeamsResultInputSchema,
   trainingTeamsRevealOutput,
+  trainingTeamsRevealPreviewInputSchema,
+  trainingTeamsRevealPreviewOutput,
   trainingTeamsSchedulePublishInputSchema,
   trainingTeamsScoreAttendeeInputSchema,
   trainingTeamsSetCoachInputSchema,
@@ -100,13 +103,18 @@ function demoProgram(programId: string) {
   }
 }
 
-/** Demo writes save nothing: they answer with the draft as it stands. */
+/**
+ * Demo writes save nothing and, like the other demo domains, answer as if
+ * they had: "saved", one version on from the one sent, so the next change
+ * (sent with that version) saves too. Only a version older than the
+ * fixture's is stale, so the stale path can still be shown.
+ */
 function demoWrite(input: { programId: string; version: number }) {
   demoProgram(input.programId);
-  return input.version === demo.draft.version
+  return input.version >= demo.draft.version
     ? {
         outcome: "saved" as const,
-        draft: { ...demo.draft, version: demo.draft.version + 1 },
+        draft: { ...demo.draft, version: input.version + 1 },
       }
     : { outcome: "stale" as const, draft: demo.draft };
 }
@@ -379,7 +387,10 @@ export const trainingTeamsOperatorRouter = router({
       if (usesDemoData()) {
         const write = demoWrite(input);
         return write.outcome === "saved"
-          ? { outcome: "saved" as const, draft: demo.published }
+          ? {
+              outcome: "saved" as const,
+              draft: { ...demo.published, version: write.draft.version },
+            }
           : write;
       }
       return service.publishNow(context(ctx), input);
@@ -413,6 +424,23 @@ export const trainingTeamsOperatorRouter = router({
         ? demoWrite(input)
         : service.unschedulePublish(context(ctx), input),
     ),
+
+  /**
+   * Staff only: what one placed player would see from the current draft
+   * (team, coaches, teammates as that player sees them, first practice).
+   */
+  previewReveal: manage
+    .input(trainingTeamsRevealPreviewInputSchema)
+    .output(trainingTeamsRevealPreviewOutput)
+    .query(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        demoProgram(input.programId);
+        const preview = trainingTeamsDemoPreview(input.personId);
+        if (!preview) throw new TRPCError({ code: "NOT_FOUND" });
+        return preview;
+      }
+      return service.previewReveal(context(ctx), input);
+    }),
 
   /** After-publish changes with who and when (notes are staff-only). */
   changes: manage
@@ -484,10 +512,11 @@ export const trainingTeamsPlayerRouter = router({
     .output(trainingTeamsRevealOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
-        if (input.resultId !== trainingTeamsDemoIds.result) {
-          throw new TRPCError({ code: "NOT_FOUND" });
+        if (input.resultId === trainingTeamsDemoIds.result) return demo.reveal;
+        if (input.resultId === trainingTeamsDemoIds.notPlacedResult) {
+          return demo.notPlacedReveal;
         }
-        return demo.reveal;
+        throw new TRPCError({ code: "NOT_FOUND" });
       }
       return service.openResult(
         requireActor(ctx.actor),
