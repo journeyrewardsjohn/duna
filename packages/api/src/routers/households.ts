@@ -12,6 +12,7 @@
  * demo mode and throws `notImplementedYet` otherwise until FAM lands the
  * service in ../services/households/. Read ./README.md first.
  */
+import { householdsHouseholdOutput } from "../router-outputs";
 import {
   householdsDemo,
   householdsDemoIds,
@@ -74,7 +75,7 @@ export const householdsPlayerRouter = router({
 
   create: protectedProcedure
     .input(householdsCreateInputSchema)
-    .output(householdsHouseholdSchema)
+    .output(householdsHouseholdOutput)
     .mutation(({ input }) => {
       if (usesDemoData()) {
         return { ...householdsDemo.household, name: input.name };

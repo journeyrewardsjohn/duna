@@ -10,14 +10,13 @@
  *
  * Demo mode runs the same engine over @duna/core/demo/search.
  */
+import { searchResultsOutput, searchSessionOutput } from "../router-outputs";
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure, publicProcedure, router } from "../auth";
 import type { ApiContext } from "../context";
 import {
   searchQueryInputSchema,
-  searchResultsSchema,
   searchSessionInputSchema,
-  searchSessionSchema,
   searchSuggestInputSchema,
   searchSuggestionsSchema,
 } from "../contracts/search";
@@ -80,7 +79,7 @@ export const searchPublicRouter = router({
   /** Results for the map and list (Player Find, the site's search). */
   query: publicProcedure
     .input(searchQueryInputSchema)
-    .output(searchResultsSchema)
+    .output(searchResultsOutput)
     .query(({ ctx, input }) =>
       guarded(() =>
         searchQuery(input, {
@@ -106,7 +105,7 @@ export const searchPublicRouter = router({
    */
   session: publicProcedure
     .input(searchSessionInputSchema)
-    .output(searchSessionSchema)
+    .output(searchSessionOutput)
     .query(({ ctx, input }) =>
       guarded(() => searchSession(input, caller(ctx))),
     ),
@@ -120,7 +119,7 @@ export const searchPlayerRouter = router({
   /** Same shape as public.search.query, plus members-only sessions of the player's clubs. */
   query: protectedProcedure
     .input(searchQueryInputSchema)
-    .output(searchResultsSchema)
+    .output(searchResultsOutput)
     .query(({ ctx, input }) =>
       guarded(() =>
         searchQuery(input, { ...caller(ctx), includeMembers: true }),

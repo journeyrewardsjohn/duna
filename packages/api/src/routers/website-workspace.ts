@@ -14,6 +14,10 @@
  * service in ../services/website-workspace/. Read ./README.md first.
  */
 import {
+  websiteWorkspaceChangeOutput,
+  websiteWorkspacePublishResultOutput,
+} from "../router-outputs";
+import {
   websiteWorkspaceDemo,
   websiteWorkspaceDemoIds,
 } from "@duna/core/demo/website-workspace";
@@ -22,7 +26,6 @@ import { organizationProcedure, rateLimitMiddleware, router } from "../auth";
 import {
   websiteWorkspaceAnswerJobInputSchema,
   websiteWorkspaceChangeInputSchema,
-  websiteWorkspaceChangeSchema,
   websiteWorkspaceChangeSummarySchema,
   websiteWorkspaceChangesInputSchema,
   websiteWorkspaceChangesSchema,
@@ -31,7 +34,6 @@ import {
   websiteWorkspacePagesSchema,
   websiteWorkspacePublishEventSchema,
   websiteWorkspacePublishInputSchema,
-  websiteWorkspacePublishResultSchema,
   websiteWorkspaceRestoreInputSchema,
   websiteWorkspaceScheduleInputSchema,
   websiteWorkspaceSendMessageInputSchema,
@@ -123,7 +125,7 @@ export const websiteWorkspaceOperatorRouter = router({
   /** One change with jobs, checks, chat and preview. */
   change: read
     .input(websiteWorkspaceChangeInputSchema)
-    .output(websiteWorkspaceChangeSchema)
+    .output(websiteWorkspaceChangeOutput)
     .query(({ input }) => {
       if (usesDemoData()) return demoChange(input.changeId);
       return notImplementedYet(DOMAIN, "change");
@@ -132,7 +134,7 @@ export const websiteWorkspaceOperatorRouter = router({
   /** Ask for a change; Duna picks the lane unless the person sets it. */
   createChange: write
     .input(websiteWorkspaceCreateChangeInputSchema)
-    .output(websiteWorkspaceChangeSchema)
+    .output(websiteWorkspaceChangeOutput)
     .mutation(({ input }) => {
       if (usesDemoData()) {
         demoSite(input.siteId);
@@ -167,7 +169,7 @@ export const websiteWorkspaceOperatorRouter = router({
   /** Answer a helper job that needs the person. */
   answerJob: write
     .input(websiteWorkspaceAnswerJobInputSchema)
-    .output(websiteWorkspaceChangeSchema)
+    .output(websiteWorkspaceChangeOutput)
     .mutation(({ input }) => {
       if (usesDemoData()) {
         const change = demoChange(input.changeId);
@@ -186,7 +188,7 @@ export const websiteWorkspaceOperatorRouter = router({
   /** Publish later; a person confirms now. */
   schedule: publishing
     .input(websiteWorkspaceScheduleInputSchema)
-    .output(websiteWorkspaceChangeSchema)
+    .output(websiteWorkspaceChangeOutput)
     .mutation(({ input }) => {
       if (usesDemoData()) {
         return {
@@ -201,7 +203,7 @@ export const websiteWorkspaceOperatorRouter = router({
   /** A person publishes a reviewed change; refused when it is out of date. */
   publish: publishing
     .input(websiteWorkspacePublishInputSchema)
-    .output(websiteWorkspacePublishResultSchema)
+    .output(websiteWorkspacePublishResultOutput)
     .mutation(({ input }) => {
       if (usesDemoData()) {
         const change = demoChange(input.changeId);
@@ -295,7 +297,7 @@ export const websiteWorkspaceOperatorRouter = router({
   /** Throw a change away; reserved credits are returned. */
   discard: write
     .input(websiteWorkspaceChangeInputSchema)
-    .output(websiteWorkspaceChangeSchema)
+    .output(websiteWorkspaceChangeOutput)
     .mutation(({ input }) => {
       if (usesDemoData()) {
         return {

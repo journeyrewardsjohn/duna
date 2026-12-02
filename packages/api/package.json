@@ -37,7 +37,8 @@
   "scripts": {
     "knowledge:generate": "pnpm --workspace-root run knowledge:generate",
     "prebuild": "pnpm --workspace-root run knowledge:generate",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsx scripts/verify-declaration-size.ts",
+    "verify:declaration-size": "tsx scripts/verify-declaration-size.ts",
     "prelint": "pnpm --workspace-root run knowledge:generate",
     "lint": "eslint src",
     "pretypecheck": "pnpm --workspace-root run knowledge:generate",

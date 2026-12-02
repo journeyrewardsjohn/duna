@@ -12,6 +12,7 @@
  * mode and throws `notImplementedYet` otherwise until B9 lands the service
  * in ../services/facility/. Read ./README.md first.
  */
+import { facilityListingOutput } from "../router-outputs";
 import {
   facilityDemo,
   facilityDemoAccessRequests,
@@ -82,7 +83,7 @@ export const facilityOperatorRouter = router({
 
   listing: read
     .input(facilityListingRefInputSchema)
-    .output(facilityListingSchema)
+    .output(facilityListingOutput)
     .query(({ input }) => {
       if (usesDemoData()) return demoListing(input.listingId);
       return notImplementedYet(DOMAIN, "listing");
@@ -91,7 +92,7 @@ export const facilityOperatorRouter = router({
   /** Create or update a listing and its policies (F-Onboarding, F-Policies). Stays draft. */
   saveListing: write
     .input(facilitySaveListingInputSchema)
-    .output(facilityListingSchema)
+    .output(facilityListingOutput)
     .mutation(({ input }) => {
       if (usesDemoData()) {
         const base = demoListing(
@@ -114,7 +115,7 @@ export const facilityOperatorRouter = router({
   /** Publish (live), pause or archive; a person confirms in the UI. */
   setListingStatus: write
     .input(facilitySetListingStatusInputSchema)
-    .output(facilityListingSchema)
+    .output(facilityListingOutput)
     .mutation(({ input }) => {
       if (usesDemoData()) {
         return { ...demoListing(input.listingId), status: input.status };

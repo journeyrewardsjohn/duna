@@ -13,6 +13,11 @@
  * managers and payments readers; pay runs to managers and payments readers.
  */
 import {
+  teamPayRunOutput,
+  teamPayRunsOutput,
+  teamPayStaffCompensationOutput,
+} from "../router-outputs";
+import {
   teamPayDemo,
   teamPayDemoPeriods,
   teamPayDemoRuns,
@@ -32,13 +37,10 @@ import {
   teamPayPeriodSchema,
   teamPayPeriodsSchema,
   teamPayRunInputSchema,
-  teamPayRunSchema,
   teamPayRunsInputSchema,
-  teamPayRunsSchema,
   teamPaySetCompensationInputSchema,
   teamPaySetIncomeGoalInputSchema,
   teamPayStaffCompensationInputSchema,
-  teamPayStaffCompensationSchema,
 } from "../contracts/team-pay";
 import { usesDemoData } from "../services/data-source";
 import * as service from "../services/team-pay";
@@ -79,7 +81,7 @@ export const teamPayOperatorRouter = router({
   /** Current model, history and income goal (TM-Compensation). */
   staffCompensation: read
     .input(teamPayStaffCompensationInputSchema)
-    .output(teamPayStaffCompensationSchema)
+    .output(teamPayStaffCompensationOutput)
     .query(async ({ input, ctx }) => {
       if (usesDemoData()) {
         const page = teamPayDemo.staffCompensation;
@@ -107,7 +109,7 @@ export const teamPayOperatorRouter = router({
 
   setIncomeGoal: money
     .input(teamPaySetIncomeGoalInputSchema)
-    .output(teamPayStaffCompensationSchema)
+    .output(teamPayStaffCompensationOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         const page = teamPayDemo.staffCompensation;
@@ -136,7 +138,7 @@ export const teamPayOperatorRouter = router({
 
   payRuns: read
     .input(teamPayRunsInputSchema)
-    .output(teamPayRunsSchema)
+    .output(teamPayRunsOutput)
     .query(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return {
@@ -153,7 +155,7 @@ export const teamPayOperatorRouter = router({
   /** One run with its lines and exports (TM-PayRun). */
   payRun: read
     .input(teamPayRunInputSchema)
-    .output(teamPayRunSchema)
+    .output(teamPayRunOutput)
     .query(async ({ input, ctx }) => {
       if (usesDemoData()) return demoRun(input.payRunId);
       return service.payRun(payContext(ctx), input.payRunId);
@@ -162,7 +164,7 @@ export const teamPayOperatorRouter = router({
   /** Compute a new revision for the period (idempotent by key). */
   computePayRun: money
     .input(teamPayComputeRunInputSchema)
-    .output(teamPayRunSchema)
+    .output(teamPayRunOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) return teamPayDemoRuns[0]!;
       return service.computeTeamPayRun(payContext(ctx), input);
@@ -202,7 +204,7 @@ export const teamPayOperatorRouter = router({
   /** ready-for-approval → approved, by a person with payments:write. */
   approvePayRun: money
     .input(teamPayApproveRunInputSchema)
-    .output(teamPayRunSchema)
+    .output(teamPayRunOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         const row = demoRun(input.payRunId);
@@ -238,7 +240,7 @@ export const teamPayOperatorRouter = router({
   /** draft | ready-for-approval → cancelled. */
   cancelPayRun: money
     .input(teamPayCancelRunInputSchema)
-    .output(teamPayRunSchema)
+    .output(teamPayRunOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return { ...demoRun(input.payRunId), status: "cancelled" as const };

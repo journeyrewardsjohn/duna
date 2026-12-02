@@ -14,6 +14,11 @@
  * the `training.storefront` kill switch. Nothing here takes a payment: a
  * paid purchase stays pending until the person completes checkout.
  */
+import {
+  trainingDrillsDetailOutput,
+  trainingDrillsListingOutput,
+  trainingDrillsStoreOutput,
+} from "../router-outputs";
 import { trainingDrillsDemo } from "@duna/core/demo/training-drills";
 import { TRPCError } from "@trpc/server";
 import {
@@ -30,12 +35,10 @@ import {
   trainingDrillsDescribeInputSchema,
   trainingDrillsInterpretationSchema,
   trainingDrillsInterpretInputSchema,
-  trainingDrillsDetailSchema,
   trainingDrillsDrillInputSchema,
   trainingDrillsLibraryInputSchema,
   trainingDrillsLibrarySchema,
   trainingDrillsListingInputSchema,
-  trainingDrillsListingSchema,
   trainingDrillsPurchaseInputSchema,
   trainingDrillsPurchaseSchema,
   trainingDrillsPurchasesSchema,
@@ -45,7 +48,6 @@ import {
   trainingDrillsSetScopeInputSchema,
   trainingDrillsStoreInputSchema,
   trainingDrillsStoreItemSchema,
-  trainingDrillsStoreSchema,
   trainingDrillsSubmitForReviewInputSchema,
 } from "../contracts/training-drills";
 import { isFeatureEnabled } from "../feature-flag-evaluator";
@@ -156,7 +158,7 @@ export const trainingDrillsOperatorRouter = router({
   /** Drill detail with versions, scene, review checks and listing (DL-Detail). */
   drill: read
     .input(trainingDrillsDrillInputSchema)
-    .output(trainingDrillsDetailSchema)
+    .output(trainingDrillsDetailOutput)
     .query(async ({ input, ctx }) => {
       if (usesDemoData()) return demoDetail(input.drillId);
       return service.drillDetail(trainingContext(ctx), input.drillId);
@@ -165,7 +167,7 @@ export const trainingDrillsOperatorRouter = router({
   /** Create a drill or save a new version (scene validated by packages/training-scene). */
   saveVersion: write
     .input(trainingDrillsSaveVersionInputSchema)
-    .output(trainingDrillsDetailSchema)
+    .output(trainingDrillsDetailOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return demoDetail(input.drillId ?? demo.summaries[1]!.id);
@@ -176,7 +178,7 @@ export const trainingDrillsOperatorRouter = router({
   /** "Private → Our club". */
   setScope: write
     .input(trainingDrillsSetScopeInputSchema)
-    .output(trainingDrillsDetailSchema)
+    .output(trainingDrillsDetailOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return { ...demoDetail(input.drillId), scope: input.scope };
@@ -187,7 +189,7 @@ export const trainingDrillsOperatorRouter = router({
   /** Archive or restore (H-DRILL): the people who may edit it. Plans keep their versions. */
   archive: write
     .input(trainingDrillsArchiveInputSchema)
-    .output(trainingDrillsDetailSchema)
+    .output(trainingDrillsDetailOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         const detail = demoDetail(input.drillId);
@@ -296,7 +298,7 @@ export const trainingDrillsOperatorRouter = router({
   /** Start the checks a public listing needs (scene, no personal data, Duna review). */
   submitForReview: write
     .input(trainingDrillsSubmitForReviewInputSchema)
-    .output(trainingDrillsDetailSchema)
+    .output(trainingDrillsDetailOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return {
@@ -311,7 +313,7 @@ export const trainingDrillsOperatorRouter = router({
   /** Create or change the listing (DL-Share); it is listed only once approved. */
   saveListing: write
     .input(trainingDrillsSaveListingInputSchema)
-    .output(trainingDrillsListingSchema)
+    .output(trainingDrillsListingOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         const existing = demo.listings.find(
@@ -337,7 +339,7 @@ export const trainingDrillsOperatorRouter = router({
 
   delist: write
     .input(trainingDrillsListingInputSchema)
-    .output(trainingDrillsListingSchema)
+    .output(trainingDrillsListingOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return {
@@ -352,7 +354,7 @@ export const trainingDrillsOperatorRouter = router({
   /** The Duna store: listed drills from every club (DL-Store). */
   store: read
     .input(trainingDrillsStoreInputSchema)
-    .output(trainingDrillsStoreSchema)
+    .output(trainingDrillsStoreOutput)
     .query(async ({ input, ctx }) => {
       if (usesDemoData()) return demoStore(ctx);
       return service.store(
@@ -425,7 +427,7 @@ export const trainingDrillsPlayerRouter = router({
   /** A drill a coach shared with the athlete (read-only, published only). */
   drill: protectedProcedure
     .input(trainingDrillsDrillInputSchema)
-    .output(trainingDrillsDetailSchema)
+    .output(trainingDrillsDetailOutput)
     .query(async ({ input, ctx }) => {
       if (usesDemoData()) {
         const detail = demoDetail(input.drillId);
@@ -451,7 +453,7 @@ export const trainingDrillsPublicRouter = router({
   /** The public store (listed drills only). */
   store: publicProcedure
     .input(trainingDrillsStoreInputSchema)
-    .output(trainingDrillsStoreSchema)
+    .output(trainingDrillsStoreOutput)
     .query(async ({ input, ctx }) => {
       if (usesDemoData()) return demoStore(ctx);
       return service.store({}, input, await storefrontEnabled(ctx));

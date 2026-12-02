@@ -15,6 +15,12 @@
  * the program's coaches. See docs/product/training.md.
  */
 import {
+  trainingProgramsPracticePlanOutput,
+  trainingProgramsProgramOutput,
+  trainingProgramsSessionOutput,
+  trainingProgramsSessionsOutput,
+} from "../router-outputs";
+import {
   trainingProgramsDemo,
   trainingProgramsDemoIds,
 } from "@duna/core/demo/training-programs";
@@ -34,20 +40,16 @@ import {
   trainingProgramsMyScheduleInputSchema,
   trainingProgramsOutcomeSchema,
   trainingProgramsPracticePlanInputSchema,
-  trainingProgramsPracticePlanSchema,
   trainingProgramsPracticePlansInputSchema,
   trainingProgramsPracticePlansSchema,
   trainingProgramsProgramInputSchema,
-  trainingProgramsProgramSchema,
   trainingProgramsProposalSchema,
   trainingProgramsProposeInputSchema,
   trainingProgramsProposePracticePlanInputSchema,
   trainingProgramsRecordOutcomeInputSchema,
   trainingProgramsResolveConflictInputSchema,
   trainingProgramsSavePracticePlanInputSchema,
-  trainingProgramsSessionSchema,
   trainingProgramsSessionsInputSchema,
-  trainingProgramsSessionsSchema,
   trainingProgramsSetSessionPlanInputSchema,
   trainingProgramsUpdateInputSchema,
 } from "../contracts/training-programs";
@@ -132,7 +134,7 @@ export const trainingProgramsOperatorRouter = router({
   /** One program with slots, exceptions, weeks and coaches (TR-Program). */
   program: read
     .input(trainingProgramsProgramInputSchema)
-    .output(trainingProgramsProgramSchema)
+    .output(trainingProgramsProgramOutput)
     .query(async ({ input, ctx }) => {
       if (usesDemoData()) return demoProgram(input.programId);
       return service.programDetail(trainingContext(ctx), input.programId);
@@ -156,7 +158,7 @@ export const trainingProgramsOperatorRouter = router({
   /** Create a draft program and its schedule from a reviewed draft. */
   create: write
     .input(trainingProgramsCreateInputSchema)
-    .output(trainingProgramsProgramSchema)
+    .output(trainingProgramsProgramOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData())
         return demoProgram(trainingProgramsDemoIds.draftProgram);
@@ -165,7 +167,7 @@ export const trainingProgramsOperatorRouter = router({
 
   update: write
     .input(trainingProgramsUpdateInputSchema)
-    .output(trainingProgramsProgramSchema)
+    .output(trainingProgramsProgramOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) return demoProgram(input.programId);
       return service.updateProgram(trainingContext(ctx), input);
@@ -174,7 +176,7 @@ export const trainingProgramsOperatorRouter = router({
   /** draft → active; generates sessions from the weekly slots. */
   activate: write
     .input(trainingProgramsProgramInputSchema)
-    .output(trainingProgramsProgramSchema)
+    .output(trainingProgramsProgramOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return { ...demoProgram(input.programId), status: "active" as const };
@@ -185,7 +187,7 @@ export const trainingProgramsOperatorRouter = router({
   /** draft | active → cancelled; future sessions are cancelled with the reason. */
   cancel: write
     .input(trainingProgramsCancelInputSchema)
-    .output(trainingProgramsProgramSchema)
+    .output(trainingProgramsProgramOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return {
@@ -221,7 +223,7 @@ export const trainingProgramsOperatorRouter = router({
   /** Sessions in a window, for one program or the whole club (TR-Schedule). */
   sessions: read
     .input(trainingProgramsSessionsInputSchema)
-    .output(trainingProgramsSessionsSchema)
+    .output(trainingProgramsSessionsOutput)
     .query(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return {
@@ -239,7 +241,7 @@ export const trainingProgramsOperatorRouter = router({
   /** Add a one-off session or event inside a program (source "manual"). */
   addSession: write
     .input(trainingProgramsAddSessionInputSchema)
-    .output(trainingProgramsSessionSchema)
+    .output(trainingProgramsSessionOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return {
@@ -258,7 +260,7 @@ export const trainingProgramsOperatorRouter = router({
   /** Cancel keeps the session and its reason; notifying goes through Concierge. */
   cancelSession: write
     .input(trainingProgramsCancelSessionInputSchema)
-    .output(trainingProgramsSessionSchema)
+    .output(trainingProgramsSessionOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return {
@@ -298,7 +300,7 @@ export const trainingProgramsOperatorRouter = router({
 
   assignSessionCoaches: write
     .input(trainingProgramsAssignCoachesInputSchema)
-    .output(trainingProgramsSessionSchema)
+    .output(trainingProgramsSessionOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) return demoSession(input.sessionId);
       return service.assignSessionCoaches(trainingContext(ctx), input);
@@ -307,7 +309,7 @@ export const trainingProgramsOperatorRouter = router({
   /** Attach a practice plan, or a focus plus an estimated load, or neither. */
   setSessionPlan: write
     .input(trainingProgramsSetSessionPlanInputSchema)
-    .output(trainingProgramsSessionSchema)
+    .output(trainingProgramsSessionOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) return demoSession(input.sessionId);
       return service.setSessionPlan(trainingContext(ctx), input);
@@ -380,7 +382,7 @@ export const trainingProgramsOperatorRouter = router({
   /** One plan with blocks, assumptions and totals (PP-Builder). */
   practicePlan: read
     .input(trainingProgramsPracticePlanInputSchema)
-    .output(trainingProgramsPracticePlanSchema)
+    .output(trainingProgramsPracticePlanOutput)
     .query(async ({ input, ctx }) => {
       if (usesDemoData()) {
         const summary = demo.practicePlanSummaries.find(
@@ -398,7 +400,7 @@ export const trainingProgramsOperatorRouter = router({
   /** Saving makes a new plan version; totals are recomputed by the service. */
   savePracticePlan: write
     .input(trainingProgramsSavePracticePlanInputSchema)
-    .output(trainingProgramsPracticePlanSchema)
+    .output(trainingProgramsPracticePlanOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) return demo.practicePlan;
       return service.savePracticePlan(trainingContext(ctx), input);
@@ -407,7 +409,7 @@ export const trainingProgramsOperatorRouter = router({
   /** Duna assumes focus, timing, load, contacts and jumps; nothing is saved. */
   proposePracticePlan: write
     .input(trainingProgramsProposePracticePlanInputSchema)
-    .output(trainingProgramsPracticePlanSchema)
+    .output(trainingProgramsPracticePlanOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return {
@@ -440,7 +442,7 @@ export const trainingProgramsPlayerRouter = router({
   /** The athlete's own sessions in a window, cancellations included. */
   mySchedule: protectedProcedure
     .input(trainingProgramsMyScheduleInputSchema)
-    .output(trainingProgramsSessionsSchema)
+    .output(trainingProgramsSessionsOutput)
     .query(async ({ input, ctx }) => {
       if (usesDemoData()) {
         return {

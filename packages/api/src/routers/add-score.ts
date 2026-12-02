@@ -9,6 +9,7 @@
  *   player.addScore   protectedProcedure: claim the draft after sign-in
  *   admin.addScore    adminProcedure: review candidate venues
  */
+import { addScoreDiscardResultOutput } from "../router-outputs";
 import { addScoreDemo } from "@duna/core/demo/add-score";
 import { TRPCError } from "@trpc/server";
 import { getDatabase, auditLog } from "@duna/db";
@@ -25,7 +26,6 @@ import {
   addScoreCandidateListSchema,
   addScoreClaimInputSchema,
   addScoreClaimResultSchema,
-  addScoreDiscardResultSchema,
   addScorePreviewResultSchema,
   addScoreReadResultSchema,
   addScoreResolveCandidateInputSchema,
@@ -162,7 +162,7 @@ export const addScorePublicRouter = router({
   /** Start over: delete the draft now. */
   discard: publicProcedure
     .input(addScoreTokenInputSchema)
-    .output(addScoreDiscardResultSchema)
+    .output(addScoreDiscardResultOutput)
     .mutation(async ({ input, ctx }) => {
       try {
         return await discardScoreDraft({

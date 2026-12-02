@@ -16,6 +16,7 @@
  * Without the image and video service, `requestCardBackground` answers the
  * honest not-configured state and nothing is called.
  */
+import { brandStudioOutput } from "../router-outputs";
 import { brandDemoAllowance, brandDemoColors } from "@duna/core/demo/brand";
 import { TRPCError } from "@trpc/server";
 import {
@@ -27,7 +28,6 @@ import {
 } from "../auth";
 import type { ApiActor } from "../context";
 import {
-  brandStudioSchema,
   clubIdentitySchema,
   cardBackgroundIdInputSchema,
   cardBackgroundSchema,
@@ -150,7 +150,7 @@ const screenPrompt: PromptScreen = (prompt) =>
 
 export const brandOperatorRouter = router({
   /** The logo, the card backgrounds, the allowance and what is set up. */
-  studio: read.output(brandStudioSchema).query(async ({ ctx }) => {
+  studio: read.output(brandStudioOutput).query(async ({ ctx }) => {
     // Set up here, and not switched off (the flag is a kill switch).
     const configured =
       (await isCardBackgroundServiceConfigured()) &&

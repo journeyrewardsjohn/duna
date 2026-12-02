@@ -18,6 +18,7 @@
  * `confirmed: true` (the interaction kit's confirm / strong tier) and an
  * idempotency key; a retry with the same key replays the first answer.
  */
+import { participationQuoteOutput } from "../router-outputs";
 import { handOffToConcierge } from "../services/concierge/handoff";
 import { participationDemo } from "@duna/core/demo/participation";
 import { TRPCError } from "@trpc/server";
@@ -45,7 +46,6 @@ import {
   participationPreviewRuleChangeInputSchema,
   participationPreviewRuleChangeSchema,
   participationQuoteInputSchema,
-  participationQuoteSchema,
   participationRecordAttendanceInputSchema,
   participationRecordAttendanceSchema,
   participationRequestCancelInputSchema,
@@ -843,7 +843,7 @@ export const participationPlayerRouter = router({
    */
   quote: protectedProcedure
     .input(participationQuoteInputSchema)
-    .output(participationQuoteSchema)
+    .output(participationQuoteOutput)
     .query(({ ctx, input }) => {
       if (usesDemoData()) {
         return (

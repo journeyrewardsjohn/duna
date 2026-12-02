@@ -12,6 +12,7 @@
  * demo mode and throws `notImplementedYet` otherwise until B11 lands the
  * service in ../services/conditions/. Read ./README.md first.
  */
+import { conditionsVenueDayOutput } from "../router-outputs";
 import { conditionsDemo } from "@duna/core/demo/conditions";
 import { TRPCError } from "@trpc/server";
 import { organizationProcedure, publicProcedure, router } from "../auth";
@@ -23,7 +24,6 @@ import {
   conditionsSunInputSchema,
   conditionsSunSchema,
   conditionsVenueDayInputSchema,
-  conditionsVenueDaySchema,
 } from "../contracts/conditions";
 import { usesDemoData } from "../services/data-source";
 import { notImplementedYet } from "./not-implemented";
@@ -45,7 +45,7 @@ export const conditionsOperatorRouter = router({
   /** A venue's day: forecast, sun, wind on each court, strongest alert. */
   venueDay: read
     .input(conditionsVenueDayInputSchema)
-    .output(conditionsVenueDaySchema)
+    .output(conditionsVenueDayOutput)
     .query(({ input }) => {
       if (usesDemoData()) {
         return { ...conditionsDemo.venueDay, date: input.date };

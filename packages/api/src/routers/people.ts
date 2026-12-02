@@ -10,6 +10,7 @@
  * and a current preview. Nothing here sends a message to anyone. Every
  * procedure has a demo branch (no database in CI or Playwright).
  */
+import { peopleNoteOutput } from "../router-outputs";
 import { TRPCError } from "@trpc/server";
 import { organizationProcedure, rateLimitMiddleware, router } from "../auth";
 import type { ApiContext } from "../context";
@@ -36,7 +37,6 @@ import {
   peopleNoteEditInputSchema,
   peopleNoteRemoveInputSchema,
   peopleNoteRemovedSchema,
-  peopleNoteSchema,
   peopleNotesSchema,
   peoplePersonInputSchema,
   peopleRequestSignatureInputSchema,
@@ -214,7 +214,7 @@ const notesRouter = router({
   add: write
     .use(noteWrites)
     .input(peopleNoteAddInputSchema)
-    .output(peopleNoteSchema)
+    .output(peopleNoteOutput)
     .mutation(({ input, ctx }) =>
       peopleUseDemo()
         ? demo.demoNote(
@@ -231,7 +231,7 @@ const notesRouter = router({
   edit: write
     .use(noteWrites)
     .input(peopleNoteEditInputSchema)
-    .output(peopleNoteSchema)
+    .output(peopleNoteOutput)
     .mutation(({ input, ctx }) =>
       peopleUseDemo()
         ? demo.demoNote(

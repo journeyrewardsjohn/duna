@@ -15,6 +15,7 @@
  * a messaging provider. No procedure sends without a person confirming the
  * reviewed content hash (`confirmSend`).
  */
+import { conciergeHandoffOutput } from "../router-outputs";
 import {
   conciergeDemo,
   conciergeDemoIds,
@@ -43,7 +44,6 @@ import {
   conciergeEditDraftInputSchema,
   conciergeEndpointSchema,
   conciergeHandoffInputSchema,
-  conciergeHandoffSchema,
   conciergeMarkReadInputSchema,
   conciergeMarkReadResultSchema,
   conciergeMessageSchema,
@@ -263,7 +263,7 @@ export const conciergeOperatorRouter = router({
   drafts: router({
     createFromHandoff: propose
       .input(conciergeHandoffInputSchema)
-      .output(conciergeHandoffSchema)
+      .output(conciergeHandoffOutput)
       .mutation(({ ctx, input }) => {
         if (usesDemoData()) {
           const thread =

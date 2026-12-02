@@ -17,6 +17,11 @@
  * the day, and is idempotent. No output here carries money except the fee
  * change. Demo mode answers from @duna/core/demo/live and saves nothing.
  */
+import {
+  liveEventDayOutput,
+  livePlayerEventDayOutput,
+  liveSettingsOutput,
+} from "../router-outputs";
 import { TRPCError } from "@trpc/server";
 import {
   organizationProcedure,
@@ -40,7 +45,6 @@ import {
   liveDeskInputSchema,
   liveDeskSchema,
   liveEventDayInputSchema,
-  liveEventDaySchema,
   liveEventPlayerDayInputSchema,
   liveEventPlayersInputSchema,
   liveEventPlayersSchema,
@@ -58,7 +62,6 @@ import {
   liveOpenCallSchema,
   liveOperatorPlayersInputSchema,
   liveOperatorPlayersSchema,
-  livePlayerEventDaySchema,
   liveRecordResultInputSchema,
   liveRecordResultSchema,
   liveResolveDivisionInputSchema,
@@ -68,7 +71,6 @@ import {
   liveScheduleResultSchema,
   liveSetHiddenInputSchema,
   liveSettingsInputSchema,
-  liveSettingsSchema,
   liveSnapshotInputSchema,
   liveSnapshotSchema,
   type LiveResultInput,
@@ -629,7 +631,7 @@ export const livePlayerRouter = router({
   /** My matches in order with court, time, results and what happens next. */
   eventDay: protectedProcedure
     .input(liveEventDayInputSchema)
-    .output(livePlayerEventDaySchema)
+    .output(livePlayerEventDayOutput)
     .query(({ input, ctx }) =>
       guardedLive(async () =>
         usesDemoData()
@@ -694,7 +696,7 @@ export const livePlayerRouter = router({
     ),
   settings: protectedProcedure
     .input(liveSettingsInputSchema)
-    .output(liveSettingsSchema)
+    .output(liveSettingsOutput)
     .query(({ input, ctx }) =>
       guardedLive(async () =>
         usesDemoData()
@@ -705,7 +707,7 @@ export const livePlayerRouter = router({
   /** "Hide me from event search" (a guardian may set it for their junior). */
   setHideFromEventSearch: playerWrite
     .input(liveSetHiddenInputSchema)
-    .output(liveSettingsSchema)
+    .output(liveSettingsOutput)
     .mutation(({ input, ctx }) =>
       guardedLive(async () =>
         usesDemoData()
@@ -762,7 +764,7 @@ export const livePublicRouter = router({
     ),
   eventPlayerDay: publicRead
     .input(liveEventPlayerDayInputSchema)
-    .output(liveEventDaySchema)
+    .output(liveEventDayOutput)
     .query(({ input }) =>
       guardedLive(async () =>
         usesDemoData()
