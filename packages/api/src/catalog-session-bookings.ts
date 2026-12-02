@@ -35,6 +35,10 @@ import {
 import { participationAdjustments } from "@duna/db";
 import { log } from "@duna/observability";
 import { offerOpenPlaces } from "./services/participation/waitlist";
+import {
+  bookingSoloPrivateOffer,
+  type BookingSoloPrivateOffer,
+} from "./services/participation/solo-private";
 import { refundOrganizationOrder } from "./catalog-service";
 import type { ApiActor } from "./context";
 
@@ -619,6 +623,8 @@ export interface PlayerCatalogSessionBooking {
   readonly lateCancelCharge?: number;
   /** PART-4 fills it: this person's place on the waitlist. */
   readonly waitlistPosition?: number;
+  /** "You are the only player: run it as a private lesson for N credits?" */
+  readonly soloPrivateOffer?: BookingSoloPrivateOffer;
   readonly cancellable: boolean;
   /** Cancel by this time to get the booking's credits or payment back. */
   readonly refundableUntil?: string;
@@ -865,6 +871,20 @@ export async function loadPlayerCatalogSessionBookings(input: {
                 : reserved,
           })
         : undefined;
+    const placeBooking = picture?.bookings.find(
+      (entry) => entry.fulfillment.id === fulfillment.id,
+    );
+    const soloPrivateOffer =
+      picture && placeBooking && active
+        ? bookingSoloPrivateOffer({
+            rule: picture.rule,
+            decision: picture.decision,
+            lockAt: picture.lockAt,
+            confirmedPlaces: picture.confirmed,
+            booking: placeBooking,
+            now: input.now,
+          })
+        : undefined;
     return {
       bookingId: fulfillment.id,
       orderId: order.id,
@@ -946,6 +966,7 @@ export async function loadPlayerCatalogSessionBookings(input: {
           : undefined,
       participation: picture && active ? picture.state : undefined,
       ...(lateCancelCharge !== undefined ? { lateCancelCharge } : {}),
+      ...(soloPrivateOffer ? { soloPrivateOffer } : {}),
       cancellable,
       refundableUntil: refundableUntil?.toISOString(),
       refundIfCancelledNow:

@@ -59,6 +59,8 @@ export function ClubDefaultsForm({
     capacity: null,
     priceBySize: false,
     ladder: [],
+    // The private-lesson offer is set on each offering.
+    soloPrivate: false,
   });
   const [applies, setApplies] = useState<Kind[]>(
     appliesTo.filter((kind): kind is Kind =>

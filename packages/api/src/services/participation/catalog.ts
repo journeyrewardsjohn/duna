@@ -22,6 +22,7 @@ import {
   participationLockAt,
   participationRuleIsInert,
   readParticipationRuleV2,
+  readSoloPrivateOfferRecord,
   resolveParticipationRuleV2,
   resolveParticipationRules,
   serializeParticipationRule,
@@ -55,7 +56,8 @@ export class ParticipationError extends Error {
       | "ALREADY_DECIDED"
       | "NOT_ALLOWED"
       | "FORBIDDEN"
-      | "CONFLICT",
+      | "CONFLICT"
+      | "INSUFFICIENT_CREDITS",
     message: string,
   ) {
     super(message);
@@ -701,6 +703,16 @@ function pictureFrom(input: {
     waitlistCount,
     decisionOutcome: decision?.outcome,
     now: input.now,
+    soloPrivate: {
+      offer: rule.soloPrivateOffer,
+      forcedRun: decision?.forcedOutcome === "run",
+      ranPrivate: places.bookings.some(
+        (booking) =>
+          readSoloPrivateOfferRecord(
+            booking.fulfillment.details.soloPrivateOffer,
+          )?.ranPrivateAt !== undefined,
+      ),
+    },
   });
   return {
     rule,

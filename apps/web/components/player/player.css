@@ -878,4 +878,25 @@
       align-items: flex-start;
     }
   }
+
+  /* Club websites (CONNECT): one row per club site, its action at the end. */
+  .td .pp-site {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--td-space-3);
+    padding-block: var(--td-space-2);
+    border-block-end: 1px solid var(--td-line);
+
+    & p {
+      margin: 0;
+    }
+  }
+
+  .td .pp-site__host {
+    color: var(--td-text);
+    font: var(--td-type-heading-18);
+    overflow-wrap: anywhere;
+  }
 }

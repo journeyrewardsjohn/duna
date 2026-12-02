@@ -142,6 +142,11 @@ import {
 import { checkInOperatorRouter, checkInPlayerRouter } from "./routers/check-in";
 import { arrivalOperatorRouter, arrivalPlayerRouter } from "./routers/arrival";
 import { invitesPlayerRouter } from "./routers/invites";
+import {
+  connectOperatorRouter,
+  connectPlayerRouter,
+  siteProfileProcedure,
+} from "./routers/connect";
 import { lessonsPlayerRouter } from "./routers/lessons";
 import {
   liveOperatorRouter,
@@ -184,6 +189,7 @@ import {
   catalogCheckoutStatusSchema,
   catalogSessionBookingResultSchema,
   catalogSessionCancellationResultSchema,
+  soloPrivateOfferAnswerResultSchema,
   operatorCatalogSessionOccurrenceSchema,
   playerCatalogSessionBookingSchema,
   participationEvaluationSchema,
@@ -362,6 +368,8 @@ import {
   evaluateCatalogSessionParticipation,
   loadOperatorCatalogSessionOccurrences,
 } from "./catalog-participation";
+import { ParticipationError } from "./services/participation/catalog";
+import { answerSoloPrivateOffer } from "./services/participation/solo-private";
 import {
   bookCatalogSessions,
   cancelCatalogSessionBooking,
@@ -1894,6 +1902,19 @@ function throwDomainError(error: unknown): never {
           : error.code === "INVALID_ATTENDANCE"
             ? "BAD_REQUEST"
             : "PRECONDITION_FAILED";
+    throw new TRPCError({ code, message: error.message, cause: error });
+  }
+  if (error instanceof ParticipationError) {
+    const code =
+      error.code === "NOT_FOUND"
+        ? "NOT_FOUND"
+        : error.code === "FORBIDDEN"
+          ? "FORBIDDEN"
+          : error.code === "ALREADY_DECIDED" || error.code === "CONFLICT"
+            ? "CONFLICT"
+            : error.code === "DATABASE_REQUIRED"
+              ? "INTERNAL_SERVER_ERROR"
+              : "PRECONDITION_FAILED";
     throw new TRPCError({ code, message: error.message, cause: error });
   }
   if (error instanceof CatalogSessionBookingError) {
@@ -5679,6 +5700,48 @@ const playerRouter = router({
         },
       }),
     ),
+  // The solo private offer: the only booked player of a group lesson that
+  // would be called off answers "run it as a private lesson?" (the booker,
+  // payer, participant or a verified guardian). The server decides the
+  // price; accepting checks the paying wallet covers the difference.
+  answerSoloPrivateOffer: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "catalog-session-solo-private",
+        capacity: 8,
+        refillPerMinute: 4,
+      }),
+    )
+    .input(
+      z.object({
+        bookingId: z.string().uuid(),
+        answer: z.enum(["accept", "decline"]),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(soloPrivateOfferAnswerResultSchema)
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "player.answerSoloPrivateOffer",
+        request: input,
+        ctx,
+        execute: async () => {
+          try {
+            return await answerSoloPrivateOffer({
+              actor: ctx.actor!,
+              bookingId: input.bookingId,
+              answer: input.answer,
+              requestId: ctx.requestId,
+              ipAddress: ctx.ipAddress,
+              now: ctx.now,
+            });
+          } catch (error) {
+            return throwDomainError(error);
+          }
+        },
+      }),
+    ),
   // "Add credits": the club's credit packs and the caller's balance there.
   creditPacks: protectedProcedure
     .input(z.object({ organizationSlug: z.string().min(1).max(120) }))
@@ -8873,6 +8936,10 @@ const playerRouter = router({
   arrival: arrivalPlayerRouter,
   // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
   premium: premiumIapPlayerRouter,
+  // CONNECT: club websites the member is signed in to, and what a club
+  // website may read about its member (./routers/connect.ts).
+  connect: connectPlayerRouter,
+  siteProfile: siteProfileProcedure,
 });
 
 const operatorRouter = router({
@@ -12607,7 +12674,25 @@ const operatorRouter = router({
             delete (participation as { atStakeCredits?: number })
               .atStakeCredits;
             delete (participation as { atStakeMinor?: number }).atStakeMinor;
-            return { ...occurrence, participation };
+            // The solo private offer: its state, never its credits.
+            const offer = (
+              participation as { soloPrivateOffer?: Record<string, unknown> }
+            ).soloPrivateOffer;
+            if (offer) {
+              const kept = { ...offer };
+              delete kept.privateCredits;
+              Object.assign(participation, { soloPrivateOffer: kept });
+            }
+            const bookings = occurrence.bookings.map((booking) => {
+              const bookingOffer = (
+                booking as { soloPrivateOffer?: Record<string, unknown> }
+              ).soloPrivateOffer;
+              if (!bookingOffer) return booking;
+              const keptOffer = { ...bookingOffer };
+              delete keptOffer.extraCredits;
+              return { ...booking, soloPrivateOffer: keptOffer };
+            });
+            return { ...occurrence, participation, bookings };
           });
       }
       return loadOperatorCatalogSessionOccurrences({
@@ -14464,6 +14549,8 @@ const operatorRouter = router({
   concierge: conciergeOperatorRouter,
   websiteWorkspace: websiteWorkspaceOperatorRouter,
   websiteTemplates: websiteTemplatesOperatorRouter,
+  // CONNECT: the club's allowed website origins (./routers/connect.ts).
+  connect: connectOperatorRouter,
   facility: facilityOperatorRouter,
   conditions: conditionsOperatorRouter,
   // W3-0 seams (schema steward): platform fees, organisation terms.

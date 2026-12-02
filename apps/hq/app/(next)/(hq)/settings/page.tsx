@@ -101,6 +101,17 @@ export default async function SettingsPage() {
     });
   }
 
+  if (context.canChangeSites) {
+    here.push({
+      id: "sites",
+      label: "Website sign-in",
+      description: "Members sign in with Duna on your own website",
+      value: "Your websites and the member link",
+      href: hqHref("settingsSites"),
+      action: "Open",
+    });
+  }
+
   const elsewhere: SettingsRow[] = [
     {
       id: "identity",

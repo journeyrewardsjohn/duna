@@ -12,6 +12,7 @@ import {
   readParticipationRuleV2,
   renderParticipationDisplay,
   resolveParticipationRuleV2,
+  soloPrivateOfferView,
   type ParticipationDecisionOutcome,
   type ParticipationRuleV2,
   type ResolvedParticipationRule,
@@ -27,8 +28,15 @@ const hours = (value: number) => value * 3_600_000;
 const rule = (value: Record<string, unknown>, capacity: number) =>
   resolveParticipationRuleV2(readParticipationRuleV2(value)!, { capacity });
 
+// The solo private offer (illustrative credits): Maya, the only one booked,
+// may run it as a private lesson instead of the call-off.
 const semiPrivate = rule(
-  { minParticipants: 2, minimumPolicy: "cancel", lockMinutesBeforeStart: 1440 },
+  {
+    minParticipants: 2,
+    minimumPolicy: "cancel",
+    lockMinutesBeforeStart: 1440,
+    soloPrivateOffer: { privateCredits: 4, opensMinutesBeforeLock: 4320 },
+  },
   2,
 );
 const clinic = rule(
@@ -294,6 +302,31 @@ const occurrences = sessions.map((session, index) => {
   );
   const rule = session.rule;
   const lockAt = quote.lockAt;
+  const offer =
+    rule && lockAt
+      ? soloPrivateOfferView({
+          rule,
+          lockAt: new Date(lockAt),
+          now,
+          outcome: session.outcome,
+          confirmedPlaces: session.booked,
+        })
+      : undefined;
+  const roster = demoRoster(session, index).map((booking, at) =>
+    offer && offer.status === "open" && at === 0
+      ? {
+          ...booking,
+          soloPrivateOffer: {
+            status: "accepted" as const,
+            answeredAt: new Date(now.getTime() - hours(2)).toISOString(),
+            extraCredits: Math.max(
+              0,
+              offer.privateCredits - booking.reservedCredits,
+            ),
+          },
+        }
+      : booking,
+  );
   const status =
     session.outcome === "cancel-under-minimum" ||
     session.outcome === "cancelled-by-club"
@@ -345,10 +378,20 @@ const occurrences = sessions.map((session, index) => {
             atStakeCredits:
               (rule.tiers[0]?.creditsPerPlayer ?? 2) * session.booked,
             atStakeMinor: 0,
+            ...(offer
+              ? {
+                  soloPrivateOffer: {
+                    status: offer.status,
+                    privateCredits: offer.privateCredits,
+                    opensAt: offer.opensAt,
+                    answerBy: offer.answerBy,
+                  },
+                }
+              : {}),
           },
         }
       : {}),
-    bookings: demoRoster(session, index),
+    bookings: roster,
   };
 });
 

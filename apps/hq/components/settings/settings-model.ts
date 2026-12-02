@@ -34,9 +34,15 @@ export const SETTINGS_SCOPES = {
   waiversRead: "sessions:read",
   /** Add a waiver or a new version (operator.createWaiver). */
   waiversWrite: "sessions:write",
+  /**
+   * Club website sign-in (operator.connect.*): the same scope as the club's
+   * profile settings (owner, manager).
+   */
+  sites: "members:write",
 } as const;
 
-export type SettingsSectionId = "overview" | "plan" | "business" | "waivers";
+export type SettingsSectionId =
+  "overview" | "plan" | "business" | "waivers" | "sites";
 
 export interface SettingsSectionLink {
   readonly id: SettingsSectionId;
@@ -81,6 +87,14 @@ export function settingsSections(
       label: "Waivers and releases",
       description: "What people sign before they play",
       href: hqHref("settingsWaivers"),
+    });
+  }
+  if (holds(scopes, SETTINGS_SCOPES.sites)) {
+    sections.push({
+      id: "sites",
+      label: "Website sign-in",
+      description: "Members sign in with Duna on your own website",
+      href: hqHref("settingsSites"),
     });
   }
   return sections;

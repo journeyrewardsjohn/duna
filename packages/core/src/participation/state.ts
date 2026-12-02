@@ -52,6 +52,11 @@ export const PARTICIPATION_NOTICE_KINDS = [
   "staff-at-risk-digest",
   "staff-cancelled",
   "refund-attention",
+  // The solo private offer: it opened for the only booked player; the
+  // session runs as a private; the coach is told.
+  "solo-private-offer",
+  "solo-private-confirmed",
+  "staff-private",
 ] as const;
 export type ParticipationNoticeKind =
   (typeof PARTICIPATION_NOTICE_KINDS)[number];
