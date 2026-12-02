@@ -1,10 +1,7 @@
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import { getSignInUrl } from "@workos-inc/authkit-nextjs";
 import { type NextRequest, NextResponse } from "next/server";
-
-function safeReturnTo(value: string | null): string {
-  return value?.startsWith("/") && !value.startsWith("//") ? value : "/app";
-}
+import { safeReturnTo } from "@/lib/safe-return-to";
 
 export async function GET(request: NextRequest) {
   if (!isWorkOSAuthKitConfigured()) {

@@ -18,6 +18,10 @@ function handler(request: Request) {
         requestId,
         ipAddress: forwardedFor?.split(",")[0]?.trim(),
         userAgent: request.headers.get("user-agent") ?? undefined,
+        // Duna Connect: the one surface that accepts a club website's site
+        // token; the procedures it may reach are listed in
+        // packages/api/src/services/connect/site-gate.ts.
+        acceptSiteTokens: true,
       }),
     // Every response, success or error, carries the request id.
     responseMeta: () => ({ headers: { [REQUEST_ID_HEADER]: requestId } }),

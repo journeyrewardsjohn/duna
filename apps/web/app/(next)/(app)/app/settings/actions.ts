@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { marketingDisclosure } from "@/components/player/privacy-model";
+import { runAction } from "@/components/player/server-action";
 import { getServerCaller } from "@/lib/api";
 
 function applicationOrigin(headersValue: Headers): string {
@@ -577,4 +578,17 @@ export async function createPlayerMediaWorkflowAction(input: {
           : "The athlete media brief could not be created.",
     };
   }
+}
+
+/**
+ * "Sign out of this site" (CONNECT): ends the member's sessions on one club
+ * website and forgets their approval, so the next sign-in there asks again.
+ */
+export async function signOutOfClubSiteAction(grantId: string) {
+  return runAction("web.settings.connect_sign_out", async () => {
+    const caller = await getServerCaller();
+    const result = await caller.player.connect.signOutSite({ grantId });
+    revalidatePath("/app/settings");
+    return result;
+  });
 }

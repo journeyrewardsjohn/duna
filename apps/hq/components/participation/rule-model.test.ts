@@ -29,6 +29,9 @@ const base: RuleDraft = {
   waitlist: true,
   priceBySize: false,
   ladder: [],
+  soloPrivate: false,
+  privateCredits: null,
+  privateOpensMinutes: 1_440,
 };
 
 describe("the rule sentence and the stored rule", () => {
@@ -233,5 +236,61 @@ describe("presets", () => {
   it("calls a changed preset custom", () => {
     const draft = { ...draftFromPreset("small-group", base), capacity: 7 };
     expect(draftPreset(draft)).toBeUndefined();
+  });
+});
+
+describe("the solo private offer", () => {
+  const semiPrivate: RuleDraft = {
+    ...base,
+    minParticipants: 2,
+    capacity: 6,
+    soloPrivate: true,
+    privateCredits: 4,
+  };
+
+  it("round-trips through the sentence, the core and the stored rule", () => {
+    const check = checkDraft(semiPrivate, {
+      allowCredits: true,
+      creditCost: 2,
+    });
+    expect(check.issues).toEqual([]);
+    expect(check.rule!.soloPrivateOffer).toEqual({
+      privateCredits: 4,
+      opensMinutesBeforeLock: 1_440,
+    });
+    const stored = storedRule(check.rule!);
+    expect(draftFromRule(stored, 6)).toEqual(semiPrivate);
+    expect(ruleSentenceText(stored)).toContain(
+      "If only one player has booked, they can run it as a private lesson for 4 credits.",
+    );
+  });
+
+  it("shows the server's words when the price is missing or too low", () => {
+    expect(
+      checkDraft(
+        { ...semiPrivate, privateCredits: null },
+        { allowCredits: true, creditCost: 2 },
+      ).issues,
+    ).toEqual([
+      "Enter what a private lesson costs, a whole number of credits, 1 or more.",
+    ]);
+    expect(
+      checkDraft(
+        { ...semiPrivate, privateCredits: 1 },
+        { allowCredits: true, creditCost: 2 },
+      ).issues,
+    ).toEqual([
+      "A private lesson must cost at least 2 credits, what a player already pays to book.",
+    ]);
+    expect(
+      checkDraft(semiPrivate, { allowCredits: false, creditCost: 2 }).issues,
+    ).toEqual([
+      "A private-lesson offer is paid in credits. Turn on credit payment first.",
+    ]);
+  });
+
+  it("turns off with a preset that never calls a session off", () => {
+    expect(draftFromPreset("private", semiPrivate).soloPrivate).toBe(false);
+    expect(draftFromPreset("semi-private", semiPrivate).soloPrivate).toBe(true);
   });
 });

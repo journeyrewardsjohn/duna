@@ -34,6 +34,8 @@ export const web: SurfaceContract = {
     "apps/web/components/discover/",
     // Play, results, profile and settings for players (P-WEB-1).
     "apps/web/components/player/",
+    // Duna Connect: the club-themed hosted steps (CONNECT).
+    "apps/web/components/connect/",
   ],
   checks: [
     // Find a game (SITE-4): the search, results, map and venue pages moved to

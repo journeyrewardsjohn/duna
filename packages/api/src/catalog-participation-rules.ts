@@ -13,7 +13,13 @@ import {
   type ParticipationCreditTier,
   type ParticipationRules,
 } from "@duna/core";
-import { deriveParticipationState, type ParticipationState } from "@duna/core";
+import {
+  deriveParticipationState,
+  soloPrivateOfferView,
+  type ParticipationSoloPrivateOffer,
+  type ParticipationState,
+  type SoloPrivateOfferStatus,
+} from "@duna/core";
 import { stableHash } from "./canonical";
 
 function record(value: unknown): Readonly<Record<string, unknown>> | undefined {
@@ -157,13 +163,24 @@ export interface PublicParticipationSummary {
     readonly label: string;
     readonly description: string;
   }[];
+  /** The solo private offer, when the rule has one. */
+  readonly soloPrivateOffer?: ParticipationSoloPrivateOffer;
 }
 
 /** The item-level summary a partner site renders ("2 to 6 players, 2 credits each"). */
 export function publicParticipationSummary(
   rules: ParticipationRules,
+  soloPrivateOffer?: ParticipationSoloPrivateOffer,
 ): PublicParticipationSummary {
   return {
+    ...(soloPrivateOffer
+      ? {
+          soloPrivateOffer: {
+            privateCredits: soloPrivateOffer.privateCredits,
+            opensMinutesBeforeLock: soloPrivateOffer.opensMinutesBeforeLock,
+          },
+        }
+      : {}),
     minParticipants: rules.minParticipants,
     maxParticipants: rules.maxParticipants,
     minimumPolicy: rules.minimumPolicy,
@@ -210,6 +227,15 @@ export interface OccurrenceParticipationState {
   readonly freeCancelUntil?: string;
   /** PART: unpaid checkouts holding a place (count for capacity only). */
   readonly heldCount?: number;
+  /** The solo private offer for this session (no one's answer). */
+  readonly soloPrivateOffer?: {
+    /** Absent without a clock (no `now`). */
+    readonly status?: SoloPrivateOfferStatus;
+    /** Removed for staff without payments:read in operator read models. */
+    readonly privateCredits?: number;
+    readonly opensAt: string;
+    readonly answerBy: string;
+  };
 }
 
 export function occurrenceParticipationState(input: {
@@ -236,6 +262,12 @@ export function occurrenceParticipationState(input: {
   /** "cancelled-by-club" when a person at the club cancelled. */
   readonly decisionOutcome?: string | null;
   readonly now?: Date;
+  /** The rule's solo private offer and the session facts it needs. */
+  readonly soloPrivate?: {
+    readonly offer?: ParticipationSoloPrivateOffer;
+    readonly forcedRun?: boolean;
+    readonly ranPrivate?: boolean;
+  };
 }): OccurrenceParticipationState {
   const { rules, occurrence, bookedCount } = input;
   const lockAt =
@@ -265,7 +297,33 @@ export function occurrenceParticipationState(input: {
     ? (occurrence.settledHeadcount ?? undefined)
     : undefined;
   const reserved = reservedCreditsPerPlayer(rules.creditTiers);
+  const soloPrivate = input.soloPrivate?.offer
+    ? soloPrivateOfferView({
+        rule: {
+          minParticipants: rules.minParticipants,
+          minimumPolicy: rules.minimumPolicy,
+          soloPrivateOffer: input.soloPrivate.offer,
+        },
+        lockAt,
+        now: input.now ?? lockAt,
+        outcome:
+          outcome === "cancelled-by-club" ? "cancelled-by-club" : outcome,
+        forcedRun: input.soloPrivate.forcedRun,
+        confirmedPlaces: bookedCount,
+        ranPrivate: input.soloPrivate.ranPrivate,
+      })
+    : undefined;
   return {
+    ...(soloPrivate
+      ? {
+          soloPrivateOffer: {
+            ...(input.now ? { status: soloPrivate.status } : {}),
+            privateCredits: soloPrivate.privateCredits,
+            opensAt: soloPrivate.opensAt,
+            answerBy: soloPrivate.answerBy,
+          },
+        }
+      : {}),
     capacity: occurrence.capacity,
     bookedCount,
     spotsRemaining: Math.max(

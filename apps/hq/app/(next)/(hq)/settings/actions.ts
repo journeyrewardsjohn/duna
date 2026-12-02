@@ -245,3 +245,49 @@ export async function saveWaiverAction(input: {
     "Only someone who can change the schedule can add waivers. Nothing was saved.",
   );
 }
+
+/**
+ * Club website sign-in (CONNECT): allows one more website origin to receive
+ * Duna sign-in for the club's members. The API normalizes and checks it
+ * (https only, no Duna host, at most ten) and writes the audit log.
+ */
+export async function addSiteOriginAction(input: {
+  readonly origin: string;
+  readonly idempotencyKey?: string;
+}): Promise<SettingsResult<{ readonly origin: string }>> {
+  const origin = input.origin.trim();
+  if (origin.length < 8 || origin.length > 300) {
+    return invalid("Enter the website's address, like https://yourclub.com.");
+  }
+  return run(
+    "addSiteOrigin",
+    async () => {
+      const caller = await getServerCaller();
+      const added = await caller.operator.connect.addOrigin({
+        origin,
+        idempotencyKey: uuid(input.idempotencyKey),
+      });
+      return { origin: added.origin };
+    },
+    "Only an owner or manager of the club can change website sign-in. Nothing was changed.",
+  );
+}
+
+/** Removes a website origin; every member signed in there is signed out. */
+export async function removeSiteOriginAction(input: {
+  readonly originId: string;
+  readonly idempotencyKey?: string;
+}): Promise<SettingsResult<{ readonly origin: string }>> {
+  return run(
+    "removeSiteOrigin",
+    async () => {
+      const caller = await getServerCaller();
+      const removed = await caller.operator.connect.removeOrigin({
+        originId: input.originId,
+        idempotencyKey: uuid(input.idempotencyKey),
+      });
+      return { origin: removed.origin };
+    },
+    "Only an owner or manager of the club can change website sign-in. Nothing was changed.",
+  );
+}

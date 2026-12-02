@@ -78,6 +78,11 @@ export const PARTICIPATION_COPY_KEYS = [
   "notice.staff-at-risk-digest.title",
   "notice.staff-cancelled.title",
   "notice.refund-attention.title",
+  "notice.solo-private-offer.title",
+  "notice.solo-private-offer.body",
+  "notice.solo-private-confirmed.title",
+  "notice.solo-private-confirmed.body",
+  "notice.staff-private.title",
   // Errors the player sees
   "error.already-booked",
 ] as const;
@@ -232,6 +237,16 @@ const english: Readonly<
     `${s(p.title)} cancelled · ${count(p.booked)} of ${count(p.min)}`,
   "notice.refund-attention.title": (p) =>
     `A card refund for ${s(p.title)} needs you`,
+  "notice.solo-private-offer.title": (p) =>
+    `You're the only player in ${s(p.title)}`,
+  "notice.solo-private-offer.body": (p) =>
+    `Run it as a private lesson for ${credits(p.credits)}? Answer by ${s(p.lock)}. If you don't, it's cancelled and your credits come back.`,
+  "notice.solo-private-confirmed.title": (p) =>
+    `${s(p.title)} is on as a private lesson`,
+  "notice.solo-private-confirmed.body": (p) =>
+    `Same time, just you and your coach. You paid ${credits(p.paid)}.`,
+  "notice.staff-private.title": (p) =>
+    `${s(p.title)} is now a private lesson · 1 player`,
   "error.already-booked": () => "You're already booked for this session",
 };
 

@@ -2,12 +2,14 @@
 
 import { SectionNav } from "@duna/ui/tideline";
 import type {
+  ClubSiteConnection,
   DeletionReadiness,
   FamilyWallet,
   MediaStudio,
   PlayerSettingsData,
 } from "../api-types";
 import { OfflineNotice } from "../states";
+import { ClubSitesSection } from "./club-sites";
 import { PlayingProfileForm } from "./playing-profile";
 import {
   MessagesSection,
@@ -33,6 +35,7 @@ export function SettingsView({
   familyWallets,
   readiness,
   studio,
+  clubSites = [],
   membershipNotice,
   consentDisclosure,
   authConfigured,
@@ -41,6 +44,7 @@ export function SettingsView({
   readonly familyWallets: readonly FamilyWallet[];
   readonly readiness: DeletionReadiness;
   readonly studio: MediaStudio | null;
+  readonly clubSites?: readonly ClubSiteConnection[];
   readonly membershipNotice?: string;
   readonly consentDisclosure: string;
   readonly authConfigured: boolean;
@@ -55,6 +59,7 @@ export function SettingsView({
     ...(studio
       ? [{ id: "artwork", label: "Profile artwork", href: "#artwork" }]
       : []),
+    { id: "club-sites", label: "Club websites", href: "#club-sites" },
     { id: "data", label: "Your data", href: "#data" },
     { id: "sign-out", label: "Sign out", href: "#sign-out" },
   ];
@@ -87,6 +92,7 @@ export function SettingsView({
           {...(membershipNotice ? { notice: membershipNotice } : {})}
         />
         {studio ? <ArtworkSection studio={studio} /> : null}
+        <ClubSitesSection sites={clubSites} />
         <DataSection readiness={readiness} settings={settings} />
         <SignOutSection authConfigured={authConfigured} />
       </div>

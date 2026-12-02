@@ -181,6 +181,8 @@ export const hqRoutes = {
   settingsBusiness: "/settings/business",
   /** The waiver library. */
   settingsWaivers: "/settings/waivers",
+  /** Club website sign-in (CONNECT): the website origins allowed to receive Duna sign-in. */
+  settingsSites: "/settings/sites",
   /** Add a waiver, or a new version of one (`?revise=<id>`). */
   settingsWaiverNew: "/settings/waivers/new",
   account: "/account",
