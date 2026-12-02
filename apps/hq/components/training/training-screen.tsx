@@ -31,7 +31,28 @@ import { TrainingSubNav } from "./training-subnav";
 
 export type TrainingTab = "programs" | "plans" | "drills";
 export type ProgramTab =
-  "overview" | "calendar" | "athletes" | "plans" | "settings";
+  | "overview"
+  | "calendar"
+  | "athletes"
+  | "tryouts"
+  | "teams"
+  | "plans"
+  | "settings";
+
+/**
+ * What a program tab needs when the program read is not available but the
+ * tab's own read is (tryouts and teams carry the program's title).
+ */
+export interface ProgramStub {
+  readonly id: string;
+  readonly title: string;
+}
+
+function isFullProgram(
+  program: TrainingProgramsProgram | ProgramStub,
+): program is TrainingProgramsProgram {
+  return "status" in program;
+}
 
 /** The honest states a Training block can be in. A block in one shows no figure. */
 export function TrainingBlockState({
@@ -228,7 +249,8 @@ export async function TrainingScreen({
 /**
  * An open program (S3): ObjectHeader with the one title, its state, the
  * dates and weekly pattern, and its SubNav (Overview, Calendar, Athletes,
- * Plans, Settings).
+ * Tryouts, Teams, Plans, Settings). Given only a stub (the tab's own read
+ * carried the title), it shows the title and the tabs.
  */
 export function ProgramScreen({
   program,
@@ -238,7 +260,7 @@ export function ProgramScreen({
   counts,
   children,
 }: {
-  readonly program: TrainingProgramsProgram;
+  readonly program: TrainingProgramsProgram | ProgramStub;
   readonly tab: ProgramTab;
   readonly actions?: ReactNode;
   readonly askStarters: readonly string[];
@@ -246,7 +268,7 @@ export function ProgramScreen({
   readonly children: ReactNode;
 }) {
   const params = { programId: program.id };
-  const state = programStateCopy(program.status);
+  const full = isFullProgram(program) ? program : undefined;
   const items: SubNavItem[] = [
     {
       id: "overview",
@@ -263,16 +285,26 @@ export function ProgramScreen({
       id: "athletes",
       label: "Athletes",
       href: hqHref("trainingProgramAthletes", params),
-      ...(program.counts.athletes > 0
-        ? { count: program.counts.athletes }
+      ...(full && full.counts.athletes > 0
+        ? { count: full.counts.athletes }
         : {}),
+    },
+    {
+      id: "tryouts",
+      label: "Tryouts",
+      href: hqHref("trainingProgramTryouts", params),
+    },
+    {
+      id: "teams",
+      label: "Teams",
+      href: hqHref("trainingProgramTeams", params),
     },
     {
       id: "plans",
       label: "Plans",
       href: hqHref("trainingProgramPlans", params),
-      ...(program.counts.plansAttached > 0
-        ? { count: program.counts.plansAttached }
+      ...(full && full.counts.plansAttached > 0
+        ? { count: full.counts.plansAttached }
         : {}),
     },
     {
@@ -285,6 +317,8 @@ export function ProgramScreen({
     overview: "",
     calendar: " calendar",
     athletes: " athletes",
+    tryouts: " tryouts",
+    teams: " teams",
     plans: " plans",
     settings: " settings",
   };
@@ -299,24 +333,28 @@ export function ProgramScreen({
       <ObjectHeader
         actions={actions}
         back={{ href: hqHref("training"), label: "Programs" }}
-        description={patternSentence(program.weeklySlots)}
-        facts={[
-          {
-            label: "Dates",
-            value: dateRangeWords(program.startDate, program.endDate),
-          },
-          { label: "Season", value: weekWords(program) },
-          ...(program.leadCoach
-            ? [{ label: "Lead coach", value: program.leadCoach.displayName }]
-            : []),
-          {
-            label: "Athletes",
-            value: String(program.counts.athletes),
-            numeric: true,
-          },
-        ]}
+        {...(full
+          ? {
+              description: patternSentence(full.weeklySlots),
+              facts: [
+                {
+                  label: "Dates",
+                  value: dateRangeWords(full.startDate, full.endDate),
+                },
+                { label: "Season", value: weekWords(full) },
+                ...(full.leadCoach
+                  ? [{ label: "Lead coach", value: full.leadCoach.displayName }]
+                  : []),
+                {
+                  label: "Athletes",
+                  value: String(full.counts.athletes),
+                  numeric: true,
+                },
+              ],
+              status: programStateCopy(full.status),
+            }
+          : {})}
         renderLink={renderLink}
-        status={state}
         subnav={
           <TrainingSubNav current={tab} items={items} label={program.title} />
         }

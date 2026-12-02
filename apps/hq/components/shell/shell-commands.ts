@@ -302,6 +302,21 @@ const training: readonly ShellCommand[] = [
     keywords: ["practice plan", "plan a practice", "drills", "warm-up"],
   },
   {
+    // Tryouts and teams live on a program: this opens the program list.
+    value: `go:${hqHref("training")}?for=teams`,
+    label: "Tryouts and teams",
+    group: "Training",
+    icon: "team",
+    keywords: [
+      "tryout",
+      "team builder",
+      "build teams",
+      "roster",
+      "publish teams",
+      "attendance",
+    ],
+  },
+  {
     value: `go:${hqHref("trainingDrills")}`,
     label: "Find a drill",
     group: "Training",
