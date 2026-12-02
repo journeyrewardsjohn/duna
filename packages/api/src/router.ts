@@ -1,6 +1,11 @@
 import { participationDemo } from "@duna/core/demo/participation";
 import { redactMoney, redactMoneyMetrics } from "./money-visibility";
-import { TRPCError } from "@trpc/server";
+import {
+  TRPCError,
+  type TRPCBuiltRouter,
+  type TRPCDecorateCreateRouterOptions,
+  type TRPCRouterCaller,
+} from "@trpc/server";
 import { demoOrganizationStorefront } from "@duna/core/demo/storefront";
 import { demoTournamentCompetition } from "@duna/core/demo/tournament";
 import {
@@ -16855,7 +16860,25 @@ const adminRouter = router({
   videoService: videoServiceAdminRouter,
 });
 
-export const appRouter = router({
+/*
+ * The app router's type is written as a composition of the sub-routers by
+ * name. Inferred, the declaration wrote every procedure of every router out
+ * inside one node, which the compiler caps (TS7056); written this way each
+ * sub-router is its own declaration with its own budget.
+ */
+export type AppRouter = TRPCBuiltRouter<
+  (typeof publicRouter)["_def"]["_config"]["$types"],
+  TRPCDecorateCreateRouterOptions<{
+    public: typeof publicRouter;
+    player: typeof playerRouter;
+    operator: typeof operatorRouter;
+    agent: typeof agentRouter;
+    admin: typeof adminRouter;
+    messaging: typeof messagingRouter;
+  }>
+>;
+
+export const appRouter: AppRouter = router({
   public: publicRouter,
   player: playerRouter,
   operator: operatorRouter,
@@ -16864,8 +16887,14 @@ export const appRouter = router({
   messaging: messagingRouter,
 });
 
-export type AppRouter = typeof appRouter;
-export const createCaller = createCallerFactory(appRouter);
+/*
+ * Written against `AppRouter` by name: inferred, this declaration spelled the
+ * whole router out a second time (half of router.d.ts).
+ */
+export const createCaller: TRPCRouterCaller<
+  AppRouter["_def"]["_config"]["$types"],
+  AppRouter["_def"]["record"]
+> = createCallerFactory(appRouter);
 
 export function lastScoringEventUndo(
   events: readonly ScoreEvent[],
