@@ -75,11 +75,13 @@ function isLibrary(path: string) {
 const glassUsePattern = /<Glass(?=[\s/>])/;
 /**
  * A ground Glass may sit on, in the same file: a Tideline 5 `Surface`
- * (`variant=`), a `PhotoWash`, or native's `GlassGround`. First light is
- * not one, so a file whose only surface is first light still fails.
+ * (`variant=`), a `PhotoWash`, native's `GlassGround`, or an
+ * `OutcomeMoment` (a dark Surface unless its `ground` is first light).
+ * First light is not one, so a file whose only surface is first light
+ * still fails.
  */
 const glassGroundPattern =
-  /<Surface\b[^>]*\bvariant=(?!\{?["']first-light["'])|<PhotoWash(?=[\s/>])|<GlassGround(?=[\s/>])/;
+  /<Surface\b[^>]*\bvariant=(?!\{?["']first-light["'])|<PhotoWash(?=[\s/>])|<GlassGround(?=[\s/>])|<OutcomeMoment(?=[\s/>])(?![^>]*\bground=\{?["']first-light)/;
 
 function isTestFile(path: string) {
   return /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path);
@@ -323,6 +325,18 @@ export function selfTest(): string[] {
     "glass on first light",
     "apps/web/app/(next)/page.tsx",
     'export const Hero = () => <Surface variant="first-light"><Glass>Tonight</Glass></Surface>;',
+    ["glass-outside-surface"],
+  );
+  expect(
+    "glass on an outcome moment",
+    "apps/player/src/features/teams/Team.tsx",
+    'export const Team = () => <OutcomeMoment kind="done"><Glass>Tide</Glass></OutcomeMoment>;',
+    [],
+  );
+  expect(
+    "glass on a first-light outcome moment",
+    "apps/player/src/features/teams/Team.tsx",
+    'export const Team = () => <OutcomeMoment ground="first-light" kind="done"><Glass>Tide</Glass></OutcomeMoment>;',
     ["glass-outside-surface"],
   );
   expect(

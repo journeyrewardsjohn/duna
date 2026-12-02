@@ -20,6 +20,7 @@ const migrated: readonly string[] = [
   "apps/player/src/shared/BackControl.tsx",
   "apps/player/src/features/pro-tour",
   "apps/player/src/features/predictions",
+  "apps/player/src/features/teams",
 ];
 
 export const player: SurfaceContract = {

@@ -15,3 +15,4 @@ export * from "./brand";
 export * from "./site";
 export * from "./navigation";
 export * from "./event-day";
+export * from "./outcome";

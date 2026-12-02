@@ -1,0 +1,359 @@
+/**
+ * Tryouts and teams data for the Player (TEAMS-APP): open tryouts, result
+ * cards and the in-app notices, read once and shared by every screen that
+ * shows them (Training, Home, the result, the team page), so a sign-up or
+ * an opened result shows everywhere at once.
+ *
+ * Signed in, it calls `player.trainingTeams.*`. A preview build (no sign-in)
+ * reads the demo club's fixtures (`@duna/core/demo/training-teams`) and
+ * keeps sign-ups and the opened result on the device. A failure carries its
+ * reference; offline says offline. Logs carry no names.
+ */
+import { trainingTeamsDemo } from "@duna/core/demo/training-teams";
+import { report } from "@duna/observability";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { usePlayerRuntime, type PlayerRuntime } from "../../../runtime";
+import type {
+  OpenTryout,
+  ResultCard,
+  Reveal,
+  TeamNotice,
+  TeamPage,
+} from "./teams-model";
+
+export type Failure =
+  | { readonly kind: "offline" }
+  | { readonly kind: "missing" }
+  | { readonly kind: "error"; readonly reference: string };
+
+interface Snapshot {
+  readonly phase: "idle" | "loading" | "ready" | "failed";
+  readonly tryouts: readonly OpenTryout[];
+  readonly results: readonly ResultCard[];
+  readonly notices: readonly TeamNotice[];
+  readonly failure?: Failure;
+  readonly fetchedAt?: number;
+  /** Which source this is ("preview" or the signed-in client). */
+  readonly source?: string;
+}
+
+let snapshot: Snapshot = {
+  phase: "idle",
+  tryouts: [],
+  results: [],
+  notices: [],
+};
+const listeners = new Set<() => void>();
+const pages = new Map<string, TeamPage>();
+
+function set(next: Partial<Snapshot>) {
+  snapshot = { ...snapshot, ...next };
+  for (const listener of listeners) listener();
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+const read = () => snapshot;
+
+function isNetworkFailure(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /network request failed|failed to fetch|network error|timed? ?out/i.test(
+    message,
+  );
+}
+function errorCode(error: unknown): string | undefined {
+  const code = (error as { data?: { code?: unknown } } | null)?.data?.code;
+  return typeof code === "string" ? code : undefined;
+}
+
+export function failureOf(
+  error: unknown,
+  event: string,
+  offline?: boolean,
+): Failure {
+  if (offline || isNetworkFailure(error)) return { kind: "offline" };
+  if (errorCode(error) === "NOT_FOUND") return { kind: "missing" };
+  return { kind: "error", reference: report(error, { event }) };
+}
+
+/** A clone of the demo fixtures, so local changes never touch the module. */
+function previewData() {
+  return JSON.parse(
+    JSON.stringify(trainingTeamsDemo),
+  ) as typeof trainingTeamsDemo;
+}
+
+type Client = NonNullable<PlayerRuntime["client"]>;
+const live = (runtime: PlayerRuntime): Client | undefined =>
+  runtime.mode === "live" ? runtime.client : undefined;
+
+async function load(runtime: PlayerRuntime) {
+  const client = live(runtime);
+  const source = client ? "live" : "preview";
+  if (!client) {
+    if (snapshot.source === "preview" && snapshot.phase === "ready") return;
+    const demo = previewData();
+    set({
+      phase: "ready",
+      source,
+      tryouts: demo.openTryouts.items,
+      results: demo.myResults.items,
+      notices: demo.notices.items,
+      fetchedAt: Date.now(),
+      failure: undefined,
+    });
+    return;
+  }
+  if (snapshot.phase === "loading") return;
+  set({ phase: snapshot.phase === "ready" ? "ready" : "loading", source });
+  try {
+    const teams = client.player.trainingTeams;
+    const [tryouts, results, notices] = await Promise.all([
+      teams.openTryouts.query({}),
+      teams.myResults.query(),
+      teams.notices.query(),
+    ]);
+    set({
+      phase: "ready",
+      tryouts: tryouts.items,
+      results: results.items,
+      notices: notices.items,
+      fetchedAt: Date.now(),
+      failure: undefined,
+    });
+  } catch (error) {
+    set({
+      phase: snapshot.fetchedAt ? "ready" : "failed",
+      failure: failureOf(error, "player.teams.load_failed", runtime.isOffline),
+    });
+  }
+}
+
+/** The tryout with one person signed up or not (the caller when no id). */
+function withSignUp(
+  tryout: OpenTryout,
+  personId: string | undefined,
+  signedUp: boolean,
+): OpenTryout {
+  return {
+    ...tryout,
+    people: tryout.people.map((person) =>
+      (personId ? person.personId === personId : person.self)
+        ? { ...person, signedUp }
+        : person,
+    ),
+  };
+}
+
+function replaceTryout(next: OpenTryout) {
+  set({
+    tryouts: snapshot.tryouts.map((item) =>
+      item.id === next.id ? next : item,
+    ),
+  });
+}
+
+/** Marks a result opened on the device (the API records the first open). */
+function markOpened(reveal: Reveal) {
+  set({
+    results: snapshot.results.map((card) =>
+      card.resultId === reveal.resultId && reveal.outcome === "made"
+        ? { ...card, state: "opened" as const, teamId: reveal.team.teamId }
+        : card,
+    ),
+  });
+  if (reveal.outcome === "made") pages.set(reveal.team.teamId, reveal.team);
+}
+
+/**
+ * A preview-only not-placed result (`subject: "not-placed"` on a dev link),
+ * built from the demo set's published note, so the screen can be checked
+ * without an account. Never reached in a signed-in build.
+ */
+export function previewNotPlaced(resultId: string): Reveal {
+  const demo = previewData();
+  return {
+    outcome: "not-placed",
+    resultId,
+    person: demo.reveal.person,
+    programTitle: demo.published.programTitle,
+    organizationName: demo.teamPage.organizationName,
+    note: demo.published.notPlaced.note,
+    nextProgram: {
+      programId: demo.published.notPlaced.nextProgramId,
+      title: "Sunset Development",
+    },
+  };
+}
+
+export interface TeamsData extends Snapshot {
+  readonly preview: boolean;
+  readonly refresh: () => Promise<void>;
+  readonly signUp: (tryout: OpenTryout, personId?: string) => Promise<void>;
+  readonly withdraw: (tryout: OpenTryout, personId?: string) => Promise<void>;
+  readonly openResult: (resultId: string) => Promise<Reveal>;
+  readonly readNotice: (notice: TeamNotice) => void;
+}
+
+/** The shared tryouts-and-teams data; loads on first use and on each sync. */
+export function useTeams(): TeamsData {
+  const runtime = usePlayerRuntime();
+  const state = useSyncExternalStore(subscribe, read, read);
+  const preview = !live(runtime);
+  const refresh = useCallback(() => load(runtime), [runtime]);
+
+  useEffect(() => {
+    void load(runtime);
+  }, [runtime.client, runtime.mode, runtime.lastSuccessfulSyncAt]);
+
+  const signUp = useCallback(
+    async (tryout: OpenTryout, personId?: string) => {
+      const client = live(runtime);
+      if (!client) {
+        replaceTryout(withSignUp(tryout, personId, true));
+        return;
+      }
+      replaceTryout(
+        await client.player.trainingTeams.signUp.mutate({
+          tryoutId: tryout.id,
+          ...(personId ? { personId } : {}),
+        }),
+      );
+    },
+    [runtime],
+  );
+
+  const withdraw = useCallback(
+    async (tryout: OpenTryout, personId?: string) => {
+      const client = live(runtime);
+      if (!client) {
+        replaceTryout(withSignUp(tryout, personId, false));
+        return;
+      }
+      replaceTryout(
+        await client.player.trainingTeams.withdraw.mutate({
+          tryoutId: tryout.id,
+          ...(personId ? { personId } : {}),
+        }),
+      );
+    },
+    [runtime],
+  );
+
+  const openResult = useCallback(
+    async (resultId: string) => {
+      const client = live(runtime);
+      const reveal: Reveal = client
+        ? await client.player.trainingTeams.openResult.mutate({ resultId })
+        : (previewData().reveal as Reveal);
+      markOpened(reveal);
+      return reveal;
+    },
+    [runtime],
+  );
+
+  const readNotice = useCallback(
+    (notice: TeamNotice) => {
+      if (notice.readAt) return;
+      set({
+        notices: snapshot.notices.map((item) =>
+          item.id === notice.id
+            ? { ...item, readAt: new Date().toISOString() }
+            : item,
+        ),
+      });
+      const client = live(runtime);
+      if (client)
+        void client.player.trainingTeams.readNotice
+          .mutate({ noticeId: notice.id })
+          .catch((error: unknown) => {
+            report(error, { event: "player.teams.read_notice_failed" });
+          });
+    },
+    [runtime],
+  );
+
+  return useMemo(
+    () => ({
+      ...state,
+      preview,
+      refresh,
+      signUp,
+      withdraw,
+      openResult,
+      readNotice,
+    }),
+    [openResult, preview, readNotice, refresh, signUp, state, withdraw],
+  );
+}
+
+/** One team's page (`teamPage`), shown from the reveal's copy at once. */
+export function useTeamPage(
+  teamId: string | undefined,
+  personId: string | undefined,
+): {
+  readonly page?: TeamPage;
+  readonly loading: boolean;
+  readonly failure?: Failure;
+  readonly reload: () => void;
+} {
+  const runtime = usePlayerRuntime();
+  const [page, setPage] = useState<TeamPage | undefined>(() =>
+    teamId ? pages.get(teamId) : undefined,
+  );
+  const [failure, setFailure] = useState<Failure>();
+  const [loading, setLoading] = useState(!page);
+  const [nonce, setNonce] = useState(0);
+  const client = live(runtime);
+
+  useEffect(() => {
+    if (!teamId) return;
+    let active = true;
+    if (!client) {
+      const demo = previewData();
+      const preview =
+        teamId === demo.teamPage.teamId
+          ? (demo.teamPage as TeamPage)
+          : undefined;
+      setPage(preview);
+      setFailure(preview ? undefined : { kind: "missing" });
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    void client.player.trainingTeams.teamPage
+      .query({ teamId, ...(personId ? { personId } : {}) })
+      .then((next) => {
+        if (!active) return;
+        pages.set(teamId, next);
+        setPage(next);
+        setFailure(undefined);
+      })
+      .catch((error: unknown) => {
+        if (active)
+          setFailure(
+            failureOf(error, "player.teams.page_failed", runtime.isOffline),
+          );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [client, nonce, personId, runtime.isOffline, teamId]);
+
+  return {
+    ...(page ? { page } : {}),
+    loading,
+    ...(failure ? { failure } : {}),
+    reload: () => setNonce((value) => value + 1),
+  };
+}

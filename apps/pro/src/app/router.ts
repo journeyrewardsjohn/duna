@@ -148,6 +148,15 @@ export const ROUTES = {
     "A person's plan, credits, bookings, family and notes",
     { legacy: false, listed: false },
   ),
+  // My teams (TEAMS-APP): the published program teams the coach is on,
+  // with rosters, coaches and the next practice. Opened from the tab's root.
+  teams: route(
+    "people",
+    "My teams",
+    "users",
+    "Your program teams, rosters and next practices",
+    { legacy: false, listed: false },
+  ),
   film: route(
     "people",
     "Film review",

@@ -18,6 +18,8 @@ import { EventResultsScreen } from "../features/event-day/EventResultsScreen";
 import { EventScoreScreen } from "../features/event-day/EventScoreScreen";
 import { FindPlayerScreen } from "../features/event-day/FindPlayerScreen";
 import { FilmMatchScreen } from "../features/film/FilmMatchScreen";
+import { TeamPageScreen } from "../features/teams/TeamPageScreen";
+import { TeamResultScreen } from "../features/teams/TeamResultScreen";
 import { TrainingScreen } from "../features/training/TrainingScreen";
 import { FindCoachScreen } from "../features/coaches/FindCoachScreen";
 import {
@@ -118,6 +120,15 @@ export const SCREENS = {
     );
   },
   training: () => <TrainingScreen />,
+  // Tryouts and teams (TEAMS-APP): each reads its route entry.
+  teamResult: (entry) => (
+    <TeamResultScreen
+      key={`${entry.targetId}:${entry.subject ?? ""}:${entry.nonce}`}
+    />
+  ),
+  team: (entry) => (
+    <TeamPageScreen key={`${entry.targetId}:${entry.personId ?? "me"}`} />
+  ),
   you: () => <ProfileScreen />,
   // Messages (M-P6): its list and threads; reads the route entry itself.
   messages: (entry) => <MessagesScreen key={entry.nonce} />,

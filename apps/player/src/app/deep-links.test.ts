@@ -63,6 +63,23 @@ describe("parsePlayerDeepLink", () => {
     });
   });
 
+  it("routes a tryout result push and a team's page", () => {
+    const result = parsePlayerDeepLink("duna://teams/results/r-30");
+    expect(result).toEqual({ kind: "team-result", resultId: "r-30" });
+    expect(deepLinkNavigation(result!)).toEqual({
+      type: "open",
+      route: "teamResult",
+      targetId: "r-30",
+    });
+    const team = parsePlayerDeepLink("duna://teams/t-10");
+    expect(team).toEqual({ kind: "team", teamId: "t-10" });
+    expect(deepLinkNavigation(team!)).toEqual({
+      type: "open",
+      route: "team",
+      targetId: "t-10",
+    });
+  });
+
   it("routes Duna AI", () => {
     expect(parsePlayerDeepLink("duna://ai")).toEqual({ kind: "ai" });
     expect(parsePlayerDeepLink("duna://ai/anything")).toEqual({ kind: "ai" });
