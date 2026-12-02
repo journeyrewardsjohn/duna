@@ -141,6 +141,10 @@ import {
 } from "./routers/add-score";
 import { checkInOperatorRouter, checkInPlayerRouter } from "./routers/check-in";
 import { arrivalOperatorRouter, arrivalPlayerRouter } from "./routers/arrival";
+import {
+  trainingTeamsOperatorRouter,
+  trainingTeamsPlayerRouter,
+} from "./routers/training-teams";
 import { invitesPlayerRouter } from "./routers/invites";
 import {
   connectOperatorRouter,
@@ -8934,6 +8938,8 @@ const playerRouter = router({
   checkIn: checkInPlayerRouter,
   // ARRIVAL: location switches, today's commitments, ETA, nearby area.
   arrival: arrivalPlayerRouter,
+  // TEAMS-A: tryout sign-up, results (the reveal), team page, notices.
+  trainingTeams: trainingTeamsPlayerRouter,
   // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
   premium: premiumIapPlayerRouter,
   // CONNECT: club websites the member is signed in to, and what a club
@@ -14573,6 +14579,8 @@ const operatorRouter = router({
   checkIn: checkInOperatorRouter,
   // ARRIVAL: who's coming to a session; team arrivals at an event's desk.
   arrival: arrivalOperatorRouter,
+  // TEAMS-A: tryouts, the team builder, publishing, Pro's My teams.
+  trainingTeams: trainingTeamsOperatorRouter,
 });
 
 const agentConfirmationSchema = z.object({
