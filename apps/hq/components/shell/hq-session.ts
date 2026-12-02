@@ -74,10 +74,15 @@ async function loadOrganization(): Promise<OrganizationSummary | undefined> {
 }
 
 /**
- * Everything the shell and a `(next)` page need to know about who is here:
- * the person, the organisation, the organisations they can switch to, what
- * they may do, and whether Ask Duna can run. Cached per request, so a page
- * and the shell share one read. See docs/design/hq-shell.md.
+ * Everything a `(next)` page needs to know about who is here: the person,
+ * the organisation, what they may do, and whether Ask Duna can run. Cached
+ * per request, so a page and the shell share one read. See
+ * docs/design/hq-shell.md.
+ *
+ * The switcher's list of organisations and the club's logos are NOT read
+ * here: only the shell draws them, the shell stays mounted between pages,
+ * and reading them cost every navigation a call to the identity service
+ * and another to the brand. They are `getHqShellSession()`'s.
  */
 export const getHqSession = cache(async (): Promise<ShellSession> => {
   const { actor } = await getServerContext();
@@ -86,26 +91,7 @@ export const getHqSession = cache(async (): Promise<ShellSession> => {
   const operator =
     Boolean(actor?.organizationId) &&
     roles.some((role) => (hqOperatorRoles as readonly string[]).includes(role));
-  const [organization, brand, workspaces] = await Promise.all([
-    operator ? loadOrganization() : Promise.resolve(undefined),
-    // The club's logos for the sidebar; without them it shows the monogram.
-    operator
-      ? getServerCaller()
-          .then((caller) => caller.operator.brand.identity())
-          .catch(() => undefined)
-      : Promise.resolve(undefined),
-    authConfigured
-      ? loadWorkspaceOptions().catch((error: unknown) => {
-          log.warn("hq.shell.workspaces_unavailable", {
-            error: error instanceof Error ? error.name : "unknown",
-          });
-          return { organizations: [], currentOrganizationId: undefined };
-        })
-      : Promise.resolve({
-          organizations: [],
-          currentOrganizationId: undefined,
-        }),
-  ]);
+  const organization = operator ? await loadOrganization() : undefined;
   const askDuna: ShellSession["askDuna"] = !actor
     ? "signed-out"
     : actor.isDemo
@@ -136,12 +122,52 @@ export const getHqSession = cache(async (): Promise<ShellSession> => {
           stripeStatus: organization.stripeStatus,
         }
       : undefined,
-    ...(organization && brand
+    workspaces: [],
+    currentWorkspaceId: undefined,
+    askDuna,
+  };
+});
+
+/**
+ * The session as the shell draws it: `getHqSession()` plus the club's logos
+ * for the sidebar and the organisations the person can switch to. Read once
+ * per full page load (the layout is not rendered again when a page changes),
+ * beside the session's own reads, never after them.
+ */
+export const getHqShellSession = cache(async (): Promise<ShellSession> => {
+  const { actor } = await getServerContext();
+  const operator =
+    Boolean(actor?.organizationId) &&
+    (actor?.roles ?? []).some((role) =>
+      (hqOperatorRoles as readonly string[]).includes(role),
+    );
+  const [session, brand, workspaces] = await Promise.all([
+    getHqSession(),
+    // The club's logos for the sidebar; without them it shows the monogram.
+    operator
+      ? getServerCaller()
+          .then((caller) => caller.operator.brand.identity())
+          .catch(() => undefined)
+      : Promise.resolve(undefined),
+    isWorkOSAuthKitConfigured()
+      ? loadWorkspaceOptions().catch((error: unknown) => {
+          log.warn("hq.shell.workspaces_unavailable", {
+            error: error instanceof Error ? error.name : "unknown",
+          });
+          return { organizations: [], currentOrganizationId: undefined };
+        })
+      : Promise.resolve({
+          organizations: [],
+          currentOrganizationId: undefined,
+        }),
+  ]);
+  return {
+    ...session,
+    ...(session.organization && brand
       ? { brand: { color: brand.color, logos: brand.logos } }
       : {}),
     workspaces: workspaces.organizations,
     currentWorkspaceId: workspaces.currentOrganizationId,
-    askDuna,
   };
 });
 

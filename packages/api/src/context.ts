@@ -336,24 +336,7 @@ async function resolveWorkOSActor(input: {
   }
   const database = getDatabase();
   const person = await resolveWorkOSPerson(input.user);
-  // Activity is intentionally coarse: it makes linked profile refreshes more
-  // useful without turning every authenticated request into a write.
   const now = new Date();
-  await database
-    .update(playerSourceConnections)
-    .set({ lastDunaActivityAt: now, updatedAt: now })
-    .where(
-      and(
-        eq(playerSourceConnections.personId, person.id),
-        or(
-          isNull(playerSourceConnections.lastDunaActivityAt),
-          lte(
-            playerSourceConnections.lastDunaActivityAt,
-            new Date(now.getTime() - 60 * 60 * 1_000),
-          ),
-        ),
-      ),
-    );
   const configuredAdmins = new Set(
     (process.env.DUNA_ADMIN_EMAILS ?? "")
       .split(",")
@@ -368,20 +351,95 @@ async function resolveWorkOSActor(input: {
       : metadataRole === "admin" || (email && configuredAdmins.has(email))
         ? "admin"
         : undefined;
-  if (platformRole) {
-    await database
-      .insert(adminRoles)
-      .values({
-        personId: person.id,
-        role: platformRole,
-        scopes: [],
-        grantedByPersonId: person.id,
-      })
-      .onConflictDoNothing();
-  }
-  const resolvedWorkosOrganization = input.workosOrganizationId
-    ? await resolveWorkOSOrganization(input.client, input.workosOrganizationId)
-    : undefined;
+  const activeMemberships = (organizationId: string) =>
+    database
+      .select()
+      .from(organizationMemberships)
+      .where(
+        and(
+          eq(organizationMemberships.organizationId, organizationId),
+          eq(organizationMemberships.personId, person.id),
+          eq(organizationMemberships.active, true),
+        ),
+      );
+  // Every signed-in request passes through here, and each statement is a
+  // round trip to the primary. Nothing below depends on anything but the
+  // person, so the five reads and writes travel together instead of one
+  // after another (they were five to seven sequential round trips).
+  const [
+    ,
+    platformRoleRows,
+    resolvedWorkosOrganization,
+    selectedOrganization,
+    guardianshipRows,
+  ] = await Promise.all([
+    // Activity is intentionally coarse: it makes linked profile refreshes
+    // more useful without turning every authenticated request into a write.
+    database
+      .update(playerSourceConnections)
+      .set({ lastDunaActivityAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(playerSourceConnections.personId, person.id),
+          or(
+            isNull(playerSourceConnections.lastDunaActivityAt),
+            lte(
+              playerSourceConnections.lastDunaActivityAt,
+              new Date(now.getTime() - 60 * 60 * 1_000),
+            ),
+          ),
+        ),
+      ),
+    // A configured platform role is granted before the roles are read.
+    (async () => {
+      if (platformRole) {
+        await database
+          .insert(adminRoles)
+          .values({
+            personId: person.id,
+            role: platformRole,
+            scopes: [],
+            grantedByPersonId: person.id,
+          })
+          .onConflictDoNothing();
+      }
+      return database
+        .select()
+        .from(adminRoles)
+        .where(eq(adminRoles.personId, person.id));
+    })(),
+    input.workosOrganizationId
+      ? resolveWorkOSOrganization(input.client, input.workosOrganizationId)
+      : Promise.resolve(undefined),
+    input.dunaOrganizationId
+      ? database
+          .select({ organization: organizations })
+          .from(organizations)
+          .innerJoin(
+            organizationMemberships,
+            eq(organizationMemberships.organizationId, organizations.id),
+          )
+          .where(
+            and(
+              eq(organizations.id, input.dunaOrganizationId),
+              isNull(organizations.systemKey),
+              eq(organizationMemberships.personId, person.id),
+              eq(organizationMemberships.active, true),
+            ),
+          )
+          .limit(1)
+          .then((rows) => rows[0]?.organization)
+      : Promise.resolve(undefined),
+    database
+      .select({ minorId: guardianships.minorId })
+      .from(guardianships)
+      .where(
+        and(
+          eq(guardianships.guardianId, person.id),
+          inArray(guardianships.reviewStatus, ["pending", "verified"]),
+        ),
+      ),
+  ]);
   // The Duna platform workspace is strictly an identity-management boundary.
   // It must never become a tenant context, even if WorkOS issues a session for
   // that organization while an administrator is being provisioned.
@@ -421,82 +479,40 @@ async function resolveWorkOSActor(input: {
   const organizationRole = workosRoleCandidates
     .map((role) => organizationRoleByWorkOSRole[role])
     .find(Boolean);
-  // A persisted Duna membership is authoritative. Do not let a provider-default
-  // WorkOS role add a second local role (which could broaden an accountant or
-  // front-desk user's permissions on their next sign-in).
-  const activeDunaMembership =
-    workosOrganization && organizationRole
-      ? await database.query.organizationMemberships.findFirst({
-          where: and(
-            eq(organizationMemberships.organizationId, workosOrganization.id),
-            eq(organizationMemberships.personId, person.id),
-            eq(organizationMemberships.active, true),
-          ),
-          columns: { id: true },
-        })
-      : undefined;
-  if (workosOrganization && organizationRole && !activeDunaMembership) {
-    await database
-      .insert(organizationMemberships)
-      .values({
-        organizationId: workosOrganization.id,
-        personId: person.id,
-        role: organizationRole,
-        scopes: [],
-      })
-      .onConflictDoNothing();
-  }
-
-  const selectedOrganization = input.dunaOrganizationId
-    ? (
-        await database
-          .select({ organization: organizations })
-          .from(organizations)
-          .innerJoin(
-            organizationMemberships,
-            eq(organizationMemberships.organizationId, organizations.id),
-          )
-          .where(
-            and(
-              eq(organizations.id, input.dunaOrganizationId),
-              isNull(organizations.systemKey),
-              eq(organizationMemberships.personId, person.id),
-              eq(organizationMemberships.active, true),
-            ),
-          )
-          .limit(1)
-      )[0]?.organization
-    : undefined;
   const organization = selectedOrganization ?? workosOrganization;
 
-  const [membershipRows, platformRoleRows, guardianshipRows] =
-    await Promise.all([
-      organization
-        ? database
-            .select()
-            .from(organizationMemberships)
-            .where(
-              and(
-                eq(organizationMemberships.organizationId, organization.id),
-                eq(organizationMemberships.personId, person.id),
-                eq(organizationMemberships.active, true),
-              ),
-            )
-        : Promise.resolve([]),
-      database
-        .select()
-        .from(adminRoles)
-        .where(eq(adminRoles.personId, person.id)),
-      database
-        .select({ minorId: guardianships.minorId })
-        .from(guardianships)
-        .where(
-          and(
-            eq(guardianships.guardianId, person.id),
-            inArray(guardianships.reviewStatus, ["pending", "verified"]),
-          ),
-        ),
+  // A persisted Duna membership is authoritative. Do not let a provider-default
+  // WorkOS role add a second local role (which could broaden an accountant or
+  // front-desk user's permissions on their next sign-in). The membership rows
+  // that answer that question are the ones the roles are built from, so they
+  // are read once; only a first sign-in (the insert) reads them again.
+  let membershipRows: Awaited<ReturnType<typeof activeMemberships>> = [];
+  if (workosOrganization && organizationRole) {
+    const [workosRows, selectedRows] = await Promise.all([
+      activeMemberships(workosOrganization.id),
+      organization && organization.id !== workosOrganization.id
+        ? activeMemberships(organization.id)
+        : Promise.resolve(undefined),
     ]);
+    if (workosRows.length === 0) {
+      await database
+        .insert(organizationMemberships)
+        .values({
+          organizationId: workosOrganization.id,
+          personId: person.id,
+          role: organizationRole,
+          scopes: [],
+        })
+        .onConflictDoNothing();
+    }
+    membershipRows =
+      selectedRows ??
+      (workosRows.length > 0
+        ? workosRows
+        : await activeMemberships(workosOrganization.id));
+  } else if (organization) {
+    membershipRows = await activeMemberships(organization.id);
+  }
   const roles = new Set<PersonRole>(["player"]);
   if (guardianshipRows.length > 0) roles.add("guardian");
   for (const membership of membershipRows) roles.add(membership.role);

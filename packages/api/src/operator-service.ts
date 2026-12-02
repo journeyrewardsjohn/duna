@@ -1215,9 +1215,16 @@ export async function loadOperatorWorkspace(
 ): Promise<OperatorWorkspace> {
   requireDatabase();
   const database = getDatabase();
-  const organization = await organizationRow(organizationId);
   const now = new Date();
-  const commerce = await loadOperatorCommerceWorkspace(organizationId, now);
+  // The organisation, the commerce workspace and the rows below need only
+  // the organisation's id, so they are read together: each step that waits
+  // for the one before it is another round trip to the database on every HQ
+  // page that opens this workspace.
+  const organizationRead = organizationRow(organizationId);
+  const commerceRead = loadOperatorCommerceWorkspace(organizationId, now);
+  // Awaited below; a failure there must not also surface as unhandled here.
+  organizationRead.catch(() => undefined);
+  commerceRead.catch(() => undefined);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60_000);
   const thirtyDaysAhead = new Date(now.getTime() + 30 * 24 * 60 * 60_000);
   const [
@@ -1588,42 +1595,45 @@ export async function loadOperatorWorkspace(
       .orderBy(desc(communicationUsagePeriods.periodStart))
       .limit(1),
   ]);
-  // B3a: availability comes from the named-schedule tables, shown in the
-  // legacy shape this workspace has always returned.
-  const staffAvailabilityView = await legacyAvailabilityView(
-    staffProfileRows.map((row) => ({
-      id: row.profile.id,
-      organizationId: row.profile.organizationId,
-      personId: row.profile.personId,
-      displayName: row.displayName,
-      staffRole: row.profile.staffRole,
-      active: row.profile.active,
-      createdAt: row.profile.createdAt,
-      legacyAvailability: row.profile.availability,
-    })),
-    organization.timezone,
+  // Each place's forecast needs only the venue rows (and is kept in memory
+  // between requests), so it is asked for now and collected where it is used
+  // instead of after every database read has finished.
+  const venueWeatherRead = Promise.all(
+    venueRows.map(async (venue) => {
+      const coordinates = await resolveWeatherCoordinates({
+        latitude: venue.latitude ?? undefined,
+        longitude: venue.longitude ?? undefined,
+        googlePlaceId: venue.googlePlaceId ?? undefined,
+        query: [
+          venue.name,
+          venue.addressLine1,
+          venue.addressLine2,
+          venue.locality,
+          venue.administrativeArea,
+          venue.postalCode,
+          venue.countryCode,
+        ]
+          .filter(Boolean)
+          .join(", "),
+        now,
+      });
+      if (!coordinates) return undefined;
+      const forecast = await loadWeatherForecast({
+        latitude: coordinates.latitude,
+        longitude: coordinates.longitude,
+        timezone: venue.timezone,
+        startsAt: now,
+        endsAt: new Date(now.getTime() + 8 * 24 * 60 * 60_000),
+        now,
+      });
+      return [venue.id, { coordinates, forecast }] as const;
+    }),
   );
-  // B3b: compensation and goals come from staff_compensation and
-  // operator_earnings_goals, shown in the legacy shape.
-  const staffPayView = await legacyCompensationView(
-    organizationId,
-    staffProfileRows.map((row) => row.profile),
-  );
-
-  const activeOwnerPersonIds = new Set(
-    (
-      await database
-        .select({ personId: organizationMemberships.personId })
-        .from(organizationMemberships)
-        .where(
-          and(
-            eq(organizationMemberships.organizationId, organizationId),
-            eq(organizationMemberships.role, "owner"),
-            eq(organizationMemberships.active, true),
-          ),
-        )
-    ).map((row) => row.personId),
-  );
+  venueWeatherRead.catch(() => undefined);
+  const [organization, commerce] = await Promise.all([
+    organizationRead,
+    commerceRead,
+  ]);
 
   const recipientMap = new Map(
     [
@@ -1650,9 +1660,50 @@ export async function loadOperatorWorkspace(
       ...participantRows.map((row) => row.personId),
     ]),
   ];
-  const guardianRows =
+  const minorParticipantIds = participantRows
+    .filter((row) => row.isMinor)
+    .map((row) => row.personId);
+  // Five independent reads that follow from the rows above, together.
+  const [
+    staffAvailabilityView,
+    staffPayView,
+    ownerRows,
+    guardianRows,
+    pendingGuardianRows,
+  ] = await Promise.all([
+    // B3a: availability comes from the named-schedule tables, shown in the
+    // legacy shape this workspace has always returned.
+    legacyAvailabilityView(
+      staffProfileRows.map((row) => ({
+        id: row.profile.id,
+        organizationId: row.profile.organizationId,
+        personId: row.profile.personId,
+        displayName: row.displayName,
+        staffRole: row.profile.staffRole,
+        active: row.profile.active,
+        createdAt: row.profile.createdAt,
+        legacyAvailability: row.profile.availability,
+      })),
+      organization.timezone,
+    ),
+    // B3b: compensation and goals come from staff_compensation and
+    // operator_earnings_goals, shown in the legacy shape.
+    legacyCompensationView(
+      organizationId,
+      staffProfileRows.map((row) => row.profile),
+    ),
+    database
+      .select({ personId: organizationMemberships.personId })
+      .from(organizationMemberships)
+      .where(
+        and(
+          eq(organizationMemberships.organizationId, organizationId),
+          eq(organizationMemberships.role, "owner"),
+          eq(organizationMemberships.active, true),
+        ),
+      ),
     recipientIds.length > 0
-      ? await database
+      ? database
           .select({
             minorId: guardianships.minorId,
             guardianId: guardianships.guardianId,
@@ -1665,33 +1716,30 @@ export async function loadOperatorWorkspace(
               eq(guardianships.reviewStatus, "verified"),
             ),
           )
-      : [];
+      : Promise.resolve([]),
+    minorParticipantIds.length > 0
+      ? database
+          .select({ minorId: guardianships.minorId })
+          .from(guardianships)
+          .where(
+            and(
+              inArray(guardianships.minorId, minorParticipantIds),
+              eq(guardianships.reviewStatus, "pending"),
+            ),
+          )
+      : Promise.resolve([]),
+  ]);
+  const activeOwnerPersonIds = new Set(ownerRows.map((row) => row.personId));
   const guardianCounts = new Map<string, number>();
   const guardianPendingCounts = new Map<string, number>();
   for (const row of guardianRows) {
     guardianCounts.set(row.minorId, (guardianCounts.get(row.minorId) ?? 0) + 1);
   }
-  if (participantRows.some((row) => row.isMinor)) {
-    const pendingGuardianRows = await database
-      .select({ minorId: guardianships.minorId })
-      .from(guardianships)
-      .where(
-        and(
-          inArray(
-            guardianships.minorId,
-            participantRows
-              .filter((row) => row.isMinor)
-              .map((row) => row.personId),
-          ),
-          eq(guardianships.reviewStatus, "pending"),
-        ),
-      );
-    for (const row of pendingGuardianRows) {
-      guardianPendingCounts.set(
-        row.minorId,
-        (guardianPendingCounts.get(row.minorId) ?? 0) + 1,
-      );
-    }
+  for (const row of pendingGuardianRows) {
+    guardianPendingCounts.set(
+      row.minorId,
+      (guardianPendingCounts.get(row.minorId) ?? 0) + 1,
+    );
   }
   const activeRegistrationStatuses = new Set(["confirmed", "checked-in"]);
   const activeTicketStatuses = new Set(["issued", "transferred", "scanned"]);
@@ -1918,39 +1966,7 @@ export async function loadOperatorWorkspace(
     };
   };
   const venuePlanningWeather = new Map(
-    (
-      await Promise.all(
-        venueRows.map(async (venue) => {
-          const coordinates = await resolveWeatherCoordinates({
-            latitude: venue.latitude ?? undefined,
-            longitude: venue.longitude ?? undefined,
-            googlePlaceId: venue.googlePlaceId ?? undefined,
-            query: [
-              venue.name,
-              venue.addressLine1,
-              venue.addressLine2,
-              venue.locality,
-              venue.administrativeArea,
-              venue.postalCode,
-              venue.countryCode,
-            ]
-              .filter(Boolean)
-              .join(", "),
-            now,
-          });
-          if (!coordinates) return undefined;
-          const forecast = await loadWeatherForecast({
-            latitude: coordinates.latitude,
-            longitude: coordinates.longitude,
-            timezone: venue.timezone,
-            startsAt: now,
-            endsAt: new Date(now.getTime() + 8 * 24 * 60 * 60_000),
-            now,
-          });
-          return [venue.id, { coordinates, forecast }] as const;
-        }),
-      )
-    ).flatMap((entry) => (entry ? [entry] : [])),
+    (await venueWeatherRead).flatMap((entry) => (entry ? [entry] : [])),
   );
 
   return {

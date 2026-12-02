@@ -1,4 +1,4 @@
-import type { AskRequest } from "./ask-duna-panel";
+import type { AskRequest } from "./ask-request";
 import type { ShellSession } from "./session-types";
 
 /**

@@ -4,7 +4,7 @@ import type { WorkspaceOption } from "@/lib/workspace-options";
 
 /**
  * What the shell knows about the person on the page. Serialisable: the server
- * layout builds it (`getHqSession`) and hands it to the client shell.
+ * layout builds it (`getHqShellSession`) and hands it to the client shell.
  */
 export interface ShellSession {
   /** Sign-in is set up (production). False in demo and local development. */
@@ -26,12 +26,18 @@ export interface ShellSession {
     OrganizationSummary,
     "id" | "name" | "plan" | "timezone" | "stripeStatus"
   >;
-  /** The club's colour and logos, for the sidebar (absent until it has any). */
+  /**
+   * The club's colour and logos, for the sidebar (absent until it has any).
+   * Only `getHqShellSession()` reads them: a page's `getHqSession()` has none.
+   */
   readonly brand?: {
     readonly color: string | null;
     readonly logos: ClubLogoSet;
   };
-  /** Organisations the person may switch to (empty without sign-in). */
+  /**
+   * Organisations the person may switch to (empty without sign-in). Only
+   * `getHqShellSession()` reads them: a page's `getHqSession()` has none.
+   */
   readonly workspaces: readonly WorkspaceOption[];
   readonly currentWorkspaceId?: string;
   /**

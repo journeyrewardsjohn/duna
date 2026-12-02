@@ -559,12 +559,49 @@ async function demoStore() {
   return parseDemoSchedule((await cookies()).get(DEMO_SCHEDULE_COOKIE)?.value);
 }
 
+/** A read started early: its answer or its failure, never an unhandled one. */
+type Outcome<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: unknown };
+
+function outcome<T>(read: Promise<T>): Promise<Outcome<T>> {
+  return read.then(
+    (value) => ({ ok: true, value }),
+    (error: unknown) => ({ ok: false, error }),
+  );
+}
+
+function unwrap<T>(result: Outcome<T>): T {
+  if (result.ok) return result.value;
+  throw result.error;
+}
+
 /** Loads everything the view in `query` shows. Cached per request. */
 export const loadSchedule = cache(
   async (query: ScheduleQuery, nowMs = Date.now()): Promise<ScheduleLoad> => {
     const session = await getHqSession();
     const caller = await getServerCaller();
     const now = new Date(nowMs);
+    const days = viewDays(query);
+    const from = days[0]!;
+    const to = days.at(-1)!;
+    // The range's group sessions and court-booking money need only the
+    // dates, so they are asked for beside the workspace, not after it.
+    const range = {
+      from: new Date(
+        Date.parse(`${addCalendarDays(from, -1)}T00:00:00Z`),
+      ).toISOString(),
+      to: new Date(
+        Date.parse(`${addCalendarDays(to, 2)}T00:00:00Z`),
+      ).toISOString(),
+    };
+    const permissionsNow = schedulePermissions(session);
+    const occurrencesRead = outcome(
+      caller.operator.catalogSessionOccurrences(range),
+    );
+    const paymentsRead = permissionsNow.money
+      ? outcome(caller.operator.schedule.bookingPayments(range))
+      : undefined;
     let workspace: OperatorWorkspace;
     try {
       workspace = await caller.operator.workspace();
@@ -575,9 +612,6 @@ export const loadSchedule = cache(
     }
     const timeZone = workspace.organization.timezone;
     const places = venueFacts(workspace);
-    const days = viewDays(query);
-    const from = days[0]!;
-    const to = days.at(-1)!;
     const zone =
       places.find((place) => place.id === query.place)?.timeZone ??
       places[0]?.timeZone ??
@@ -601,6 +635,22 @@ export const loadSchedule = cache(
       }));
 
     const demo = session.demo;
+    // Conditions need the place, so they start as soon as it is known and
+    // are collected at the end.
+    const conditionsPlace =
+      places.find((place) => place.id === query.place) ??
+      (places.length === 1 ? places[0] : undefined);
+    const conditionsRead: Promise<ScheduleData["conditions"]> =
+      query.view === "week"
+        ? Promise.resolve({ state: "no-data" })
+        : conditionsPlace
+          ? conditionsFor(caller, conditionsPlace, query.date, demo)
+          : Promise.resolve(
+              places.length > 1
+                ? { state: "many-places" }
+                : { state: "no-data" },
+            );
+    conditionsRead.catch(() => undefined);
     if (demo && places[0]) {
       const place = places[0];
       coaches =
@@ -656,14 +706,7 @@ export const loadSchedule = cache(
     // Group sessions of offerings: shown in the shared words.
     const sessions: Record<string, SessionView> = {};
     try {
-      const occurrences = await caller.operator.catalogSessionOccurrences({
-        from: new Date(
-          Date.parse(`${addCalendarDays(from, -1)}T00:00:00Z`),
-        ).toISOString(),
-        to: new Date(
-          Date.parse(`${addCalendarDays(to, 2)}T00:00:00Z`),
-        ).toISOString(),
-      });
+      const occurrences = unwrap(await occurrencesRead);
       items = [
         ...items,
         ...occurrences.map((occurrence) => occurrenceItem(occurrence, now)),
@@ -694,17 +737,9 @@ export const loadSchedule = cache(
     }
 
     // Court bookings' money, one read for the range (money permission only).
-    const permissionsNow = schedulePermissions(session);
-    if (permissionsNow.money) {
+    if (paymentsRead) {
       try {
-        const answer = await caller.operator.schedule.bookingPayments({
-          from: new Date(
-            Date.parse(`${addCalendarDays(from, -1)}T00:00:00Z`),
-          ).toISOString(),
-          to: new Date(
-            Date.parse(`${addCalendarDays(to, 2)}T00:00:00Z`),
-          ).toISOString(),
-        });
+        const answer = unwrap(await paymentsRead);
         items = withBookingPayments(items, answer.bookings);
       } catch (error) {
         if (!isPermissionDenied(error) && !isNotConfiguredAnswer(error)) {
@@ -718,17 +753,7 @@ export const loadSchedule = cache(
     // every page view would spend one request per coach.
 
     const permissions = permissionsNow;
-    const conditionsPlace =
-      places.find((place) => place.id === query.place) ??
-      (places.length === 1 ? places[0] : undefined);
-    const conditions: ScheduleData["conditions"] =
-      query.view === "week"
-        ? { state: "no-data" }
-        : conditionsPlace
-          ? await conditionsFor(caller, conditionsPlace, query.date, demo)
-          : places.length > 1
-            ? { state: "many-places" }
-            : { state: "no-data" };
+    const conditions = await conditionsRead;
 
     return {
       state: "ok",
