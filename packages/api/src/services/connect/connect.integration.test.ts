@@ -125,9 +125,11 @@ afterAll(() => pg.close());
 beforeEach(async () => {
   now = new Date("2026-12-01T12:00:00.000Z");
   await seedAcademy(pg);
+  // The second club's address name ends in capitals and digits, as the ones
+  // Duna generates do: a club named that way signs in like any other.
   await pg.exec(`
     INSERT INTO organizations (id, slug, name, currency, timezone)
-      VALUES ('${clubB}', 'other-club', 'Other Club', 'USD', 'UTC');
+      VALUES ('${clubB}', 'other-club-X3N0ZSW4', 'Other Club', 'USD', 'UTC');
     INSERT INTO catalog_items (id, organization_id, type, subtype, slug, title, status, allow_card, allow_credits, configuration)
       VALUES ('${itemB}', '${clubB}', 'service', 'group-lesson', 'other-training', 'Other training', 'active', false, true, '{}'::jsonb);
     INSERT INTO catalog_session_occurrences (id, organization_id, catalog_item_id, starts_at, ends_at, timezone, local_date, local_time, coach_person_ids, capacity, created_at)
@@ -214,7 +216,7 @@ describe("redirect validation", () => {
   it("refuses an origin listed by another club and an unknown club", async () => {
     expect(
       await resolveConnectClient({
-        organizationSlug: "other-club",
+        organizationSlug: "other-club-X3N0ZSW4",
         redirectUri: CALLBACK,
       }),
     ).toEqual({ ok: false, problem: "unregistered-redirect" });
@@ -577,7 +579,7 @@ describe("site tokens in the API", () => {
     await addSiteOrigin({ ...operatorWrite(clubB), origin: SITE });
     const codeB = await issueAuthorizationCode({
       personId: member,
-      client: await client(CALLBACK, "other-club"),
+      client: await client(CALLBACK, "other-club-X3N0ZSW4"),
       codeChallenge: CHALLENGE,
       now,
     });

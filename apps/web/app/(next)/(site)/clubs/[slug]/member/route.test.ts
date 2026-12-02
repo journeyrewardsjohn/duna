@@ -62,6 +62,15 @@ describe("club member link", () => {
     expect(state.select).not.toHaveBeenCalled();
   });
 
+  it("a club name that ends in capitals and digits works the same", async () => {
+    const { path } = await visit("/clubs/beach-test-X3N0ZSW4/member?to=wallet");
+    const url = new URL(path, "https://duna.coach");
+    expect(url.pathname).toBe("/sign-in");
+    expect(url.searchParams.get("returnTo")).toBe(
+      "/clubs/beach-test-X3N0ZSW4/member?to=wallet",
+    );
+  });
+
   it("a member: the club becomes active and the page opens", async () => {
     state.actor = { personId: "p" };
     state.select.mockResolvedValue({ organizationId: state.organization!.id });

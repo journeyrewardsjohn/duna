@@ -314,7 +314,7 @@ export async function resolveConnectClient(input: {
   | { readonly ok: false; readonly problem: ConnectRequestProblem }
 > {
   const parsed = parseRedirectUri(input.redirectUri);
-  if (!/^[a-z0-9-]{1,64}$/.test(input.organizationSlug)) {
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(input.organizationSlug)) {
     return { ok: false, problem: "unknown-organization" };
   }
   const database = getDatabase();

@@ -43,7 +43,7 @@ export async function GET(
   const { slug } = await params;
   const destination = destinationOf(request.nextUrl.searchParams.get("to"));
   const clubPath = `/clubs/${encodeURIComponent(slug)}`;
-  if (!/^[a-z0-9-]{1,64}$/.test(slug)) return to(request, clubPath);
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(slug)) return to(request, clubPath);
 
   const caller = await getServerCaller();
   const organization = await caller.public

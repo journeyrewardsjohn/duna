@@ -27,6 +27,12 @@ describe("parseAuthorizeParams", () => {
     });
   });
 
+  it("accepts a club name that ends in capitals and digits, as Duna's do", () => {
+    const organization = "beach-test-vb-academy-X3N0ZSW4";
+    const parsed = parseAuthorizeParams({ ...valid, organization });
+    expect(parsed.ok && parsed.params.organization).toBe(organization);
+  });
+
   it.each([
     ["organization", undefined, "missing-parameter"],
     ["redirect_uri", "", "missing-parameter"],

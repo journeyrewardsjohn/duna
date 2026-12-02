@@ -32,7 +32,7 @@ export type HostedClubRoute =
       readonly redirectUri: string;
     };
 
-const SLUG = /^[a-z0-9-]{1,64}$/;
+const SLUG = /^[A-Za-z0-9-]{1,64}$/;
 
 /**
  * Which club a sign-in page is for, read from its own `returnTo` (a path on
