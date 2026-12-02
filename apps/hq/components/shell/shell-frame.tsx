@@ -21,11 +21,8 @@ import {
   type ReactNode,
 } from "react";
 import { operatorModules } from "../navigation";
-import {
-  AskDunaPanel,
-  defaultAskStarters,
-  type AskRequest,
-} from "./ask-duna-panel";
+import { AskDunaDock, preloadAskDuna } from "./ask-duna-dock";
+import { defaultAskStarters, type AskRequest } from "./ask-request";
 import {
   activeModuleForPath,
   isPhoneBarModule,
@@ -273,6 +270,8 @@ export function ShellFrame({
                 aria-keyshortcuts="Meta+J Control+J"
                 className="hqs-askbtn"
                 onClick={() => (askOpen ? closeAsk() : openAsk())}
+                onFocus={preloadAskDuna}
+                onPointerEnter={preloadAskDuna}
                 ref={askButton}
                 type="button"
               >
@@ -299,7 +298,7 @@ export function ShellFrame({
               }
               timeZone={session.organization?.timezone ?? "UTC"}
             />
-            <AskDunaPanel
+            <AskDunaDock
               onClose={closeAsk}
               onRequestHandled={handled}
               open={askOpen}
@@ -345,6 +344,8 @@ export function ShellFrame({
               <button
                 className="hqs-askbtn"
                 onClick={() => openAsk()}
+                onFocus={preloadAskDuna}
+                onPointerEnter={preloadAskDuna}
                 type="button"
               >
                 <DunaMark decorative micro size={16} />

@@ -2,7 +2,7 @@ import { Button } from "@duna/ui/tideline";
 import { AccessDeniedState } from "@/lib/access-state";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
-import { getHqSession, hasScope } from "./hq-session";
+import { getHqSession, getHqShellSession, hasScope } from "./hq-session";
 import { PageHeader } from "./page-header";
 import { parseSidebarMode, SIDEBAR_STORAGE_KEY } from "./nav-state";
 import { inboxUnreadCount } from "../inbox/inbox-data";
@@ -84,15 +84,20 @@ export async function RequireScope({
  * shell, or "You need access" for people who do not work in HQ.
  */
 export async function HqShell({ children }: { readonly children: ReactNode }) {
-  const [session, jar] = await Promise.all([getHqSession(), cookies()]);
+  // The inbox count needs nothing from the session, so it is read beside it.
+  const [session, jar, unread] = await Promise.all([
+    getHqShellSession(),
+    cookies(),
+    inboxUnreadCount(),
+  ]);
   const sidebar = parseSidebarMode(jar.get(SIDEBAR_STORAGE_KEY)?.value);
   // People's import and merge appear in the palette only when their
   // procedures exist and this person may change people.
   const switched = peopleCapabilitiesNow();
   const canChangePeople =
     session.access === "operator" && hasScope(session, "members:write");
-  // Inbox's unread count beside its nav item (the club's shared read state).
-  const unread = await inboxUnreadCount();
+  // `unread` is Inbox's count beside its nav item (the club's shared read
+  // state).
   return (
     <ShellFrame
       counts={unread ? { inbox: unread } : undefined}

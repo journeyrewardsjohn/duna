@@ -37,29 +37,10 @@ import {
   type AskTarget,
 } from "../ask-duna-workspace";
 import { AskDunaProposal } from "./ask-duna-proposal";
+import type { AskRequest } from "./ask-request";
 import type { ShellSession } from "./session-types";
 
-/**
- * What the shell asks the panel to do: start a task from a prompt (or only
- * put it in the box when `submit` is false), open a saved conversation, or
- * show every conversation.
- */
-export interface AskRequest {
-  readonly id: number;
-  readonly prompt?: string;
-  readonly submit?: boolean;
-  readonly conversationId?: string;
-  readonly view?: "history";
-}
-
 type PanelView = "new" | "history";
-
-/** Prompts offered on every page when the page names none of its own. */
-export const defaultAskStarters = [
-  "What needs my attention today?",
-  "What is missing from our club setup?",
-  "How is the business doing this week?",
-] as const;
 
 function AskUnavailable({ session }: { readonly session: ShellSession }) {
   switch (session.askDuna) {
