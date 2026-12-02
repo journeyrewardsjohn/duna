@@ -14,6 +14,7 @@ import {
   auditLog,
   getDatabase,
   getTransactionalDatabase,
+  people,
   trainingPrograms,
   trainingTeamCoaches,
   trainingTeamPlayers,
@@ -53,6 +54,7 @@ import {
   loadPersonFacts,
   programForManager,
   staffPersonRef,
+  verifiedGuardiansOf,
   type ProgramRow,
   type Reader,
   type TrainingContext,
@@ -181,7 +183,10 @@ export async function publishCheck(
     set,
     storedNotPlaced(set),
   );
-  const facts = await loadPersonFacts(checks.attendedNotPlacedIds);
+  const [facts, guardians] = await Promise.all([
+    loadPersonFacts(checks.attendedNotPlacedIds),
+    guardianCounts(checks.placedIds, checks.attendedNotPlacedIds),
+  ]);
   return {
     ready: checks.problems.length === 0,
     problems: checks.problems,
@@ -193,6 +198,34 @@ export async function publishCheck(
     attendedNotPlaced: checks.attendedNotPlacedIds.map((id) =>
       staffPersonRef(facts.get(id), id),
     ),
+    guardians,
+  };
+}
+
+/**
+ * How many verified guardians publishing notifies (the same rule
+ * `queueTeamNotices` uses): of the placed juniors, and of every junior told
+ * when the not-placed note is sent. Each guardian counts once.
+ */
+async function guardianCounts(
+  placedIds: readonly string[],
+  notPlacedIds: readonly string[],
+): Promise<{ placed: number; withNotPlaced: number }> {
+  const everyone = [...new Set([...placedIds, ...notPlacedIds])];
+  if (everyone.length === 0) return { placed: 0, withNotPlaced: 0 };
+  const minors = await getDatabase()
+    .select({ id: people.id })
+    .from(people)
+    .where(and(inArray(people.id, everyone), eq(people.isMinor, true)));
+  const links = await verifiedGuardiansOf(minors.map((row) => row.id));
+  const placed = new Set(placedIds);
+  return {
+    placed: new Set(
+      links
+        .filter((link) => placed.has(link.minorId))
+        .map((link) => link.guardianId),
+    ).size,
+    withNotPlaced: new Set(links.map((link) => link.guardianId)).size,
   };
 }
 

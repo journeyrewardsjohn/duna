@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  messageClubHref,
   nameHasDigits,
   type Notice,
   noticeHref,
@@ -7,9 +8,10 @@ import {
   type OpenTryout,
   peopleFor,
   placeLine,
+  publishedLine,
+  replayHref,
   type ResultCard,
   resultCardLine,
-  resultForTeam,
   sealedCompanionLine,
   TEAM_COLOURS,
   teamColour,
@@ -153,17 +155,28 @@ describe("results and notices", () => {
     ]);
   });
 
-  it("finds the result to replay from a team page", () => {
-    const team = { teamId: "t1", programId: card().programId };
-    expect(resultForTeam([card()], team, me)?.resultId).toBe(card().resultId);
+  it("replays the reveal from the result the team page names", () => {
+    expect(replayHref({ resultId: card().resultId })).toBe(
+      `/app/teams/results/${card().resultId}?replay=1`,
+    );
+    expect(replayHref({})).toBeUndefined();
+  });
+
+  it("offers Message coach only when the club can be messaged", () => {
     expect(
-      resultForTeam([card({ teamId: "t1", state: "opened" })], team, me)
-        ?.teamId,
-    ).toBe("t1");
+      messageClubHref({ club: { slug: "south bay", name: "South Bay" } }),
+    ).toBe("/app/messages?club=south%20bay");
+    expect(messageClubHref({})).toBeUndefined();
+  });
+
+  it("times the sealed card in the program's zone, naming it when it is not the viewer's", () => {
+    const at = card().publishedAt;
     expect(
-      resultForTeam([card({ state: "not-placed" })], team, me),
-    ).toBeUndefined();
-    expect(resultForTeam([card()], team, remy)).toBeUndefined();
+      publishedLine(at, "America/Los_Angeles", "America/Los_Angeles"),
+    ).toBe("Published Fri, Nov 27, 6:00 PM");
+    expect(publishedLine(at, "America/Los_Angeles", "America/New_York")).toBe(
+      "Published Fri, Nov 27, 6:00 PM PST",
+    );
   });
 });
 

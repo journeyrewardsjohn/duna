@@ -5,8 +5,9 @@
  * an opened result shows everywhere at once.
  *
  * Signed in, it calls `player.trainingTeams.*`. A preview build (no sign-in)
- * reads the demo club's fixtures (`@duna/core/demo/training-teams`) and
- * keeps sign-ups and the opened result on the device. A failure carries its
+ * reads the demo club's fixtures (`@duna/core/demo/training-teams`: a sealed
+ * result and one where the player was not placed) and keeps sign-ups and
+ * the opened result on the device. A failure carries its
  * reference; offline says offline. Logs carry no names.
  */
 import { trainingTeamsDemo } from "@duna/core/demo/training-teams";
@@ -172,25 +173,15 @@ function markOpened(reveal: Reveal) {
   if (reveal.outcome === "made") pages.set(reveal.team.teamId, reveal.team);
 }
 
-/**
- * A preview-only not-placed result (`subject: "not-placed"` on a dev link),
- * built from the demo set's published note, so the screen can be checked
- * without an account. Never reached in a signed-in build.
- */
-export function previewNotPlaced(resultId: string): Reveal {
+/** The demo reveal for a result id (a preview build), or NOT_FOUND. */
+function previewReveal(resultId: string): Reveal {
   const demo = previewData();
-  return {
-    outcome: "not-placed",
-    resultId,
-    person: demo.reveal.person,
-    programTitle: demo.published.programTitle,
-    organizationName: demo.teamPage.organizationName,
-    note: demo.published.notPlaced.note,
-    nextProgram: {
-      programId: demo.published.notPlaced.nextProgramId,
-      title: "Sunset Development",
-    },
-  };
+  if (resultId === demo.reveal.resultId) return demo.reveal as Reveal;
+  if (resultId === demo.notPlacedReveal.resultId)
+    return demo.notPlacedReveal as Reveal;
+  throw Object.assign(new Error("This result was not found."), {
+    data: { code: "NOT_FOUND" },
+  });
 }
 
 export interface TeamsData extends Snapshot {
@@ -200,6 +191,15 @@ export interface TeamsData extends Snapshot {
   readonly withdraw: (tryout: OpenTryout, personId?: string) => Promise<void>;
   readonly openResult: (resultId: string) => Promise<Reveal>;
   readonly readNotice: (notice: TeamNotice) => void;
+  /**
+   * A first message to a club (`messaging.contactClub`, by its public slug):
+   * the conversation's id. Undefined in a preview build, which sends nothing.
+   */
+  readonly messageClub: (input: {
+    readonly club: string;
+    readonly body: string;
+    readonly clientMessageId: string;
+  }) => Promise<string | undefined>;
 }
 
 /** The shared tryouts-and-teams data; loads on first use and on each sync. */
@@ -252,7 +252,7 @@ export function useTeams(): TeamsData {
       const client = live(runtime);
       const reveal: Reveal = client
         ? await client.player.trainingTeams.openResult.mutate({ resultId })
-        : (previewData().reveal as Reveal);
+        : previewReveal(resultId);
       markOpened(reveal);
       return reveal;
     },
@@ -280,6 +280,20 @@ export function useTeams(): TeamsData {
     [runtime],
   );
 
+  const messageClub = useCallback(
+    async (input: {
+      readonly club: string;
+      readonly body: string;
+      readonly clientMessageId: string;
+    }) => {
+      const client = live(runtime);
+      if (!client) return undefined;
+      const sent = await client.messaging.contactClub.mutate(input);
+      return sent.id;
+    },
+    [runtime],
+  );
+
   return useMemo(
     () => ({
       ...state,
@@ -289,8 +303,18 @@ export function useTeams(): TeamsData {
       withdraw,
       openResult,
       readNotice,
+      messageClub,
     }),
-    [openResult, preview, readNotice, refresh, signUp, state, withdraw],
+    [
+      messageClub,
+      openResult,
+      preview,
+      readNotice,
+      refresh,
+      signUp,
+      state,
+      withdraw,
+    ],
   );
 }
 

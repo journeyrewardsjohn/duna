@@ -9,6 +9,7 @@ import {
   nameFace,
   noticeTarget,
   orderedNotices,
+  publishedLine,
   revealMates,
   revealPlan,
   sessionWhen,
@@ -185,5 +186,25 @@ describe("tryout sign-up", () => {
 
   it("says when, in the tryout's timezone", () => {
     expect(sessionWhen(tryout)).toBe("Sun, Dec 13 · 9:00 AM to 11:00 AM");
+  });
+});
+
+describe("the sealed card", () => {
+  it("tells the time in the program's zone, naming it when it is not the device's", () => {
+    const [card] = trainingTeamsDemo.myResults.items;
+    expect(card!.timezone).toBe("America/Los_Angeles");
+    expect(
+      publishedLine(card!.publishedAt, card!.timezone, "America/Los_Angeles"),
+    ).toBe("Published Nov 27, 6:00 PM");
+    expect(
+      publishedLine(card!.publishedAt, card!.timezone, "Europe/London"),
+    ).toBe("Published Nov 27, 6:00 PM PST");
+  });
+
+  it("has a not-placed result in the fixture for the plain screen", () => {
+    expect(
+      trainingTeamsDemo.myResults.items.map((card) => card.state),
+    ).toContain("not-placed");
+    expect(trainingTeamsDemo.notPlacedReveal.club.slug).toBeTruthy();
   });
 });

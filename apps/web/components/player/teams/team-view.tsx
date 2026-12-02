@@ -11,8 +11,6 @@ import {
   dayLabel,
   nameHasDigits,
   type Notice,
-  type ResultCard,
-  resultPath,
   rosterCount,
   TEAMS_PATH,
   type TeamPage,
@@ -22,14 +20,14 @@ import {
 
 export function TeamView({
   team,
-  replay,
+  replayHref,
   notices,
   viewerTimeZone,
   whose,
 }: {
   readonly team: TeamPage;
-  /** The result that put this person on the team, for the replay. */
-  readonly replay?: ResultCard;
+  /** "Replay the reveal": the result that put this person on the team. */
+  readonly replayHref?: string;
   readonly notices: readonly Notice[];
   readonly viewerTimeZone: string;
   /** "Remy’s team" when it is a junior's; undefined for the person's own. */
@@ -58,10 +56,10 @@ export function TeamView({
             {team.programTitle} · {team.organizationName}
           </p>
         </div>
-        {replay ? (
+        {replayHref ? (
           <div className="pp-head__actions">
             <Button
-              href={`${resultPath(replay.resultId)}?replay=1`}
+              href={replayHref}
               icon={<Icon name="undo" size="control" />}
               variant="secondary"
             >

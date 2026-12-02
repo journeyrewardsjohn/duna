@@ -3,11 +3,12 @@ import { expect, type Page, test } from "@playwright/test";
 /**
  * Tryouts and the team builder (TEAMS-HQ), in demo mode: attendance marked
  * on the tryout list; a player placed from the list with "Move to…"; a
- * drag that meets a stale draft (demo writes save nothing, so the second
- * write is refused with the fresh draft) and says so; the move made again
- * from the keyboard menu; the publish check with its problem (people who
- * came and were not placed); and Publish now behind the strong
- * confirmation that counts who is told. Then both pages at 375 px with no
+ * drag that saves like any other change (demo writes answer "saved" one
+ * version on, so a second change is never falsely stale); the move undone
+ * from the keyboard menu; "Preview the reveal" read from the server; the
+ * publish check with its problem (people who came and were not placed);
+ * and Publish now behind the strong confirmation that counts the players
+ * and verified guardians told. Then both pages at 375 px with no
  * horizontal scroll.
  */
 const hqBaseUrl =
@@ -15,8 +16,12 @@ const hqBaseUrl =
   `http://127.0.0.1:${process.env.PLAYWRIGHT_HQ_PORT ?? "3001"}`;
 const hq = (path: string) => new URL(path, hqBaseUrl).toString();
 
-/** Demo fixtures (`@duna/core/demo/training-teams`); not secrets. */
-const program = "d0250000-0000-4000-8000-000000000001";
+/**
+ * Demo fixtures (`@duna/core/demo/training-teams`, on the training-programs
+ * demo's active program); not secrets.
+ */
+const program = "d0060000-0000-4000-8000-000000000001";
+const programTitle = "Fall competition build";
 const tryouts = `/training/programs/${program}/tryouts`;
 const teams = `/training/programs/${program}/teams`;
 
@@ -55,7 +60,7 @@ test("tryout to published teams: attendance, place, move, check, publish", async
   // Mark attendance on the tryout list.
   await page.goto(hq(tryouts));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Sunset Juniors 16U",
+    programTitle,
   );
   const list = page.getByRole("list", { name: "Sign-ups" });
   await expect(list).toBeVisible();
@@ -76,9 +81,7 @@ test("tryout to published teams: attendance, place, move, check, publish", async
     page.getByRole("status").filter({ hasText: /saved \d/ }),
   ).toBeVisible();
 
-  // Drag Mara Lewis to Swell: the draft moved on meanwhile (demo saves
-  // nothing), so the write is refused with the fresh draft and the screen
-  // says so.
+  // Drag Mara Lewis to Swell: the second change saves too.
   const grip = page
     .getByRole("list", { name: "Tide players" })
     .getByRole("listitem")
@@ -92,15 +95,26 @@ test("tryout to published teams: attendance, place, move, check, publish", async
   await page.mouse.down();
   await page.mouse.move(to.x + 40, to.y + 10, { steps: 8 });
   await page.mouse.up();
-  await toast(page, "Someone else changed the teams");
-  await expect(swell).not.toContainText("Mara Lewis");
-
-  // The same move from the keyboard menu, on the fresh draft.
-  await moveWithMenu(page, "Mara Lewis", "Swell");
   await expect(swell).toContainText("Mara Lewis");
   await expect(
     page.getByRole("list", { name: "Tide players" }),
   ).not.toContainText("Mara Lewis");
+  await expect(page.getByText("Someone else changed the teams")).toHaveCount(0);
+
+  // And back from the keyboard menu: a third change, saved as well.
+  await moveWithMenu(page, "Mara Lewis", "Tide");
+  await expect(page.getByRole("list", { name: "Tide players" })).toContainText(
+    "Mara Lewis",
+  );
+  await expect(page.getByText("Someone else changed the teams")).toHaveCount(0);
+
+  // The preview is what the player would see, read from the server.
+  await page.getByRole("button", { name: "Preview the reveal" }).click();
+  const preview = page.getByRole("dialog");
+  await expect(
+    preview.getByRole("article", { name: /^What .+ sees$/ }),
+  ).toContainText("Maya Rivera");
+  await preview.getByRole("button", { name: "Close preview" }).click();
 
   // Publish: the check lists its problem, the note is required, and the
   // strong confirmation counts who is told.
@@ -117,10 +131,10 @@ test("tryout to published teams: attendance, place, move, check, publish", async
   await expect(dialog.getByRole("alert")).toContainText("Write the note");
   await dialog
     .getByRole("textbox", { name: "The club's note" })
-    .fill("Thank you for trying out. Join Sunset Development this winter.");
+    .fill("Thank you for trying out. Join Spring juniors in March.");
   await dialog.getByRole("button", { name: "Review and publish…" }).click();
   await expect(dialog).toContainText("Publish the teams now?");
-  await expect(dialog).toContainText("verified guardians of the 23 juniors");
+  await expect(dialog).toContainText("and 23 verified guardians");
   await dialog
     .getByRole("button", { name: "Publish and notify 24 players" })
     .click();
@@ -142,7 +156,7 @@ test("tryouts and teams fit a phone with no horizontal scroll", async ({
   for (const path of [tryouts, teams]) {
     await page.goto(hq(path));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Sunset Juniors 16U",
+      programTitle,
     );
     const overflow = await page.evaluate(
       () =>

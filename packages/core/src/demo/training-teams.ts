@@ -1,19 +1,29 @@
 /**
  * Demo fixtures: tryouts and teams (TEAMS-A). The fictional demo club's
- * program "Sunset Juniors 16U": one tryout (27 signed up, 24 attended), teams
- * Tide (head coach Maya Rivera, assistant Theo Park, 10 players) and Swell
- * (head coach Alex Chen, 9 players). The operator sees the draft; the demo
- * player (Mara Lewis, on Tide) sees the published result, sealed until
- * opened. One upcoming "second look" tryout gives the Player sign-up screen
- * something to show. Typed structurally; parsed with the contract in
+ * training program "Fall competition build" (the training-programs demo's
+ * active program, so HQ's program pages and these agree): one tryout (27
+ * signed up, 24 attended), teams Tide (head coach Maya Rivera, assistant
+ * Theo Park, 10 players) and Swell (head coach Alex Chen, 9 players). The
+ * operator sees the draft; the demo player (Mara Lewis, on Tide) sees the
+ * published result, sealed until opened, and an older result from the
+ * "Summer elite" tryouts where she was not placed. One upcoming "second
+ * look" tryout gives the Player sign-up screen something to show. Typed
+ * structurally; parsed with the contract in
  * packages/api/src/contracts/training-teams.test.ts. Names are invented.
  */
 import { demoOrganization, demoPeople, demoPlayer, demoVenues } from "../demo";
 import { demoId } from "./ids";
+import {
+  trainingProgramsDemoIds,
+  trainingProgramsDemoSummaries,
+} from "./training-programs";
 
 const id = (n: number) => demoId("training-teams", n);
 const timezone = "America/Los_Angeles";
-const programTitle = "Sunset Juniors 16U";
+const programTitleOf = (programId: string) =>
+  trainingProgramsDemoSummaries.find((program) => program.id === programId)!
+    .title;
+const programTitle = programTitleOf(trainingProgramsDemoIds.activeProgram);
 const venue = demoVenues[0]!;
 const theo = demoPeople.find((person) => person.handle === "theopark")!;
 
@@ -36,7 +46,8 @@ const short = (name: string) => {
 };
 
 export const trainingTeamsDemoIds = {
-  program: id(1),
+  /** The training-programs demo's active program. */
+  program: trainingProgramsDemoIds.activeProgram,
   tryout: id(2),
   secondLookTryout: id(3),
   set: id(4),
@@ -45,8 +56,13 @@ export const trainingTeamsDemoIds = {
   maya: id(20),
   alex: id(21),
   result: id(30),
+  /** Summer elite's result, where the demo player was not placed. */
+  notPlacedResult: id(31),
   notice: id(40),
-  nextProgram: id(5),
+  /** The next step offered to people who were not placed. */
+  nextProgram: trainingProgramsDemoIds.draftProgram,
+  /** The program of the not-placed result. */
+  summerProgram: trainingProgramsDemoIds.completedProgram,
   firstPractice: id(50),
 } as const;
 
@@ -127,7 +143,7 @@ const draftPlayer = (athlete: DemoAthlete) => ({
 const tryout = {
   id: trainingTeamsDemoIds.tryout,
   programId: trainingTeamsDemoIds.program,
-  title: "Sunset Juniors 16U tryout",
+  title: `${programTitle} tryout`,
   startsAt: "2026-11-21T17:00:00.000Z",
   endsAt: "2026-11-21T20:00:00.000Z",
   timezone,
@@ -201,7 +217,7 @@ const draft = {
 const publishedAt = "2026-11-28T02:00:00.000Z";
 const firstPractice = {
   id: trainingTeamsDemoIds.firstPractice,
-  title: "Sunset Juniors 16U practice",
+  title: `${programTitle} practice`,
   startsAt: "2026-12-08T00:30:00.000Z",
   endsAt: "2026-12-08T02:30:00.000Z",
   timezone,
@@ -225,20 +241,50 @@ const playerView = (athlete: DemoAthlete) => {
   };
 };
 
-const tidePage = {
-  teamId: trainingTeamsDemoIds.tide,
-  programId: trainingTeamsDemoIds.program,
-  programTitle,
-  organizationName: demoOrganization.name,
-  name: "Tide",
-  colourKey: "tide" as const,
-  headCoach: maya,
-  assistants: [theoRef],
-  players: tidePlayers
-    .map(playerView)
-    .sort((a, b) => a.displayName.localeCompare(b.displayName)),
-  nextPractices: [firstPractice, secondPractice],
+const pageOf = (team: (typeof draftTeams)[number]) => {
+  const head = team.coaches.find((coach) => coach.role === "head");
+  const roster =
+    team.id === trainingTeamsDemoIds.tide ? tidePlayers : swellPlayers;
+  return {
+    teamId: team.id,
+    programId: trainingTeamsDemoIds.program,
+    programTitle,
+    organizationName: demoOrganization.name,
+    name: team.name,
+    colourKey: team.colourKey,
+    ...(head ? { headCoach: head.person } : {}),
+    assistants: team.coaches
+      .filter((coach) => coach.role === "assistant")
+      .map((coach) => coach.person),
+    players: roster
+      .map(playerView)
+      .sort((a, b) => a.displayName.localeCompare(b.displayName)),
+    nextPractices: [firstPractice, secondPractice],
+  };
 };
+
+const tidePage = pageOf(draftTeams[0]!);
+
+/**
+ * "Preview the reveal" in HQ: what one placed player would see from the
+ * draft, or undefined when they are on no team.
+ */
+export function trainingTeamsDemoPreview(personId: string) {
+  const team = draftTeams.find((item) =>
+    item.players.some((player) => player.person.personId === personId),
+  );
+  const athlete = athletes.find((item) => item.personId === personId);
+  if (!team || !athlete) return undefined;
+  return {
+    person: { personId, displayName: athlete.displayName },
+    team: pageOf(team),
+    firstPractice,
+  };
+}
+
+const summerTitle = programTitleOf(trainingTeamsDemoIds.summerProgram);
+const notPlacedNote =
+  "Thank you for trying out. We'd love to see you in Spring juniors in March.";
 
 export const trainingTeamsDemo = {
   programId: trainingTeamsDemoIds.program,
@@ -253,6 +299,9 @@ export const trainingTeamsDemo = {
   draft,
   publishCheck: {
     ready: false,
+    // One verified guardian per junior: 18 of the placed are juniors, and
+    // the 5 who came and were not placed are juniors too.
+    guardians: { placed: 18, withNotPlaced: 23 },
     problems: [
       {
         code: "not-placed-choice-required" as const,
@@ -274,7 +323,7 @@ export const trainingTeamsDemo = {
     publishedBy: ref(demoPlayer.id, demoPlayer.displayName),
     notPlaced: {
       mode: "note" as const,
-      note: "Thank you for trying out. We'd love to see you in Sunset Development this winter.",
+      note: notPlacedNote,
       nextProgramId: trainingTeamsDemoIds.nextProgram,
     },
     teams: draftTeams.map((team) => ({ ...team, status: "active" as const })),
@@ -298,7 +347,7 @@ export const trainingTeamsDemo = {
         programId: trainingTeamsDemoIds.program,
         programTitle,
         organizationName: demoOrganization.name,
-        title: "Sunset Juniors 16U second look",
+        title: `${programTitle} second look`,
         startsAt: "2026-12-13T17:00:00.000Z",
         endsAt: "2026-12-13T19:00:00.000Z",
         timezone,
@@ -330,8 +379,37 @@ export const trainingTeamsDemo = {
         actingAsGuardian: false,
         state: "sealed" as const,
         publishedAt,
+        timezone,
+      },
+      {
+        resultId: trainingTeamsDemoIds.notPlacedResult,
+        programId: trainingTeamsDemoIds.summerProgram,
+        programTitle: summerTitle,
+        organizationName: demoOrganization.name,
+        person: {
+          personId: demoPlayer.id,
+          displayName: demoPlayer.displayName,
+        },
+        actingAsGuardian: false,
+        state: "not-placed" as const,
+        publishedAt: "2026-05-20T01:00:00.000Z",
+        timezone,
       },
     ],
+  },
+  /** Summer elite: the demo player was not placed (the club's note). */
+  notPlacedReveal: {
+    outcome: "not-placed" as const,
+    resultId: trainingTeamsDemoIds.notPlacedResult,
+    person: { personId: demoPlayer.id, displayName: demoPlayer.displayName },
+    programTitle: summerTitle,
+    organizationName: demoOrganization.name,
+    note: notPlacedNote,
+    nextProgram: {
+      programId: trainingTeamsDemoIds.nextProgram,
+      title: programTitleOf(trainingTeamsDemoIds.nextProgram),
+    },
+    club: { slug: demoOrganization.slug, name: demoOrganization.name },
   },
   reveal: {
     outcome: "made" as const,
@@ -340,7 +418,7 @@ export const trainingTeamsDemo = {
     team: tidePage,
     firstPractice,
   },
-  teamPage: tidePage,
+  teamPage: { ...tidePage, resultId: trainingTeamsDemoIds.result },
   notices: {
     items: [
       {

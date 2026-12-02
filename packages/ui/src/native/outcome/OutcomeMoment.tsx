@@ -7,6 +7,10 @@
  * ground. Its props are about the kind and the size of a moment, never about
  * what the moment is for.
  *
+ * The rings are drawn around the mark, never inside it: each starts at a
+ * circle that holds the whole mark, clear, fades in over the first fifth of
+ * its run and grows as it fades out.
+ *
  * Motion never gates content: everything runs through `runWithWatchdog`, the
  * children are readable and touchable from the first frame, and the only
  * timer (`onMarkBuilt`, for the caller's haptic) never shows or hides
@@ -88,6 +92,30 @@ export const OUTCOME_TIMING = {
 const RING_COUNT = 3;
 const SAND_GRAINS = 46;
 const MARK_HEIGHT: Record<OutcomeSize, number> = { hero: 96, band: 56 };
+const RING_STROKE = 1.5;
+
+/**
+ * A ring of the rally, as a fraction of its run: it starts already larger
+ * than the mark (never drawn inside it), fades in to its peak over the
+ * first fifth, then grows and fades out.
+ */
+export const RING_MOTION = {
+  /** Where the fade-in ends, as a fraction of the ring's run. */
+  fadeInUntil: 0.2,
+  peakOpacity: 0.55,
+  /** How far it grows from its starting size. */
+  endScale: 2.6,
+} as const;
+
+/**
+ * A ring's starting diameter for a mark this tall: the circle through the
+ * mark's corners plus the stroke, so the whole mark sits inside it.
+ */
+export function ringStartDiameter(markHeight: number): number {
+  return (
+    Math.ceil(Math.hypot(markHeight * MARK_RATIO, markHeight)) + RING_STROKE * 2
+  );
+}
 
 export function OutcomeMoment({
   kind,
@@ -252,7 +280,8 @@ export function OutcomeMoment({
     tokens.brand.hardwood,
     tokens.brand.salt,
   ];
-  const ringBox = { width: height * 0.73, height: height * 0.7 };
+  const ring = ringStartDiameter(height);
+  const ringBox = { width: ring, height: ring };
 
   return (
     <Surface
@@ -292,15 +321,19 @@ export function OutcomeMoment({
                         marginLeft: -ringBox.width / 2,
                         marginTop: -ringBox.height / 2,
                         borderColor: ringColor,
+                        // Nothing shows before the ring's own start: at 0
+                        // (its resting value, through its delay) it is clear.
                         opacity: value.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0.6, 0],
+                          inputRange: [0, RING_MOTION.fadeInUntil, 1],
+                          outputRange: [0, RING_MOTION.peakOpacity, 0],
+                          extrapolate: "clamp",
                         }),
                         transform: [
                           {
                             scale: value.interpolate({
                               inputRange: [0, 1],
-                              outputRange: [0.7, 4.6],
+                              outputRange: [1, RING_MOTION.endScale],
+                              extrapolate: "clamp",
                             }),
                           },
                         ],
@@ -376,7 +409,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: "50%",
     top: "50%",
-    borderWidth: 1.5,
+    borderWidth: RING_STROKE,
     borderRadius: 999,
   },
   grain: { position: "absolute" },

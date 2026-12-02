@@ -62,8 +62,11 @@ export interface OutcomeMomentProps {
 /**
  * The Duna mark building to tell how something ended. It plays once when it
  * first renders (and again when `replayKey` changes); nothing loops and
- * nothing blocks input. The ring only appears on its turn: its resting state
- * is invisible and its animation fills forwards, never backwards. Under
+ * nothing blocks input. The rings are drawn around the mark, never inside
+ * it: each starts as a circle that holds the whole mark and only appears on
+ * its turn (its resting state is invisible and its animation fills
+ * forwards, never backwards), fades in over the first fifth of its run,
+ * then grows and fades out. Under
  * reduced motion the finished mark fades in over 200 ms with no rings and no
  * sand. It knows nothing about what the outcome was about; the screen around
  * it says that in words.

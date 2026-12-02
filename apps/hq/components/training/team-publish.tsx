@@ -224,10 +224,21 @@ function PublishSteps({
   const at = steps.indexOf(step);
   const last = at === steps.length - 1;
   const notify = mode === "note";
-  const audience = publishAudience(draft, {
-    count: notPlacedCount,
-    notify: notPlacedCount > 0 && notify,
-  });
+  const toldNotPlaced = notPlacedCount > 0 && notify;
+  const guardians = data.guardians
+    ? toldNotPlaced
+      ? data.guardians.withNotPlaced
+      : data.guardians.placed
+    : undefined;
+  const audience = publishAudience(
+    draft,
+    { count: notPlacedCount, notify: toldNotPlaced },
+    guardians,
+  );
+  const guardianClause =
+    audience.guardians === undefined
+      ? "their guardians"
+      : `${audience.guardians} verified ${audience.guardians === 1 ? "guardian" : "guardians"}`;
   const instant =
     when === "later" && date
       ? (() => {
@@ -292,8 +303,8 @@ function PublishSteps({
         : `Publish and notify ${audience.players} ${audience.players === 1 ? "player" : "players"}`,
       cancelLabel: "Not yet",
       agentConfirm: publishAt
-        ? `Schedules ${draft.programTitle}'s teams to publish at ${publishAt}, notifying ${audience.players} players and their guardians`
-        : `Publishes ${draft.programTitle}'s teams now and notifies ${audience.players} players and their guardians`,
+        ? `Schedules ${draft.programTitle}'s teams to publish at ${publishAt}, notifying ${audience.players} players and ${guardianClause}`
+        : `Publishes ${draft.programTitle}'s teams now and notifies ${audience.players} players and ${guardianClause}`,
       perform: async () => {
         const write = unwrap(
           await publishAction({
@@ -350,6 +361,16 @@ function PublishSteps({
                 {data.counts.teams === 1 ? "team" : "teams"} with a head coach
                 and players ·{" "}
                 <span className="tr-num">{data.counts.placed}</span> placed
+                {data.guardians ? (
+                  <>
+                    {" · "}
+                    <span className="tr-num">{data.guardians.placed}</span>{" "}
+                    {data.guardians.placed === 1
+                      ? "verified guardian"
+                      : "verified guardians"}{" "}
+                    told
+                  </>
+                ) : null}
               </p>
             </div>
           ) : (

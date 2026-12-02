@@ -13,11 +13,12 @@
  *   everything at once. An opened result shows at rest; the team page's
  *   "Replay the reveal" opens this route with `subject: "replay"`.
  * - Not placed: a plain First light screen with the club's note and its next
- *   step. No sealed card, no rings, no share.
+ *   step (opened in the app when the club offers it publicly), and "Message
+ *   coach" when the club can be messaged. No sealed card, no rings, no share.
  */
 import { StatusBar } from "expo-status-bar";
 import { useContext, useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   DunaMark,
   Glass,
@@ -45,6 +46,7 @@ import { BackControl } from "../../shared/BackControl";
 import { SurfaceTopRow } from "../event-day/parts";
 import { Button } from "../messages/parts";
 import { useReadableInset } from "../score/parts";
+import { MessageCoachSheet } from "./MessageCoachSheet";
 import {
   CoachLine,
   FailureState,
@@ -64,12 +66,7 @@ import {
   type ResultCard,
   type Reveal,
 } from "./teams-model";
-import {
-  previewNotPlaced,
-  useTeams,
-  failureOf,
-  type Failure,
-} from "./use-teams";
+import { useTeams, failureOf, type Failure } from "./use-teams";
 
 type Made = Extract<Reveal, { outcome: "made" }>;
 type NotPlaced = Extract<Reveal, { outcome: "not-placed" }>;
@@ -148,9 +145,10 @@ function Sealed({
               style={[styles.centred, { color: colors["on-sf-muted"] }]}
               variant="phone-meta"
             >
-              {[card.organizationName, publishedLine(card.publishedAt)].join(
-                " · ",
-              )}
+              {[
+                card.organizationName,
+                publishedLine(card.publishedAt, card.timezone),
+              ].join(" · ")}
             </Text>
             {card.actingAsGuardian ? (
               <Text
@@ -421,8 +419,12 @@ function Revealed({
 
 function NotPlacedView({ reveal }: { readonly reveal: NotPlaced }) {
   const chrome = useContext(RouteChromeContext);
+  const shell = useShell();
   const { colors, tokens } = useTheme();
   const { edges, side } = useSides();
+  const [messaging, setMessaging] = useState(false);
+  const next = reveal.nextProgram;
+  const nextHref = next?.href;
   return (
     <Surface
       radius="none"
@@ -479,9 +481,18 @@ function NotPlacedView({ reveal }: { readonly reveal: NotPlaced }) {
           <Text variant="phone-body">{reveal.note}</Text>
         </View>
       </Rise>
-      {reveal.nextProgram ? (
+      {next ? (
         <Rise delay={240}>
-          <View
+          <Pressable
+            accessibilityHint={
+              nextHref
+                ? `Opens ${next.title} at ${reveal.organizationName}`
+                : undefined
+            }
+            accessibilityLabel={`Next step from the club: ${next.title}`}
+            accessibilityRole={nextHref ? "link" : undefined}
+            disabled={!nextHref}
+            onPress={nextHref ? () => shell.openPath(nextHref) : undefined}
             style={[
               styles.note,
               {
@@ -500,13 +511,32 @@ function NotPlacedView({ reveal }: { readonly reveal: NotPlaced }) {
             <View style={styles.row}>
               <Icon name="whistle" size="control" />
               <Text style={styles.shrink} variant="phone-body" weight={600}>
-                {reveal.nextProgram.title}
+                {next.title}
               </Text>
+              {nextHref ? <Icon name="chevron-right" size="inline" /> : null}
             </View>
             <Text tone="text-2" variant="phone-meta">
-              {`Ask ${reveal.organizationName} how to join. It shows in Training once you're in.`}
+              {nextHref
+                ? "See what it involves and how to join."
+                : `Ask ${reveal.organizationName} how to join. It shows in Training once you're in.`}
             </Text>
-          </View>
+          </Pressable>
+        </Rise>
+      ) : null}
+      {reveal.club ? (
+        <Rise delay={360}>
+          <Button
+            icon="message"
+            label="Message coach"
+            onPress={() => setMessaging(true)}
+            testID="team-message-coach"
+          />
+          <MessageCoachSheet
+            club={reveal.club}
+            onClose={() => setMessaging(false)}
+            programTitle={reveal.programTitle}
+            visible={messaging}
+          />
         </Rise>
       ) : null}
     </Surface>
@@ -522,7 +552,6 @@ export function TeamResultScreen() {
   const { edges, side } = useSides();
   const resultId = entry?.targetId ?? "";
   const replay = entry?.subject === "replay";
-  const previewNot = teams.preview && entry?.subject === "not-placed";
   const card = teams.results.find((item) => item.resultId === resultId);
   const [reveal, setReveal] = useState<Reveal>();
   const [animate, setAnimate] = useState(false);
@@ -548,14 +577,10 @@ export function TeamResultScreen() {
   const state = card?.state;
   useEffect(() => {
     if (reveal || opening || failure) return;
-    if (previewNot) {
-      setReveal(previewNotPlaced(resultId));
-      return;
-    }
     if (!state) return;
     if (state === "sealed" && !replay) return;
     void open(replay);
-  }, [state, previewNot, replay, resultId]);
+  }, [state, replay, resultId]);
 
   let body;
   if (reveal?.outcome === "made")

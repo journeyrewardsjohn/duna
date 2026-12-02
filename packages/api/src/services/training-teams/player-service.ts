@@ -7,6 +7,7 @@
  * their columns, and the output schemas have no field for them.
  */
 import {
+  catalogItems,
   getDatabase,
   getTransactionalDatabase,
   organizationMemberships,
@@ -38,6 +39,7 @@ import {
   or,
 } from "drizzle-orm";
 import type { z } from "zod";
+import { loadClubContact } from "../../club-service-contact";
 import type {
   trainingTeamsMyResultsSchema,
   trainingTeamsMyTeamsSchema,
@@ -45,6 +47,7 @@ import type {
   trainingTeamsOpenTryoutSchema,
   trainingTeamsOpenTryoutsSchema,
   trainingTeamsPracticeSchema,
+  trainingTeamsRevealPreviewSchema,
   trainingTeamsRevealSchema,
   trainingTeamsTeamPageSchema,
 } from "../../contracts/training-teams";
@@ -56,6 +59,7 @@ import {
   followedPeople,
   loadPersonFacts,
   notFound,
+  programForManager,
   staffPersonRef,
   teammateRef,
   type TrainingContext,
@@ -108,12 +112,16 @@ async function nextPractices(
   }));
 }
 
-/** The team page of a published, active team. */
+/**
+ * The team page of a published, active team; with `draft`, of any team in
+ * its set (the staff preview of the reveal, before publishing).
+ */
 export async function buildTeamPage(
   teamId: string,
   now: Date,
   /** Coaches see full names; players see juniors as "Ada L.". */
   view: "player" | "coach" = "player",
+  options: { readonly draft?: boolean } = {},
 ): Promise<TeamPage | undefined> {
   const [row] = await getDatabase()
     .select({
@@ -135,11 +143,13 @@ export async function buildTeamPage(
       eq(organizations.id, trainingTeams.organizationId),
     )
     .where(
-      and(
-        eq(trainingTeams.id, teamId),
-        eq(trainingTeams.status, "active"),
-        eq(trainingTeamSets.status, "published"),
-      ),
+      options.draft
+        ? eq(trainingTeams.id, teamId)
+        : and(
+            eq(trainingTeams.id, teamId),
+            eq(trainingTeams.status, "active"),
+            eq(trainingTeamSets.status, "published"),
+          ),
     );
   if (!row) return undefined;
   const [coaches, players, practices] = await Promise.all([
@@ -209,7 +219,78 @@ export async function teamPage(
     .limit(1);
   const page = member ? await buildTeamPage(input.teamId, now) : undefined;
   if (!page) notFound("This team was not found.");
-  return page;
+  const resultId = await resultOnTeam(input.teamId, member!.personId);
+  return { ...page, ...(resultId ? { resultId } : {}) };
+}
+
+/**
+ * The visible "made" result of this person in the team's set (a move after
+ * publishing keeps the same result), for "Replay the reveal".
+ */
+async function resultOnTeam(
+  teamId: string,
+  personId: string,
+): Promise<string | undefined> {
+  const [row] = await getDatabase()
+    .select({ id: trainingTeamResults.id })
+    .from(trainingTeamResults)
+    .innerJoin(
+      trainingTeams,
+      eq(trainingTeams.setId, trainingTeamResults.setId),
+    )
+    .where(
+      and(
+        eq(trainingTeams.id, teamId),
+        eq(trainingTeamResults.personId, personId),
+        eq(trainingTeamResults.outcome, "made"),
+        eq(trainingTeamResults.visible, true),
+        isNull(trainingTeamResults.withdrawnAt),
+      ),
+    )
+    .limit(1);
+  return row?.id;
+}
+
+/**
+ * Staff only: what one placed player would see from the current draft
+ * (team, coaches, teammates as that player sees them, first practice).
+ * Nothing is recorded and nobody is told.
+ */
+export async function previewReveal(
+  context: TrainingContext,
+  input: { readonly programId: string; readonly personId: string },
+): Promise<z.infer<typeof trainingTeamsRevealPreviewSchema>> {
+  const program = await programForManager(context, input.programId);
+  const [placement] = await getDatabase()
+    .select({ teamId: trainingTeamPlayers.teamId })
+    .from(trainingTeamPlayers)
+    .innerJoin(
+      trainingTeamSets,
+      eq(trainingTeamSets.id, trainingTeamPlayers.setId),
+    )
+    .where(
+      and(
+        eq(trainingTeamSets.programId, program.id),
+        eq(trainingTeamPlayers.personId, input.personId),
+      ),
+    )
+    .limit(1);
+  const team = placement
+    ? await buildTeamPage(placement.teamId, context.now, "player", {
+        draft: true,
+      })
+    : undefined;
+  if (!team) notFound("This player is not on a team in this program.");
+  const facts = await loadPersonFacts([input.personId]);
+  const [firstPractice] = team.nextPractices;
+  return {
+    person: {
+      personId: input.personId,
+      displayName: facts.get(input.personId)?.displayName ?? "Player",
+    },
+    team,
+    ...(firstPractice ? { firstPractice } : {}),
+  };
 }
 
 // ----------------------------------------------------------------- results
@@ -229,6 +310,7 @@ export async function myResults(
       publishedAt: trainingTeamSets.publishedAt,
       programId: trainingPrograms.id,
       programTitle: trainingPrograms.title,
+      timezone: trainingPrograms.timezone,
       organizationName: organizations.name,
     })
     .from(trainingTeamResults)
@@ -279,6 +361,7 @@ export async function myResults(
           row.notifiedAt ??
           new Date(0)
         ).toISOString(),
+        ...(row.timezone ? { timezone: row.timezone } : {}),
         ...(opened && row.teamId ? { teamId: row.teamId } : {}),
       };
     }),
@@ -301,6 +384,7 @@ export async function openResult(
       openedAt: trainingTeamResults.openedAt,
       programTitle: trainingPrograms.title,
       organizationName: organizations.name,
+      organizationSlug: organizations.slug,
       notPlacedNote: trainingTeamSets.notPlacedNote,
       nextProgramId: trainingTeamSets.notPlacedNextProgramId,
     })
@@ -333,12 +417,28 @@ export async function openResult(
     displayName: facts.get(row.personId)?.displayName ?? "Player",
   };
   if (row.outcome === "not-placed") {
-    const [next] = row.nextProgramId
-      ? await getDatabase()
-          .select({ id: trainingPrograms.id, title: trainingPrograms.title })
-          .from(trainingPrograms)
-          .where(eq(trainingPrograms.id, row.nextProgramId))
-      : [];
+    const [[next], club] = await Promise.all([
+      row.nextProgramId
+        ? getDatabase()
+            .select({
+              id: trainingPrograms.id,
+              title: trainingPrograms.title,
+              offeringSlug: catalogItems.slug,
+            })
+            .from(trainingPrograms)
+            // The program's public offering, when it is on sale to the public.
+            .leftJoin(
+              catalogItems,
+              and(
+                eq(catalogItems.id, trainingPrograms.catalogItemId),
+                eq(catalogItems.status, "active"),
+                inArray(catalogItems.visibility, ["public", "members"]),
+              ),
+            )
+            .where(eq(trainingPrograms.id, row.nextProgramId))
+        : Promise.resolve([]),
+      contactableClub(row.organizationSlug),
+    ]);
     return {
       outcome: "not-placed",
       resultId: row.id,
@@ -347,8 +447,19 @@ export async function openResult(
       organizationName: row.organizationName,
       note: row.notPlacedNote ?? "",
       ...(next
-        ? { nextProgram: { programId: next.id, title: next.title } }
+        ? {
+            nextProgram: {
+              programId: next.id,
+              title: next.title,
+              ...(next.offeringSlug && row.organizationSlug
+                ? {
+                    href: `/clubs/${encodeURIComponent(row.organizationSlug)}/products/${encodeURIComponent(next.offeringSlug)}`,
+                  }
+                : {}),
+            },
+          }
         : {}),
+      ...(club ? { club } : {}),
     };
   }
   const team = row.teamId ? await buildTeamPage(row.teamId, now) : undefined;
@@ -372,6 +483,22 @@ export async function openResult(
     team,
     ...(firstPractice ? { firstPractice } : {}),
   };
+}
+
+/**
+ * The club as `messaging.contactClub` takes it (its public slug), only when
+ * the club can be messaged: the same check the messaging code makes.
+ */
+async function contactableClub(
+  slug: string | null,
+): Promise<{ slug: string; name: string } | undefined> {
+  if (!slug) return undefined;
+  try {
+    const club = await loadClubContact(slug);
+    return club.slug ? { slug: club.slug, name: club.name } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 // ---------------------------------------------------------------- tryouts
