@@ -280,6 +280,8 @@ export interface ComposePerson {
 
 export interface ComposeOptions {
   readonly organizationId: string;
+  /** Who messages appear from in the Duna app. */
+  readonly organizationName: string;
   readonly audiences: readonly Audience[];
   readonly people: readonly ComposePerson[];
   readonly practicePlans: readonly ComposeResource[];
@@ -297,9 +299,12 @@ export const loadComposeOptions = cache(
       settle(() => caller.operator.trainingWorkspace(), "trainingWorkspace"),
     ]);
     const data = workspace.data;
+    // The sender is never a recipient: the server drops them, so offering
+    // them here only leads to "Choose at least one eligible recipient".
+    const { personId: self } = await inboxContext();
     const people = new Map<string, ComposePerson>();
     for (const person of data.people) {
-      if (person.status !== "active") continue;
+      if (person.status !== "active" || person.personId === self) continue;
       people.set(person.personId, {
         personId: person.personId,
         name: person.displayName,
@@ -311,7 +316,7 @@ export const loadComposeOptions = cache(
       });
     }
     for (const person of data.messageRecipients) {
-      if (people.has(person.id)) continue;
+      if (people.has(person.id) || person.id === self) continue;
       people.set(person.id, {
         personId: person.id,
         name: person.displayName,
@@ -337,6 +342,7 @@ export const loadComposeOptions = cache(
       state: "ok",
       data: {
         organizationId: data.organization.id,
+        organizationName: data.organization.name,
         audiences: audiencesFor({
           organizationId: data.organization.id,
           organizationName: data.organization.name,

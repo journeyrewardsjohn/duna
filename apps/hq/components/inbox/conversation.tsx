@@ -24,8 +24,17 @@ const channelIcons: Record<ConciergeChannel | "system", IconName> = {
   system: "info",
 };
 
-/** A card or poll the club put in a message (Duna app only). */
-function Card({ widget }: { readonly widget: MessageWidget }) {
+/**
+ * A card or poll the club put in a message (Duna app only). `inert` draws it
+ * without a working link, for the composer's preview.
+ */
+export function MessageCard({
+  widget,
+  inert = false,
+}: {
+  readonly widget: MessageWidget;
+  readonly inert?: boolean;
+}) {
   if (widget.kind === "poll") {
     const highest = Math.max(
       1,
@@ -85,9 +94,13 @@ function Card({ widget }: { readonly widget: MessageWidget }) {
         {widget.detail ? (
           <p className="inbox-card__detail">{widget.detail}</p>
         ) : null}
-        <Link className="inbox-card__link" href={widget.action.href}>
-          {widget.action.label}
-        </Link>
+        {inert ? (
+          <span className="inbox-card__link">{widget.action.label}</span>
+        ) : (
+          <Link className="inbox-card__link" href={widget.action.href}>
+            {widget.action.label}
+          </Link>
+        )}
       </div>
     );
   }
@@ -236,7 +249,7 @@ export function Conversation({
                         <p className="inbox-msg__bubble">{message.body}</p>
                       ) : null}
                       {widgets.map((widget, index) => (
-                        <Card
+                        <MessageCard
                           key={`${message.messageId}-${index}`}
                           widget={widget}
                         />

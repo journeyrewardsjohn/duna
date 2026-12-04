@@ -67,6 +67,10 @@ export interface InboxState {
   readonly compose?: "new";
   /** A person to start with in the new-conversation pane. */
   readonly recipient?: string;
+  /** Several people to start a group with (another screen's roster). */
+  readonly recipients?: readonly string[];
+  /** A name for that group, suggested by the screen that sent it. */
+  readonly subject?: string;
   /** A Send review handed over from another screen. */
   readonly proposal?: string;
   /** Whose context the side panel shows in a group thread. */
@@ -88,6 +92,15 @@ export function parseInboxState(
   const filter = INBOX_FILTERS.find((entry) => entry === one("filter"));
   const kind = THREAD_KINDS.find((entry) => entry === one("kind"));
   const q = (one("q") ?? "").trim().slice(0, 80);
+  const recipients = [
+    ...new Set(
+      (one("recipients") ?? "")
+        .split(",")
+        .map((value) => id(value.trim()))
+        .filter((value): value is string => Boolean(value)),
+    ),
+  ].slice(0, 100);
+  const subject = (one("subject") ?? "").trim().slice(0, 160);
   return {
     filter: filter ?? "all",
     ...(kind ? { kind } : {}),
@@ -95,6 +108,8 @@ export function parseInboxState(
     ...(id(one("thread")) ? { thread: id(one("thread")) } : {}),
     ...(one("compose") === "new" ? { compose: "new" as const } : {}),
     ...(id(one("recipient")) ? { recipient: id(one("recipient")) } : {}),
+    ...(recipients.length > 0 ? { recipients } : {}),
+    ...(subject ? { subject } : {}),
     ...(id(one("proposal")) ? { proposal: id(one("proposal")) } : {}),
     ...(id(one("person")) ? { person: id(one("person")) } : {}),
   };
@@ -112,6 +127,8 @@ export function inboxHref(
     thread: state.thread,
     compose: state.compose,
     recipient: state.recipient,
+    recipients: state.recipients?.join(","),
+    subject: state.subject,
     proposal: state.proposal,
     person: state.person,
     ...patch,
@@ -124,6 +141,8 @@ export function inboxHref(
     "thread",
     "compose",
     "recipient",
+    "recipients",
+    "subject",
     "proposal",
     "person",
   ]) {
