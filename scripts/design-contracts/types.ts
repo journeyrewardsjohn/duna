@@ -127,6 +127,18 @@ export interface TidelineExemption {
   readonly reason: Legacy;
 }
 
+/**
+ * A part that renders Glass and is put on its ground by another file (a
+ * client island whose Surface or PhotoWash stays in server HTML). The guard
+ * checks the ground where it is: every `placedBy` file must render one.
+ */
+export interface GlassPart {
+  /** The file that renders Glass with no ground of its own. */
+  readonly path: string;
+  /** The files that place it on a dark Surface or a PhotoWash. */
+  readonly placedBy: readonly string[];
+}
+
 export interface SurfaceContract {
   readonly surface: "shared" | "hq" | "web" | "public" | "player" | "pro";
   /** Work packages that own this file's entries (see docs/plan/README.md). */
@@ -141,4 +153,6 @@ export interface SurfaceContract {
   readonly checks: readonly ContractCheck[];
   /** Temporary guard exemptions. Only R2 adds them; owners delete them. */
   readonly tidelineExemptions?: readonly TidelineExemption[];
+  /** Glass parts whose ground is in the file that places them. */
+  readonly glassParts?: readonly GlassPart[];
 }

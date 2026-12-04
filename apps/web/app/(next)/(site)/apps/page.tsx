@@ -1,4 +1,5 @@
 import "../pages.css";
+import "../depth.css";
 import "./apps.css";
 
 import { CrestMark, SectionHeadline, Surface } from "@duna/ui/tideline";
@@ -12,20 +13,26 @@ import { siteLinks } from "@/components/site/links";
 import { sitePhotos } from "@/components/site/media";
 import { siteOgImage } from "@/components/site/og";
 import { PageHero, SectionHead, Split } from "@/components/site/page-parts";
+import { Chapter, ChapterStage, NightChapter } from "@/components/site/chapter";
 import { Reveal } from "@/components/site/reveal";
 import { ConceptStage } from "@/components/site/stage";
 import { absolutePublicUrl, serializeJsonLd } from "@/lib/pro-seo";
 import {
+  LaterConceptCourtBook,
+  LaterConceptEventDay,
+  LaterConceptFeedback,
   LaterConceptFilm,
+  LaterConceptHealth,
   LaterConceptOpenGame,
   LaterConceptRating,
+  LaterConceptSchedule,
   LaterConceptScore,
   LaterConceptWatch,
 } from "@/components/site/deferred";
 
 const title = "The Duna apps";
 const description =
-  "Duna for players and parents, Duna Pro for coaches and club staff: scorekeeper, Sand Rating, wallet cards, film and Apple Watch, on iPhone and iPad.";
+  "Find a match, keep score, book a court and enter a tournament. With your club: the schedule, coach feedback, film and health. On iPhone, iPad and Apple Watch.";
 const ogImage = siteOgImage({
   title: "Two apps. One game.",
   eyebrow: "Duna and Duna Pro",
@@ -78,7 +85,7 @@ function structuredData() {
       },
       app(
         "Duna",
-        "For players and parents: find games, book, keep score, get a Sand Rating and carry club cards.",
+        "For players and parents: find a match, keep score, book a court, enter a tournament and follow your club's schedule, feedback, film and health.",
       ),
       app(
         "Duna Pro",
@@ -97,11 +104,13 @@ const PRO = [
 ] as const;
 
 /**
- * The apps (`/apps`): Duna and Duna Pro. The player app's parts as live
- * concepts (scorekeeper, Sand Rating, the real wallet stack, film), the
- * coach app in brief, Apple Watch with the gestures it ships with, and one
- * app at every size. Store links read "link coming" until the owner adds
- * the listings.
+ * The apps (`/apps`): Duna and Duna Pro. What a player does with the app as
+ * live concepts on photographs (find a match, Sand Rating, book a court,
+ * keep score), a tournament day as its own chapter, then a Night court the
+ * page dissolves into for what the app does with your club (the schedule,
+ * coach feedback, film, health). The coach app in brief on Tide, Apple Watch
+ * with the gestures it ships with, and one app at every size. Store links
+ * read "link coming" until the owner adds the listings.
  */
 export default function AppsPage() {
   return (
@@ -118,7 +127,7 @@ export default function AppsPage() {
           </>
         }
         id="apps-title"
-        lead="Duna for players and parents. Duna Pro for coaches and club staff. One account, on iPhone, iPad and Apple Watch."
+        lead="Duna is for players and parents: find a match, keep score, book a court, enter a tournament and keep up with your club. Duna Pro is for coaches and club staff. One account, on iPhone, iPad and Apple Watch."
         stage={
           <ConceptStage
             credit="Generated image · demo clubs"
@@ -139,20 +148,20 @@ export default function AppsPage() {
       >
         <SectionHead
           id="duna-title"
-          lead="Find a game, keep score, get your Sand Rating and watch it back. Your club cards sit in the same app."
+          lead="Find a match, book the court, keep the score and watch your Sand Rating move. Your club cards sit in the same app."
           row
           title="Everything after “who’s playing?”"
         />
         <div className="site-tiles apps-tiles">
           <ConceptTile
-            anchor="scorekeeper"
-            body="Tap a side for each point. It keeps the server and every set, and the buttons on this card work."
-            concept={<LaterConceptScore />}
-            credit="Generated image · demo match"
-            label="Scorekeeper"
-            photo={sitePhotos.beachAttack}
+            anchor="find"
+            body="Search by where, when and what, then join a game that needs two more. Or host your own and let it fill."
+            concept={<LaterConceptOpenGame />}
+            credit="Generated image · demo game"
+            label="Find a match"
+            photo={sitePhotos.courtsFirstLight}
             span="wide"
-            title="Keep score with one hand."
+            title="A match tonight, two taps away."
           />
           <ConceptTile
             anchor="rating"
@@ -179,27 +188,119 @@ export default function AppsPage() {
             title="Your level, earned on the sand."
           />
           <ConceptTile
-            anchor="film"
-            body="Film a match and see your heart rate and every rally laid over the video, point by point."
-            concept={<LaterConceptFilm />}
-            credit="Generated image · demo film"
-            label="Film"
-            photo={sitePhotos.digSpray}
+            anchor="book"
+            body="See the free hours at courts near you with the light for each, pick one, pay and add your friends."
+            concept={<LaterConceptCourtBook />}
+            credit="Generated image · demo court"
+            label="Book a court"
+            photo={sitePhotos.courtRental}
             span="narrow"
-            title="Watch it back with your heart rate."
+            title="Book the court for the light you want."
           />
           <ConceptTile
-            anchor="find"
-            body="Search by where, when and what, then join a game that needs two more. Your club cards sit in the same app and your phone’s wallet."
-            concept={<LaterConceptOpenGame />}
-            credit="Generated image · demo game"
-            label="Find and book"
-            photo={sitePhotos.courtsFirstLight}
+            anchor="scorekeeper"
+            body="Tap a side for each point. It keeps the server and every set, and the match is saved to your record. The buttons on this card work."
+            concept={<LaterConceptScore />}
+            credit="Generated image · demo match"
+            label="Track every match"
+            photo={sitePhotos.beachAttack}
             span="wide"
-            title="A game tonight, two taps away."
+            title="Keep score with one hand."
           />
         </div>
       </section>
+
+      <Chapter
+        anchor="tournaments"
+        facts={[
+          {
+            name: "Enter.",
+            body: "Pick a division, add your partner, sign the waiver and pay in the app.",
+          },
+          {
+            name: "Game day.",
+            body: "Your next court and time, and a call when you are up.",
+          },
+          {
+            name: "Follow it.",
+            body: "Pools and brackets fill in as scores are called, for you and anyone watching.",
+          },
+          {
+            name: "Afterwards.",
+            body: "Verified results go to your record.",
+          },
+        ]}
+        id="tournaments-title"
+        lead="Find an event near you and enter with a partner. On the day the app tells you where to be, and the bracket moves as points are called."
+        links={[{ href: siteLinks.events, label: "See events on Duna" }]}
+        stage={
+          <ChapterStage photo={sitePhotos.coedSocial} place="start">
+            <LaterConceptEventDay />
+          </ChapterStage>
+        }
+        title="Enter a tournament. Know where to be."
+      />
+
+      <NightChapter id="club" labelledBy="club-title">
+        <Reveal className="dp-night__head">
+          <SectionHeadline id="club-title">
+            And with your club, the whole week.
+          </SectionHeadline>
+          <p className="site-lead">
+            When your club runs on Duna, its week reaches you in the same app.
+          </p>
+        </Reveal>
+        <ul className="dp-feats">
+          <li className="dp-feat" id="schedule">
+            <div className="dp-feat__stage">
+              <LaterConceptSchedule />
+            </div>
+            <div className="dp-feat__copy">
+              <h3 className="site-h3">See the schedule.</h3>
+              <p>
+                Practices, sessions and events you are booked into, in one list,
+                with any change sent to your phone.
+              </p>
+            </div>
+          </li>
+          <li className="dp-feat" id="feedback">
+            <div className="dp-feat__stage">
+              <LaterConceptFeedback />
+            </div>
+            <div className="dp-feat__copy">
+              <h3 className="site-h3">Hear it from your coach.</h3>
+              <p>
+                Your coach marks the rallies that matter and says what to
+                change. Each note opens at that moment on film.
+              </p>
+            </div>
+          </li>
+          <li className="dp-feat" id="film">
+            <div className="dp-feat__stage">
+              <LaterConceptFilm />
+            </div>
+            <div className="dp-feat__copy">
+              <h3 className="site-h3">Record it. Watch it back.</h3>
+              <p>
+                Film a match and see your heart rate and every rally laid over
+                the video, point by point.
+              </p>
+            </div>
+          </li>
+          <li className="dp-feat" id="health">
+            <div className="dp-feat__stage">
+              <LaterConceptHealth />
+            </div>
+            <div className="dp-feat__copy">
+              <h3 className="site-h3">Know when you are ready.</h3>
+              <p>
+                Sleep, resting heart rate and readiness from your watch. It is
+                private to you unless you choose to share it.
+              </p>
+            </div>
+          </li>
+        </ul>
+      </NightChapter>
 
       <section
         aria-labelledby="pro-title"
@@ -207,11 +308,7 @@ export default function AppsPage() {
         id="pro"
       >
         <SectionHead id="pro-title" title="The coach’s day, in one app." />
-        <Surface
-          className="td apps-pro"
-          data-theme="dark"
-          variant="night-court"
-        >
+        <Surface className="td apps-pro" data-theme="dark" variant="tide">
           <div className="apps-pro__copy">
             <span aria-hidden="true" className="site-app__icon">
               <CrestMark />

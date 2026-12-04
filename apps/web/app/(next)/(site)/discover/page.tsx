@@ -1,7 +1,9 @@
 import "@/components/discover/discover.css";
 import "@/components/discover/map.css";
 
+import { Skeleton, SkeletonListRow } from "@duna/ui/tideline";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import {
   discoverMetadata,
   loadDiscoverPage,
@@ -20,19 +22,31 @@ export async function generateMetadata({
   return discoverMetadata(await searchParams);
 }
 
-/**
- * Find a game (`/discover`): Where · When · What in the address, the first
- * results rendered here on the server, then every change pushed without a
- * full reload (components/discover). Old `/discover/results` and
- * `/discover/map` addresses land here with their query strings.
- */
-export default async function DiscoverPage({ searchParams }: Props) {
+/** What stands in while the first results arrive (a moment, on a cold read). */
+function DiscoverWaiting() {
+  return (
+    <div aria-busy="true" className="dv dv-wait" role="status">
+      <span className="td-sr">Loading games</span>
+      <Skeleton kind="lines" lines={2} />
+      <div className="dv-wait__body">
+        <div className="dv-wait__list">
+          <SkeletonListRow lines={3} />
+          <SkeletonListRow lines={3} />
+          <SkeletonListRow lines={3} />
+        </div>
+        <Skeleton className="dv-wait__map" kind="card" />
+      </div>
+    </div>
+  );
+}
+
+async function DiscoverResults({ searchParams }: Props) {
   const map = await mapPresence();
   const data = await loadDiscoverPage(await searchParams, {
     venueHref: (venueId) => `/venues/${venueId}`,
   });
   return (
-    <main className="dv-main" id="main" tabIndex={-1}>
+    <>
       <script
         dangerouslySetInnerHTML={{
           __html: serializeJsonLd(discoveryCollectionJsonLd(data.items)),
@@ -46,6 +60,27 @@ export default async function DiscoverPage({ searchParams }: Props) {
         results={data.results}
         state={data.state}
       />
+    </>
+  );
+}
+
+/**
+ * Find a game (`/discover`): Where · When · What in the address, the first
+ * results rendered here on the server, then every change pushed without a
+ * full reload (components/discover). Old `/discover/results` and
+ * `/discover/map` addresses land here with their query strings.
+ *
+ * The page answers at once and the results stream into it, so a tap on
+ * "Find a game" changes the page immediately instead of holding the old one
+ * until the feed is read. A filter change is a transition, so the results
+ * already on screen stay until the new ones arrive.
+ */
+export default function DiscoverPage({ searchParams }: Props) {
+  return (
+    <main className="dv-main" id="main" tabIndex={-1}>
+      <Suspense fallback={<DiscoverWaiting />}>
+        <DiscoverResults searchParams={searchParams} />
+      </Suspense>
     </main>
   );
 }

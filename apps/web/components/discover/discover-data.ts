@@ -4,7 +4,7 @@ import type { DiscoveryMapItem, VenueSummary } from "@duna/api";
 import { report } from "@duna/observability";
 import type { Metadata } from "next";
 import { siteOgImage } from "@/components/site/og";
-import { getServerCaller } from "@/lib/api";
+import { publicDiscoveryFeed } from "@/lib/public-feed";
 import { type DiscoverResults, searchDiscover } from "./results";
 import {
   type DiscoverQuery,
@@ -22,10 +22,12 @@ export interface DiscoverPageData {
 }
 
 /**
- * The feed and the venues, read once per request: the same public
- * procedures the old pages called (`public.discoveryMap`, `public.venues`).
- * A failed feed is reported with a reference and the page still renders
- * its search, so the visitor can try again or search elsewhere.
+ * The feed and the venues: the same public procedures the old pages called
+ * (`public.discoveryMap`, `public.venues`), kept for a short while and
+ * shared by every visitor (lib/public-feed.ts), so a search or a filter
+ * change does not wait on the database. A failed feed is reported with a
+ * reference and the page still renders its search, so the visitor can try
+ * again or search elsewhere.
  */
 export async function loadDiscoverFeed(): Promise<{
   items: readonly DiscoveryMapItem[];
@@ -33,12 +35,7 @@ export async function loadDiscoverFeed(): Promise<{
   failure?: { reference: string };
 }> {
   try {
-    const caller = await getServerCaller();
-    const [discovery, venues] = await Promise.all([
-      caller.public.discoveryMap(),
-      caller.public.venues().catch(() => [] as VenueSummary[]),
-    ]);
-    return { items: discovery.items, venues };
+    return await publicDiscoveryFeed();
   } catch (error) {
     const reference = report(error, { event: "web.discover.feed_failed" });
     return { items: [], venues: [], failure: { reference } };
