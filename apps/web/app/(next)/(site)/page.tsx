@@ -1,3 +1,5 @@
+import "./depth.css";
+
 import type { Metadata } from "next";
 import { log } from "@duna/observability";
 import {
@@ -84,8 +86,10 @@ function structuredData() {
 /**
  * Home (`/`, the approved site board): the brand line on white with the
  * search docked on one photograph, what is coming up, booking by the light
- * (Golden hour), three ways onto the sand, live events (Night court) and one
- * quiet door for clubs and coaches (First light). One h1. Statically
+ * (Golden hour, the sun moving on its arc), three ways onto the sand, a
+ * full-width Night court the page dissolves into (a live score that moves,
+ * then what the app does) and one door for clubs and coaches (First light)
+ * with every job a club runs. One h1. Statically
  * rendered; the cards refresh every five minutes. On phones the floating
  * "Find a game" is the page's dark button (`SearchFab`, in the hero).
  */

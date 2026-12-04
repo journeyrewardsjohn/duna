@@ -31,6 +31,21 @@ export const publicWeb: SurfaceContract = {
   owners: "SITE-1…SITE-10, P3, P4",
   // The rebuilt public site: the (next) root layout, the site shell and
   // home page, and the legal center (L2, moved into the shell by SITE-1).
+  // Looping concepts hydrate late as client islands; their Surface or
+  // PhotoWash stays in the server component that places them.
+  glassParts: [
+    {
+      path: "apps/web/components/site/concepts/club-concepts.tsx",
+      placedBy: [
+        "apps/web/components/site/chapter.tsx",
+        "apps/web/app/(next)/(site)/run-your-club/page.tsx",
+      ],
+    },
+    {
+      path: "apps/web/components/site/concepts/home-live.tsx",
+      placedBy: ["apps/web/components/site/home/home-sections.tsx"],
+    },
+  ],
   migrated: [
     "apps/web/app/(next)/",
     "apps/web/components/site/",
@@ -331,6 +346,13 @@ export const publicWeb: SurfaceContract = {
       values: ["@import", "!important"],
       message:
         "apps/web/app/(next)/(site)/pages.css is token-based: no imports, no !important",
+    },
+    {
+      kind: "excludes",
+      file: "apps/web/app/(next)/(site)/depth.css",
+      values: ["@import", "!important"],
+      message:
+        "apps/web/app/(next)/(site)/depth.css is token-based: no imports, no !important",
     },
     {
       kind: "includes",

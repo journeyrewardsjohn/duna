@@ -368,6 +368,39 @@
       }
     }
 
+    /* ---------- Waiting for the first results ---------- */
+
+    .dv-wait {
+      display: grid;
+      gap: var(--td-space-8);
+      padding-block: var(--td-space-8) var(--td-space-12);
+    }
+
+    .dv-wait__body {
+      display: grid;
+      gap: var(--td-space-8);
+
+      @media (min-width: 1024px) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+        gap: 48px;
+      }
+    }
+
+    .dv-wait__list {
+      display: grid;
+      gap: var(--td-space-4);
+      align-content: start;
+    }
+
+    .dv-wait__map {
+      display: none;
+      min-height: 460px;
+
+      @media (min-width: 1024px) {
+        display: block;
+      }
+    }
+
     /* ---------- Body: list and map side by side on wide screens ---------- */
 
     .dv-body {

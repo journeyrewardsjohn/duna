@@ -27,7 +27,7 @@ import { coverageMatchRow, EventShelf } from "@/components/pro/pro-event-card";
 import { MatchRows } from "@/components/pro/pro-parts";
 import type { ProFinderPlayer } from "@/components/site/pro/player-finder";
 import { ConceptStage } from "@/components/site/stage";
-import { getServerCaller } from "@/lib/api";
+import { publicProTour } from "@/lib/public-feed";
 import { parseIsoDay } from "@/lib/date-filter";
 import {
   absolutePublicUrl,
@@ -75,18 +75,11 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+/** The public Pro feeds, kept briefly and shared (lib/public-feed.ts). */
 async function load() {
-  const caller = await getServerCaller();
-  const [coverage, rankings] = await Promise.all([
-    caller.public.proCoverage().catch((error: unknown) => {
-      log.warn("site.pro.coverage.unavailable", {
-        error: error instanceof Error ? error.name : "unknown",
-      });
-      return undefined;
-    }),
-    caller.public.worldRankings().catch(() => undefined),
-  ]);
-  return { coverage, rankings };
+  const feeds = await publicProTour().catch(() => undefined);
+  if (!feeds?.coverage) log.warn("site.pro.coverage.unavailable", {});
+  return { coverage: feeds?.coverage, rankings: feeds?.rankings };
 }
 
 /**

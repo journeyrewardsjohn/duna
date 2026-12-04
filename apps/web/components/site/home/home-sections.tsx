@@ -3,6 +3,8 @@ import type { DiscoveryMapItem } from "@duna/api/discovery-search";
 import {
   Glass,
   GlassCard,
+  Icon,
+  type IconName,
   PhotoWash,
   SectionHeadline,
   StatusChip,
@@ -10,6 +12,8 @@ import {
 } from "@duna/ui/tideline";
 import Image from "next/image";
 import Link from "@/components/site/site-link";
+import { NightChapter } from "../chapter";
+import { LaterLiveScoreLoop, LaterSunArcLoop } from "../deferred";
 import { ArrowLink, LinkButton } from "../link-button";
 import { siteLinks } from "../links";
 import { sitePhotos } from "../media";
@@ -251,33 +255,11 @@ export function ComingUp({ sessions }: { readonly sessions: RailSession[] }) {
 const courtsHref = discoveryHref({ ...DEFAULT_SEARCH, what: ["court"] });
 const coachesHref = discoveryHref({ ...DEFAULT_SEARCH, what: ["coach"] });
 
-/** A sun on its arc, late in the day. Decoration: the words beside it say it. */
-function SunArcArt() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="site-sunarc"
-      fill="none"
-      focusable="false"
-      viewBox="0 0 400 190"
-    >
-      <path className="site-sunarc__faint" d="M20 160H380" />
-      <path
-        className="site-sunarc__faint"
-        d="M40 160A160 150 0 0 1 360 160"
-        strokeDasharray="2 7"
-      />
-      <path className="site-sunarc__path" d="M40 160A160 150 0 0 1 318 85" />
-      <circle className="site-sunarc__sun" cx="318" cy="85" r="11" />
-      <path
-        className="site-sunarc__faint"
-        d="M318 85V160"
-        strokeDasharray="2 5"
-      />
-    </svg>
-  );
-}
-
+/**
+ * Booking by the light: the sun travels the last hour of its arc while a
+ * court is picked and booked for it (`SunArcLoop`; the server renders it at
+ * rest, 4:15 with the court booked).
+ */
 export function GoldenHourBand() {
   return (
     <section aria-labelledby="light-title" className="site-wrap site-sec">
@@ -294,21 +276,7 @@ export function GoldenHourBand() {
             Find a court
           </LinkButton>
         </Reveal>
-        <Glass className="site-panel__side site-sunpane">
-          <SunArcArt />
-          <p className="site-sunpane__time">
-            <span className="td-num">4:15</span> <small>PM</small>
-          </p>
-          <p className="site-sunpane__line">
-            <span>Golden hour today</span>
-            <span className="site-example">Example</span>
-          </p>
-          <ul className="site-gchips">
-            <li className="td-num">Court 3, 4:00</li>
-            <li className="td-num">Court 5, 4:00</li>
-            <li className="td-num">Sunset 4:47</li>
-          </ul>
-        </Glass>
+        <LaterSunArcLoop />
       </Surface>
     </section>
   );
@@ -384,13 +352,45 @@ export function ThreeWays() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Night court: live events                                            */
+/* Night court: live events, and the rest of your game in the app      */
 /* ------------------------------------------------------------------ */
 
+const IN_THE_APP: ReadonlyArray<{
+  readonly icon: IconName;
+  readonly title: string;
+  readonly body: string;
+}> = [
+  {
+    icon: "search",
+    title: "Find a match",
+    body: "Games near you that still need players, by level and by time. Join and pay in two taps.",
+  },
+  {
+    icon: "score",
+    title: "Track every match",
+    body: "Keep score on your phone or your watch. Results both sides confirm move your Sand Rating.",
+  },
+  {
+    icon: "court",
+    title: "Book a court",
+    body: "Free hours at public and club courts, with the light and the wind for each.",
+  },
+  {
+    icon: "tournament",
+    title: "Enter a tournament",
+    body: "Register with your partner, then follow your pool, your court and your next match on the day.",
+  },
+];
+
+/**
+ * The page's change of light: white dissolves into a full-width Night
+ * court. A live match whose score moves as points are called, then what the
+ * app does for a player, each on its own pane of glass.
+ */
 export function LiveBand() {
   return (
-    <section aria-labelledby="live-title" className="site-wrap site-sec">
-      <Surface className="site-panel" variant="night-court">
+    <NightChapter>
+      <section aria-labelledby="live-title" className="site-panel">
         <Reveal className="site-panel__copy">
           <SectionHeadline id="live-title">
             Follow every point from the sand.
@@ -403,41 +403,47 @@ export function LiveBand() {
             See events
           </LinkButton>
         </Reveal>
-        <div className="site-panel__side site-panes">
-          <Glass className="site-panes__back" variant="compact">
-            <span>Coed AA semifinal</span>
-            <span className="site-example">Example</span>
-          </Glass>
-          <Glass className="site-panes__front">
-            <p className="site-panes__state">
-              <StatusChip tone="live">Live on Court 1</StatusChip>
-            </p>
-            <dl className="site-score">
-              <div>
-                <dt>Kai / Rio</dt>
-                <dd className="td-num" data-dim="">
-                  21
-                </dd>
-                <dd className="td-num">14</dd>
-              </div>
-              <div data-trailing="">
-                <dt>Sam / Jo</dt>
-                <dd className="td-num" data-dim="">
-                  19
-                </dd>
-                <dd className="td-num">12</dd>
-              </div>
-            </dl>
-          </Glass>
-        </div>
-      </Surface>
-    </section>
+        <LaterLiveScoreLoop />
+      </section>
+      <section aria-labelledby="app-title" className="dp-approw" id="app">
+        <Reveal className="site-sec__row">
+          <SectionHeadline id="app-title">
+            Your whole game, in one app.
+          </SectionHeadline>
+          <ArrowLink href={siteLinks.apps}>See the Duna app</ArrowLink>
+        </Reveal>
+        <Reveal as="ul" className="dp-quad" rally>
+          {IN_THE_APP.map((item) => (
+            <li key={item.title}>
+              <Glass>
+                <Icon name={item.icon} size="nav" />
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+              </Glass>
+            </li>
+          ))}
+        </Reveal>
+      </section>
+    </NightChapter>
   );
 }
 
 /* ------------------------------------------------------------------ */
 /* First light: the door for clubs and coaches                         */
 /* ------------------------------------------------------------------ */
+
+/** What a club runs on Duna: each opens its chapter on the clubs page. */
+const CLUB_JOBS = [
+  ["Leagues", "leagues"],
+  ["Tournaments", "tournaments"],
+  ["Programs", "programs"],
+  ["Tryouts and teams", "tryouts"],
+  ["Private lessons", "lessons"],
+  ["Court time", "court-time"],
+  ["Memberships and gear", "memberships"],
+  ["Payments", "payments"],
+  ["Your website", "website"],
+] as const;
 
 export function ClubsDoor() {
   const free = ORGANIZATION_PLANS.coach;
@@ -455,13 +461,21 @@ export function ClubsDoor() {
         </Reveal>
         <div className="site-panel__side site-door">
           <p className="site-lead">
-            Duna handles bookings, programs, memberships and payments, so your
-            time goes to the sand. The {free.name} plan is{" "}
+            Duna runs your leagues, tournaments, programs, tryouts, lessons,
+            court time, shop and payments, so your time goes to the sand. The{" "}
+            {free.name} plan is{" "}
             <span className="td-num">{dollars(free.monthlyPriceMinor)}</span> a
             month with a{" "}
             <span className="td-num">{percent(free.defaultCommissionBps)}</span>{" "}
             fee on what you sell.
           </p>
+          <ul aria-label="What a club runs on Duna" className="dp-index">
+            {CLUB_JOBS.map(([label, anchor]) => (
+              <li key={anchor}>
+                <Link href={`${siteLinks.forClubs}#${anchor}`}>{label}</Link>
+              </li>
+            ))}
+          </ul>
           <div className="site-actions">
             <LinkButton href={siteLinks.forClubs} variant="secondary">
               For clubs

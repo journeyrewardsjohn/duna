@@ -19,9 +19,17 @@
       background: var(--td-photo-placeholder);
     }
 
+    /*
+     * Sized, not only pinned: the provider's own sheet is unlayered, so its
+     * `.mapboxgl-map { position: relative }` beats `position: absolute` here
+     * and `inset` alone leaves the map 0 px high. A width and a height hold
+     * under either position.
+     */
     .dv-map__canvas {
       position: absolute;
       inset: 0;
+      width: 100%;
+      height: 100%;
     }
 
     .dv-map__veil {

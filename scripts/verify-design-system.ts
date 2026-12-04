@@ -26,6 +26,7 @@ import { publicWeb } from "./design-contracts/public";
 import { shared } from "./design-contracts/shared";
 import {
   checkTidelineSource,
+  rendersGlassGround,
   isTokenSource,
   selfTest,
 } from "./design-contracts/tideline-guard";
@@ -562,6 +563,21 @@ const migratedPrefixes = contracts.flatMap((contract) => contract.migrated);
 const exemptions = contracts.flatMap(
   (contract) => contract.tidelineExemptions ?? [],
 );
+// A Glass part's ground is checked in the files that place it.
+const groundedGlassParts = new Set<string>();
+for (const part of contracts.flatMap((contract) => contract.glassParts ?? [])) {
+  const missing = part.placedBy.filter((placer) => {
+    const file = join(root, placer);
+    return !existsSync(file) || !rendersGlassGround(readFileSync(file, "utf8"));
+  });
+  if (missing.length === 0) {
+    groundedGlassParts.add(part.path);
+  } else {
+    violations.push(
+      `${part.path} is a Glass part placed by ${missing.join(", ")}, which renders no dark Surface or PhotoWash [Tideline guard: glass-outside-surface]`,
+    );
+  }
+}
 const guardedExtensions = /\.(?:css|[cm]?[jt]sx?|json)$/;
 let guardedFiles = 0;
 for (const file of designSources) {
@@ -583,6 +599,7 @@ for (const file of designSources) {
       )
       .flatMap((exemption) => exemption.rules),
   );
+  if (groundedGlassParts.has(fileLabel)) skip.add("glass-outside-surface");
   for (const finding of checkTidelineSource(
     fileLabel,
     readFileSync(file, "utf8"),
