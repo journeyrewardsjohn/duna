@@ -30,8 +30,11 @@ Redirect URIs: `https://duna.coach/auth/callback` (default),
 `https://hq.duna.coach/auth/callback`, `duna://auth/callback`,
 `duna-pro://auth/callback`. Sign-out: `https://duna.coach` (default),
 `https://hq.duna.coach/sign-in`. Email + password is on (10 characters,
-complexity 3, as staging). Passkeys stay off until AuthKit has a custom
-domain, because a passkey is bound to the domain it was made on. Google and
+complexity 3, as staging) and passkeys are on. AuthKit is served from
+`auth.duna.coach` (WorkOS custom domain, $99/month for all WorkOS custom
+domains, enabled 4 Dec 2026): Vercel DNS has `CNAME auth -> cname.workos-dns.com`
+(keep it) and `TXT _workos-challenge.auth` (may be removed now that the
+domain is verified). Passkeys are bound to this domain. Google and
 Apple sign-in need Duna's own OAuth credentials in production (staging uses
 WorkOS demo credentials).
 
