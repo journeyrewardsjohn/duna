@@ -2444,13 +2444,18 @@ export async function createMessagingConversation(input: {
       );
     }
   }
+  const onlySelf =
+    recipientPersonIds.length > 0 &&
+    recipientPersonIds.every((personId) => personId === identity.personId);
   recipientPersonIds = recipientPersonIds.filter(
     (personId) => personId !== identity.personId,
   );
   if (recipientPersonIds.length === 0 && parsed.type !== "support") {
     throw new MessagingError(
       "BAD_REQUEST",
-      "Choose at least one eligible recipient.",
+      onlySelf
+        ? "You can't start a conversation with only yourself. Choose someone else."
+        : "Choose at least one eligible recipient.",
     );
   }
   const blockedIds = await blockedRecipientIdsForIdentity(

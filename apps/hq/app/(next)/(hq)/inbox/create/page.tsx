@@ -4,10 +4,16 @@ import { redirect } from "next/navigation";
 export default async function CreateMessagePage({
   searchParams,
 }: {
-  readonly searchParams: Promise<{ recipient?: string }>;
+  readonly searchParams: Promise<{
+    recipient?: string;
+    recipients?: string;
+    subject?: string;
+  }>;
 }) {
-  const { recipient } = await searchParams;
-  redirect(
-    `/inbox?compose=new${recipient ? `&recipient=${encodeURIComponent(recipient)}` : ""}`,
-  );
+  const { recipient, recipients, subject } = await searchParams;
+  const query = new URLSearchParams({ compose: "new" });
+  if (recipient) query.set("recipient", recipient);
+  if (recipients) query.set("recipients", recipients);
+  if (subject) query.set("subject", subject);
+  redirect(`/inbox?${query.toString()}`);
 }
