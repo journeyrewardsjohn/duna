@@ -43,6 +43,10 @@ import {
 } from "../../catalog-booking.test-support";
 import type { ApiActor } from "../../context";
 import {
+  autoAcceptReportedResults,
+  confirmMatchResult,
+} from "../../match-service";
+import {
   callerFor,
   key,
   kit,
@@ -724,6 +728,132 @@ describe("1c. points, undo, end of set, end of match", () => {
     expect(await t.rows(`select ended_reason from live_scorekeepers`)).toEqual([
       { ended_reason: "match_ended" },
     ]);
+  });
+
+  it("F4: a team finishes a player-scored match and leaves; the other team never taps confirm; the score stands after the set time and the bracket moves", async () => {
+    const memberScored = async (logical: string, device: string) => {
+      const match = await t.match(live.womenBracket, logical);
+      await claim(fan, match.id, device);
+      await scoring(fan).recordPoint({
+        matchId: match.id,
+        deviceId: device,
+        surface: "player",
+        entries: points(2, 41, "A"),
+        idempotencyKey: key(),
+      });
+      await scoring(fan).recordPoint({
+        matchId: match.id,
+        deviceId: device,
+        surface: "player",
+        entries: [point(43, "A")],
+        idempotencyKey: key(),
+      });
+      return match;
+    };
+    const semi = await memberScored("women-w-r1-m1", "fan-phone");
+    // A second reported score is disputed by a player: never auto-accepted.
+    const other = await memberScored("women-w-r1-m2", "fan-tablet");
+    const [disputer] = await t.rows<{ person_id: string }>(
+      `select person_id from team_members where team_id = $1 limit 1`,
+      [other.team_b_id],
+    );
+    await confirmMatchResult({
+      actor: personActor(disputer!.person_id),
+      matchId: other.id,
+      decision: "disputed",
+      reason: "We won the second set",
+      requestId: key(),
+      now: later(1),
+    });
+    const minutes = LIVE_POLICY.reportedResultAcceptMinutes;
+    // Before the set time nothing happens.
+    expect(
+      await autoAcceptReportedResults({ now: later(minutes - 1) }),
+    ).toEqual({ accepted: 0, failedMatchIds: [] });
+    expect((await womenOne()).status).toBe("pending-verification");
+    // After it, the undisputed score stands, once, and the bracket moves.
+    expect(
+      await autoAcceptReportedResults({ now: later(minutes + 1) }),
+    ).toEqual({ accepted: 1, failedMatchIds: [] });
+    expect(
+      await autoAcceptReportedResults({ now: later(minutes + 2) }),
+    ).toEqual({ accepted: 0, failedMatchIds: [] });
+    expect(
+      await t.rows(
+        `select status, verification, rating_eligible, rating_applied_at
+           from matches where id = $1`,
+        [semi.id],
+      ),
+    ).toEqual([
+      {
+        status: "verified",
+        verification: "auto-accepted",
+        rating_eligible: false,
+        rating_applied_at: null,
+      },
+    ]);
+    expect((await t.match(live.womenBracket, "women-w-r2-m1")).team_a_id).toBe(
+      semi.team_a_id,
+    );
+    expect(await t.audits("match.result_auto_accepted")).toHaveLength(1);
+    // The disputed score still waits for the desk.
+    expect((await t.match(live.womenBracket, "women-w-r1-m2")).status).toBe(
+      "disputed",
+    );
+    const desk = await director(later(minutes + 2)).eventDesk({
+      sessionId: live.session,
+    });
+    expect(desk.needsDecision.map((card) => card.id)).toEqual([other.id]);
+  });
+
+  it("F4: a player takes back a dispute and both sides confirm; the match is verified, not left disputed", async () => {
+    const match = await t.match(live.womenBracket, "women-w-r1-m1");
+    await claim(fan, match.id, "fan-phone");
+    await scoring(fan).recordPoint({
+      matchId: match.id,
+      deviceId: "fan-phone",
+      surface: "player",
+      entries: points(2, 41, "A"),
+      idempotencyKey: key(),
+    });
+    await scoring(fan).recordPoint({
+      matchId: match.id,
+      deviceId: "fan-phone",
+      surface: "player",
+      entries: [point(43, "A")],
+      idempotencyKey: key(),
+    });
+    const playerOf = async (teamId: string) =>
+      (
+        await t.rows<{ person_id: string }>(
+          `select person_id from team_members where team_id = $1 limit 1`,
+          [teamId],
+        )
+      )[0]!.person_id;
+    const a = personActor(await playerOf(match.team_a_id!));
+    const b = personActor(await playerOf(match.team_b_id!));
+    const decide = (
+      actor: ApiActor,
+      decision: "confirmed" | "disputed",
+      at: Date,
+    ) =>
+      confirmMatchResult({
+        actor,
+        matchId: match.id,
+        decision,
+        requestId: key(),
+        now: at,
+      });
+    await decide(b, "disputed", later(1));
+    await decide(a, "confirmed", later(2));
+    const settled = await decide(b, "confirmed", later(3));
+    expect(settled.status).toBe("verified");
+    expect((await womenOne()).status).toBe("verified");
+    // A repeat answers the same and changes nothing.
+    expect((await decide(b, "confirmed", later(4))).status).toBe("verified");
+    expect((await t.match(live.womenBracket, "women-w-r2-m1")).team_a_id).toBe(
+      match.team_a_id,
+    );
   });
 
   it("ends a match on a retirement, and an official's final score moves the bracket at once", async () => {

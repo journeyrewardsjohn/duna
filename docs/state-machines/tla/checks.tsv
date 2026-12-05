@@ -39,7 +39,7 @@ Scoring	scoring-fixed-put-aside	violates:NothingPutAside	F5	Fixed flags do NOT s
 Bracket	bracket-asbuilt-safe	pass	-	As built: a decided final was won by a team that played it
 Bracket	bracket-asbuilt-winners	violates:FinalHasTheWinners	F14	As built: a final in play has the winners on record unless a person let it stand
 Bracket	bracket-asbuilt-seating	violates:BothDecidedSeatsTheFinal	F11	As built: both semi-finals decided leads to a seated final
-Bracket	bracket-asbuilt-reported	violates:ReportedResolves	F4	As built: a player-reported score is eventually resolved without a person
+Bracket	bracket-asbuilt-reported	pass	F4	As built (F4 fixed: the event-operations cron accepts an undisputed reported score after 30 minutes): a player-reported score is eventually resolved without a person
 Bracket	bracket-fixed	pass	-	Fixed: all safety and liveness
 Session	session-asbuilt-safe	pass	-	As built: capacity never exceeded; a cancelled session refunds everyone
 Session	session-asbuilt-offers	violates:OffersFit	F15	As built: places taken plus places offered fit the capacity (two offer runs at once)

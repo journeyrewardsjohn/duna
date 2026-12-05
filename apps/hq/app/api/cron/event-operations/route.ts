@@ -1,4 +1,8 @@
-import { reconcileScheduledDivisionSelections } from "@duna/api";
+import {
+  autoAcceptReportedResults,
+  reconcileScheduledDivisionSelections,
+} from "@duna/api";
+import { report } from "@duna/observability";
 import { NextResponse } from "next/server";
 
 export const maxDuration = 300;
@@ -14,12 +18,22 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    return NextResponse.json(
-      await reconcileScheduledDivisionSelections({
-        now: new Date(),
-        limit: 200,
-      }),
-    );
+    const now = new Date();
+    // A reported score nobody disputed stands after a set time (F4). Its
+    // own failure must not stop qualification reconciliation.
+    const reportedResults = await autoAcceptReportedResults({
+      now,
+      limit: 200,
+    }).catch((error: unknown) => {
+      report(error, {
+        event: "cron.event_operations.auto_accept_failed",
+      });
+      return { accepted: 0, failedMatchIds: [] as string[] };
+    });
+    return NextResponse.json({
+      ...(await reconcileScheduledDivisionSelections({ now, limit: 200 })),
+      reportedResults,
+    });
   } catch (error) {
     return NextResponse.json(
       {

@@ -59,6 +59,11 @@ PlayerReport(m, w) ==
   /\ UNCHANGED <<needAdvance, fTeams, fStatus, fWinner, fStand, pc, plan, corrected>>
 
 (* The other team confirms (a person), or the timer does (only when fixed). *)
+(* Fixed in code (F4): match-service.ts autoAcceptReportedResults, run by  *)
+(* the event-operations cron, writes verified / auto-accepted once         *)
+(* LIVE_POLICY.reportedResultAcceptMinutes have passed with no dispute and *)
+(* no official result.  A disputed score is a person's decision and is not *)
+(* modelled here.                                                          *)
 Confirm(m) ==
   /\ st[m] = "reported" /\ pc = "idle"
   /\ st' = [st EXCEPT ![m] = "standing"] /\ needAdvance' = TRUE
