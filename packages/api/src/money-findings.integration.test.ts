@@ -594,3 +594,110 @@ describe("G2: refunds", () => {
     ).toEqual([{ status: "partially-refunded" }]);
   });
 });
+
+describe("G3: a split court booking that never fills", () => {
+  it("G3: four friends split a court, two pay, the window passes: both paid shares are refunded in full, once, and the booking ends", async () => {
+    const { expireAbandonedCheckouts } = await import("./native-checkout");
+    await lapsedCourtOrder();
+    const bookingId = crypto.randomUUID();
+    const splitStarts = new Date("2026-12-03T17:00:00.000Z");
+    await pg.query(
+      `INSERT INTO court_bookings (id, organization_id, venue_id, court_id, person_id, starts_at, ends_at, status, hold_expires_at, payment_mode, total_amount_minor, funded_amount_minor, participant_target, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'held', $8, 'split', 8000, 4000, 4, $9)`,
+      [
+        bookingId,
+        org,
+        venue,
+        court,
+        buyer,
+        splitStarts,
+        new Date(splitStarts.getTime() + 90 * 60_000),
+        new Date(now.getTime() + 115 * 60_000),
+        nextId("split"),
+      ],
+    );
+    const paid: { orderId: string; intentId: string; person: string }[] = [];
+    for (const [index, person] of players.slice(0, 4).entries()) {
+      const payer = index < 2;
+      const orderId = payer ? crypto.randomUUID() : null;
+      const intentId = nextId("pi_share");
+      if (orderId) {
+        await pg.query(
+          `INSERT INTO orders (id, organization_id, buyer_person_id, status, currency, subtotal_minor, total_minor, idempotency_key, stripe_payment_intent_id)
+           VALUES ($1, $2, $3, 'paid', 'USD', 2000, 2000, $4, $5)`,
+          [orderId, org, person, nextId("share"), intentId],
+        );
+        await pg.query(
+          `INSERT INTO payments (order_id, method, amount_minor, currency, status, stripe_payment_intent_id, stripe_charge_id)
+           VALUES ($1, 'stripe-checkout', 2000, 'USD', 'succeeded', $2, $3)`,
+          [orderId, intentId, `ch_${intentId}`],
+        );
+        paid.push({ orderId, intentId, person });
+      }
+      await pg.query(
+        `INSERT INTO court_booking_participants (booking_id, person_id, invite_token, role, status, share_amount_minor, order_id, paid_at)
+         VALUES ($1, $2, $3, $4, $5, 2000, $6, $7)`,
+        [
+          bookingId,
+          person,
+          nextId("tok"),
+          index === 0 ? "organizer" : "player",
+          payer ? "paid" : "invited",
+          orderId,
+          payer ? now : null,
+        ],
+      );
+    }
+
+    // Still inside the window: nothing happens.
+    await expireAbandonedCheckouts({
+      now: new Date(now.getTime() + 60 * 60_000),
+    });
+    expect(fake.callsTo("refunds.create")).toHaveLength(0);
+
+    const after = new Date(now.getTime() + 125 * 60_000);
+    const first = await expireAbandonedCheckouts({ now: after });
+    expect(first.splitSharesRefunded).toBe(2);
+    await expireAbandonedCheckouts({ now: after });
+
+    const refunds = fake.callsTo("refunds.create");
+    expect(refunds).toHaveLength(2);
+    expect(refunds.map((call) => call.params.payment_intent).sort()).toEqual(
+      paid.map((share) => share.intentId).sort(),
+    );
+    expect(refunds.every((call) => call.params.amount === 2000)).toBe(true);
+    expect(
+      await rows<{ status: string }>(
+        "select status from court_bookings where id = $1",
+        [bookingId],
+      ),
+    ).toEqual([{ status: "expired" }]);
+    expect(
+      await rows<{ status: string }>(
+        "select status from orders where id = any($1::uuid[]) order by status",
+        [paid.map((share) => share.orderId)],
+      ),
+    ).toEqual([{ status: "refunded" }, { status: "refunded" }]);
+    expect(
+      await rows(
+        "select 1 from court_booking_participants where booking_id = $1 and status = 'paid'",
+        [bookingId],
+      ),
+    ).toHaveLength(0);
+    expect(
+      await rows<{ status: string; initiated_by_person_id: string }>(
+        "select status, initiated_by_person_id from refund_records where order_id = any($1::uuid[]) order by initiated_by_person_id",
+        [paid.map((share) => share.orderId)],
+      ),
+    ).toEqual(
+      paid
+        .map((share) => ({
+          status: "succeeded",
+          initiated_by_person_id: share.person,
+        }))
+        .sort((a, b) =>
+          a.initiated_by_person_id.localeCompare(b.initiated_by_person_id),
+        ),
+    );
+  });
+});

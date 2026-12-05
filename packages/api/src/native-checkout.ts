@@ -11,8 +11,10 @@
  *   (hosted pages and native sheets), so an old pending order never blocks a
  *   new attempt.
  *
- * Nothing here charges, refunds or transfers money. An order is cancelled
- * only after the processor confirms its payment can no longer be paid.
+ * Nothing here charges or transfers money. An order is cancelled only after
+ * the processor confirms its payment can no longer be paid. The sweep also
+ * ends split court bookings that never filled, and their paid shares are
+ * refunded automatically (split-bookings.ts).
  */
 import {
   catalogFulfillments,
@@ -30,6 +32,7 @@ import {
   settleMembershipFollowOnOrders,
 } from "./catalog-checkout";
 import type { ApiActor } from "./context";
+import { refundUnfilledSplitBookings } from "./split-bookings";
 import {
   getStripeClient,
   isStripeConfigured,
@@ -371,6 +374,8 @@ export async function expireAbandonedCheckouts(input: {
   readonly examined: number;
   readonly expired: number;
   readonly recovered: number;
+  readonly splitBookingsEnded: number;
+  readonly splitSharesRefunded: number;
 }> {
   const database = getDatabase();
   const before = new Date(
@@ -531,10 +536,21 @@ export async function expireAbandonedCheckouts(input: {
       report(error, { event: "checkout.sweep_failed" });
     }
   }
+  const split = await refundUnfilledSplitBookings({
+    now: input.now,
+    graceMinutes: input.graceMinutes,
+  });
   log.info("checkout.sweep", {
     examined: candidates.length,
     expired,
     recovered,
+    splitRefunds: split.refundedShares,
   });
-  return { examined: candidates.length, expired, recovered };
+  return {
+    examined: candidates.length,
+    expired,
+    recovered,
+    splitBookingsEnded: split.bookings,
+    splitSharesRefunded: split.refundedShares,
+  };
 }
