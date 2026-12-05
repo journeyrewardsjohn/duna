@@ -2,7 +2,7 @@ import { processWebsiteStripeEvent } from "./website-billing";
 import { processConciergeDelivery } from "./services/concierge/delivery";
 import { deliverLiveNotices } from "./services/live/notify";
 import type Stripe from "stripe";
-import { report } from "@duna/observability";
+import { log, report } from "@duna/observability";
 import { syncPayAccount } from "./services/pay/account";
 import {
   appliedFees,
@@ -2474,6 +2474,11 @@ async function claimWorkflowJob(
 > {
   const database = getDatabase();
   const lockToken = crypto.randomUUID();
+  await failExhaustedLeases({ id, now });
+  const [stale] = await database
+    .select({ kind: workflowJobs.kind, attempts: workflowJobs.attempts })
+    .from(workflowJobs)
+    .where(and(eq(workflowJobs.id, id), leaseExpired(now)));
   const [claimed] = await database
     .update(workflowJobs)
     .set({
@@ -2495,6 +2500,7 @@ async function claimWorkflowJob(
             eq(workflowJobs.status, "retry"),
             lte(workflowJobs.availableAt, now),
           ),
+          leaseExpired(now),
         ),
       ),
     )
@@ -2507,7 +2513,68 @@ async function claimWorkflowJob(
       lockToken: workflowJobs.lockToken,
     });
   if (!claimed?.lockToken) return undefined;
+  if (stale) {
+    // Alert-worthy: a run was cut off (timeout or deploy) part-way. The job
+    // is retried from the start; every handler is idempotent.
+    log.warn("workflow.job_lease_reclaimed", {
+      kind: stale.kind,
+      attempts: stale.attempts,
+    });
+  }
   return { ...claimed, lockToken: claimed.lockToken };
+}
+
+/**
+ * How long a claimed job may run before it is presumed dead (FINDINGS G4).
+ * Longer than any function that runs jobs (300 seconds), so a live run is
+ * never taken from under itself.
+ */
+export const WORKFLOW_JOB_LEASE_MINUTES = 15;
+
+/** A job claimed longer ago than its lease, with attempts left. */
+function leaseExpired(now: Date) {
+  return and(
+    eq(workflowJobs.status, "running"),
+    lt(
+      workflowJobs.lockedAt,
+      new Date(now.getTime() - WORKFLOW_JOB_LEASE_MINUTES * 60_000),
+    ),
+    sql`${workflowJobs.attempts} < ${workflowJobs.maximumAttempts}`,
+  );
+}
+
+/**
+ * A job that died running on its last attempt is marked failed, with a log
+ * line worth an alert, instead of being run again past its cap.
+ */
+async function failExhaustedLeases(input: {
+  readonly id?: string;
+  readonly now: Date;
+}): Promise<void> {
+  const failed = await getDatabase()
+    .update(workflowJobs)
+    .set({
+      status: "failed",
+      lockedAt: null,
+      lockToken: null,
+      lastError: "The job's run ended without finishing, on its last attempt.",
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        input.id ? eq(workflowJobs.id, input.id) : undefined,
+        eq(workflowJobs.status, "running"),
+        lt(
+          workflowJobs.lockedAt,
+          new Date(input.now.getTime() - WORKFLOW_JOB_LEASE_MINUTES * 60_000),
+        ),
+        sql`${workflowJobs.attempts} >= ${workflowJobs.maximumAttempts}`,
+      ),
+    )
+    .returning({ kind: workflowJobs.kind });
+  for (const job of failed) {
+    log.error("workflow.job_lease_exhausted", { kind: job.kind });
+  }
 }
 
 export async function processWorkflowJobById(
@@ -2646,6 +2713,7 @@ export async function recoverReadyWorkflowJobs(input?: {
   if (!isDatabaseConfigured()) return [];
   const database = getDatabase();
   const now = input?.now ?? new Date();
+  await failExhaustedLeases({ now });
   const candidates = await database
     .select({ id: workflowJobs.id })
     .from(workflowJobs)
@@ -2660,6 +2728,7 @@ export async function recoverReadyWorkflowJobs(input?: {
             eq(workflowJobs.status, "retry"),
             lte(workflowJobs.availableAt, now),
           ),
+          leaseExpired(now),
         ),
       ),
     )

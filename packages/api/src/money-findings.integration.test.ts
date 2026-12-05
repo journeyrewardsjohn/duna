@@ -701,3 +701,84 @@ describe("G3: a split court booking that never fills", () => {
     );
   });
 });
+
+describe("G4: a webhook job left running", () => {
+  async function receivedButCutOff(lockedMinutesAgo: number, attempts = 1) {
+    const refundId = nextId("re_cut");
+    const received = await processStripeWebhook({
+      id: nextId("evt"),
+      type: "refund.created",
+      created: Math.floor(now.getTime() / 1_000),
+      data: {
+        object: {
+          id: refundId,
+          object: "refund",
+          amount: 500,
+          currency: "usd",
+          payment_intent: nextId("pi_cut"),
+          status: "succeeded",
+        },
+      },
+    } as unknown as Parameters<typeof processStripeWebhook>[0]);
+    const clock = Date.now();
+    // The function was killed part-way: the job reads "running" for ever.
+    await pg.query(
+      `UPDATE workflow_jobs SET status = 'running', attempts = $2, lock_token = gen_random_uuid(), locked_at = $3 WHERE id = $1`,
+      [
+        received.workflowJobId,
+        attempts,
+        new Date(clock - lockedMinutesAgo * 60_000),
+      ],
+    );
+    return { jobId: received.workflowJobId!, refundId, clock };
+  }
+  async function job(id: string) {
+    return (
+      await rows<{ status: string; attempts: number }>(
+        "select status, attempts from workflow_jobs where id = $1",
+        [id],
+      )
+    )[0]!;
+  }
+
+  it("G4: the function is killed half-way through an event: once its lease has passed the job is reclaimed, applied once, and a live run is never taken", async () => {
+    const { recoverReadyWorkflowJobs } = await import("./workflows");
+    const live = await receivedButCutOff(2);
+    const cutOff = await receivedButCutOff(20);
+    await recoverReadyWorkflowJobs({ now: new Date(cutOff.clock) });
+    expect(await job(cutOff.jobId)).toEqual({
+      status: "succeeded",
+      attempts: 2,
+    });
+    expect(
+      await rows(
+        "select 1 from processor_refunds where stripe_refund_id = $1",
+        [cutOff.refundId],
+      ),
+    ).toHaveLength(1);
+    // Still inside its lease: left alone.
+    expect(await job(live.jobId)).toEqual({ status: "running", attempts: 1 });
+    // Running the recovery again changes nothing.
+    await recoverReadyWorkflowJobs({ now: new Date(cutOff.clock) });
+    expect(await job(cutOff.jobId)).toEqual({
+      status: "succeeded",
+      attempts: 2,
+    });
+  });
+
+  it("G4: a job cut off on its last attempt is marked failed, not run past its cap", async () => {
+    const { recoverReadyWorkflowJobs } = await import("./workflows");
+    const exhausted = await receivedButCutOff(20, 8);
+    await recoverReadyWorkflowJobs({ now: new Date(exhausted.clock) });
+    expect(await job(exhausted.jobId)).toEqual({
+      status: "failed",
+      attempts: 8,
+    });
+    expect(
+      await rows(
+        "select 1 from processor_refunds where stripe_refund_id = $1",
+        [exhausted.refundId],
+      ),
+    ).toHaveLength(0);
+  });
+});
