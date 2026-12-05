@@ -208,7 +208,13 @@ async function reviewSchedule(
     ...(state?.schedulePublishedAt
       ? { publishedAt: state.schedulePublishedAt.toISOString() }
       : {}),
-    divisions: summary.map(({ bracketId: _bracketId, ...rest }) => rest),
+    divisions: summary.map((division) => ({
+      id: division.id,
+      name: division.name,
+      matches: division.matches,
+      scheduled: division.scheduled,
+      withCourt: division.withCourt,
+    })),
     blockers,
     personIds,
     hash: stableHash({

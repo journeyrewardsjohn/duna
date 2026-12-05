@@ -1,4 +1,4 @@
-import { loadEventExtras } from "@/components/live/live-data";
+import { loadEventLiveExtras } from "@/lib/event-live-extras";
 import {
   createApiContextFromRequest,
   createCaller,
@@ -1124,7 +1124,7 @@ async function readResource(input: {
     else if (event)
       text = renderConsumerEventMarkdown(
         event,
-        await loadEventExtras(parts[1]),
+        await loadEventLiveExtras(caller, parts[1]),
       );
   } else if (parts[0] === "matches" && parts[1]) {
     const match = await caller.public
