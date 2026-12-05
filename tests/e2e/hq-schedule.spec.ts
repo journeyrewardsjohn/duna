@@ -439,7 +439,9 @@ test("a coach sees their own day and cannot change other people's bookings", asy
       "You can see this; changing it is for the club's owner or front desk.",
     ),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Change time/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Change time/ })).toHaveCount(
+    0,
+  );
 });
 
 test("an old court reservation address opens Schedule", async ({ page }) => {
