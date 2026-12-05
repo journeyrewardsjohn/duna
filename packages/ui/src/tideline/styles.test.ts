@@ -198,6 +198,12 @@ describe("Tideline stylesheet rules", () => {
         "td-outcome-ring",
         "td-outcome-fade",
         "td-outcome-fall",
+        // The celebrations (once each; reduced motion is the finished state).
+        "td-celebrate-rise",
+        "td-celebrate-land",
+        "td-celebrate-draw",
+        "td-celebrate-card",
+        "td-celebrate-letter",
       ]),
     );
     const marker = "@media (prefers-reduced-motion: reduce)";

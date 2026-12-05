@@ -311,6 +311,69 @@
           "live": "#f2542d8c"
         },
         "usage": "Live only: the ring of a bracket match in play (Solar at 55%)."
+      },
+      {
+        "name": "medal-gold",
+        "value": {
+          "light": "#d9c3a0",
+          "dark": "#d9c3a0",
+          "live": "#d9c3a0"
+        },
+        "usage": "Celebration only: the gold medal's face for 1st place (Dune). Never a button, chip or status colour."
+      },
+      {
+        "name": "medal-gold-deep",
+        "value": {
+          "light": "#a88b63",
+          "dark": "#a88b63",
+          "live": "#a88b63"
+        },
+        "usage": "Celebration only: the gold medal's rim and the far stop of its gradient."
+      },
+      {
+        "name": "medal-silver",
+        "value": {
+          "light": "#c9cfd4",
+          "dark": "#c9cfd4",
+          "live": "#c9cfd4"
+        },
+        "usage": "Celebration only: the silver medal's face for 2nd place."
+      },
+      {
+        "name": "medal-silver-deep",
+        "value": {
+          "light": "#8c969e",
+          "dark": "#8c969e",
+          "live": "#8c969e"
+        },
+        "usage": "Celebration only: the silver medal's rim and the far stop of its gradient."
+      },
+      {
+        "name": "medal-bronze",
+        "value": {
+          "light": "#c08a5a",
+          "dark": "#c08a5a",
+          "live": "#c08a5a"
+        },
+        "usage": "Celebration only: the bronze medal's face for 3rd place."
+      },
+      {
+        "name": "medal-bronze-deep",
+        "value": {
+          "light": "#7a4e2b",
+          "dark": "#7a4e2b",
+          "live": "#7a4e2b"
+        },
+        "usage": "Celebration only: the bronze medal's rim and the far stop of its gradient."
+      },
+      {
+        "name": "on-medal",
+        "value": {
+          "light": "#0e1a22",
+          "dark": "#0e1a22",
+          "live": "#0e1a22"
+        },
+        "usage": "The numeral and words on a gold, silver or bronze face (Night court; 5.8:1 or more on all three)."
       }
     ]
   },

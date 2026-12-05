@@ -4,6 +4,8 @@ import { type CSSProperties, useEffect, useRef } from "react";
 import { cx } from "../base/cx";
 import { useReducedMotion } from "../interactions/kit-hooks";
 import { CrestMark } from "../motion/crest";
+import type { PowderTone } from "./celebration-core";
+import { PowderBurst } from "./powder-burst";
 import { planSand, sandPoint } from "./sand";
 
 /**
@@ -54,6 +56,12 @@ export interface OutcomeMomentProps {
   replayKey?: string | number;
   /** Whether a `rally` throws sand. Default true. */
   sand?: boolean;
+  /**
+   * A `rally` may also bloom a powder burst behind the mark, on the rally's
+   * beat (`true` is Golden hour). Celebrations only: a win, a medal, a
+   * team made, a membership. Default none.
+   */
+  powder?: boolean | PowderTone;
   /** Names the moment for assistive technology; without it the mark is decorative. */
   label?: string;
   className?: string;
@@ -76,6 +84,7 @@ export function OutcomeMoment({
   size = "md",
   replayKey,
   sand = true,
+  powder = false,
   label,
   className,
 }: OutcomeMomentProps) {
@@ -95,6 +104,14 @@ export function OutcomeMoment({
       role={label ? "img" : undefined}
       style={{ "--td-outcome-h": `${height}px` } as CSSProperties}
     >
+      {kind === "rally" && powder ? (
+        <PowderBurst
+          className="td-outcome__powder"
+          delayMs={OUTCOME_TIMING.rally}
+          size={Math.round(height * 5.5)}
+          tone={powder === true ? "golden" : powder}
+        />
+      ) : null}
       {kind === "rally"
         ? Array.from({ length: RINGS }, (_, index) => (
             <span
