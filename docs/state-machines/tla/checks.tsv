@@ -18,7 +18,7 @@ Premium	premium-asbuilt-safe	pass	-	As built: entitlement iff a stored source; e
 Premium	premium-noguard-apple	violates:AppleConverges	-	Control: without the signed-date guard the Apple row does not converge (shows the guard is doing the work)
 Premium	premium-asbuilt-web-order	violates:WebConverges	F8	As built: the web row converges under reordered events
 Premium	premium-asbuilt-billed-twice	pass	F9	As built (F9 fixed: each side refuses while the other can still bill; a new web subscription is its own row): never billed by Apple and the web at once
-Premium	premium-asbuilt-lost-renewal	violates:PayingAppleGetsPremium	F10	As built: a paying Apple subscriber eventually has Premium (a notice can be lost)
+Premium	premium-asbuilt-lost-renewal	pass	F10	As built (F10 fixed: an hourly job re-reads from Apple every subscription not known ended whose end has passed or is within a day): a paying Apple subscriber eventually has Premium (a notice can be lost)
 Premium	premium-fixed	pass	-	Fixed: all safety and liveness
 Premium	premium-env-production-on-production-sandbox-TRUE	pass	-	Environment rules: production purchase, production deployment, sandbox allowed TRUE
 Premium	premium-env-production-on-production-sandbox-FALSE	pass	-	Environment rules: production purchase, production deployment, sandbox allowed FALSE

@@ -42,14 +42,15 @@ Granting environments (`appleGrantingEnvironments`): production deployment (`VER
 
 ## Events
 
-| Event                                                   | Source                   |
-| ------------------------------------------------------- | ------------------------ |
-| purchase or restore presented (`player.premium.verify`) | user (app)               |
-| App Store Server Notification v2                        | webhook (Apple)          |
-| time passing `expires_at` / `grace_period_expires_at`   | clock (read-time only)   |
-| Stripe subscription / invoice events                    | webhook (Stripe)         |
-| pause, cancel, resume (web)                             | user                     |
-| grant / revoke complimentary                            | super admin (not traced) |
+| Event                                                        | Source                   |
+| ------------------------------------------------------------ | ------------------------ |
+| purchase or restore presented (`player.premium.verify`)      | user (app)               |
+| App Store Server Notification v2                             | webhook (Apple)          |
+| time passing `expires_at` / `grace_period_expires_at`        | clock (read-time only)   |
+| scheduled re-read from Apple (`reconcileAppleSubscriptions`) | cron, hourly             |
+| Stripe subscription / invoice events                         | webhook (Stripe)         |
+| pause, cancel, resume (web)                                  | user                     |
+| grant / revoke complimentary                                 | super admin (not traced) |
 
 ## How each Apple notification type changes stored state (`deriveAppleState`)
 
@@ -107,7 +108,10 @@ Adult player (verify, restore; minors are refused by `adultProcedure` and `adult
 
 ## Timeouts and background jobs
 
-None. Expiry is applied at read time by comparing dates. Apple retries a non-200 notification for up to three days (comment in `webhook.ts`). No job re-reads Apple for subscriptions whose `expires_at` has passed. Client wait: 25 s (`CONFIRM_WAIT_MS`).
+Expiry is applied at read time by comparing dates. Apple retries a non-200 notification for up to three days (comment in `webhook.ts`). Client wait: 25 s (`CONFIRM_WAIT_MS`).
+
+- **Apple reconciliation (F10)**, `services/premium-iap/index.ts` `reconcileAppleSubscriptions`, cron `apps/web/app/api/cron/premium-reconcile` (`35 * * * *`, `CRON_SECRET`). Re-reads from the App Store Server API, least recently updated first and at most 40 a run, every row in `active`, `grace_period` or `billing_retry`, not revoked, whose `expires_at` has passed or is within a day; stores Apple's answer through `storeAppleState` (binding from the token, the signed-date guard applies, so it never overwrites newer news). A row Apple cannot answer for is counted and tried on the next run. Then `sweepPremiumDoubleBilling` queues the F9 job for anyone billed by both. Counts only in logs and the response.
+- **F9 job** `premium.web-cancel-for-app-store` (workflow jobs, HQ workflows cron): see "Never billed twice".
 
 ## What the user sees
 
@@ -132,7 +136,7 @@ Keep the Apple machine as is. Make the entitlement an explicit projection: `prem
 
 ## Gaps and risks noticed
 
-1. A missed renewal notice turns Premium off for a paying subscriber. Access is `expires_at > now` and nothing re-reads Apple. Scenario: `DID_RENEW` is lost or answered 503 for more than three days; at `expires_at` Premium ends, until the person opens the app and taps Restore. Wrong result. Confirmed in code (no reconciliation job found).
+1. Fixed (F10). Was: a missed renewal notice turned Premium off for a paying subscriber until Restore. Now the hourly reconciliation re-reads Apple for every subscription not known ended whose end has passed or is within a day. Remaining window: up to an hour after `expires_at` (longer only if more than 40 rows a run are due, or Apple's API is down).
 2. `REFUND` marks the whole subscription `refunded` even when Apple refunded one earlier period and the subscription is still running (the notification carries the refunded transaction). Access stays off until the next notification with a newer signed date or a Restore; for a yearly plan that can be months. Wrong result. Possible, not confirmed (depends on Apple's payload for partial-history refunds).
 3. The stale guard compares clocks from two kinds of document: a notification's own `signedDate` and, on verify, the API transaction's `signedDate`. A verify that read Apple just before a renewal but is stored just after the renewal notification still passes or fails only on those timestamps; equal timestamps overwrite (`<`, not `≤`). Possible.
 4. Fixed (F9). Was: double billing guarded in one direction only (a `past_due` or paused web member could buy in the app; the Stripe retry then charged twice). Now both directions refuse while the other side can still bill, and a double that still happens is cancelled and refunded on the web side automatically (see "Never billed twice"). Not modelled: the few seconds between a purchase and its first store; the automatic cancel and refund cover them.

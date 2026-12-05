@@ -110,8 +110,13 @@ DeliverApple(n) ==
        ELSE aRow' = n
   /\ UNCHANGED <<aTruth, aNotes, wTruth, wEvents, wRow, wSeen>>
 
-(* verifyApplePurchase (purchase or Restore) and, when FixReconcile, a    *)
-(* job: read Apple's current state and store it under the same guard.     *)
+(* verifyApplePurchase (purchase or Restore) and, when FixReconcile (as   *)
+(* built since F10: reconcileAppleSubscriptions, hourly), a job: read      *)
+(* Apple's current state and store it under the same guard.  The job      *)
+(* reads only rows not known ended whose end has passed or is within a    *)
+(* day; the model lets it read any row that differs from Apple, which      *)
+(* changes nothing for PayingAppleGetsPremium: a paying subscriber's row   *)
+(* that differs from Apple is always one the job reads.                    *)
 ReadApple ==
   /\ aTruth.status # "none"
   /\ aRow # aTruth

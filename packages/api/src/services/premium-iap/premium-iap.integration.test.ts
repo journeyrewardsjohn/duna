@@ -40,6 +40,7 @@ import { AppStoreApiError, appStoreReader } from "./app-store-api";
 import {
   AppleNotificationError,
   handleAppleNotification,
+  reconcileAppleSubscriptions,
   verifyApplePurchase,
   type AppStoreReader,
 } from "./index";
@@ -1396,5 +1397,98 @@ describe("the App Store Server API client", () => {
         Response.json(body({ ...held, originalTransactionId: "9999" })),
       ),
     ).toBeUndefined();
+  });
+});
+
+describe("F10: a missed renewal notice switches Premium off for someone who is paying Apple", () => {
+  const afterRenewal = new Date("2026-12-21T09:00:00.000Z");
+  const renewed = (originalTransactionId: string, signedDate: string) =>
+    transactionPayload({
+      originalTransactionId,
+      transactionId: `${originalTransactionId}-2`,
+      appAccountToken: alice,
+      purchaseDate: at("2026-12-20T10:00:00Z"),
+      expiresDate: at("2027-01-20T10:00:00Z"),
+      signedDate: at(signedDate),
+    });
+  const buy = (originalTransactionId: string) =>
+    verifyApplePurchase({
+      personId: alice,
+      signedTransaction: purchase(originalTransactionId, {
+        appAccountToken: alice,
+      }),
+      now,
+      seams,
+    });
+
+  it("Apple's DID_RENEW is lost: the scheduled re-read from Apple keeps Premium on", async () => {
+    expect((await buy("5001")).outcome).toBe("active");
+    // Apple renews and charges; the notice never arrives.
+    apple.get("5001")!.transaction = renewed("5001", "2026-12-21T08:59:00Z");
+    expect((await getDunaPlusEntitlement(alice, afterRenewal)).active).toBe(
+      false,
+    );
+
+    const result = await reconcileAppleSubscriptions({
+      now: afterRenewal,
+      seams,
+    });
+    expect(result).toMatchObject({
+      configured: true,
+      checked: 1,
+      changed: 1,
+      failed: 0,
+    });
+    expect(await getDunaPlusEntitlement(alice, afterRenewal)).toMatchObject({
+      active: true,
+      source: "app_store",
+      endsAt: "2027-01-20T10:00:00.000Z",
+    });
+    // Running it again changes nothing.
+    expect(
+      await reconcileAppleSubscriptions({ now: afterRenewal, seams }),
+    ).toMatchObject({ checked: 0, changed: 0 });
+  });
+
+  it("skips what Apple has ended, never lets older news win, and carries on past a subscription Apple cannot answer for", async () => {
+    await buy("5002");
+    await buy("5003");
+    await buy("5004");
+    await pg.exec(
+      `UPDATE apple_subscriptions SET status = 'refunded', revoked_at = '2026-12-02T00:00:00Z' WHERE original_transaction_id = '5002'`,
+    );
+    // Apple's answer for 5003 was signed before what is stored: stale.
+    apple.get("5003")!.transaction = renewed("5003", "2026-11-30T00:00:00Z");
+    apple.get("5004")!.transaction = renewed("5004", "2026-12-21T08:59:00Z");
+    const asked: string[] = [];
+    const result = await reconcileAppleSubscriptions({
+      now: afterRenewal,
+      seams: {
+        roots: chain.roots,
+        reader: async (input) => {
+          asked.push(input.originalTransactionId);
+          if (
+            input.originalTransactionId === "5004" &&
+            asked.filter((id) => id === "5004").length === 1
+          ) {
+            throw new AppStoreApiError(503);
+          }
+          return reader(input);
+        },
+      },
+    });
+    expect(asked.sort()).toEqual(["5003", "5004"]);
+    expect(result).toMatchObject({ checked: 2, changed: 0, failed: 1 });
+    expect((await rows("5003"))[0]).toMatchObject({
+      status: "active",
+      expires_at: new Date("2026-12-20T10:00:00Z"),
+    });
+    // The next run reaches the one Apple could not answer for.
+    expect(
+      await reconcileAppleSubscriptions({ now: afterRenewal, seams }),
+    ).toMatchObject({ failed: 0 });
+    expect((await rows("5004"))[0]).toMatchObject({
+      expires_at: new Date("2027-01-20T10:00:00Z"),
+    });
   });
 });

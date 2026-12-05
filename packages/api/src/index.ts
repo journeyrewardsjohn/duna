@@ -74,6 +74,7 @@ export * from "./health-service";
 export * from "./health-intelligence";
 export { runHealthRetention } from "./services/health/retention";
 export { runArrivalRetention } from "./services/arrival";
+export { reconcileAppleSubscriptions } from "./services/premium-iap";
 export { runScheduledTeamPublishes } from "./services/training-teams/publish-service";
 export type { HealthRetentionResult } from "./services/health/retention";
 export { cleanUpScoreDrafts } from "./services/add-score/service";

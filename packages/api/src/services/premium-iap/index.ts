@@ -34,10 +34,13 @@ import {
   people,
 } from "@duna/db";
 import { log, report } from "@duna/observability";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { appStoreReader, type AppStoreReader } from "./app-store-api";
 import { appleGrantingEnvironments, appleIapConfiguration } from "./config";
-import { queuePremiumDoubleBillingCheck } from "./double-billing";
+import {
+  queuePremiumDoubleBillingCheck,
+  sweepPremiumDoubleBilling,
+} from "./double-billing";
 import { AppleJwsError, verifyAppleJws } from "./jws";
 import {
   AppleFactsError,
@@ -661,6 +664,123 @@ export async function handleAppleNotification(input: {
   const result: AppleNotificationResult =
     stored.result === "other_account" ? "stale" : stored.result;
   log.info("premium.iap.notification", { type, result });
+  return result;
+}
+
+/** How far ahead of its end a subscription is re-read from Apple. */
+const RECONCILE_AHEAD_MS = 24 * 60 * 60 * 1_000;
+
+/**
+ * Scheduled reconciliation (F10). A renewal notice can be lost (or refused
+ * for longer than Apple retries), and Premium is judged by the stored end
+ * date, so someone Apple is still charging would lose Premium on the
+ * renewal date. This re-reads from Apple's App Store Server API every
+ * subscription that is not known to have ended (active, in its grace
+ * period, in billing retry; not refunded or revoked) whose stored end has
+ * passed or is within a day, least recently updated first, and stores what
+ * Apple says through the same guarded `storeAppleState` (older news never
+ * overwrites newer). Then it queues the web cancellation for anyone now
+ * billed by both (F9). Safe to run any number of times, overlapping too.
+ * Logs and the result carry counts only.
+ */
+export async function reconcileAppleSubscriptions(input: {
+  readonly now: Date;
+  readonly limit?: number;
+  readonly seams?: AppleIapSeams;
+}): Promise<{
+  readonly configured: boolean;
+  readonly checked: number;
+  readonly changed: number;
+  readonly unchanged: number;
+  readonly failed: number;
+  readonly doubleBilling: number;
+}> {
+  const environment = input.seams?.environment ?? process.env;
+  const configuration = appleIapConfiguration(environment);
+  if (!configuration) {
+    return {
+      configured: false,
+      checked: 0,
+      changed: 0,
+      unchanged: 0,
+      failed: 0,
+      doubleBilling: 0,
+    };
+  }
+  const reader =
+    input.seams?.reader ??
+    appStoreReader(configuration, { roots: input.seams?.roots });
+  const due = await getDatabase()
+    .select()
+    .from(appleSubscriptions)
+    .where(
+      and(
+        inArray(appleSubscriptions.status, [
+          "active",
+          "grace_period",
+          "billing_retry",
+        ]),
+        isNull(appleSubscriptions.revokedAt),
+        or(
+          isNull(appleSubscriptions.expiresAt),
+          lt(
+            appleSubscriptions.expiresAt,
+            new Date(input.now.getTime() + RECONCILE_AHEAD_MS),
+          ),
+        ),
+      ),
+    )
+    .orderBy(asc(appleSubscriptions.updatedAt))
+    .limit(Math.min(200, Math.max(1, input.limit ?? 40)));
+
+  let changed = 0;
+  let unchanged = 0;
+  let failed = 0;
+  for (const row of due) {
+    try {
+      const current = await reader({
+        transactionId: row.latestTransactionId ?? row.originalTransactionId,
+        originalTransactionId: row.originalTransactionId,
+        environment: row.environment as AppleEnvironment,
+        now: input.now,
+      });
+      if (!current || !premiumIapProduct(current.transaction.productId)) {
+        unchanged += 1;
+        continue;
+      }
+      const stored = await storeAppleState({
+        transaction: current.transaction,
+        state: deriveAppleState({
+          transaction: current.transaction,
+          renewal: current.renewal,
+          appleStatus: current.appleStatus,
+          now: input.now,
+        }),
+        signedAt: current.transaction.signedAt,
+        binding: { kind: "from_token" },
+        now: input.now,
+        environment,
+      });
+      if (stored.result === "applied") changed += 1;
+      else unchanged += 1;
+    } catch (error) {
+      failed += 1;
+      report(error, { event: "premium.reconcile.failed" });
+    }
+  }
+  const sweep = await sweepPremiumDoubleBilling({
+    now: input.now,
+    environment,
+  });
+  const result = {
+    configured: true,
+    checked: due.length,
+    changed,
+    unchanged,
+    failed,
+    doubleBilling: sweep.queued,
+  };
+  log.info("premium.reconcile.completed", result);
   return result;
 }
 
