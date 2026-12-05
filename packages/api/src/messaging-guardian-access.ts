@@ -12,5 +12,11 @@ export function verifiedGuardianMembership() {
       AND current_guardianship.review_status = 'verified'
       AND current_guardian.status = 'active'
       AND current_guardian.is_minor = false
+      -- A guardian's powers end when the junior turns 18 (FINDINGS G8).
+      AND NOT EXISTS (
+        SELECT 1 FROM people AS current_junior
+        WHERE current_junior.id = current_guardianship.minor_id
+          AND current_junior.birth_date <= CURRENT_DATE - INTERVAL '18 years'
+      )
   ))`;
 }

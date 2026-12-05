@@ -2700,6 +2700,10 @@ export async function settleMembershipFollowOnOrders(input: {
           paymentIntentId: order.stripePaymentIntentId,
           orderId: order.id,
         });
+      } else if (order.status !== "paid") {
+        // An ended purchase is never marked settled (FINDINGS F1): it was
+        // not delivered, and saying "settled" hid that.
+        continue;
       }
       // Its own payment webhook (or the direct read) marks it paid and
       // fulfils it.

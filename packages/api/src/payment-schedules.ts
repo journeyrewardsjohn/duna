@@ -3,7 +3,6 @@ import {
   orderItems,
   paymentScheduleInstallments,
   paymentSchedules,
-  payments,
 } from "@duna/db";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 
@@ -179,6 +178,16 @@ export async function attachInstallmentSubscription(input: {
     .where(eq(paymentSchedules.orderId, input.orderId));
 }
 
+/**
+ * Marks one instalment of a schedule paid and adds its amount to the
+ * schedule's paid total, once. The instalment is the one already carrying
+ * this invoice (a retried invoice after a failure, or a replayed event);
+ * otherwise the next instalment still due, in order (FINDINGS G1: a
+ * scheduled instalment has no invoice id until its invoice is paid, so an
+ * on-time payment was never matched). Safe to run again for the same
+ * invoice: the instalment and the total change only on the first run.
+ * Returns the instalment's id.
+ */
 export async function recordInstallmentPayment(input: {
   readonly scheduleId: string;
   readonly paymentId: string;
@@ -192,56 +201,79 @@ export async function recordInstallmentPayment(input: {
     where: eq(paymentSchedules.id, input.scheduleId),
   });
   if (!schedule) throw new Error("Payment schedule was not found");
-  const installment =
-    await database.query.paymentScheduleInstallments.findFirst({
-      where: input.stripeInvoiceId
-        ? eq(paymentScheduleInstallments.stripeInvoiceId, input.stripeInvoiceId)
-        : and(
-            eq(paymentScheduleInstallments.scheduleId, schedule.id),
-            eq(paymentScheduleInstallments.status, "scheduled"),
+  const byInvoice = input.stripeInvoiceId
+    ? await database.query.paymentScheduleInstallments.findFirst({
+        where: and(
+          eq(paymentScheduleInstallments.scheduleId, schedule.id),
+          eq(
+            paymentScheduleInstallments.stripeInvoiceId,
+            input.stripeInvoiceId,
           ),
+        ),
+      })
+    : undefined;
+  const byPayment = byInvoice
+    ? undefined
+    : await database.query.paymentScheduleInstallments.findFirst({
+        where: and(
+          eq(paymentScheduleInstallments.scheduleId, schedule.id),
+          eq(paymentScheduleInstallments.paymentId, input.paymentId),
+        ),
+      });
+  const installment =
+    byInvoice ??
+    byPayment ??
+    (await database.query.paymentScheduleInstallments.findFirst({
+      where: and(
+        eq(paymentScheduleInstallments.scheduleId, schedule.id),
+        eq(paymentScheduleInstallments.status, "scheduled"),
+      ),
       orderBy: [asc(paymentScheduleInstallments.sequence)],
-    });
+    }));
   if (!installment) {
-    const alreadyRecorded = input.stripeInvoiceId
-      ? await database.query.payments.findFirst({
-          where: eq(payments.stripeInvoiceId, input.stripeInvoiceId),
-        })
-      : undefined;
-    if (alreadyRecorded) return alreadyRecorded.id;
     throw new Error("No scheduled installment is available for this payment");
   }
   if (installment.status === "paid") return installment.id;
-  const nextPaidMinor = Math.min(
-    schedule.totalMinor,
-    schedule.paidMinor + input.amountMinor,
-  );
-  await database.batch([
-    database
-      .update(paymentScheduleInstallments)
-      .set({
-        paymentId: input.paymentId,
-        amountMinor: input.amountMinor,
-        stripeInvoiceId: input.stripeInvoiceId,
-        stripePaymentIntentId: input.stripePaymentIntentId,
-        status: "paid",
-        attemptCount: sql`${paymentScheduleInstallments.attemptCount} + 1`,
-        paidAt: input.now,
-        failedAt: null,
-        failureMessage: null,
-        updatedAt: input.now,
-      })
-      .where(eq(paymentScheduleInstallments.id, installment.id)),
-    database
-      .update(paymentSchedules)
-      .set({
-        paidMinor: nextPaidMinor,
-        status: nextPaidMinor >= schedule.totalMinor ? "completed" : "active",
-        completedAt: nextPaidMinor >= schedule.totalMinor ? input.now : null,
-        updatedAt: input.now,
-      })
-      .where(eq(paymentSchedules.id, schedule.id)),
-  ]);
+  // One statement: the instalment is marked paid only if it was not yet,
+  // and the schedule's total moves only with it, so a replayed or
+  // concurrent event can never count an instalment twice.
+  await database.execute(sql`
+    WITH marked AS (
+      UPDATE payment_schedule_installments
+         SET payment_id = ${input.paymentId}::uuid,
+             amount_minor = ${input.amountMinor}::integer,
+             stripe_invoice_id = COALESCE(${input.stripeInvoiceId ?? null}::text, stripe_invoice_id),
+             stripe_payment_intent_id = COALESCE(${input.stripePaymentIntentId ?? null}::text, stripe_payment_intent_id),
+             status = 'paid',
+             attempt_count = attempt_count + 1,
+             paid_at = ${input.now}::timestamptz,
+             failed_at = NULL,
+             failure_message = NULL,
+             updated_at = ${input.now}::timestamptz
+       WHERE id = ${installment.id}::uuid
+         AND status <> 'paid'
+      RETURNING amount_minor
+    )
+    UPDATE payment_schedules
+       SET paid_minor = LEAST(total_minor, paid_minor + (SELECT amount_minor FROM marked)),
+           status = CASE
+             WHEN paid_minor + (SELECT amount_minor FROM marked) >= total_minor THEN 'completed'
+             WHEN NOT EXISTS (
+               SELECT 1 FROM payment_schedule_installments
+                WHERE schedule_id = ${schedule.id}::uuid
+                  AND status = 'failed'
+                  AND id <> ${installment.id}::uuid
+             ) THEN 'active'
+             ELSE status
+           END,
+           completed_at = CASE
+             WHEN paid_minor + (SELECT amount_minor FROM marked) >= total_minor THEN ${input.now}::timestamptz
+             ELSE NULL
+           END,
+           updated_at = ${input.now}::timestamptz
+     WHERE id = ${schedule.id}::uuid
+       AND EXISTS (SELECT 1 FROM marked)
+  `);
   return installment.id;
 }
 

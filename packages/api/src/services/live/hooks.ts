@@ -239,6 +239,8 @@ export async function onMatchVerified(input: {
   readonly matchId: string;
   readonly requestId: string;
   readonly now: Date;
+  /** Why the result stands; by default both teams confirmed it. */
+  readonly reason?: string;
 }): Promise<void> {
   try {
     const found = await bracketMatch(input.matchId);
@@ -257,7 +259,9 @@ export async function onMatchVerified(input: {
       ...context,
       sessionId: found.sessionId,
       divisionId: found.divisionId,
-      reason: "Both teams confirmed the result, which decided who plays next.",
+      reason:
+        input.reason ??
+        "Both teams confirmed the result, which decided who plays next.",
     });
     await settleAfterResult(context, {
       sessionId: found.sessionId,

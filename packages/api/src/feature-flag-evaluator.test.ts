@@ -138,6 +138,21 @@ describe("isFeatureEnabled", () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it("G9: a switch turned off stays off when the flags cannot be read: the last values read are served, not every flag on", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const scope = { organizationId: ORG };
+    await expect(
+      isFeatureEnabled(KEY, scope, { loadRows: async () => [row(false)] }),
+    ).resolves.toBe(false);
+    const failing = vi.fn(async () => {
+      throw new Error("database unavailable");
+    });
+    await expect(
+      isFeatureEnabled(KEY, scope, { loadRows: failing }),
+    ).resolves.toBe(false);
+    expect(failing).toHaveBeenCalledTimes(1);
+  });
+
   it("evaluates every client-visible flag", async () => {
     const flags = await evaluateClientFeatureFlags(
       {},

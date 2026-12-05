@@ -27,7 +27,17 @@ import {
 } from "@duna/db";
 import { log } from "@duna/observability";
 import { localDateOf } from "@duna/scheduling";
-import { and, desc, eq, gt, ilike, inArray, isNotNull, or } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import { recordActivityAttendance } from "../../attendance-service";
 import { stableHash } from "../../canonical";
 import type {
@@ -386,6 +396,91 @@ async function writeAttendance(input: {
   return true;
 }
 
+/**
+ * The check-in ledger row ("Checked in today", the arrival board). Written
+ * after attendance, which is its own commit; the unique index makes a
+ * repeat a no-op. `repaired`: written on the "already checked in" path
+ * because an earlier attempt committed attendance and stopped before this
+ * row (FINDINGS F24), so a retry, a second scan or the member's own tap
+ * mends it.
+ */
+async function writeLedger(input: {
+  readonly candidate: CheckInCandidate;
+  readonly personId: string;
+  readonly organizationId: string;
+  readonly recorder: ApiActor;
+  readonly surface: "desk" | "pro" | "self";
+  readonly method:
+    "scanner" | "camera" | "search" | "typed-code" | "app" | "arrival";
+  readonly placeId?: string;
+  readonly override?: { readonly reason: string };
+  readonly overridden: readonly string[];
+  readonly repaired?: boolean;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly at: Date;
+  readonly now: Date;
+}): Promise<void> {
+  const { candidate, overridden } = input;
+  const { target } = candidate.match;
+  if (target.kind === "staff-arrival") return;
+  const database = getDatabase();
+  const [row] = await database
+    .insert(checkIns)
+    .values({
+      organizationId: input.organizationId,
+      personId: input.personId,
+      targetKind: target.kind,
+      targetId: target.id,
+      targetTitle: candidate.match.title,
+      participationId: candidate.participationId,
+      placeId: input.placeId,
+      surface: input.surface,
+      method: input.method,
+      recordedByPersonId: input.recorder.personId,
+      overriddenBlockers: [...overridden],
+      overrideReason: overridden.length > 0 ? input.override?.reason : null,
+      checkedInAt: input.at,
+    })
+    .onConflictDoNothing()
+    .returning({ id: checkIns.id });
+  if (!row) return;
+  await database.insert(auditLog).values({
+    organizationId: input.organizationId,
+    actorPersonId: input.recorder.personId,
+    actorType: "person",
+    action: input.repaired
+      ? "check-in.ledger_repaired"
+      : overridden.length > 0
+        ? "check-in.confirmed_with_override"
+        : "check-in.confirmed",
+    entityType: "check-in",
+    entityId: row.id,
+    afterHash: stableHash({
+      personId: input.personId,
+      target,
+      surface: input.surface,
+      method: input.method,
+      overridden,
+    }),
+    reason: input.repaired
+      ? "Already attended; the check-in list was missing this arrival and was completed."
+      : overridden.length > 0
+        ? `Checked in past ${overridden.join(", ")}: ${input.override?.reason ?? ""}`
+        : "Checked in.",
+    traceId: input.requestId,
+    ipAddress: input.ipAddress,
+    createdAt: input.now,
+  });
+  if (input.repaired) {
+    log.info("checkIn.ledger.repaired", {
+      organizationId: input.organizationId,
+      kind: target.kind,
+      surface: input.surface,
+    });
+  }
+}
+
 async function recordArrival(input: {
   readonly candidate: CheckInCandidate;
   readonly personId: string;
@@ -423,55 +518,7 @@ async function recordArrival(input: {
     throw error;
   }
   if (!written) return false;
-  if (target.kind !== "staff-arrival") {
-    const database = getDatabase();
-    const [row] = await database
-      .insert(checkIns)
-      .values({
-        organizationId: input.organizationId,
-        personId: input.personId,
-        targetKind: target.kind,
-        targetId: target.id,
-        targetTitle: candidate.match.title,
-        participationId: candidate.participationId,
-        placeId: input.placeId,
-        surface: input.surface,
-        method: input.method,
-        recordedByPersonId: input.recorder.personId,
-        overriddenBlockers: overridden,
-        overrideReason: overridden.length > 0 ? input.override?.reason : null,
-        checkedInAt: input.at,
-      })
-      .onConflictDoNothing()
-      .returning({ id: checkIns.id });
-    if (row) {
-      await database.insert(auditLog).values({
-        organizationId: input.organizationId,
-        actorPersonId: input.recorder.personId,
-        actorType: "person",
-        action:
-          overridden.length > 0
-            ? "check-in.confirmed_with_override"
-            : "check-in.confirmed",
-        entityType: "check-in",
-        entityId: row.id,
-        afterHash: stableHash({
-          personId: input.personId,
-          target,
-          surface: input.surface,
-          method: input.method,
-          overridden,
-        }),
-        reason:
-          overridden.length > 0
-            ? `Checked in past ${overridden.join(", ")}: ${input.override?.reason ?? ""}`
-            : "Checked in.",
-        traceId: input.requestId,
-        ipAddress: input.ipAddress,
-        createdAt: input.now,
-      });
-    }
-  }
+  await writeLedger({ ...input, overridden });
   log.info("checkIn.arrival.confirmed", {
     organizationId: input.organizationId,
     kind: target.kind,
@@ -530,6 +577,23 @@ export async function confirmCheckIn(input: {
     );
   }
   if (candidate.match.state === "checked-in") {
+    await writeLedger({
+      candidate,
+      personId: person.id,
+      organizationId: input.organizationId,
+      recorder: input.actor,
+      surface: input.surface,
+      method: input.method,
+      placeId: input.placeId,
+      overridden: [],
+      repaired: true,
+      requestId: input.requestId,
+      ipAddress: input.ipAddress,
+      at: candidate.match.checkedInAt
+        ? new Date(candidate.match.checkedInAt)
+        : input.at,
+      now: input.now,
+    });
     return {
       status: "already-checked-in",
       target: input.target,
@@ -868,16 +932,22 @@ async function loadArrivalPlaces(
 async function guardedJunior(input: {
   readonly guardianId: string;
   readonly juniorId: string;
+  readonly now: Date;
 }): Promise<{ readonly canApproveSpending: boolean } | undefined> {
+  // A guardian's powers end when the junior turns 18 (FINDINGS G8).
+  const adultIfBornBy = new Date(input.now);
+  adultIfBornBy.setUTCFullYear(adultIfBornBy.getUTCFullYear() - 18);
   const [row] = await getDatabase()
     .select({ canApproveSpending: guardianships.canApproveSpending })
     .from(guardianships)
+    .innerJoin(people, eq(people.id, guardianships.minorId))
     .where(
       and(
         eq(guardianships.guardianId, input.guardianId),
         eq(guardianships.minorId, input.juniorId),
         eq(guardianships.verified, true),
         eq(guardianships.reviewStatus, "verified"),
+        sql`(${people.birthDate} IS NULL OR ${people.birthDate} > ${adultIfBornBy.toISOString().slice(0, 10)}::date)`,
       ),
     )
     .limit(1);
@@ -913,7 +983,11 @@ export async function selfCheckIn(input: {
   readonly ipAddress?: string;
   readonly now: Date;
 }): Promise<CheckInSelf> {
-  assertScanTime(input.at, input.now);
+  // Self check-in is judged at the server's time (FINDINGS F26): the
+  // client's `at` is not trusted here, so yesterday's time sent today
+  // cannot check a member in after the fact. Only the desk's kept scans
+  // may carry an earlier time.
+  const at = input.now;
   const refuse = (todo: CheckInSelfTodo[]): CheckInSelf => ({
     status: "refused",
     matches: [],
@@ -929,6 +1003,7 @@ export async function selfCheckIn(input: {
     ? await guardedJunior({
         guardianId: input.actor.personId,
         juniorId: forJunior,
+        now: input.now,
       })
     : undefined;
   if (forJunior && !guardianship) {
@@ -954,7 +1029,7 @@ export async function selfCheckIn(input: {
   const loaded = await loadFor({
     organizationId: input.organizationId,
     personId: person.id,
-    at: input.at,
+    at,
     viewer: {
       paidState: true,
       // Their own money; a guardian sees a junior's when they may spend for them.
@@ -982,7 +1057,7 @@ export async function selfCheckIn(input: {
   );
   const ranked = rankMatches(
     candidates.map((candidate) => candidate.match),
-    { at: input.at, placeId: atPlaceId },
+    { at, placeId: atPlaceId },
   );
   const byMatch = (match: CheckInMatch) =>
     candidates.find((candidate) =>
@@ -1001,6 +1076,20 @@ export async function selfCheckIn(input: {
     }
     const done = ranked.find((match) => match.state === "checked-in");
     if (done) {
+      await writeLedger({
+        candidate: byMatch(done),
+        personId: person.id,
+        organizationId: input.organizationId,
+        recorder: input.actor,
+        surface: "self",
+        method: input.arrival ? "arrival" : "app",
+        overridden: [],
+        repaired: true,
+        requestId: input.requestId,
+        ipAddress: input.ipAddress,
+        at: done.checkedInAt ? new Date(done.checkedInAt) : at,
+        now: input.now,
+      });
       return {
         status: "already-checked-in",
         target: done.target,
@@ -1067,7 +1156,7 @@ export async function selfCheckIn(input: {
     idempotencyKey: input.idempotencyKey,
     requestId: input.requestId,
     ipAddress: input.ipAddress,
-    at: input.at,
+    at,
     now: input.now,
   });
   if (!written) return only("NOT_BOOKED");
@@ -1075,7 +1164,7 @@ export async function selfCheckIn(input: {
     status: "checked-in",
     target: chosen.target,
     title: chosen.title,
-    checkedInAt: input.at.toISOString(),
+    checkedInAt: at.toISOString(),
     by,
     matches: [],
     todo: [],

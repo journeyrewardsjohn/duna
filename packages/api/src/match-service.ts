@@ -50,10 +50,12 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lte,
   ne,
   or,
   sql,
 } from "drizzle-orm";
+import { report } from "@duna/observability";
 import { stableHash } from "./canonical";
 import type { ApiActor } from "./context";
 import { publishMatchLiveActivity } from "./live-activities";
@@ -64,7 +66,11 @@ import {
   loadScoringContext,
   scorekeeperGate,
 } from "./services/live/scorekeeper";
-import { LiveError, type LiveScorekeeperSurface } from "./services/live/types";
+import {
+  LIVE_POLICY,
+  LiveError,
+  type LiveScorekeeperSurface,
+} from "./services/live/types";
 import { canonicalPublicWebUrl } from "./public-web-url";
 import { sendTransactionalEmail } from "./resend";
 import { sendTemplateSms } from "./sent";
@@ -2844,7 +2850,8 @@ async function applyVerifiedRatings(input: {
         .where(
           and(
             eq(matches.id, input.participation.match.id),
-            eq(matches.status, "pending-verification"),
+            // Confirmed after a dispute was taken back (FINDINGS F4).
+            inArray(matches.status, ["pending-verification", "disputed"]),
           ),
         ),
       ...result.updates.map((update) => {
@@ -3814,7 +3821,9 @@ export async function confirmMatchResult(input: {
         .where(
           and(
             eq(matches.id, input.matchId),
-            eq(matches.status, "pending-verification"),
+            // A dispute that every player has since confirmed is verified
+            // too (FINDINGS F4): it no longer stays "disputed" for ever.
+            inArray(matches.status, ["pending-verification", "disputed"]),
           ),
         ),
       database.insert(auditLog).values({
@@ -3858,4 +3867,114 @@ export async function confirmMatchResult(input: {
     now: input.now,
   });
   return { status: "verified", ratingApplied: true };
+}
+
+/**
+ * Duna Live (FINDINGS F4): a score a player or member reported in an event
+ * stands by itself once `LIVE_POLICY.reportedResultAcceptMinutes` have
+ * passed and nobody disputed it, so the bracket moves when the other team
+ * left without confirming. Written as `verified` / `auto-accepted` with no
+ * rating weight: Sand Rating still moves only when players confirm.
+ *
+ * Run by the event-operations cron. Each match is one conditional update
+ * (still reported, still undisputed, no official result) and its audit in
+ * one transaction, so a dispute or the desk arriving first wins and a
+ * repeat run does nothing. The bracket then advances through the same
+ * hook a confirmation uses. A crash after the commit and before the hook
+ * leaves the division to be resolved by its next result or the desk's
+ * `resolveDivision`, as for any other result (FINDINGS F11).
+ */
+export async function autoAcceptReportedResults(input: {
+  readonly now: Date;
+  readonly limit?: number;
+}): Promise<{
+  readonly accepted: number;
+  readonly failedMatchIds: readonly string[];
+}> {
+  requireDatabase();
+  const database = getDatabase();
+  const reportedBefore = new Date(
+    input.now.getTime() - LIVE_POLICY.reportedResultAcceptMinutes * 60_000,
+  );
+  const stillReported = and(
+    eq(matches.status, "pending-verification"),
+    isNotNull(matches.winnerTeamId),
+    sql`not exists (
+      select 1 from match_confirmations disputed
+       where disputed.match_id = ${matches.id}
+         and disputed.decision = 'disputed'
+    )`,
+    sql`not exists (
+      select 1 from live_match_results official
+       where official.match_id = ${matches.id}
+    )`,
+  );
+  const candidates = await database
+    .select({ id: matches.id, sessionId: sessions.id })
+    .from(matches)
+    .innerJoin(divisions, eq(matches.divisionId, divisions.id))
+    .innerJoin(sessions, eq(divisions.sessionId, sessions.id))
+    .where(
+      and(
+        stillReported,
+        isNotNull(matches.bracketId),
+        lte(matches.completedAt, reportedBefore),
+        sql`not exists (
+          select 1 from live_event_state frozen
+           where frozen.session_id = ${sessions.id}
+             and frozen.results_confirmed_at is not null
+        )`,
+      ),
+    )
+    .orderBy(asc(matches.completedAt))
+    .limit(Math.max(1, Math.min(input.limit ?? 100, 500)));
+  const reason = `Nobody disputed the reported score within ${LIVE_POLICY.reportedResultAcceptMinutes} minutes, so it stands.`;
+  let accepted = 0;
+  const failedMatchIds: string[] = [];
+  for (const candidate of candidates) {
+    const requestId = `cron:auto-accept:${crypto.randomUUID()}`;
+    try {
+      const done = await getTransactionalDatabase().transaction(
+        async (transaction) => {
+          const [row] = await transaction
+            .update(matches)
+            .set({
+              status: "verified",
+              verification: "auto-accepted",
+              verificationWeightBps: 0,
+              ratingEligible: false,
+              updatedAt: input.now,
+            })
+            .where(and(eq(matches.id, candidate.id), stillReported))
+            .returning({ id: matches.id });
+          if (!row) return false;
+          await transaction.insert(auditLog).values({
+            actorType: "system",
+            action: "match.result_auto_accepted",
+            entityType: "match",
+            entityId: candidate.id,
+            reason,
+            traceId: requestId,
+            createdAt: input.now,
+          });
+          return true;
+        },
+      );
+      if (!done) continue;
+      accepted += 1;
+      await onMatchVerified({
+        matchId: candidate.id,
+        requestId,
+        now: input.now,
+        reason,
+      });
+    } catch (error) {
+      report(error, {
+        event: "live.auto_accept.failed",
+        tags: { operation: "autoAcceptReportedResults" },
+      });
+      failedMatchIds.push(candidate.id);
+    }
+  }
+  return { accepted, failedMatchIds };
 }

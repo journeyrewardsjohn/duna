@@ -97,6 +97,7 @@ import { videoServiceAdminRouter } from "./routers/platform-secrets";
 import { streamHostsAdminRouter } from "./routers/stream-hosts";
 import { premiumIapPlayerRouter } from "./routers/premium-iap";
 import { loadAppleEntitlementSafely } from "./services/premium-iap";
+import { appleSubscriptionCanStillBill } from "./services/premium-iap/double-billing";
 import { setupOperatorRouter } from "./routers/setup";
 import { brandOperatorRouter, brandPlayerRouter } from "./routers/brand";
 import { assertBrandEditor } from "./services/brand/shared";
@@ -8762,6 +8763,16 @@ const playerRouter = router({
               code: "CONFLICT",
               message:
                 "You already have Premium through the App Store. Change or cancel it in your Apple Account's subscriptions on your iPhone.",
+            });
+          }
+          // Nor while Apple can still bill: in its grace period or retrying
+          // a failed renewal, the App Store subscription recovers by itself
+          // and would then bill alongside the web one (F9).
+          if (await appleSubscriptionCanStillBill(ctx.actor!.personId)) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "Your App Store subscription to Premium is still set up to bill you (Apple is retrying a payment). Subscribing here as well would charge you twice: update your payment method or cancel it in your Apple Account's subscriptions on your iPhone first.",
             });
           }
           return {

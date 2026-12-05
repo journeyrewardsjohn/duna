@@ -212,8 +212,9 @@ describe("on the device", () => {
   it("always says how many entries are waiting", () => {
     expect(waitingWords(0, true)).toBe("Every point is sent.");
     expect(waitingWords(1, true)).toBe("1 entry waiting to send.");
-    expect(waitingWords(3, false)).toBe(
-      "Offline. 3 entries saved on this device and sent when you are back online.",
+    // F5: honest that the turn can be taken after three silent minutes.
+    expect(waitingWords(3, false, 3)).toBe(
+      "Offline. 3 entries saved on this device and sent when you are back online. After 3 minutes without signal someone else can take over the score, and entries not sent by then stay on this device only.",
     );
   });
 });

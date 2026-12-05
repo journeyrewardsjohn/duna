@@ -14,7 +14,9 @@ export const premiumStatusSchema = z.object({
   /** Whether Premium can be bought in the iOS app right now, and why not. */
   purchase: z.object({
     available: z.boolean(),
-    reason: z.enum(["not_configured", "adult_required"]).optional(),
+    reason: z
+      .enum(["not_configured", "adult_required", "web_billing"])
+      .optional(),
     message: z.string().optional(),
   }),
   entitlement: z.object({

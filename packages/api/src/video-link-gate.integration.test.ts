@@ -66,6 +66,7 @@ import { linkedVideoMayBePublic, videoLinkRelations } from "./video-link-gate";
 import {
   beginVideoUpload,
   createLiveVideo,
+  createVideoShareLink,
   loadMatchVideosForActor,
   loadPublicVideos,
   loadVideoPlayback,
@@ -512,5 +513,49 @@ describe("reading, for rows stored as public before the rule", () => {
       now,
     });
     expect(played.video.id).toBe(social);
+  });
+});
+
+describe("F19: a camera the club removed still plays through a share link", () => {
+  it("the club removes a stranger's camera from a junior match; the link already posted in a group chat stops working, the owner keeps theirs", async () => {
+    const videoId = await storedPublicVideo(
+      FAN,
+      { matchId: juniorMatch },
+      { recordingVisibility: "private" },
+    );
+    const { shareUrl } = await createVideoShareLink({
+      actor: testActor(FAN),
+      videoId,
+      requestId: "test",
+      now,
+    });
+    const accessToken = new URL(shareUrl).searchParams.get("token")!;
+    const byLink = () =>
+      loadVideoPlayback({ videoId, accessToken, platform: "web", now });
+    expect((await byLink()).video.id).toBe(videoId);
+
+    await db.insert(schema.liveMatchStreams).values({
+      organizationId: live.org,
+      sessionId: live.session,
+      matchId: juniorMatch,
+      addedByPersonId: FAN,
+      relation: "fan",
+      sourceKind: "duna_capture",
+      captureRef: videoId,
+      status: "removed",
+      removedAt: now,
+      removedByPersonId: live.director,
+    });
+
+    await expect(byLink()).rejects.toMatchObject({
+      code: "PLAYBACK_FORBIDDEN",
+    });
+    const owner = await loadVideoPlayback({
+      videoId,
+      actor: testActor(FAN),
+      platform: "ios",
+      now,
+    });
+    expect(owner.isOwner).toBe(true);
   });
 });

@@ -570,8 +570,18 @@ export type SendState =
       readonly message?: string;
     };
 
-/** The words under the score for how its entries stand with the server. */
-export function sendWords(send: SendState): {
+/**
+ * The words under the score for how its entries stand with the server.
+ * Offline, they say honestly that the turn can be taken after
+ * `staleAfterMinutes` without signal (the server's
+ * `LIVE_POLICY.scorekeeperStaleMinutes`, sent as the sheet's
+ * `staleAfterMinutes`), after which unsent points stay on this phone only
+ * (FINDINGS F5).
+ */
+export function sendWords(
+  send: SendState,
+  staleAfterMinutes = 3,
+): {
   readonly tone: "ok" | "neutral" | "warn";
   readonly chip: string;
   readonly note?: string;
@@ -585,7 +595,7 @@ export function sendWords(send: SendState): {
       return {
         tone: "warn",
         chip: `Waiting to send: ${send.waiting}`,
-        note: "No signal. Points are kept on this phone and sent in order when it returns. Keep scoring.",
+        note: `No signal. Points are kept on this phone and sent in order when it returns. After ${staleAfterMinutes} minutes without signal someone else can take over the score, and points not sent by then stay on this phone only.`,
       };
     default:
       return {

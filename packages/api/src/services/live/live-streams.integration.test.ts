@@ -518,6 +518,24 @@ describe("3. what viewers see", () => {
     ]);
   });
 
+  it("F20: a fan's stream stays listed after their Premium lapses; it leaves the list, the club's and players' stay", async () => {
+    await premium(live.spectator);
+    const match = await womenOne();
+    const fanVideo = await added(fan, match.id, video(1), { at: later(1) });
+    const mine = await added(player, match.id, video(2), { at: later(2) });
+    expect((await shown(match.id, later(3))).items.map((s) => s.id)).toEqual([
+      mine.id,
+      fanVideo.id,
+    ]);
+    await pg.query(
+      `update duna_plus_grants set ends_at = $2 where person_id = $1`,
+      [live.spectator, later(4)],
+    );
+    expect((await shown(match.id, later(5))).items.map((s) => s.id)).toEqual([
+      mine.id,
+    ]);
+  });
+
   it("streams ride on the match read: its version moves when one appears, ends or goes, and an unchanged poll says so", async () => {
     const match = await womenOne();
     const empty = await open().matchScoring({ matchId: match.id });
