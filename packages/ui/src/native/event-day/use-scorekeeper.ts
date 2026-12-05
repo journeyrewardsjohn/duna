@@ -36,6 +36,7 @@ import {
   scoreText,
   scoringErrorMessage,
   sheetScore,
+  sheetTimeouts,
   shownEvents,
   type EndMatchHow,
   type EndMatchPreview,
@@ -57,6 +58,7 @@ import {
   type ScoringWrite,
   type SendState,
   type SheetScore,
+  type SheetTimeouts,
 } from "@duna/tideline-core/scorekeeper";
 
 export interface ScorekeeperOptions<E extends LogEvent, F> {
@@ -126,6 +128,13 @@ export interface Scorekeeper {
   readonly canUndo: boolean;
   readonly outcomeOf: (side: ScoreSide) => "point" | "set" | "match";
   readonly point: (side: ScoreSide) => void;
+  /**
+   * Timeouts in the set in play; null when the format has none, so the
+   * sheet shows no Timeout control.
+   */
+  readonly timeouts: SheetTimeouts | null;
+  /** A team's timeout: queued like a point, taken back by Undo. */
+  readonly timeout: (side: ScoreSide) => void;
   readonly undo: () => void;
   readonly claim: () => void;
   readonly release: () => void;
@@ -650,6 +659,10 @@ export function useScorekeeper<E extends LogEvent, F>(
     const ended = held.ended
       ? endedWords(held.ended.reason, unsent, held.ended.message)
       : undefined;
+    const timeouts =
+      state && engine.timeout
+        ? sheetTimeouts(folded, engine.timeoutsPerSet?.(state.format))
+        : null;
     return {
       phase,
       ...(held.failure ? { failure: held.failure } : {}),
@@ -686,6 +699,14 @@ export function useScorekeeper<E extends LogEvent, F>(
       point: (side) => {
         if (folded.status === "complete" || folded.status === "forfeit") return;
         add(engine.point(side, newId(), new Date().toISOString()));
+      },
+      timeouts,
+      timeout: (side) => {
+        if (folded.status === "complete" || folded.status === "forfeit") return;
+        // The engine ignores a timeout past the allowance: never queue one.
+        if (!engine.timeout || !timeouts) return;
+        if (timeouts.left[side === "A" ? 0 : 1] < 1) return;
+        add(engine.timeout(side, newId(), new Date().toISOString()));
       },
       undo: () => add(engine.undo(events, newId(), new Date().toISOString())),
       claim,

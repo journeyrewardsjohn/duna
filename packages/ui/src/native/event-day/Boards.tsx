@@ -246,7 +246,7 @@ export function BracketRoundList({
   readonly rounds: readonly BracketRoundData[];
   /** Names the bracket: "Coed AA bracket". */
   readonly label: string;
-  /** Makes each match with known teams a button that opens its detail. */
+  /** Makes every match a button that opens its detail, teams known or not. */
   readonly onOpenMatch?: (matchId: string) => void;
 }) {
   const { colors, tokens } = useTheme();
@@ -291,7 +291,7 @@ export function BracketRoundList({
         })}
       </View>
       {round?.matches.map((match) =>
-        onOpenMatch && match.status !== "tbd" ? (
+        onOpenMatch ? (
           <Pressable
             accessibilityHint="Opens the match"
             accessibilityLabel={bracketMatchLabel(match, round.name)}
