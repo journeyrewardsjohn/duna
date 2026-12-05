@@ -2,7 +2,7 @@
  * Team arrivals on Courts, for the director: per division how many teams
  * are here, on the way and not yet; the teams still missing first; a "Ready
  * to start" line when every team of a pool or round is checked in; and a
- * message to the division about who is missing, through the existing
+ * message to the teams still missing only (`teamIds`), through the existing
  * message path (a draft a person sends from Messages; nothing is sent
  * here). Teams share a bucket of minutes at most, never a position.
  */
@@ -17,11 +17,13 @@ import { ConfirmSheet } from "../session/ConfirmSheet";
 import { ActionButton, Notice } from "../session/parts";
 import {
   divisionLine,
+  missingTeamsMessage,
   teamLine,
-  type TeamDivision,
+  type MissingTeamsMessage,
 } from "./team-arrivals-model";
 
-type Division = TeamDivision;
+/** The draft a person is asked about, with the division it is for. */
+type Draft = MissingTeamsMessage & { readonly divisionId: string };
 
 export function TeamArrivals({
   sessionId,
@@ -35,7 +37,7 @@ export function TeamArrivals({
   const haptics = useHaptics();
   const [arrivals, setArrivals] = useState<EventDeskArrivals | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [message, setMessage] = useState<Division | null>(null);
+  const [message, setMessage] = useState<Draft | null>(null);
   const live = mode === "live" && Boolean(client);
 
   const refresh = useCallback(async () => {
@@ -63,6 +65,9 @@ export function TeamArrivals({
   if (!arrivals) {
     return failure ? (
       <Notice
+        action="Try again"
+        onAction={() => void refresh()}
+        testID="team-arrivals-failed"
         text={`Reference ${failure}.`}
         title="Team arrivals could not be loaded"
         tone="warning"
@@ -87,6 +92,7 @@ export function TeamArrivals({
       ) : null}
       {arrivals.divisions.map((division) => {
         const missing = division.teams.filter((team) => team.state !== "here");
+        const draft = missingTeamsMessage(division);
         return (
           <Card key={division.id}>
             <Rise trigger={divisionLine(division)}>
@@ -136,13 +142,14 @@ export function TeamArrivals({
                 {`and ${missing.length - 8} more`}
               </Text>
             ) : null}
-            {division.missingMessage ? (
+            {draft ? (
               <ActionButton
+                hint="Drafts a message to the teams not checked in. Nothing is sent until you send it in Messages."
                 icon="send"
-                label={`Message ${division.name} about check-in`}
+                label={draft.label}
                 onPress={() => {
                   haptics.selection();
-                  setMessage(division);
+                  setMessage({ ...draft, divisionId: division.id });
                 }}
                 testID={`team-arrivals-message-${division.id}`}
               />
@@ -151,7 +158,7 @@ export function TeamArrivals({
         );
       })}
       <ConfirmSheet
-        description={message?.missingMessage ?? ""}
+        description={message?.text ?? ""}
         event="pro.arrival.message_failed"
         onClose={() => setMessage(null)}
         onDone={() =>
@@ -160,16 +167,18 @@ export function TeamArrivals({
           )
         }
         perform={async () => {
-          if (!client || !message?.missingMessage) return;
+          if (!client || !message) return;
           await client.operator.live.messageEntrants.mutate({
             sessionId,
-            divisionId: message.id,
-            text: message.missingMessage,
+            divisionId: message.divisionId,
+            // Only the teams not checked in; the review reaches them alone.
+            ...(message.teamIds ? { teamIds: [...message.teamIds] } : {}),
+            text: message.text,
             kind: "operational",
           });
         }}
         rows={[
-          { label: "To", value: `Everyone entered in ${message?.name ?? ""}` },
+          { label: "To", value: message?.to ?? "" },
           {
             label: "Sends",
             value: "Nothing yet: you review and send it in Messages",
@@ -177,7 +186,7 @@ export function TeamArrivals({
         ]}
         testID="team-arrivals-message-sheet"
         tier={1}
-        title={`Draft a check-in message for ${message?.name ?? "this division"}?`}
+        title={message?.title ?? "Draft a check-in message?"}
         verb="Create the draft"
         visible={message !== null}
       />

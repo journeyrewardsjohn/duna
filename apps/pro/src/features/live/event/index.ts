@@ -4,3 +4,4 @@ export {
   type EventActions,
   type EventViewer,
 } from "./event-roles";
+export { notLiveWords } from "./publish-model";

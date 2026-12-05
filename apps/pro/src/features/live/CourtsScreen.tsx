@@ -73,7 +73,7 @@ import {
   type CourtRow,
 } from "./desk-model";
 import { FindPlayer } from "./FindPlayer";
-import { EventControls } from "./event";
+import { EventControls, notLiveWords } from "./event";
 import { KobHeats, useCompetition } from "./KobHeats";
 import { ChoiceChips, SurfaceTopRow } from "./parts";
 import { TeamArrivals } from "./TeamArrivals";
@@ -713,8 +713,8 @@ export function CourtsScreen({
       <View style={{ gap: tokens.space["4"] }}>
         {desk.event.status === "live" ? null : (
           <Notice
-            text="Close registration, finalize seeds and pools, give every match a time, then publish the event live in Duna HQ. Courts follows the official draw."
-            title="This event is not live yet"
+            testID="courts-not-live"
+            {...notLiveWords(desk.event, desk.can.assignCourts)}
             tone="info"
           />
         )}
@@ -747,6 +747,8 @@ export function CourtsScreen({
         {active === "needs" && desk.can.recordResults
           ? desk.needsDecision.map((match) => (
               <Pressable
+                accessibilityHint="Opens the match to decide its result"
+                accessibilityLabel={`${versus(match)}. ${match.divisionName} ${match.label}.`}
                 accessibilityRole="button"
                 key={match.id}
                 onPress={() => openScore(match.id, true)}
@@ -820,29 +822,59 @@ export function CourtsScreen({
             <Text accessibilityRole="header" variant="phone-heading">
               Waiting for a court
             </Text>
-            {queue.map((entry) => (
-              <View
-                key={entry.match.id}
-                style={[styles.row, { gap: tokens.space["3"] }]}
-              >
-                <Text
-                  style={styles.position}
-                  tabular
-                  tone="text-2"
-                  variant="phone-meta"
+            {queue.map((entry) => {
+              const words = `${entry.match.divisionName} ${entry.match.label}. ${waitingWords(entry, desk)}`;
+              const line = (
+                <>
+                  <Text
+                    style={styles.position}
+                    tabular
+                    tone="text-2"
+                    variant="phone-meta"
+                  >
+                    {String(entry.position)}
+                  </Text>
+                  <View style={styles.flex}>
+                    <Text variant="phone-body" weight={600}>
+                      {versus(entry.match)}
+                    </Text>
+                    <Text tone="text-2" variant="phone-meta">
+                      {words}
+                    </Text>
+                  </View>
+                </>
+              );
+              // A person who keeps score opens the match from its row.
+              return desk.can.score ? (
+                <Pressable
+                  accessibilityHint="Opens the match's score sheet"
+                  accessibilityLabel={`${entry.position}. ${versus(entry.match)}. ${words}`}
+                  accessibilityRole="button"
+                  key={entry.match.id}
+                  onPress={() => {
+                    haptics.selection();
+                    openScore(entry.match.id);
+                  }}
+                  style={({ pressed }) => [
+                    styles.row,
+                    styles.queueRow,
+                    { gap: tokens.space["3"] },
+                    pressed ? PRESSED : null,
+                  ]}
+                  testID={`queue-match-${entry.match.id}`}
                 >
-                  {String(entry.position)}
-                </Text>
-                <View style={styles.flex}>
-                  <Text variant="phone-body" weight={600}>
-                    {versus(entry.match)}
-                  </Text>
-                  <Text tone="text-2" variant="phone-meta">
-                    {`${entry.match.divisionName} ${entry.match.label}. ${waitingWords(entry, desk)}`}
-                  </Text>
+                  {line}
+                  <Icon name="chevron-right" size="inline" tone="text-2" />
+                </Pressable>
+              ) : (
+                <View
+                  key={entry.match.id}
+                  style={[styles.row, { gap: tokens.space["3"] }]}
+                >
+                  {line}
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         ) : null}
         {director && sessionId && !preview ? (
@@ -1065,6 +1097,7 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap" },
   number: { width: 40, alignItems: "center" },
   position: { width: 24, textAlign: "center" },
+  queueRow: { minHeight: 48 },
   scoreBox: { flexDirection: "row", gap: 10 },
   quick: {
     minHeight: 40,
