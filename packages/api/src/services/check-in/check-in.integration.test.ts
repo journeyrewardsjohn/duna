@@ -641,6 +641,29 @@ describe("confirm", () => {
     });
   });
 
+  it("F24: attendance commits, the ledger insert never happens, and the retry that reads checked in repairs the list", async () => {
+    await confirm(frontDesk, booked, target);
+    // A crash between the two commits: attended, missing from the list.
+    await pg.exec(`delete from check_ins`);
+    expect(await count("participation_attendance", `status = 'attended'`)).toBe(
+      1,
+    );
+    const retry = await confirm(frontDesk, booked, target);
+    expect(retry.status).toBe("already-checked-in");
+    expect(await count("check_ins", `person_id = '${booked}'`)).toBe(1);
+    expect(
+      await count("audit_log", "action = 'check-in.ledger_repaired'"),
+    ).toBe(1);
+    // Repeating it writes nothing more.
+    await confirm(frontDesk, booked, target);
+    expect(await count("check_ins")).toBe(1);
+    expect(
+      await count("audit_log", "action = 'check-in.ledger_repaired'"),
+    ).toBe(1);
+    const today = await api(frontDesk).operator.checkIn.today({ at: iso });
+    expect(JSON.stringify(today)).toContain("Group training");
+  });
+
   it("records an event entry through the session writer", async () => {
     const done = await confirm(frontDesk, eventPlayer, {
       kind: "session",
