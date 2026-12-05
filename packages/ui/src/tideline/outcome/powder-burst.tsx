@@ -48,7 +48,8 @@ export interface PowderBurstProps {
  * are readable from the first frame. Under reduced motion it draws one still
  * frame of the cloud at its fullest, softened, and nothing moves.
  *
- * Place it inside a positioned parent; it centres itself on that parent.
+ * It waits until it is on screen before it throws. Place it inside a
+ * positioned parent; it centres itself on that parent.
  */
 export function PowderBurst({
   tone = "golden",
@@ -119,11 +120,29 @@ export function PowderBurst({
       if (elapsed < plan.endsAtMs) frame = requestAnimationFrame(draw);
       else context.clearRect(0, 0, box.width, box.height);
     };
-    const start = setTimeout(() => {
-      frame = requestAnimationFrame(draw);
-    }, delayMs);
+    // A celebration nobody sees is not thrown: the burst waits until the
+    // canvas is on screen (and then for its beat), so a moment below the
+    // fold, or many on one page, costs nothing until it is in view.
+    let start: ReturnType<typeof setTimeout> | undefined;
+    const throwIt = () => {
+      start = setTimeout(() => {
+        frame = requestAnimationFrame(draw);
+      }, delayMs);
+    };
+    let watch: IntersectionObserver | undefined;
+    if (typeof IntersectionObserver === "function") {
+      watch = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        watch?.disconnect();
+        throwIt();
+      });
+      watch.observe(element);
+    } else {
+      throwIt();
+    }
     return () => {
-      clearTimeout(start);
+      watch?.disconnect();
+      if (start !== undefined) clearTimeout(start);
       cancelAnimationFrame(frame);
       context.clearRect(0, 0, box.width, box.height);
     };
