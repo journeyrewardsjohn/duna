@@ -1399,7 +1399,7 @@ short version for the people running an event.
 
 What the approved board and the "Not built" lists still lacked, closed on
 every surface. Server code: `packages/api/src/services/live/publish.ts`,
-`hq.ts`; migration `0141_live_finish` (two columns on `live_event_state`
+`hq.ts`; migration `0142_live_finish` (two columns on `live_event_state`
 and the `schedule-published` notice).
 
 - **Publish the schedule before going live.**
