@@ -11,7 +11,7 @@
 EXTENDS Naturals
 
 CONSTANTS
-  FixWriteOneSwitch,    \* a change writes only the switch it changes
+  FixWriteOneSwitch,    \* a change writes only the switch it changes (as built since F27)
   FixConditionalEta     \* the ETA upsert re-checks the switch in the same statement
 
 Keys == {"eta", "arrival", "nearby"}
