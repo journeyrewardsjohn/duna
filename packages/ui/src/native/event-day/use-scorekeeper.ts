@@ -114,6 +114,8 @@ export interface Scorekeeper {
   readonly canClaim: boolean;
   readonly refusal: RefusalWords | null;
   readonly send: SendState;
+  /** Minutes without signal after which another person may take the turn. */
+  readonly staleAfterMinutes?: number;
   /** A write is on its way: the sheet stays readable and says so. */
   readonly busy: ScorekeeperBusy;
   /** The last write that failed, in words, with its reference. */
@@ -653,7 +655,9 @@ export function useScorekeeper<E extends LogEvent, F>(
     return {
       phase,
       ...(held.failure ? { failure: held.failure } : {}),
-      ...(state ? { match: state.match } : {}),
+      ...(state
+        ? { match: state.match, staleAfterMinutes: state.staleAfterMinutes }
+        : {}),
       teams: {
         a: state ? sideName(state.match.sideA, "Team A") : "Team A",
         b: state ? sideName(state.match.sideB, "Team B") : "Team B",

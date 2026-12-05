@@ -1,5 +1,5 @@
 {
-  "id": "652c5ac2-17af-4ce8-9974-27452f2dbc4c",
+  "id": "7904fdab-6551-4abd-b854-1d2358b24508",
   "prevId": "2398b6b9-757f-422b-829b-c4fe9dc99087",
   "version": "7",
   "dialect": "postgresql",
@@ -27863,6 +27863,90 @@
       },
       "isRLSEnabled": false
     },
+    "public.processor_refunds": {
+      "name": "processor_refunds",
+      "schema": "",
+      "columns": {
+        "stripe_refund_id": {
+          "name": "stripe_refund_id",
+          "type": "varchar(128)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "stripe_payment_intent_id": {
+          "name": "stripe_payment_intent_id",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "varchar(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stated_at": {
+          "name": "stated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "processor_refund_payment_intent_idx": {
+          "name": "processor_refund_payment_intent_idx",
+          "columns": [
+            {
+              "expression": "stripe_payment_intent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "processor_refund_amount_valid": {
+          "name": "processor_refund_amount_valid",
+          "value": "\"processor_refunds\".\"amount_minor\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.professional_event_prediction_history": {
       "name": "professional_event_prediction_history",
       "schema": "",
@@ -30895,6 +30979,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -30992,6 +31082,11 @@
           "name": "refund_records_stripe_refund_id_unique",
           "nullsNotDistinct": false,
           "columns": ["stripe_refund_id"]
+        },
+        "refund_records_idempotency_key_unique": {
+          "name": "refund_records_idempotency_key_unique",
+          "nullsNotDistinct": false,
+          "columns": ["idempotency_key"]
         }
       },
       "policies": {},
@@ -68914,288 +69009,6 @@
         "training_tryout_cancelled_shape": {
           "name": "training_tryout_cancelled_shape",
           "value": "(\"training_tryouts\".\"status\" = 'cancelled') = (\"training_tryouts\".\"cancelled_at\" IS NOT NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.moment_views": {
-      "name": "moment_views",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "moment_key": {
-          "name": "moment_key",
-          "type": "varchar(160)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "surface": {
-          "name": "surface",
-          "type": "varchar(12)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seen_at": {
-          "name": "seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "moment_views_person_key_unique": {
-          "name": "moment_views_person_key_unique",
-          "columns": [
-            {
-              "expression": "person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "moment_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "moment_views_person_id_people_id_fk": {
-          "name": "moment_views_person_id_people_id_fk",
-          "tableFrom": "moment_views",
-          "tableTo": "people",
-          "columnsFrom": ["person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "moment_views_surface_valid": {
-          "name": "moment_views_surface_valid",
-          "value": "\"moment_views\".\"surface\" IN ('player', 'pro', 'hq', 'web')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.outcome_shares": {
-      "name": "outcome_shares",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "token": {
-          "name": "token",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_person_id": {
-          "name": "owner_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by_person_id": {
-          "name": "created_by_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "moment_key": {
-          "name": "moment_key",
-          "type": "varchar(160)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "card": {
-          "name": "card",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "options": {
-          "name": "options",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"showRating\":false,\"hideOpponents\":false}'::jsonb"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_by_person_id": {
-          "name": "revoked_by_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "outcome_shares_token_unique": {
-          "name": "outcome_shares_token_unique",
-          "columns": [
-            {
-              "expression": "token",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "outcome_shares_owner_key_active_unique": {
-          "name": "outcome_shares_owner_key_active_unique",
-          "columns": [
-            {
-              "expression": "owner_person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "moment_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"outcome_shares\".\"revoked_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "outcome_shares_owner_idx": {
-          "name": "outcome_shares_owner_idx",
-          "columns": [
-            {
-              "expression": "owner_person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "outcome_shares_owner_person_id_people_id_fk": {
-          "name": "outcome_shares_owner_person_id_people_id_fk",
-          "tableFrom": "outcome_shares",
-          "tableTo": "people",
-          "columnsFrom": ["owner_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "outcome_shares_created_by_person_id_people_id_fk": {
-          "name": "outcome_shares_created_by_person_id_people_id_fk",
-          "tableFrom": "outcome_shares",
-          "tableTo": "people",
-          "columnsFrom": ["created_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "outcome_shares_organization_id_organizations_id_fk": {
-          "name": "outcome_shares_organization_id_organizations_id_fk",
-          "tableFrom": "outcome_shares",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "outcome_shares_revoked_by_person_id_people_id_fk": {
-          "name": "outcome_shares_revoked_by_person_id_people_id_fk",
-          "tableFrom": "outcome_shares",
-          "tableTo": "people",
-          "columnsFrom": ["revoked_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "outcome_shares_token_shape": {
-          "name": "outcome_shares_token_shape",
-          "value": "\"outcome_shares\".\"token\" ~ '^[A-Za-z0-9_-]{22,64}$'"
-        },
-        "outcome_shares_revocation_valid": {
-          "name": "outcome_shares_revocation_valid",
-          "value": "\"outcome_shares\".\"revoked_by_person_id\" IS NULL OR \"outcome_shares\".\"revoked_at\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false

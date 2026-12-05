@@ -68,7 +68,7 @@ Player (adult, for themselves only: `PARTICIPANT_NOT_ALLOWED` otherwise); webhoo
 1. A held purchase is fulfilled only after its membership order is `paid` (code: `settleMembershipFollowOnOrders` first line).
 2. A hold is never released once its membership order is `paid` (code: `releaseHeldCatalogOrder`).
 3. Credits in a held order cannot be spent elsewhere (enforced by the SQL redemption).
-4. Buyer ends with both or neither. Not enforced: see gaps 1 to 3.
+4. Buyer ends with both or neither. Enforced for the sweep since the F1 fix; gaps 1 to 3 remain for a failed capture.
 
 ## Terminal states
 
@@ -101,7 +101,7 @@ A `hold_status` column on the fulfilment (or a `purchase_holds` table): `held`, 
 1. Membership paid but the held card purchase is lost when capture fails. `settleMembershipFollowOnOrders` calls `captureAuthorizedPaymentIntent` with no error handling; if the authorisation was cancelled by the sweep, or never confirmed, capture throws inside the membership's payment job. Scenario: the 10-minute sweep voids the authorisation of a held order at minute 36 while the membership payment (3-D Secure) completes at minute 37. Buyer has a membership and no booking. Wrong result. Possible, not confirmed.
 2. A throw in settle fails the membership's own webhook job after the membership order is already `paid`; on retry the capture is attempted again and can never succeed. The job ends `failed`. Stuck. Confirmed in code (no catch).
 3. `followOnSettledAt` is written right after requesting capture, before the held order is paid. If the held order's `payment_intent.succeeded` projection fails, the fulfilment says settled while the order is `pending`, and `isHeldForMembership` is now false so no sweep branch treats it as held. Possible.
-4. The sweep's `releaseUnpaidOrder` path leaves neither key set, so `isHeldForMembership` stays true on a cancelled order and `readPaymentOutcome` keeps reconciling it; a later settle writes `followOnSettledAt` onto a cancelled order. Confusing. Confirmed in code.
+4. **Fixed (F1).** The sweep now sends every held purchase, with or without its own card payment, through its membership order: it waits while that payment is pending or payable, completes it when the membership is paid, and releases it (with `followOnReleasedAt`) when the membership ended; settle never marks an ended purchase settled. Tests: `native-checkout.integration.test.ts` "F1: …". Before: the sweep's `releaseUnpaidOrder` path left neither key set, so `isHeldForMembership` stays true on a cancelled order and `readPaymentOutcome` keeps reconciling it; a later settle writes `followOnSettledAt` onto a cancelled order. Confusing. Confirmed in code.
 5. `releaseHeldCatalogOrder` checks "membership order paid?" then voids the intent with no lock; a membership payment landing between the check and the void releases a hold whose membership is paid. Possible race.
 6. Refunding or cancelling the membership later does not touch the purchase that needed it, and refunding the purchase does not touch the membership. No reverse link exists. Confirmed (no code found).
 7. Hosted checkout cannot do a bundle at all (`MEMBERSHIP_REQUIRED`); the web buyer has to buy the membership first. Confusing; by design.

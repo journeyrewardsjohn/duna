@@ -73,7 +73,7 @@ Document: `active` (the only value written), `draft` and `archived` (in the CHEC
 2. A signature names the exact version signed. Schema (`waiver_version_id` not null).
 3. A minor's waiver needs a verified guardian unless the version lets the player acknowledge alone. Code (`executeWaiver`).
 4. One signing action produces one execution. **Not enforced** (gap 4).
-5. "Signed" means the current version. **Only in `documents.ts` and inside `executeWaiver`**; check-in and `activeWaiverExecutionExists` accept any unexpired version (gap 1).
+5. "Signed" means the current version. **Only in `documents.ts` and inside `executeWaiver`**; `activeWaiverExecutionExists` accepts any unexpired version (gap 1); check-in follows the current version and signer roles since the G7 fix.
 
 ## Terminal states
 
@@ -113,8 +113,8 @@ One function `waiverStateFor(person, document, now)` returning `not-required | m
 
 ## Gaps and risks noticed
 
-1. **A new version does not block anyone at the door.** `loadCheckInCandidates` and `activeWaiverExecutionExists` treat any unexpired execution of the document as signed, whatever the version. The audit text for a revision says signers "must assent to this version"; People shows "superseded"; check-in lets them in. Severity: wrong result (legal exposure). Confirmed in code.
-2. **A junior with only half the signatures passes check-in.** The same query ignores `signer_role`: a teen's own acknowledgement without the parent's signature (or the reverse) counts as signed at the desk. Severity: wrong result. Confirmed in code (check-in side); whether `executeWaiver` can record the teen's part first depends on `requires_parent_for_minors`.
+1. **Fixed at check-in (G7).** `loadCheckInCandidates` counts only executions of the current version, by every signer `requiredWaiverSigners` (now shared, `waiver-service.ts`) names for the person. `activeWaiverExecutionExists` (no caller found) still accepts any version. Test: `check-in.integration.test.ts` "G7: …". Was: **A new version does not block anyone at the door.** `loadCheckInCandidates` and `activeWaiverExecutionExists` treat any unexpired execution of the document as signed, whatever the version. The audit text for a revision says signers "must assent to this version"; People shows "superseded"; check-in lets them in. Severity: wrong result (legal exposure). Confirmed in code.
+2. **Fixed at check-in (G7), as gap 1.** Was: **A junior with only half the signatures passes check-in.** The same query ignores `signer_role`: a teen's own acknowledgement without the parent's signature (or the reverse) counts as signed at the desk. Severity: wrong result. Confirmed in code (check-in side); whether `executeWaiver` can record the teen's part first depends on `requires_parent_for_minors`.
 3. **`draft` and `archived` are never written.** `createWaiver` always sets `active`; there is no way to retire a waiver, so an obsolete required waiver blocks check-in until its assignment is removed (assignment removal was not traced). Severity: stuck user. Confirmed (no writer found).
 4. **Signing is not idempotent.** `executeWaiver` inserts without a key or unique constraint; a double tap records two executions and sends one receipt per execution id. Severity: confusing (duplicate evidence). Confirmed in code.
 5. **The signing link carries the subject's person id in the URL** (`subjectPersonId` in the check-in blocker's `url`). Authority is checked on the server, but the id is exposed in a QR on a desk screen. Severity: privacy, low. Confirmed in code.

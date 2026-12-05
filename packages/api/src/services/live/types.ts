@@ -45,6 +45,14 @@ export const LIVE_POLICY = {
    * confirm it, or for the desk.
    */
   officialCapacities: ["staff", "officiating_team"],
+  /**
+   * A score a player or member reported, that nobody disputed, stands by
+   * itself this many minutes after it was reported (`auto-accepted`), so
+   * the bracket moves when the other team has left without confirming.
+   * It moves no Sand Rating. Default chosen for FINDINGS F4; no product
+   * document states a time: the owner to confirm.
+   */
+  reportedResultAcceptMinutes: 30,
   /** A reason a person types is plain text, at most this long. */
   reasonMaximumLength: 280,
 } as const;

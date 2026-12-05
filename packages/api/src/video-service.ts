@@ -108,6 +108,7 @@ import {
 } from "./video-youtube-service";
 import {
   uploaderMayPublishLinkedVideo,
+  videoLinkRelations,
   videoLinksBarredFromPublic,
 } from "./video-link-gate";
 import { loadVisionPlayback } from "./vision-service";
@@ -3504,6 +3505,27 @@ export async function loadVideoPlayback(input: {
     : video.recordingVisibility === "public"
       ? "public"
       : "link-only";
+  if (shareLinkId && video.matchId) {
+    // A camera the club took off the match plays for its owner only: a link
+    // already handed out stops working with it (F19).
+    const relation = (
+      await videoLinkRelations([
+        {
+          key: video.id,
+          videoId: video.id,
+          ownerPersonId: video.ownerPersonId,
+          matchId: video.matchId,
+          eventId: video.eventId,
+        },
+      ])
+    ).get(video.id);
+    if (relation === "removed") {
+      throw new VideoServiceError(
+        "PLAYBACK_FORBIDDEN",
+        "The club removed this camera from the match, so its video no longer plays by link.",
+      );
+    }
+  }
   if (!isOwner && !isLinkedPlayer && !shareLinkId) {
     // "Public" on a video linked to a match or event holds only while its
     // uploader has standing to show it there; otherwise it plays by link.

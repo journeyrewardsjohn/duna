@@ -19,6 +19,7 @@ import type { PremiumStatus } from "../../contracts/premium-iap";
 import { getDunaPlusEntitlement } from "../../membership";
 import { predictionCreditRules } from "../../prediction-market";
 import { appleIapConfigured } from "./config";
+import { webPremiumThatCanBill } from "./double-billing";
 import { loadAppleEntitlementSafely } from "./index";
 
 function hours(seconds: number): string {
@@ -43,6 +44,8 @@ export const PREMIUM_PURCHASE_UNAVAILABLE = {
   not_configured:
     "Buying Premium in the app is not available yet. Nothing can be charged here.",
   adult_required: "Premium can be bought from an adult account.",
+  web_billing:
+    "Your Premium on duna.coach is still set up to bill you (it may be paused or retrying a payment). Buying here as well would charge you twice: update or cancel it on duna.coach first.",
 } as const;
 
 export function premiumPlans(): PremiumStatus["plans"] {
@@ -59,17 +62,25 @@ export async function loadPremiumStatus(input: {
   readonly now: Date;
   readonly environment?: NodeJS.ProcessEnv;
 }): Promise<PremiumStatus> {
-  const [entitlement, apple] = await Promise.all([
+  const [entitlement, apple, webBilling] = await Promise.all([
     getDunaPlusEntitlement(input.personId, input.now),
     process.env.DATABASE_URL
       ? loadAppleEntitlementSafely(input.personId, input.now)
       : Promise.resolve(undefined),
+    // A web subscription that can still bill, even while it gives no
+    // Premium (paused, or a failed payment being retried): an App Store
+    // purchase now would bill twice when it recovers (F9).
+    process.env.DATABASE_URL
+      ? webPremiumThatCanBill(input.personId)
+      : Promise.resolve([]),
   ]);
   const reason = !appleIapConfigured(input.environment)
     ? ("not_configured" as const)
     : !input.adult
       ? ("adult_required" as const)
-      : undefined;
+      : webBilling.length > 0
+        ? ("web_billing" as const)
+        : undefined;
   const changesTo =
     apple?.autoRenew &&
     apple.autoRenewProductId &&

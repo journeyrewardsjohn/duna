@@ -11,8 +11,10 @@
  *   (hosted pages and native sheets), so an old pending order never blocks a
  *   new attempt.
  *
- * Nothing here charges, refunds or transfers money. An order is cancelled
- * only after the processor confirms its payment can no longer be paid.
+ * Nothing here charges or transfers money. An order is cancelled only after
+ * the processor confirms its payment can no longer be paid. The sweep also
+ * ends split court bookings that never filled, and their paid shares are
+ * refunded automatically (split-bookings.ts).
  */
 import {
   catalogFulfillments,
@@ -30,6 +32,7 @@ import {
   settleMembershipFollowOnOrders,
 } from "./catalog-checkout";
 import type { ApiActor } from "./context";
+import { refundUnfilledSplitBookings } from "./split-bookings";
 import {
   getStripeClient,
   isStripeConfigured,
@@ -371,6 +374,8 @@ export async function expireAbandonedCheckouts(input: {
   readonly examined: number;
   readonly expired: number;
   readonly recovered: number;
+  readonly splitBookingsEnded: number;
+  readonly splitSharesRefunded: number;
 }> {
   const database = getDatabase();
   const before = new Date(
@@ -458,9 +463,14 @@ export async function expireAbandonedCheckouts(input: {
   for (const order of candidates) {
     try {
       const details = await fulfillmentDetails(order.id);
-      if (details.awaitingMembershipOrderId && !order.stripePaymentIntentId) {
-        // A held purchase with nothing to void: it ends with its membership
-        // order, or by itself once that was paid and it could not complete.
+      if (details.awaitingMembershipOrderId) {
+        // A purchase held for a membership (with or without an authorised
+        // card payment of its own) is never ended by itself: it is resolved
+        // with its membership order (FINDINGS F1). While that payment is
+        // pending or still payable it waits; the sweep ends the membership
+        // order itself once its own time is up (after making its payment
+        // unpayable), and that releases this purchase with it. A paid
+        // membership completes it; an ended one releases it.
         const membershipOrder = await database.query.orders.findFirst({
           where: eq(orders.id, details.awaitingMembershipOrderId),
         });
@@ -471,6 +481,16 @@ export async function expireAbandonedCheckouts(input: {
             requestId: `sweep:${order.id}`,
             now: input.now,
           });
+          recovered += 1;
+          continue;
+        }
+        if (membershipOrder) {
+          await releaseMembershipFollowOnOrders({
+            membershipOrderId: membershipOrder.id,
+            now: input.now,
+          });
+          expired += 1;
+          continue;
         }
       }
       if (
@@ -516,10 +536,21 @@ export async function expireAbandonedCheckouts(input: {
       report(error, { event: "checkout.sweep_failed" });
     }
   }
+  const split = await refundUnfilledSplitBookings({
+    now: input.now,
+    graceMinutes: input.graceMinutes,
+  });
   log.info("checkout.sweep", {
     examined: candidates.length,
     expired,
     recovered,
+    splitRefunds: split.refundedShares,
   });
-  return { examined: candidates.length, expired, recovered };
+  return {
+    examined: candidates.length,
+    expired,
+    recovered,
+    splitBookingsEnded: split.bookings,
+    splitSharesRefunded: split.refundedShares,
+  };
 }

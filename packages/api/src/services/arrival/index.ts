@@ -276,8 +276,10 @@ export async function setLocationPreference(input: {
     })
     .onConflictDoUpdate({
       target: locationPreferences.personId,
+      // Only the switch being changed: a change made by someone else at the
+      // same moment (a guardian and the junior) is never written back (F27).
       set: {
-        ...next,
+        [input.key]: input.value,
         updatedByPersonId: input.actor.personId,
         updatedAt: input.now,
       },

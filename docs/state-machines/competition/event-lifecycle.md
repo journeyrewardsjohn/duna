@@ -79,7 +79,7 @@ Readers: `services/live/model.ts` `eventPhase` (upcoming / live / finished / con
 3. `writePrizeAwards`: `fixPools`, load non-void earlier awards, insert one award per placed team (carrying `marked_paid`, flagging `paid_before_correction`), then void every earlier row except a paid one with no successor.
 4. `audit`, `bumpRevision`. Commit. Then `queueLiveNotices("final-placing")` and `deliverQuietly` outside the transaction.
 
-`reopenResults`, one transaction: `FOR UPDATE` session; read `live_event_state` and `sessions.status`; `setFinished` clears `results_confirmed_at` (and `finished_at` when `resumePlay`); `UPDATE sessions SET status='live'` when `resumePlay`; audit. **No write to `live_final_results` or `live_prize_awards`.**
+`reopenResults`, one transaction: `FOR UPDATE` session; read `live_event_state` and `sessions.status`; `setFinished` clears `results_confirmed_at` (and `finished_at` when `resumePlay`); `UPDATE sessions SET status='live'` when `resumePlay`; audit. **No write to `live_final_results` or `live_prize_awards`.** Since the F18 fix the standing owed awards are on hold while results are open: derived (`prizes.ts` `prizeAwardOnHold`: owed, and its results version is not the current confirmed one), shown to staff as `onHold`, and `markPrizeAward` refuses to mark such an award paid, under the same session `FOR UPDATE` lock.
 
 ## Who may cause each transition
 
@@ -135,7 +135,7 @@ One stored column `event_stage` ∈ {draft, published, registration_closed, seed
 
 ## Gaps and risks noticed
 
-1. **Reopening does not reverse prize awards.** `reopenResults` writes nothing to `live_prize_awards`; awards of the reopened version stay `owed` / `marked_paid` and `markPrizeAward` only refuses `void`. Scenario: owner reopens to fix a final, the desk pays the old champion from the still-"owed" list before results are confirmed again. Money (records only; Duna moves none). Confirmed in code.
+1. **Fixed (F18).** An owed award of reopened (or replaced) results is on hold and cannot be marked paid; test `live-prizes.integration.test.ts` "F18: the owner reopens results …". Event.tla as-built configs now use `FixReopenFreezesAwards`. Was: **Reopening does not reverse prize awards.** `reopenResults` writes nothing to `live_prize_awards`; awards of the reopened version stay `owed` / `marked_paid` and `markPrizeAward` only refuses `void`. Scenario: owner reopens to fix a final, the desk pays the old champion from the still-"owed" list before results are confirmed again. Money (records only; Duna moves none). Confirmed in code.
 2. **Finish races a scoring claim.** `finishEvent` locks the session row; `claimScoring` locks only the match row and reads `finishedAt` without it. Scenario: a claim that started just before the finish commits a `live` match and a new scorekeeper into a finished event; every later point is refused (`scorekeeperGate` → `event_finished`) and `confirmResults` does not check `inPlay`, so results can be confirmed with a match still `live`. Stuck user / wrong result. Possible, not confirmed.
 3. **`weather-hold` is unreachable.** No code writes it (`rg` over `packages/api/src`, `apps`); 14 readers treat it as live. Dead state; a rain delay has no representation. Confirming. Confirmed in code.
 4. **`not-finished` ("stopped") is unreachable**, yet finish says "End or stop them". A match abandoned in play can only be closed by entering a result or a forfeit. Stuck user. Confirmed in code.

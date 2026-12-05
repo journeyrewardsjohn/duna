@@ -1,24 +1,24 @@
 # module	config	expected	finding	what it checks
 CheckoutBundle	bundle-card-asbuilt-safe	pass	-	As built, card: credits conserved, a hold is never released once the membership is paid, a paid purchase keeps its place
-CheckoutBundle	bundle-card-asbuilt-both-or-neither	violates:BothOrNeither	F1	As built, card: buyer ends with both or neither
-CheckoutBundle	bundle-card-asbuilt-settled-alive	violates:SettledMeansAlive	F1	As built, card: a purchase marked settled is alive
-CheckoutBundle	bundle-card-asbuilt-held-resolves	violates:HeldResolves	F1	As built, card: every hold is eventually completed or released
-CheckoutBundle	bundle-card-asbuilt-delivers	violates:PaidMembershipDelivers	F1	As built, card: a paid membership eventually delivers the purchase
+CheckoutBundle	bundle-card-asbuilt-both-or-neither	pass	F1 (fixed)	As built, card: buyer ends with both or neither
+CheckoutBundle	bundle-card-asbuilt-settled-alive	pass	F1 (fixed)	As built, card: a purchase marked settled is alive
+CheckoutBundle	bundle-card-asbuilt-held-resolves	pass	F1 (fixed)	As built, card: every hold is eventually completed or released
+CheckoutBundle	bundle-card-asbuilt-delivers	pass	F1 (fixed)	As built, card: a paid membership eventually delivers the purchase
 CheckoutBundle	bundle-card-fixed	pass	-	Fixed, card: all safety and liveness
 CheckoutBundle	bundle-credit-asbuilt-safe	pass	-	As built, credits: all safety
 CheckoutBundle	bundle-credit-asbuilt-liveness	violates:HeldResolves	F22	As built, credits: every hold resolves (crash between refund and key)
 CheckoutBundle	bundle-credit-fixed	pass	-	Fixed, credits: all safety and liveness
 CheckoutHosted	hosted-asbuilt-type	pass	-	As built: types
-CheckoutHosted	hosted-asbuilt-dead-order	violates:NoMoneyOnADeadOrder	F2	As built: no money held for a failed or cancelled order (decline, then a second card)
-CheckoutHosted	hosted-asbuilt-paid-stays	violates:PaidStaysPaid	F12	As built: a late failed / expired webhook never ends a paid order
-CheckoutHosted	hosted-asbuilt-liveness	violates:ChargeResolves	F2	As built: every charge is applied or returned
-CheckoutHosted	hosted-hold-asbuilt-liveness	violates:ChargeResolves	F3	Court hold, webhook fixes on, no automatic refund: a payment after the hold lapsed
+CheckoutHosted	hosted-asbuilt-dead-order	pass	F2 (fixed)	As built: no money held for a failed or cancelled order (decline, then a second card)
+CheckoutHosted	hosted-asbuilt-paid-stays	pass	F12 (fixed)	As built: a late failed / expired webhook never ends a paid order
+CheckoutHosted	hosted-asbuilt-liveness	pass	F2 (fixed)	As built: every charge is applied or returned
+CheckoutHosted	hosted-hold-asbuilt-liveness	pass	F3 (fixed)	Court hold as built: a payment after the hold lapsed is applied (hold re-taken) or refunded
 CheckoutHosted	hosted-fixed	pass	-	Fixed: all safety and liveness, with a court hold
 Premium	premium-asbuilt-safe	pass	-	As built: entitlement iff a stored source; environment rules; Apple row converges under reordered and duplicated notices; no access after a delivered refund
 Premium	premium-noguard-apple	violates:AppleConverges	-	Control: without the signed-date guard the Apple row does not converge (shows the guard is doing the work)
 Premium	premium-asbuilt-web-order	violates:WebConverges	F8	As built: the web row converges under reordered events
-Premium	premium-asbuilt-billed-twice	violates:NeverBilledTwice	F9	As built: never billed by Apple and the web at once
-Premium	premium-asbuilt-lost-renewal	violates:PayingAppleGetsPremium	F10	As built: a paying Apple subscriber eventually has Premium (a notice can be lost)
+Premium	premium-asbuilt-billed-twice	pass	F9	As built (F9 fixed: each side refuses while the other can still bill; a new web subscription is its own row): never billed by Apple and the web at once
+Premium	premium-asbuilt-lost-renewal	pass	F10	As built (F10 fixed: an hourly job re-reads from Apple every subscription not known ended whose end has passed or is within a day): a paying Apple subscriber eventually has Premium (a notice can be lost)
 Premium	premium-fixed	pass	-	Fixed: all safety and liveness
 Premium	premium-env-production-on-production-sandbox-TRUE	pass	-	Environment rules: production purchase, production deployment, sandbox allowed TRUE
 Premium	premium-env-production-on-production-sandbox-FALSE	pass	-	Environment rules: production purchase, production deployment, sandbox allowed FALSE
@@ -28,10 +28,10 @@ Premium	premium-env-sandbox-on-production-sandbox-TRUE	pass	-	Environment rules:
 Premium	premium-env-sandbox-on-production-sandbox-FALSE	pass	-	Environment rules: sandbox purchase, production deployment, sandbox allowed FALSE
 Premium	premium-env-sandbox-on-preview-sandbox-TRUE	pass	-	Environment rules: sandbox purchase, preview deployment, sandbox allowed TRUE
 Premium	premium-env-sandbox-on-preview-sandbox-FALSE	pass	-	Environment rules: sandbox purchase, preview deployment, sandbox allowed FALSE
-Premium	premium-asbuilt-billed-twice-pastdue	violates:NeverBilledTwice	F9	As built, one Apple change only: the web card fails, the app sells Premium, the web retry succeeds
+Premium	premium-asbuilt-billed-twice-pastdue	pass	F9	As built (F9 fixed), one Apple change only: the web card fails; the app no longer sells Premium while the web retry can still succeed
 Scoring	scoring-asbuilt-safe	pass	-	As built: types (one holder by construction of the single claim transaction)
-Scoring	scoring-asbuilt-holder	violates:OnlyHolderAppends	F13	As built: only the holder's points land (gate and insert are separate)
-Scoring	scoring-asbuilt-removed	violates:RemovedStaysOut	F6	As built: a removed scorekeeper stays out until they claim again
+Scoring	scoring-asbuilt-holder	violates:OnlyHolderAppends	F13	As built (F6 fixed): only the holder's points land (gate and insert are separate)
+Scoring	scoring-asbuilt-removed	pass	F6	As built (F6 fixed: a send never claims): a removed scorekeeper stays out until they claim again
 Scoring	scoring-asbuilt-double-count	violates:ServerNeverAhead	F7	Override as built (other two fixes on): a point is never counted twice
 Scoring	scoring-asbuilt-put-aside	violates:NothingPutAside	F5	As built: no recorded point is thrown away (stale takeover while offline)
 Scoring	scoring-fixed	pass	-	Fixed: holder-only appends, removal sticks, no double count, quiet means right
@@ -39,7 +39,7 @@ Scoring	scoring-fixed-put-aside	violates:NothingPutAside	F5	Fixed flags do NOT s
 Bracket	bracket-asbuilt-safe	pass	-	As built: a decided final was won by a team that played it
 Bracket	bracket-asbuilt-winners	violates:FinalHasTheWinners	F14	As built: a final in play has the winners on record unless a person let it stand
 Bracket	bracket-asbuilt-seating	violates:BothDecidedSeatsTheFinal	F11	As built: both semi-finals decided leads to a seated final
-Bracket	bracket-asbuilt-reported	violates:ReportedResolves	F4	As built: a player-reported score is eventually resolved without a person
+Bracket	bracket-asbuilt-reported	pass	F4	As built (F4 fixed: the event-operations cron accepts an undisputed reported score after 30 minutes): a player-reported score is eventually resolved without a person
 Bracket	bracket-fixed	pass	-	Fixed: all safety and liveness
 Session	session-asbuilt-safe	pass	-	As built: capacity never exceeded; a cancelled session refunds everyone
 Session	session-asbuilt-offers	violates:OffersFit	F15	As built: places taken plus places offered fit the capacity (two offer runs at once)
@@ -49,22 +49,22 @@ Session	session-fixed-one-place	pass	-	Fixed, one place and three people: all sa
 Event	event-asbuilt-safe	pass	-	As built: a draft has no entries; play needs the full field; one award per team and version
 Event	event-asbuilt-finished-quiet	violates:FinishedIsQuiet	F17	As built: a finished event has no scorekeeper and no match in play (claim races finish)
 Event	event-asbuilt-confirmed-decided	violates:ConfirmedIsDecided	F17	As built: results are never confirmed with a match in play
-Event	event-asbuilt-owed	violates:OwedMeansConfirmed	F18	As built: only current, confirmed results are owed a prize (reopen)
-Event	event-asbuilt-paid	violates:NeverPaidOnOpenResults	F18	As built: a prize is never marked paid on reopened results
+Event	event-asbuilt-owed	pass	F18	As built (F18 fixed: reopen puts the standing awards on hold): only current, confirmed results are owed a prize
+Event	event-asbuilt-paid	pass	F18	As built (F18 fixed: an award on hold cannot be marked paid): a prize is never marked paid on reopened results
 Event	event-fixed	pass	-	Fixed: all safety
 Streams	streams-asbuilt-safe	pass	-	As built: a hidden stream is not listed; a lost camera is never stuck as lost
 Streams	streams-asbuilt-recovers	violates:LostNeverRecovers	-	Control: a lost camera CAN become live again (the violation is the witness)
-Streams	streams-asbuilt-removed	violates:RemovedShowsNowhere	F19	As built: a removed camera is shown nowhere (share links)
-Streams	streams-asbuilt-lapsed-fan	violates:LapsedFanNotPublic	F20	As built: a fan's camera is public only while Premium is active
+Streams	streams-asbuilt-removed	pass	F19	As built (F19 fixed: a share link no longer plays a removed camera): a removed camera is shown nowhere
+Streams	streams-asbuilt-lapsed-fan	pass	F20	As built (F20 fixed: the stream list re-checks the fan's Premium when read): a fan's camera is public only while Premium is active
 Streams	streams-asbuilt-deleted	violates:DeletedStaysDeleted	F21	As built: a deleted video stays deleted (late provider webhook)
 Streams	streams-asbuilt-dead	violates:DeadIsEnded	F23	As built: a dead camera's row is eventually ended (no job)
 Streams	streams-fixed	pass	-	Fixed, fan adder: all safety and liveness
 Streams	streams-fixed-player	pass	-	Fixed, player adder: all safety and liveness
 CheckIn	checkin-asbuilt-safe	pass	-	As built: nobody owing money is checked in without a desk override; attended means checked in
-CheckIn	checkin-asbuilt-ledger	violates:LedgerMatchesAttendance	F24	As built: the check-in ledger and attendance agree (crash between the two commits)
+CheckIn	checkin-asbuilt-ledger	pass	F24	As built (F24 fixed by repair: the "already checked in" path writes a missing ledger row): after a crash between the two commits the next attempt for that person completes the list (one commit for both, LedgerMatchesAttendance, is checked only in checkin-fixed)
 CheckIn	checkin-asbuilt-cancelled	violates:CancelledStaysCancelled	F25	As built: a cancelled booking is never checked in
-CheckIn	checkin-asbuilt-self-window	violates:SelfOnlyInTheWindow	F26	As built: self check-in only inside the window (back-dated scan time)
+CheckIn	checkin-asbuilt-self-window	pass	F26	As built (F26 fixed: self check-in uses the server's time): self check-in only inside the window
 CheckIn	checkin-fixed	pass	-	Fixed: all safety
-Arrival	arrival-asbuilt-switches	violates:EveryChangeSticks	F27	As built: two switch changes at once both stick
+Arrival	arrival-asbuilt-switches	pass	F27	As built (F27 fixed: a change writes only its own switch): two switch changes at once both stick
 Arrival	arrival-asbuilt-eta	violates:OffMeansDeleted	F28	ETA as built: sharing off leaves nothing shared
 Arrival	arrival-fixed	pass	-	Fixed: all safety

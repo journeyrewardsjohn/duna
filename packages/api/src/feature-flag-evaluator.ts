@@ -108,6 +108,8 @@ const loadRowsFromDatabase: FeatureFlagRowLoader = async ({
 type CachedRows = Promise<readonly FeatureFlagRow[] | null>;
 const requestCache = new WeakMap<object, Map<string, CachedRows>>();
 let failureLogged = false;
+/** The last rows read per organization scope ("" for none), per instance. */
+const lastKnownRows = new Map<string, readonly FeatureFlagRow[]>();
 
 function loadRowsSafely(
   scope: FeatureFlagScope,
@@ -121,12 +123,24 @@ function loadRowsSafely(
   const cached = perRequest?.get(cacheKey);
   if (cached) return cached;
   let pending: CachedRows;
+  // A failed read serves the last values this instance read for the scope,
+  // so a switch that was turned off stays off while the table cannot be
+  // read (FINDINGS G9). Only an instance that never read them falls back to
+  // the registry defaults.
+  const lastKnown = () => lastKnownRows.get(cacheKey) ?? null;
   try {
-    pending = Promise.resolve(
-      loader({ organizationId: scope.organizationId }),
-    ).catch(logFailure);
+    pending = Promise.resolve(loader({ organizationId: scope.organizationId }))
+      .then((rows) => {
+        lastKnownRows.set(cacheKey, rows);
+        return rows;
+      })
+      .catch((error: unknown) => {
+        logFailure(error);
+        return lastKnown();
+      });
   } catch (error) {
-    pending = Promise.resolve(logFailure(error));
+    logFailure(error);
+    pending = Promise.resolve(lastKnown());
   }
   perRequest?.set(cacheKey, pending);
   return pending;
@@ -146,6 +160,7 @@ function logFailure(error: unknown): null {
 /** Test helper: lets a test observe the log-once behaviour again. */
 export function resetFeatureFlagFailureLogForTests(): void {
   failureLogged = false;
+  lastKnownRows.clear();
 }
 
 /**

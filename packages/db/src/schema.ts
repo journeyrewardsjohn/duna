@@ -9205,6 +9205,12 @@ export const refundRecords = pgTable(
     initiatedByPersonId: uuid("initiated_by_person_id")
       .notNull()
       .references(() => people.id),
+    /**
+     * Written with the record, before the processor is asked, and sent as
+     * the processor's idempotency key: a crash after the call is resumed by
+     * the same key and never refunds twice (FINDINGS G2).
+     */
+    idempotencyKey: varchar("idempotency_key", { length: 160 }).unique(),
     createdAt,
     updatedAt,
   },
@@ -9230,6 +9236,38 @@ export const refundRecords = pgTable(
       "refund_record_status_valid",
       sql`${table.status} IN ('pending', 'succeeded', 'failed', 'reversed')`,
     ),
+  ],
+);
+
+/**
+ * Every refund the processor reports, one row per refund id, with the
+ * amount and status it last stated (FINDINGS G2). A payment's refunded total
+ * is the sum of these rows, so repeated or reordered refund events, partial
+ * refunds and refunds made outside Duna all add up exactly once.
+ */
+export const processorRefunds = pgTable(
+  "processor_refunds",
+  {
+    stripeRefundId: varchar("stripe_refund_id", { length: 128 }).primaryKey(),
+    stripePaymentIntentId: varchar("stripe_payment_intent_id", {
+      length: 128,
+    }).notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    currency: varchar("currency", { length: 3 }).notNull(),
+    status: varchar("status", { length: 24 }).notNull(),
+    /** The processor's event time of the last change applied. */
+    statedAt: timestamp("stated_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    index("processor_refund_payment_intent_idx").on(
+      table.stripePaymentIntentId,
+    ),
+    check("processor_refund_amount_valid", sql`${table.amountMinor} >= 0`),
   ],
 );
 
