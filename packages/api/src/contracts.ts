@@ -7417,6 +7417,20 @@ export const courtCheckoutQuoteSchema = z.object({
   priceKind: z.enum(["base", "public", "member"]),
   memberRateApplied: z.boolean(),
   dunaPlusApplied: z.boolean(),
+  /**
+   * Shared payment: whether the club offers it, the most the owner could be
+   * charged for unpaid shares, the deadline and the words to agree to.
+   */
+  sharedPayment: z
+    .object({
+      offered: z.boolean(),
+      capMinor: z.number().int().nonnegative(),
+      shareDeadlineAt: z.iso.datetime(),
+      consentText: z.string(),
+      graceHours: z.number().int(),
+      balanceOwedMinor: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 
 export const courtCheckoutStatusSchema = z.object({
@@ -7585,6 +7599,14 @@ export const courtBookingInviteSummarySchema = z.object({
   policy: courtCancellationPolicySchema,
   currency: currencySchema,
   available: z.boolean(),
+  /** Present for a booking under the owner guarantee. */
+  sharedPayment: z
+    .object({
+      shareDeadlineAt: z.iso.datetime(),
+      latePayUntil: z.iso.datetime(),
+      afterDeadline: z.boolean(),
+    })
+    .optional(),
 });
 
 export type CourtBookingInventory = z.infer<typeof courtBookingInventorySchema>;

@@ -146,6 +146,13 @@ import {
   trainingTeamsOperatorRouter,
   trainingTeamsPlayerRouter,
 } from "./routers/training-teams";
+import {
+  sharedBookingTrpcError,
+  sharedBookingsOperatorRouter,
+  whoStillOwesProcedure,
+  sharedBookingsPlayerRouter,
+} from "./routers/shared-bookings";
+import { SharedBookingError } from "./services/shared-bookings/errors";
 import { invitesPlayerRouter } from "./routers/invites";
 import {
   connectOperatorRouter,
@@ -1614,6 +1621,9 @@ function throwDomainError(error: unknown): never {
             ? "INTERNAL_SERVER_ERROR"
             : "PRECONDITION_FAILED";
     throw new TRPCError({ code, message: error.message, cause: error });
+  }
+  if (error instanceof SharedBookingError) {
+    throw sharedBookingTrpcError(error);
   }
   if (error instanceof CourtCheckoutError) {
     const code =
@@ -8009,6 +8019,12 @@ const playerRouter = router({
         inviteDelivery: z.enum(["duna", "self"]).default("duna"),
         expectedPayNowMinor: z.number().int().nonnegative(),
         expectedTotalMinor: z.number().int().nonnegative(),
+        ownerGuarantee: z
+          .object({
+            accepted: z.boolean(),
+            capMinor: z.number().int().nonnegative(),
+          })
+          .optional(),
         policyAccepted: z.boolean(),
         policyFullScrollConfirmed: z.boolean(),
         successUrl: z.url(),
@@ -8038,6 +8054,8 @@ const playerRouter = router({
               inviteDelivery: input.inviteDelivery,
               expectedPayNowMinor: input.expectedPayNowMinor,
               expectedTotalMinor: input.expectedTotalMinor,
+              ownerGuarantee: input.ownerGuarantee,
+              billingAddress: input.billingAddress,
               policyAccepted: input.policyAccepted,
               policyFullScrollConfirmed: input.policyFullScrollConfirmed,
               successUrl: input.successUrl,
@@ -8204,6 +8222,8 @@ const playerRouter = router({
     .input(
       z.object({
         inviteToken: z.string().uuid(),
+        paymentSurface: z.enum(["hosted", "native"]).default("hosted"),
+        billingAddress: billingAddressSchema.optional(),
         policyAccepted: z.boolean(),
         policyFullScrollConfirmed: z.boolean(),
         successUrl: z.url(),
@@ -8223,6 +8243,8 @@ const playerRouter = router({
             return await startParticipantShareCheckout({
               actor: ctx.actor!,
               inviteToken: input.inviteToken,
+              paymentSurface: input.paymentSurface,
+              billingAddress: input.billingAddress,
               policyAccepted: input.policyAccepted,
               policyFullScrollConfirmed: input.policyFullScrollConfirmed,
               successUrl: input.successUrl,
@@ -8951,6 +8973,7 @@ const playerRouter = router({
   arrival: arrivalPlayerRouter,
   // TEAMS-A: tryout sign-up, results (the reveal), team page, notices.
   trainingTeams: trainingTeamsPlayerRouter,
+  sharedBookings: sharedBookingsPlayerRouter,
   // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
   premium: premiumIapPlayerRouter,
   // CONNECT: club websites the member is signed in to, and what a club
@@ -14592,6 +14615,9 @@ const operatorRouter = router({
   arrival: arrivalOperatorRouter,
   // TEAMS-A: tryouts, the team builder, publishing, Pro's My teams.
   trainingTeams: trainingTeamsOperatorRouter,
+  sharedBookings: sharedBookingsOperatorRouter,
+  // Flat, so Ask Duna can read it ("who still owes for tonight?").
+  whoStillOwes: whoStillOwesProcedure,
 });
 
 const agentConfirmationSchema = z.object({

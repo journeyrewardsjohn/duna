@@ -153,4 +153,6 @@ export const ASK_DUNA_CAPABILITIES = new Set([
   "generateSchedule",
   "proposeLeague",
   "proposeMessage",
+  // Shared bookings: who has and has not paid their share, and balances owed.
+  "whoStillOwes",
 ]);
