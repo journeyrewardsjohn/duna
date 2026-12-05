@@ -33,7 +33,7 @@ import { runWithWatchdog, settleValues } from "../motion/watchdog";
 import { useTheme } from "../theme/ThemeProvider";
 import type { NativeColors } from "../tokens";
 import { Text } from "../type/Text";
-import { PowderBurst } from "./PowderBurst";
+import { PowderBurst, type PowderAmount } from "./PowderBurst";
 
 export type MedalSize = "sm" | "md" | "lg";
 const MEDAL: Record<MedalSize, number> = { sm: 32, md: 48, lg: 76 };
@@ -158,6 +158,8 @@ export interface PodiumProps {
   /** Powder over 1st as the podium lands. Default true. */
   readonly celebrate?: boolean;
   readonly powderTone?: PowderTone;
+  /** How much powder over 1st. Default a burst. */
+  readonly powderAmount?: PowderAmount;
   /** False: the finished podium, nothing moves. */
   readonly play?: boolean;
   readonly trigger?: unknown;
@@ -183,6 +185,7 @@ export function Podium({
   provisionalNote = "Places are not final yet.",
   celebrate = true,
   powderTone = "salt",
+  powderAmount = "burst",
   play = true,
   trigger,
   onLanded,
@@ -260,6 +263,7 @@ export function Podium({
               >
                 {celebrate && step === 1 ? (
                   <PowderBurst
+                    amount={powderAmount}
                     delay={PODIUM_TIMING.powder}
                     play={play}
                     size={260}

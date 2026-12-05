@@ -223,6 +223,9 @@ importers:
       expo-auth-session:
         specifier: ~58.0.20
         version: 58.0.20(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
+      expo-battery:
+        specifier: ~58.0.4
+        version: 58.0.4(expo@58.1.0)(react@19.3.0)
       expo-build-properties:
         specifier: ~58.0.12
         version: 58.0.12(expo@58.1.0)
@@ -407,6 +410,9 @@ importers:
       expo-auth-session:
         specifier: ~58.0.20
         version: 58.0.20(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
+      expo-battery:
+        specifier: ~58.0.4
+        version: 58.0.4(expo@58.1.0)(react@19.3.0)
       expo-build-properties:
         specifier: ~58.0.12
         version: 58.0.12(expo@58.1.0)
@@ -619,6 +625,9 @@ importers:
       react-dom:
         specifier: ^19.2.8
         version: 19.2.8(react@19.2.8)
+      sharp:
+        specifier: 0.35.3
+        version: 0.35.3(@types/node@26.1.2)
       stripe:
         specifier: ^22.4.0
         version: 22.4.0(@types/node@26.1.2)
@@ -6165,6 +6174,12 @@ packages:
     peerDependencies:
       react: '*'
       react-native: '*'
+
+  expo-battery@58.0.4:
+    resolution: {integrity: sha512-yX5n2pAUxY95wfL1CU20E5ZDoIA8P8qV1vMf6yZ6e31gMAUEBSpSbnjKJiA5hflIhWg2V3NsnrDSQGXXXJS43Q==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
 
   expo-build-properties@58.0.12:
     resolution: {integrity: sha512-Wrs1X1iz0kigrBBDs3qILxvXmANccvbsjpR937KqX0Qq7ON6ISk2uJyfz7Tb7/GFhDuJ6MAfW0jR+oryYdOhcg==}
@@ -15946,6 +15961,11 @@ snapshots:
       - expo
       - supports-color
       - typescript
+
+  expo-battery@58.0.4(expo@58.1.0)(react@19.3.0):
+    dependencies:
+      expo: 58.1.0(@babel/core@7.29.7)(@expo/dom-webview@58.0.2)(bufferutil@4.1.0)(expo-widgets@58.0.30)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.2(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7)(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
+      react: 19.3.0
 
   expo-build-properties@58.0.12(expo@58.1.0):
     dependencies:

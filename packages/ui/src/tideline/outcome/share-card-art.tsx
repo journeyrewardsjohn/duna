@@ -40,30 +40,124 @@ export const SHARE_CARD_COLOURS = {
 
 export const SHARE_CARD_SIZE = {
   story: { width: 1080, height: 1920 },
+  square: { width: 1080, height: 1080 },
   link: { width: 1200, height: 630 },
 } as const;
 
 const K = SHARE_CARD_COLOURS;
-const flex = (style: CSSProperties): CSSProperties => ({
-  display: "flex",
-  ...style,
-});
+/**
+ * Every box is a flex box. A style whose value is `undefined` is left out:
+ * the image renderer reads each value as text and fails on a missing one.
+ */
+const flex = (style: CSSProperties): CSSProperties =>
+  Object.fromEntries(
+    Object.entries({ display: "flex", ...style }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  ) as CSSProperties;
 
 export interface ShareCardArtProps {
   card: ShareCard;
-  format?: "story" | "link";
+  format?: ShareCardFormat;
   /** Draw at a fraction of the image's size (the in-app preview). */
   scale?: number;
+  /**
+   * The powder cloud behind the card: how far through its bloom it is, 0 to
+   * 1. A still card is drawn at `POWDER_STILL`; the animated card steps it.
+   * Leave it out for no cloud (a loss, a quiet place).
+   */
+  powder?: number;
+  /** A club's colour as one of the cloud's tones. Solar is never passed. */
+  tone?: string;
+}
+
+export type ShareCardFormat = keyof typeof SHARE_CARD_SIZE;
+
+/** Where a still card stops the cloud: bloomed, not yet thinning. */
+export const POWDER_STILL = 0.42;
+
+/** The cloud's puffs: angle (deg), reach, size and tone, fixed so it never jumps. */
+const PUFFS = [
+  { a: -150, r: 0.3, s: 0.62, t: 0 },
+  { a: -95, r: 0.36, s: 0.7, t: 1 },
+  { a: -40, r: 0.32, s: 0.58, t: 2 },
+  { a: 20, r: 0.26, s: 0.5, t: 3 },
+  { a: 160, r: 0.24, s: 0.52, t: 1 },
+  { a: 95, r: 0.18, s: 0.44, t: 0 },
+  { a: -120, r: 0.5, s: 0.4, t: 3 },
+  { a: -60, r: 0.52, s: 0.42, t: 0 },
+] as const;
+
+function PowderStill({
+  width,
+  height,
+  cx,
+  cy,
+  progress,
+  tone,
+}: {
+  width: number;
+  height: number;
+  cx: number;
+  cy: number;
+  progress: number;
+  tone?: string;
+}) {
+  const p = Math.min(1, Math.max(0, progress));
+  // Out fast, then drift; thin to nothing over the last half.
+  const reach = 1 - Math.pow(1 - p, 3);
+  const fade = p < 0.45 ? Math.min(1, p / 0.12) : Math.max(0, 1 - (p - 0.45) / 0.55);
+  const tones = [K.dune, K.hardwood, tone ?? K.glow, K.salt];
+  const base = Math.min(width, height);
+  return (
+    <div
+      style={flex({
+        position: "absolute",
+        left: 0,
+        top: 0,
+        width,
+        height,
+      })}
+    >
+      {PUFFS.map((puff, index) => {
+        const size = base * puff.s * (0.55 + 0.6 * reach);
+        const angle = (puff.a * Math.PI) / 180;
+        const x = cx + Math.cos(angle) * base * puff.r * reach - size / 2;
+        const y =
+          cy + Math.sin(angle) * base * puff.r * reach - size / 2 - base * 0.05 * p;
+        const colour = tones[puff.t]!;
+        return (
+          <div
+            key={index}
+            style={flex({
+              position: "absolute",
+              left: x,
+              top: y,
+              width: size,
+              height: size,
+              borderRadius: "50%",
+              opacity: fade * (puff.t === 3 ? 0.34 : 0.5),
+              backgroundImage: `radial-gradient(circle at 50% 50%, ${colour} 0%, ${colour}99 28%, ${colour}00 68%)`,
+            })}
+          />
+        );
+      })}
+    </div>
+  );
 }
 
 export function ShareCardArt({
   card,
   format = "story",
   scale = 1,
+  powder,
+  tone,
 }: ShareCardArtProps) {
   const size = SHARE_CARD_SIZE[format];
-  const story = format === "story";
-  const u = (px: number) => px * scale * (story ? 1 : 0.62);
+  // The square card is the story card's layout, set smaller.
+  const story = format !== "link";
+  const u = (px: number) =>
+    px * scale * (format === "story" ? 1 : format === "square" ? 0.56 : 0.62);
   return (
     <div
       style={flex({
@@ -81,8 +175,19 @@ export function ShareCardArt({
         backgroundImage: `radial-gradient(circle at 50% ${story ? "34%" : "50%"}, ${K.glow} 0%, ${K.deep} 38%, ${K.ground} 72%)`,
         fontFamily: "Geist, system-ui, sans-serif",
         overflow: "hidden",
+        position: "relative",
       })}
     >
+      {powder === undefined ? null : (
+        <PowderStill
+          cx={size.width * scale * (story ? 0.5 : 0.72)}
+          cy={size.height * scale * (story ? 0.42 : 0.5)}
+          height={size.height * scale}
+          progress={powder}
+          tone={tone}
+          width={size.width * scale}
+        />
+      )}
       <div
         style={flex({
           flexDirection: "column",

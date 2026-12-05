@@ -12,6 +12,8 @@ export {
   type ShareMoment,
 } from "./celebration-core";
 export {
+  POWDER_STILL,
+  type ShareCardFormat,
   SHARE_CARD_COLOURS,
   SHARE_CARD_SIZE,
   ShareCardArt,

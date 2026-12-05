@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { PlayerRuntimeProvider } from "../../runtime";
 import { hapticsAdapter } from "./haptics-adapter";
+import { MomentsHost } from "../features/moments/MomentsHost";
 import { DunaApp } from "./DunaApp";
 import { PLAYER_ROLE_ALIASES } from "./player-roles";
 
@@ -60,7 +61,9 @@ export function AppRoot() {
           >
             <AppErrorBoundary fullScreen name="player.root">
               <PlayerRuntimeProvider>
-                <DunaApp />
+                <MomentsHost>
+                  <DunaApp />
+                </MomentsHost>
               </PlayerRuntimeProvider>
             </AppErrorBoundary>
             {launching ? (

@@ -11,8 +11,12 @@ export {
 } from "./OutcomeMoment";
 export { sandThrow, seeded, type SandGrain } from "./sand";
 export {
+  POWDER_AMOUNTS,
+  POWDER_PARTICLE_CAP,
+  powderBudget,
   powderColours,
   PowderBurst,
+  type PowderAmount,
   type PowderBurstProps,
 } from "./PowderBurst";
 export {

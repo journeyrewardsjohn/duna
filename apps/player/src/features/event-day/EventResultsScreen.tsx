@@ -7,15 +7,15 @@
  * division the server sends no prize for (a junior division never has one),
  * and no number is worked out here.
  */
-import { useContext } from "react";
+import { useContext, useEffect } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import {
   EmptyState,
   ErrorState,
   Glass,
-  Icon,
   LoadingState,
   Numerals,
+  PlaceMedal,
   Rise,
   StatusChip,
   Surface,
@@ -26,6 +26,7 @@ import {
 } from "@duna/ui/native";
 import { RouteEntryContext } from "../../app/ShellContext";
 import { Card, usePaneEdges } from "../../app/ui";
+import { useMoments } from "../moments/MomentsHost";
 import { useReadableInset } from "../score/parts";
 import { clockText } from "./day-model";
 import {
@@ -57,7 +58,8 @@ export function PlacingPane({
       testID={testID}
     >
       <View style={styles.row}>
-        <Icon color={colors["on-sf"]} name="podium" size="control" />
+        {/* Only drawn for confirmed results, so the medal is final. */}
+        <PlaceMedal final place={placing.place} tied={placing.tied} />
         <Text
           accessibilityRole="header"
           style={[styles.flex, { color: colors["on-sf"] }]}
@@ -132,7 +134,10 @@ function Placings({
   division,
   mine,
   prizes,
+  final,
 }: {
+  /** The club confirmed the results: medals may be drawn. */
+  readonly final: boolean;
   readonly division: FinalDivision;
   readonly mine: ReadonlySet<string>;
   readonly prizes: EventPrizes | undefined;
@@ -161,13 +166,14 @@ function Placings({
               },
             ]}
           >
-            <Numerals
-              style={styles.place}
-              tone={own ? "text" : "text-2"}
-              variant="phone-heading"
-            >
-              {String(placing.place)}
-            </Numerals>
+            <View style={styles.place}>
+              <PlaceMedal
+                final={final}
+                place={placing.place}
+                size="sm"
+                tied={placing.tied}
+              />
+            </View>
             <View style={styles.flex}>
               <Text
                 numberOfLines={2}
@@ -187,9 +193,6 @@ function Placings({
                 </Text>
               ) : null}
             </View>
-            {placing.place === 1 ? (
-              <Icon name="trophy" size="control" tone="text-2" />
-            ) : null}
             {amount ? (
               <Numerals tone="text-2" variant="phone-body">
                 {amount}
@@ -224,6 +227,16 @@ export function EventResultsScreen() {
   const mine = new Set(
     day.day?.entries.flatMap((item) => (item.team ? [item.team.id] : [])) ?? [],
   );
+  // The person's own final place asks for its moment (a medal landing, or
+  // the quiet place chip from 4th down): shown once, by the host.
+  const { check } = useMoments();
+  const ownDivisions = personId
+    ? ""
+    : placings.map((placing) => placing.divisionId).join(",");
+  useEffect(() => {
+    for (const id of ownDivisions.split(",").filter(Boolean))
+      check({ type: "division", id });
+  }, [check, ownDivisions]);
   const prizes = prizesView(data.prizes);
   const phase = phaseWords(results?.phase ?? event?.phase);
   const side = {
@@ -310,7 +323,12 @@ export function EventResultsScreen() {
           );
           return (
             <Section key={division.id} title={division.name}>
-              <Placings division={division} mine={mine} prizes={data.prizes} />
+              <Placings
+                division={division}
+                final={results.phase === "confirmed"}
+                mine={mine}
+                prizes={data.prizes}
+              />
               {table ? <PrizeTable table={table} /> : null}
             </Section>
           );
@@ -394,5 +412,5 @@ const styles = StyleSheet.create({
   },
   prizeRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   placing: { flexDirection: "row", alignItems: "center", minHeight: 56 },
-  place: { width: 28, textAlign: "center" },
+  place: { width: 56, alignItems: "center" },
 });

@@ -13,6 +13,7 @@ import { NumberRoll, Numerals, Text, useTheme } from "@duna/ui/native";
 import { Card } from "../../../app/ui";
 import { Button } from "../../messages/parts";
 import { DunaTextInput } from "../../score/duna-text";
+import { EverydayPuff } from "../../moments/EverydayPuff";
 import { shortfallLine, type NextStep } from "./club-checkout";
 import { money } from "./club-page-model";
 import { Choice, GroupLabel } from "./parts";
@@ -229,7 +230,10 @@ function ReviewStep({ page }: { readonly page: ClubPage }) {
 
 function CreditRoll({
   credits,
+  orderId,
 }: {
+  /** The purchase that added them: the puff plays once for it. */
+  readonly orderId?: string;
   readonly credits: {
     readonly before: number;
     readonly after: number;
@@ -254,6 +258,7 @@ function CreditRoll({
     >
       <GroupLabel>{`${credits.club} credits`}</GroupLabel>
       <View style={[styles.balance, { gap: tokens.space["3"] }]}>
+        {added > 0 ? <EverydayPuff id={orderId} kind="credits-added" /> : null}
         <NumberRoll
           label="Credits"
           value={value}
@@ -382,8 +387,20 @@ export function CheckoutCard({
       : [attempt.result.charge];
     return (
       <Card testID="checkout-done">
-        <Text variant="phone-heading">{confirmation.heading}</Text>
-        {credits ? <CreditRoll credits={credits} /> : null}
+        <View style={{ alignSelf: "flex-start" }}>
+          {/* A booking that is theirs gets its puff here; added credits
+              get theirs on the balance below. */}
+          {!credits && confirmation.next.kind === "booking" ? (
+            <EverydayPuff
+              id={attempt.result.orderId}
+              kind="booking-confirmed"
+            />
+          ) : null}
+          <Text variant="phone-heading">{confirmation.heading}</Text>
+        </View>
+        {credits ? (
+          <CreditRoll credits={credits} orderId={attempt.result.orderId} />
+        ) : null}
         {confirmation.lines.map((line) => (
           <Text key={line} variant="phone-body">
             {line}

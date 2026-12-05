@@ -36,6 +36,7 @@ import { usePane } from "@duna/ui/native/layout";
 import { countdownParts, formatCountdown } from "@duna/tideline-core";
 import type { ReactNode } from "react";
 import { TodayLiveCard } from "../live/TodayLiveCard";
+import { StaffMomentNote } from "../moments/StaffMomentNote";
 import { AtRiskGroup, useOpenSession } from "../session";
 import { BandGlass, RootBand } from "../../app/Band";
 import { useShell } from "../../app/ShellContext";
@@ -653,6 +654,8 @@ export function TodayPrimary({
       testID="today-primary"
       what="Today"
     >
+      {/* A staff moment, once: a calm note, a puff at most. */}
+      <StaffMomentNote />
       <AtRiskGroup showStates={false} testID="today-at-risk" />
       <LoadingState count={2} loading={loading} skeleton="card">
         <NeedsYou model={model} />

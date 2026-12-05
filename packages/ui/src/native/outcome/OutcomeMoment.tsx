@@ -33,7 +33,7 @@ import { runWithWatchdog, settleValues } from "../motion/watchdog";
 import { isGlassGround, Surface, type SurfaceVariant } from "../site/Surface";
 import { useTheme } from "../theme/ThemeProvider";
 import type { PowderTone } from "../../tideline/outcome/celebration-core";
-import { PowderBurst } from "./PowderBurst";
+import { PowderBurst, type PowderAmount } from "./PowderBurst";
 import { sandThrow } from "./sand";
 
 /**
@@ -57,6 +57,12 @@ export interface OutcomeMomentProps {
    * Default none.
    */
   readonly powder?: boolean | PowderTone;
+  /** How much powder: a puff, a burst (the default) or a bloom. */
+  readonly powderAmount?: PowderAmount;
+  /** The larger throw (an upset, a comeback, a deciding set). */
+  readonly powderLift?: boolean;
+  /** Colours that replace the tone (a club's own). */
+  readonly powderColours?: readonly string[];
   /** The surface the moment starts on. Default Night court. */
   readonly ground?: SurfaceVariant;
   /** A second ground the surface cross-fades to (a colour from the tokens). */
@@ -97,6 +103,12 @@ export const OUTCOME_TIMING = {
   sandAt: 620,
 } as const;
 
+/** How far the powder reaches, in mark heights, for each amount. */
+const POWDER_REACH: Record<PowderAmount, number> = {
+  puff: 2.2,
+  burst: 4,
+  bloom: 4.8,
+};
 const RING_COUNT = 3;
 const SAND_GRAINS = 46;
 const MARK_HEIGHT: Record<OutcomeSize, number> = { hero: 96, band: 56 };
@@ -131,6 +143,9 @@ export function OutcomeMoment({
   rings = kind === "won",
   sand = kind === "won",
   powder = false,
+  powderAmount = "burst",
+  powderLift = false,
+  powderColours,
   ground = "night-court",
   crossTo,
   play = true,
@@ -320,9 +335,14 @@ export function OutcomeMoment({
           >
             {powder ? (
               <PowderBurst
+                amount={powderAmount}
+                colours={powderColours}
                 delay={OUTCOME_TIMING.ringsAt}
+                lift={powderLift}
                 play={play}
-                size={Math.round(height * 4)}
+                size={Math.round(
+                  height * POWDER_REACH[powderAmount] * (powderLift ? 1.12 : 1),
+                )}
                 testID={testID ? `${testID}-powder` : undefined}
                 tone={powder === true ? "golden" : powder}
                 trigger={trigger}

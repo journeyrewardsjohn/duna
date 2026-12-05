@@ -29,7 +29,7 @@ import { runWithWatchdog, settleValues } from "../motion/watchdog";
 import { useTheme } from "../theme/ThemeProvider";
 import { fontFace } from "../type/fonts";
 import { Text } from "../type/Text";
-import { PowderBurst } from "./PowderBurst";
+import { PowderBurst, type PowderAmount } from "./PowderBurst";
 
 export interface MembershipMomentProps {
   readonly clubName: string;
@@ -39,11 +39,14 @@ export interface MembershipMomentProps {
   readonly clubColour?: string;
   /** First name + initial for a junior. */
   readonly memberName: string;
-  readonly memberNumber: number;
+  /** Left out when the club gives no member number: no number is drawn. */
+  readonly memberNumber?: number;
   readonly detail?: string;
   /** `false` for no powder. Default Golden hour. */
   readonly powder?: PowderTone | false;
   readonly powderColours?: readonly string[];
+  /** How much powder. Default a burst. */
+  readonly powderAmount?: PowderAmount;
   readonly play?: boolean;
   readonly trigger?: unknown;
   /** Fired when the card lands (for the caller's haptic); never gates. */
@@ -78,6 +81,7 @@ export function MembershipMoment({
   detail,
   powder = "golden",
   powderColours,
+  powderAmount = "burst",
   play = true,
   trigger,
   onLanded,
@@ -96,9 +100,9 @@ export function MembershipMoment({
   }).current;
   if (values.letters.length !== letters.length)
     values.letters = letters.map(() => new Animated.Value(moving ? 0 : 1));
-  const [shown, setShown] = useState(
-    moving ? countUpValue(memberNumber, 0) : memberNumber,
-  );
+  const numbered = memberNumber !== undefined;
+  const number = memberNumber ?? 0;
+  const [shown, setShown] = useState(moving ? countUpValue(number, 0) : number);
   const landed = useRef(onLanded);
   landed.current = onLanded;
 
@@ -108,11 +112,11 @@ export function MembershipMoment({
     );
     if (!moving) {
       settleValues(all)();
-      setShown(memberNumber);
+      setShown(number);
       return;
     }
     for (const [value] of all) value.setValue(0);
-    setShown(countUpValue(memberNumber, 0));
+    setShown(countUpValue(number, 0));
     const rise = verbTiming("rise", false).duration;
     const parts: Animated.CompositeAnimation[] = [
       Animated.timing(values.line, {
@@ -150,10 +154,11 @@ export function MembershipMoment({
     // what VoiceOver reads from the start.
     let tick: ReturnType<typeof setInterval> | undefined;
     const startCount = setTimeout(() => {
+      if (!numbered) return;
       const begun = Date.now();
       tick = setInterval(() => {
         const elapsed = Date.now() - begun;
-        setShown(countUpValue(memberNumber, elapsed));
+        setShown(countUpValue(number, elapsed));
         if (elapsed >= COUNT_UP_MS && tick) clearInterval(tick);
       }, 32);
     }, MEMBERSHIP_TIMING.count);
@@ -168,7 +173,7 @@ export function MembershipMoment({
       if (tick) clearInterval(tick);
       cancel();
     };
-  }, [memberNumber, moving, trigger, letters.length]);
+  }, [number, numbered, moving, trigger, letters.length]);
 
   const ground = clubColour ?? tokens.brand["night-court"];
   return (
@@ -188,10 +193,11 @@ export function MembershipMoment({
       <View style={styles.stage}>
         {powder !== false ? (
           <PowderBurst
+            amount={powderAmount}
             colours={powderColours}
             delay={MEMBERSHIP_TIMING.powder}
             play={play}
-            size={340}
+            size={powderAmount === "puff" ? 200 : 340}
             testID={testID ? `${testID}-powder` : undefined}
             tone={powder}
             trigger={trigger}
@@ -208,7 +214,7 @@ export function MembershipMoment({
           ]}
         />
         <Animated.View
-          accessibilityLabel={`${clubName}. ${memberName}. ${memberNumberText(memberNumber)}${detail ? `. ${detail}` : ""}`}
+          accessibilityLabel={`${clubName}. ${memberName}${numbered ? `. ${memberNumberText(number)}` : ""}${detail ? `. ${detail}` : ""}`}
           accessible
           style={[
             styles.card,
@@ -275,15 +281,17 @@ export function MembershipMoment({
             ) : (
               <View />
             )}
-            <Text
-              family="mono"
-              style={{ color: colors["on-sf"] }}
-              tabular
-              testID={testID ? `${testID}-number` : undefined}
-              variant="figure-sm"
-            >
-              {memberNumberText(shown)}
-            </Text>
+            {numbered ? (
+              <Text
+                family="mono"
+                style={{ color: colors["on-sf"] }}
+                tabular
+                testID={testID ? `${testID}-number` : undefined}
+                variant="figure-sm"
+              >
+                {memberNumberText(shown)}
+              </Text>
+            ) : null}
           </View>
         </Animated.View>
       </View>

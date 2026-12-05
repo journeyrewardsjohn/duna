@@ -67,6 +67,7 @@ import { draftFromWatch, type ScoreDraft } from "../features/score/score-draft";
 import { WatchDraftSheet } from "../features/score/WatchDraftSheet";
 import { PickupModal } from "../features/pickup/PickupModal";
 import { IntroSheet, type IntroRequest } from "../features/intro/IntroSheet";
+import { MomentsLayer } from "../features/moments/MomentsHost";
 import { isIntroKey } from "../features/intro/intro-content";
 import { useIntros } from "../features/intro/use-intros";
 import { colors } from "../shared/palette";
@@ -574,6 +575,21 @@ export function DunaApp() {
       profileEditorOpen ||
       artworkStudioOpen,
   });
+  // A moment waits while anything is over the app (it is never spent
+  // behind a sheet) and while a section intro is up.
+  const momentsBlocked =
+    Boolean(state.window) ||
+    newSheetOpen ||
+    Boolean(bookingId) ||
+    eventIndex !== null ||
+    eventDetailIndex !== null ||
+    Boolean(selectedMatch) ||
+    Boolean(organizationSlug) ||
+    createMatchOpen ||
+    courtFinderOpen ||
+    profileEditorOpen ||
+    artworkStudioOpen ||
+    Boolean(intros.request);
   const showIntro = intros.show;
   showIntroRef.current = showIntro;
 
@@ -1022,6 +1038,10 @@ export function DunaApp() {
                         });
                     }}
                     request={intros.request}
+                  />
+                  <MomentsLayer
+                    blocked={momentsBlocked}
+                    onOpenPath={openPath}
                   />
                 </View>
               </PlayerProfileProvider>
