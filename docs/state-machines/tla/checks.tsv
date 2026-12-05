@@ -1,9 +1,9 @@
 # module	config	expected	finding	what it checks
 CheckoutBundle	bundle-card-asbuilt-safe	pass	-	As built, card: credits conserved, a hold is never released once the membership is paid, a paid purchase keeps its place
-CheckoutBundle	bundle-card-asbuilt-both-or-neither	violates:BothOrNeither	F1	As built, card: buyer ends with both or neither
-CheckoutBundle	bundle-card-asbuilt-settled-alive	violates:SettledMeansAlive	F1	As built, card: a purchase marked settled is alive
-CheckoutBundle	bundle-card-asbuilt-held-resolves	violates:HeldResolves	F1	As built, card: every hold is eventually completed or released
-CheckoutBundle	bundle-card-asbuilt-delivers	violates:PaidMembershipDelivers	F1	As built, card: a paid membership eventually delivers the purchase
+CheckoutBundle	bundle-card-asbuilt-both-or-neither	pass	F1 (fixed)	As built, card: buyer ends with both or neither
+CheckoutBundle	bundle-card-asbuilt-settled-alive	pass	F1 (fixed)	As built, card: a purchase marked settled is alive
+CheckoutBundle	bundle-card-asbuilt-held-resolves	pass	F1 (fixed)	As built, card: every hold is eventually completed or released
+CheckoutBundle	bundle-card-asbuilt-delivers	pass	F1 (fixed)	As built, card: a paid membership eventually delivers the purchase
 CheckoutBundle	bundle-card-fixed	pass	-	Fixed, card: all safety and liveness
 CheckoutBundle	bundle-credit-asbuilt-safe	pass	-	As built, credits: all safety
 CheckoutBundle	bundle-credit-asbuilt-liveness	violates:HeldResolves	F22	As built, credits: every hold resolves (crash between refund and key)

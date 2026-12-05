@@ -458,9 +458,14 @@ export async function expireAbandonedCheckouts(input: {
   for (const order of candidates) {
     try {
       const details = await fulfillmentDetails(order.id);
-      if (details.awaitingMembershipOrderId && !order.stripePaymentIntentId) {
-        // A held purchase with nothing to void: it ends with its membership
-        // order, or by itself once that was paid and it could not complete.
+      if (details.awaitingMembershipOrderId) {
+        // A purchase held for a membership (with or without an authorised
+        // card payment of its own) is never ended by itself: it is resolved
+        // with its membership order (FINDINGS F1). While that payment is
+        // pending or still payable it waits; the sweep ends the membership
+        // order itself once its own time is up (after making its payment
+        // unpayable), and that releases this purchase with it. A paid
+        // membership completes it; an ended one releases it.
         const membershipOrder = await database.query.orders.findFirst({
           where: eq(orders.id, details.awaitingMembershipOrderId),
         });
@@ -471,6 +476,16 @@ export async function expireAbandonedCheckouts(input: {
             requestId: `sweep:${order.id}`,
             now: input.now,
           });
+          recovered += 1;
+          continue;
+        }
+        if (membershipOrder) {
+          await releaseMembershipFollowOnOrders({
+            membershipOrderId: membershipOrder.id,
+            now: input.now,
+          });
+          expired += 1;
+          continue;
         }
       }
       if (
