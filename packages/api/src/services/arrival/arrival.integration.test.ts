@@ -435,6 +435,24 @@ describe("juniors", () => {
   });
 });
 
+describe("F27: two location-switch changes at once", () => {
+  it("a guardian turns a junior's nearby suggestions on while the junior turns ETA sharing off: both stick", async () => {
+    await turn(teen, "shareEta", true);
+    await Promise.all([
+      turn(testActor(guardian), "nearbySuggestions", true, junior),
+      turn(teen, "shareEta", false),
+    ]);
+    const { rows } = await pg.query<{
+      share_eta: boolean;
+      nearby_suggestions: boolean;
+    }>(
+      `select share_eta, nearby_suggestions from location_preferences where person_id = $1`,
+      [junior],
+    );
+    expect(rows[0]).toEqual({ share_eta: false, nearby_suggestions: true });
+  });
+});
+
 describe("today's commitments", () => {
   it("lists my own and my junior's, with the club's place to watch for and no money", async () => {
     await turn(testActor(guardian), "shareEta", true);

@@ -43,6 +43,10 @@ import {
 } from "../../catalog-booking.test-support";
 import type { ApiActor } from "../../context";
 import {
+  autoAcceptReportedResults,
+  confirmMatchResult,
+} from "../../match-service";
+import {
   callerFor,
   key,
   kit,
@@ -726,6 +730,132 @@ describe("1c. points, undo, end of set, end of match", () => {
     ]);
   });
 
+  it("F4: a team finishes a player-scored match and leaves; the other team never taps confirm; the score stands after the set time and the bracket moves", async () => {
+    const memberScored = async (logical: string, device: string) => {
+      const match = await t.match(live.womenBracket, logical);
+      await claim(fan, match.id, device);
+      await scoring(fan).recordPoint({
+        matchId: match.id,
+        deviceId: device,
+        surface: "player",
+        entries: points(2, 41, "A"),
+        idempotencyKey: key(),
+      });
+      await scoring(fan).recordPoint({
+        matchId: match.id,
+        deviceId: device,
+        surface: "player",
+        entries: [point(43, "A")],
+        idempotencyKey: key(),
+      });
+      return match;
+    };
+    const semi = await memberScored("women-w-r1-m1", "fan-phone");
+    // A second reported score is disputed by a player: never auto-accepted.
+    const other = await memberScored("women-w-r1-m2", "fan-tablet");
+    const [disputer] = await t.rows<{ person_id: string }>(
+      `select person_id from team_members where team_id = $1 limit 1`,
+      [other.team_b_id],
+    );
+    await confirmMatchResult({
+      actor: personActor(disputer!.person_id),
+      matchId: other.id,
+      decision: "disputed",
+      reason: "We won the second set",
+      requestId: key(),
+      now: later(1),
+    });
+    const minutes = LIVE_POLICY.reportedResultAcceptMinutes;
+    // Before the set time nothing happens.
+    expect(
+      await autoAcceptReportedResults({ now: later(minutes - 1) }),
+    ).toEqual({ accepted: 0, failedMatchIds: [] });
+    expect((await womenOne()).status).toBe("pending-verification");
+    // After it, the undisputed score stands, once, and the bracket moves.
+    expect(
+      await autoAcceptReportedResults({ now: later(minutes + 1) }),
+    ).toEqual({ accepted: 1, failedMatchIds: [] });
+    expect(
+      await autoAcceptReportedResults({ now: later(minutes + 2) }),
+    ).toEqual({ accepted: 0, failedMatchIds: [] });
+    expect(
+      await t.rows(
+        `select status, verification, rating_eligible, rating_applied_at
+           from matches where id = $1`,
+        [semi.id],
+      ),
+    ).toEqual([
+      {
+        status: "verified",
+        verification: "auto-accepted",
+        rating_eligible: false,
+        rating_applied_at: null,
+      },
+    ]);
+    expect((await t.match(live.womenBracket, "women-w-r2-m1")).team_a_id).toBe(
+      semi.team_a_id,
+    );
+    expect(await t.audits("match.result_auto_accepted")).toHaveLength(1);
+    // The disputed score still waits for the desk.
+    expect((await t.match(live.womenBracket, "women-w-r1-m2")).status).toBe(
+      "disputed",
+    );
+    const desk = await director(later(minutes + 2)).eventDesk({
+      sessionId: live.session,
+    });
+    expect(desk.needsDecision.map((card) => card.id)).toEqual([other.id]);
+  });
+
+  it("F4: a player takes back a dispute and both sides confirm; the match is verified, not left disputed", async () => {
+    const match = await t.match(live.womenBracket, "women-w-r1-m1");
+    await claim(fan, match.id, "fan-phone");
+    await scoring(fan).recordPoint({
+      matchId: match.id,
+      deviceId: "fan-phone",
+      surface: "player",
+      entries: points(2, 41, "A"),
+      idempotencyKey: key(),
+    });
+    await scoring(fan).recordPoint({
+      matchId: match.id,
+      deviceId: "fan-phone",
+      surface: "player",
+      entries: [point(43, "A")],
+      idempotencyKey: key(),
+    });
+    const playerOf = async (teamId: string) =>
+      (
+        await t.rows<{ person_id: string }>(
+          `select person_id from team_members where team_id = $1 limit 1`,
+          [teamId],
+        )
+      )[0]!.person_id;
+    const a = personActor(await playerOf(match.team_a_id!));
+    const b = personActor(await playerOf(match.team_b_id!));
+    const decide = (
+      actor: ApiActor,
+      decision: "confirmed" | "disputed",
+      at: Date,
+    ) =>
+      confirmMatchResult({
+        actor,
+        matchId: match.id,
+        decision,
+        requestId: key(),
+        now: at,
+      });
+    await decide(b, "disputed", later(1));
+    await decide(a, "confirmed", later(2));
+    const settled = await decide(b, "confirmed", later(3));
+    expect(settled.status).toBe("verified");
+    expect((await womenOne()).status).toBe("verified");
+    // A repeat answers the same and changes nothing.
+    expect((await decide(b, "confirmed", later(4))).status).toBe("verified");
+    expect((await t.match(live.womenBracket, "women-w-r2-m1")).team_a_id).toBe(
+      match.team_a_id,
+    );
+  });
+
   it("ends a match on a retirement, and an official's final score moves the bracket at once", async () => {
     const semi = await womenOne();
     const official = staffActor(live.scorer, "scorekeeper");
@@ -968,6 +1098,72 @@ describe("1d. the club takes over, removes, locks and overrides", () => {
     expect(await t.audits("match.scorekeeper_removed")).toHaveLength(1);
   });
 
+  it("F6: staff remove a scorer entering wrong points; that phone's queue flushes a second later and is refused", async () => {
+    const semi = await womenOne();
+    await claim(fan, semi.id, "fan-phone");
+    await scoring(fan).recordPoint({
+      matchId: semi.id,
+      deviceId: "fan-phone",
+      surface: "player",
+      entries: points(2, 1, "A"),
+      idempotencyKey: key(),
+    });
+    await director().removeScorekeeper({
+      matchId: semi.id,
+      reason: "Entering wrong points",
+      confirmed: true,
+      idempotencyKey: key(),
+    });
+    const flush = () =>
+      scoring(fan, later(1 / 60)).recordPoint({
+        matchId: semi.id,
+        deviceId: "fan-phone",
+        surface: "player",
+        entries: points(3, 2, "A"),
+        idempotencyKey: key(),
+      });
+    await expect(flush()).rejects.toMatchObject({
+      code: "CONFLICT",
+      message:
+        "The club removed you as scorekeeper of this match. Entries not sent from this device can only be put aside.",
+    });
+    // A repeat of the same flush is refused the same way.
+    await expect(flush()).rejects.toMatchObject({ code: "CONFLICT" });
+    // Nobody was made scorekeeper by the send, and its points did not land.
+    expect(
+      await t.rows(
+        `select person_id, ended_reason from live_scorekeepers order by claimed_at`,
+      ),
+    ).toEqual([{ person_id: live.spectator, ended_reason: "removed" }]);
+    expect(
+      await t.rows(
+        `select count(*)::int as n from rally_events where match_id = $1`,
+        [semi.id],
+      ),
+    ).toEqual([{ n: 2 }]);
+    // Someone who never held the turn is told to claim it, not made scorer.
+    await expect(
+      scoring(guardian).recordPoint({
+        matchId: semi.id,
+        deviceId: "other-phone",
+        surface: "player",
+        entries: points(3, 1, "B"),
+        idempotencyKey: key(),
+      }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message:
+        "Nobody is keeping score of this match. Start keeping score to send points.",
+    });
+    // Only an explicit claim gives the turn back.
+    await claim(fan, semi.id, "fan-phone", later(1));
+    expect(
+      await t.rows(
+        `select count(*)::int as n from live_scorekeepers where ended_at is null`,
+      ),
+    ).toEqual([{ n: 1 }]);
+  });
+
   it("overrides the set in play or the whole result, with a reason", async () => {
     const semi = await womenOne();
     await claim(fan, semi.id, "fan-phone");
@@ -1108,7 +1304,7 @@ describe("1d. the club takes over, removes, locks and overrides", () => {
 });
 
 describe("1e. the older scoring procedures arrive at the same rule", () => {
-  it("makes the first sender the scorekeeper and refuses a second, through the old procedures", async () => {
+  it("makes the first claimant the scorekeeper and refuses a second, through the old procedures", async () => {
     const semi = await womenOne();
     const scorer = api(staffActor(live.scorer, "scorekeeper")).operator;
     await scorer.startMatchScoring({

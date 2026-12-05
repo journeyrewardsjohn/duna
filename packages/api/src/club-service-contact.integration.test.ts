@@ -56,7 +56,7 @@ const request = () => ({
 });
 beforeAll(async () => {
   await pg.exec(
-    `CREATE TABLE people (id uuid PRIMARY KEY, is_minor boolean DEFAULT false, status text DEFAULT 'active'); CREATE TABLE organizations (id uuid PRIMARY KEY, slug text, name text, system_key text); CREATE TABLE organization_themes (organization_id uuid, published_at timestamptz); CREATE TABLE club_websites (id uuid, organization_id uuid, published_revision_id uuid); CREATE TABLE guardianships (guardian_id uuid, minor_id uuid, verified boolean, review_status text);`,
+    `CREATE TABLE people (id uuid PRIMARY KEY, is_minor boolean DEFAULT false, status text DEFAULT 'active', birth_date date); CREATE TABLE organizations (id uuid PRIMARY KEY, slug text, name text, system_key text); CREATE TABLE organization_themes (organization_id uuid, published_at timestamptz); CREATE TABLE club_websites (id uuid, organization_id uuid, published_revision_id uuid); CREATE TABLE guardianships (guardian_id uuid, minor_id uuid, verified boolean, review_status text);`,
   );
   for (const file of [
     "0000_outstanding_black_knight.sql",
@@ -230,6 +230,28 @@ describe("explicit club service contact", () => {
         ),
       }),
     ).toBeUndefined();
+  });
+  it("G8: a guardian keeps their powers after the junior turns 18", async () => {
+    await pg.exec(
+      `UPDATE people SET is_minor=true, birth_date = CURRENT_DATE - INTERVAL '17 years' WHERE id='${person}'; INSERT INTO guardianships VALUES ('${guardian}', '${person}', true, 'verified');`,
+    );
+    await createClubServiceConversation(request());
+    const eligible = () =>
+      database
+        .select({ id: schema.messagingConversationParticipants.id })
+        .from(schema.messagingConversationParticipants)
+        .where(
+          and(
+            eq(schema.messagingConversationParticipants.personId, guardian),
+            verifiedGuardianMembership(),
+          ),
+        );
+    expect(await eligible()).toHaveLength(1);
+    // The eighteenth birthday: nothing else changes, the access ends.
+    await pg.exec(
+      `UPDATE people SET birth_date = CURRENT_DATE - INTERVAL '18 years' WHERE id='${person}';`,
+    );
+    expect(await eligible()).toHaveLength(0);
   });
   it("failed-send receipt replay synchronizes changed guardians before canonical send", async () => {
     const newGuardian = "10000000-0000-4000-8000-000000000003";

@@ -34,13 +34,14 @@
 
 ## Who writes each `match_verification`
 
-| Value                                       | Writer                                                     |
-| ------------------------------------------- | ---------------------------------------------------------- |
-| self-reported                               | `appendMatchEvents`, `recordCompletedMatch`                |
-| both-confirmed                              | `applyVerifiedRatings`, `confirmMatchResult`               |
-| desk                                        | `recordMatchResult`, `applyCorrection`                     |
-| imported-professional / imported-amateur    | `sand-data/service.ts`; `applyApprovedImportedMatchRating` |
-| live-scored, auto-accepted, group-confirmed | **none** (only read in `database-repository.ts`)           |
+| Value                                    | Writer                                                     |
+| ---------------------------------------- | ---------------------------------------------------------- |
+| self-reported                            | `appendMatchEvents`, `recordCompletedMatch`                |
+| both-confirmed                           | `applyVerifiedRatings`, `confirmMatchResult`               |
+| desk                                     | `recordMatchResult`, `applyCorrection`                     |
+| imported-professional / imported-amateur | `sand-data/service.ts`; `applyApprovedImportedMatchRating` |
+| auto-accepted                            | `match-service.ts` `autoAcceptReportedResults` (F4)        |
+| live-scored, group-confirmed             | **none** (only read in `database-repository.ts`)           |
 
 ## States (event match, as people see it)
 
@@ -131,10 +132,10 @@ Split the two things `status` mixes: **play** (scheduled → live → ended | se
 
 ## Gaps and risks noticed
 
-1. **Confirming a disputed match applies ratings but leaves the match disputed.** `confirmMatchResult` accepts status `disputed`; when the disputer changes to "confirmed", both sides are confirmed and `applyVerifiedRatings` runs a batch whose match update is guarded by `status='pending-verification'` (no row changes) while the `ratings` upserts and `rating_events` inserts in the same batch are unguarded. The function returns `{status: "verified", ratingApplied: true}`; the row stays `disputed` with `rating_applied_at` null. A later confirmation then fails on the DB unique index `rating_event_match_person_unique` and is re-thrown, so the match can never reach `verified` by confirmation. For unrated formats the same path returns "verified" and writes nothing. Wrong result / data. Confirmed by reading the code; not executed.
+1. **Fixed (F4).** Both status guards in `confirmMatchResult` / `applyVerifiedRatings` now accept `disputed`, so a dispute every player has since confirmed becomes `verified`. Was: **Confirming a disputed match applies ratings but leaves the match disputed.** `confirmMatchResult` accepts status `disputed`; when the disputer changes to "confirmed", both sides are confirmed and `applyVerifiedRatings` runs a batch whose match update is guarded by `status='pending-verification'` (no row changes) while the `ratings` upserts and `rating_events` inserts in the same batch are unguarded. The function returns `{status: "verified", ratingApplied: true}`; the row stays `disputed` with `rating_applied_at` null. A later confirmation then fails on the DB unique index `rating_event_match_person_unique` and is re-thrown, so the match can never reach `verified` by confirmation. For unrated formats the same path returns "verified" and writes nothing. Wrong result / data. Confirmed by reading the code; not executed.
 2. **A flag can un-decide a bracket match.** `flagMatchHistoryInaccurate` sets `disputed` on any status. For an event match decided by both teams (no `live_match_results` row) `standingResult` then returns nothing, the engine sees it as in play, and the next `advanceDivision` can clear the teams of a not-yet-started later match. Wrong result. Possible, not confirmed.
 3. **Rejecting a flag always sets `verified`**, whatever the status was before the flag (`complete`, `forfeit`, `pending-verification`). Wrong status; a desk result becomes "verified" with `rating_eligible = true`. Confirmed in code.
-4. **No auto-confirm timer.** `auto-accepted` has no writer; a player-scored event match waits for the other team or the desk for ever and blocks `confirmResults`. Stuck user. Confirmed by search.
+4. **Fixed (F4): `autoAcceptReportedResults` on the event-operations cron writes `auto-accepted` after 30 undisputed minutes (event matches only, no rating).** Was: **No auto-confirm timer.** `auto-accepted` has no writer; a player-scored event match waits for the other team or the desk for ever and blocks `confirmResults`. Stuck user. Confirmed by search.
 5. **`warmup`, `not-finished`, `live-scored`, `auto-accepted`, `group-confirmed` are never written.** Dead values with designed UI states. Confirmed by search.
 6. **An officially scored match keeps `status = pending-verification` and `verification = self-reported`.** Players are still asked to confirm (`confirmMatchResult` accepts it), and a "dispute" flips the status while the bracket has moved on. Surfaces disagree. Confirmed in code.
 7. **`appendMatchEvents` is not a transaction.** Inserts, the status update and the hooks are separate statements; a failure after the final point's insert leaves a `live` match whose log is complete (the next append is refused "no longer accepting" only after status moves). Recovery: any retry re-folds the log. Stuck user. Possible, not confirmed.

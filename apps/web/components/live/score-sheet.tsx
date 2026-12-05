@@ -514,7 +514,7 @@ export function ScoreSheet({
   const stop = async () => {
     if (waiting > 0 && !(await flushRef.current())) {
       setNotice(
-        `${waitingWords(waiting, online)} Stay on this page until they are sent, then stop.`,
+        `${waitingWords(waiting, online, initial.staleAfterMinutes)} Stay on this page until they are sent, then stop.`,
       );
       return;
     }
@@ -701,7 +701,7 @@ export function ScoreSheet({
               size="inline"
             />
             <span>
-              {waitingWords(waiting, online)}
+              {waitingWords(waiting, online, initial.staleAfterMinutes)}
               {sendError && waiting > 0 ? ` ${sendError}` : ""}
               {!kept
                 ? " This browser is not saving entries: keep this page open until they are sent."

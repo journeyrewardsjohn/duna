@@ -2,7 +2,7 @@ import { processWebsiteStripeEvent } from "./website-billing";
 import { processConciergeDelivery } from "./services/concierge/delivery";
 import { deliverLiveNotices } from "./services/live/notify";
 import type Stripe from "stripe";
-import { report } from "@duna/observability";
+import { log, report } from "@duna/observability";
 import { syncPayAccount } from "./services/pay/account";
 import {
   appliedFees,
@@ -41,7 +41,8 @@ import {
   ORGANIZATION_VIDEO_ADD_ONS,
   type MembershipSubscriptionPolicy,
 } from "@duna/core";
-import { and, asc, eq, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
+import { refundUnappliedPayment } from "./automatic-refunds";
 import {
   releaseMembershipFollowOnOrders,
   settleMembershipFollowOnOrders,
@@ -101,6 +102,11 @@ import {
   recordInstallmentPayment,
 } from "./payment-schedules";
 import { sendTransactionalEmail } from "./resend";
+import {
+  PREMIUM_DOUBLE_BILLING_JOB,
+  queuePremiumDoubleBillingCheck,
+  resolvePremiumDoubleBilling,
+} from "./services/premium-iap/double-billing";
 import {
   redeemPromoCodeForOrder,
   releasePromoCodeForOrder,
@@ -614,6 +620,15 @@ async function synchronizeMembership(input: {
           ),
         );
     }
+  }
+  if (!tier.organizationId) {
+    // Web Premium that can bill while the App Store is paid: cancel the web
+    // one (F9). Does nothing unless both are true.
+    await queuePremiumDoubleBillingCheck({
+      personId,
+      now: input.occurredAt,
+      traceId: input.traceId,
+    });
   }
   await database.insert(auditLog).values({
     actorType: "system",
@@ -1699,15 +1714,15 @@ export async function projectSucceededOrderPayment(input: {
         .where(eq(orderTaxContexts.orderId, order.id)),
     ]);
   }
-  await database.execute(sql`
-    SELECT duna_project_order_payment(
-      ${order.id}::uuid,
-      ${paymentIntentId}::text,
-      ${latestCharge}::text,
-      ${input.occurredAt}::timestamptz,
-      ${input.traceId}::text
-    )
-  `);
+  const applied = await applyOrderPaymentOrRefund({
+    order,
+    paymentIntentId,
+    latestCharge,
+    amountReceived,
+    occurredAt: input.occurredAt,
+    traceId: input.traceId,
+  });
+  if (!applied) return;
   await ensureCourtBookingMatchForOrder({
     orderId: order.id,
     requestId: input.traceId,
@@ -1809,6 +1824,203 @@ export async function projectSucceededOrderPayment(input: {
     requestId: input.traceId,
     now: input.occurredAt,
   });
+}
+
+/** The two refusals of `duna_project_order_payment` that mean "too late". */
+function paymentRefusal(
+  error: unknown,
+): "court_booking_hold_expired" | "order_not_payable" | undefined {
+  for (
+    let candidate = error as
+        { readonly message?: string; readonly cause?: unknown } | undefined,
+      depth = 0;
+    candidate && depth < 5;
+    candidate = candidate.cause as typeof candidate, depth += 1
+  ) {
+    const message = candidate.message ?? "";
+    if (message.includes("court_booking_hold_expired")) {
+      return "court_booking_hold_expired";
+    }
+    if (message.includes("order_not_payable")) return "order_not_payable";
+  }
+  return undefined;
+}
+
+function isCourtOverlap(error: unknown): boolean {
+  for (
+    let candidate = error as
+        | {
+            readonly code?: string;
+            readonly message?: string;
+            readonly cause?: unknown;
+          }
+        | undefined,
+      depth = 0;
+    candidate && depth < 5;
+    candidate = candidate.cause as typeof candidate, depth += 1
+  ) {
+    if (
+      candidate.code === "23P01" ||
+      candidate.message?.includes("court_bookings_no_overlap")
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** How long a re-taken court hold lasts while the payment is applied. */
+const RETAKEN_HOLD_MINUTES = 10;
+
+/**
+ * A court payment landed after its hold lapsed (FINDINGS F3). If the court
+ * is still free for that time, the hold is taken again in one statement
+ * (the no-overlap constraint refuses it if anyone else holds or booked the
+ * court), so the payment can be applied. Only a booking the order itself
+ * made, still pending and not yet started, is re-taken; a share of a split
+ * booking follows the booking. Returns whether the hold is live again.
+ */
+async function retakeLapsedCourtHold(input: {
+  readonly orderId: string;
+  readonly at: Date;
+  readonly traceId: string;
+}): Promise<boolean> {
+  const database = getDatabase();
+  const order = await database.query.orders.findFirst({
+    where: eq(orders.id, input.orderId),
+  });
+  const booking = await database.query.courtBookings.findFirst({
+    where: eq(courtBookings.orderId, input.orderId),
+  });
+  if (
+    order?.status !== "pending" ||
+    !booking ||
+    !["held", "expired"].includes(booking.status) ||
+    booking.startsAt <= input.at
+  ) {
+    return false;
+  }
+  const holdExpiresAt = new Date(
+    Math.min(
+      input.at.getTime() + RETAKEN_HOLD_MINUTES * 60_000,
+      booking.startsAt.getTime(),
+    ),
+  );
+  try {
+    await database.batch([
+      // Lapsed holds of other attempts no longer block the court, exactly
+      // as a new hold treats them.
+      database
+        .update(courtBookings)
+        .set({ status: "expired", updatedAt: input.at })
+        .where(
+          and(
+            eq(courtBookings.courtId, booking.courtId),
+            eq(courtBookings.status, "held"),
+            lt(courtBookings.holdExpiresAt, input.at),
+            ne(courtBookings.id, booking.id),
+          ),
+        ),
+      database
+        .update(courtBookings)
+        .set({ status: "held", holdExpiresAt, updatedAt: input.at })
+        .where(
+          and(
+            eq(courtBookings.id, booking.id),
+            inArray(courtBookings.status, ["held", "expired"]),
+          ),
+        ),
+      database.insert(auditLog).values({
+        organizationId: booking.organizationId,
+        actorType: "system",
+        action: "court-booking.hold_retaken",
+        entityType: "court-booking",
+        entityId: booking.id,
+        reason:
+          "The payment landed after the hold lapsed and the court was still free, so the hold was taken again to apply it.",
+        traceId: input.traceId,
+        createdAt: input.at,
+      }),
+    ]);
+    return true;
+  } catch (error) {
+    if (isCourtOverlap(error)) return false;
+    throw error;
+  }
+}
+
+/**
+ * Applies a succeeded payment to its order. A payment that can no longer be
+ * applied (the order ended, or the court hold lapsed and the court is gone)
+ * is never left taken and unapplied: it is refunded in full through the
+ * automatic refund path, the order is ended with that reason, and the payer
+ * is told (FINDINGS F2, F3). Returns whether the payment was applied.
+ *
+ * Crash safety: every step is idempotent and keyed by the payment, so the
+ * retried webhook job either applies the payment (the order reads `paid`) or
+ * resumes the same refund.
+ */
+async function applyOrderPaymentOrRefund(input: {
+  readonly order: typeof orders.$inferSelect;
+  readonly paymentIntentId: string;
+  readonly latestCharge: string | null;
+  readonly amountReceived: number;
+  readonly occurredAt: Date;
+  readonly traceId: string;
+}): Promise<boolean> {
+  const database = getDatabase();
+  const project = () =>
+    database.execute(sql`
+      SELECT duna_project_order_payment(
+        ${input.order.id}::uuid,
+        ${input.paymentIntentId}::text,
+        ${input.latestCharge}::text,
+        ${input.occurredAt}::timestamptz,
+        ${input.traceId}::text
+      )
+    `);
+  let refusal: ReturnType<typeof paymentRefusal>;
+  try {
+    await project();
+    return true;
+  } catch (error) {
+    refusal = paymentRefusal(error);
+    if (!refusal) throw error;
+  }
+  if (
+    refusal === "court_booking_hold_expired" &&
+    (await retakeLapsedCourtHold({
+      orderId: input.order.id,
+      at: input.occurredAt,
+      traceId: input.traceId,
+    }))
+  ) {
+    try {
+      await project();
+      return true;
+    } catch (error) {
+      refusal = paymentRefusal(error);
+      if (!refusal) throw error;
+    }
+  }
+  await refundUnappliedPayment({
+    orderId: input.order.id,
+    paymentIntentId: input.paymentIntentId,
+    amountMinor: input.amountReceived,
+    currency: input.order.currency,
+    why:
+      refusal === "court_booking_hold_expired" ? "court-taken" : "order-ended",
+    traceId: input.traceId,
+    now: input.occurredAt,
+  });
+  await releaseUnpaidOrder({
+    orderId: input.order.id,
+    action: "order.checkout_expired",
+    traceId: input.traceId,
+    now: input.occurredAt,
+    onlyIfPending: true,
+  });
+  return false;
 }
 
 /**
@@ -1919,7 +2131,7 @@ export async function releaseUnpaidOrder(input: {
   readonly action: UnpaidOrderEnding;
   readonly traceId: string;
   readonly now: Date;
-  /** The webhooks act on any order; the sweep only on a pending one. */
+  /** Act only on a pending order (the webhooks and the sweep both do). */
   readonly onlyIfPending?: boolean;
 }): Promise<boolean> {
   const database = getDatabase();
@@ -2206,20 +2418,29 @@ async function processStripeWorkflow(
           where: eq(orders.id, orderId),
         })
       : undefined;
-    // A decline inside the native sheet is not the end: the buyer can pay
-    // with another method in the same sheet, on the same payment. Ending the
-    // order here made a later success unpayable. A native order ends when
-    // the buyer closes the sheet or its hold expires (native-checkout.ts).
-    const stillPayableInSheet =
+    // A decline is not the end of an order whose payment can still be made:
+    // the buyer can try another card on the same hosted page or in the same
+    // native sheet, on the same payment. Ending the order here made a later
+    // success unpayable (FINDINGS F2). Such an order ends only when its page
+    // expires (checkout.session.expired), when the buyer cancels, or when
+    // the abandoned-checkout sweep ends it after making the payment
+    // unpayable (native-checkout.ts). An order the sweep would never see (no
+    // hosted page and no expiry) still ends on the decline, as before.
+    const stillPayable =
       action === "order.payment_failed" &&
-      endedOrder?.checkoutSurface === "native" &&
-      endedOrder.status === "pending";
-    if (orderId && !stillPayableInSheet) {
+      endedOrder?.status === "pending" &&
+      (endedOrder.checkoutSurface === "native" ||
+        endedOrder.stripeCheckoutSessionId !== null ||
+        endedOrder.expiresAt !== null);
+    if (orderId && !stillPayable) {
+      // Only a pending order is ended: a late decline or page expiry never
+      // undoes a payment that was already applied (FINDINGS F12).
       await releaseUnpaidOrder({
         orderId,
         action,
         traceId: eventPayload.id ?? webhook.providerEventId,
         now: occurredAt,
+        onlyIfPending: true,
       });
     }
   }
@@ -2253,6 +2474,11 @@ async function claimWorkflowJob(
 > {
   const database = getDatabase();
   const lockToken = crypto.randomUUID();
+  await failExhaustedLeases({ id, now });
+  const [stale] = await database
+    .select({ kind: workflowJobs.kind, attempts: workflowJobs.attempts })
+    .from(workflowJobs)
+    .where(and(eq(workflowJobs.id, id), leaseExpired(now)));
   const [claimed] = await database
     .update(workflowJobs)
     .set({
@@ -2274,6 +2500,7 @@ async function claimWorkflowJob(
             eq(workflowJobs.status, "retry"),
             lte(workflowJobs.availableAt, now),
           ),
+          leaseExpired(now),
         ),
       ),
     )
@@ -2286,7 +2513,85 @@ async function claimWorkflowJob(
       lockToken: workflowJobs.lockToken,
     });
   if (!claimed?.lockToken) return undefined;
+  if (stale) {
+    // Alert-worthy: a run was cut off (timeout or deploy) part-way. The job
+    // is retried from the start; every handler is idempotent.
+    log.warn("workflow.job_lease_reclaimed", {
+      kind: stale.kind,
+      attempts: stale.attempts,
+    });
+  }
   return { ...claimed, lockToken: claimed.lockToken };
+}
+
+/**
+ * How long a claimed job may run before it is presumed dead (FINDINGS G4).
+ * Longer than any function that runs jobs (300 seconds), so a live run is
+ * never taken from under itself.
+ */
+export const WORKFLOW_JOB_LEASE_MINUTES = 15;
+
+/**
+ * Only runs cut off within this window are reclaimed. An older stuck job
+ * (from before leases existed) is not replayed out of order by itself; it is
+ * listed, read only, by `scripts/money-findings-diagnostic.ts`.
+ */
+const WORKFLOW_JOB_RECLAIM_WINDOW_HOURS = 48;
+
+/** A job claimed longer ago than its lease, with attempts left. */
+function leaseExpired(now: Date) {
+  return and(
+    eq(workflowJobs.status, "running"),
+    lt(
+      workflowJobs.lockedAt,
+      new Date(now.getTime() - WORKFLOW_JOB_LEASE_MINUTES * 60_000),
+    ),
+    gt(
+      workflowJobs.lockedAt,
+      new Date(now.getTime() - WORKFLOW_JOB_RECLAIM_WINDOW_HOURS * 3_600_000),
+    ),
+    sql`${workflowJobs.attempts} < ${workflowJobs.maximumAttempts}`,
+  );
+}
+
+/**
+ * A job that died running on its last attempt is marked failed, with a log
+ * line worth an alert, instead of being run again past its cap.
+ */
+async function failExhaustedLeases(input: {
+  readonly id?: string;
+  readonly now: Date;
+}): Promise<void> {
+  const failed = await getDatabase()
+    .update(workflowJobs)
+    .set({
+      status: "failed",
+      lockedAt: null,
+      lockToken: null,
+      lastError: "The job's run ended without finishing, on its last attempt.",
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        input.id ? eq(workflowJobs.id, input.id) : undefined,
+        eq(workflowJobs.status, "running"),
+        lt(
+          workflowJobs.lockedAt,
+          new Date(input.now.getTime() - WORKFLOW_JOB_LEASE_MINUTES * 60_000),
+        ),
+        gt(
+          workflowJobs.lockedAt,
+          new Date(
+            input.now.getTime() - WORKFLOW_JOB_RECLAIM_WINDOW_HOURS * 3_600_000,
+          ),
+        ),
+        sql`${workflowJobs.attempts} >= ${workflowJobs.maximumAttempts}`,
+      ),
+    )
+    .returning({ kind: workflowJobs.kind });
+  for (const job of failed) {
+    log.error("workflow.job_lease_exhausted", { kind: job.kind });
+  }
 }
 
 export async function processWorkflowJobById(
@@ -2361,6 +2666,8 @@ export async function processWorkflowJobById(
       await sendMembershipRenewalReminder(claimed.payload, now);
     } else if (claimed.kind === "membership.policy-acknowledgment") {
       await sendMembershipPolicyAcknowledgment(claimed.payload, now);
+    } else if (claimed.kind === PREMIUM_DOUBLE_BILLING_JOB) {
+      await resolvePremiumDoubleBilling(claimed.payload, now);
     } else {
       throw new Error(`No workflow handler is registered for ${claimed.kind}`);
     }
@@ -2423,6 +2730,7 @@ export async function recoverReadyWorkflowJobs(input?: {
   if (!isDatabaseConfigured()) return [];
   const database = getDatabase();
   const now = input?.now ?? new Date();
+  await failExhaustedLeases({ now });
   const candidates = await database
     .select({ id: workflowJobs.id })
     .from(workflowJobs)
@@ -2437,6 +2745,7 @@ export async function recoverReadyWorkflowJobs(input?: {
             eq(workflowJobs.status, "retry"),
             lte(workflowJobs.availableAt, now),
           ),
+          leaseExpired(now),
         ),
       ),
     )

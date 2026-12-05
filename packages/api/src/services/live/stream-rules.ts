@@ -422,9 +422,22 @@ export function publicStreams(input: {
   readonly setting: StreamSetting;
   readonly rules: readonly StreamHostRule[];
   readonly people: ReadonlyMap<string, StreamPerson>;
+  /**
+   * Adders of Fan streams whose Premium is not active now (`fanAdders` lists
+   * whom to ask). A Fan stream shows only while its adder holds Premium, as
+   * its video plays only then (F20).
+   */
+  readonly fansWithoutPremium?: ReadonlySet<string>;
 }): PublicStream[] {
   return orderStreams(
-    input.rows.filter((row) => streamShows(row, input.setting)),
+    input.rows.filter(
+      (row) =>
+        streamShows(row, input.setting) &&
+        !(
+          standingRelation(row) === "fan" &&
+          input.fansWithoutPremium?.has(row.addedByPersonId)
+        ),
+    ),
   ).flatMap((row) => {
     const playing = streamPlay(row, input.rules);
     if (!playing) return [];
@@ -453,6 +466,17 @@ export function publicStreams(input: {
       },
     ];
   });
+}
+
+/** The people whose Premium decides whether their Fan stream is listed. */
+export function fanAdders(rows: readonly StreamRow[]): string[] {
+  return [
+    ...new Set(
+      rows
+        .filter((row) => standingRelation(row) === "fan")
+        .map((row) => row.addedByPersonId),
+    ),
+  ];
 }
 
 /**

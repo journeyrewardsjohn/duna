@@ -825,6 +825,67 @@ describe("5c. prize awards", () => {
     );
   });
 
+  it("F18: the owner reopens results to fix the final; meanwhile the desk cannot pay the old champion from the list", async () => {
+    await setPrizes(live.women, FIXED);
+    await playWomen();
+    await finishAndConfirm();
+    const champion = (await awards())[0]!;
+    await owner(later(320)).reopenResults({
+      sessionId: live.session,
+      reason: "The final was entered the wrong way round",
+      resumePlay: false,
+      confirmed: true,
+      idempotencyKey: key(),
+    });
+    // The list shows the standing awards on hold, not owed.
+    const view = await director(later(321)).prizes({ sessionId: live.session });
+    expect(
+      view.awards!.every((award) => award.status === "owed" && award.onHold),
+    ).toBe(true);
+    const pay = (at: Date) =>
+      director(at).markPrizeAward({
+        awardId: champion.id,
+        paid: true,
+        how: "Cash at the event",
+        confirmed: true,
+        idempotencyKey: key(),
+      });
+    await expect(pay(later(322))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message:
+        "This award is on hold: the results were reopened. Confirm the results again before marking it paid.",
+    });
+    // Refused again on a repeat; nothing was written or audited.
+    await expect(pay(later(322))).rejects.toMatchObject({ code: "CONFLICT" });
+    expect((await awards()).map((row) => row.status)).toEqual([
+      "owed",
+      "owed",
+      "owed",
+      "owed",
+    ]);
+    expect(await t.audits("prize_award.marked_paid")).toHaveLength(0);
+    // Confirmed again: the old version's awards no longer stand and cannot
+    // be paid; the new version's can.
+    await confirm(later(330));
+    await expect(pay(later(331))).rejects.toMatchObject({ code: "CONFLICT" });
+    const fresh = (await awards()).find(
+      (row) => row.results_version === 2 && row.place === 1,
+    )!;
+    expect(
+      await director(later(332)).markPrizeAward({
+        awardId: fresh.id,
+        paid: true,
+        how: "Cash at the event",
+        confirmed: true,
+        idempotencyKey: key(),
+      }),
+    ).toMatchObject({ awardId: fresh.id, status: "marked_paid" });
+    const after = await director(later(333)).prizes({
+      sessionId: live.session,
+    });
+    expect(after.awards!.some((award) => award.onHold)).toBe(false);
+  });
+
   it("never awards prize money in a junior division, whatever is stored", async () => {
     // A table that reached the database some other way.
     await pg.query(

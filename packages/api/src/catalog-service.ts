@@ -78,9 +78,14 @@ import {
   inArray,
   isNull,
   lt,
+  ne,
   or,
   sql,
 } from "drizzle-orm";
+import {
+  recordPendingRefund,
+  requestRecordedRefund,
+} from "./automatic-refunds";
 import { stableHash } from "./canonical";
 import {
   catalogItemParticipationRules,
@@ -106,7 +111,6 @@ import {
   automaticTaxEnabledInCurrentStripeMode,
   getStripeClient,
   isStripeConfigured,
-  refundPayment,
 } from "./payments";
 import {
   generateBookableSessionOccurrences,
@@ -8266,7 +8270,13 @@ export async function refundOrganizationOrder(input: {
       "Refund amount must be no more than the order and positive for cash refunds.",
     );
   }
-  const refundId = crypto.randomUUID();
+  let refundId: string = crypto.randomUUID();
+  // The processor refund's record is written before the processor is asked,
+  // keyed by the request (FINDINGS G2). A retried request resumes it.
+  const refundIdempotencyKey = `order-refund:${organizationId}:${input.requestId}`;
+  const resumed = await database.query.refundRecords.findFirst({
+    where: eq(refundRecords.idempotencyKey, refundIdempotencyKey),
+  });
   const refunded = await database
     .select({
       amount: sql<number>`coalesce(sum(${refundRecords.amountMinor}), 0)::bigint`,
@@ -8277,9 +8287,10 @@ export async function refundOrganizationOrder(input: {
         eq(refundRecords.organizationId, organizationId),
         eq(refundRecords.orderId, order.id),
         inArray(refundRecords.status, ["pending", "succeeded"]),
+        resumed ? ne(refundRecords.id, resumed.id) : undefined,
       ),
     )
-    .then((rows) => rows[0]?.amount ?? 0);
+    .then((rows) => Number(rows[0]?.amount ?? 0));
   if (refunded + input.amountMinor > order.totalMinor) {
     throw new Error("This refund would exceed the order's remaining balance.");
   }
@@ -8400,34 +8411,33 @@ export async function refundOrganizationOrder(input: {
     where: eq(organizations.id, organizationId),
   });
   const destinationCharge = Boolean(organization?.stripeAccountId);
-  const stripeRefund = await refundPayment({
-    paymentIntentId: order.stripePaymentIntentId,
+  if (resumed?.ledgerJournalId || resumed?.status === "failed") {
+    // This request already finished; a retry changes nothing.
+    return {
+      id: resumed.id,
+      entity: "refund",
+      status: resumed.status === "failed" ? "failed" : "succeeded",
+    };
+  }
+  const pendingRecord = await recordPendingRefund({
+    idempotencyKey: refundIdempotencyKey,
+    organizationId,
+    orderId: order.id,
     amountMinor: input.amountMinor,
-    reason: "requested_by_customer",
-    idempotencyKey: input.requestId,
-    reverseTransfer: destinationCharge,
-    refundApplicationFee: destinationCharge,
+    currency: order.currency,
+    reason: input.reason,
+    initiatedByPersonId: input.actor.personId,
   });
-  const refundStatus =
-    stripeRefund.status === "succeeded"
-      ? ("succeeded" as const)
-      : stripeRefund.status === "failed" || stripeRefund.status === "canceled"
-        ? ("failed" as const)
-        : ("pending" as const);
+  refundId = pendingRecord.id;
+  const stripeRefund = await requestRecordedRefund({
+    record: pendingRecord,
+    paymentIntentId: order.stripePaymentIntentId,
+    destinationCharge,
+    now: input.now,
+  });
+  const refundStatus = stripeRefund.status;
   if (refundStatus === "failed") {
     await database.batch([
-      database.insert(refundRecords).values({
-        id: refundId,
-        organizationId,
-        orderId: order.id,
-        disposition: "original-payment",
-        amountMinor: input.amountMinor,
-        currency: order.currency,
-        stripeRefundId: stripeRefund.id,
-        reason: input.reason,
-        status: "failed",
-        initiatedByPersonId: input.actor.personId,
-      }),
       database.insert(auditLog).values({
         organizationId,
         actorPersonId: input.actor.personId,
@@ -8438,7 +8448,7 @@ export async function refundOrganizationOrder(input: {
         afterHash: stableHash({
           orderId: order.id,
           amountMinor: input.amountMinor,
-          stripeRefundId: stripeRefund.id,
+          stripeRefundId: stripeRefund.stripeRefundId,
         }),
         reason: input.reason,
         traceId: input.requestId,
@@ -8484,19 +8494,10 @@ export async function refundOrganizationOrder(input: {
       now: input.now,
     }));
   await database.batch([
-    database.insert(refundRecords).values({
-      id: refundId,
-      organizationId,
-      orderId: order.id,
-      disposition: "original-payment",
-      amountMinor: input.amountMinor,
-      currency: order.currency,
-      stripeRefundId: stripeRefund.id,
-      ledgerJournalId: journalId,
-      reason: input.reason,
-      status: refundStatus,
-      initiatedByPersonId: input.actor.personId,
-    }),
+    database
+      .update(refundRecords)
+      .set({ ledgerJournalId: journalId, updatedAt: input.now })
+      .where(eq(refundRecords.id, refundId)),
     database
       .update(orders)
       .set({
@@ -8523,7 +8524,7 @@ export async function refundOrganizationOrder(input: {
       afterHash: stableHash({
         orderId: order.id,
         amountMinor: input.amountMinor,
-        stripeRefundId: stripeRefund.id,
+        stripeRefundId: stripeRefund.stripeRefundId,
         journalId,
       }),
       reason: input.reason,

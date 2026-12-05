@@ -3225,6 +3225,27 @@ export async function retrieveTerminalPaymentIntent(
   };
 }
 
+/** Every refund of a payment, as the processor states them now. */
+export async function listProcessorRefunds(paymentIntentId: string): Promise<
+  readonly {
+    readonly id: string;
+    readonly amountMinor: number;
+    readonly currency: string;
+    readonly status: string | null;
+  }[]
+> {
+  const refunds = await getStripeClient().refunds.list({
+    payment_intent: paymentIntentId,
+    limit: 100,
+  });
+  return refunds.data.map((refund) => ({
+    id: refund.id,
+    amountMinor: refund.amount,
+    currency: refund.currency.toUpperCase(),
+    status: refund.status,
+  }));
+}
+
 export async function refundPayment(input: {
   readonly paymentIntentId: string;
   readonly amountMinor?: number;
@@ -3232,6 +3253,8 @@ export async function refundPayment(input: {
   readonly idempotencyKey: string;
   readonly reverseTransfer?: boolean;
   readonly refundApplicationFee?: boolean;
+  /** Duna's own refund record, so the refund webhook can resolve it. */
+  readonly refundRecordId?: string;
 }): Promise<{ readonly id: string; readonly status: string | null }> {
   const refund = await getStripeClient().refunds.create(
     {
@@ -3240,7 +3263,12 @@ export async function refundPayment(input: {
       reason: input.reason,
       reverse_transfer: input.reverseTransfer,
       refund_application_fee: input.refundApplicationFee,
-      metadata: { initiatedBy: "duna" },
+      metadata: {
+        initiatedBy: "duna",
+        ...(input.refundRecordId
+          ? { dunaRefundRecordId: input.refundRecordId }
+          : {}),
+      },
     },
     { idempotencyKey: input.idempotencyKey },
   );

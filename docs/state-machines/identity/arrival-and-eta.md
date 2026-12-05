@@ -81,7 +81,7 @@ Check-in by arrival (the write) is `selfCheckIn`; its guard on the position is `
 1. Read the subject (`loadPeople`, or `juniorsOf` for a guardian).
 2. `locationSwitchRule` (pure).
 3. Read `location_preferences` (`switchesOf`).
-4. Upsert `location_preferences` with all three switches (`next = { ...before, [key]: value }`).
+4. Upsert `location_preferences`: a new row takes all three switches (`next = { ...before, [key]: value }`); an existing row has only the changed switch written (F27).
 5. If `shareEta` went off: delete `arrival_etas` for the person. If `nearbySuggestions` went off: delete `nearby_areas`.
 6. If the value changed: insert `audit_log`.
 
@@ -173,7 +173,7 @@ The per-person board state should be one function of four inputs with a stated p
 
 ## Gaps and risks noticed
 
-1. **Concurrent switch changes can undo each other.** `setLocationPreference` reads all three switches and writes all three; two changes to different switches at once (a junior and a guardian, or two devices) leave one of them reverted. Severity: wrong result (a privacy switch silently back on or off). Confirmed in code.
+1. Fixed (F27). Was: `setLocationPreference` wrote all three switches, so two changes to different switches at once could revert one. Now the update writes only the changed column. Remaining: the audit row's before/after hashes come from the read before the write, so under such a race they describe that person's view, not the other change.
 2. **An ETA can survive turning sharing off.** `reportArrivalEta` reads the switch, then upserts; `setLocationPreference` deletes in between. The row stays until the commitment ends. `statesFor` hides it (`not-sharing`), `loadArrivalToday` may still return it. Severity: confusing (privacy promise "deletes what it shared"). Possible, not confirmed.
 3. **"Here" means two things.** The session board counts a phone-reported `arrived` as here; the team board and attendance need a check-in. A coach sees "14 of 20 here" while the desk has 11 checked in. Severity: confusing. Confirmed in code.
 4. **An adult's own arrival switch is enforced only on the phone.** `selfCheckIn` reads `location_preferences.arrival_check_in` for juniors only; for an adult the client decides whether to send a position. Severity: confusing. Confirmed in code.

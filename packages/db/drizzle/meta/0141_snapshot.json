@@ -1,5 +1,5 @@
 {
-  "id": "93795b0e-7fa7-42e5-9121-deff1b6da467",
+  "id": "7904fdab-6551-4abd-b854-1d2358b24508",
   "prevId": "2398b6b9-757f-422b-829b-c4fe9dc99087",
   "version": "7",
   "dialect": "postgresql",
@@ -27863,6 +27863,90 @@
       },
       "isRLSEnabled": false
     },
+    "public.processor_refunds": {
+      "name": "processor_refunds",
+      "schema": "",
+      "columns": {
+        "stripe_refund_id": {
+          "name": "stripe_refund_id",
+          "type": "varchar(128)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "stripe_payment_intent_id": {
+          "name": "stripe_payment_intent_id",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "varchar(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stated_at": {
+          "name": "stated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "processor_refund_payment_intent_idx": {
+          "name": "processor_refund_payment_intent_idx",
+          "columns": [
+            {
+              "expression": "stripe_payment_intent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "processor_refund_amount_valid": {
+          "name": "processor_refund_amount_valid",
+          "value": "\"processor_refunds\".\"amount_minor\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.professional_event_prediction_history": {
       "name": "professional_event_prediction_history",
       "schema": "",
@@ -30895,6 +30979,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -30992,6 +31082,11 @@
           "name": "refund_records_stripe_refund_id_unique",
           "nullsNotDistinct": false,
           "columns": ["stripe_refund_id"]
+        },
+        "refund_records_idempotency_key_unique": {
+          "name": "refund_records_idempotency_key_unique",
+          "nullsNotDistinct": false,
+          "columns": ["idempotency_key"]
         }
       },
       "policies": {},
@@ -61774,24 +61869,6 @@
           "notNull": true,
           "default": "'on'"
         },
-        "spectators_see_courts": {
-          "name": "spectators_see_courts",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "schedule_published_at": {
-          "name": "schedule_published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "schedule_published_by_person_id": {
-          "name": "schedule_published_by_person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_by_person_id": {
           "name": "updated_by_person_id",
           "type": "uuid",
@@ -61838,15 +61915,6 @@
           "tableFrom": "live_event_state",
           "tableTo": "people",
           "columnsFrom": ["results_confirmed_by_person_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "live_event_state_schedule_published_by_person_id_people_id_fk": {
-          "name": "live_event_state_schedule_published_by_person_id_people_id_fk",
-          "tableFrom": "live_event_state",
-          "tableTo": "people",
-          "columnsFrom": ["schedule_published_by_person_id"],
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -62876,7 +62944,7 @@
       "checkConstraints": {
         "live_notification_trigger_valid": {
           "name": "live_notification_trigger_valid",
-          "value": "\"live_notifications\".\"trigger\" IN ('event-live', 'up-soon', 'court-changed', 'time-changed', 'called-to-court', 'result-next', 'result-corrected', 'final-placing', 'scorekeeper-displaced', 'stream-reported', 'stream-hidden', 'schedule-published')"
+          "value": "\"live_notifications\".\"trigger\" IN ('event-live', 'up-soon', 'court-changed', 'time-changed', 'called-to-court', 'result-next', 'result-corrected', 'final-placing', 'scorekeeper-displaced', 'stream-reported', 'stream-hidden')"
         },
         "live_notification_status_valid": {
           "name": "live_notification_status_valid",

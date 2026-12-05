@@ -10,7 +10,7 @@
       "channel": "development",
       "env": {
         "EXPO_PUBLIC_DUNA_PREVIEW": "true",
-        "EXPO_PUBLIC_DUNA_AUTH_URL": "https://duna.coach",
+        "EXPO_PUBLIC_DUNA_AUTH_URL": "https://staging.duna.coach",
         "EXPO_PUBLIC_WORKOS_CLIENT_ID": "client_01KYZD6CFHPKW2C43JMF1GKQDN"
       },
       "ios": {
@@ -22,7 +22,7 @@
       "channel": "preview",
       "env": {
         "EXPO_PUBLIC_DUNA_PREVIEW": "true",
-        "EXPO_PUBLIC_DUNA_AUTH_URL": "https://duna.coach",
+        "EXPO_PUBLIC_DUNA_AUTH_URL": "https://staging.duna.coach",
         "EXPO_PUBLIC_WORKOS_CLIENT_ID": "client_01KYZD6CFHPKW2C43JMF1GKQDN"
       },
       "ios": {
@@ -34,7 +34,7 @@
       "channel": "preview",
       "env": {
         "EXPO_PUBLIC_DUNA_PREVIEW": "true",
-        "EXPO_PUBLIC_DUNA_AUTH_URL": "https://duna.coach",
+        "EXPO_PUBLIC_DUNA_AUTH_URL": "https://staging.duna.coach",
         "EXPO_PUBLIC_WORKOS_CLIENT_ID": "client_01KYZD6CFHPKW2C43JMF1GKQDN"
       },
       "ios": {
@@ -49,7 +49,7 @@
       "env": {
         "EXPO_PUBLIC_DUNA_PREVIEW": "false",
         "EXPO_PUBLIC_DUNA_AUTH_URL": "https://duna.coach",
-        "EXPO_PUBLIC_WORKOS_CLIENT_ID": "client_01KYZD6CFHPKW2C43JMF1GKQDN"
+        "EXPO_PUBLIC_WORKOS_CLIENT_ID": "client_01M91CX38CD3JXR9C8HXFH6B89"
       },
       "ios": {
         "image": "macos-tahoe-26.6-xcode-27.2"
@@ -61,7 +61,7 @@
       "env": {
         "EXPO_PUBLIC_DUNA_PREVIEW": "false",
         "EXPO_PUBLIC_DUNA_AUTH_URL": "https://duna.coach",
-        "EXPO_PUBLIC_WORKOS_CLIENT_ID": "client_01KYZD6CFHPKW2C43JMF1GKQDN"
+        "EXPO_PUBLIC_WORKOS_CLIENT_ID": "client_01M91CX38CD3JXR9C8HXFH6B89"
       },
       "ios": {
         "image": "macos-tahoe-26.6-xcode-27.2"

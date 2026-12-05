@@ -51,6 +51,7 @@ Code: `packages/api/src/services/live/advance.ts` (`recordMatchResult`, `recordS
 | none                             | official final point                  | open turn capacity ∈ `officialCapacities`, or `official` (override)                                              | standing (official)       | `recordScorerResult` rev 1 (only if no row yet); `advanceDivision`; `settleAfterResult`   |
 | none                             | player / member final point           | —                                                                                                                | reported                  | nothing advances                                                                          |
 | reported                         | the other team confirms               | a confirmation on each side, no dispute                                                                          | standing (teams)          | rating; `onMatchVerified` → `advanceDivision`                                             |
+| reported                         | 30 minutes, no dispute (cron)         | no official row; results not confirmed; latest draw                                                              | standing (auto-accepted)  | `verified` / `auto-accepted`, no rating; `onMatchVerified` → `advanceDivision`            |
 | reported                         | dispute                               | —                                                                                                                | disputed                  | waits for the desk                                                                        |
 | none / reported / disputed       | desk result                           | results not confirmed; latest draw; `previewHash` equal; **no downstream conflict** (`simulate().blocked` empty) | standing (official)       | rev n+1; status complete / forfeit; turn ended; `writeResolution`                         |
 | standing                         | desk result again (simple correction) | same guards: refused when a later match has started or been played with the old teams                            | corrected                 | same                                                                                      |
@@ -94,7 +95,7 @@ After the commit, each in its own try / catch, failures only reported: 8. `reapp
 | Front desk (`sessions:write`)          | `resolveDivision` (repair), see the correction log         |
 | Owner                                  | reopen confirmed results so corrections are possible again |
 | Platform admin                         | review a flag                                              |
-| Cron / webhook                         | none: **there is no auto-confirm timer**                   |
+| Cron (event-operations, every minute)  | accept an undisputed reported score after 30 minutes (F4)  |
 
 ## Invariants
 
@@ -111,7 +112,7 @@ None before the event's results are confirmed; after confirmation every result i
 
 ## Timeouts and background jobs
 
-None. No job confirms a reported score, resolves a dispute or retries a failed advancement.
+Since the F4 fix the event-operations cron (`apps/hq/app/api/cron/event-operations`) runs `match-service.ts` `autoAcceptReportedResults`: a `pending-verification` event match on its division's draw with a winner, no dispute, no official `live_match_results` row and results not confirmed, reported more than `LIVE_POLICY.reportedResultAcceptMinutes` (30, a default for the owner to confirm) ago, becomes `verified` / `auto-accepted` with no rating weight (one conditional update plus audit `match.result_auto_accepted` in one transaction), then `onMatchVerified` advances the bracket. No job resolves a dispute or retries a failed advancement (F11).
 
 ## What the user sees
 
@@ -138,7 +139,7 @@ Store the result standing per match: `result_state ∈ {none, reported, disputed
 
 ## Gaps and risks noticed
 
-1. **A reported score can wait for ever.** No timer, and the other team is prompted only by the match status. The bracket does not move; `confirmResults` is blocked. Stuck users at an event with player scoring (the default `anyone_signed_in`). Confirmed in code.
+1. **Fixed (F4).** An undisputed reported score stands after 30 minutes (`autoAcceptReportedResults`), and a dispute every player has since confirmed is verified. Tests: `live-scoring.integration.test.ts` "F4: …" (two). Was: **A reported score can wait for ever.** No timer, and the other team is prompted only by the match status. The bracket does not move; `confirmResults` is blocked. Stuck users at an event with player scoring (the default `anyone_signed_in`). Confirmed in code.
 2. **Advancement after a score is best-effort.** `onMatchScoreSubmitted` / `onMatchVerified` catch and report every error; `recordScorerResult` and `advanceDivision` are separate transactions, so the result can stand while the next match has no teams. The only repair is the manual `resolveDivision` or the next result in the division. Stuck users. Confirmed in code.
 3. **A later match can start while a correction is being applied.** `applyCorrection` locks the division row; `claimScoring` locks only the match row. A scheduled later match can go `live` between `planCorrection` and `writeResolution`; the re-seat silently skips it (`WHERE status='scheduled'`), so it is played with the old teams and no choice was recorded. Wrong result. Possible, not confirmed.
 4. **Both-teams confirmation of the wrong score cannot be undone by the players**; only staff with `results` can correct, and a player "flag" changes the status without changing the bracket input consistently (see `matches.md` gap 2). Wrong result. Confirmed in code.

@@ -1,6 +1,6 @@
 # State-machine findings
 
-Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; nothing was executed against the product. Nothing here is fixed: a second package does that.
+Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; nothing was executed against the product. Fixes landed in PR #467 (5 December 2026); each fixed finding carries a **Status** line with its test. Rows a defect may have left in production are listed, read only, by `packages/api/scripts/money-findings-diagnostic.ts`.
 
 - **F numbers** were found or reproduced by TLC (the config that shows it is named; results in [`tla/RESULTS.md`](tla/RESULTS.md)).
 - **G numbers** come from the inventory (no model).
@@ -11,6 +11,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 1. F2. A declined card on the hosted payment page ends the order; the next card is charged for nothing
 
+- **Status:** Fixed (PR #467): a decline keeps an order that can still be paid; late ending webhooks act only on pending orders (F12 too); a payment that cannot be applied is refunded automatically. Tests: `native-checkout.integration.test.ts` "F2: a parent pays on the web…", "F2: a declined hosted page…".
 - **Severity:** money loss. **TLC:** `hosted-asbuilt-dead-order`, `hosted-asbuilt-liveness`. The code permits the trace as modelled.
 - **Code:** `packages/api/src/workflows.ts` `processStripeWorkflow` (the `order.payment_failed` branch: only a native pending order is spared, see the comment there) → `releaseUnpaidOrder`; the hosted payment carries `dunaOrderId` (`payments.ts`, `payment_intent_data.metadata`); SQL `duna_project_order_payment` raises `order_not_payable` (`packages/db/drizzle/0105_absurd_shard.sql`) and nothing in `packages/api/src` catches it.
 - **Scenario:** a parent pays for a clinic on the web. The first card is declined. Duna marks the order failed and frees the place while the payment page is still open. The parent enters a second card, which succeeds.
@@ -19,6 +20,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 2. G1. On-time instalments of a payment plan are never marked paid
 
+- **Status:** Fixed (PR #467). Tests: `money-findings.integration.test.ts` "G1: a family on a four-part plan pays instalment two on time…", "G1: an instalment that failed…".
 - **Severity:** money / data loss. **Source:** [`money/payment-plans.md`](money/payment-plans.md).
 - **Code:** `packages/api/src/payment-schedules.ts` `recordInstallmentPayment`: when an invoice id is passed, the instalment is looked up by that invoice id only, which a scheduled instalment does not have yet; the function then returns the id of the payment already recorded for that invoice. `workflows.ts` `applyCatalogInstallmentInvoice` passes that id on to `recordPaymentFundSchedule`, where it is not an instalment id.
 - **Scenario:** a family on a four-part plan pays instalment two on time.
@@ -27,6 +29,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 3. F3. A court payment that lands after the hold lapsed is taken and never applied or refunded
 
+- **Status:** Fixed (PR #467): the hold is re-taken when the court is still free, otherwise the payment is refunded in full automatically, the order ends and the payer is e-mailed. Tests: `money-findings.integration.test.ts` "F3: …" (three).
 - **Severity:** money loss. **TLC:** `hosted-hold-asbuilt-liveness`. The code permits the trace.
 - **Code:** `duna_project_order_payment` raises `court_booking_hold_expired`; no handler; the hold ends at 35 minutes while the sweep (`native-checkout.ts` `expireAbandonedCheckouts`, every 10 minutes with 5 minutes' grace) cancels the payment between 35 and 45 minutes, and its own read of a paid order throws the same error into a catch that only reports.
 - **Scenario:** a player opens the pay sheet for a court, is interrupted, and pays at minute 36.
@@ -35,6 +38,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 4. F1. The cleanup job ends a held purchase by itself, so a buyer can pay for a membership and lose the purchase that needed it
 
+- **Status:** Fixed (PR #467). Tests: `native-checkout.integration.test.ts` "F1: a new member confirms the purchase sheet…", "F1: the membership was never paid…".
 - **Severity:** money (the owner's own example invariant). **TLC:** `bundle-card-asbuilt-both-or-neither`, `-settled-alive`, `-held-resolves`, `-delivers`. The code permits the trace; the model was tightened so the buyer must confirm the first sheet before paying the second.
 - **Code:** `native-checkout.ts` `expireAbandonedCheckouts`: the special branch for held purchases runs only when the held order has no payment reference (`details.awaitingMembershipOrderId && !order.stripePaymentIntentId`). A held card purchase has one, so it falls through to `endUnpaidOrder`, which voids the authorisation and cancels the order without looking at the membership order. `catalog-checkout.ts` `settleMembershipFollowOnOrders` then finds the order no longer pending, skips the capture and still writes `followOnSettledAt`.
 - **Scenario:** a new member confirms the purchase sheet, then takes a while on the membership sheet (bank approval). The 30 minute hold passes. The sweep reaches the held purchase first (it is the older order; with more than 50 candidates the membership may not be reached for another 10 minutes), voids it, and the membership payment then completes.
@@ -43,6 +47,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 5. G2. Refunds: the money moves before any record exists, and the webhook counts every event
 
+- **Status:** Fixed (PR #467): pending record with idempotency key before the processor call; per-refund-id totals (`processor_refunds`). Tests: `money-findings.integration.test.ts` "G2: staff refund 40 of a 100 order…", "G2: a crash after the processor call…", "G2: a refund made before…".
 - **Severity:** money / wrong records. **Source:** [`money/refunds.md`](money/refunds.md).
 - **Code:** `catalog-service.ts` `refundOrganizationOrder` issues the processor refund first and writes afterwards; `money-service.ts` `synchronizeMoneyRefund` adds the amount on each `refund.*` event (`fund.refundedMinor + amount`), including `refund.failed`; a `pending` refund record is never resolved.
 - **Scenario:** staff refund 40 of a 100 order; the processor sends `refund.created` and `refund.updated`.
@@ -51,6 +56,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 6. G3. A split court booking that never fills keeps the shares already paid
 
+- **Status:** Fixed (PR #467), default for the owner to confirm (no written rule): paid shares are refunded automatically by the checkout sweep, for holds ending from 5 Dec 2026. Test: `money-findings.integration.test.ts` "G3: four friends split a court…".
 - **Severity:** money loss. **Source:** [`money/bookings-and-court-holds.md`](money/bookings-and-court-holds.md).
 - **Code:** `commerce.ts` `createCourtHold` marks the old booking `expired` when the next hold takes the court; no path refunds the participants who paid their share (none found).
 - **Scenario:** four friends split a court; two pay; the 115 minute window passes.
@@ -59,6 +65,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 7. F9. Premium can be billed twice: a web subscriber whose card failed can buy again in the app
 
+- **Status:** Fixed (PR #467): each side refuses while the other can still bill; a double that still happens cancels the web one and refunds its unused part, and the person is e-mailed. Tests: `premium-double-billing.integration.test.ts`.
 - **Severity:** money. **TLC:** `premium-asbuilt-billed-twice-pastdue` (and `premium-asbuilt-billed-twice` through a late renewal notice). The code permits the trace; the model stores a purchase at once so the trace is not the few seconds before the first store.
 - **Code:** `apps/player/src/features/premium/purchase-flow.ts` `purchaseBlock` refuses only when `standing.active && standing.source === "web"`; a `past_due` or paused web subscription is not active (`membership.ts` `getDunaPlusEntitlement`).
 - **Scenario:** a member's card fails on the web; Premium switches off; they buy Premium in the app; the web retry then succeeds.
@@ -67,6 +74,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 8. F10. A missed renewal notice switches Premium off for someone who is paying Apple
 
+- **Status:** Fixed (PR #467): hourly re-read from Apple (`/api/cron/premium-reconcile`). Test: `premium-iap.integration.test.ts` "Apple's DID_RENEW is lost…".
 - **Severity:** wrong result. **TLC:** `premium-asbuilt-lost-renewal`. The code permits the trace.
 - **Code:** `services/premium-iap/state.ts` `appleSubscriptionGrants` grants only while `expires_at > now`; nothing re-reads Apple (no job found); only `verifyApplePurchase` (purchase or Restore) does.
 - **Scenario:** Apple's `DID_RENEW` is lost, or answered 503 for longer than Apple retries.
@@ -75,6 +83,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 9. G4. A webhook job left "running" is never picked up again
 
+- **Status:** Fixed (PR #467): 15-minute lease, reclaim within 48 hours, capped. Tests: `money-findings.integration.test.ts` "G4: …".
 - **Severity:** stuck (money adjacent). **Source:** [`money/orders-and-payments.md`](money/orders-and-payments.md) gap 5.
 - **Code:** `workflows.ts` `claimWorkflowJob` and `recoverReadyWorkflowJobs` take only `queued` and `retry`; the webhook was already acknowledged to the processor.
 - **Scenario:** the function is killed (timeout, deploy) half-way through a subscription event.
@@ -83,6 +92,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 10. F5. Three minutes without signal costs the scorer the turn and every unsent point, while the sheet says "keep scoring"
 
+- **Status:** Partly (PR #467): the offline copy now says the turn can be taken after three minutes. Keeping put-aside points is still the owner's decision (`docs/product/duna-live.md` prescribes put-aside). Test: `tideline-core/src/scorekeeper.test.ts` "F5: beach, poor signal…".
 - **Severity:** data loss. **TLC:** `scoring-asbuilt-put-aside`; still violated in `scoring-fixed-put-aside`, so no guard fixes it.
 - **Code:** `services/live/scorekeeper.ts` `isStale` (`LIVE_POLICY.scorekeeperStaleMinutes` = 3) lets any eligible person replace a silent scorekeeper; the displaced sheet can only put its entries aside (`packages/tideline-core/src/scorekeeper.ts` `putEntriesAside`); the offline copy (`sendWords`) promises the points are kept and sent in order.
 - **Scenario:** beach, poor signal. The scorer keeps a set offline for four minutes. A teammate opens the match and claims it.
@@ -91,6 +101,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 11. F4. A player-reported score waits for ever
 
+- **Status:** Fixed (PR #467): an undisputed reported score is auto-accepted after 30 minutes (default to confirm); a dispute everyone confirmed verifies. Tests: `live-scoring.integration.test.ts` "F4: …".
 - **Severity:** stuck users. **TLC:** `bracket-asbuilt-reported`.
 - **Code:** no timer or job confirms a `pending-verification` match; `auto-accepted` is in `match_verification` and nothing writes it; `services/live/finish.ts` `confirmResults` is blocked by pending results. Related, confirmed: `match-service.ts` `confirmMatchResult` applies ratings to a disputed match but leaves it `disputed`, so it can never verify.
 - **Scenario:** player-scored event (the default access). A team finishes and leaves; the other team never taps confirm.
@@ -99,6 +110,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 12. F18. Reopening results leaves the old prize awards payable
 
+- **Status:** Fixed (PR #467): awards of unconfirmed or superseded results are on hold and cannot be marked paid. Test: `live-prizes.integration.test.ts` "F18: …".
 - **Severity:** money records (Duna moves no prize money). **TLC:** `event-asbuilt-owed`, `event-asbuilt-paid`.
 - **Code:** `services/live/finish.ts` `reopenResults` writes nothing to `live_prize_awards`; `services/live/prizes.ts` `markPrizeAward` refuses only a `void` award.
 - **Scenario:** the owner reopens results to fix the final. Meanwhile the desk pays the old champion from the list, which still says "owed".
@@ -107,6 +119,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 13. F6. A scorekeeper the club removed is put back by their phone's next send
 
+- **Status:** Fixed (PR #467). Test: `live-scoring.integration.test.ts` "F6: staff remove a scorer…".
 - **Severity:** wrong result. **TLC:** `scoring-asbuilt-removed`.
 - **Code:** `services/live/scorekeeper.ts` `scorekeeperGate`: with no open turn and a live match it calls `claimScoring` for whoever sends.
 - **Scenario:** staff remove a scorer who is entering wrong points; that phone's queue flushes a second later.
@@ -115,6 +128,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 14. F26. A member can check themselves in to a session after the fact
 
+- **Status:** Fixed (PR #467). Test: `check-in.integration.test.ts` "F26: …".
 - **Severity:** wrong result. **TLC:** `checkin-asbuilt-self-window`.
 - **Code:** `services/check-in/index.ts` `selfCheckIn` passes the client's `at` (accepted up to 24 hours old by `assertScanTime`) to the window rule, while the position is judged against `now`.
 - **Scenario:** a member missed yesterday's session; today, at the club, their app sends yesterday's time.
@@ -123,6 +137,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 15. F24. Attendance and the check-in ledger are separate commits; a failure between them is never repaired
 
+- **Status:** Fixed by repair (PR #467): "already checked in" writes a missing ledger row. Test: `check-in.integration.test.ts` "F24: …".
 - **Severity:** wrong result. **TLC:** `checkin-asbuilt-ledger`.
 - **Code:** `services/check-in/index.ts` `recordArrival` → `writeAttendance`, then the `check_ins` insert; the retry reads "checked in" and returns early.
 - **What they experience:** the person is attended but missing from "Checked in today" and the arrival board. Related, confirmed: nothing undoes a check-in (no delete of `check_ins` or `staff_arrivals`), and two desks confirming at once are both told "checked in".
@@ -130,6 +145,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 16. F19. A camera the club removed still plays through a share link
 
+- **Status:** Fixed (PR #467). Test: `video-link-gate.integration.test.ts` "the club removes a stranger's camera…".
 - **Severity:** wrong result (junior privacy). **TLC:** `streams-asbuilt-removed`.
 - **Code:** `video-service.ts` `loadVideoPlayback` applies `videoLinksBarredFromPublic` only when the viewer is not the owner, not a linked player and holds no share link.
 - **Scenario:** the club removes a stranger's camera from a junior match; the link already posted in a group chat keeps working.
@@ -137,6 +153,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 17. F20. A fan's stream stays listed after their Premium lapses
 
+- **Status:** Fixed for the list (PR #467); the event snapshot's count is still open. Test: `live-streams.integration.test.ts` "F20: …".
 - **Severity:** wrong result / surfaces disagree. **TLC:** `streams-asbuilt-lapsed-fan`.
 - **Code:** `services/live/stream-rules.ts` `publicStreams` does not re-check the adder's Premium; `loadVideoPlayback` does. The card shows; playback refuses (a pasted link simply stays).
 - **Smallest fix:** apply the same gate in `publicStreams`.
@@ -149,6 +166,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 
 ### 19. F27. Two location-switch changes at once undo each other
 
+- **Status:** Fixed (PR #467). Test: `arrival.integration.test.ts` "a guardian turns a junior's nearby suggestions on…".
 - **Severity:** wrong result (privacy). **TLC:** `arrival-asbuilt-switches`.
 - **Code:** `services/arrival/index.ts` `setLocationPreference` reads all three switches and writes all three.
 - **Scenario:** a guardian turns a junior's nearby suggestions on while the junior turns ETA sharing off; one of the two is silently reverted.
@@ -160,9 +178,9 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 | --- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
 | 20  | G5  | The event waitlist never promotes anyone: a withdrawal offers the place to nobody and does not remove the team from the draw                                                                                                                                                                                                                 | `duna_hold_session_registration`; `player-bookings.ts` `cancelPlayerBooking`; `waitlist_entries.offered` never written                                                                              | stuck user               | offer the place on withdrawal, with a hold, as the catalog waitlist does                        |
 | 21  | G6  | Desk staff at any club can revoke anyone's Duna-wide pass                                                                                                                                                                                                                                                                                    | `routers/check-in.ts` `replacePass`; `services/check-in/pass.ts` `replaceMemberPass`                                                                                                                | stuck user               | require a relationship between the person and the caller's club                                 |
-| 22  | G7  | A new waiver version, or half a junior's signatures, does not block check-in                                                                                                                                                                                                                                                                 | `services/check-in/candidates.ts` `waiverBlocker`; `waiver-service.ts` `activeWaiverExecutionExists`                                                                                                | wrong result             | match the execution to the current version and the required signer roles                        |
-| 23  | G8  | A guardian keeps their powers after the junior turns 18                                                                                                                                                                                                                                                                                      | `messaging-guardian-access.ts` `verifiedGuardianMembership`; `guardedJunior`                                                                                                                        | wrong result (privacy)   | check the junior is still a minor at each use; end links on the birthday                        |
-| 24  | G9  | Kill switches fail open: if flags cannot be read every flag is on                                                                                                                                                                                                                                                                            | `feature-flag-evaluator.ts` `loadRowsSafely`                                                                                                                                                        | wrong result             | serve the last known values; never treat a read failure as "on" for a switched-off flag         |
+| 22  | G7  | **Fixed (PR #467, `check-in.integration.test.ts` "G7: …").** A new waiver version, or half a junior's signatures, does not block check-in                                                                                                                                                                                                    | `services/check-in/candidates.ts` `waiverBlocker`; `waiver-service.ts` `activeWaiverExecutionExists`                                                                                                | wrong result             | match the execution to the current version and the required signer roles                        |
+| 23  | G8  | **Fixed (PR #467, "G8: …" in check-in and club-service-contact tests).** A guardian keeps their powers after the junior turns 18                                                                                                                                                                                                             | `messaging-guardian-access.ts` `verifiedGuardianMembership`; `guardedJunior`                                                                                                                        | wrong result (privacy)   | check the junior is still a minor at each use; end links on the birthday                        |
+| 24  | G9  | **Partly fixed (PR #467, `feature-flag-evaluator.test.ts` "G9: …"; a cold instance still uses defaults).** Kill switches fail open: if flags cannot be read every flag is on                                                                                                                                                                 | `feature-flag-evaluator.ts` `loadRowsSafely`                                                                                                                                                        | wrong result             | serve the last known values; never treat a read failure as "on" for a switched-off flag         |
 | 25  | G10 | STOP revokes the phone endpoint but records no consent withdrawal; a campaign can stay "sending"                                                                                                                                                                                                                                             | `services/concierge/channels.ts` `revokeConciergeEndpoint`; `services/marketing/campaigns.ts` `confirmCampaign`                                                                                     | wrong result (consent)   | write the withdrawal with the revoke; give `sending` a timeout                                  |
 | 26  | G11 | A staff invitation cannot be revoked, and claiming one reactivates a deactivated role                                                                                                                                                                                                                                                        | `operator-service.ts` `createStaffInvitation`, `claimStaffInvitation`                                                                                                                               | wrong result (access)    | add revoke; refuse a claim for a deactivated role                                               |
 | 27  | G12 | A check-in cannot be undone; marking a no-show later leaves the person "here"                                                                                                                                                                                                                                                                | no delete of `check_ins` / `staff_arrivals`                                                                                                                                                         | wrong result             | an undo that removes the ledger row and resets attendance, audited                              |
@@ -178,7 +196,7 @@ The missing guard is confirmed in code. The trigger needs timing, or an outside 
 
 | #   | Id  | Finding                                                                                                                                                                         | Code                                                                                                                                                    | What is not confirmed                                                                                | Severity                                            | Smallest fix                                                                                          | TLC                                                               |
 | --- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 33  | F12 | A late "payment failed" or "page expired" webhook ends an order that is already paid, cancelling its registration, tickets and court                                            | `workflows.ts` `releaseUnpaidOrder` has no status condition unless `onlyIfPending`                                                                      | the processor delivering a decline after the success                                                 | money / wrong result                                | always pass `onlyIfPending` from webhooks                                                             | `hosted-asbuilt-paid-stays`                                       |
+| 33  | F12 | **Fixed with F2 (PR #467).** A late "payment failed" or "page expired" webhook ends an order that is already paid, cancelling its registration, tickets and court               | `workflows.ts` `releaseUnpaidOrder` has no status condition unless `onlyIfPending`                                                                      | the processor delivering a decline after the success                                                 | money / wrong result                                | always pass `onlyIfPending` from webhooks                                                             | `hosted-asbuilt-paid-stays`                                       |
 | 34  | F8  | A late subscription event re-activates a cancelled membership or web Premium (or ends a live one)                                                                               | `workflows.ts` `synchronizeMembership`, `markMembershipPaymentFailed`: upsert from the payload, no ordering stamp                                       | out-of-order delivery of subscription events                                                         | money / wrong result                                | store the event's created time and ignore older events                                                | `premium-asbuilt-web-order`                                       |
 | 35  | F7  | After the club types the set score, the scorer's phone adds its unsent points on top                                                                                            | `services/live/scoring.ts` `overrideScore` does not end the turn; `tideline-core` `rebaseQueue` resends                                                 | whether the club's number already included those points (it does when the club typed the real score) | wrong result                                        | end the turn on override and put the queue aside for review                                           | `scoring-asbuilt-double-count`                                    |
 | 36  | F13 | A point batch lands from a device that was replaced between the turn check and the insert                                                                                       | `scorekeeperGate` and the insert in `match-service.ts` `appendMatchEvents` are separate reads and writes                                                | the interleaving (milliseconds)                                                                      | wrong result                                        | re-check the turn in the insert's transaction under the match lock                                    | `scoring-asbuilt-holder`                                          |

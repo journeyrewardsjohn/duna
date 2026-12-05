@@ -427,6 +427,52 @@ describe("resolve", () => {
     ).toContain(`waiverDocumentId=${waiver}`);
   });
 
+  it("G7: a new waiver version, or half a junior's signatures, does not block check-in", async () => {
+    const v1 = "68000000-0000-4000-8000-0000000000a1";
+    const v2 = "68000000-0000-4000-8000-0000000000a2";
+    const blockers = async () =>
+      (
+        await api(coachActor).operator.checkIn.resolve({
+          personId: booked,
+          at: iso,
+        })
+      ).matches[0]!.blockers.map((blocker) => blocker.code);
+    const sign = (version: string, role: string) =>
+      pg.exec(`
+        INSERT INTO waiver_executions (organization_id, waiver_document_id,
+          waiver_version_id, subject_person_id, signer_person_id, signer_role,
+          typed_legal_name, content_hash, expires_at)
+        VALUES ('${org}', '${waiver}', '${version}', '${booked}', '${booked}',
+          '${role}', 'Signed', 'hash', '2027-12-01T00:00:00Z');
+      `);
+    await pg.exec(`
+      INSERT INTO waiver_documents (id, organization_id, title, slug, status)
+        VALUES ('${waiver}', '${org}', 'Club waiver', 'club-waiver', 'active');
+      INSERT INTO waiver_versions (id, waiver_document_id, version, title, markdown,
+          content_hash, player_acknowledgement_minimum_age)
+        VALUES ('${v1}', '${waiver}', 1, 'Club waiver', 'One', 'h1', 13),
+               ('${v2}', '${waiver}', 2, 'Club waiver', 'Two', 'h2', 13);
+      UPDATE waiver_documents SET current_version_id = '${v1}' WHERE id = '${waiver}';
+      INSERT INTO waiver_assignments (organization_id, waiver_document_id, scope, required)
+        VALUES ('${org}', '${waiver}', 'all-members', true);
+    `);
+    await sign(v1, "adult-player");
+    expect(await blockers()).toEqual([]);
+    // The club publishes version 2: the version 1 signature no longer counts.
+    await pg.exec(
+      `UPDATE waiver_documents SET current_version_id = '${v2}' WHERE id = '${waiver}'`,
+    );
+    expect(await blockers()).toEqual(["waiver-unsigned"]);
+    // A teen: their own acknowledgement alone is half the signatures.
+    await pg.exec(
+      `UPDATE people SET is_minor = true, age_band = 'teen' WHERE id = '${booked}'`,
+    );
+    await sign(v2, "player-acknowledgement");
+    expect(await blockers()).toEqual(["waiver-unsigned"]);
+    await sign(v2, "parent-or-guardian");
+    expect(await blockers()).toEqual([]);
+  });
+
   it("rejects a scan time far from the server's clock", async () => {
     await expect(
       api(frontDesk).operator.checkIn.resolve({
@@ -639,6 +685,29 @@ describe("confirm", () => {
       state: "checked-in",
       blockers: [],
     });
+  });
+
+  it("F24: attendance commits, the ledger insert never happens, and the retry that reads checked in repairs the list", async () => {
+    await confirm(frontDesk, booked, target);
+    // A crash between the two commits: attended, missing from the list.
+    await pg.exec(`delete from check_ins`);
+    expect(await count("participation_attendance", `status = 'attended'`)).toBe(
+      1,
+    );
+    const retry = await confirm(frontDesk, booked, target);
+    expect(retry.status).toBe("already-checked-in");
+    expect(await count("check_ins", `person_id = '${booked}'`)).toBe(1);
+    expect(
+      await count("audit_log", "action = 'check-in.ledger_repaired'"),
+    ).toBe(1);
+    // Repeating it writes nothing more.
+    await confirm(frontDesk, booked, target);
+    expect(await count("check_ins")).toBe(1);
+    expect(
+      await count("audit_log", "action = 'check-in.ledger_repaired'"),
+    ).toBe(1);
+    const today = await api(frontDesk).operator.checkIn.today({ at: iso });
+    expect(JSON.stringify(today)).toContain("Group training");
   });
 
   it("records an event entry through the session writer", async () => {
@@ -925,6 +994,21 @@ describe("player.checkIn.self", () => {
     expect(await count("check_ins")).toBe(0);
   });
 
+  it("F26: a member missed yesterday's session; today, at the club, their app sends yesterday's time", async () => {
+    await turnOn();
+    const today = new Date(at.getTime() + 20 * 3_600_000);
+    const sent = await api(testActor(booked), today).player.checkIn.self({
+      organizationId: org,
+      at: iso,
+      idempotencyKey: key(),
+    });
+    expect(sent.status).not.toBe("checked-in");
+    expect(await count("check_ins")).toBe(0);
+    expect(await count("participation_attendance", `status = 'attended'`)).toBe(
+      0,
+    );
+  });
+
   it("asks which one when two things are ready, and never offers a coach's arrival", async () => {
     await turnOn();
     await book(member);
@@ -940,6 +1024,25 @@ describe("player.checkIn.self", () => {
     ).toBe("checked-in");
     expect((await self(coach)).todo[0]?.code).toBe("NOT_BOOKED");
     expect(await count("staff_arrivals")).toBe(0);
+  });
+
+  it("G8: a guardian keeps their powers after the junior turns 18", async () => {
+    await turnOn();
+    const forJunior = () =>
+      api(testActor(alsoBooked)).player.checkIn.self({
+        organizationId: org,
+        forPersonId: junior,
+        at: iso,
+        idempotencyKey: key(),
+      });
+    await pg.exec(
+      `UPDATE people SET birth_date = DATE '${iso.slice(0, 10)}' - INTERVAL '17 years' WHERE id = '${junior}'`,
+    );
+    expect((await forJunior()).todo[0]?.code).toBe("ASK_THE_DESK");
+    await pg.exec(
+      `UPDATE people SET birth_date = DATE '${iso.slice(0, 10)}' - INTERVAL '18 years' WHERE id = '${junior}'`,
+    );
+    await expect(forJunior()).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("sends a junior to the desk", async () => {
