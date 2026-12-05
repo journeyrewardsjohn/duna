@@ -1026,6 +1026,25 @@ describe("player.checkIn.self", () => {
     expect(await count("staff_arrivals")).toBe(0);
   });
 
+  it("G8: a guardian keeps their powers after the junior turns 18", async () => {
+    await turnOn();
+    const forJunior = () =>
+      api(testActor(alsoBooked)).player.checkIn.self({
+        organizationId: org,
+        forPersonId: junior,
+        at: iso,
+        idempotencyKey: key(),
+      });
+    await pg.exec(
+      `UPDATE people SET birth_date = DATE '${iso.slice(0, 10)}' - INTERVAL '17 years' WHERE id = '${junior}'`,
+    );
+    expect((await forJunior()).todo[0]?.code).toBe("ASK_THE_DESK");
+    await pg.exec(
+      `UPDATE people SET birth_date = DATE '${iso.slice(0, 10)}' - INTERVAL '18 years' WHERE id = '${junior}'`,
+    );
+    await expect(forJunior()).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
   it("sends a junior to the desk", async () => {
     await turnOn();
     expect(

@@ -27,7 +27,17 @@ import {
 } from "@duna/db";
 import { log } from "@duna/observability";
 import { localDateOf } from "@duna/scheduling";
-import { and, desc, eq, gt, ilike, inArray, isNotNull, or } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import { recordActivityAttendance } from "../../attendance-service";
 import { stableHash } from "../../canonical";
 import type {
@@ -922,16 +932,22 @@ async function loadArrivalPlaces(
 async function guardedJunior(input: {
   readonly guardianId: string;
   readonly juniorId: string;
+  readonly now: Date;
 }): Promise<{ readonly canApproveSpending: boolean } | undefined> {
+  // A guardian's powers end when the junior turns 18 (FINDINGS G8).
+  const adultIfBornBy = new Date(input.now);
+  adultIfBornBy.setUTCFullYear(adultIfBornBy.getUTCFullYear() - 18);
   const [row] = await getDatabase()
     .select({ canApproveSpending: guardianships.canApproveSpending })
     .from(guardianships)
+    .innerJoin(people, eq(people.id, guardianships.minorId))
     .where(
       and(
         eq(guardianships.guardianId, input.guardianId),
         eq(guardianships.minorId, input.juniorId),
         eq(guardianships.verified, true),
         eq(guardianships.reviewStatus, "verified"),
+        sql`(${people.birthDate} IS NULL OR ${people.birthDate} > ${adultIfBornBy.toISOString().slice(0, 10)}::date)`,
       ),
     )
     .limit(1);
@@ -987,6 +1003,7 @@ export async function selfCheckIn(input: {
     ? await guardedJunior({
         guardianId: input.actor.personId,
         juniorId: forJunior,
+        now: input.now,
       })
     : undefined;
   if (forJunior && !guardianship) {
