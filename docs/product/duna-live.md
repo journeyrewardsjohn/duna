@@ -1392,25 +1392,101 @@ short version for the people running an event.
 - **Demo.** `golden-hour-open` Court 4 has an invited second camera on a
   made-up video id.
 - **Not built.** A notices list inside HQ or Pro; Duna's own safety queue;
-  adding a stream from Pro as a coach or a scorer; the score on glass over
+  the score on glass over
   the picture.
+
+## Built: finishing the designs (LIVE-FINISH, 5 December 2026)
+
+What the approved board and the "Not built" lists still lacked, closed on
+every surface. Server code: `packages/api/src/services/live/publish.ts`,
+`hq.ts`; migration `0141_live_finish` (two columns on `live_event_state`
+and the `schedule-published` notice).
+
+- **Publish the schedule before going live.**
+  `operator.live.publishSchedulePreview({ sessionId })` (`sessions:read`)
+  says what would be shown per division, how many people are told and what
+  blocks it, in words; `publishSchedule({ sessionId, previewHash, confirmed,
+idempotencyKey })` (`sessions:write`) shows the final draws with courts and
+  times to players and the public, and tells each entered player (and a
+  junior's verified guardian) once: "The schedule is out. Open your day for
+  your courts and match times." It saves only the schedule that was reviewed
+  (a moved time or draw is refused: "Review it again"), is audited
+  (`event.schedule_published`), and repeating it writes nothing and tells
+  nobody again. It cannot be undone. The event stays `upcoming`
+  (`event.schedulePublishedAt` is on every reader); players keep score only
+  once the event is live (staff may start early). HQ: the stage header; Pro:
+  Courts › Event; Player and web: "Your first match" and "The schedule is
+  out … can still change".
+- **Court numbers for spectators, per event.**
+  `operator.live.setSpectatorCourts({ sessionId, visible, confirmed,
+idempotencyKey })` (`sessions:write`, audited once per change). Off: a
+  signed-out visitor gets no court, no court list and no venue id
+  (`event.courtsShown: false`), and the Courts page says the organiser shows
+  courts to the players. Players, guardians and staff always see courts. The
+  default is `LIVE_POLICY.spectatorsSeeCourts` (on). HQ: setup ›
+  Registration and the desk; Pro: Courts › Event.
+- **A message to some teams only.** `messageEntrants` takes `teamIds` (1 to
+  64, of this event, and of the division when one is named): the Send review
+  reaches those teams' players alone, in a thread of its own; Concierge still
+  applies consent, quiet hours, blocks and the guardian rule, and nothing is
+  sent until a person confirms. "Message … about check-in" on the HQ desk
+  and in Pro uses it for the teams not checked in.
+- **Point by point from the HQ desk without a takeover** ("Keep score
+  here"), and a **timeout** per team on every score sheet (HQ, web, Player,
+  Pro): a `timeout` entry in the same queue as the points, counted per set,
+  taken back by Undo.
+- **Ticket sales window.** "On sale from" / "Sales end" per ticket in setup ›
+  Spectators (`sales_starts_at`, `sales_ends_at`, which checkout already
+  enforced); the public event says "On sale 9 Dec, 9:00 AM", "On sale
+  until …" or "Sales ended" by the same rule (`ticketSalesState`) and offers
+  "Get tickets" only while on sale.
+- **Finish, Confirm results, Reopen and Unpublish** from the stage header,
+  the event's More menu and the Events list in HQ; Unpublish in Pro.
+- **Web.** The court map leads on the Courts page whether or not the venue
+  published a layout (without one it is drawn in number order and says so).
+  Every result row and every match on the "courts for players" list opens
+  its match page. The event's Markdown companion lists entry access (by
+  membership name, never a price), prize money (pool, table, projected or
+  fixed) and, once confirmed, the final placings with the prize beside a
+  place.
+- **Results are not confirmed while a match is in play** (FINDINGS F17): a
+  scoring claim that raced "finish" blocks confirmation, in words.
+- **Demo.** `golden-hour-open` now has a forfeit (Women's Open, first
+  quarter-final), a ten-minute delay (Court 7's next match) and a club camera
+  that lost its signal (Court 7), so each state shows on every surface.
+- **Proved in order.** `live-story.integration.test.ts` plays a division from
+  a published schedule to confirmed results through the procedures;
+  `tests/e2e/live-finish-story.spec.ts` (web) and `live-finish-hq.spec.ts`
+  (HQ) walk the same day in demo mode.
 
 ## Not built
 
-- A procedure to publish the schedule to players before going live.
-  (Marking an event finished and unpublishing one are built: see "Finishing
-  an event and confirming results".)
+- Undoing a published schedule, and a demo event that sits at "scheduled,
+  not live" (the published state is covered by tests and the apps' preview
+  fixtures; the demo day is already live).
+- Buying a required membership inside the event's checkout. A members-only
+  division names the memberships and links to the club's page; joining is
+  its own purchase, then the person comes back. One order holding both needs
+  the held-purchase rules the money work owns.
+- Paying from the arrival sheet for anything but a court booking: there is
+  no procedure that resumes an unpaid event entry, catalog session or
+  lapsed membership (only `resumeCourtBookingCheckout`), so the sheet names
+  the amount and opens Plans.
+- Following a team without an account in the Player app: the app has no
+  signed-out path. The web pins on the device; the app stores the follow.
+- A scoring refusal of its own for "the event is not live yet" (it reads as
+  "cannot be scored now: the event must be live, …").
+- Telling a client whether an event has entries, so Unpublish is offered
+  while `upcoming` and the server refuses in its words.
+- FINDINGS F7, F13 and F14 (an override while a phone holds unsent points;
+  two interleavings in scoring and corrections): each needs a lock or a
+  product choice. F4, F5, F6, F18 and F20 are on the money-fix branch.
 - A realtime channel. Every read is built for polling; the old 2-second
   `liveMatch` poll and 30-second desk refresh are untouched.
 - Refunding or charging the difference when a fee changes.
 - **Sending prize money through Duna Pay.** Awards are records; the seam is
   `PRIZE_PAYOUT_SEAM`.
 - Rating a desk-entered result (a correction of a rated result is built).
-- Moving the Pro and Player score sheets to `player.live.scoring.*` (they
-  work through the older procedures, which pass the same gate). The web
-  score sheet has moved (SITE-LIVE-2).
-- On the web: a timeout from the score sheet, and the Markdown companion of
-  an event does not yet list prize money, entry access or final results.
 - The members-only check on waitlist promotion of an entry with **no
   division** (an individual registration): that promotion is the database's
   own function. Entry itself is checked; division (team) promotion is.

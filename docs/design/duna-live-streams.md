@@ -281,9 +281,9 @@ Each is one constant in `STREAM_POLICY` or one small function.
   signed-out visitors (they follow the match page, which is never indexed).
 - Detecting that a pasted link's stream ended (a person marks it). Duna
   cameras are covered by "Staying live" below.
-- In Pro: adding a stream as a coach or a scorer (they add from the Player
-  or the web; Pro shows them the streams read-only), and iPad / Duo
-  layouts of the Streams sheet beyond what the shared sheet gives.
+- In Pro: iPad / Duo layouts of the Streams sheet beyond what the shared
+  sheet gives. (A coach or a scorer adds a stream by link from the sheet;
+  moderation stays with the roles that run the event.)
 
 ## Contract for capture sources
 
