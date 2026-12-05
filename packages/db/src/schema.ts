@@ -13362,3 +13362,5 @@ export * from "./schema/platform-secrets";
 export * from "./schema/connect";
 // TEAMS-A: tryouts, program teams, results (the reveal), changes, notices.
 export * from "./schema/training-teams";
+// MOMENTS: the once-only ledger for celebrations, and share links.
+export * from "./schema/moments";

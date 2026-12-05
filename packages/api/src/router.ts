@@ -145,6 +145,11 @@ import {
   trainingTeamsOperatorRouter,
   trainingTeamsPlayerRouter,
 } from "./routers/training-teams";
+import {
+  momentsOperatorRouter,
+  momentsPlayerRouter,
+  momentsPublicRouter,
+} from "./routers/moments";
 import { invitesPlayerRouter } from "./routers/invites";
 import {
   connectOperatorRouter,
@@ -2944,6 +2949,8 @@ const publicRouter = router({
   addScore: addScorePublicRouter,
   // LIVE-API: Duna Live snapshot, player search and a player's day.
   live: livePublicRouter,
+  // MOMENTS: a share link's stored card, by its token.
+  moments: momentsPublicRouter,
 });
 
 const playerRouter = router({
@@ -8940,6 +8947,8 @@ const playerRouter = router({
   arrival: arrivalPlayerRouter,
   // TEAMS-A: tryout sign-up, results (the reveal), team page, notices.
   trainingTeams: trainingTeamsPlayerRouter,
+  // MOMENTS: celebrations shown once, the medal shelf, share links.
+  moments: momentsPlayerRouter,
   // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
   premium: premiumIapPlayerRouter,
   // CONNECT: club websites the member is signed in to, and what a club
@@ -14581,6 +14590,8 @@ const operatorRouter = router({
   arrival: arrivalOperatorRouter,
   // TEAMS-A: tryouts, the team builder, publishing, Pro's My teams.
   trainingTeams: trainingTeamsOperatorRouter,
+  // MOMENTS: staff moments for the club, shown once.
+  moments: momentsOperatorRouter,
 });
 
 const agentConfirmationSchema = z.object({
