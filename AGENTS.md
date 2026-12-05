@@ -12,6 +12,15 @@ safety, and data truth always take precedence over visual novelty.
 > rules are in [`docs/plan/README.md`](docs/plan/README.md). Nothing in the
 > redesign relaxes the safety, privacy, money, health-data, messaging-consent
 > or confirmation rules below.
+>
+> **Tideline 5, 30 November 2026.** The white / mesh / glass language the
+> owner approved for the site and Duna Live is the visual direction for every
+> surface, adopted screen by screen:
+> [`docs/design/tideline-5.md`](docs/design/tideline-5.md). Where it and 4.1.1
+> differ, `tideline-5.md` says which wins. The owner's design decisions since
+> 4.1.1 (surfaces and gradients, native feel and haptics, celebrations,
+> sharing) are logged in
+> [`docs/design/decisions.md`](docs/design/decisions.md).
 
 ## Earlier dated directions
 
@@ -27,7 +36,7 @@ not change it: `/` leads with Clubs and `/players` is the player landing page
 with a visible For Clubs / For Players selector; Player Home is task-first with
 a personal Next up; HQ is calm and AI-first with roles and accessibility intact.
 
-## The Duna Design System (Tideline 4.1.1)
+## The Duna Design System (Tideline 4.1.1 and 5)
 
 Read the contract before changing any user-facing surface. Its rules R1–R22
 are checkable; the essentials:
