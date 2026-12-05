@@ -504,7 +504,7 @@ function PanelBody({
               <Icon name="whistle" size="inline" />
               {item.coachId ? (
                 <a
-                  className="sch-link"
+                  className="sch-sum__link"
                   href={hqHref("teamMember", { personId: item.coachId })}
                 >
                   {item.coachName}

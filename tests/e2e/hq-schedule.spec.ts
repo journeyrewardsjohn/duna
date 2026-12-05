@@ -178,7 +178,7 @@ test("moves a booking after its preview, prepares a message in Inbox, then undoe
     .click();
   const panel = page.getByRole("dialog", { name: "Court hire" });
   await expect(panel.getByText(/^Paid$/)).toBeVisible();
-  await panel.getByRole("button", { name: "Move…" }).click();
+  await panel.getByRole("button", { name: /^Change time/ }).click();
   await choose(page, "New start", "2:00 PM");
   await expect(
     panel.getByRole("checkbox", { name: /Prepare a message for/ }),
@@ -222,7 +222,7 @@ test("cancels a booking after listing who gets what back, at the strong tier", a
     .getByRole("button", { name: /Court booking: Court hire, 8:00/ })
     .click();
   const panel = page.getByRole("dialog", { name: "Court hire" });
-  await panel.getByRole("button", { name: "Cancel…" }).click();
+  await panel.getByRole("button", { name: "Cancel booking…" }).click();
   const lines = panel.getByTestId("cancel-lines");
   await expect(lines).toContainText("Refunded to the card they paid with");
   await expect(lines).toContainText(/\$\d+\.\d\d back/);
@@ -251,7 +251,7 @@ test("records a desk payment from the Unpaid strip, saying no card is charged", 
   const unpaid = page.getByRole("region", { name: "Unpaid" });
   await unpaid.locator(".sch-link").first().click();
   const panel = page.getByRole("dialog");
-  await panel.getByRole("button", { name: "Record desk payment…" }).click();
+  await panel.getByRole("button", { name: "Take payment" }).click();
   await expect(panel).toContainText(
     "Only the whole amount due can be recorded.",
   );
@@ -439,7 +439,7 @@ test("a coach sees their own day and cannot change other people's bookings", asy
       "You can see this; changing it is for the club's owner or front desk.",
     ),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Move…" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Change time/ })).toHaveCount(0);
 });
 
 test("an old court reservation address opens Schedule", async ({ page }) => {
