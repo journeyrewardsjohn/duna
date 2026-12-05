@@ -41,7 +41,7 @@ import {
   ORGANIZATION_VIDEO_ADD_ONS,
   type MembershipSubscriptionPolicy,
 } from "@duna/core";
-import { and, asc, eq, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import { refundUnappliedPayment } from "./automatic-refunds";
 import {
   releaseMembershipFollowOnOrders,
@@ -2531,6 +2531,13 @@ async function claimWorkflowJob(
  */
 export const WORKFLOW_JOB_LEASE_MINUTES = 15;
 
+/**
+ * Only runs cut off within this window are reclaimed. An older stuck job
+ * (from before leases existed) is not replayed out of order by itself; it is
+ * listed, read only, by `scripts/money-findings-diagnostic.ts`.
+ */
+const WORKFLOW_JOB_RECLAIM_WINDOW_HOURS = 48;
+
 /** A job claimed longer ago than its lease, with attempts left. */
 function leaseExpired(now: Date) {
   return and(
@@ -2538,6 +2545,10 @@ function leaseExpired(now: Date) {
     lt(
       workflowJobs.lockedAt,
       new Date(now.getTime() - WORKFLOW_JOB_LEASE_MINUTES * 60_000),
+    ),
+    gt(
+      workflowJobs.lockedAt,
+      new Date(now.getTime() - WORKFLOW_JOB_RECLAIM_WINDOW_HOURS * 3_600_000),
     ),
     sql`${workflowJobs.attempts} < ${workflowJobs.maximumAttempts}`,
   );
@@ -2567,6 +2578,12 @@ async function failExhaustedLeases(input: {
         lt(
           workflowJobs.lockedAt,
           new Date(input.now.getTime() - WORKFLOW_JOB_LEASE_MINUTES * 60_000),
+        ),
+        gt(
+          workflowJobs.lockedAt,
+          new Date(
+            input.now.getTime() - WORKFLOW_JOB_RECLAIM_WINDOW_HOURS * 3_600_000,
+          ),
         ),
         sql`${workflowJobs.attempts} >= ${workflowJobs.maximumAttempts}`,
       ),

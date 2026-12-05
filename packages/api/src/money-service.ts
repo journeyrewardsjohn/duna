@@ -43,6 +43,7 @@ import type { ApiActor } from "./context";
 import { ensureLedgerAccount } from "./catalog-service";
 import {
   configureConnectedAccountMoney,
+  listProcessorRefunds,
   loadConnectedAccountMoney,
   retrieveStripePaymentLineage,
   type StripePaymentLineage,
@@ -1834,6 +1835,28 @@ export async function synchronizeMoneyRefund(input: {
       ? input.object.currency.toUpperCase()
       : "USD";
   const database = getDatabase();
+  const known = await database.query.processorRefunds.findFirst({
+    where: eq(processorRefunds.stripePaymentIntentId, paymentIntentId),
+  });
+  if (!known) {
+    // First event for this payment since refunds were kept per refund id:
+    // the processor's list brings in refunds made before, so the total
+    // below is the whole truth, not only the refunds seen from now on.
+    const earlier = await listProcessorRefunds(paymentIntentId);
+    for (const refund of earlier) {
+      await database
+        .insert(processorRefunds)
+        .values({
+          stripeRefundId: refund.id,
+          stripePaymentIntentId: paymentIntentId,
+          amountMinor: refund.amountMinor,
+          currency: refund.currency,
+          status: refundRecordStatus(refund.status),
+          statedAt: new Date(input.now.getTime() - 1),
+        })
+        .onConflictDoNothing();
+    }
+  }
   await database.execute(sql`
     INSERT INTO processor_refunds (stripe_refund_id, stripe_payment_intent_id, amount_minor, currency, status, stated_at)
     VALUES (${refundId}, ${paymentIntentId}, ${amount}, ${currency}, ${status}, ${input.now}::timestamptz)

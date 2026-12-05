@@ -3225,6 +3225,27 @@ export async function retrieveTerminalPaymentIntent(
   };
 }
 
+/** Every refund of a payment, as the processor states them now. */
+export async function listProcessorRefunds(paymentIntentId: string): Promise<
+  readonly {
+    readonly id: string;
+    readonly amountMinor: number;
+    readonly currency: string;
+    readonly status: string | null;
+  }[]
+> {
+  const refunds = await getStripeClient().refunds.list({
+    payment_intent: paymentIntentId,
+    limit: 100,
+  });
+  return refunds.data.map((refund) => ({
+    id: refund.id,
+    amountMinor: refund.amount,
+    currency: refund.currency.toUpperCase(),
+    status: refund.status,
+  }));
+}
+
 export async function refundPayment(input: {
   readonly paymentIntentId: string;
   readonly amountMinor?: number;

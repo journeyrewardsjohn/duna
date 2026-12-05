@@ -22,8 +22,16 @@ import {
   payments,
 } from "@duna/db";
 import { log, report } from "@duna/observability";
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { refundUnappliedPayment } from "./automatic-refunds";
+
+/**
+ * Only bookings whose hold ended from this date are refunded automatically.
+ * Older unfilled bookings may already have taken money before this fix;
+ * they are not repaired here but listed for the owner, read only, by
+ * `scripts/money-findings-diagnostic.ts`.
+ */
+export const AUTOMATIC_SPLIT_REFUNDS_FROM = new Date("2026-12-05T00:00:00Z");
 
 export async function refundUnfilledSplitBookings(input: {
   readonly now: Date;
@@ -43,6 +51,7 @@ export async function refundUnfilledSplitBookings(input: {
         eq(courtBookings.paymentMode, "split"),
         inArray(courtBookings.status, ["held", "expired"]),
         lt(courtBookings.holdExpiresAt, before),
+        gte(courtBookings.holdExpiresAt, AUTOMATIC_SPLIT_REFUNDS_FROM),
         sql`${courtBookings.fundedAmountMinor} < ${courtBookings.totalAmountMinor}`,
         sql`exists (
           select 1 from ${courtBookingParticipants}

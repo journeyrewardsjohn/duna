@@ -547,6 +547,30 @@ describe("G2: refunds", () => {
     });
   });
 
+  it("G2: a refund made before refunds were kept per refund id still counts when the next refund arrives", async () => {
+    const { orderId, intentId } = await paidOrder();
+    fake.state.refunds.push({
+      id: "re_before",
+      object: "refund",
+      amount: 3000,
+      currency: "usd",
+      payment_intent: intentId,
+      status: "succeeded",
+    });
+    await pg.query(
+      "update payment_fund_schedules set refunded_minor = 3000, status = 'partially-refunded' where order_id = $1",
+      [orderId],
+    );
+    await deliver(
+      "refund.created",
+      refundEvent("re_after", intentId, 1000, "succeeded"),
+    );
+    expect(await fund(orderId)).toEqual({
+      refunded_minor: 4000,
+      status: "partially-refunded",
+    });
+  });
+
   it("G2: a crash after the processor call: the retried request resumes the same refund and records it once", async () => {
     const { refundOrganizationOrder } = await import("./catalog-service");
     const { orderId } = await paidOrder();
@@ -596,11 +620,51 @@ describe("G2: refunds", () => {
 });
 
 describe("G3: a split court booking that never fills", () => {
+  it("G3: a split booking that ran out before automatic refunds began is left for the owner, not repaired", async () => {
+    const { refundUnfilledSplitBookings } = await import("./split-bookings");
+    await lapsedCourtOrder();
+    const bookingId = crypto.randomUUID();
+    await pg.query(
+      `INSERT INTO court_bookings (id, organization_id, venue_id, court_id, person_id, starts_at, ends_at, status, hold_expires_at, payment_mode, total_amount_minor, funded_amount_minor, participant_target, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, '2026-12-04T17:00:00Z', '2026-12-04T18:00:00Z', 'expired', '2026-12-01T14:00:00Z', 'split', 8000, 2000, 4, $6)`,
+      [bookingId, org, venue, court, buyer, nextId("old-split")],
+    );
+    const orderId = crypto.randomUUID();
+    await pg.query(
+      `INSERT INTO orders (id, organization_id, buyer_person_id, status, currency, subtotal_minor, total_minor, idempotency_key, stripe_payment_intent_id)
+       VALUES ($1, $2, $3, 'paid', 'USD', 2000, 2000, $4, 'pi_old_share')`,
+      [orderId, org, buyer, nextId("old-share")],
+    );
+    await pg.query(
+      `INSERT INTO court_booking_participants (booking_id, person_id, invite_token, role, status, share_amount_minor, order_id)
+       VALUES ($1, $2, $3, 'organizer', 'paid', 2000, $4)`,
+      [bookingId, buyer, nextId("tok"), orderId],
+    );
+    expect(
+      await refundUnfilledSplitBookings({
+        now: new Date("2026-12-06T12:00:00.000Z"),
+      }),
+    ).toEqual({ bookings: 0, refundedShares: 0 });
+    expect(fake.callsTo("refunds.create")).toHaveLength(0);
+    // The read-only diagnostic lists it for the owner, by id and kind.
+    const { listMoneyFindingRows } =
+      await import("./money-findings-diagnostic");
+    expect(await listMoneyFindingRows(db as never)).toContainEqual(
+      expect.objectContaining({
+        finding: "G3",
+        entity: "court-booking",
+        id: bookingId,
+      }),
+    );
+  });
+
   it("G3: four friends split a court, two pay, the window passes: both paid shares are refunded in full, once, and the booking ends", async () => {
     const { expireAbandonedCheckouts } = await import("./native-checkout");
     await lapsedCourtOrder();
     const bookingId = crypto.randomUUID();
-    const splitStarts = new Date("2026-12-03T17:00:00.000Z");
+    const splitStarts = new Date("2026-12-07T17:00:00.000Z");
+    // After automatic split refunds began (AUTOMATIC_SPLIT_REFUNDS_FROM).
+    const opened = new Date("2026-12-06T12:00:00.000Z");
     await pg.query(
       `INSERT INTO court_bookings (id, organization_id, venue_id, court_id, person_id, starts_at, ends_at, status, hold_expires_at, payment_mode, total_amount_minor, funded_amount_minor, participant_target, idempotency_key)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'held', $8, 'split', 8000, 4000, 4, $9)`,
@@ -612,7 +676,7 @@ describe("G3: a split court booking that never fills", () => {
         buyer,
         splitStarts,
         new Date(splitStarts.getTime() + 90 * 60_000),
-        new Date(now.getTime() + 115 * 60_000),
+        new Date(opened.getTime() + 115 * 60_000),
         nextId("split"),
       ],
     );
@@ -651,11 +715,11 @@ describe("G3: a split court booking that never fills", () => {
 
     // Still inside the window: nothing happens.
     await expireAbandonedCheckouts({
-      now: new Date(now.getTime() + 60 * 60_000),
+      now: new Date(opened.getTime() + 60 * 60_000),
     });
     expect(fake.callsTo("refunds.create")).toHaveLength(0);
 
-    const after = new Date(now.getTime() + 125 * 60_000);
+    const after = new Date(opened.getTime() + 125 * 60_000);
     const first = await expireAbandonedCheckouts({ now: after });
     expect(first.splitSharesRefunded).toBe(2);
     await expireAbandonedCheckouts({ now: after });

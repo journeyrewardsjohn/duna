@@ -85,6 +85,7 @@ export function createFakeStripe() {
     hostedBillingAddress: undefined as FakeAddress | undefined,
     /** What a refund request answers with. */
     refundStatus: "succeeded" as string,
+    refunds: [] as Json[],
   };
   const record = (method: string, params: unknown) =>
     state.calls.push({ method, params: (params ?? {}) as Json });
@@ -349,18 +350,26 @@ export function createFakeStripe() {
       },
     },
     refunds: {
+      list: async (params: Json) => ({
+        data: state.refunds.filter(
+          (refund) => refund.payment_intent === params.payment_intent,
+        ),
+      }),
       /** Succeeds at once unless `refundStatus` says otherwise. */
       create: async (params: Json, options?: { idempotencyKey?: string }) =>
         once(options?.idempotencyKey, () => {
           record("refunds.create", params);
-          return {
+          const refund = {
             id: next("re"),
             object: "refund",
             amount: Number(params.amount),
+            currency: "usd",
             payment_intent: params.payment_intent,
             status: state.refundStatus,
             metadata: params.metadata ?? {},
           };
+          state.refunds.push(refund);
+          return refund;
         }),
     },
     charges: {
