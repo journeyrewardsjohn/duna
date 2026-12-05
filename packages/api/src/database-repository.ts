@@ -1176,6 +1176,8 @@ async function loadEvents(input?: {
         approvalRequired: ticketTypes.approvalRequired,
         availableOnline: ticketTypes.availableOnline,
         availableInPerson: ticketTypes.availableInPerson,
+        salesStartsAt: ticketTypes.salesStartsAt,
+        salesEndsAt: ticketTypes.salesEndsAt,
       })
       .from(ticketTypes),
     database
@@ -1431,6 +1433,12 @@ async function loadEvents(input?: {
         approvalRequired: ticket.approvalRequired,
         availableOnline: ticket.availableOnline,
         availableInPerson: ticket.availableInPerson,
+        ...(ticket.salesStartsAt
+          ? { salesStartsAt: ticket.salesStartsAt.toISOString() }
+          : {}),
+        ...(ticket.salesEndsAt
+          ? { salesEndsAt: ticket.salesEndsAt.toISOString() }
+          : {}),
       }));
     // A spectator ticket is not a player entry. Prefer division pricing for
     // the event's primary callout and only fall back to tickets for events

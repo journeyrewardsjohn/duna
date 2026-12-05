@@ -201,6 +201,12 @@ export interface StudioTicket {
   readonly approvalRequired: boolean;
   readonly availableOnline: boolean;
   readonly availableInPerson: boolean;
+  /**
+   * The sales window, as wall times in the event's zone. Empty (or absent,
+   * in a draft kept before the fields existed): on sale until the event.
+   */
+  readonly salesStartsAt?: string;
+  readonly salesEndsAt?: string;
   readonly sold: number;
   readonly hasHistory: boolean;
   readonly savedPriceMinor?: number;
@@ -489,9 +495,26 @@ export function newTicket(name = "Spectator"): StudioTicket {
     approvalRequired: false,
     availableOnline: true,
     availableInPerson: true,
+    salesStartsAt: "",
+    salesEndsAt: "",
     sold: 0,
     hasHistory: false,
   };
+}
+
+/**
+ * When a ticket is on sale, in a sentence: "On sale from Sat, Aug 1, 9:00 AM
+ * until Sun, Aug 2, 6:00 PM." Nothing set: on sale until the event.
+ */
+export function ticketSalesWords(
+  ticket: Pick<StudioTicket, "salesStartsAt" | "salesEndsAt">,
+): string {
+  const from = ticket.salesStartsAt ? wallWords(ticket.salesStartsAt) : "";
+  const until = ticket.salesEndsAt ? wallWords(ticket.salesEndsAt) : "";
+  if (from && until) return `On sale from ${from} until ${until}.`;
+  if (from) return `On sale from ${from} until the event.`;
+  if (until) return `On sale now, until ${until}.`;
+  return "On sale as soon as the event is published, until the event.";
 }
 
 export const defaultRules: StudioRules = {
@@ -687,6 +710,8 @@ export interface DraftEditorLike {
     readonly approvalRequired: boolean;
     readonly availableOnline: boolean;
     readonly availableInPerson: boolean;
+    readonly localSalesStartsAt?: string;
+    readonly localSalesEndsAt?: string;
     readonly soldCount: number;
     readonly hasHistory: boolean;
   }[];
@@ -801,6 +826,8 @@ export function draftFromEditor(
       approvalRequired: ticket.approvalRequired,
       availableOnline: ticket.availableOnline,
       availableInPerson: ticket.availableInPerson,
+      salesStartsAt: ticket.localSalesStartsAt ?? "",
+      salesEndsAt: ticket.localSalesEndsAt ?? "",
       sold: ticket.soldCount,
       hasHistory: ticket.hasHistory,
       ...(ticket.soldCount > 0 ? { savedPriceMinor: ticket.priceMinor } : {}),
@@ -955,6 +982,26 @@ export function problems(draft: StudioDraft): Problem[] {
         "spectators",
         `${at}.channels`,
         `${name}: sell it online, at the desk or both.`,
+      );
+    const from = ticket.salesStartsAt ?? "";
+    const until = ticket.salesEndsAt ?? "";
+    if (from && !isWallTime(from))
+      add(
+        "spectators",
+        `${at}.salesStartsAt`,
+        `${name}: enter when sales start as a date and a time.`,
+      );
+    if (until && !isWallTime(until))
+      add(
+        "spectators",
+        `${at}.salesEndsAt`,
+        `${name}: enter when sales end as a date and a time.`,
+      );
+    else if (from && until && until <= from)
+      add(
+        "spectators",
+        `${at}.salesEndsAt`,
+        `${name}: sales must end after they start.`,
       );
   });
   draft.policies.forEach((policy, index) => {
@@ -1155,6 +1202,10 @@ export function toPayload(
       approvalRequired: ticket.approvalRequired,
       availableOnline: ticket.availableOnline,
       availableInPerson: ticket.availableInPerson,
+      ...(ticket.salesStartsAt
+        ? { localSalesStartsAt: ticket.salesStartsAt }
+        : {}),
+      ...(ticket.salesEndsAt ? { localSalesEndsAt: ticket.salesEndsAt } : {}),
     })),
     features: draft.features.map((feature) => {
       const person =
@@ -1346,7 +1397,7 @@ export function summary(
       lines: draft.tickets.length
         ? draft.tickets.map(
             (ticket) =>
-              `${ticket.name.trim() || "Unnamed ticket"}: ${moneyWords(ticket.priceMinor, context.currency)}`,
+              `${ticket.name.trim() || "Unnamed ticket"}: ${moneyWords(ticket.priceMinor, context.currency)}${ticket.salesStartsAt || ticket.salesEndsAt ? `. ${ticketSalesWords(ticket)}` : ""}`,
           )
         : ["Free to watch"],
       todo: todo("spectators"),
@@ -1418,7 +1469,7 @@ export function publishWords(
     ),
     ...draft.tickets.map(
       (ticket) =>
-        `${ticket.name.trim()} tickets at ${moneyWords(ticket.priceMinor, currency)}${ticket.quantity ? `, ${ticket.quantity} available` : ""}.`,
+        `${ticket.name.trim()} tickets at ${moneyWords(ticket.priceMinor, currency)}${ticket.quantity ? `, ${ticket.quantity} available` : ""}.${ticket.salesStartsAt || ticket.salesEndsAt ? ` ${ticketSalesWords(ticket)}` : ""}`,
     ),
     ...(draft.tickets.length
       ? []

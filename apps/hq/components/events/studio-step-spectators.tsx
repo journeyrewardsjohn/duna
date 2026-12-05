@@ -14,13 +14,21 @@ import {
   ReferenceLine,
 } from "@duna/ui/tideline";
 import { useRef } from "react";
-import { moneyWords, newTicket, type StudioTicket } from "./studio-model";
+import { liveOf, spectatorCourtsOf } from "./studio-live";
+import {
+  moneyWords,
+  newTicket,
+  ticketSalesWords,
+  wallWords,
+  type StudioTicket,
+} from "./studio-model";
 import { Group, type StepProps } from "./studio-parts";
 import type { SetupQuotes } from "./studio-quotes";
 
 /**
  * Step 3: spectators. One choice (free to watch, or tickets), then each
- * ticket's price, how many and where it is sold. The all-in price is shown
+ * ticket's price, how many, where it is sold and (optional) when it is on
+ * sale: empty means on sale until the event. The all-in price is shown
  * as the buyer will see it when the person may see money; otherwise the
  * page says a service fee is added at checkout. No rate lives here.
  */
@@ -167,6 +175,58 @@ export function SpectatorsStep({
                     value={ticket.description}
                   />
                 </Field>
+                <div className="ev-form__row">
+                  <div data-field={`tickets.${index}.salesStartsAt`}>
+                    <Field
+                      error={errorOf(`tickets.${index}.salesStartsAt`)}
+                      hint="Empty: on sale as soon as the event is published."
+                      label="On sale from"
+                      optional
+                    >
+                      <Input
+                        max={ticket.salesEndsAt || draft.endsAt || undefined}
+                        onChange={(event) =>
+                          setTicket(ticket.key, {
+                            salesStartsAt: event.currentTarget.value,
+                          })
+                        }
+                        type="datetime-local"
+                        value={ticket.salesStartsAt ?? ""}
+                      />
+                    </Field>
+                  </div>
+                  <div data-field={`tickets.${index}.salesEndsAt`}>
+                    <Field
+                      error={
+                        errorOf(`tickets.${index}.salesEndsAt`) ??
+                        (ticket.salesStartsAt &&
+                        ticket.salesEndsAt &&
+                        ticket.salesEndsAt <= ticket.salesStartsAt
+                          ? "Sales must end after they start."
+                          : undefined)
+                      }
+                      hint={`Empty: on sale until the event (${wallWords(draft.startsAt)}).`}
+                      label="Sales end"
+                      optional
+                    >
+                      <Input
+                        min={ticket.salesStartsAt || undefined}
+                        onChange={(event) =>
+                          setTicket(ticket.key, {
+                            salesEndsAt: event.currentTarget.value,
+                          })
+                        }
+                        type="datetime-local"
+                        value={ticket.salesEndsAt ?? ""}
+                      />
+                    </Field>
+                  </div>
+                </div>
+                <p className="ev-quiet">
+                  {ticketSalesWords(ticket)} Times are the event&apos;s own.
+                  Outside them the public page says when sales open or that they
+                  have ended, and checkout refuses the ticket.
+                </p>
                 <div
                   className="ev-studio__checks"
                   data-field={`tickets.${index}.channels`}
@@ -278,8 +338,11 @@ export function SpectatorsStep({
           <li>
             <Icon name="check" size="inline" />
             <span>
-              Court numbers, the bracket, pool tables and live scores are on the
-              public page for everyone, once you publish the schedule.
+              {spectatorCourtsOf(liveOf(draft))
+                ? "Court numbers, the bracket, pool tables and live scores are on the public page for everyone, once you publish the schedule."
+                : "The bracket, pool tables and live scores are on the public page for everyone, once you publish the schedule. Court numbers are for players, guardians and staff only."}{" "}
+              Court numbers follow &ldquo;Spectators see court numbers&rdquo; in
+              Registration.
             </span>
           </li>
           <li>

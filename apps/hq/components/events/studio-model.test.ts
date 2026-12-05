@@ -5,6 +5,7 @@ import {
   individualKob,
   isPublished,
   newDraft,
+  newTicket,
   pairSavedIds,
   parseStoredDraft,
   prefillFrom,
@@ -12,6 +13,7 @@ import {
   publishWords,
   summary,
   teamKob,
+  ticketSalesWords,
   toPayload,
   withFormat,
   withIds,
@@ -454,5 +456,76 @@ describe("keeping it in the browser", () => {
         newDraft({ prefill: {}, venues, timeZone: "UTC", nowMs: now }),
       ),
     ).toBe(false);
+  });
+});
+
+describe("when a ticket is on sale", () => {
+  const ticket = (change: Partial<ReturnType<typeof newTicket>> = {}) => ({
+    ...newTicket("Courtside"),
+    priceMinor: 1_200,
+    ...change,
+  });
+
+  it("is optional: empty means on sale until the event, and nothing is sent", () => {
+    const draft = filled({ tickets: [ticket()] });
+    expect(problems(draft).map((problem) => problem.field)).toEqual([]);
+    const sent = toPayload(draft, context).tickets[0]!;
+    expect(sent).not.toHaveProperty("localSalesStartsAt");
+    expect(sent).not.toHaveProperty("localSalesEndsAt");
+    expect(ticketSalesWords(ticket())).toBe(
+      "On sale as soon as the event is published, until the event.",
+    );
+  });
+
+  it("sends the window as wall times in the event's zone", () => {
+    const window = {
+      salesStartsAt: "2026-12-01T09:00",
+      salesEndsAt: "2026-12-11T18:00",
+    };
+    const draft = filled({ tickets: [ticket(window)] });
+    expect(problems(draft)).toEqual([]);
+    expect(toPayload(draft, context).tickets[0]).toMatchObject({
+      localSalesStartsAt: "2026-12-01T09:00",
+      localSalesEndsAt: "2026-12-11T18:00",
+    });
+    expect(ticketSalesWords(window)).toBe(
+      "On sale from Tue, Dec 1, 9:00 AM until Fri, Dec 11, 6:00 PM.",
+    );
+    expect(ticketSalesWords({ salesStartsAt: window.salesStartsAt })).toBe(
+      "On sale from Tue, Dec 1, 9:00 AM until the event.",
+    );
+    expect(ticketSalesWords({ salesEndsAt: window.salesEndsAt })).toBe(
+      "On sale now, until Fri, Dec 11, 6:00 PM.",
+    );
+  });
+
+  it("must end after it starts", () => {
+    const draft = filled({
+      tickets: [
+        ticket({
+          salesStartsAt: "2026-12-11T18:00",
+          salesEndsAt: "2026-12-01T09:00",
+        }),
+      ],
+    });
+    const found = problems(draft);
+    expect(found.map((problem) => problem.field)).toEqual([
+      "tickets.0.salesEndsAt",
+    ]);
+    expect(found[0]?.message).toContain("sales must end after they start");
+  });
+
+  it("reads a saved ticket's window, and a draft kept before the fields existed", () => {
+    // As kept in the browser before the sales window existed.
+    const old: Record<string, unknown> = { ...ticket() };
+    delete old.salesStartsAt;
+    delete old.salesEndsAt;
+    const draft = filled({
+      tickets: [old as unknown as ReturnType<typeof ticket>],
+    });
+    expect(problems(draft)).toEqual([]);
+    expect(toPayload(draft, context).tickets[0]).not.toHaveProperty(
+      "localSalesStartsAt",
+    );
   });
 });

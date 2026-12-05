@@ -57,6 +57,53 @@ export function validateTicketTypePolicy(
   return violations;
 }
 
+/** The wall time the event setup holds: "2026-08-01T09:00", in the event's zone. */
+const WALL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+export interface TicketSalesWindowInput {
+  readonly localSalesStartsAt?: string;
+  readonly localSalesEndsAt?: string;
+}
+
+export type TicketSalesWindowProblem =
+  "invalid-sales-start" | "invalid-sales-end" | "sales-end-not-after-start";
+
+/**
+ * What is wrong with a ticket's sales window as the setup sends it (both
+ * optional, both wall times in the event's own zone). Sales must end after
+ * they start; the database refuses the same thing.
+ */
+export function ticketSalesWindowProblem(
+  window: TicketSalesWindowInput,
+): TicketSalesWindowProblem | undefined {
+  const { localSalesStartsAt: start, localSalesEndsAt: end } = window;
+  if (start !== undefined && !WALL_TIME.test(start))
+    return "invalid-sales-start";
+  if (end !== undefined && !WALL_TIME.test(end)) return "invalid-sales-end";
+  // Wall times of one zone in this form sort as they read.
+  if (start !== undefined && end !== undefined && end <= start)
+    return "sales-end-not-after-start";
+  return undefined;
+}
+
+export type TicketSalesState = "on-sale" | "not-yet" | "ended";
+
+/**
+ * Where a ticket's sales window stands at a moment, by the rule checkout
+ * enforces: not before `salesStartsAt`, and not at or after `salesEndsAt`.
+ * A ticket with neither is on sale until the event.
+ */
+export function ticketSalesState(
+  ticket: { readonly salesStartsAt?: string; readonly salesEndsAt?: string },
+  now: Date,
+): TicketSalesState {
+  const starts = ticket.salesStartsAt ? Date.parse(ticket.salesStartsAt) : NaN;
+  const ends = ticket.salesEndsAt ? Date.parse(ticket.salesEndsAt) : NaN;
+  if (Number.isFinite(ends) && ends <= now.getTime()) return "ended";
+  if (Number.isFinite(starts) && starts > now.getTime()) return "not-yet";
+  return "on-sale";
+}
+
 export type TeamClaimStatus =
   "pending" | "claimed" | "expired" | "partner-finder" | "refunded";
 
