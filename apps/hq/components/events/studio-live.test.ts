@@ -15,6 +15,8 @@ import {
   prizeProblem,
   prizeWords,
   reflowPlaces,
+  spectatorCourtsOf,
+  spectatorCourtsWords,
   STARTING_PLACES,
   toPrizeInput,
   withDivisionLive,
@@ -271,6 +273,7 @@ describe("the review", () => {
       "Who can enter: Everyone.",
       "Who may keep score: Anyone signed in.",
       "Streams on matches: On.",
+      "Spectators see court numbers.",
       "Men's Open prize money: 1st $500, 2nd $250, 3rd–4th $100 each. The club pays winners itself.",
     ]);
     expect(lines.every((line) => line.state === "ready")).toBe(true);
@@ -312,5 +315,58 @@ describe("the review", () => {
       removePrizeKey: "a",
     });
     expect(line?.words).toContain("adult divisions only");
+  });
+});
+
+describe("spectators see court numbers", () => {
+  it("reads an older draft as shown, the server's default", () => {
+    expect(spectatorCourtsOf(DEFAULT_LIVE)).toBe(true);
+    expect(spectatorCourtsOf({ ...DEFAULT_LIVE, spectatorCourts: false })).toBe(
+      false,
+    );
+  });
+
+  it("is sent only when it changed", () => {
+    const same = liveChanges({
+      live: DEFAULT_LIVE,
+      saved: { ...DEFAULT_LIVE, spectatorCourts: true },
+      divisions: [],
+      canSetPrizes: true,
+    });
+    expect(same.spectatorCourts).toBeUndefined();
+    expect(hasLiveChanges(same)).toBe(false);
+    const hidden = liveChanges({
+      live: { ...DEFAULT_LIVE, spectatorCourts: false },
+      saved: DEFAULT_LIVE,
+      divisions: [],
+      canSetPrizes: true,
+    });
+    expect(hidden.spectatorCourts).toBe(false);
+    expect(hasLiveChanges(hidden)).toBe(true);
+  });
+
+  it("keeps what Duna holds, and says what each choice does", () => {
+    const held = liveFromServer({
+      scoreAccess: "anyone_signed_in",
+      spectatorCourts: false,
+      entry: { event: EVERYONE, divisions: [] },
+      prizes: [],
+      divisions: [],
+    });
+    expect(held.spectatorCourts).toBe(false);
+    expect(spectatorCourtsWords(true)).toBe(
+      "Signed-out visitors will see court numbers. Players and staff always do.",
+    );
+    expect(spectatorCourtsWords(false)).toBe(
+      "Signed-out visitors won't see court numbers. Players and staff always do.",
+    );
+    expect(
+      liveReview({
+        live: held,
+        divisions: [],
+        memberships,
+        money: String,
+      }).find((line) => line.id === "live.spectatorCourts")?.words,
+    ).toContain("don't see court numbers");
   });
 });

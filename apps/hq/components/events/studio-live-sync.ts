@@ -7,6 +7,7 @@ import {
   setEntryAccessAction,
   setCommunityStreamsAction,
   setScoreAccessAction,
+  setSpectatorCourtsAction,
   studioLiveAction,
 } from "@/app/(next)/(hq)/events/live-event-actions";
 import type { Prizes } from "./live-words";
@@ -99,6 +100,9 @@ export function useStudioLive(input: {
       saved.current = liveFromServer({
         scoreAccess: answer.data.scoreAccess,
         ...(answer.data.streams ? { streams: answer.data.streams } : {}),
+        ...(answer.data.spectatorCourts !== undefined
+          ? { spectatorCourts: answer.data.spectatorCourts }
+          : {}),
         entry: answer.data.entry,
         prizes: answer.data.prizes?.divisions ?? [],
         divisions: divisionsOf.current(),
@@ -170,6 +174,16 @@ export function useStudioLive(input: {
           }),
         );
       }
+      if (changes.spectatorCourts !== undefined) {
+        const visible = changes.spectatorCourts;
+        await run("Spectators see court numbers", () =>
+          setSpectatorCourtsAction({
+            sessionId: id,
+            visible,
+            idempotencyKey: key(),
+          }),
+        );
+      }
       if (changes.entry) {
         const rule = changes.entry;
         await run("Who can enter", () =>
@@ -216,6 +230,7 @@ export function useStudioLive(input: {
       );
       if (
         changes.scoreAccess ||
+        changes.spectatorCourts !== undefined ||
         changes.entry ||
         changes.divisions.length > 0 ||
         failed.length > 0

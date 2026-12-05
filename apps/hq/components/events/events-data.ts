@@ -367,6 +367,9 @@ export const loadEvent = cache(
               ...(live.phase ? { phase: live.phase } : {}),
               canResults: live.can.results,
               canReopen: live.can.reopen,
+              ...(live.schedulePublishedAt
+                ? { schedulePublishedAt: live.schedulePublishedAt }
+                : {}),
             },
           }
         : {}),

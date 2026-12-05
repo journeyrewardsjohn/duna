@@ -271,20 +271,32 @@ route `/events/<id>/desk`.
 A tournament or league has seven; a simple event has no seeding or
 scheduling stage.
 
-| Stage               | Reached when                                  | The action that gets there                                                    | Undo                                                                                            |
-| ------------------- | --------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Draft               | The event exists                              | The setup flow                                                                | Anything can change                                                                             |
-| Published           | It is not a draft                             | Publish (`publishSession`): restates what becomes public                      | Cannot be undone; cancelling the event (with refunds) takes it down                             |
-| Registration closed | Its closing time has passed                   | Close registration (`closeEventRegistration`)                                 | Reopen with a new closing time (`updateEventSession`) until any division's seeds are final      |
-| Seeded and drawn    | Every division's seeds and draw are final     | Per division, on its page (`finalizeDivisionSeeding`, `finalizeDivisionDraw`) | Redo until the event is live                                                                    |
-| Scheduled           | Every match has a court and a time            | Schedule and courts (`updateDivisionMatchSchedule`)                           | Move anything until the event is live; nobody has been told                                     |
-| Live                | Every division is live                        | Go live (`publishTournamentLive`): says who is told                           | Cannot be undone; courts and times change on the desk and the teams affected are told each time |
-| Finished            | A person finishes it (or its time has passed) | Finish event (`operator.live.finishEvent`), then Confirm results              | Results stay open until confirmed; the owner can reopen confirmed results (see H-LIVE-2 below)  |
+| Stage               | Reached when                                  | The action that gets there                                                    | Undo                                                                                                                                                                                |
+| ------------------- | --------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Draft               | The event exists                              | The setup flow                                                                | Anything can change                                                                                                                                                                 |
+| Published           | It is not a draft                             | Publish (`publishSession`): restates what becomes public                      | Cannot be undone; cancelling the event (with refunds) takes it down                                                                                                                 |
+| Registration closed | Its closing time has passed                   | Close registration (`closeEventRegistration`)                                 | Reopen with a new closing time (`updateEventSession`) until any division's seeds are final                                                                                          |
+| Seeded and drawn    | Every division's seeds and draw are final     | Per division, on its page (`finalizeDivisionSeeding`, `finalizeDivisionDraw`) | Redo until the event is live                                                                                                                                                        |
+| Scheduled           | Every match has a court and a time            | Schedule and courts (`updateDivisionMatchSchedule`)                           | Move anything until the event is live; nobody has been told, unless the schedule was published (LIVE-FINISH): then each entered player was told once and publishing can't be undone |
+| Live                | Every division is live                        | Go live (`publishTournamentLive`): says who is told                           | Cannot be undone; courts and times change on the desk and the teams affected are told each time                                                                                     |
+| Finished            | A person finishes it (or its time has passed) | Finish event (`operator.live.finishEvent`), then Confirm results              | Results stay open until confirmed; the owner can reopen confirmed results (see H-LIVE-2 below)                                                                                      |
 
 A stage is reached only after the one before it, so one division behind
-holds the whole event back and is the one the action names. The schedule is
-published to players by Go live (one server step); there is no separate
-"publish the schedule" procedure.
+holds the whole event back and is the one the action names.
+
+**Publish schedule (LIVE-FINISH)** is a step of its own beside Go live, once
+the event is Scheduled and not live (`event-publish.tsx`): a review with each
+division's counts, how many people are told, what they see and what blocks it
+in the server's words (`operator.live.publishSchedulePreview`), then one
+confirmation (`publishSchedule`). The header then says "Schedule published
+<time>", the stage can no longer be undone (each entered player was told
+once; courts and times can still be moved), and Go live stays the next
+action. An event that goes live without it publishes its schedule by going
+live, as before. The same steps beside the next action (Publish schedule,
+Finish event, Confirm results, Reopen results, Unpublish) are in the open
+event's More menu and in a row's menu on the Events list, for the roles the
+stage header offers them to (`event-more.tsx`; the row asks what the event
+allows when its menu opens).
 
 **The desk** is the approved board's three columns: waiting for a court
 (the queue, with why each match waits), the courts (live, up next, open,
@@ -298,8 +310,27 @@ player (`eventPlayers`) offers Call to court and check-in (the event's
 attendance record). On a phone it is the courts list, then the court.
 A scorer sees only their court; a role without `sessions:write` reads the
 desk and has no controls; the header leaves the event's money out on this
-tab. The steppers enter the final score; point by point is in H-LIVE-2
-below.
+tab. The steppers are "Enter final score"; point by point is in H-LIVE-2
+below. People who can assign courts also have the "Spectators see court
+numbers" switch (`operator.live.setSpectatorCourts`; it is in the setup's
+Registration step too): each change asks once and says "Signed-out visitors
+will / won't see court numbers. Players and staff always do." Team arrivals
+drafts its check-in message for the missing teams only (their ids go as
+`teamIds`), and the confirmation says how many teams.
+
+**Keep score here (LIVE-FINISH).** When nobody keeps score of the selected
+court's match, the desk claims it for this browser as club staff
+(`player.live.scoring.claim`, surface `hq`), with no takeover: one large
+button per team, a timeout per team, Undo, End set, and End match through
+`endMatchPreview` (the final score and who advances) before `endMatch`. A
+point that would end the match shows the same preview before it is recorded.
+The sheet says "still here" every 30 seconds and gives the match back when
+the court's panel closes. While someone else keeps score, Take over stays the
+way in.
+
+**States the demo day adds.** The Duna Live demo day has no delayed court,
+no forfeit and no camera that lost signal, so the demo club's desk marks one
+of each on the answer it shows (`live-demo-map.ts`, demo club only).
 
 In demo mode the demo club's live event opens the Duna Live demo day
 ("Golden Hour Open") and its finished event the confirmed one ("Golden Hour

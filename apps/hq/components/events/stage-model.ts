@@ -15,6 +15,10 @@
  * Finished has two halves, which the server names (`phase`): results open
  * (they can still be recorded and corrected) and results confirmed (locked,
  * final placings stored; the owner can reopen them).
+ *
+ * Scheduled has one step of its own beside the next action (LIVE-FINISH):
+ * the schedule can be published to players and the public before the event
+ * goes live (`operator.live.publishSchedule`). Go live stays the next step.
  */
 
 export type StageId =
@@ -78,12 +82,14 @@ export interface StageInput {
   readonly canResults?: boolean;
   /** The club's owner: may reopen confirmed results. */
   readonly canReopen?: boolean;
+  /** When the schedule was published before going live, if it was. */
+  readonly schedulePublishedAt?: string;
 }
 
 export type StagePhase = "upcoming" | "live" | "finished" | "confirmed";
 
 /** Actions a stage offers beside its one next action. */
-export type StageMore = "finish" | "reopen" | "unpublish";
+export type StageMore = "finish" | "reopen" | "unpublish" | "publish-schedule";
 
 export type StageAction =
   | { readonly kind: "publish" }
@@ -129,6 +135,8 @@ export interface StagesView {
   /** Finish event, Reopen results, Unpublish: beside the next action. */
   readonly more: readonly StageMore[];
   readonly phase?: StagePhase;
+  /** Set once the schedule is published; the header says when. */
+  readonly schedulePublishedAt?: string;
 }
 
 const plural = (count: number, one: string, many = `${one}s`) =>
@@ -196,9 +204,12 @@ function detailOf(id: StageId, input: StageInput): string {
     case "scheduled": {
       const total = divisions.reduce((sum, d) => sum + d.matchCount, 0);
       const placed = divisions.reduce((sum, d) => sum + d.scheduled, 0);
-      return total
+      const words = total
         ? `${placed} of ${plural(total, "match", "matches")} have a court and a time.`
         : "A court and a time for every match.";
+      return input.schedulePublishedAt
+        ? `${words} The schedule is published: players and the public see it.`
+        : words;
     }
     case "live":
       return input.competition
@@ -305,11 +316,17 @@ function undoOf(current: StageId, input: StageInput): StageUndo {
           "Seeds and the draw can be redone until the event goes live. A new draw replaces the matches and their times.",
       };
     case "scheduled":
+      if (input.schedulePublishedAt)
+        return {
+          possible: false,
+          words:
+            "Publishing the schedule can't be undone: each entered player was told once. Courts and times can still be moved in Schedule and courts until the event goes live, and the published schedule shows each change.",
+        };
       return {
         possible: true,
         tab: "schedule",
         words:
-          "Courts and times can be moved until the event goes live. Nobody has been told yet.",
+          "Courts and times can be moved until the event goes live. Nobody has been told yet. You can publish the schedule to players before going live.",
       };
     case "live":
       return {
@@ -362,6 +379,11 @@ function moreOf(current: StageId, input: StageInput): readonly StageMore[] {
     return input.phase === "confirmed" && input.canReopen ? ["reopen"] : [];
   if (current === "published" || current === "registration-closed")
     return unpublishable(input) ? ["unpublish"] : [];
+  // Scheduled and not live: the schedule can go out before the day starts.
+  if (current === "scheduled")
+    return input.canChange && !input.schedulePublishedAt
+      ? ["publish-schedule"]
+      : [];
   return [];
 }
 
@@ -391,6 +413,9 @@ export function eventStages(input: StageInput): StagesView {
     undo: undoOf(current, input),
     more: moreOf(current, input),
     ...(input.phase ? { phase: input.phase } : {}),
+    ...(input.schedulePublishedAt
+      ? { schedulePublishedAt: input.schedulePublishedAt }
+      : {}),
   };
 }
 
@@ -440,4 +465,131 @@ export function goLiveNotifies(input: {
         : "Nobody is entered, so nobody is told.",
     description: `Pools, the draw, courts and times for ${plural(input.matches, "match", "matches")} in ${plural(input.divisions, "division")} appear on the public page and in players' apps, and the event-day desk turns on. This can't be undone.`,
   };
+}
+
+/* ───────────────────── Publishing the schedule ───────────────────── */
+
+export interface SchedulePreviewFacts {
+  readonly phase: StagePhase;
+  readonly publishedAt?: string;
+  readonly divisions: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly matches: number;
+    readonly scheduled: number;
+    readonly withCourt: number;
+  }[];
+  readonly blockers: readonly string[];
+  readonly peopleTold: number;
+  readonly canPublish: boolean;
+}
+
+/** "12 matches · 12 with a time · 10 with a court", from the server's counts. */
+export function scheduleDivisionWords(
+  division: SchedulePreviewFacts["divisions"][number],
+): string {
+  if (division.matches === 0) return "No matches yet";
+  return [
+    plural(division.matches, "match", "matches"),
+    division.scheduled === division.matches
+      ? "all with a time"
+      : `${division.scheduled} with a time`,
+    division.withCourt === division.matches
+      ? "all with a court"
+      : `${division.withCourt} with a court`,
+  ].join(" · ");
+}
+
+/** What players are sent when the schedule is published (the server's notice). */
+export const SCHEDULE_NOTICE =
+  "The schedule is out. Open your day for your courts and match times.";
+
+/**
+ * What publishing the schedule does, who is told and why it cannot be done
+ * (already public, or something is missing: the blockers are the server's
+ * own sentences and are shown as they are).
+ */
+export function publishScheduleWords(preview: SchedulePreviewFacts): {
+  readonly state: "ready" | "blocked" | "published" | "live";
+  readonly told: string;
+  readonly sees: string;
+} {
+  const state = preview.publishedAt
+    ? "published"
+    : preview.phase !== "upcoming"
+      ? "live"
+      : preview.canPublish
+        ? "ready"
+        : "blocked";
+  return {
+    state,
+    told:
+      preview.peopleTold > 0
+        ? `${plural(preview.peopleTold, "person is", "people are")} told once: "${SCHEDULE_NOTICE}" That counts each entered player; a junior is reached through a verified guardian.`
+        : "Nobody is entered, so nobody is told.",
+    sees: "Players see their pool or draw and each match's court and time, in their app and on the event's public page. Signed-out visitors see court numbers only while \"Spectators see court numbers\" is on. Scoring and the event-day desk stay off until you go live.",
+  };
+}
+
+/** What the header says after publishing: how many were sent, how many only recorded. */
+export function schedulePublishedWords(result: {
+  readonly alreadyPublished: boolean;
+  readonly notices: {
+    readonly sent: number;
+    readonly notConfigured: number;
+    readonly skipped: number;
+  };
+}): string {
+  if (result.alreadyPublished)
+    return "The schedule was already published. Nobody was told again.";
+  const { sent, notConfigured, skipped } = result.notices;
+  return [
+    "The schedule is published.",
+    `${plural(sent, "notice")} sent.`,
+    notConfigured
+      ? `${notConfigured} recorded only: phone notifications aren't available for your club yet.`
+      : "",
+    skipped ? `${skipped} not sent.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/* ───────────────── The same steps, from a menu ───────────────── */
+
+/**
+ * The steps of an event's life that are not its one next action, as the
+ * open event's More menu and a row of the Events list offer them.
+ */
+export type EventMoreItem =
+  "publish-schedule" | "finish" | "confirm" | "reopen" | "unpublish";
+
+export const MORE_LABEL: Readonly<Record<EventMoreItem, string>> = {
+  "publish-schedule": "Publish schedule",
+  finish: "Finish event",
+  confirm: "Confirm results",
+  reopen: "Reopen results",
+  unpublish: "Unpublish",
+};
+
+const MORE_ORDER: readonly EventMoreItem[] = [
+  "publish-schedule",
+  "finish",
+  "confirm",
+  "reopen",
+  "unpublish",
+];
+
+/**
+ * What this person may do with the event now: exactly what the stage header
+ * offers (the model already left out what the role may not use), so the
+ * menu and the header never disagree.
+ */
+export function eventMoreItems(
+  stages: StagesView | undefined,
+): readonly EventMoreItem[] {
+  if (!stages) return [];
+  const has = new Set<EventMoreItem>(stages.more);
+  if (stages.action.kind === "confirm-results") has.add("confirm");
+  return MORE_ORDER.filter((item) => has.has(item));
 }

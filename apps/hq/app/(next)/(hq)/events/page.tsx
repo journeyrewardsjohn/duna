@@ -42,6 +42,11 @@ export default async function EventsPage() {
           <EventsList
             approvals={load.approvals}
             canCreate={load.context.permissions.change}
+            canManage={
+              load.context.permissions.change ||
+              (hasScope(session, "matches:score") &&
+                hasScope(session, "sessions:write"))
+            }
             organization={load.context.organization}
             rows={load.rows}
           />

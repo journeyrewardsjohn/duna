@@ -12,7 +12,13 @@ import type {
   DeskMatch,
   DeskResultInput,
 } from "@/components/events/desk-model";
-import { demoLiveEvent, liveDemoDay } from "@/components/events/live-demo-map";
+import { loadEvent } from "@/components/events/events-data";
+import {
+  demoDecidedStates,
+  demoLiveEvent,
+  demoStreamStates,
+  liveDemoDay,
+} from "@/components/events/live-demo-map";
 import {
   refusalWords,
   type ConfirmPreview,
@@ -20,17 +26,24 @@ import {
   type CorrectionEntry,
   type CorrectionPreview,
   type CorrectionResult,
+  type EndMatchHow,
+  type EndMatchPreview,
   type EntryAccess,
   type FinishPreview,
   type LiveAction,
   type MatchPoints,
   type PrizeInput,
   type Prizes,
+  type PublishSchedulePreview,
   type EventStreams,
   type ScoreAccess,
   type StreamAdd,
   type StreamSetting,
 } from "@/components/events/live-words";
+import {
+  eventMoreItems,
+  type EventMoreItem,
+} from "@/components/events/stage-model";
 import { isNotConfiguredAnswer } from "@/components/money/money-data";
 import { getServerCaller } from "@/lib/api";
 
@@ -53,6 +66,13 @@ type Caller = Awaited<ReturnType<typeof getServerCaller>>;
 async function liveId(sessionId: string): Promise<string> {
   return (
     ((await isDemoClub()) && demoLiveEvent(sessionId)?.sessionId) || sessionId
+  );
+}
+/** The demo club's live day (not its finished event, and never a real one). */
+async function onDemoDay(sessionId: string): Promise<boolean> {
+  return (
+    (await isDemoClub()) &&
+    demoLiveEvent(sessionId)?.sessionId === liveDemoDay.sessionId
   );
 }
 async function liveSlug(sessionId: string, slug: string): Promise<string> {
@@ -280,7 +300,29 @@ export interface HqScoreSheet {
   readonly nextSequence: number;
   readonly nextMonotonicCounter: number;
   readonly matchEnded: boolean;
+  /** Timeouts each team has taken in the set in play, team A then team B. */
+  readonly timeoutsTaken: readonly [number, number];
+  /** Timeouts a team has in one set; 0 when the format has none. */
+  readonly timeoutsAllowed: number;
 }
+
+/** What a scoring entry answers: the score after it, and the next numbers. */
+export type HqScoreWrite = Pick<
+  HqScoreSheet,
+  | "sets"
+  | "nextSequence"
+  | "nextMonotonicCounter"
+  | "matchEnded"
+  | "timeoutsTaken"
+>;
+
+const scoreOf = (score: {
+  readonly sets: readonly { readonly a: number; readonly b: number }[];
+  readonly timeouts: { readonly A: number; readonly B: number };
+}) => ({
+  sets: score.sets.map((set) => [set.a, set.b] as const),
+  timeoutsTaken: [score.timeouts.A, score.timeouts.B] as const,
+});
 
 const ENDED: Readonly<Record<string, string>> = {
   released: "You stopped keeping score of this match.",
@@ -314,33 +356,78 @@ export async function scoreSheetAction(input: {
         ...(state.you.ended
           ? { ended: ENDED[state.you.ended.reason] ?? "Your turn ended." }
           : {}),
-        sets: state.score.sets.map((set) => [set.a, set.b] as const),
+        ...scoreOf(state.score),
         nextSequence: state.nextSequence,
         nextMonotonicCounter: state.nextMonotonicCounter,
         matchEnded:
           state.score.status === "complete" || state.score.status === "forfeit",
+        timeoutsAllowed: state.format.timeoutsPerTeamPerSet,
       };
     },
     { read: true },
   );
 }
 
-/** One point, or taking the last entry back. The person's tap is the confirmation. */
+/**
+ * Become the match's scorekeeper from this browser, as club staff, when
+ * nobody keeps its score (LIVE-FINISH). While another person does, the
+ * server refuses with their name and the desk's Take over path applies.
+ */
+export async function claimScoringAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly deviceId: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ started: boolean }>> {
+  return live("scoring", "claim_scoring", input.sessionId, async (caller) => {
+    const claim = await caller.player.live.scoring.claim({
+      matchId: input.matchId,
+      deviceId: deviceOf(input.deviceId),
+      surface: "hq",
+      idempotencyKey: eventKey(input.idempotencyKey),
+    });
+    return { started: claim.started };
+  });
+}
+
+export type HqScoreEntry =
+  | {
+      readonly kind: "point";
+      readonly winner: "A" | "B";
+      readonly sequence: number;
+      readonly monotonicCounter: number;
+      /** The person reviewed that this point ends the match. */
+      readonly endsMatchReviewed?: boolean;
+    }
+  | {
+      readonly kind: "timeout";
+      readonly team: "A" | "B";
+      readonly sequence: number;
+      readonly monotonicCounter: number;
+    }
+  | { readonly kind: "undo" }
+  | { readonly kind: "end-set" };
+
+/**
+ * One entry of the point log: a point, a timeout, taking the last entry
+ * back, or closing the set in play at its score. The person's tap is the
+ * confirmation, except for a point that would end the match: that one is
+ * not recorded until the person has seen what advances (`ends-match`).
+ */
 export async function scorePointAction(input: {
   readonly sessionId: string;
   readonly matchId: string;
   readonly deviceId: string;
-  readonly entry:
-    | {
-        readonly kind: "point";
-        readonly winner: "A" | "B";
-        readonly sequence: number;
-        readonly monotonicCounter: number;
-      }
-    | { readonly kind: "undo" };
+  readonly entry: HqScoreEntry;
   readonly idempotencyKey: string;
-}): Promise<Result<Omit<HqScoreSheet, "scorekeeper" | "ended">>> {
+}): Promise<
+  Result<
+    | ({ readonly kind: "recorded" } & HqScoreWrite)
+    | { readonly kind: "ends-match"; readonly preview: EndMatchPreview }
+  >
+> {
   return live("scoring", "score_point", undefined, async (caller) => {
+    const entry = input.entry;
     const shared = {
       matchId: input.matchId,
       deviceId: deviceOf(input.deviceId),
@@ -348,30 +435,98 @@ export async function scorePointAction(input: {
       idempotencyKey: eventKey(input.idempotencyKey),
     };
     const occurredAt = new Date().toISOString();
+    if (entry.kind === "point" && !entry.endsMatchReviewed) {
+      const preview = await caller.player.live.scoring.endMatchPreview({
+        matchId: input.matchId,
+        how: { kind: "point", winner: entry.winner },
+      });
+      if (preview.endsMatch) return { kind: "ends-match" as const, preview };
+    }
     const result =
-      input.entry.kind === "undo"
+      entry.kind === "undo"
         ? await caller.player.live.scoring.undo({
             ...shared,
             eventId: crypto.randomUUID(),
             occurredAt,
           })
-        : await caller.player.live.scoring.recordPoint({
-            ...shared,
-            entries: [
-              {
-                sequence: input.entry.sequence,
-                monotonicCounter: input.entry.monotonicCounter,
-                event: {
-                  id: crypto.randomUUID(),
-                  type: "rally-won",
-                  winner: input.entry.winner,
-                  occurredAt,
+        : entry.kind === "end-set"
+          ? await caller.player.live.scoring.endSet({
+              ...shared,
+              eventId: crypto.randomUUID(),
+              occurredAt,
+            })
+          : await caller.player.live.scoring.recordPoint({
+              ...shared,
+              entries: [
+                {
+                  sequence: entry.sequence,
+                  monotonicCounter: entry.monotonicCounter,
+                  event:
+                    entry.kind === "timeout"
+                      ? {
+                          id: crypto.randomUUID(),
+                          type: "timeout",
+                          team: entry.team,
+                          occurredAt,
+                        }
+                      : {
+                          id: crypto.randomUUID(),
+                          type: "rally-won",
+                          winner: entry.winner,
+                          occurredAt,
+                        },
                 },
-              },
-            ],
-          });
+              ],
+            });
     return {
-      sets: result.score.sets.map((set) => [set.a, set.b] as const),
+      kind: "recorded" as const,
+      ...scoreOf(result.score),
+      nextSequence: result.nextSequence,
+      nextMonotonicCounter: result.nextMonotonicCounter,
+      matchEnded: result.ended,
+    };
+  });
+}
+
+/** Before ending a match from the score sheet: the final score and who advances. */
+export async function endMatchPreviewAction(input: {
+  readonly matchId: string;
+  readonly how: EndMatchHow;
+}): Promise<Result<EndMatchPreview>> {
+  return live(
+    "scoring",
+    "end_match_preview",
+    undefined,
+    (caller) =>
+      caller.player.live.scoring.endMatchPreview({
+        matchId: input.matchId,
+        how: input.how,
+      }),
+    { read: true },
+  );
+}
+
+/** Ends the match: the set in play closed at its score, or a team stopping. */
+export async function endMatchAction(input: {
+  readonly sessionId: string;
+  readonly matchId: string;
+  readonly deviceId: string;
+  readonly how: Exclude<EndMatchHow, { kind: "point" }>;
+  readonly idempotencyKey: string;
+}): Promise<Result<HqScoreWrite>> {
+  return live("scoring", "end_match", input.sessionId, async (caller) => {
+    const result = await caller.player.live.scoring.endMatch({
+      matchId: input.matchId,
+      deviceId: deviceOf(input.deviceId),
+      surface: "hq",
+      eventId: crypto.randomUUID(),
+      occurredAt: new Date().toISOString(),
+      how: input.how,
+      confirmed: true,
+      idempotencyKey: eventKey(input.idempotencyKey),
+    });
+    return {
+      ...scoreOf(result.score),
       nextSequence: result.nextSequence,
       nextMonotonicCounter: result.nextMonotonicCounter,
       matchEnded: result.ended,
@@ -432,7 +587,7 @@ export async function decidedMatchesAction(input: {
         slug: await liveSlug(input.sessionId, input.slug),
       });
       if (!snapshot.changed) return [];
-      return snapshot.divisions
+      const decided = snapshot.divisions
         .flatMap((division) => division.matches)
         .filter(
           (match) =>
@@ -443,6 +598,10 @@ export async function decidedMatchesAction(input: {
         .sort((a, b) =>
           (b.completedAt ?? "").localeCompare(a.completedAt ?? ""),
         );
+      // The demo day has no forfeit of its own: its desk shows one.
+      return (await onDemoDay(input.sessionId))
+        ? demoDecidedStates(decided)
+        : decided;
     },
     { read: true },
   );
@@ -608,6 +767,8 @@ export interface StudioLiveLoad {
   readonly prizes?: Prizes;
   /** STREAMS: on, club only or off. */
   readonly streams?: StreamSetting;
+  /** LIVE-FINISH: whether signed-out visitors see court numbers. */
+  readonly spectatorCourts?: boolean;
 }
 
 /**
@@ -632,11 +793,14 @@ export async function studioLiveAction(input: {
         return { memberships: demo.memberships };
       }
       const sessionId = await liveId(input.sessionId);
-      const [entry, access, prizes, streams] = await Promise.all([
+      const [entry, access, prizes, streams, desk] = await Promise.all([
         caller.operator.live.entryAccess({ sessionId }),
         caller.operator.live.scoreAccess({ sessionId }),
         caller.operator.live.prizes({ sessionId }),
         caller.operator.live.streams({ sessionId }),
+        // The club's setting for spectators is on the desk's answer. A desk
+        // that cannot be read leaves the setup on the server's default.
+        caller.operator.live.eventDesk({ sessionId }).catch(() => undefined),
       ]);
       return {
         memberships: entry.memberships,
@@ -644,6 +808,9 @@ export async function studioLiveAction(input: {
         scoreAccess: access.scoreAccess,
         prizes,
         streams: streams.setting,
+        ...(typeof desk?.event.courtsShown === "boolean"
+          ? { spectatorCourts: desk.event.courtsShown }
+          : {}),
       };
     },
     { read: true },
@@ -770,6 +937,102 @@ export async function unpublishEventAction(input: {
   );
 }
 
+/**
+ * What a row of the Events list may do with its event now (LIVE-FINISH):
+ * the same stages the event's own header shows, read when the row's menu
+ * opens. A role that may not change or finish the event gets no items.
+ */
+export async function eventMoreAction(input: {
+  readonly sessionId: string;
+}): Promise<Result<{ items: readonly EventMoreItem[]; timeZone: string }>> {
+  return runEventAction(
+    "event_more",
+    undefined,
+    async () => {
+      const load = await loadEvent(input.sessionId);
+      if (load.state === "denied")
+        throw plainError("NOT_FOUND", "Your role can't open this event.");
+      if (load.state !== "ok")
+        throw plainError("NOT_FOUND", "This event didn't load. Try again.");
+      return {
+        items: eventMoreItems(load.view.stages),
+        timeZone: load.view.timeZone,
+      };
+    },
+    { read: true },
+  );
+}
+
+/* ──────────── Publishing the schedule, and what spectators see ──────────── */
+
+/** What publishing the schedule would show, who is told and what blocks it. */
+export async function publishSchedulePreviewAction(input: {
+  readonly sessionId: string;
+}): Promise<Result<PublishSchedulePreview>> {
+  return live(
+    "publish-schedule",
+    "publish_schedule_preview",
+    undefined,
+    async (caller) =>
+      caller.operator.live.publishSchedulePreview({
+        sessionId: await liveId(input.sessionId),
+      }),
+    { read: true },
+  );
+}
+
+/**
+ * Shows courts and times to players and the public before the event goes
+ * live and tells each entered player once. Saves exactly the reviewed
+ * schedule: the server refuses when a draw or a time moved since.
+ */
+export async function publishScheduleAction(input: {
+  readonly sessionId: string;
+  readonly previewHash: string;
+  readonly idempotencyKey: string;
+}): Promise<
+  Result<{
+    publishedAt: string;
+    alreadyPublished: boolean;
+    notices: { sent: number; notConfigured: number; skipped: number };
+  }>
+> {
+  return live(
+    "publish-schedule",
+    "publish_schedule",
+    input.sessionId,
+    async (caller) =>
+      caller.operator.live.publishSchedule({
+        sessionId: await liveId(input.sessionId),
+        previewHash: input.previewHash,
+        confirmed: true,
+        idempotencyKey: eventKey(input.idempotencyKey),
+      }),
+  );
+}
+
+/** Whether signed-out visitors see court numbers at this event. */
+export async function setSpectatorCourtsAction(input: {
+  readonly sessionId: string;
+  readonly visible: boolean;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ visible: boolean }>> {
+  return live(
+    "spectator-courts",
+    "spectator_courts",
+    input.sessionId,
+    async (caller) => {
+      const result = await caller.operator.live.setSpectatorCourts({
+        sessionId: await liveId(input.sessionId),
+        visible: input.visible,
+        confirmed: true,
+        idempotencyKey: eventKey(input.idempotencyKey),
+      });
+      return { visible: result.spectatorsSeeCourts };
+    },
+  );
+}
+
 /* ───────────────────────────── Prize money ───────────────────────────── */
 
 /**
@@ -869,10 +1132,15 @@ export async function eventStreamsAction(input: {
     "read",
     "event_streams",
     undefined,
-    async (caller) =>
-      caller.operator.live.streams({
+    async (caller) => {
+      const streams = await caller.operator.live.streams({
         sessionId: await liveId(input.sessionId),
-      }),
+      });
+      // The demo day has no camera that lost signal: its desk shows one.
+      return (await onDemoDay(input.sessionId))
+        ? demoStreamStates(streams)
+        : streams;
+    },
     { read: true },
   );
 }
