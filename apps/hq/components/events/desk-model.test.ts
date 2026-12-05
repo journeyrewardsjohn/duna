@@ -28,6 +28,8 @@ import {
   queueWords,
   type DeskData,
   type DeskMatch,
+  missingMessageWords,
+  missingTeams,
 } from "./desk-model";
 
 const now = new Date("2026-07-30T16:50:00.000Z");
@@ -440,5 +442,60 @@ describe("find a player", () => {
     });
     expect(found.results.length).toBeGreaterThan(0);
     expect(everything(found).filter((text) => MONEY.test(text))).toEqual([]);
+  });
+});
+
+describe("messaging the teams that are not here", () => {
+  const team = (index: number, state: "here" | "on-the-way" | "not-yet") =>
+    ({
+      id: `team-${index}`,
+      name: `Team ${index}`,
+      state,
+      size: 2,
+      checkedIn: state === "here" ? 2 : 0,
+    }) as Parameters<typeof missingTeams>[0]["teams"][number];
+  const division = (teams: ReturnType<typeof team>[]) =>
+    ({ id: "d1", name: "Men's Open", teams }) as Parameters<
+      typeof missingTeams
+    >[0];
+
+  it("is for the teams not here, by id, and says how many", () => {
+    const open = division([
+      team(1, "here"),
+      team(2, "on-the-way"),
+      team(3, "not-yet"),
+    ]);
+    const missing = missingTeams(open);
+    expect(missing.map((entry) => entry.id)).toEqual(["team-2", "team-3"]);
+    const words = missingMessageWords(open, missing);
+    expect(words.teamIds).toEqual(["team-2", "team-3"]);
+    expect(words.button).toBe("Message the 2 teams not here");
+    expect(words.title).toBe(
+      "Draft a check-in message for 2 teams of Men's Open?",
+    );
+    expect(words.affected).toContain(
+      "Only the players of the 2 teams not checked in: Team 2, Team 3.",
+    );
+    expect(words.affected).toContain(
+      "The other teams of Men's Open get nothing.",
+    );
+    expect(words.affected).toContain("Nothing is sent yet");
+  });
+
+  it("says one team in the singular", () => {
+    const open = division([team(1, "here"), team(2, "not-yet")]);
+    const words = missingMessageWords(open, missingTeams(open));
+    expect(words.button).toBe("Message the 1 team not here");
+    expect(words.title).toContain("for 1 team of");
+  });
+
+  it("drafts at most 64 teams and says the rest are left", () => {
+    const many = division(
+      Array.from({ length: 70 }, (_, index) => team(index + 1, "not-yet")),
+    );
+    const words = missingMessageWords(many, missingTeams(many));
+    expect(words.teamIds).toHaveLength(64);
+    expect(words.affected).toContain("and 58 more");
+    expect(words.affected).toContain("6 more teams are missing");
   });
 });

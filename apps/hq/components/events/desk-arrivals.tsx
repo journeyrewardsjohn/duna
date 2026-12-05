@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { messageEntrantsAction } from "@/app/(next)/(hq)/events/actions";
 import { teamArrivalsAction } from "@/app/(next)/(hq)/events/live-actions";
 import { unwrap } from "../money/money-action-result";
+import { missingMessageWords, missingTeams } from "./desk-model";
 import { failed } from "./event-actions";
 
 type Division = EventDeskArrivals["divisions"][number];
@@ -44,10 +45,11 @@ export function teamArrivalWords(team: Team): string {
  * Team arrivals on the event-day desk (ARRIVAL): per division how many
  * teams are here, on the way and not yet, the missing first, and "Ready to
  * start" when every team of a pool or round is checked in. A director
- * drafts a message to the division about who is missing through the
- * existing message path: it opens as a Send review in the Inbox, where a
- * person sends it. A team shares a bucket of minutes at most, never where
- * it is; nothing here is money.
+ * drafts a message to the missing teams only (their ids go with it, so the
+ * Send review reaches their players and nobody else) through the existing
+ * message path: it opens as a Send review in the Inbox, where a person
+ * sends it. A team shares a bucket of minutes at most, never where it is;
+ * nothing here is money.
  */
 export function DeskArrivals({
   eventId,
@@ -98,20 +100,22 @@ export function DeskArrivals({
   );
   if (divisions.length === 0) return null;
 
-  const message = (division: Division) =>
-    void confirm
+  const message = (division: Division) => {
+    const words = missingMessageWords(division, missingTeams(division));
+    return void confirm
       .run({
         tier: "confirm",
-        title: `Draft a check-in message for ${division.name}?`,
+        title: words.title,
         description: division.missingMessage ?? "",
-        affected: `Everyone entered in ${division.name}. Nothing is sent yet: the draft opens as a Send review in the Inbox, where you send it. Consent, quiet hours and the guardian rule apply there.`,
+        affected: words.affected,
         verb: "Create the Send review",
-        agentConfirm: `Drafts a check-in message to the entrants of ${division.name} for review in the Inbox`,
+        agentConfirm: `Drafts a check-in message to ${words.teamIds.length} missing teams of ${division.name} for review in the Inbox`,
         perform: async ({ idempotencyKey }) =>
           unwrap(
             await messageEntrantsAction({
               sessionId: eventId,
               divisionId: division.id,
+              teamIds: words.teamIds,
               body: division.missingMessage ?? "",
               idempotencyKey,
             }),
@@ -122,6 +126,7 @@ export function DeskArrivals({
       .then((outcome) => {
         if (outcome.status === "done") router.push("/inbox");
       });
+  };
 
   return (
     <section
@@ -139,9 +144,7 @@ export function DeskArrivals({
       </div>
       <div className="ev-desk__arrivalcols">
         {divisions.map((division) => {
-          const missing = division.teams.filter(
-            (team) => team.state !== "here",
-          );
+          const missing = missingTeams(division);
           return (
             <div className="ev-desk__arrival" key={division.id}>
               <p className="ev-desk__arrivalname">{division.name}</p>
@@ -173,15 +176,16 @@ export function DeskArrivals({
                   ) : null}
                 </ul>
               ) : null}
-              {division.missingMessage ? (
+              {division.missingMessage && missing.length > 0 ? (
                 <Button onClick={() => message(division)} size="sm">
-                  Message {division.name} about check-in
+                  {missingMessageWords(division, missing).button}
                 </Button>
               ) : null}
             </div>
           );
         })}
       </div>
+      {confirm.dialog}
     </section>
   );
 }
