@@ -1,3 +1,4 @@
+import { loadEventExtras } from "@/components/live/live-data";
 import {
   createApiContextFromRequest,
   createCaller,
@@ -1120,7 +1121,11 @@ async function readResource(input: {
       caller.public.eventBySlug({ slug: parts[1] }).catch(() => undefined),
     ]);
     if (professional) text = renderProfessionalEventMarkdown(professional);
-    else if (event) text = renderConsumerEventMarkdown(event);
+    else if (event)
+      text = renderConsumerEventMarkdown(
+        event,
+        await loadEventExtras(parts[1]),
+      );
   } else if (parts[0] === "matches" && parts[1]) {
     const match = await caller.public
       .matchDetails({ matchId: parts[1] })

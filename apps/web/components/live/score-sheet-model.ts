@@ -148,6 +148,37 @@ export function addPoint(
 }
 
 /**
+ * Adds a team's timeout to the queue: it travels with the points, in order,
+ * and Undo takes it back. The engine allows `timeoutsPerTeamPerSet` a set.
+ */
+export function addTimeout(
+  server: Pick<LiveScoreSheet, "nextSequence" | "nextMonotonicCounter">,
+  local: LocalSheet,
+  input: { id: string; team: "A" | "B"; occurredAt: string },
+): LocalSheet {
+  return {
+    ...local,
+    queue: [
+      ...local.queue,
+      {
+        ...nextNumbers(server, local),
+        event: {
+          id: input.id,
+          type: "timeout",
+          team: input.team,
+          occurredAt: input.occurredAt,
+        },
+      },
+    ],
+  };
+}
+
+/** "Timeout" with how many are taken: "1 of 1 taken this set". */
+export function timeoutWords(taken: number, allowed: number): string {
+  return `${Math.min(taken, allowed)} of ${allowed} taken this set`;
+}
+
+/**
  * Takes back the last point. One that has not been sent is simply removed
  * from the queue; one the server holds gets an undo entry. Undefined when
  * there is nothing to take back.
@@ -161,7 +192,7 @@ export function addUndo(
   input: { id: string; occurredAt: string },
 ): LocalSheet | undefined {
   const last = local.queue.at(-1);
-  if (last?.event.type === "rally-won") {
+  if (last?.event.type === "rally-won" || last?.event.type === "timeout") {
     return { ...local, queue: local.queue.slice(0, -1) };
   }
   const undo = createUndoEvent(sheetEvents(server.events, local), input);

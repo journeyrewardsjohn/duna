@@ -76,6 +76,9 @@ export const liveDemoStreamIds = {
   camera: demoId("live", 4005),
   /** The made-up video that camera records into: nothing plays from it. */
   cameraVideo: demoId("live", 4801),
+  /** Court 7: a second camera that went quiet ("Camera lost signal"). */
+  lostCamera: demoId("live", 4006),
+  lostCameraVideo: demoId("live", 4802),
   /** Court 4: the club's stream. */
   court4Match: liveDemoDayIds.match(1, 2),
   /** Court 6: a Fan video. */
@@ -146,6 +149,24 @@ function seed(): StreamRow[] {
           }),
         ]
       : []),
+    // LIVE-FINISH: a club camera on Court 7 not heard from for nine minutes.
+    row({
+      id: liveDemoStreamIds.lostCamera,
+      sessionId: liveDemoDayIds.session,
+      matchId: liveDemoStreamIds.court7Match,
+      addedByPersonId: liveDemoDayIds.staff,
+      relation: "club",
+      sourceKind: "duna_capture",
+      linkUrl: null,
+      linkHost: null,
+      captureRef: liveDemoStreamIds.lostCameraVideo,
+      label: "Court 7 baseline",
+      video: "",
+      ago: 25,
+      // Stored as live; every reader says "lost" for a quiet camera.
+      status: "lost",
+      captureTouchedAt: at(9),
+    }),
     row({
       id: liveDemoStreamIds.club,
       sessionId: liveDemoDayIds.session,

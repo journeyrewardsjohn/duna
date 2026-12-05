@@ -1,3 +1,4 @@
+import { loadEventExtras } from "@/components/live/live-data";
 import { createPublicCallerFromRequest } from "@/lib/public-api";
 import {
   canonicalPathFromMarkdownRequest,
@@ -136,7 +137,10 @@ export async function GET(request: Request): Promise<Response> {
       .eventBySlug({ slug })
       .catch(() => undefined);
     if (event) {
-      return markdownResponse(renderConsumerEventMarkdown(event), path);
+      return markdownResponse(
+        renderConsumerEventMarkdown(event, await loadEventExtras(slug)),
+        path,
+      );
     }
     return notFound(path);
   }
