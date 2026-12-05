@@ -205,7 +205,7 @@ export function refusalWords(claim: {
     case "adult_required":
       return "In a junior division, a scorekeeper who is not playing, officiating or club staff must be an adult. Juniors need an adult account to keep score here.";
     case "match_not_playable":
-      return "This match cannot be scored now: it needs both teams and must not be decided yet.";
+      return "This match cannot be scored now: the event must be live, and the match needs both teams and no result yet.";
     case "event_finished":
       return "This event is finished, so scoring is closed.";
     default:

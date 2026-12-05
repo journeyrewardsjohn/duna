@@ -643,6 +643,35 @@ describe("4c. confirming results", () => {
     ).toEqual([{ n: 0 }]);
   });
 
+  it("is refused while a match is still in play inside a finished event (F17)", async () => {
+    await playJuniors();
+    await finish();
+    // A scoring claim that raced "finish" left this match live.
+    const racing = await t.match(live.womenBracket, "women-w-r1-m1");
+    await pg.query(
+      `update matches set status = 'live', started_at = $2 where id = $1`,
+      [racing.id, later(121)],
+    );
+    const preview = await director(later(125)).confirmResultsPreview({
+      sessionId: live.session,
+    });
+    expect(preview.canConfirm).toBe(false);
+    await expect(
+      director(later(125)).confirmResults({
+        sessionId: live.session,
+        previewHash: preview.previewHash,
+        confirmed: true,
+        idempotencyKey: key(),
+      }),
+    ).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: expect.stringContaining("still in play"),
+    });
+    expect(
+      await t.rows(`select count(*)::int as n from live_final_results`),
+    ).toEqual([{ n: 0 }]);
+  });
+
   it("locks results, stores the final placings under a version and tells each entrant once", async () => {
     const { sent } = stubPush(vi, true);
     await playJuniors();

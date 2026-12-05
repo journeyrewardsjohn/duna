@@ -317,7 +317,7 @@ export const SCORING_REFUSALS: Readonly<
   match_not_playable: {
     code: "CONFLICT",
     message:
-      "This match cannot be scored now: it needs both teams and must not be decided yet.",
+      "This match cannot be scored now: the event must be live, and the match needs both teams and no result yet.",
   },
   taken: {
     code: "CONFLICT",
