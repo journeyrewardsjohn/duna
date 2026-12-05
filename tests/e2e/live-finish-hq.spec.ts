@@ -302,8 +302,8 @@ test.describe("LIVE-FINISH in HQ: the tournament day", () => {
     await expect(courts).toContainText(/1 delayed/);
     await shot(page, "7-delayed-court");
 
-    // The camera is on its match: Court 4's panel (on a phone, the court's page).
-    const panel = await court(page, "Court 4");
+    // The camera is on its match: Court 7's panel (on a phone, the court's page).
+    const panel = await court(page, "Court 7");
     await expect(panel.getByText("Camera lost signal")).toBeVisible();
     const back = panel.getByRole("button", { name: "All courts" });
     if (await back.isVisible()) await back.click();
