@@ -51,6 +51,11 @@ export interface MembershipMomentProps {
   readonly trigger?: unknown;
   /** Fired when the card lands (for the caller's haptic); never gates. */
   readonly onLanded?: () => void;
+  /**
+   * No ground of its own: the card sits on a `MomentGround` that fills the
+   * screen in the club's colour.
+   */
+  readonly bare?: boolean;
   readonly children?: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
@@ -85,6 +90,7 @@ export function MembershipMoment({
   play = true,
   trigger,
   onLanded,
+  bare = false,
   children,
   style,
   testID,
@@ -179,13 +185,17 @@ export function MembershipMoment({
   return (
     <View
       style={[
-        styles.ground,
-        {
-          backgroundColor: ground,
-          borderRadius: tokens.radius.panel,
-          padding: tokens.space["5"],
-          gap: tokens.space["5"],
-        },
+        bare
+          ? { alignItems: "stretch", gap: tokens.space["5"] }
+          : [
+              styles.ground,
+              {
+                backgroundColor: ground,
+                borderRadius: tokens.radius.panel,
+                padding: tokens.space["5"],
+                gap: tokens.space["5"],
+              },
+            ],
         style,
       ]}
       testID={testID}

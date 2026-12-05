@@ -37,6 +37,13 @@ import type { NativeTokens } from "../tokens";
 /** The size the burst is planned at (a cloud about 300 pt across at scale 1). */
 const PLANNED = 300;
 const SPECK_SAMPLES = 8;
+/**
+ * The widest a puff's gradient is drawn, pt. A full-screen bloom's puffs
+ * are hundreds of points across; each is drawn no larger than this and
+ * scaled up by its transform (a soft gradient loses nothing), so the layers
+ * the compositor holds stay small.
+ */
+export const POWDER_ART_CAP = 168;
 
 /** How much powder a moment throws (docs/product/moments.md: `size`). */
 export type PowderAmount = "puff" | "burst" | "bloom";
@@ -250,7 +257,10 @@ export function PowderBurst({
     >
       {plan.puffs.map((puff, index) => {
         const colour = palette[puff.tone]!;
-        const box = puff.to * 2;
+        // Drawn at `drawn`, shown at `puff.to`: `grown` is the difference.
+        const drawn = Math.min(puff.to, POWDER_ART_CAP / 2);
+        const grown = puff.to / drawn;
+        const box = drawn * 2;
         const gradientId = `powder-${seed}-${index}`;
         const art = (
           <Svg height={box} width={box}>
@@ -262,16 +272,16 @@ export function PowderBurst({
               </RadialGradient>
             </Defs>
             <Circle
-              cx={puff.to}
-              cy={puff.to}
+              cx={drawn}
+              cy={drawn}
               fill={`url(#${gradientId})`}
-              r={puff.to}
+              r={drawn}
             />
           </Svg>
         );
         const placed = {
-          left: size / 2 - puff.to,
-          top: size / 2 - puff.to,
+          left: size / 2 - drawn,
+          top: size / 2 - drawn,
           width: box,
           height: box,
         };
@@ -288,7 +298,7 @@ export function PowderBurst({
                   transform: [
                     { translateX: point.x },
                     { translateY: point.y },
-                    { scale: point.radius / puff.to },
+                    { scale: point.radius / drawn },
                   ],
                 },
               ]}
@@ -320,7 +330,7 @@ export function PowderBurst({
                   // Drawn at full size; scaled from its small start.
                   {
                     scale: along(
-                      path.scale.map((s) => (s * puff.from) / puff.to),
+                      path.scale.map((s) => (s * puff.from * grown) / puff.to),
                     ),
                   },
                 ],

@@ -12,6 +12,7 @@ export {
 export { sandThrow, seeded, type SandGrain } from "./sand";
 export {
   POWDER_AMOUNTS,
+  POWDER_ART_CAP,
   POWDER_PARTICLE_CAP,
   powderBudget,
   powderColours,
@@ -19,6 +20,19 @@ export {
   type PowderAmount,
   type PowderBurstProps,
 } from "./PowderBurst";
+export { Medal, type MedalProps } from "./Medal";
+export {
+  deepGround,
+  GROUND_MAX_LUMINANCE,
+  groundSpec,
+  luminance,
+  MomentGround,
+  MomentSun,
+  SUN_TIMING,
+  type MomentGroundProps,
+  type MomentGroundTone,
+  type MomentSunProps,
+} from "./MomentGround";
 export {
   medalColours,
   PlaceMedal,

@@ -1,9 +1,11 @@
 import type { MomentsCard } from "@duna/api";
 import {
+  medalWords,
   POWDER_STILL,
   toShareCard,
   type ShareCard,
   type ShareCardFormat,
+  type ShareCardLook,
   type ShareMoment,
 } from "@duna/ui/tideline/share-card";
 
@@ -41,7 +43,8 @@ export function momentCardFormat(value: string | null): ShareCardFormat {
 
 export function momentShareCard(card: MomentsCard): ShareCard {
   const score = scoreLine(card);
-  const detail = [card.event, card.division, card.team, card.dateLabel]
+  // The team leads the card (`momentCardLook`), so it is not repeated here.
+  const detail = [card.event, card.division, card.dateLabel]
     .filter(Boolean)
     .join(" · ");
   const memberNumber = card.memberNumber
@@ -66,6 +69,65 @@ export function momentShareCard(card: MomentsCard): ShareCard {
       side.people.some((person) => person.rating !== undefined),
     ),
   });
+}
+
+/**
+ * Who the moment belongs to, as the snapshot names them: the team's name on
+ * fours and sixes, otherwise the owner's own side ("Mara Lewis / Jo Park").
+ * A partner the snapshot leaves out (not named in public) stays out, and a
+ * junior is already first name and initial.
+ */
+export function momentCardTeam(card: MomentsCard): string | undefined {
+  if (card.team) return card.team;
+  const own = card.sides?.[0];
+  if (!own) return undefined;
+  if (own.name) return own.name;
+  const names = own.people.map((person) => person.name).filter(Boolean);
+  return names.length ? names.join(" / ") : undefined;
+}
+
+const KICKER: Partial<Record<MomentsCard["kind"], string>> = {
+  "match-won": "Match won",
+  "match-lost": "Match played",
+  "first-match": "First match",
+  advanced: "Through to the next round",
+  "league-won": "League champions",
+  "season-over": "Season complete",
+  "team-made": "Made the team",
+  "membership-joined": "New member",
+  "rating-milestone": "Sand Rating milestone",
+};
+
+/**
+ * The line above the name: the place in words, or what happened. When the
+ * snapshot names no team the headline is a sentence that already says what
+ * happened ("Mara Lewis joined ..."), so only a place it does not mention is
+ * added above it.
+ */
+export function momentCardKicker(card: MomentsCard): string | undefined {
+  const named = momentCardTeam(card) !== undefined;
+  if (card.medal) {
+    return named || !card.headline.includes(card.medal.label)
+      ? medalWords(card.medal.place, card.medal.shared)
+      : undefined;
+  }
+  return named ? KICKER[card.kind] : undefined;
+}
+
+/**
+ * How the card is dressed, from the snapshot alone: the club's colour and
+ * monogram, the team in large type, the place in words. The snapshot carries
+ * no club logo yet, so the tile is the monogram on the club's colour.
+ */
+export function momentCardLook(card: MomentsCard): ShareCardLook {
+  const team = momentCardTeam(card);
+  return {
+    ...(card.club?.colour ? { clubColour: card.club.colour } : {}),
+    ...(card.club?.monogram ? { clubMonogram: card.club.monogram } : {}),
+    ...(team ? { team } : {}),
+    ...(momentCardKicker(card) ? { kicker: momentCardKicker(card) } : {}),
+    ...(card.medal?.shared ? { shared: true } : {}),
+  };
 }
 
 function scoreLine(card: MomentsCard): string | undefined {

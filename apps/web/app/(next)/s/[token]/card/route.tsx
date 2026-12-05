@@ -2,6 +2,7 @@ import { SHARE_CARD_SIZE, ShareCardArt } from "@duna/ui/tideline/share-card";
 import { ImageResponse } from "next/og";
 import {
   momentCardFormat,
+  momentCardLook,
   momentPowder,
   momentShareCard,
   momentTone,
@@ -37,6 +38,7 @@ export async function GET(
     <ShareCardArt
       card={momentShareCard(share.card)}
       format={format}
+      look={momentCardLook(share.card)}
       powder={momentPowder(share.card)}
       tone={momentTone(share.card)}
     />,

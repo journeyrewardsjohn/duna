@@ -34,6 +34,9 @@ test("a shared win has its card, its facts and complete preview tags", async ({
   ).toBeVisible();
   // Nothing private: no money, no rating.
   await expect(page.locator("main")).not.toContainText(/\$|rating/i);
+  // Duna signs the page, and the place is said in words beside the card.
+  await expect(page.getByRole("link", { name: "Duna home" })).toBeVisible();
+  await expect(page.locator("[data-moment-place]")).toContainText("1st");
 
   const html = await (await request.get(`/s/${GOLD}`)).text();
   expect(meta(html, "robots")[0]).toContain("noindex");
@@ -59,6 +62,9 @@ test("a shared win has its card, its facts and complete preview tags", async ({
     expect(image.headers()["content-type"]).toBe(type);
     expect(image.headers()["x-robots-tag"]).toBe("noindex");
   }
+  // WhatsApp shows a link's image only under 600 KB.
+  const link = await request.get(`/s/${GOLD}/card?f=link`);
+  expect((await link.body()).byteLength).toBeLessThan(600_000);
   const animation = await request.get(`/s/${GOLD}/card.gif`);
   expect(animation.status()).toBe(200);
   expect(animation.headers()["content-type"]).toBe("image/gif");

@@ -41,6 +41,12 @@
     }
 
     .aps {
+      /*
+       * Links in the Player app are ink, not blue (owner, 30 November 2026:
+       * no bright blue). The role token is set once here, so every page
+       * inside the shell follows; a link is told apart by its underline.
+       */
+      --td-link: var(--td-text);
       --aps-rail: 248px;
       --aps-top: 64px;
       --aps-dock: 64px;
@@ -948,10 +954,12 @@
       align-items: center;
       color: var(--td-link);
       font: var(--td-type-label);
-      text-decoration: none;
+      text-decoration: underline;
+      text-decoration-color: var(--td-line-strong);
+      text-underline-offset: 3px;
 
       &:hover {
-        text-decoration: underline;
+        text-decoration-color: currentcolor;
       }
     }
 

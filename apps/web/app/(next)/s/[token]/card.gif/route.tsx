@@ -3,6 +3,7 @@ import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import {
   MOMENT_ANIMATION,
+  momentCardLook,
   momentPowder,
   momentShareCard,
   momentTone,
@@ -42,6 +43,7 @@ export async function GET(
   const { width, height, frames, frameMs } = MOMENT_ANIMATION;
   const card = momentShareCard(share.card);
   const tone = momentTone(share.card);
+  const look = momentCardLook(share.card);
   const fonts = await momentCardFonts();
   const raw: Buffer[] = [];
   // One at a time: the frames share the renderer and the route stays light.
@@ -50,6 +52,7 @@ export async function GET(
       <ShareCardArt
         card={card}
         format="link"
+        look={look}
         powder={frame / (frames - 1)}
         scale={width / 1200}
         tone={tone}

@@ -156,6 +156,8 @@ export interface PlacingRow {
   readonly teamId: string;
   readonly team: string;
   readonly place: string;
+  /** The place as a number: 1 to 3 earn a medal beside the row. */
+  readonly rank: number;
   readonly shared: boolean;
   readonly champion: boolean;
   readonly prize?: string;
@@ -182,11 +184,44 @@ export function placingRows(
         teamId: placing.team.id,
         team: placing.team.name,
         place: ordinal(placing.place),
+        rank: placing.place,
         shared: placing.tied,
         champion: placing.place === 1 && !placing.tied,
         ...(amount ? { prize: amount } : {}),
       };
     });
+}
+
+/** A person's own final place in a division, with the words that say it. */
+export interface OwnPlacing {
+  readonly divisionId: string;
+  readonly place: number;
+  readonly tied: boolean;
+  /** "You finished 3rd (shared) in Open." */
+  readonly sentence: string;
+}
+
+/**
+ * A person's own teams' final places, once the club has confirmed the
+ * results: never before, so no medal can show early.
+ */
+export function ownPlacingRows(
+  results: LiveFinalResults | undefined,
+  teamIds: readonly string[],
+  who: "You" | string = "You",
+): OwnPlacing[] {
+  if (!results || results.phase !== "confirmed") return [];
+  const mine = new Set(teamIds);
+  return results.divisions.flatMap((division) =>
+    division.placings
+      .filter((placing) => mine.has(placing.team.id))
+      .map((placing) => ({
+        divisionId: division.id,
+        place: placing.place,
+        tied: placing.tied,
+        sentence: `${who} finished ${ordinal(placing.place)}${placing.tied ? " (shared)" : ""} in ${division.name}.`,
+      })),
+  );
 }
 
 /** "You finished 3rd (shared) in Open." for a person's own teams. */
@@ -195,16 +230,7 @@ export function ownPlacings(
   teamIds: readonly string[],
   who: "You" | string = "You",
 ): string[] {
-  if (!results || results.phase !== "confirmed") return [];
-  const mine = new Set(teamIds);
-  return results.divisions.flatMap((division) =>
-    division.placings
-      .filter((placing) => mine.has(placing.team.id))
-      .map(
-        (placing) =>
-          `${who} finished ${ordinal(placing.place)}${placing.tied ? " (shared)" : ""} in ${division.name}.`,
-      ),
-  );
+  return ownPlacingRows(results, teamIds, who).map((row) => row.sentence);
 }
 
 /** The day a confirmation was made, in the event's time zone. */

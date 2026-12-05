@@ -6,9 +6,11 @@
  * first (so it never replays offline) and then on the server
  * (`markSeen`, retried until it lands).
  *
- * The layer never blocks: the app underneath stays usable, the first touch
- * anywhere closes the layer and still does what it was aimed at, and the
- * layer closes itself after a few seconds. It plays once and never loops.
+ * A burst or a bloom takes the whole screen (`MomentScreen`): a tap anywhere
+ * skips it and it closes itself after a few seconds, so it never blocks
+ * what follows. A puff is a small card (`MomentCard`): the app underneath
+ * stays usable and a touch outside the card closes it and still does what
+ * it was aimed at. Either plays once and never loops.
  * One strong haptic at the bloom, no sound. Reduced motion and Low Power
  * Mode get the still. VoiceOver hears the moment's own label. It waits
  * while a sheet is open (`blocked`), so a celebration is never spent behind
@@ -37,16 +39,18 @@ import {
   StyleSheet,
   useWindowDimensions,
   View,
+  type ViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePlayerRuntime, type PlayerRuntime } from "../../../runtime";
-import { MomentLayer } from "./MomentLayer";
+import { MomentCard, MomentScreen } from "./MomentLayer";
 import { MomentShareSheet, type ShareTarget } from "./MomentShareSheet";
 import {
   everydayKey,
   momentPlan,
   nextMoment,
   stillFor,
+  takesScreen,
   type EverydayKind,
   type Moment,
   type MomentPlan,
@@ -70,17 +74,40 @@ export interface MomentsApi {
    * recorded as seen there and then.
    */
   readonly claimEveryday: (kind: EverydayKind, id: string) => boolean;
+  /**
+   * A screen already showed this moment itself (the team reveal): record it
+   * so the host never lays it over the app a second time.
+   */
+  readonly seen: (keys: readonly string[]) => void;
   /** Open the share sheet for a moment. */
   readonly share: (target: ShareTarget) => void;
   /** Reduced motion or Low Power Mode: draw the still. */
   readonly still: boolean;
+  /**
+   * Preview builds only (the demo club): show the demo moment of a kind
+   * again, for the gallery and for screenshots. Nothing is recorded.
+   */
+  readonly preview: (kind: string, options?: PreviewOptions) => void;
+}
+
+export interface PreviewOptions {
+  /** A second moment of the same kind (the silver after the gold). */
+  readonly index?: number;
+  /** Show a medal moment as this place instead (the demo has no silver). */
+  readonly place?: 1 | 2 | 3;
+  /** Draw the reduced-motion still. */
+  readonly still?: boolean;
+  /** Open the share sheet instead of the moment. */
+  readonly share?: boolean;
 }
 
 const idle: MomentsApi = {
   check: () => undefined,
   claimEveryday: () => false,
+  seen: () => undefined,
   share: () => undefined,
   still: false,
+  preview: () => undefined,
 };
 const MomentsContext = createContext<MomentsApi>(idle);
 
@@ -136,6 +163,8 @@ async function readPending(
 interface Held {
   readonly moment: Moment;
   readonly plan: MomentPlan;
+  /** Shown from the gallery: it is not recorded as seen. */
+  readonly preview?: boolean;
 }
 
 /** What the host hands its own layer. */
@@ -146,8 +175,19 @@ interface HostState {
   readonly setSharing: (target: ShareTarget | null) => void;
   readonly flush: () => void;
   readonly lowPower: boolean;
-  /** The layer says whether it is on screen (so a touch can close it). */
-  readonly shown: { current: boolean };
+  /**
+   * The card says where it is on screen, so a touch outside it can close
+   * it. Null when nothing is shown or the moment has the whole screen.
+   */
+  readonly card: { current: CardBox | null };
+  /** A preview asked for the still. */
+  readonly forcedStill: boolean;
+}
+interface CardBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
 }
 const HostContext = createContext<HostState | null>(null);
 
@@ -167,7 +207,8 @@ export function MomentsHost({ children }: { readonly children: ReactNode }) {
   const heldRef = useRef(held);
   heldRef.current = held;
   const lastAppCheck = useRef(0);
-  const shown = useRef(false);
+  const card = useRef<CardBox | null>(null);
+  const [forcedStill, setForcedStill] = useState(false);
 
   useEffect(() => {
     void hydrateMoments();
@@ -240,6 +281,43 @@ export function MomentsHost({ children }: { readonly children: ReactNode }) {
   const close = useCallback(() => {
     heldRef.current = undefined;
     setHeld(undefined);
+    setForcedStill(false);
+  }, []);
+
+  const preview = useCallback((kind: string, options?: PreviewOptions) => {
+    if (runtimeRef.current.mode !== "preview") return;
+    const demo = momentsDemoMoments(new Date()) as unknown as Moment[];
+    const found = demo.filter((entry) => entry.kind === kind)[
+      options?.index ?? 0
+    ];
+    const place = options?.place;
+    const moment =
+      found?.medal && place
+        ? {
+            ...found,
+            medal: {
+              ...found.medal,
+              place,
+              metal: (["gold", "silver", "bronze"] as const)[place - 1]!,
+            },
+          }
+        : found;
+    const plan = moment ? momentPlan(moment) : null;
+    if (!moment || !plan) return;
+    if (options?.share) {
+      setSharing({
+        keys: [moment.key],
+        kind: moment.kind,
+        title: moment.title,
+        share: plan.share,
+        animation: plan.powder !== null,
+      });
+      return;
+    }
+    setForcedStill(options?.still === true);
+    const shown = { moment, plan, preview: true };
+    heldRef.current = shown;
+    setHeld(shown);
   }, []);
 
   const still = stillFor({ reduceMotion, lowPower });
@@ -254,26 +332,50 @@ export function MomentsHost({ children }: { readonly children: ReactNode }) {
         flush();
         return true;
       },
+      seen: (keys) => {
+        if (!momentsHydrated() || keys.length === 0) return;
+        rememberMoments(keys);
+        flush();
+      },
       share: (target) => {
         if (target.share !== "none") setSharing(target);
       },
       still,
+      preview,
     }),
-    [check, flush, still],
+    [check, flush, preview, still],
   );
   const host = useMemo<HostState>(
-    () => ({ held, close, sharing, setSharing, flush, lowPower, shown }),
-    [close, flush, held, lowPower, sharing],
+    () => ({
+      held,
+      close,
+      sharing,
+      setSharing,
+      flush,
+      lowPower,
+      card,
+      forcedStill,
+    }),
+    [close, flush, forcedStill, held, lowPower, sharing],
   );
 
   return (
     <MomentsContext.Provider value={api}>
       <HostContext.Provider value={host}>
         <View
-          // Any touch on the app closes the layer and still lands where it
-          // was aimed: the layer never takes it.
-          onStartShouldSetResponderCapture={() => {
-            if (shown.current) close();
+          // A touch on the app outside a puff's card closes the card and
+          // still lands where it was aimed: the card never takes it. (A
+          // moment with the whole screen closes itself on a tap.)
+          onStartShouldSetResponderCapture={(event) => {
+            const box = card.current;
+            if (!box) return false;
+            const { pageX, pageY } = event.nativeEvent;
+            const inside =
+              pageX >= box.x &&
+              pageX <= box.x + box.width &&
+              pageY >= box.y &&
+              pageY <= box.y + box.height;
+            if (!inside) close();
             return false;
           }}
           style={styles.fill}
@@ -298,7 +400,8 @@ export function MomentsLayer({
   readonly onOpenPath: (href: string) => void;
 }) {
   const host = useContext(HostContext);
-  const { still } = useMoments();
+  const moments = useMoments();
+  const still = moments.still || host?.forcedStill === true;
   const runtime = usePlayerRuntime();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
@@ -310,15 +413,18 @@ export function MomentsLayer({
   const showingKey = showing?.moment.key;
   const close = host?.close;
   const flush = host?.flush;
-  const shown = host?.shown;
+  const card = host?.card;
+  const cardView = useRef<ViewInstance | null>(null);
+  const screen = showing ? takesScreen(showing.plan) : false;
 
   useEffect(() => {
-    if (!showing || !close || !shown) return;
-    shown.current = true;
+    if (!showing || !close || !card) return;
     bloomed.current = false;
     // Seen from the first frame it is on screen: it can never come back.
-    rememberMoments([showing.moment.key]);
-    flush?.();
+    if (!showing.preview) {
+      rememberMoments([showing.moment.key]);
+      flush?.();
+    }
     AccessibilityInfo.announceForAccessibility(
       showing.moment.accessibilityLabel,
     );
@@ -330,71 +436,83 @@ export function MomentsLayer({
     });
     return () => {
       live = false;
-      shown.current = false;
+      card.current = null;
       if (timer) clearTimeout(timer);
     };
     // Keyed on the moment, not the object: one announcement, one timer.
-  }, [close, flush, shown, showingKey]);
+  }, [card, close, flush, showingKey]);
 
   if (!host) return null;
+  const parts = (shown: Held) => ({
+    memberName: runtime.dashboard?.player.displayName ?? "Member",
+    moment: shown.moment,
+    plan: shown.plan,
+    onBloom: () => {
+      // One strong haptic at the bloom, never twice, and not while the
+      // phone is saving power.
+      if (bloomed.current || !shown.plan.haptic || host.lowPower) return;
+      bloomed.current = true;
+      haptics.confirmed(2);
+    },
+    onClose: host.close,
+    onNext: () => {
+      const href = shown.plan.next?.href;
+      host.close();
+      if (href) onOpenPath(href);
+    },
+    onShare: () => {
+      const { moment, plan } = shown;
+      host.close();
+      host.setSharing({
+        keys: [moment.key],
+        kind: moment.kind,
+        title: moment.title,
+        share: plan.share,
+        animation: plan.powder !== null,
+      });
+    },
+  });
   return (
     <>
       {showing ? (
-        <View
-          pointerEvents="box-none"
-          style={[
-            styles.layer,
-            {
-              paddingTop: insets.top + 8,
-              paddingLeft: insets.left + 12,
-              paddingRight: insets.right + 12,
-            },
-          ]}
-        >
-          {/* Scrolls when large type makes the card taller than the window. */}
-          <ScrollView
-            bounces={false}
-            showsVerticalScrollIndicator={false}
-            style={[
-              styles.card,
-              { maxHeight: window.height - insets.top - 96 },
-            ]}
-          >
-            <MotionPreference reduceMotion={still ? true : null}>
-              <MomentLayer
-                key={showing.moment.key}
-                memberName={runtime.dashboard?.player.displayName ?? "Member"}
-                moment={showing.moment}
-                onBloom={() => {
-                  // One strong haptic at the bloom, never twice, and not
-                  // while the phone is saving power.
-                  if (bloomed.current || !showing.plan.haptic || host.lowPower)
-                    return;
-                  bloomed.current = true;
-                  haptics.confirmed(2);
-                }}
-                onClose={host.close}
-                onNext={() => {
-                  const href = showing.plan.next?.href;
-                  host.close();
-                  if (href) onOpenPath(href);
-                }}
-                onShare={() => {
-                  const { moment, plan } = showing;
-                  host.close();
-                  host.setSharing({
-                    keys: [moment.key],
-                    kind: moment.kind,
-                    title: moment.title,
-                    share: plan.share,
-                    animation: plan.powder !== null,
-                  });
-                }}
-                plan={showing.plan}
-              />
-            </MotionPreference>
-          </ScrollView>
-        </View>
+        <MotionPreference reduceMotion={still ? true : null}>
+          {screen ? (
+            <View style={StyleSheet.absoluteFill}>
+              <MomentScreen key={showing.moment.key} {...parts(showing)} />
+            </View>
+          ) : (
+            <View
+              pointerEvents="box-none"
+              style={[
+                styles.layer,
+                {
+                  paddingTop: insets.top + 8,
+                  paddingLeft: insets.left + 12,
+                  paddingRight: insets.right + 12,
+                },
+              ]}
+            >
+              <View
+                onLayout={() =>
+                  cardView.current?.measureInWindow((x, y, width, height) => {
+                    if (card) card.current = { x, y, width, height };
+                  })
+                }
+                ref={cardView}
+                style={styles.card}
+              >
+                {/* Scrolls when large type makes the card taller than the window. */}
+                <ScrollView
+                  bounces={false}
+                  showsVerticalScrollIndicator={false}
+                  style={{ maxHeight: window.height - insets.top - 96 }}
+                >
+                  <MomentCard key={showing.moment.key} {...parts(showing)} />
+                </ScrollView>
+              </View>
+            </View>
+          )}
+        </MotionPreference>
       ) : null}
       <MomentShareSheet
         onClose={() => host.setSharing(null)}

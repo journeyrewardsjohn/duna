@@ -233,6 +233,73 @@ export function momentPlan(moment: Moment): MomentPlan | null {
   };
 }
 
+/** Where a big moment's ground lands (the Duna Outcomes board). */
+export type MomentGroundTone =
+  "night" | "golden" | "tide" | "silver" | "bronze" | "club";
+
+/**
+ * Burst and bloom moments, and the quiet ones (a loss, a season over, a
+ * place from 4th down), take the whole screen. Only a puff stays small.
+ */
+export function takesScreen(plan: MomentPlan): boolean {
+  return plan.stage !== "puff" && plan.powder?.amount !== "puff";
+}
+
+/**
+ * The ground a moment crosses to from Night court: Golden hour for a win,
+ * the silver and bronze grounds for those medals, the club's colour for a
+ * membership or a team, Tide for a loss. `night` stays where it started.
+ */
+export function momentGround(kind: string, plan: MomentPlan): MomentGroundTone {
+  if (plan.stage === "step-back" || plan.stage === "place") return "tide";
+  if (plan.stage === "medal") {
+    const metal = plan.medal?.metal;
+    return metal === "silver" || metal === "bronze" ? metal : "golden";
+  }
+  if (plan.stage === "membership")
+    return plan.powder?.clubColour ? "club" : "golden";
+  if (plan.stage === "rating" || kind === "advanced") return "night";
+  if (kind === "team-made") return plan.powder?.clubColour ? "club" : "tide";
+  return "golden";
+}
+
+/**
+ * The square a full-screen cloud is thrown in, pt: wider than the window so
+ * the powder reaches every edge. A bloom is the largest; a lifted win is the
+ * larger throw of a burst. Capped so a large iPad draws no more than a
+ * phone twice over.
+ */
+export function bloomReach(
+  window: { readonly width: number; readonly height: number },
+  powder: Pick<MomentPowder, "amount" | "lift">,
+): number {
+  const long = Math.max(window.width, window.height);
+  const reach = powder.amount === "bloom" ? 1.3 : powder.lift ? 1.18 : 1.05;
+  return Math.round(Math.min(long * reach, 1280));
+}
+
+/**
+ * Kinds the server works out from real data today (docs/product/
+ * moments.md, "What comes from real data"). The rest exist in the demo club
+ * only, so a share link for one cannot be made outside a preview build.
+ */
+const DEMO_ONLY_KINDS: readonly string[] = [
+  "advanced",
+  "league-won",
+  "season-over",
+  "team-made",
+];
+
+/** Whether a screen may offer to share a moment of this kind itself. */
+export function canOfferShare(kind: string, mode: "preview" | "live"): boolean {
+  return mode === "preview" || !DEMO_ONLY_KINDS.includes(kind);
+}
+
+/** The key of the team reveal's moment. */
+export function teamMadeKey(teamId: string): string {
+  return `team-made:${teamId}`;
+}
+
 /** Reduced motion and Low Power Mode both get the still gradient wash. */
 export function stillFor(input: {
   readonly reduceMotion: boolean;

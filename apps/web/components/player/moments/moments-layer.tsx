@@ -2,14 +2,22 @@
 
 /**
  * The Player web app's moments (docs/product/moments.md): the newest outcome
- * the person has not seen yet, shown once as a small card that floats over
- * the page's corner. It never blocks: the page underneath stays usable, one
- * click or Escape puts it away, and it is recorded as seen the moment it
- * appears so it never plays again on another open. A win throws powder (a
- * puff, a burst or a full bloom); a loss or a finished season is quiet, with
- * the one useful next thing; a placing shows its medal or a clean place
- * chip. Sharing leads on a win, is a quiet button on a loss and is absent
- * where the server says a moment is not for sharing.
+ * the person has not seen yet, shown once and recorded as seen the moment it
+ * appears, so it never plays again on another open.
+ *
+ * A big moment (a burst or a bloom) takes the screen: the ground crosses from
+ * Night court to Golden hour for a win, to silver or bronze for those medals,
+ * to the club's colour for a membership; the powder blooms across the whole
+ * viewport and the medal or the mark, the headline and the actions sit in
+ * the middle of it. A loss, a finished season and a place without a medal
+ * are full screen too, and quiet: the ground cools to Tide and nothing is
+ * thrown. Either way it is a dialog while it is open (focus stays inside and
+ * goes back where it was), and a press anywhere outside the actions, or
+ * Escape, puts it away. Only a puff stays small: a note in the corner that
+ * never blocks the page.
+ *
+ * Sharing leads on a win, is a quiet button on a loss and is absent where
+ * the server says a moment is not for sharing.
  */
 import type { MomentsMoment, MomentsShareLinkOutput } from "@duna/api";
 import {
@@ -20,16 +28,29 @@ import {
   PowderBurst,
   Sheet,
   SheetContent,
+  Switch,
 } from "@duna/ui/tideline";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { AppLink } from "@/components/app-shell/navigation";
 import {
   markMomentsSeenAction,
   shareMomentAction,
   stopSharingMomentAction,
 } from "./actions";
-import { nextMoment, presentMoment } from "./moments-model";
+import {
+  type MomentPresentation,
+  nextMoment,
+  presentMoment,
+} from "./moments-model";
 
 const SHOWN_KEY = "duna.moments.shown";
 
@@ -54,128 +75,350 @@ function rememberShown(key: string) {
 
 export function MomentsLayer({
   moments,
+  here = false,
 }: {
   readonly moments: readonly MomentsMoment[];
+  /**
+   * The page that triggered the moment asks for it itself (a match result,
+   * an event match). Without it the layer shows on Home only: a page in the
+   * middle of a task is left alone.
+   */
+  readonly here?: boolean;
 }) {
   const [moment, setMoment] = useState<MomentsMoment>();
   const [sharing, setSharing] = useState(false);
   const marked = useRef(false);
-  const card = useRef<HTMLElement>(null);
-  // Home is where a moment lands; a page in the middle of a task is left alone.
   const home = usePathname() === "/app";
+  const showing = here || home;
 
   useEffect(() => {
-    if (marked.current || !home) return;
+    if (marked.current || !showing) return;
     const next = nextMoment(moments, readShown());
     if (!next) return;
     marked.current = true;
     setMoment(next);
     rememberShown(next.key);
     void markMomentsSeenAction([next.key]);
-  }, [moments, home]);
+  }, [moments, showing]);
 
-  useEffect(() => {
-    if (!moment || sharing) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMoment(undefined);
-    };
-    // A press anywhere else on the page puts it away: skippable with a tap.
-    const onPress = (event: PointerEvent) => {
-      if (!card.current?.contains(event.target as Node)) setMoment(undefined);
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onPress, true);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onPress, true);
-    };
-  }, [moment, sharing]);
-
-  if (!moment || !home) return null;
+  if (!moment || !showing) return null;
   const look = presentMoment(moment);
   const dismiss = () => setMoment(undefined);
+  const Shown = look.layer === "screen" ? MomentScreen : MomentNote;
   return (
     <>
-      <section
-        aria-label={moment.accessibilityLabel}
-        className="td-moment"
-        data-moment-kind={moment.kind}
-        data-moment-size={moment.size}
-        ref={card}
-        role="status"
-      >
-        <div aria-hidden className="td-moment__art">
-          {look.medal && moment.medal ? (
-            <>
-              {look.powderPx ? (
-                <PowderBurst size={look.powderPx} tone="golden" />
-              ) : null}
-              <PlaceMedal
-                final
-                place={moment.medal.place}
-                size="lg"
-                tied={moment.medal.shared}
-              />
-            </>
-          ) : look.colours ? (
-            <>
-              <PowderBurst colours={look.colours} size={look.powderPx} />
-              <OutcomeMoment kind="rally" sand={false} size="sm" />
-            </>
-          ) : (
-            <>
-              {look.powderPx ? (
-                <PowderBurst size={look.powderPx} tone="golden" />
-              ) : null}
-              <OutcomeMoment kind={look.mark} sand={false} size="sm" />
-            </>
-          )}
-        </div>
-        <div className="td-moment__words">
-          {moment.organization ? (
-            <p className="td-moment__club">{moment.organization.name}</p>
-          ) : null}
-          <h2 className="td-moment__title">{moment.title}</h2>
-          <p className="td-moment__detail">{moment.detail}</p>
-          {moment.medal ? (
-            <p className="td-moment__detail" data-moment-place>
-              {[moment.medal.label, ...moment.medal.marks, moment.prize?.label]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          ) : null}
-        </div>
-        <div className="td-moment__actions">
-          {look.share === "lead" ? (
-            <Button onClick={() => setSharing(true)} variant="primary">
-              Share
-            </Button>
-          ) : null}
-          {moment.next?.href ? (
-            <AppLink
-              className={buttonClassName({
-                variant: look.share === "lead" ? "secondary" : "primary",
-              })}
-              href={moment.next.href}
-              onClick={dismiss}
-            >
-              {moment.next.label}
-            </AppLink>
-          ) : null}
-          {look.share === "quiet" ? (
-            <Button onClick={() => setSharing(true)} variant="ghost">
-              Share
-            </Button>
-          ) : null}
-          <Button onClick={dismiss} variant="ghost">
-            Done
-          </Button>
-        </div>
-      </section>
+      <Shown
+        look={look}
+        moment={moment}
+        onDismiss={dismiss}
+        onShare={() => setSharing(true)}
+        sharing={sharing}
+      />
       {look.share === "none" ? null : (
         <MomentShare moment={moment} onOpenChange={setSharing} open={sharing} />
       )}
     </>
+  );
+}
+
+type ShownProps = {
+  readonly moment: MomentsMoment;
+  readonly look: MomentPresentation;
+  readonly sharing: boolean;
+  readonly onDismiss: () => void;
+  readonly onShare: () => void;
+};
+
+/** The medal or the place chip, or the mark telling how it ended. */
+function MomentArt({
+  moment,
+  look,
+  size,
+}: Pick<ShownProps, "moment" | "look"> & { readonly size: "note" | "screen" }) {
+  if (moment.medal && !moment.medal.metal) {
+    // From 4th down: a clean place chip, in the server's words.
+    return (
+      <span className={`td-place td-place--${size === "screen" ? "xl" : "lg"}`}>
+        {moment.medal.label}
+      </span>
+    );
+  }
+  if (moment.medal) {
+    return (
+      <PlaceMedal
+        arrive
+        final
+        place={moment.medal.place}
+        ribbon={moment.organization?.colour}
+        size={size === "screen" ? "xl" : "lg"}
+        tied={moment.medal.shared}
+      />
+    );
+  }
+  return (
+    <OutcomeMoment
+      kind={look.colours ? "rally" : look.mark}
+      sand={false}
+      size={size === "screen" ? "lg" : "sm"}
+    />
+  );
+}
+
+function MomentActions({
+  moment,
+  look,
+  onDismiss,
+  onShare,
+  dark,
+}: Omit<ShownProps, "sharing"> & { readonly dark?: boolean }) {
+  // One filled button: Share on a win, otherwise the next thing, otherwise
+  // Done.
+  const main = dark ? "light" : "primary";
+  const leadsWithShare = look.share === "lead";
+  const doneLeads = !leadsWithShare && !moment.next?.href;
+  return (
+    <>
+      {leadsWithShare ? (
+        <Button onClick={onShare} variant={main}>
+          Share
+        </Button>
+      ) : null}
+      {moment.next?.href ? (
+        <AppLink
+          className={buttonClassName({
+            variant: leadsWithShare ? "secondary" : main,
+          })}
+          href={moment.next.href}
+          onClick={onDismiss}
+        >
+          {moment.next.label}
+        </AppLink>
+      ) : null}
+      {doneLeads ? (
+        <Button onClick={onDismiss} variant={main}>
+          Done
+        </Button>
+      ) : null}
+      {look.share === "quiet" ? (
+        <Button onClick={onShare} variant="ghost">
+          Share
+        </Button>
+      ) : null}
+      {doneLeads ? null : (
+        <Button onClick={onDismiss} variant="ghost">
+          Done
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** Jost never sets a numeral: such a headline is set in Geist (CSS). */
+const hasNumeral = (text: string) => (/\d/.test(text) ? "" : undefined);
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * A big moment, over the whole viewport. A dialog while it is open; a press
+ * anywhere outside the actions, or Escape, skips it.
+ */
+function MomentScreen({
+  moment,
+  look,
+  sharing,
+  onDismiss,
+  onShare,
+}: ShownProps) {
+  const layer = useRef<HTMLDivElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  // The cloud covers the viewport corner to corner.
+  const [reach, setReach] = useState(0);
+
+  useEffect(() => {
+    setReach(Math.ceil(Math.hypot(window.innerWidth, window.innerHeight)));
+    const before = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    actions.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    return () => {
+      document.body.style.overflow = overflow;
+      // Back where the person was, when that is still on the page.
+      if (before?.isConnected) before.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (sharing) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onDismiss();
+    };
+    // From the next turn: the Escape that closed the share sheet is still
+    // on its way up, and it must not close the moment too.
+    const listen = setTimeout(
+      () => window.addEventListener("keydown", onKey),
+      0,
+    );
+    return () => {
+      clearTimeout(listen);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [sharing, onDismiss]);
+
+  const keepFocus = (event: ReactKeyboardEvent) => {
+    if (event.key !== "Tab") return;
+    const stops = [
+      ...(layer.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []),
+    ];
+    const first = stops[0];
+    const last = stops.at(-1);
+    if (!first || !last) return;
+    const at = document.activeElement;
+    if (event.shiftKey && (at === first || !layer.current?.contains(at))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && at === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+  const skip = (event: ReactMouseEvent) => {
+    if (!actions.current?.contains(event.target as Node)) onDismiss();
+  };
+
+  const medal = moment.medal;
+  const marks = medal
+    ? [...medal.marks, moment.prize?.label].filter(Boolean)
+    : [];
+  const club = look.colours?.[0];
+  return (
+    <div
+      aria-label={moment.accessibilityLabel}
+      aria-modal="true"
+      className="td-moment-screen"
+      data-ground={look.ground}
+      data-moment-kind={moment.kind}
+      data-moment-size={moment.size}
+      onClick={skip}
+      onKeyDown={keepFocus}
+      ref={layer}
+      role="dialog"
+      style={club ? ({ "--td-moment-club": club } as CSSProperties) : undefined}
+    >
+      <div aria-hidden className="td-moment-screen__back">
+        <div className="td-moment-screen__ground" />
+        {look.powderPx && reach ? (
+          <PowderBurst
+            colours={look.colours}
+            delayMs={240}
+            size={reach}
+            tone={look.powderTone}
+          />
+        ) : null}
+      </div>
+      <div className="td-moment-screen__scroll">
+        <div className="td-moment-screen__body">
+          {moment.organization ? (
+            <p className="td-moment-screen__club">{moment.organization.name}</p>
+          ) : null}
+          <div aria-hidden className="td-moment-screen__art">
+            <MomentArt look={look} moment={moment} size="screen" />
+          </div>
+          <h2
+            className="td-moment-screen__title"
+            data-numeral={hasNumeral(moment.title)}
+          >
+            {moment.title}
+          </h2>
+          <p className="td-moment-screen__detail">{moment.detail}</p>
+          {marks.length ? (
+            <ul className="td-moment-screen__marks" data-moment-place>
+              {marks.map((mark) => (
+                <li key={mark}>{mark}</li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="td-moment-screen__actions" ref={actions}>
+            <MomentActions
+              dark
+              look={look}
+              moment={moment}
+              onDismiss={onDismiss}
+              onShare={onShare}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A puff: a small note over the page's corner. It never blocks. */
+function MomentNote({ moment, look, sharing, onDismiss, onShare }: ShownProps) {
+  const card = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (sharing) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onDismiss();
+    };
+    // A press anywhere else on the page puts it away: skippable with a tap.
+    const onPress = (event: PointerEvent) => {
+      if (!card.current?.contains(event.target as Node)) onDismiss();
+    };
+    // From the next turn, so the key or press that closed the share sheet
+    // does not put the note away too.
+    const listen = setTimeout(() => {
+      window.addEventListener("keydown", onKey);
+      window.addEventListener("pointerdown", onPress, true);
+    }, 0);
+    return () => {
+      clearTimeout(listen);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPress, true);
+    };
+  }, [sharing, onDismiss]);
+
+  return (
+    <section
+      aria-label={moment.accessibilityLabel}
+      className="td-moment"
+      data-moment-kind={moment.kind}
+      data-moment-size={moment.size}
+      ref={card}
+      role="status"
+    >
+      <div aria-hidden className="td-moment__art">
+        {look.powderPx ? (
+          <PowderBurst
+            colours={look.colours}
+            size={look.powderPx}
+            tone={look.powderTone}
+          />
+        ) : null}
+        <MomentArt look={look} moment={moment} size="note" />
+      </div>
+      <div className="td-moment__words">
+        {moment.organization ? (
+          <p className="td-moment__club">{moment.organization.name}</p>
+        ) : null}
+        <h2
+          className="td-moment__title"
+          data-numeral={hasNumeral(moment.title)}
+        >
+          {moment.title}
+        </h2>
+        <p className="td-moment__detail">{moment.detail}</p>
+      </div>
+      <div className="td-moment__actions">
+        <MomentActions
+          look={look}
+          moment={moment}
+          onDismiss={onDismiss}
+          onShare={onShare}
+        />
+      </div>
+    </section>
   );
 }
 
@@ -279,33 +522,37 @@ function MomentShare({
         closeLabel="Close sharing"
         title="Share"
       >
-        {link ? (
-          <img
-            alt={link.card.accessibilityLabel}
-            className="td-moment-share__card"
-            height={1080}
-            src={`${link.path}/card?f=square&v=${showRating ? 1 : 0}${hideOpponents ? 1 : 0}`}
-            width={1080}
-          />
-        ) : (
-          <div aria-hidden className="td-moment-share__card" />
-        )}
-        <label className="td-moment-share__switch">
-          <input
+        {/* The card as a message shows it: the picture, then the headline
+            and where the link goes. */}
+        <figure className="td-moment-share__preview">
+          {link ? (
+            <img
+              alt={link.card.accessibilityLabel}
+              className="td-moment-share__card"
+              height={630}
+              src={`${link.path}/card?f=link&v=${showRating ? 1 : 0}${hideOpponents ? 1 : 0}`}
+              width={1200}
+            />
+          ) : (
+            <div aria-hidden className="td-moment-share__card" />
+          )}
+          <figcaption className="td-moment-share__caption">
+            <strong>{link?.card.headline ?? moment.title}</strong>
+            <span>{url ? new URL(url).host : "Duna"}</span>
+          </figcaption>
+        </figure>
+        <div className="td-moment-share__switches">
+          <Switch
             checked={showRating}
-            onChange={(event) => setShowRating(event.target.checked)}
-            type="checkbox"
+            label="Show my rating"
+            onCheckedChange={setShowRating}
           />
-          Show my rating
-        </label>
-        <label className="td-moment-share__switch">
-          <input
+          <Switch
             checked={hideOpponents}
-            onChange={(event) => setHideOpponents(event.target.checked)}
-            type="checkbox"
+            label="Hide opponents’ names"
+            onCheckedChange={setHideOpponents}
           />
-          Hide opponents’ names
-        </label>
+        </div>
         <div className="td-share__actions">
           {canShare ? (
             <Button

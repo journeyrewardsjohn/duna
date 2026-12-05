@@ -8,6 +8,8 @@ import { AppLink } from "@/components/app-shell/navigation";
 import { load } from "@/components/club/load";
 import { UUID_PATTERN } from "@/components/live/live-model";
 import { ScoreSheet } from "@/components/live/score-sheet";
+import { MomentsLayer } from "@/components/player/moments/moments-layer";
+import { pendingMomentsFor } from "@/components/player/moments/pending";
 import { ReadFailed } from "@/components/player/states";
 import { getServerCaller } from "@/lib/api";
 
@@ -38,13 +40,15 @@ export default async function ScoreSheetPage({
   );
   if (!UUID_PATTERN.test(matchId)) return missing;
   const caller = await getServerCaller();
-  const [sheet, place] = await Promise.all([
+  const [sheet, place, moments] = await Promise.all([
     load(
       () => caller.player.live.scoring.state({ matchId }),
       "web.live.score_sheet",
       { slug },
     ),
     caller.public.live.matchEvent({ matchId }).catch(() => undefined),
+    // The win or the loss, once, after the result is confirmed.
+    pendingMomentsFor({ type: "match", id: matchId }),
   ]);
   if (sheet.status === "error") {
     return (
@@ -71,6 +75,7 @@ export default async function ScoreSheetPage({
         slug={slug}
         version={version}
       />
+      <MomentsLayer here moments={moments} />
     </div>
   );
 }

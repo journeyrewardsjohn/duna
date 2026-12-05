@@ -164,6 +164,11 @@ A share link is `/s/<token>` on the public site (`apps/web/app/(next)/s/[token]`
   URL: `/s/<token>/card?f=link` (1200 x 630), `f=square` (1080 x 1080) and
   `f=story` (1080 x 1920). A win is drawn over a still of the powder cloud; a
   loss, a finished season and a place from 4th down have no cloud.
+  The card leads with the club (its monogram on its colour; the snapshot
+  carries no logo yet), says the place in words ("1st place", "3rd place,
+  shared"), sets the team in large type (both partners when the snapshot
+  names them, the team's name on fours and sixes), draws the medal, and
+  signs with the Duna mark and wordmark. The link card stays under 600 KB.
 - `/s/<token>/card.gif` is the moment animated: the cloud blooms and thins to
   nothing once, then rests on the card (600 x 315, under 1 MB). Quiet moments
   have none (404).
@@ -193,6 +198,18 @@ this build.
 - Player (iOS): `MomentsHost` shows the newest unseen moment once over the
   app, on the result screen and on final results; everyday puffs at check-in,
   booking, credits and first film.
-- Player (web): a card over the corner of Home (`MomentsLayer`), once, put
-  away with one press or Escape; it never blocks the page.
+- Player (web): `MomentsLayer`, once. A burst or a bloom takes the whole
+  screen: the ground crosses from Night court to Golden hour for a win,
+  silver or bronze for those medals, the club's colour for a membership; the
+  powder blooms across the viewport and the medal or the mark, the headline
+  and the actions sit in the middle. A loss, a finished season and a place
+  from 4th down are full screen and quiet (the ground cools to Tide, no
+  dust). It is a dialog while open; a press outside the actions or Escape
+  puts it away. A puff stays a small note in the corner that never blocks
+  the page. It shows on Home, and on a match's own result page and score
+  sheet for that match (`pending` with the `subject`); never on another page
+  in the middle of a task.
+- Medals and place chips sit beside final placings on the event's results
+  page, on "My day" once results are confirmed, in HQ's confirmed placings
+  (small, no powder) and on the profile's medal shelf.
 - Pro: a calm note on Today for the staff kinds.

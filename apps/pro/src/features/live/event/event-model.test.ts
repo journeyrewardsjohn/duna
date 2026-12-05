@@ -315,6 +315,10 @@ describe("finishing and confirming", () => {
       "3rd shared Haas / Brandt",
       "3rd shared Mara Lewis / Theo Park",
     ]);
+    // The place chip is drawn from the number, not the word.
+    expect(view.divisions[0]!.placings.map((row) => row.placeNumber)).toEqual([
+      1, 2, 3, 3,
+    ]);
     const blocked = confirmView({
       ...previewConfirmPreview("finished"),
       needsDecision: [semi],
@@ -388,6 +392,7 @@ describe("prize awards", () => {
       id: "pe-award-1",
       team: "Ortega / Lim",
       place: "1st",
+      placeNumber: 1,
       amount: "$500.00",
       split: ["Ortega $250.00", "Lim $250.00"],
       status: "paid",
@@ -405,6 +410,14 @@ describe("prize awards", () => {
 
   it("offers no action to a viewer who may only read, and none on a void award", () => {
     const answer = previewPrizes("classic", "confirmed", true);
+    // Awards exist on confirmed results: each carries its place for the medal.
+    expect(
+      prizeView(answer, TZ, true).divisions[0]!.awards.map(
+        (row) => `${row.placeNumber}:${row.place}`,
+      ),
+    ).toEqual(
+      answer.awards!.map((award) => `${award.place}:${ordinal(award.place)}`),
+    );
     const read = prizeView(answer, TZ, false);
     expect(read.divisions[0]!.awards.every((row) => !row.action)).toBe(true);
     const voided = prizeView(

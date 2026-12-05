@@ -12,8 +12,28 @@ export {
   type ShareMoment,
 } from "./celebration-core";
 export {
+  MEDAL_BOX,
+  MEDAL_GEOMETRY,
+  MEDAL_GRADIENTS,
+  MEDAL_METALS,
+  MEDAL_RATIO,
+  MEDAL_RIBBON_DEFAULT,
+  MEDAL_VIEWBOX,
+  medalArt,
+  medalLabel,
+  medalMetal,
+  medalOrdinal,
+  medalRibbon,
+  medalWords,
+  type MedalMetal,
+  type MedalMetalColours,
+  type MedalRibbonColours,
+} from "./medal-art";
+export { MedalArt, type MedalArtProps } from "./medal";
+export {
   POWDER_STILL,
   type ShareCardFormat,
+  type ShareCardLook,
   SHARE_CARD_COLOURS,
   SHARE_CARD_SIZE,
   ShareCardArt,

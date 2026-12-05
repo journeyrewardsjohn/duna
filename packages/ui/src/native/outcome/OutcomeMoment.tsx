@@ -63,8 +63,11 @@ export interface OutcomeMomentProps {
   readonly powderLift?: boolean;
   /** Colours that replace the tone (a club's own). */
   readonly powderColours?: readonly string[];
-  /** The surface the moment starts on. Default Night court. */
-  readonly ground?: SurfaceVariant;
+  /**
+   * The surface the moment starts on. Default Night court. `none`: no
+   * ground of its own (it sits on a `MomentGround` that fills the screen).
+   */
+  readonly ground?: SurfaceVariant | "none";
   /** A second ground the surface cross-fades to (a colour from the tokens). */
   readonly crossTo?: string;
   /** False: the finished state, nothing moves (a page that shows the result). */
@@ -296,7 +299,9 @@ export function OutcomeMoment({
 
   // On the dark grounds the mark is Dune (brand book); on first light, ink.
   const lightMark = useMarkColor();
-  const markColor = isGlassGround(ground) ? tokens.brand.dune : lightMark;
+  const bare = ground === "none";
+  const markColor =
+    bare || isGlassGround(ground) ? tokens.brand.dune : lightMark;
   const ringColor = tokens.brand.dune;
   const sandTones = [
     tokens.brand.dune,
@@ -307,13 +312,8 @@ export function OutcomeMoment({
   const ring = ringStartDiameter(height);
   const ringBox = { width: ring, height: ring };
 
-  return (
-    <Surface
-      radius={radius}
-      style={[styles.ground, style]}
-      testID={testID}
-      variant={ground}
-    >
+  const content = (
+    <>
       {crossTo ? (
         <Animated.View
           pointerEvents="none"
@@ -436,6 +436,23 @@ export function OutcomeMoment({
         ) : null}
         {children}
       </Animated.View>
+    </>
+  );
+  if (bare) {
+    return (
+      <View style={style} testID={testID}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Surface
+      radius={radius}
+      style={[styles.ground, style]}
+      testID={testID}
+      variant={ground}
+    >
+      {content}
     </Surface>
   );
 }

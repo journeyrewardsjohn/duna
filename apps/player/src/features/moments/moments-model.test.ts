@@ -12,7 +12,12 @@ import {
 } from "@duna/core/demo/moments";
 import { describe, expect, it } from "vitest";
 import {
+  bloomReach,
+  canOfferShare,
   everydayKey,
+  momentGround,
+  takesScreen,
+  teamMadeKey,
   resultShareKeys,
   momentPlan,
   nextMoment,
@@ -319,5 +324,81 @@ describe("the medal shelf", () => {
         counts: { gold: 0, silver: 0, bronze: 0 },
       }),
     ).toBeNull();
+  });
+});
+
+describe("big moments take the screen", () => {
+  const plan = (moment: Moment) => {
+    const made = momentPlan(moment);
+    if (!made) throw new Error(`no plan for ${moment.kind}`);
+    return made;
+  };
+
+  it("a burst, a bloom and the quiet ones are full screen; only a puff stays small", () => {
+    for (const moment of demo) {
+      const made = momentPlan(moment);
+      if (!made) continue;
+      const small = made.stage === "puff" || made.powder?.amount === "puff";
+      expect(takesScreen(made), moment.kind).toBe(!small);
+    }
+    expect(takesScreen(plan(of("match-lost")))).toBe(true);
+    expect(takesScreen(plan(of("season-over")))).toBe(true);
+    expect(takesScreen(plan(of("checked-in")))).toBe(false);
+  });
+
+  it("the ground warms for a win, cools for a loss, and takes the metal or the club", () => {
+    const ground = (kind: string, where?: (moment: Moment) => boolean) => {
+      const moment = of(kind, where);
+      return momentGround(moment.kind, plan(moment));
+    };
+    expect(ground("match-won")).toBe("golden");
+    expect(ground("league-won")).toBe("golden");
+    expect(ground("division-won")).toBe("golden");
+    expect(ground("placed", (m) => m.medal?.metal === "bronze")).toBe("bronze");
+    const bronze = of("placed", (m) => m.medal?.metal === "bronze");
+    const silver = {
+      ...bronze,
+      medal: { ...bronze.medal!, metal: "silver" as const, place: 2 },
+    };
+    expect(momentGround(silver.kind, plan(silver))).toBe("silver");
+    expect(ground("placed", (m) => !m.medal?.metal)).toBe("tide");
+    expect(ground("match-lost")).toBe("tide");
+    expect(ground("season-over")).toBe("tide");
+    expect(ground("membership-joined")).toBe("club");
+    expect(ground("team-made")).toBe("club");
+    expect(ground("rating-milestone")).toBe("night");
+    expect(ground("advanced")).toBe("night");
+  });
+
+  it("a loss and a finished season throw no dust on any ground", () => {
+    for (const kind of ["match-lost", "season-over"]) {
+      const made = plan(of(kind));
+      expect(made.powder).toBeNull();
+      expect(made.haptic).toBe(false);
+    }
+  });
+
+  it("the cloud reaches past every edge and is capped on a large iPad", () => {
+    const phone = { width: 402, height: 874 };
+    const bloom = bloomReach(phone, { amount: "bloom", lift: false });
+    const burst = bloomReach(phone, { amount: "burst", lift: false });
+    const lifted = bloomReach(phone, { amount: "burst", lift: true });
+    expect(burst).toBeGreaterThan(phone.height);
+    expect(lifted).toBeGreaterThan(burst);
+    expect(bloom).toBeGreaterThan(lifted);
+    expect(
+      bloomReach(
+        { width: 1032, height: 1376 },
+        { amount: "bloom", lift: false },
+      ),
+    ).toBe(1280);
+  });
+
+  it("a screen offers its own share only where the server can make the card", () => {
+    expect(canOfferShare("team-made", "preview")).toBe(true);
+    expect(canOfferShare("team-made", "live")).toBe(false);
+    expect(canOfferShare("match-won", "live")).toBe(true);
+    expect(teamMadeKey("team_1")).toBe("team-made:team_1");
+    expect(of("team-made").key.startsWith("team-made:")).toBe(true);
   });
 });
