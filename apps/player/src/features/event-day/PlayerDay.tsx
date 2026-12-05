@@ -17,6 +17,7 @@ import {
   Rise,
   StatusChip,
   Surface,
+  SyncStatus,
   Text,
   TimelineRow,
   Title,
@@ -26,7 +27,7 @@ import {
 } from "@duna/ui/native";
 import { usePlayerRuntime } from "../../../runtime";
 import { Button } from "../messages/parts";
-import { eventDayView } from "./day-model";
+import { clockText, eventDayView } from "./day-model";
 import { RouteFocusContext, useShell } from "../../app/ShellContext";
 import { MatchLink, Section, SurfaceTopRow, TeamAvatars } from "./parts";
 import { previewSubjectDay } from "./preview-event-day";
@@ -130,12 +131,16 @@ export function PlayerDay({
   const [failure, setFailure] = useState<{
     readonly reference: string;
     readonly gone: boolean;
+    readonly offline: boolean;
   }>();
+  // When the day on screen was last good, and whether the last read failed.
+  const [goodAt, setGoodAt] = useState<string>();
   const key = subjectKey(subject);
 
   useEffect(() => {
     setDay(undefined);
     setFailure(undefined);
+    setGoodAt(undefined);
     if (!preview) return;
     setDay(previewSubjectDay(subject, Date.now()));
   }, [key, preview, slug]);
@@ -151,15 +156,19 @@ export function PlayerDay({
         if (signal.aborted) return;
         setDay(answer);
         setFailure(undefined);
+        setGoodAt(new Date().toISOString());
       } catch (reason) {
         if (signal.aborted) return;
         const code = (reason as { data?: { code?: string } }).data?.code;
         const gone = code === "NOT_FOUND" || code === "FORBIDDEN";
         setFailure({
           gone,
-          reference: gone
-            ? ""
-            : report(reason, { event: "player.live.player-day.failed" }),
+          // No code at all is a dropped connection.
+          offline: !code,
+          reference:
+            gone || !code
+              ? ""
+              : report(reason, { event: "player.live.player-day.failed" }),
         });
         throw reason;
       }
@@ -249,7 +258,7 @@ export function PlayerDay({
                     variant="micro"
                     weight={600}
                   >
-                    Right now
+                    {view.before ? "First match" : "Right now"}
                   </Text>
                   <Text
                     style={{ color: colors["on-sf"] }}
@@ -262,7 +271,9 @@ export function PlayerDay({
                             ? "playing now"
                             : answer.state === "called"
                               ? "called"
-                              : "up next"
+                              : view.before
+                                ? "first match"
+                                : "up next"
                         }`
                       : answer?.kind === "no-court"
                         ? "Waiting for a court"
@@ -275,15 +286,48 @@ export function PlayerDay({
                     variant="phone-meta"
                   >
                     {answer?.kind === "court" || answer?.kind === "no-court"
-                      ? [answer.time, `against ${answer.opponent}`]
+                      ? [
+                          answer.time,
+                          `against ${answer.opponent}`,
+                          answer.delayed,
+                        ]
                           .filter(Boolean)
                           .join(", ")
                       : answer?.kind === "done"
                         ? answer.line
                         : ""}
                   </Text>
+                  {view.published ? (
+                    <Text
+                      style={{ color: colors["on-sf-muted"] }}
+                      testID="player-published"
+                      variant="phone-meta"
+                    >
+                      {view.published}
+                    </Text>
+                  ) : null}
+                  {view.courtsHidden ? (
+                    <Text
+                      style={{ color: colors["on-sf-muted"] }}
+                      testID="player-courts-hidden"
+                      variant="phone-meta"
+                    >
+                      The club shows court numbers to players in the event only.
+                    </Text>
+                  ) : null}
                 </View>
               </Glass>
+              {failure && !failure.gone && goodAt ? (
+                // The last read failed: what shows is the last good answer.
+                <View style={styles.sync} testID="player-day-stale">
+                  <SyncStatus
+                    asOf={clockText(goodAt, day.event.timezone)}
+                    failedText={`We couldn't refresh this. Showing ${clockText(goodAt, day.event.timezone)}.`}
+                    reference={failure.reference || undefined}
+                    state={failure.offline ? "offline" : "failed"}
+                  />
+                </View>
+              ) : null}
             </View>
           </Rise>
         ) : failure ? (
@@ -313,8 +357,12 @@ export function PlayerDay({
             <ErrorState
               compact
               onRetry={refresh}
-              reference={failure.reference}
-              text="We couldn't reach the schedule."
+              reference={failure.reference || undefined}
+              text={
+                failure.offline
+                  ? "No connection. This page opens once the phone is back online."
+                  : "We couldn't reach the schedule."
+              }
               title="Could not load this player"
             />
           )
@@ -426,5 +474,6 @@ export function PlayerDay({
 
 const styles = StyleSheet.create({
   who: { flexDirection: "row", alignItems: "center" },
+  sync: { flexDirection: "row" },
   fill: { flex: 1, minWidth: 0 },
 });

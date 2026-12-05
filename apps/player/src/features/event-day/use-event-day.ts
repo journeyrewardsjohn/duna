@@ -20,7 +20,11 @@ import { usePlayerRuntime } from "../../../runtime";
 import { RouteFocusContext } from "../../app/ShellContext";
 import { loadDayCache, saveDayCache, showingAsOf } from "./day-cache";
 import { detectCourtChange, type CourtChange } from "./day-model";
-import { previewLiveDay, type PreviewScenario } from "./preview-event-day";
+import {
+  previewLiveDay,
+  withoutCourts,
+  type PreviewScenario,
+} from "./preview-event-day";
 import type { EventSnapshot, PlayerEventDay } from "./types";
 
 export type DaySync = "ready" | "updating" | "offline" | "failed";
@@ -139,12 +143,24 @@ export function useEventDay(input: {
       step === "guardian" ||
       step === "pending" ||
       step === "finished" ||
-      step === "confirmed"
+      step === "confirmed" ||
+      step === "published" ||
+      step === "delayed" ||
+      step === "states"
         ? step
         : "normal";
     const first = previewLiveDay(scenario, Date.now());
     if (step === "watching") {
       take({ snapshot: first.snapshot, sync: "ready", failed: false });
+      return;
+    }
+    if (step === "courts-hidden") {
+      // A reader the club does not show courts to: the event without them.
+      take({
+        snapshot: withoutCourts(first.snapshot),
+        sync: "ready",
+        failed: false,
+      });
       return;
     }
     if (step === "offline") {
