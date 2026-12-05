@@ -22,6 +22,7 @@ import {
   organizationParticipants,
   organizations,
   participationAttendance,
+  people,
   pickupParticipants,
   pickupSessions,
   programs,
@@ -32,6 +33,7 @@ import {
   waiverAssignments,
   waiverDocuments,
   waiverExecutions,
+  waiverVersions,
 } from "@duna/db";
 import { localDateOf } from "@duna/scheduling";
 import {
@@ -52,6 +54,7 @@ import type {
 } from "../../contracts/check-in";
 import { operatorEventPaymentTreatment } from "../../event-entry-payment";
 import { canonicalPublicWebUrl } from "../../public-web-url";
+import { requiredWaiverSigners } from "../../waiver-service";
 import {
   CHECK_IN_DEFAULTS,
   CHECK_IN_LOOK_AHEAD_MINUTES,
@@ -493,11 +496,19 @@ export async function loadCheckInCandidates(input: {
         title: waiverDocuments.title,
         scope: waiverAssignments.scope,
         catalogItemId: waiverAssignments.catalogItemId,
+        versionId: waiverVersions.id,
+        requiresParentForMinors: waiverVersions.requiresParentForMinors,
+        playerAcknowledgementMinimumAge:
+          waiverVersions.playerAcknowledgementMinimumAge,
       })
       .from(waiverAssignments)
       .innerJoin(
         waiverDocuments,
         eq(waiverAssignments.waiverDocumentId, waiverDocuments.id),
+      )
+      .leftJoin(
+        waiverVersions,
+        eq(waiverVersions.id, waiverDocuments.currentVersionId),
       )
       .where(
         and(
@@ -507,7 +518,11 @@ export async function loadCheckInCandidates(input: {
         ),
       ),
     database
-      .select({ documentId: waiverExecutions.waiverDocumentId })
+      .select({
+        documentId: waiverExecutions.waiverDocumentId,
+        versionId: waiverExecutions.waiverVersionId,
+        signerRole: waiverExecutions.signerRole,
+      })
       .from(waiverExecutions)
       .where(
         and(
@@ -538,8 +553,37 @@ export async function loadCheckInCandidates(input: {
     for (const row of rows) attended.add(row.activityId);
   }
 
-  const signed = new Set(signedRows.map((row) => row.documentId));
-  const unsigned = waiverRows.filter((row) => !signed.has(row.documentId));
+  // A waiver is signed only for its current version and by every signer
+  // that version needs for this person (FINDINGS G7): a new version, or a
+  // junior's half-finished signatures, still blocks.
+  const [subject] = waiverRows.length
+    ? await database
+        .select({ isMinor: people.isMinor, ageBand: people.ageBand })
+        .from(people)
+        .where(eq(people.id, personId))
+        .limit(1)
+    : [];
+  const signedBy = (documentId: string, versionId: string) =>
+    new Set(
+      signedRows
+        .filter(
+          (row) => row.documentId === documentId && row.versionId === versionId,
+        )
+        .map((row) => row.signerRole),
+    );
+  const unsigned = waiverRows.filter((row) => {
+    // No current version recorded: any signature of the document counts.
+    if (!row.versionId || row.requiresParentForMinors === null)
+      return !signedRows.some((signed) => signed.documentId === row.documentId);
+    const roles = signedBy(row.documentId, row.versionId);
+    return !requiredWaiverSigners(
+      {
+        requiresParentForMinors: row.requiresParentForMinors,
+        playerAcknowledgementMinimumAge: row.playerAcknowledgementMinimumAge,
+      },
+      subject ?? { isMinor: false, ageBand: "unknown" },
+    ).every((role) => roles.has(role));
+  });
   const ledger = new Map(
     ledgerRows.map((row) => [
       `${row.targetKind}:${row.targetId}`,

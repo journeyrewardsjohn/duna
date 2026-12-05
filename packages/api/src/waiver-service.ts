@@ -618,6 +618,30 @@ export async function executeWaiver(input: {
   };
 }
 
+/**
+ * Who must sign the current version of a waiver for this person: an adult
+ * signs for themselves; for a minor, a parent or guardian (when the
+ * version asks for one) and, for a teen, their own acknowledgement (when
+ * the version sets an age for it). One rule for signing, the requirement
+ * list and check-in (FINDINGS G7).
+ */
+export function requiredWaiverSigners(
+  version: {
+    readonly requiresParentForMinors: boolean;
+    readonly playerAcknowledgementMinimumAge: number | null;
+  },
+  subject: { readonly isMinor: boolean; readonly ageBand: string },
+): ("adult-player" | "parent-or-guardian" | "player-acknowledgement")[] {
+  if (!subject.isMinor) return ["adult-player"];
+  return [
+    ...(version.requiresParentForMinors ? ["parent-or-guardian" as const] : []),
+    ...(subject.ageBand === "teen" &&
+    version.playerAcknowledgementMinimumAge !== null
+      ? ["player-acknowledgement" as const]
+      : []),
+  ];
+}
+
 export async function activeWaiverExecutionExists(input: {
   readonly organizationId: string;
   readonly waiverDocumentId: string;
