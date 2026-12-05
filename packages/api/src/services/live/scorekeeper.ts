@@ -278,6 +278,14 @@ export function claimRefusal(input: {
 }): ScoringRefusal | undefined {
   const { context, capacity } = input;
   if (context.finished) return "event_finished";
+  // LIVE-FINISH: a published schedule shows matches before the event is
+  // live. Players and members keep score once it is; staff may start early.
+  if (
+    capacity !== "staff" &&
+    context.sessionStatus !== "live" &&
+    context.sessionStatus !== "weather-hold"
+  )
+    return "match_not_playable";
   if (
     !PLAYABLE.has(context.match.status) ||
     !context.match.teamAId ||

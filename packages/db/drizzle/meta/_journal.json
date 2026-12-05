@@ -988,6 +988,13 @@
       "when": 1796233394399,
       "tag": "0140_training_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1796507200807,
+      "tag": "0141_live_finish",
+      "breakpoints": true
     }
   ]
 }
