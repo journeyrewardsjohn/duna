@@ -195,12 +195,18 @@ export function pointEndsMatch(
 }
 
 /** "2 points waiting to send", or nothing when everything is sent. */
-export function waitingWords(count: number, online: boolean): string {
+export function waitingWords(
+  count: number,
+  online: boolean,
+  staleAfterMinutes = 3,
+): string {
   if (count === 0) return "Every point is sent.";
   const points = `${count} ${count === 1 ? "entry" : "entries"}`;
+  // Honest about the stale rule (FINDINGS F5): after this long without
+  // signal another person may take the turn, and unsent entries stay here.
   return online
     ? `${points} waiting to send.`
-    : `Offline. ${points} saved on this device and sent when you are back online.`;
+    : `Offline. ${points} saved on this device and sent when you are back online. After ${staleAfterMinutes} minutes without signal someone else can take over the score, and entries not sent by then stay on this device only.`;
 }
 
 /** Who goes where when the match ends, one sentence a later match. */

@@ -414,7 +414,7 @@ export function ScoreSheet({
     // Once, when the sheet first keeps score.
   }, [openOn, phase]);
 
-  const send = sendWords(sheet.send);
+  const send = sendWords(sheet.send, sheet.staleAfterMinutes);
   const meta = [
     sheet.match?.court?.name,
     sheet.match
