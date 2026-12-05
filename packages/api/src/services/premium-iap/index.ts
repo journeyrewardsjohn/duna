@@ -37,6 +37,7 @@ import { log, report } from "@duna/observability";
 import { and, eq, inArray } from "drizzle-orm";
 import { appStoreReader, type AppStoreReader } from "./app-store-api";
 import { appleGrantingEnvironments, appleIapConfiguration } from "./config";
+import { queuePremiumDoubleBillingCheck } from "./double-billing";
 import { AppleJwsError, verifyAppleJws } from "./jws";
 import {
   AppleFactsError,
@@ -170,9 +171,23 @@ async function storeAppleState(input: {
     readonly signedAt: Date;
   };
   readonly now: Date;
+  /** Decides which App Store environment is real money here. */
+  readonly environment?: NodeJS.ProcessEnv;
 }): Promise<StoredResult> {
   const { transaction, state, binding } = input;
   return getTransactionalDatabase().transaction(async (database) => {
+    // Paid through the App Store now: a web subscription that can still
+    // bill is cancelled by a job written in this same transaction (F9).
+    const checkWeb = async (row: AppleSubscriptionRow | undefined) => {
+      if (row?.personId && row.status === "active") {
+        await queuePremiumDoubleBillingCheck({
+          personId: row.personId,
+          now: input.now,
+          environment: input.environment,
+          database,
+        });
+      }
+    };
     let ledgerId: string | undefined;
     if (input.notification) {
       ledgerId = (
@@ -266,7 +281,10 @@ async function storeAppleState(input: {
           })
           .returning()
       )[0];
-      if (inserted) return { result: "applied" as const, row: inserted };
+      if (inserted) {
+        await checkWeb(inserted);
+        return { result: "applied" as const, row: inserted };
+      }
       // Another request wrote it first; carry on against that row.
       row = await read();
       if (!row) throw new Error("apple subscription row vanished");
@@ -316,6 +334,7 @@ async function storeAppleState(input: {
         .set({ outcome: "stale" })
         .where(eq(appleNotifications.id, ledgerId));
     }
+    if (!stale) await checkWeb(updated);
     return {
       result: stale ? ("stale" as const) : ("applied" as const),
       row: updated ?? row,
@@ -473,6 +492,7 @@ export async function verifyApplePurchase(input: {
     signedAt: current.transaction.signedAt,
     binding: { kind: "person", personId: input.personId },
     now: input.now,
+    environment,
   });
   if (stored.result === "other_account" || !stored.row) {
     log.warn("premium.iap.purchase_refused", { reason: "other_account" });
@@ -636,6 +656,7 @@ export async function handleAppleNotification(input: {
     binding: { kind: "from_token" },
     notification: { id: notificationId, type, subtype, signedAt },
     now: input.now,
+    environment,
   });
   const result: AppleNotificationResult =
     stored.result === "other_account" ? "stale" : stored.result;

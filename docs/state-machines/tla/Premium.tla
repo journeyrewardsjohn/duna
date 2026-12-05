@@ -38,9 +38,9 @@ VARIABLES
   aNotes,    \* notifications emitted: set of [status, period, stamp]
   aRow,      \* stored apple_subscriptions row: [status, period, stamp]
   aSeen,     \* stamps of notifications already applied (unique notification id)
-  wTruth,    \* the processor's truth: [status, stamp]
-  wEvents,   \* events emitted: set of [status, stamp]
-  wRow,      \* stored memberships row: [status, stamp]
+  wTruth,    \* the processor's truth: [sub, status, stamp]
+  wEvents,   \* events emitted: set of [sub, status, stamp]
+  wRow,      \* stored memberships row of the newest subscription: [sub, status, stamp]
   wSeen      \* stamps of web events already processed (unique provider event id)
 
 vars == <<aTruth, aNotes, aRow, aSeen, wTruth, wEvents, wRow, wSeen>>
@@ -49,9 +49,9 @@ Init ==
   /\ aTruth = [status |-> "none", period |-> 0, stamp |-> 0]
   /\ aNotes = {} /\ aSeen = {}
   /\ aRow = [status |-> "none", period |-> 0, stamp |-> 0]
-  /\ wTruth = [status |-> "none", stamp |-> 0]
+  /\ wTruth = [sub |-> 0, status |-> "none", stamp |-> 0]
   /\ wEvents = {} /\ wSeen = {}
-  /\ wRow = [status |-> "none", stamp |-> 0]
+  /\ wRow = [sub |-> 0, status |-> "none", stamp |-> 0]
 
 (* The granting rule, exactly as read at request time. *)
 Granting ==
@@ -84,8 +84,10 @@ AppleChange(status, period, stored) ==
         /\ aRow' = (IF stored THEN next ELSE aRow)
   /\ UNCHANGED <<aSeen, wTruth, wEvents, wRow, wSeen>>
 
-(* The person buys in the app.  purchaseBlock refuses only while the web  *)
-(* entitlement reads active.  Bound: the purchase is verified and stored  *)
+(* The person buys in the app.  As first built, purchaseBlock refused only *)
+(* while the web entitlement read active; with FixPurchaseBlock (as built  *)
+(* since F9) the server reports no purchase while a stored web            *)
+(* subscription can still bill.  Bound: the purchase is verified and stored*)
 (* at once (the app calls verify straight after buying); the short window *)
 (* before that first store is not explored.                               *)
 BuyApple ==
@@ -120,31 +122,36 @@ ReadApple ==
 --------------------------------------------------------------------------
 (* Web side *)
 
-WebChange(status, stored) ==
+\* `sub` is the processor's subscription id.  A new web purchase is a new
+\* subscription and a new memberships row (memberships.stripe_subscription_id
+\* is unique), so a late event of an ended subscription updates that old row,
+\* never the new one.
+WebChange(status, sub, stored) ==
   /\ wTruth.stamp < MaxWeb
-  /\ LET next == [status |-> status, stamp |-> wTruth.stamp + 1]
+  /\ LET next == [sub |-> sub, status |-> status, stamp |-> wTruth.stamp + 1]
      IN /\ wTruth' = next
         /\ wEvents' = wEvents \cup {next}
         /\ wRow' = (IF stored THEN next ELSE wRow)
   /\ UNCHANGED <<aTruth, aNotes, aRow, aSeen, wSeen>>
 
-(* Web checkout refuses while an App Store entitlement is active.  Bound: *)
+(* Web checkout refuses while an App Store entitlement is active; with     *)
+(* FixPurchaseBlock also in grace or billing retry.  Bound:               *)
 (* the new subscription is stored at once, as for the app purchase.       *)
 BuyWeb ==
   /\ wTruth.status \in {"none", "canceled"}
   /\ IF FixPurchaseBlock THEN aRow.status \notin {"active", "grace", "retry"}
                          ELSE ~AppleEntitled
-  /\ WebChange("active", TRUE)
-CardFails    == wTruth.status = "active" /\ WebChange("past_due", FALSE)
-RetryWorks   == wTruth.status = "past_due" /\ WebChange("active", FALSE)
-WebCancelled == wTruth.status \in {"active", "past_due"} /\ WebChange("canceled", FALSE)
+  /\ WebChange("active", wTruth.sub + 1, TRUE)
+CardFails    == wTruth.status = "active" /\ WebChange("past_due", wTruth.sub, FALSE)
+RetryWorks   == wTruth.status = "past_due" /\ WebChange("active", wTruth.sub, FALSE)
+WebCancelled == wTruth.status \in {"active", "past_due"} /\ WebChange("canceled", wTruth.sub, FALSE)
 
 (* customer.subscription.* -> synchronizeMembership: upsert from the payload. *)
 DeliverWeb(e) ==
   /\ e \in wEvents /\ e.stamp \notin wSeen
   /\ wSeen' = wSeen \cup {e.stamp}
-  /\ IF FixWebOrdering /\ e.stamp < wRow.stamp
-       THEN UNCHANGED wRow
+  /\ IF e.sub # wRow.sub \/ (FixWebOrdering /\ e.stamp < wRow.stamp)
+       THEN UNCHANGED wRow     \* another subscription's row, or older news
        ELSE wRow' = e
   /\ UNCHANGED <<aTruth, aNotes, aRow, aSeen, wTruth, wEvents>>
 

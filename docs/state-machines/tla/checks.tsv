@@ -17,7 +17,7 @@ CheckoutHosted	hosted-fixed	pass	-	Fixed: all safety and liveness, with a court 
 Premium	premium-asbuilt-safe	pass	-	As built: entitlement iff a stored source; environment rules; Apple row converges under reordered and duplicated notices; no access after a delivered refund
 Premium	premium-noguard-apple	violates:AppleConverges	-	Control: without the signed-date guard the Apple row does not converge (shows the guard is doing the work)
 Premium	premium-asbuilt-web-order	violates:WebConverges	F8	As built: the web row converges under reordered events
-Premium	premium-asbuilt-billed-twice	violates:NeverBilledTwice	F9	As built: never billed by Apple and the web at once
+Premium	premium-asbuilt-billed-twice	pass	F9	As built (F9 fixed: each side refuses while the other can still bill; a new web subscription is its own row): never billed by Apple and the web at once
 Premium	premium-asbuilt-lost-renewal	violates:PayingAppleGetsPremium	F10	As built: a paying Apple subscriber eventually has Premium (a notice can be lost)
 Premium	premium-fixed	pass	-	Fixed: all safety and liveness
 Premium	premium-env-production-on-production-sandbox-TRUE	pass	-	Environment rules: production purchase, production deployment, sandbox allowed TRUE
@@ -28,7 +28,7 @@ Premium	premium-env-sandbox-on-production-sandbox-TRUE	pass	-	Environment rules:
 Premium	premium-env-sandbox-on-production-sandbox-FALSE	pass	-	Environment rules: sandbox purchase, production deployment, sandbox allowed FALSE
 Premium	premium-env-sandbox-on-preview-sandbox-TRUE	pass	-	Environment rules: sandbox purchase, preview deployment, sandbox allowed TRUE
 Premium	premium-env-sandbox-on-preview-sandbox-FALSE	pass	-	Environment rules: sandbox purchase, preview deployment, sandbox allowed FALSE
-Premium	premium-asbuilt-billed-twice-pastdue	violates:NeverBilledTwice	F9	As built, one Apple change only: the web card fails, the app sells Premium, the web retry succeeds
+Premium	premium-asbuilt-billed-twice-pastdue	pass	F9	As built (F9 fixed), one Apple change only: the web card fails; the app no longer sells Premium while the web retry can still succeed
 Scoring	scoring-asbuilt-safe	pass	-	As built: types (one holder by construction of the single claim transaction)
 Scoring	scoring-asbuilt-holder	violates:OnlyHolderAppends	F13	As built: only the holder's points land (gate and insert are separate)
 Scoring	scoring-asbuilt-removed	violates:RemovedStaysOut	F6	As built: a removed scorekeeper stays out until they claim again

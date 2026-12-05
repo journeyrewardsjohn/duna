@@ -102,6 +102,11 @@ import {
 } from "./payment-schedules";
 import { sendTransactionalEmail } from "./resend";
 import {
+  PREMIUM_DOUBLE_BILLING_JOB,
+  queuePremiumDoubleBillingCheck,
+  resolvePremiumDoubleBilling,
+} from "./services/premium-iap/double-billing";
+import {
   redeemPromoCodeForOrder,
   releasePromoCodeForOrder,
 } from "./promo-codes";
@@ -614,6 +619,15 @@ async function synchronizeMembership(input: {
           ),
         );
     }
+  }
+  if (!tier.organizationId) {
+    // Web Premium that can bill while the App Store is paid: cancel the web
+    // one (F9). Does nothing unless both are true.
+    await queuePremiumDoubleBillingCheck({
+      personId,
+      now: input.occurredAt,
+      traceId: input.traceId,
+    });
   }
   await database.insert(auditLog).values({
     actorType: "system",
@@ -2361,6 +2375,8 @@ export async function processWorkflowJobById(
       await sendMembershipRenewalReminder(claimed.payload, now);
     } else if (claimed.kind === "membership.policy-acknowledgment") {
       await sendMembershipPolicyAcknowledgment(claimed.payload, now);
+    } else if (claimed.kind === PREMIUM_DOUBLE_BILLING_JOB) {
+      await resolvePremiumDoubleBilling(claimed.payload, now);
     } else {
       throw new Error(`No workflow handler is registered for ${claimed.kind}`);
     }
