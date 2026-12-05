@@ -57,6 +57,7 @@ import {
   bylineOf,
   captureStaleAt,
   cleanStreamLabel,
+  fanAdders,
   isDeadCapture,
   settleStaleCaptures,
   orderStreams,
@@ -411,6 +412,14 @@ async function describeMatch(
     rowsOfMatch(context.match.match.id, database, now, transaction),
     loadStreamHostRules(),
   ]);
+  // A Fan stream is listed only while its adder holds Premium now (F20).
+  const lapsed = await Promise.all(
+    fanAdders(rows).map(async (personId) =>
+      (await getDunaPlusEntitlement(personId, now)).active
+        ? undefined
+        : personId,
+    ),
+  );
   return {
     setting: context.setting,
     items: publicStreams({
@@ -418,6 +427,9 @@ async function describeMatch(
       setting: context.setting,
       rules,
       people: await peopleOf(namedIds(rows), database),
+      fansWithoutPremium: new Set(
+        lapsed.filter((id): id is string => Boolean(id)),
+      ),
     }),
   };
 }

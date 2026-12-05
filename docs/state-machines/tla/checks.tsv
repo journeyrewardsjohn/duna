@@ -55,7 +55,7 @@ Event	event-fixed	pass	-	Fixed: all safety
 Streams	streams-asbuilt-safe	pass	-	As built: a hidden stream is not listed; a lost camera is never stuck as lost
 Streams	streams-asbuilt-recovers	violates:LostNeverRecovers	-	Control: a lost camera CAN become live again (the violation is the witness)
 Streams	streams-asbuilt-removed	pass	F19	As built (F19 fixed: a share link no longer plays a removed camera): a removed camera is shown nowhere
-Streams	streams-asbuilt-lapsed-fan	violates:LapsedFanNotPublic	F20	As built: a fan's camera is public only while Premium is active
+Streams	streams-asbuilt-lapsed-fan	pass	F20	As built (F20 fixed: the stream list re-checks the fan's Premium when read): a fan's camera is public only while Premium is active
 Streams	streams-asbuilt-deleted	violates:DeletedStaysDeleted	F21	As built: a deleted video stays deleted (late provider webhook)
 Streams	streams-asbuilt-dead	violates:DeadIsEnded	F23	As built: a dead camera's row is eventually ended (no job)
 Streams	streams-fixed	pass	-	Fixed, fan adder: all safety and liveness

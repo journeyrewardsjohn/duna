@@ -17,7 +17,7 @@ CONSTANTS
   Relation,            \* the adder's relation to the match: "player" or "fan"
   Viewers,             \* people who can report
   FixShareGate,        \* share links are also barred from a removed camera (as built since F19; the owner keeps it)
-  FixListGate,         \* the stream list re-checks the adder's Premium at read time
+  FixListGate,         \* the stream list re-checks the adder's Premium at read time (as built since F20)
   FixGuardedWebhook,   \* provider webhooks only move a video along its allowed transitions
   FixSweepDead         \* a job ends dead cameras (as built only the next reader does)
 
