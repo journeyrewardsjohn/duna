@@ -224,3 +224,188 @@ describe("G1: payment plans", () => {
     expect(after.status).toBe("active");
   });
 });
+
+const venue = "70000000-0000-4000-8000-0000000000a1";
+const court = "70000000-0000-4000-8000-0000000000a2";
+const courtStarts = new Date("2026-12-02T17:00:00.000Z");
+const courtEnds = new Date("2026-12-02T18:30:00.000Z");
+
+/** A venue with one court, and a pending court order whose hold lapsed. */
+async function lapsedCourtOrder(payer = buyer) {
+  await pg.query(
+    `INSERT INTO venues (id, organization_id, slug, name, timezone, status)
+     VALUES ($1, $2, 'pier', 'Pier Courts', 'UTC', 'active') ON CONFLICT DO NOTHING`,
+    [venue, org],
+  );
+  await pg.query(
+    `INSERT INTO courts (id, venue_id, name, qr_token) VALUES ($1, $2, 'Court 1', 'court-1') ON CONFLICT DO NOTHING`,
+    [court, venue],
+  );
+  const orderId = crypto.randomUUID();
+  const bookingId = crypto.randomUUID();
+  await pg.query(
+    `INSERT INTO orders (id, organization_id, buyer_person_id, status, currency, subtotal_minor, total_minor, idempotency_key, checkout_surface, expires_at)
+     VALUES ($1, $2, $3, 'pending', 'USD', 4000, 4000, $4, 'native', $5)`,
+    [
+      orderId,
+      org,
+      payer,
+      nextId("court-order"),
+      new Date(now.getTime() + 30 * 60_000),
+    ],
+  );
+  await pg.query(
+    `INSERT INTO court_bookings (id, organization_id, venue_id, court_id, person_id, order_id, starts_at, ends_at, status, hold_expires_at, payment_mode, total_amount_minor, idempotency_key)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'held', $9, 'full', 4000, $10)`,
+    [
+      bookingId,
+      org,
+      venue,
+      court,
+      payer,
+      orderId,
+      courtStarts,
+      courtEnds,
+      new Date(now.getTime() + 35 * 60_000),
+      nextId("court-booking"),
+    ],
+  );
+  return { orderId, bookingId };
+}
+
+/** The payment the sheet confirmed, as the processor reports it. */
+function succeededIntent(orderId: string, amount = 4000) {
+  const id = nextId("pi_court");
+  const intent = {
+    id,
+    amount,
+    amount_received: amount,
+    currency: "usd",
+    status: "succeeded",
+    client_secret: `${id}_secret`,
+    capture_method: "automatic" as const,
+    metadata: { dunaOrderId: orderId },
+    latest_charge: `ch_${id}`,
+  };
+  fake.state.intents.set(id, intent);
+  return intent;
+}
+
+describe("F3: a court payment after the hold lapsed", () => {
+  const minute36 = new Date(now.getTime() + 36 * 60_000);
+
+  it("F3: a player pays for a court at minute 36 and the court is still free: the hold is taken again and the booking is confirmed", async () => {
+    const { orderId, bookingId } = await lapsedCourtOrder();
+    const intent = succeededIntent(orderId);
+    expect(
+      await deliver("payment_intent.succeeded", { ...intent }, minute36),
+    ).toBe("succeeded");
+    const [order] = await rows<{ status: string }>(
+      "select status from orders where id = $1",
+      [orderId],
+    );
+    const [booking] = await rows<{ status: string }>(
+      "select status from court_bookings where id = $1",
+      [bookingId],
+    );
+    expect(order?.status).toBe("paid");
+    expect(booking?.status).toBe("confirmed");
+    expect(fake.callsTo("refunds.create")).toHaveLength(0);
+  });
+
+  it("F3: a player pays for a court at minute 36 after someone else booked it: the payment is refunded in full, once, recorded first, and the order ends", async () => {
+    const { orderId, bookingId } = await lapsedCourtOrder();
+    // Someone else holds the same court once the first hold lapsed.
+    await pg.query(
+      `UPDATE court_bookings SET status = 'expired' WHERE id = $1`,
+      [bookingId],
+    );
+    await pg.query(
+      `INSERT INTO court_bookings (organization_id, venue_id, court_id, person_id, starts_at, ends_at, status, payment_mode, total_amount_minor, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, 'confirmed', 'full', 4000, $7)`,
+      [org, venue, court, players[1], courtStarts, courtEnds, nextId("other")],
+    );
+    const intent = succeededIntent(orderId);
+    expect(
+      await deliver("payment_intent.succeeded", { ...intent }, minute36),
+    ).toBe("succeeded");
+    // The same payment reported again (a replay, or the sweep's own read).
+    expect(
+      await deliver("payment_intent.succeeded", { ...intent }, minute36),
+    ).toBe("succeeded");
+
+    const refunds = fake.callsTo("refunds.create");
+    expect(refunds).toHaveLength(1);
+    expect(refunds[0]!.params).toMatchObject({
+      payment_intent: intent.id,
+      amount: 4000,
+    });
+    const records = await rows<{
+      status: string;
+      amount_minor: number;
+      stripe_refund_id: string;
+      idempotency_key: string;
+    }>(
+      "select status, amount_minor::int, stripe_refund_id, idempotency_key from refund_records where order_id = $1",
+      [orderId],
+    );
+    expect(records).toEqual([
+      expect.objectContaining({
+        status: "succeeded",
+        amount_minor: 4000,
+        idempotency_key: `unapplied-payment:${intent.id}`,
+      }),
+    ]);
+    const [order] = await rows<{ status: string }>(
+      "select status from orders where id = $1",
+      [orderId],
+    );
+    expect(order?.status).toBe("cancelled");
+    expect(
+      await rows(
+        "select 1 from audit_log where action = 'order.refunded_automatically'",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("F3: a crash after the refund record is written resumes the same refund, never a second one", async () => {
+    const { orderId, bookingId } = await lapsedCourtOrder();
+    await pg.query(
+      `UPDATE court_bookings SET status = 'expired' WHERE id = $1`,
+      [bookingId],
+    );
+    await pg.query(
+      `INSERT INTO court_bookings (organization_id, venue_id, court_id, person_id, starts_at, ends_at, status, payment_mode, total_amount_minor, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, 'confirmed', 'full', 4000, $7)`,
+      [org, venue, court, players[1], courtStarts, courtEnds, nextId("other")],
+    );
+    const intent = succeededIntent(orderId);
+    // The processor is unreachable the first time: the record stays pending.
+    const create = (fake.client as { refunds: { create: unknown } }).refunds
+      .create;
+    (fake.client as { refunds: { create: unknown } }).refunds.create =
+      async () => {
+        throw new Error("processor unavailable");
+      };
+    expect(
+      await deliver("payment_intent.succeeded", { ...intent }, minute36),
+    ).toBe("retry");
+    expect(
+      await rows<{ status: string }>(
+        "select status from refund_records where order_id = $1",
+        [orderId],
+      ),
+    ).toEqual([{ status: "pending" }]);
+    (fake.client as { refunds: { create: unknown } }).refunds.create = create;
+    expect(
+      await deliver("payment_intent.succeeded", { ...intent }, minute36),
+    ).toBe("succeeded");
+    expect(fake.callsTo("refunds.create")).toHaveLength(1);
+    expect(
+      await rows<{ status: string }>(
+        "select status from refund_records where order_id = $1",
+        [orderId],
+      ),
+    ).toEqual([{ status: "succeeded" }]);
+  });
+});

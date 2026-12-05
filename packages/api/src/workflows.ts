@@ -41,7 +41,8 @@ import {
   ORGANIZATION_VIDEO_ADD_ONS,
   type MembershipSubscriptionPolicy,
 } from "@duna/core";
-import { and, asc, eq, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
+import { refundUnappliedPayment } from "./automatic-refunds";
 import {
   releaseMembershipFollowOnOrders,
   settleMembershipFollowOnOrders,
@@ -1713,15 +1714,15 @@ export async function projectSucceededOrderPayment(input: {
         .where(eq(orderTaxContexts.orderId, order.id)),
     ]);
   }
-  await database.execute(sql`
-    SELECT duna_project_order_payment(
-      ${order.id}::uuid,
-      ${paymentIntentId}::text,
-      ${latestCharge}::text,
-      ${input.occurredAt}::timestamptz,
-      ${input.traceId}::text
-    )
-  `);
+  const applied = await applyOrderPaymentOrRefund({
+    order,
+    paymentIntentId,
+    latestCharge,
+    amountReceived,
+    occurredAt: input.occurredAt,
+    traceId: input.traceId,
+  });
+  if (!applied) return;
   await ensureCourtBookingMatchForOrder({
     orderId: order.id,
     requestId: input.traceId,
@@ -1823,6 +1824,203 @@ export async function projectSucceededOrderPayment(input: {
     requestId: input.traceId,
     now: input.occurredAt,
   });
+}
+
+/** The two refusals of `duna_project_order_payment` that mean "too late". */
+function paymentRefusal(
+  error: unknown,
+): "court_booking_hold_expired" | "order_not_payable" | undefined {
+  for (
+    let candidate = error as
+        { readonly message?: string; readonly cause?: unknown } | undefined,
+      depth = 0;
+    candidate && depth < 5;
+    candidate = candidate.cause as typeof candidate, depth += 1
+  ) {
+    const message = candidate.message ?? "";
+    if (message.includes("court_booking_hold_expired")) {
+      return "court_booking_hold_expired";
+    }
+    if (message.includes("order_not_payable")) return "order_not_payable";
+  }
+  return undefined;
+}
+
+function isCourtOverlap(error: unknown): boolean {
+  for (
+    let candidate = error as
+        | {
+            readonly code?: string;
+            readonly message?: string;
+            readonly cause?: unknown;
+          }
+        | undefined,
+      depth = 0;
+    candidate && depth < 5;
+    candidate = candidate.cause as typeof candidate, depth += 1
+  ) {
+    if (
+      candidate.code === "23P01" ||
+      candidate.message?.includes("court_bookings_no_overlap")
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** How long a re-taken court hold lasts while the payment is applied. */
+const RETAKEN_HOLD_MINUTES = 10;
+
+/**
+ * A court payment landed after its hold lapsed (FINDINGS F3). If the court
+ * is still free for that time, the hold is taken again in one statement
+ * (the no-overlap constraint refuses it if anyone else holds or booked the
+ * court), so the payment can be applied. Only a booking the order itself
+ * made, still pending and not yet started, is re-taken; a share of a split
+ * booking follows the booking. Returns whether the hold is live again.
+ */
+async function retakeLapsedCourtHold(input: {
+  readonly orderId: string;
+  readonly at: Date;
+  readonly traceId: string;
+}): Promise<boolean> {
+  const database = getDatabase();
+  const order = await database.query.orders.findFirst({
+    where: eq(orders.id, input.orderId),
+  });
+  const booking = await database.query.courtBookings.findFirst({
+    where: eq(courtBookings.orderId, input.orderId),
+  });
+  if (
+    order?.status !== "pending" ||
+    !booking ||
+    !["held", "expired"].includes(booking.status) ||
+    booking.startsAt <= input.at
+  ) {
+    return false;
+  }
+  const holdExpiresAt = new Date(
+    Math.min(
+      input.at.getTime() + RETAKEN_HOLD_MINUTES * 60_000,
+      booking.startsAt.getTime(),
+    ),
+  );
+  try {
+    await database.batch([
+      // Lapsed holds of other attempts no longer block the court, exactly
+      // as a new hold treats them.
+      database
+        .update(courtBookings)
+        .set({ status: "expired", updatedAt: input.at })
+        .where(
+          and(
+            eq(courtBookings.courtId, booking.courtId),
+            eq(courtBookings.status, "held"),
+            lt(courtBookings.holdExpiresAt, input.at),
+            ne(courtBookings.id, booking.id),
+          ),
+        ),
+      database
+        .update(courtBookings)
+        .set({ status: "held", holdExpiresAt, updatedAt: input.at })
+        .where(
+          and(
+            eq(courtBookings.id, booking.id),
+            inArray(courtBookings.status, ["held", "expired"]),
+          ),
+        ),
+      database.insert(auditLog).values({
+        organizationId: booking.organizationId,
+        actorType: "system",
+        action: "court-booking.hold_retaken",
+        entityType: "court-booking",
+        entityId: booking.id,
+        reason:
+          "The payment landed after the hold lapsed and the court was still free, so the hold was taken again to apply it.",
+        traceId: input.traceId,
+        createdAt: input.at,
+      }),
+    ]);
+    return true;
+  } catch (error) {
+    if (isCourtOverlap(error)) return false;
+    throw error;
+  }
+}
+
+/**
+ * Applies a succeeded payment to its order. A payment that can no longer be
+ * applied (the order ended, or the court hold lapsed and the court is gone)
+ * is never left taken and unapplied: it is refunded in full through the
+ * automatic refund path, the order is ended with that reason, and the payer
+ * is told (FINDINGS F2, F3). Returns whether the payment was applied.
+ *
+ * Crash safety: every step is idempotent and keyed by the payment, so the
+ * retried webhook job either applies the payment (the order reads `paid`) or
+ * resumes the same refund.
+ */
+async function applyOrderPaymentOrRefund(input: {
+  readonly order: typeof orders.$inferSelect;
+  readonly paymentIntentId: string;
+  readonly latestCharge: string | null;
+  readonly amountReceived: number;
+  readonly occurredAt: Date;
+  readonly traceId: string;
+}): Promise<boolean> {
+  const database = getDatabase();
+  const project = () =>
+    database.execute(sql`
+      SELECT duna_project_order_payment(
+        ${input.order.id}::uuid,
+        ${input.paymentIntentId}::text,
+        ${input.latestCharge}::text,
+        ${input.occurredAt}::timestamptz,
+        ${input.traceId}::text
+      )
+    `);
+  let refusal: ReturnType<typeof paymentRefusal>;
+  try {
+    await project();
+    return true;
+  } catch (error) {
+    refusal = paymentRefusal(error);
+    if (!refusal) throw error;
+  }
+  if (
+    refusal === "court_booking_hold_expired" &&
+    (await retakeLapsedCourtHold({
+      orderId: input.order.id,
+      at: input.occurredAt,
+      traceId: input.traceId,
+    }))
+  ) {
+    try {
+      await project();
+      return true;
+    } catch (error) {
+      refusal = paymentRefusal(error);
+      if (!refusal) throw error;
+    }
+  }
+  await refundUnappliedPayment({
+    orderId: input.order.id,
+    paymentIntentId: input.paymentIntentId,
+    amountMinor: input.amountReceived,
+    currency: input.order.currency,
+    why:
+      refusal === "court_booking_hold_expired" ? "court-taken" : "order-ended",
+    traceId: input.traceId,
+    now: input.occurredAt,
+  });
+  await releaseUnpaidOrder({
+    orderId: input.order.id,
+    action: "order.checkout_expired",
+    traceId: input.traceId,
+    now: input.occurredAt,
+    onlyIfPending: true,
+  });
+  return false;
 }
 
 /**

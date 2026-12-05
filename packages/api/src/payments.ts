@@ -3232,6 +3232,8 @@ export async function refundPayment(input: {
   readonly idempotencyKey: string;
   readonly reverseTransfer?: boolean;
   readonly refundApplicationFee?: boolean;
+  /** Duna's own refund record, so the refund webhook can resolve it. */
+  readonly refundRecordId?: string;
 }): Promise<{ readonly id: string; readonly status: string | null }> {
   const refund = await getStripeClient().refunds.create(
     {
@@ -3240,7 +3242,12 @@ export async function refundPayment(input: {
       reason: input.reason,
       reverse_transfer: input.reverseTransfer,
       refund_application_fee: input.refundApplicationFee,
-      metadata: { initiatedBy: "duna" },
+      metadata: {
+        initiatedBy: "duna",
+        ...(input.refundRecordId
+          ? { dunaRefundRecordId: input.refundRecordId }
+          : {}),
+      },
     },
     { idempotencyKey: input.idempotencyKey },
   );

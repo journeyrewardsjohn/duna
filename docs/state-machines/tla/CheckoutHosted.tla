@@ -21,7 +21,8 @@ CONSTANTS
   WithHold,               \* the order holds a court whose hold can lapse
   FixDeclineKeepsOrder,   \* a decline on an open hosted page does not end the order
   FixGuardedEnding,       \* failed / expired webhooks only end a pending order
-  FixRefundUnappliable    \* money that cannot be applied is refunded automatically
+  FixRefundUnappliable,   \* money that cannot be applied is refunded automatically
+  FixRetakeHold           \* a lapsed court hold is taken again when the court is still free
 
 VARIABLES
   ord,       \* pending, paid, failed, cancelled
@@ -105,16 +106,22 @@ DeliverSucceeded ==
   /\ evOk = "sent"
   /\ IF Payable
        THEN /\ ord' = "paid" /\ place' = "confirmed" /\ wasPaid' = TRUE
-            /\ evOk' = "done" /\ UNCHANGED refunded
+            /\ evOk' = "done" /\ UNCHANGED <<refunded, holdLive>>
        ELSE IF ord = "paid"
-         THEN evOk' = "done" /\ UNCHANGED <<ord, place, wasPaid, refunded>>
+         THEN evOk' = "done" /\ UNCHANGED <<ord, place, wasPaid, refunded, holdLive>>
          ELSE \* order_not_payable or court_booking_hold_expired: nothing catches it
            IF FixRefundUnappliable
-             THEN /\ refunded' = TRUE /\ evOk' = "done"
-                  /\ ord' = (IF ord = "pending" THEN "cancelled" ELSE ord)
-                  /\ place' = "released" /\ UNCHANGED wasPaid
-             ELSE evOk' = "dead" /\ UNCHANGED <<ord, place, wasPaid, refunded>>
-  /\ UNCHANGED <<page, charged, evFail, evExp, holdLive>>
+             THEN \/ \* the court is still free: the hold is taken again and the
+                     \* payment applied (workflows.ts retakeLapsedCourtHold)
+                     /\ FixRetakeHold /\ WithHold /\ ord = "pending" /\ ~holdLive
+                     /\ holdLive' = TRUE /\ ord' = "paid" /\ place' = "confirmed"
+                     /\ wasPaid' = TRUE /\ evOk' = "done" /\ UNCHANGED refunded
+                  \/ \* the court is gone (or the order ended): refunded in full
+                     /\ refunded' = TRUE /\ evOk' = "done"
+                     /\ ord' = (IF ord = "pending" THEN "cancelled" ELSE ord)
+                     /\ place' = "released" /\ UNCHANGED <<wasPaid, holdLive>>
+             ELSE evOk' = "dead" /\ UNCHANGED <<ord, place, wasPaid, refunded, holdLive>>
+  /\ UNCHANGED <<page, charged, evFail, evExp>>
 
 Next ==
   \/ Decline \/ Pay \/ PageExpires \/ HoldLapses

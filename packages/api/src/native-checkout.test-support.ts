@@ -83,6 +83,8 @@ export function createFakeStripe() {
     calls: [] as { readonly method: string; readonly params: Json }[],
     /** The address a buyer would type on the hosted page. */
     hostedBillingAddress: undefined as FakeAddress | undefined,
+    /** What a refund request answers with. */
+    refundStatus: "succeeded" as string,
   };
   const record = (method: string, params: unknown) =>
     state.calls.push({ method, params: (params ?? {}) as Json });
@@ -345,6 +347,21 @@ export function createFakeStripe() {
         record("paymentIntents.capture", { id });
         return intent;
       },
+    },
+    refunds: {
+      /** Succeeds at once unless `refundStatus` says otherwise. */
+      create: async (params: Json, options?: { idempotencyKey?: string }) =>
+        once(options?.idempotencyKey, () => {
+          record("refunds.create", params);
+          return {
+            id: next("re"),
+            object: "refund",
+            amount: Number(params.amount),
+            payment_intent: params.payment_intent,
+            status: state.refundStatus,
+            metadata: params.metadata ?? {},
+          };
+        }),
     },
     charges: {
       retrieve: async (id: string) => {
