@@ -22,6 +22,7 @@ export * from "./player-url";
 export * from "./video-analysis";
 export * from "./pickup-invitation";
 export * from "./shared-bookings";
+export * from "./shared-bookings-rules";
 export * from "./prediction-market";
 export * from "./ticketing";
 export * from "./admission";
