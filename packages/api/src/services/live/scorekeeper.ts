@@ -837,6 +837,9 @@ const ENDED_WORDS: Readonly<Record<ScorekeeperEndReason, string>> = {
   event_finished: "This event is finished, so scoring is closed.",
 };
 
+const NO_TURN_WORDS =
+  "Nobody is keeping score of this match. Start keeping score to send points.";
+
 /**
  * The gate in front of every entry sent to the point log.
  *
@@ -844,8 +847,12 @@ const ENDED_WORDS: Readonly<Record<ScorekeeperEndReason, string>> = {
  *   rules of the caller apply.
  * - The active scorekeeper on their device: passes (and counts as a
  *   heartbeat).
- * - Nobody is keeping score: the sender becomes the scorekeeper if the
- *   event's rule lets them (this is how the older procedures arrive here).
+ * - Nobody is keeping score: refused. Sending never claims the turn; only
+ *   an explicit claim does (`claimScoring`, which the older
+ *   `startMatchScoring` also goes through). Otherwise a scorekeeper the
+ *   club removed would be put back by their phone's next queued send
+ *   (FINDINGS F6, Scoring.tla `FixNoImplicitClaim`). The sender is told
+ *   how their own turn ended, if it did.
  * - Anyone else is refused, with how their own turn ended if it did.
  */
 export async function scorekeeperGate(
@@ -863,8 +870,11 @@ export async function scorekeeperGate(
   const active = context.active;
   if (!active) {
     if (context.match.status !== "live") refuse("match_not_playable");
-    const claimed = await claimScoring({ ...input, mode: "claim" });
-    return claimed.context;
+    const own = await standingOf(database, input.matchId, input.actor.personId);
+    throw new LiveError(
+      "CONFLICT",
+      own.ended ? ENDED_WORDS[own.ended.reason] : NO_TURN_WORDS,
+    );
   }
   if (active.personId !== input.actor.personId) {
     const own = await standingOf(database, input.matchId, input.actor.personId);

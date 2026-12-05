@@ -968,6 +968,72 @@ describe("1d. the club takes over, removes, locks and overrides", () => {
     expect(await t.audits("match.scorekeeper_removed")).toHaveLength(1);
   });
 
+  it("F6: staff remove a scorer entering wrong points; that phone's queue flushes a second later and is refused", async () => {
+    const semi = await womenOne();
+    await claim(fan, semi.id, "fan-phone");
+    await scoring(fan).recordPoint({
+      matchId: semi.id,
+      deviceId: "fan-phone",
+      surface: "player",
+      entries: points(2, 1, "A"),
+      idempotencyKey: key(),
+    });
+    await director().removeScorekeeper({
+      matchId: semi.id,
+      reason: "Entering wrong points",
+      confirmed: true,
+      idempotencyKey: key(),
+    });
+    const flush = () =>
+      scoring(fan, later(1 / 60)).recordPoint({
+        matchId: semi.id,
+        deviceId: "fan-phone",
+        surface: "player",
+        entries: points(3, 2, "A"),
+        idempotencyKey: key(),
+      });
+    await expect(flush()).rejects.toMatchObject({
+      code: "CONFLICT",
+      message:
+        "The club removed you as scorekeeper of this match. Entries not sent from this device can only be put aside.",
+    });
+    // A repeat of the same flush is refused the same way.
+    await expect(flush()).rejects.toMatchObject({ code: "CONFLICT" });
+    // Nobody was made scorekeeper by the send, and its points did not land.
+    expect(
+      await t.rows(
+        `select person_id, ended_reason from live_scorekeepers order by claimed_at`,
+      ),
+    ).toEqual([{ person_id: live.spectator, ended_reason: "removed" }]);
+    expect(
+      await t.rows(
+        `select count(*)::int as n from rally_events where match_id = $1`,
+        [semi.id],
+      ),
+    ).toEqual([{ n: 2 }]);
+    // Someone who never held the turn is told to claim it, not made scorer.
+    await expect(
+      scoring(guardian).recordPoint({
+        matchId: semi.id,
+        deviceId: "other-phone",
+        surface: "player",
+        entries: points(3, 1, "B"),
+        idempotencyKey: key(),
+      }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message:
+        "Nobody is keeping score of this match. Start keeping score to send points.",
+    });
+    // Only an explicit claim gives the turn back.
+    await claim(fan, semi.id, "fan-phone", later(1));
+    expect(
+      await t.rows(
+        `select count(*)::int as n from live_scorekeepers where ended_at is null`,
+      ),
+    ).toEqual([{ n: 1 }]);
+  });
+
   it("overrides the set in play or the whole result, with a reason", async () => {
     const semi = await womenOne();
     await claim(fan, semi.id, "fan-phone");
@@ -1108,7 +1174,7 @@ describe("1d. the club takes over, removes, locks and overrides", () => {
 });
 
 describe("1e. the older scoring procedures arrive at the same rule", () => {
-  it("makes the first sender the scorekeeper and refuses a second, through the old procedures", async () => {
+  it("makes the first claimant the scorekeeper and refuses a second, through the old procedures", async () => {
     const semi = await womenOne();
     const scorer = api(staffActor(live.scorer, "scorekeeper")).operator;
     await scorer.startMatchScoring({

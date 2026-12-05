@@ -26,17 +26,17 @@ Code: `packages/api/src/services/live/scorekeeper.ts` (`claimScoring`, `releaseS
 
 ## Events
 
-| Event                                                            | Source                                                   |
-| ---------------------------------------------------------------- | -------------------------------------------------------- |
-| claim                                                            | any signed-in person the rule allows                     |
-| implicit claim by sending                                        | a sender when nobody holds the match (`scorekeeperGate`) |
-| heartbeat (every 30 s) / any entry                               | scorekeeper's device                                     |
-| release                                                          | scorekeeper                                              |
-| takeover                                                         | staff with `matches:score`                               |
-| remove, lock / unlock, set score access, assign officiating team | staff                                                    |
-| override score (current set or result)                           | manager / director / owner                               |
-| final point, desk result                                         | system / staff                                           |
-| event finished                                                   | staff                                                    |
+| Event                                                            | Source                                       |
+| ---------------------------------------------------------------- | -------------------------------------------- |
+| claim                                                            | any signed-in person the rule allows         |
+| (removed) implicit claim by sending                              | nobody: since the F6 fix a send never claims |
+| heartbeat (every 30 s) / any entry                               | scorekeeper's device                         |
+| release                                                          | scorekeeper                                  |
+| takeover                                                         | staff with `matches:score`                   |
+| remove, lock / unlock, set score access, assign officiating team | staff                                        |
+| override score (current set or result)                           | manager / director / owner                   |
+| final point, desk result                                         | system / staff                               |
+| event finished                                                   | staff                                        |
 
 ## Transitions
 
@@ -70,7 +70,7 @@ Code: `packages/api/src/services/live/scorekeeper.ts` (`claimScoring`, `releaseS
 
 **Sending points, `recordPoints` → `appendMatchEvents`** (no transaction):
 
-1. `scorekeeperGate` (plain reads): not an event match → older rules; no open row → if the match is `live`, **claim for the sender** (`claimScoring`); open row for another person → `CONFLICT` with the sender's own end reason; other device → `CONFLICT`; event finished → refuse; else `UPDATE last_seen_at`.
+1. `scorekeeperGate` (plain reads): not an event match → older rules; no open row → `CONFLICT` with the sender's own end reason (or "Nobody is keeping score"); a send never claims (F6 fix, Scoring.tla `FixNoImplicitClaim`); open row for another person → `CONFLICT` with the sender's own end reason; other device → `CONFLICT`; event finished → refuse; else `UPDATE last_seen_at`.
 2. Read the match; refuse unless `status = 'live'`; refuse unless `authoritative_device_id = deviceId` (skipped for `staffOverride`).
 3. Read all `rally_events` for the match.
 4. For each entry in sequence order: if a row with the same `(sequence, device_id)` exists and counter, type and payload hash match → skip (idempotent replay), if they differ → `EVENT_SEQUENCE_CONFLICT`; else require `sequence = last + 1` and a larger `monotonic_counter`, then `INSERT … ON CONFLICT DO NOTHING` and treat an empty result as `EVENT_SEQUENCE_CONFLICT`.
@@ -142,7 +142,7 @@ Already explicit. Two derived pieces should become stored or at least shared: "s
 
 ## Gaps and risks noticed
 
-1. **A removed or released scorekeeper is put back by their next send.** After `removeScorekeeper` (or `released`, or a stale replacement that later released) there is no open row, and `scorekeeperGate` claims for whoever sends next while the match is `live`. A device still flushing its queue silently becomes the scorekeeper again unless the match is also locked. Removal is not effective on its own. Wrong result / confusing. Confirmed in code (server); the client usually stops after a heartbeat says "ended", so the window is the gap between the removal and that heartbeat.
+1. **Fixed (F6).** `scorekeeperGate` no longer claims: a send with no open turn is refused with the sender's end reason, so removal is effective on its own. Test: `live-scoring.integration.test.ts` "F6: staff remove a scorer …". Was: **A removed or released scorekeeper is put back by their next send.** After `removeScorekeeper` (or `released`, or a stale replacement that later released) there is no open row, and `scorekeeperGate` claims for whoever sends next while the match is `live`. A device still flushing its queue silently becomes the scorekeeper again unless the match is also locked. Removal is not effective on its own. Wrong result / confusing. Confirmed in code (server); the client usually stops after a heartbeat says "ended", so the window is the gap between the removal and that heartbeat.
 2. **Three minutes of no signal forfeits the turn and the whole offline queue.** The sheet tells an offline scorer "Points are kept on this phone and sent in order when it returns. Keep scoring." (`sendWords`), but after 3 minutes any eligible person can claim (`replaced_stale`), and every unsent point can then only be put aside. On a beach with poor signal the two promises contradict. Data loss / stuck user. Confirmed in code.
 3. **A club override plus an offline queue double-counts.** `overrideScore` writes the set score the club sees; the device then re-bases its unsent points on top of it. If those points were played before the override (the club typed the real score), they are added again. Wrong result. Confirmed in code that the points are re-sent; whether the club's number already included them depends on the moment. Possible.
 4. **The override does not end or pause the turn and takes no lock**: it races the scorekeeper for the same sequence; the loser gets `CONFLICT` (safe), but the club's override can be the loser and must be retried by hand. Confusing. Possible.

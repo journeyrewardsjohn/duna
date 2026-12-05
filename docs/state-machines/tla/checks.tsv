@@ -30,8 +30,8 @@ Premium	premium-env-sandbox-on-preview-sandbox-TRUE	pass	-	Environment rules: sa
 Premium	premium-env-sandbox-on-preview-sandbox-FALSE	pass	-	Environment rules: sandbox purchase, preview deployment, sandbox allowed FALSE
 Premium	premium-asbuilt-billed-twice-pastdue	pass	F9	As built (F9 fixed), one Apple change only: the web card fails; the app no longer sells Premium while the web retry can still succeed
 Scoring	scoring-asbuilt-safe	pass	-	As built: types (one holder by construction of the single claim transaction)
-Scoring	scoring-asbuilt-holder	violates:OnlyHolderAppends	F13	As built: only the holder's points land (gate and insert are separate)
-Scoring	scoring-asbuilt-removed	violates:RemovedStaysOut	F6	As built: a removed scorekeeper stays out until they claim again
+Scoring	scoring-asbuilt-holder	violates:OnlyHolderAppends	F13	As built (F6 fixed): only the holder's points land (gate and insert are separate)
+Scoring	scoring-asbuilt-removed	pass	F6	As built (F6 fixed: a send never claims): a removed scorekeeper stays out until they claim again
 Scoring	scoring-asbuilt-double-count	violates:ServerNeverAhead	F7	Override as built (other two fixes on): a point is never counted twice
 Scoring	scoring-asbuilt-put-aside	violates:NothingPutAside	F5	As built: no recorded point is thrown away (stale takeover while offline)
 Scoring	scoring-fixed	pass	-	Fixed: holder-only appends, removal sticks, no double count, quiet means right
