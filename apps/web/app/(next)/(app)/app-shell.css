@@ -1537,3 +1537,14 @@
     }
   }
 }
+
+/* A moment sits above the dock on a phone, never under it. */
+@layer app {
+  @media (max-width: 1023.98px) {
+    .td-moment {
+      bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+      max-height: calc(100dvh - 11rem);
+      overflow-y: auto;
+    }
+  }
+}

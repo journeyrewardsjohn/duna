@@ -4,10 +4,11 @@
  * is hidden from the viewer, when there are no medals yet, or while it
  * loads: a shelf never shows an empty state.
  */
+// First, so the readable-type check reads this import by itself.
+import { StyleSheet, View } from "react-native";
 import { momentsDemoShelf } from "@duna/core/demo/moments";
 import { PlaceMedal, Text, useTheme } from "@duna/ui/native";
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
 import { usePlayerRuntime } from "../../../runtime";
 import { Card } from "../../app/ui";
 import { shelfView, type MomentsShelf } from "./moments-model";

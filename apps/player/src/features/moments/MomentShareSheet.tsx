@@ -6,10 +6,11 @@
  * cleaned on the server; nothing about money, health or a junior's rating
  * can be switched on from here.
  */
+// First, so the readable-type check reads this import by itself.
+import { View } from "react-native";
 import { report } from "@duna/observability";
 import { AdaptiveSheet, Text, useHaptics } from "@duna/ui/native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View } from "react-native";
 import { usePlayerRuntime } from "../../../runtime";
 import { Row } from "../../app/ui";
 import { Button } from "../messages/parts";

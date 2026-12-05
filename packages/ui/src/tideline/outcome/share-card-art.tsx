@@ -106,7 +106,8 @@ function PowderStill({
   const p = Math.min(1, Math.max(0, progress));
   // Out fast, then drift; thin to nothing over the last half.
   const reach = 1 - Math.pow(1 - p, 3);
-  const fade = p < 0.45 ? Math.min(1, p / 0.12) : Math.max(0, 1 - (p - 0.45) / 0.55);
+  const fade =
+    p < 0.45 ? Math.min(1, p / 0.12) : Math.max(0, 1 - (p - 0.45) / 0.55);
   const tones = [K.dune, K.hardwood, tone ?? K.glow, K.salt];
   const base = Math.min(width, height);
   return (
@@ -124,7 +125,10 @@ function PowderStill({
         const angle = (puff.a * Math.PI) / 180;
         const x = cx + Math.cos(angle) * base * puff.r * reach - size / 2;
         const y =
-          cy + Math.sin(angle) * base * puff.r * reach - size / 2 - base * 0.05 * p;
+          cy +
+          Math.sin(angle) * base * puff.r * reach -
+          size / 2 -
+          base * 0.05 * p;
         const colour = tones[puff.t]!;
         return (
           <div

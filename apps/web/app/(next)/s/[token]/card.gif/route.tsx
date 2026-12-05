@@ -56,9 +56,7 @@ export async function GET(
       />,
       { width, height, fonts },
     ).arrayBuffer();
-    raw.push(
-      await sharp(Buffer.from(png)).ensureAlpha().raw().toBuffer(),
-    );
+    raw.push(await sharp(Buffer.from(png)).ensureAlpha().raw().toBuffer());
   }
   const gif = await sharp(Buffer.concat(raw), {
     raw: { width, height: height * frames, channels: 4, pageHeight: height },

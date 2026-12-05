@@ -620,6 +620,91 @@
       font-weight: 600;
     }
 
+    /* A moment, shown once over the page's corner. It never blocks. */
+    .td-moment {
+      position: fixed;
+      z-index: 40;
+      right: max(var(--td-space-4), env(safe-area-inset-right));
+      bottom: max(var(--td-space-4), env(safe-area-inset-bottom));
+      left: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--td-space-3);
+      width: min(24rem, calc(100vw - 2 * var(--td-space-4)));
+      padding: var(--td-space-5) var(--td-space-4) var(--td-space-4);
+      overflow: hidden;
+      border-radius: var(--td-radius-card, 24px);
+      background: var(--td-surface-raised, var(--td-surface));
+      box-shadow: var(--td-shadow-float);
+      color: var(--td-text);
+      text-align: center;
+    }
+
+    .td-moment__art {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      min-height: 7.5rem;
+    }
+
+    .td-moment__art > :not(.td-powder) {
+      position: relative;
+      z-index: 1;
+    }
+
+    .td-moment__words {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--td-space-1);
+    }
+
+    .td-moment__club,
+    .td-moment__detail {
+      margin: 0;
+      color: var(--td-text-2);
+    }
+
+    .td-moment__title {
+      margin: 0;
+      font-family: var(--td-font-brand);
+      font-size: 1.625rem;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      line-height: 1.1;
+      text-wrap: balance;
+    }
+
+    .td-moment__actions {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--td-space-2);
+    }
+
+    .td-moment-share__card {
+      display: block;
+      width: min(15rem, 70vw);
+      height: auto;
+      aspect-ratio: 1;
+      margin: var(--td-space-3) auto;
+      border-radius: var(--td-radius-card, 24px);
+      background: var(--td-surface-sunken, transparent);
+      box-shadow: var(--td-shadow-float);
+    }
+
+    .td-moment-share__switch {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      min-height: 2.75rem;
+    }
+
     .td-share__status {
       min-height: 1.5em;
       margin: var(--td-space-2) 0 0;

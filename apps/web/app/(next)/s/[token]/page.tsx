@@ -3,11 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { cache } from "react";
-import {
-  MOMENT_ANIMATION,
-  momentPowder,
-  momentShareCard,
-} from "@/lib/moment-share";
+import { momentShareCard } from "@/lib/moment-share";
 import { absolutePublicUrl } from "@/lib/pro-seo";
 import { createPublicCaller } from "@/lib/public-api";
 
@@ -51,7 +47,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = [card.club?.name, drawn.detail]
     .filter(Boolean)
     .join(" · ");
-  const animated = momentPowder(card) !== undefined;
   return {
     title: card.headline,
     description,
@@ -78,20 +73,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
           alt: card.accessibilityLabel,
           type: "image/png",
         },
-        // Clients that play an animated image in a preview (Slack, Discord)
-        // take the first image; the still stays first for the ones that do
-        // not, so the animated card is offered last, never instead.
-        ...(animated
-          ? [
-              {
-                url: `${url}/card.gif`,
-                width: MOMENT_ANIMATION.width,
-                height: MOMENT_ANIMATION.height,
-                alt: card.accessibilityLabel,
-                type: "image/gif",
-              },
-            ]
-          : []),
       ],
     },
     twitter: {
@@ -135,7 +116,6 @@ export default async function SharedMomentPage({ params }: Props) {
       ) : null}
       {/* The image is the card people were sent; the words below say the
           same thing, so the picture is described once. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         alt={card.accessibilityLabel}
         className="td-shared-moment__card"
@@ -156,7 +136,8 @@ export default async function SharedMomentPage({ params }: Props) {
         <ul className="td-shared-moment__sides">
           {drawn.sides.map((side, index) => (
             <li key={index}>
-              {side.name ?? side.people.map((person) => person.name).join(" / ")}
+              {side.name ??
+                side.people.map((person) => person.name).join(" / ")}
             </li>
           ))}
         </ul>

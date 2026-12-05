@@ -9,6 +9,14 @@
  * Reduced motion and Low Power Mode get the still. VoiceOver hears the
  * moment's own label.
  */
+// First, so the readable-type check reads this import by itself.
+import {
+  AccessibilityInfo,
+  AppState,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { momentsDemoStaffMoments } from "@duna/core/demo/moments";
 import {
   Icon,
@@ -19,13 +27,6 @@ import {
   useTheme,
 } from "@duna/ui/native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  AccessibilityInfo,
-  AppState,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
 import { useProRuntime, type ProRuntime } from "../../../runtime";
 import {
   nextStaffMoment,

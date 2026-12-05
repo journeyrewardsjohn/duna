@@ -152,3 +152,47 @@ In demo mode only, until their sources are wired (nothing is invented for
 them): `advanced`, `league-won`, `season-over`, `team-made`, the six everyday
 kinds, `player-rating-milestone`, the "Pool winner" mark, and a club member
 number (clubs have no member number of their own yet).
+
+## The share link on the web
+
+A share link is `/s/<token>` on the public site (`apps/web/app/(next)/s/[token]`).
+
+- The page shows the card and the same facts in words, and "See it on Duna".
+  It is never indexed (`noindex`, and `X-Robots-Tag` on the images). A revoked
+  or unknown link says so and shows nothing of the moment.
+- The card is drawn from the saved snapshot, by token, never from words in the
+  URL: `/s/<token>/card?f=link` (1200 x 630), `f=square` (1080 x 1080) and
+  `f=story` (1080 x 1920). A win is drawn over a still of the powder cloud; a
+  loss, a finished season and a place from 4th down have no cloud.
+- `/s/<token>/card.gif` is the moment animated: the cloud blooms and thins to
+  nothing once, then rests on the card (600 x 315, under 1 MB). Quiet moments
+  have none (404).
+- Tags: Open Graph (title, description, url, site name, two images with size
+  and alt text) and X's `summary_large_image`.
+
+### What animates where (checked 5 December 2026)
+
+| Client              | Link preview                                                                                       | A GIF sent as a file     |
+| ------------------- | -------------------------------------------------------------------------------------------------- | ------------------------ |
+| Messages (iMessage) | Still image. Apple documents autoplay only for a direct MP4 in `og:video` (TN3156); not built yet. | Plays                    |
+| WhatsApp            | Still image only (image under 600 KB, per Meta's link preview page).                               | Plays when sent as media |
+| Slack               | Still image from us. Slack publishes no rule; an animated first image is reported to play.         | Plays                    |
+| Discord             | Still image. Discord documents an inline player for a direct MP4 in `og:video`; not built yet.     | Plays                    |
+| X                   | Still image; X uses the first frame of a GIF.                                                      | n/a                      |
+| Facebook, LinkedIn  | Still image.                                                                                       | n/a                      |
+
+So the link always unfurls with the still card, and motion travels as a file:
+the share sheet's "Send the animation" hands the GIF to the system share
+sheet. The one documented way to animate the preview itself (Messages and
+Discord) is a short muted H.264 MP4 in `og:video`. Drawing that on the server
+needs a video encoder, which is a new dependency; it is the next step, not in
+this build.
+
+## Where a moment shows
+
+- Player (iOS): `MomentsHost` shows the newest unseen moment once over the
+  app, on the result screen and on final results; everyday puffs at check-in,
+  booking, credits and first film.
+- Player (web): a card over the corner of Home (`MomentsLayer`), once, put
+  away with one press or Escape; it never blocks the page.
+- Pro: a calm note on Today for the staff kinds.

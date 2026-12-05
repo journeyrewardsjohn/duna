@@ -1,7 +1,4 @@
-import {
-  SHARE_CARD_SIZE,
-  ShareCardArt,
-} from "@duna/ui/tideline/share-card";
+import { SHARE_CARD_SIZE, ShareCardArt } from "@duna/ui/tideline/share-card";
 import { ImageResponse } from "next/og";
 import {
   momentCardFormat,

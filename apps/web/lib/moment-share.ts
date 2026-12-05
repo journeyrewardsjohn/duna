@@ -71,7 +71,9 @@ export function momentShareCard(card: MomentsCard): ShareCard {
 function scoreLine(card: MomentsCard): string | undefined {
   const [a, b] = card.sides ?? [];
   if (!a?.sets?.length || !b?.sets?.length) return undefined;
-  return a.sets.map((points, set) => `${points}-${b.sets?.[set] ?? 0}`).join(", ");
+  return a.sets
+    .map((points, set) => `${points}-${b.sets?.[set] ?? 0}`)
+    .join(", ");
 }
 
 /** The cloud on a still card; undefined for the quiet moments. */

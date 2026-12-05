@@ -16,7 +16,20 @@ import {
   type AppSession,
 } from "@/components/app-shell/session-types";
 import { SignedOutRedirect } from "@/components/app-shell/signed-out";
+import { MomentsLayer } from "@/components/player/moments/moments-layer";
+import { getServerCaller } from "@/lib/api";
 import { DUNA_HQ_URL } from "@/lib/site-urls";
+
+/** The person's unseen moments; a failure here never costs them the page. */
+async function pendingMoments() {
+  try {
+    const caller = await getServerCaller();
+    return (await caller.player.moments.pending({ surface: "web" })).moments;
+  } catch (error) {
+    report(error, { event: "web.moments.pending_failed" });
+    return [];
+  }
+}
 
 export const metadata: Metadata = {
   title: { default: "Duna", template: "%s · Duna" },
@@ -54,10 +67,12 @@ export default async function PlayerAppLayout({
       </DunaAuthProvider>
     );
   }
+  const moments = session.state === "signed-in" ? await pendingMoments() : [];
   return (
     <DunaAuthProvider>
       <AppShell session={session}>
         {session.state === "signed-in" ? children : <SignedOutRedirect />}
+        <MomentsLayer moments={moments} />
       </AppShell>
     </DunaAuthProvider>
   );

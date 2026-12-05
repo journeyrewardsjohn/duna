@@ -13,8 +13,18 @@ export function momentCardFonts() {
     readFile(path.join(directory, "Jost-Medium.ttf")),
     readFile(path.join(directory, "Geist-Medium.ttf")),
   ]).then(([jost, geist]) => [
-    { name: "Jost", data: jost, weight: 500 as const, style: "normal" as const },
-    { name: "Geist", data: geist, weight: 500 as const, style: "normal" as const },
+    {
+      name: "Jost",
+      data: jost,
+      weight: 500 as const,
+      style: "normal" as const,
+    },
+    {
+      name: "Geist",
+      data: geist,
+      weight: 500 as const,
+      style: "normal" as const,
+    },
     {
       name: "Geist Mono",
       data: geist,
