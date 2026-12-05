@@ -8,10 +8,10 @@ CheckoutBundle	bundle-card-fixed	pass	-	Fixed, card: all safety and liveness
 CheckoutBundle	bundle-credit-asbuilt-safe	pass	-	As built, credits: all safety
 CheckoutBundle	bundle-credit-asbuilt-liveness	violates:HeldResolves	F22	As built, credits: every hold resolves (crash between refund and key)
 CheckoutBundle	bundle-credit-fixed	pass	-	Fixed, credits: all safety and liveness
-CheckoutHosted	hosted-asbuilt-type	pass	-	As built: types
-CheckoutHosted	hosted-asbuilt-dead-order	violates:NoMoneyOnADeadOrder	F2	As built: no money held for a failed or cancelled order (decline, then a second card)
-CheckoutHosted	hosted-asbuilt-paid-stays	violates:PaidStaysPaid	F12	As built: a late failed / expired webhook never ends a paid order
-CheckoutHosted	hosted-asbuilt-liveness	violates:ChargeResolves	F2	As built: every charge is applied or returned
+CheckoutHosted	hosted-asbuilt-type	pass	-	As built (F2, F12 fixed): types
+CheckoutHosted	hosted-asbuilt-dead-order	pass	F2 (fixed)	As built: no money held for a failed or cancelled order (decline, then a second card)
+CheckoutHosted	hosted-asbuilt-paid-stays	pass	F12 (fixed)	As built: a late failed / expired webhook never ends a paid order
+CheckoutHosted	hosted-asbuilt-liveness	pass	F2 (fixed)	As built: every charge is applied or returned
 CheckoutHosted	hosted-hold-asbuilt-liveness	violates:ChargeResolves	F3	Court hold, webhook fixes on, no automatic refund: a payment after the hold lapsed
 CheckoutHosted	hosted-fixed	pass	-	Fixed: all safety and liveness, with a court hold
 Premium	premium-asbuilt-safe	pass	-	As built: entitlement iff a stored source; environment rules; Apple row converges under reordered and duplicated notices; no access after a delivered refund

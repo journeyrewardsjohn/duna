@@ -1933,7 +1933,7 @@ export async function releaseUnpaidOrder(input: {
   readonly action: UnpaidOrderEnding;
   readonly traceId: string;
   readonly now: Date;
-  /** The webhooks act on any order; the sweep only on a pending one. */
+  /** Act only on a pending order (the webhooks and the sweep both do). */
   readonly onlyIfPending?: boolean;
 }): Promise<boolean> {
   const database = getDatabase();
@@ -2220,20 +2220,29 @@ async function processStripeWorkflow(
           where: eq(orders.id, orderId),
         })
       : undefined;
-    // A decline inside the native sheet is not the end: the buyer can pay
-    // with another method in the same sheet, on the same payment. Ending the
-    // order here made a later success unpayable. A native order ends when
-    // the buyer closes the sheet or its hold expires (native-checkout.ts).
-    const stillPayableInSheet =
+    // A decline is not the end of an order whose payment can still be made:
+    // the buyer can try another card on the same hosted page or in the same
+    // native sheet, on the same payment. Ending the order here made a later
+    // success unpayable (FINDINGS F2). Such an order ends only when its page
+    // expires (checkout.session.expired), when the buyer cancels, or when
+    // the abandoned-checkout sweep ends it after making the payment
+    // unpayable (native-checkout.ts). An order the sweep would never see (no
+    // hosted page and no expiry) still ends on the decline, as before.
+    const stillPayable =
       action === "order.payment_failed" &&
-      endedOrder?.checkoutSurface === "native" &&
-      endedOrder.status === "pending";
-    if (orderId && !stillPayableInSheet) {
+      endedOrder?.status === "pending" &&
+      (endedOrder.checkoutSurface === "native" ||
+        endedOrder.stripeCheckoutSessionId !== null ||
+        endedOrder.expiresAt !== null);
+    if (orderId && !stillPayable) {
+      // Only a pending order is ended: a late decline or page expiry never
+      // undoes a payment that was already applied (FINDINGS F12).
       await releaseUnpaidOrder({
         orderId,
         action,
         traceId: eventPayload.id ?? webhook.providerEventId,
         now: occurredAt,
+        onlyIfPending: true,
       });
     }
   }

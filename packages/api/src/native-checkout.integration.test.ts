@@ -17,6 +17,7 @@ vi.mock("@duna/db", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getDatabase: () => state.db,
   getTransactionalDatabase: () => state.db,
+  isDatabaseConfigured: () => true,
 }));
 vi.mock("stripe", () => ({
   default: class MockStripe {
@@ -54,7 +55,9 @@ import {
   createFakeStripe,
   type FakeStripe,
 } from "./native-checkout.test-support";
+import { processStripeWebhook } from "./webhooks";
 import {
+  processWorkflowJobById,
   projectSubscriptionOrderPaid,
   projectSucceededOrderPayment,
   reverseNativeOrderTaxForRefund,
@@ -163,6 +166,48 @@ function paymentWebhook(intentId: string) {
     occurredAt: now,
     traceId: `evt_${intentId}`,
   });
+}
+
+let eventSequence = 0;
+/**
+ * A processor event as it arrives: stored by the webhook route and run by
+ * its workflow job, exactly as production does.
+ */
+async function deliverStripeEvent(
+  type: string,
+  object: Record<string, unknown>,
+): Promise<void> {
+  const received = await processStripeWebhook({
+    id: `evt_test_${(eventSequence += 1)}`,
+    type,
+    created: Math.floor(now.getTime() / 1_000),
+    data: { object },
+  } as unknown as Parameters<typeof processStripeWebhook>[0]);
+  if (received.workflowJobId) {
+    await processWorkflowJobById(
+      received.workflowJobId,
+      new Date(Date.now() + 1_000),
+    );
+  }
+}
+
+/** The payment the hosted page creates for an order (with its metadata). */
+function hostedIntent(orderId: string, amount: number) {
+  const id = `pi_hosted_${(eventSequence += 1)}`;
+  const intent = {
+    id,
+    amount,
+    amount_received: 0,
+    currency: "usd",
+    status: "requires_payment_method",
+    client_secret: `${id}_secret`,
+    capture_method: "automatic" as const,
+    metadata: { dunaOrderId: orderId },
+    last_payment_error: null as Record<string, unknown> | null,
+    latest_charge: null as string | null,
+  };
+  fake.state.intents.set(id, intent);
+  return intent;
 }
 
 beforeAll(async () => {
@@ -861,6 +906,71 @@ describe("abandoned attempts", () => {
         },
       ],
     });
+  });
+
+  it("F2: a parent pays on the web, the first card is declined and a second card succeeds: the booking stands and a late decline or page expiry changes nothing", async () => {
+    const hosted = await start({
+      catalogItemId: pack,
+      catalogVariantId: packVariant,
+      paymentMethod: "card",
+      catalogSessionOccurrenceId: undefined,
+      paymentSurface: "hosted",
+    });
+    const total = (await order(hosted.orderId)).total_minor;
+    const intent = hostedIntent(hosted.orderId, total);
+    const sessionId = [...fake.state.sessions.keys()].at(-1)!;
+
+    // The first card is declined while the page is still open.
+    intent.status = "requires_payment_method";
+    intent.last_payment_error = { code: "card_declined" };
+    await deliverStripeEvent("payment_intent.payment_failed", {
+      ...intent,
+    });
+    expect((await order(hosted.orderId)).status).toBe("pending");
+
+    // The second card succeeds on the same page.
+    intent.status = "succeeded";
+    intent.amount_received = total;
+    intent.latest_charge = `ch_${intent.id}`;
+    await deliverStripeEvent("payment_intent.succeeded", { ...intent });
+    expect((await order(hosted.orderId)).status).toBe("paid");
+    expect(await credits()).toBe(13);
+
+    // Late and out of order: the decline again and the page's expiry.
+    await deliverStripeEvent("payment_intent.payment_failed", {
+      ...intent,
+      status: "requires_payment_method",
+    });
+    await deliverStripeEvent("checkout.session.expired", {
+      id: sessionId,
+      object: "checkout.session",
+      metadata: { dunaOrderId: hosted.orderId },
+    });
+    expect((await order(hosted.orderId)).status).toBe("paid");
+    expect(await credits()).toBe(13);
+  });
+
+  it("F2: a declined hosted page nobody returns to still ends at its expiry", async () => {
+    const hosted = await start({
+      catalogItemId: pack,
+      catalogVariantId: packVariant,
+      paymentMethod: "card",
+      catalogSessionOccurrenceId: undefined,
+      paymentSurface: "hosted",
+    });
+    const intent = hostedIntent(
+      hosted.orderId,
+      (await order(hosted.orderId)).total_minor,
+    );
+    intent.last_payment_error = { code: "card_declined" };
+    await deliverStripeEvent("payment_intent.payment_failed", { ...intent });
+    expect((await order(hosted.orderId)).status).toBe("pending");
+    await deliverStripeEvent("checkout.session.expired", {
+      id: [...fake.state.sessions.keys()].at(-1)!,
+      object: "checkout.session",
+      metadata: { dunaOrderId: hosted.orderId },
+    });
+    expect((await order(hosted.orderId)).status).toBe("cancelled");
   });
 
   it("a failed or cancelled credit top-up leaves the balance unchanged", async () => {
