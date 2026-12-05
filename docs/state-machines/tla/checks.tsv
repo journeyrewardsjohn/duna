@@ -49,8 +49,8 @@ Session	session-fixed-one-place	pass	-	Fixed, one place and three people: all sa
 Event	event-asbuilt-safe	pass	-	As built: a draft has no entries; play needs the full field; one award per team and version
 Event	event-asbuilt-finished-quiet	violates:FinishedIsQuiet	F17	As built: a finished event has no scorekeeper and no match in play (claim races finish)
 Event	event-asbuilt-confirmed-decided	violates:ConfirmedIsDecided	F17	As built: results are never confirmed with a match in play
-Event	event-asbuilt-owed	violates:OwedMeansConfirmed	F18	As built: only current, confirmed results are owed a prize (reopen)
-Event	event-asbuilt-paid	violates:NeverPaidOnOpenResults	F18	As built: a prize is never marked paid on reopened results
+Event	event-asbuilt-owed	pass	F18	As built (F18 fixed: reopen puts the standing awards on hold): only current, confirmed results are owed a prize
+Event	event-asbuilt-paid	pass	F18	As built (F18 fixed: an award on hold cannot be marked paid): a prize is never marked paid on reopened results
 Event	event-fixed	pass	-	Fixed: all safety
 Streams	streams-asbuilt-safe	pass	-	As built: a hidden stream is not listed; a lost camera is never stuck as lost
 Streams	streams-asbuilt-recovers	violates:LostNeverRecovers	-	Control: a lost camera CAN become live again (the violation is the witness)

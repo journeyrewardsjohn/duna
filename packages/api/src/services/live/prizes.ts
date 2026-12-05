@@ -48,7 +48,7 @@ import {
   type PrizeMode,
   type PrizePlace,
 } from "@duna/league-engine";
-import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { stableHash } from "../../canonical";
 import type { ApiActor } from "../../context";
 import { moneyVisibilityFor } from "../../money-visibility";
@@ -586,6 +586,7 @@ export async function loadOperatorPrizes(input: {
                     })),
                     splitEdited: row.splitEdited,
                     status: row.status as "owed" | "marked_paid" | "void",
+                    ...(prizeAwardOnHold(row, state) ? { onHold: true } : {}),
                     ...(row.markedPaidAt
                       ? {
                           markedPaid: {
@@ -912,44 +913,97 @@ export async function markPrizeAward(
     readonly how?: string;
   },
 ) {
-  const award = await ownedAward(input.organizationId, input.awardId);
-  if (award.status === "void") {
-    throw new LiveError(
-      "CONFLICT",
-      "This award no longer stands: the results were confirmed again since.",
+  await ownedAward(input.organizationId, input.awardId);
+  return getTransactionalDatabase().transaction(async (transaction) => {
+    const tx: LiveTx = transaction;
+    const [award] = await tx
+      .select()
+      .from(livePrizeAwards)
+      .where(eq(livePrizeAwards.id, input.awardId))
+      .limit(1);
+    if (!award) {
+      throw new LiveError("NOT_FOUND", "This prize award was not found.");
+    }
+    // The same lock `reopenResults` and `confirmResults` take: a reopen
+    // cannot slip between this check and the write.
+    await tx.execute(
+      sql`select id from sessions where id = ${award.sessionId}::uuid for update`,
     );
-  }
-  const next = input.paid ? "marked_paid" : "owed";
-  if (award.status !== next) {
-    await getTransactionalDatabase().transaction(async (transaction) => {
-      const tx: LiveTx = transaction;
-      await tx
-        .update(livePrizeAwards)
-        .set({
-          status: next,
-          markedPaidByPersonId: input.paid
-            ? (input.actorPersonId ?? null)
-            : null,
-          markedPaidAt: input.paid ? input.now : null,
-          paidHow: input.paid ? (input.how ?? null) : null,
-          updatedAt: input.now,
+    const [current] = await tx
+      .select()
+      .from(livePrizeAwards)
+      .where(eq(livePrizeAwards.id, input.awardId))
+      .limit(1);
+    if (!current || current.status === "void") {
+      throw new LiveError(
+        "CONFLICT",
+        "This award no longer stands: the results were confirmed again since.",
+      );
+    }
+    const next = input.paid ? "marked_paid" : "owed";
+    if (current.status === next) {
+      return { awardId: input.awardId, status: next as "owed" | "marked_paid" };
+    }
+    if (input.paid) {
+      // Reopened results put the standing awards on hold (FINDINGS F18,
+      // Event.tla `FixReopenFreezesAwards`): only an award of the current,
+      // confirmed results can be marked paid.
+      const [state] = await tx
+        .select({
+          version: liveEventState.resultsVersion,
+          confirmedAt: liveEventState.resultsConfirmedAt,
         })
-        .where(eq(livePrizeAwards.id, input.awardId));
-      await audit(tx, input, {
-        action: input.paid
-          ? "prize_award.marked_paid"
-          : "prize_award.marked_owed",
-        entityType: "prize-award",
-        entityId: input.awardId,
-        before: { status: award.status },
-        after: { status: next },
-        reason: input.paid
-          ? "A person recorded that this prize was paid. Duna moved no money."
-          : "A person took back the paid mark on this prize.",
-      });
+        .from(liveEventState)
+        .where(eq(liveEventState.sessionId, current.sessionId))
+        .limit(1);
+      if (prizeAwardOnHold(current, state)) {
+        throw new LiveError("CONFLICT", PRIZE_ON_HOLD_WORDS);
+      }
+    }
+    await tx
+      .update(livePrizeAwards)
+      .set({
+        status: next,
+        markedPaidByPersonId: input.paid ? (input.actorPersonId ?? null) : null,
+        markedPaidAt: input.paid ? input.now : null,
+        paidHow: input.paid ? (input.how ?? null) : null,
+        updatedAt: input.now,
+      })
+      .where(eq(livePrizeAwards.id, input.awardId));
+    await audit(tx, input, {
+      action: input.paid
+        ? "prize_award.marked_paid"
+        : "prize_award.marked_owed",
+      entityType: "prize-award",
+      entityId: input.awardId,
+      before: { status: current.status },
+      after: { status: next },
+      reason: input.paid
+        ? "A person recorded that this prize was paid. Duna moved no money."
+        : "A person took back the paid mark on this prize.",
     });
-  }
-  return { awardId: input.awardId, status: next as "owed" | "marked_paid" };
+    return { awardId: input.awardId, status: next as "owed" | "marked_paid" };
+  });
+}
+
+const PRIZE_ON_HOLD_WORDS =
+  "This award is on hold: the results were reopened. Confirm the results again before marking it paid.";
+
+/**
+ * An owed award is on hold while its results are not the current, confirmed
+ * ones: the results were reopened, or confirmed again since. Derived, not
+ * stored, so a reopen writes nothing to the awards and a re-confirmation
+ * voids or carries them over as before.
+ */
+export function prizeAwardOnHold(
+  award: { readonly status: string; readonly resultsVersion: number },
+  state:
+    { readonly version: number; readonly confirmedAt: Date | null } | undefined,
+): boolean {
+  return (
+    award.status === "owed" &&
+    (!state?.confirmedAt || award.resultsVersion !== state.version)
+  );
 }
 
 /** The club edits how an award is split between the team's players. */

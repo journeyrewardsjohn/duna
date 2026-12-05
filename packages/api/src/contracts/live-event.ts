@@ -801,6 +801,11 @@ export const livePrizeAwardSchema = z.object({
   ),
   splitEdited: z.boolean(),
   status: z.enum(["owed", "marked_paid", "void"]),
+  /**
+   * An owed award whose results were reopened (or confirmed again since):
+   * it cannot be marked paid until the results are confirmed.
+   */
+  onHold: z.boolean().optional(),
   markedPaid: z
     .object({
       at: dateTime,

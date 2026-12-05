@@ -119,7 +119,13 @@ ConfirmResults ==
                        ELSE {[v |-> version + 1, team |-> winner, status |-> "owed"]})
   /\ UNCHANGED <<entered, match, winner, keeper, claim, paidStale>>
 
-(* reopenResults: writes nothing to the awards. *)
+(* reopenResults: writes nothing to the awards.  With the fix (F18) the   *)
+(* standing owed awards are on hold.  In code "hold" is derived, not      *)
+(* stored: prizes.ts prizeAwardOnHold is an owed award whose results are  *)
+(* not the current, confirmed ones, and markPrizeAward refuses to mark    *)
+(* it paid under the session lock reopenResults takes.  Modelled as a     *)
+(* stored status: the two agree, since only a confirmation (which voids   *)
+(* or replaces the earlier version's awards) ends a hold.                 *)
 Reopen ==
   /\ phase = "confirmed"
   /\ phase' = "finished"
@@ -128,7 +134,8 @@ Reopen ==
                   ELSE awards)
   /\ UNCHANGED <<entered, match, winner, keeper, claim, version, paidStale>>
 
-(* markPrizeAward: refuses only a void award. *)
+(* markPrizeAward: as built refuses only a void award; fixed, only an     *)
+(* owed award of the current confirmed results (never one on hold).      *)
 MarkPaid(a) ==
   /\ a \in awards /\ a.status = "owed"
   /\ awards' = (awards \ {a}) \cup {[a EXCEPT !.status = "paid"]}
