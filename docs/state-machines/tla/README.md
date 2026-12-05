@@ -10,9 +10,9 @@ JAVA=/path/to/java make check    # all 69 checks, about 25 seconds; rewrites RES
 make check MODULE=Premium        # one module
 ```
 
-A Java runtime (11 or newer) is needed; nothing is installed system-wide and the jar is not committed. The last run (1 December 2026) used OpenJDK 17.0.20 and the jar from release tag v1.8.0 (TLC reports itself as version 2026.12.01.201816, rev faafd17): 69 of 69 as expected.
+A Java runtime (11 or newer) is needed; nothing is installed system-wide and the jar is not committed. The last run (5 December 2026, PR #467) used OpenJDK 17.0.20 and the jar from release tag v1.8.0: 69 of 69 as expected.
 
-How to read a result: an **as-built** row that says `violates:<Property>` is a finding (the trace is in the TLC log, the plain-words scenario is in `../FINDINGS.md`). A **fixed** row must say `pass`. Two rows are controls: `premium-noguard-apple` shows the Apple signed-date guard is what makes that half correct, and `streams-asbuilt-recovers` is the witness that a lost camera can become live again.
+Since PR #467 the as-built configurations of every fixed finding (F1, F2, F3, F4, F6, F9, F10, F12, F18, F19, F20, F24, F26, F27) carry the constants the code now has, and pass. CheckoutHosted gained `FixRetakeHold` (a lapsed court hold is taken again when the court is free, rather than always refunding); CheckIn gained `FixRepairOnRetry` and `RetryRepairsLedger` (F24 is fixed by repairing on the retry, not by one transaction); the Premium web half models one row per processor subscription. How to read a result: an **as-built** row that says `violates:<Property>` is a finding still open (the trace is in the TLC log, the plain-words scenario is in `../FINDINGS.md`). A **fixed** row must say `pass`. Two rows are controls: `premium-noguard-apple` shows the Apple signed-date guard is what makes that half correct, and `streams-asbuilt-recovers` is the witness that a lost camera can become live again.
 
 ## How the environment is modelled
 
@@ -39,51 +39,51 @@ How to read a result: an **as-built** row that says `violates:<Property>` is a f
 
 Safety (invariants) and liveness (under the fairness above). "As built" says what TLC found on the unmodified model.
 
-| Module         | Property                                                                                     | Kind     | As built                                  |
-| -------------- | -------------------------------------------------------------------------------------------- | -------- | ----------------------------------------- |
-| CheckoutBundle | `CreditsConserved`: credits are never created, lost or spent twice                           | safety   | holds                                     |
-| CheckoutBundle | `HoldNeverReleasedOncePaid`, `PaidPurchaseKeepsItsPlace`, `NoCaptureForAnEndedOrder`         | safety   | hold                                      |
-| CheckoutBundle | `BothOrNeither`: never a paid membership whose purchase was let go                           | safety   | **violated** (F1)                         |
-| CheckoutBundle | `SettledMeansAlive`: a purchase marked settled is not a cancelled order                      | safety   | **violated** (F1)                         |
-| CheckoutBundle | `HeldResolves`: every held purchase is eventually completed or released                      | liveness | **violated** (F1 card; F22 credits)       |
-| CheckoutBundle | `PaidMembershipDelivers`: a paid membership eventually delivers the purchase or is refunded  | liveness | **violated** (F1)                         |
-| CheckoutHosted | `NoMoneyOnADeadOrder`: no money held for a failed or cancelled order                         | safety   | **violated** (F2)                         |
-| CheckoutHosted | `PaidStaysPaid`: a late webhook never ends a paid order                                      | safety   | **violated** (F12)                        |
-| CheckoutHosted | `ChargeResolves`: every charge is applied or returned                                        | liveness | **violated** (F2; F3 with a court hold)   |
-| Premium        | `EntitledIffASource`, `ProductionStaysInProduction`, `SandboxOffMeansOff`                    | safety   | hold in all 8 environment combinations    |
-| Premium        | `AppleConverges`: all notices delivered, in any order ⇒ the row is Apple's truth             | safety   | holds (and fails without the guard)       |
-| Premium        | `NoAccessAfterDeliveredRefund`                                                               | safety   | holds                                     |
-| Premium        | `WebConverges`: the same for web events                                                      | safety   | **violated** (F8)                         |
-| Premium        | `NeverBilledTwice`                                                                           | safety   | **violated** (F9)                         |
-| Premium        | `PayingAppleGetsPremium`: a paying subscriber eventually has Premium                         | liveness | **violated** (F10)                        |
-| Scoring        | `OnlyHolderAppends`: only the holder's points land                                           | safety   | **violated** (F13)                        |
-| Scoring        | `RemovedStaysOut`: a removed scorekeeper returns only by claiming                            | safety   | **violated** (F6)                         |
-| Scoring        | `ServerNeverAhead`: no point is counted twice                                                | safety   | **violated** (F7)                         |
-| Scoring        | `NothingPutAside`: no recorded point is thrown away                                          | safety   | **violated**, also with every fix on (F5) |
-| Scoring        | `QuietMeansRight`: everything sent ⇒ the server has the true score                           | safety   | holds once fixed                          |
-| Bracket        | `ChampionPlayed`                                                                             | safety   | holds                                     |
-| Bracket        | `FinalHasTheWinners`: a final in play has the winners on record unless a person let it stand | safety   | **violated** (F14)                        |
-| Bracket        | `BothDecidedSeatsTheFinal`                                                                   | liveness | **violated** (F11)                        |
-| Bracket        | `ReportedResolves`: a reported score is eventually confirmed or corrected                    | liveness | **violated** (F4)                         |
-| Session        | `CapacityHolds`: capacity is never exceeded                                                  | safety   | holds                                     |
-| Session        | `CancelledRefundsEveryone`                                                                   | liveness | holds                                     |
-| Session        | `OffersFit`: places taken plus places offered fit the capacity                               | safety   | **violated** (F15)                        |
-| Session        | `NeverCancelledWithTheMinimum`                                                               | safety   | **violated** (F16)                        |
-| Event          | `DraftHasNoEntries`, `LiveHasEveryone`, `OneAwardPerTeamAndVersion`                          | safety   | hold                                      |
-| Event          | `FinishedIsQuiet`, `ConfirmedIsDecided`                                                      | safety   | **violated** (F17)                        |
-| Event          | `OwedMeansConfirmed`, `NeverPaidOnOpenResults`                                               | safety   | **violated** (F18)                        |
-| Streams        | `HiddenNotListed`                                                                            | safety   | holds                                     |
-| Streams        | `LostResolves`: a lost camera returns, ends or dies                                          | liveness | holds                                     |
-| Streams        | `RemovedShowsNowhere`                                                                        | safety   | **violated** (F19)                        |
-| Streams        | `LapsedFanNotPublic`                                                                         | safety   | **violated** (F20)                        |
-| Streams        | `DeletedStaysDeleted`                                                                        | safety   | **violated** (F21)                        |
-| Streams        | `DeadIsEnded`                                                                                | liveness | **violated** (F23)                        |
-| CheckIn        | `OwingNeedsOverride`, `AttendedMeansCheckedIn`                                               | safety   | hold                                      |
-| CheckIn        | `LedgerMatchesAttendance`                                                                    | safety   | **violated** (F24)                        |
-| CheckIn        | `CancelledStaysCancelled`                                                                    | safety   | **violated** (F25)                        |
-| CheckIn        | `SelfOnlyInTheWindow`                                                                        | safety   | **violated** (F26)                        |
-| Arrival        | `EveryChangeSticks`                                                                          | safety   | **violated** (F27)                        |
-| Arrival        | `OffMeansDeleted`                                                                            | safety   | **violated** (F28)                        |
+| Module         | Property                                                                                     | Kind     | As built                                                              |
+| -------------- | -------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------- |
+| CheckoutBundle | `CreditsConserved`: credits are never created, lost or spent twice                           | safety   | holds                                                                 |
+| CheckoutBundle | `HoldNeverReleasedOncePaid`, `PaidPurchaseKeepsItsPlace`, `NoCaptureForAnEndedOrder`         | safety   | hold                                                                  |
+| CheckoutBundle | `BothOrNeither`: never a paid membership whose purchase was let go                           | safety   | holds as built since PR #467 (was F1)                                 |
+| CheckoutBundle | `SettledMeansAlive`: a purchase marked settled is not a cancelled order                      | safety   | holds as built since PR #467 (was F1)                                 |
+| CheckoutBundle | `HeldResolves`: every held purchase is eventually completed or released                      | liveness | holds for card since PR #467 (was F1); **violated** for credits (F22) |
+| CheckoutBundle | `PaidMembershipDelivers`: a paid membership eventually delivers the purchase or is refunded  | liveness | holds as built since PR #467 (was F1)                                 |
+| CheckoutHosted | `NoMoneyOnADeadOrder`: no money held for a failed or cancelled order                         | safety   | holds as built since PR #467 (was F2)                                 |
+| CheckoutHosted | `PaidStaysPaid`: a late webhook never ends a paid order                                      | safety   | holds as built since PR #467 (was F12)                                |
+| CheckoutHosted | `ChargeResolves`: every charge is applied or returned                                        | liveness | holds as built since PR #467 (was F2; F3)                             |
+| Premium        | `EntitledIffASource`, `ProductionStaysInProduction`, `SandboxOffMeansOff`                    | safety   | hold in all 8 environment combinations                                |
+| Premium        | `AppleConverges`: all notices delivered, in any order ⇒ the row is Apple's truth             | safety   | holds (and fails without the guard)                                   |
+| Premium        | `NoAccessAfterDeliveredRefund`                                                               | safety   | holds                                                                 |
+| Premium        | `WebConverges`: the same for web events                                                      | safety   | **violated** (F8)                                                     |
+| Premium        | `NeverBilledTwice`                                                                           | safety   | holds as built since PR #467 (was F9)                                 |
+| Premium        | `PayingAppleGetsPremium`: a paying subscriber eventually has Premium                         | liveness | holds as built since PR #467 (was F10)                                |
+| Scoring        | `OnlyHolderAppends`: only the holder's points land                                           | safety   | **violated** (F13)                                                    |
+| Scoring        | `RemovedStaysOut`: a removed scorekeeper returns only by claiming                            | safety   | holds as built since PR #467 (was F6)                                 |
+| Scoring        | `ServerNeverAhead`: no point is counted twice                                                | safety   | **violated** (F7)                                                     |
+| Scoring        | `NothingPutAside`: no recorded point is thrown away                                          | safety   | **violated**, also with every fix on (F5)                             |
+| Scoring        | `QuietMeansRight`: everything sent ⇒ the server has the true score                           | safety   | holds once fixed                                                      |
+| Bracket        | `ChampionPlayed`                                                                             | safety   | holds                                                                 |
+| Bracket        | `FinalHasTheWinners`: a final in play has the winners on record unless a person let it stand | safety   | **violated** (F14)                                                    |
+| Bracket        | `BothDecidedSeatsTheFinal`                                                                   | liveness | **violated** (F11)                                                    |
+| Bracket        | `ReportedResolves`: a reported score is eventually confirmed or corrected                    | liveness | holds as built since PR #467 (was F4)                                 |
+| Session        | `CapacityHolds`: capacity is never exceeded                                                  | safety   | holds                                                                 |
+| Session        | `CancelledRefundsEveryone`                                                                   | liveness | holds                                                                 |
+| Session        | `OffersFit`: places taken plus places offered fit the capacity                               | safety   | **violated** (F15)                                                    |
+| Session        | `NeverCancelledWithTheMinimum`                                                               | safety   | **violated** (F16)                                                    |
+| Event          | `DraftHasNoEntries`, `LiveHasEveryone`, `OneAwardPerTeamAndVersion`                          | safety   | hold                                                                  |
+| Event          | `FinishedIsQuiet`, `ConfirmedIsDecided`                                                      | safety   | **violated** (F17)                                                    |
+| Event          | `OwedMeansConfirmed`, `NeverPaidOnOpenResults`                                               | safety   | holds as built since PR #467 (was F18)                                |
+| Streams        | `HiddenNotListed`                                                                            | safety   | holds                                                                 |
+| Streams        | `LostResolves`: a lost camera returns, ends or dies                                          | liveness | holds                                                                 |
+| Streams        | `RemovedShowsNowhere`                                                                        | safety   | holds as built since PR #467 (was F19)                                |
+| Streams        | `LapsedFanNotPublic`                                                                         | safety   | holds as built since PR #467 (was F20)                                |
+| Streams        | `DeletedStaysDeleted`                                                                        | safety   | **violated** (F21)                                                    |
+| Streams        | `DeadIsEnded`                                                                                | liveness | **violated** (F23)                                                    |
+| CheckIn        | `OwingNeedsOverride`, `AttendedMeansCheckedIn`                                               | safety   | hold                                                                  |
+| CheckIn        | `LedgerMatchesAttendance`                                                                    | safety   | holds as built since PR #467 (was F24)                                |
+| CheckIn        | `CancelledStaysCancelled`                                                                    | safety   | **violated** (F25)                                                    |
+| CheckIn        | `SelfOnlyInTheWindow`                                                                        | safety   | holds as built since PR #467 (was F26)                                |
+| Arrival        | `EveryChangeSticks`                                                                          | safety   | holds as built since PR #467 (was F27)                                |
+| Arrival        | `OffMeansDeleted`                                                                            | safety   | **violated** (F28)                                                    |
 
 ## Where a model was tightened
 
