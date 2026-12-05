@@ -51,6 +51,8 @@ const ALLOWED_OUTSIDE = [
   "tideline/interactions/interaction-core",
   // Tideline 5 live parts: states, court map, bracket and pool logic.
   "tideline/event-day/event-day-core",
+  // Celebrations: powder, places, share card rules, count-up (no DOM).
+  "tideline/outcome/celebration-core",
   // The legacy native palette the layout primitives default to (no DOM).
   "mobile",
 ];

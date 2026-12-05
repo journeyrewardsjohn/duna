@@ -63,6 +63,13 @@ are checkable; the essentials:
   Chips always contain their content with padding (test "10:30 PM").
 - **Motion** uses Rise, Rally and Cross. Nothing bounces, springs or scales on
   hover; entrances play once; only loaders and the live indicator loop.
+  **Celebration exception:** the moments listed in
+  `docs/design/celebrations.md` (a match won, a place on the podium, a league
+  won, a team made, a membership, a rating up, a booking or purchase
+  confirmed) may bloom and dissipate: a powder burst in Duna's gradients
+  (never Solar), a medal landing, a card rising, a number counting up. Each
+  plays once, never loops, never gates content, and reduced motion gets a
+  still frame. Everyday UI keeps the calm rules.
 - **No ornament.** No decorative illustration marks and no left-edge colour
   stripes as status indicators; use a small icon with a word.
 - **Club identity.** A club's own logo on the colour it chooses, a full-bleed
