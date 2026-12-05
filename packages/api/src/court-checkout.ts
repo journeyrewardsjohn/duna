@@ -2,6 +2,7 @@ import {
   appliedFees,
   availabilityAlerts,
   auditLog,
+  sharedBookingTerms,
   bookingPolicyAcceptances,
   courtBookingParticipants,
   courtBookings,
@@ -59,6 +60,15 @@ import { stableHash } from "./canonical";
 import { resolvePickupParticipantForCourtParticipant } from "./court-booking-roster-link";
 import { canonicalPublicWebUrl } from "./public-web-url";
 import { assertSubjectAuthority, createCourtHold } from "./commerce";
+import {
+  assertNoBalanceOwed,
+  loadSharedBookingSettings,
+  loadSharedBookingTerms,
+  releaseStaleShareOrder,
+  sharedPaymentOffer,
+  sharedBookingTermsRow,
+  type SharedPaymentOffer,
+} from "./services/shared-bookings/terms";
 import type { ApiActor } from "./context";
 import { ensureCourtBookingMatch } from "./database-repository";
 import { hasActiveDunaPlusMembership } from "./membership";
@@ -1091,7 +1101,7 @@ export async function createAvailabilityAlert(input: {
   };
 }
 
-async function checkoutResource(courtId: string) {
+export async function checkoutResource(courtId: string) {
   const row = (
     await getDatabase()
       .select({
@@ -1423,7 +1433,9 @@ export async function quoteCourtCheckout(input: {
   readonly paymentMode: "full" | "split";
   readonly participants: readonly CourtBookingInviteInput[];
   readonly now: Date;
-}): Promise<CourtCheckoutPricing> {
+}): Promise<
+  CourtCheckoutPricing & { readonly sharedPayment: SharedPaymentOffer }
+> {
   if (!process.env.DATABASE_URL) {
     throw new CourtCheckoutError(
       "DATABASE_REQUIRED",
@@ -1433,14 +1445,17 @@ export async function quoteCourtCheckout(input: {
   const subjectPersonId = input.subjectPersonId ?? input.actor.personId;
   await assertSubjectAuthority({ actor: input.actor, subjectPersonId });
   const resource = await checkoutResource(input.courtId);
-  venueWallTimeToUtc(input.localStartsAt, resource.timezone);
+  const quotedStartsAt = venueWallTimeToUtc(
+    input.localStartsAt,
+    resource.timezone,
+  );
   if (!resource.durationOptionsMinutes.includes(input.durationMinutes)) {
     throw new CourtCheckoutError(
       "INVALID_DURATION",
       "Choose one of the rental lengths configured by this venue.",
     );
   }
-  return priceCourtCheckout({
+  const quote = await priceCourtCheckout({
     resource,
     buyerPersonId: input.actor.personId,
     subjectPersonId,
@@ -1454,6 +1469,20 @@ export async function quoteCourtCheckout(input: {
     }).length,
     now: input.now,
   });
+  return {
+    ...quote,
+    sharedPayment: await sharedPaymentOffer({
+      organizationId: resource.organizationId,
+      ownerPersonId: input.actor.personId,
+      totalMinor: quote.totalMinor,
+      ownerShareMinor: quote.organizerShareMinor,
+      currency: quote.currency,
+      endsAt: new Date(
+        quotedStartsAt.getTime() + input.durationMinutes * 60_000,
+      ),
+      timeZone: resource.timezone,
+    }),
+  };
 }
 
 async function sendBookingInviteSms(input: {
@@ -1536,6 +1565,15 @@ export async function startCourtCheckout(input: {
   readonly inviteDelivery?: "duna" | "self";
   readonly expectedPayNowMinor: number;
   readonly expectedTotalMinor: number;
+  /**
+   * Shared payment only: the owner agreed, in the same confirmation, to be
+   * charged the shares still unpaid at the deadline, up to this cap (the
+   * amount the quote stated). Without it a booking cannot be shared.
+   */
+  readonly ownerGuarantee?: {
+    readonly accepted: boolean;
+    readonly capMinor: number;
+  };
   readonly policyAccepted: boolean;
   readonly policyFullScrollConfirmed: boolean;
   readonly successUrl: string;
@@ -1664,6 +1702,31 @@ export async function startCourtCheckout(input: {
     expectedPayNowMinor: input.expectedPayNowMinor,
     expectedTotalMinor: input.expectedTotalMinor,
   });
+  // A balance owed to this club (an unpaid shared booking) blocks new
+  // bookings here until it is cleared or waived.
+  await assertNoBalanceOwed({
+    personId: input.actor.personId,
+    organizationId: resource.organizationId,
+  });
+  const sharedSettings = await loadSharedBookingSettings(
+    resource.organizationId,
+  );
+  const shared =
+    input.paymentMode === "split" && quote.totalMinor > 0
+      ? sharedBookingTermsRow({
+          settings: sharedSettings,
+          ownerGuarantee: input.ownerGuarantee,
+          ownerPersonId: input.actor.personId,
+          organizationId: resource.organizationId,
+          totalMinor: quote.totalMinor,
+          ownerShareMinor: quote.organizerShareMinor,
+          currency: quote.currency,
+          endsAt,
+          timeZone: resource.timezone,
+          ipAddress: input.ipAddress,
+          now: input.now,
+        })
+      : undefined;
   const priced = {
     subtotalMinor: quote.subtotalMinor,
     fees: quote.consumerFees,
@@ -1698,8 +1761,9 @@ export async function startCourtCheckout(input: {
     idempotencyKey: input.idempotencyKey,
     requestId: input.requestId,
     ipAddress: input.ipAddress,
-    holdMinutes:
-      priced.totalMinor > 0 ? (input.paymentMode === "split" ? 120 : 35) : 10,
+    // The owner's own payment confirms a shared booking, so its hold is
+    // the same length as a booking paid in full.
+    holdMinutes: priced.totalMinor > 0 ? 35 : 10,
     now: input.now,
   });
   if (!hold.success || !hold.bookingId) {
@@ -1894,9 +1958,7 @@ export async function startCourtCheckout(input: {
     };
   }
 
-  const checkoutExpiresAt = new Date(
-    input.now.getTime() + (input.paymentMode === "split" ? 115 : 30) * 60_000,
-  );
+  const checkoutExpiresAt = new Date(input.now.getTime() + 30 * 60_000);
   const operatorProcessingFee = calculateOperatorProcessingFee({
     amountMinor: priced.subtotalMinor,
     currency: priced.currency,
@@ -2051,6 +2113,26 @@ export async function startCourtCheckout(input: {
           )),
     database.insert(courtBookingParticipants).values(participantRows),
     database.insert(bookingPolicyAcceptances).values(policyAcceptance),
+    ...(shared
+      ? [
+          database
+            .insert(sharedBookingTerms)
+            .values({ ...shared, bookingId: hold.bookingId }),
+          database.insert(auditLog).values({
+            organizationId: resource.organizationId,
+            actorPersonId: input.actor.personId,
+            actorType: "person",
+            action: "court-booking.owner_guarantee_accepted",
+            entityType: "court-booking",
+            entityId: hold.bookingId,
+            reason:
+              "The owner agreed to be charged any share still unpaid two hours after the booking ends, up to the stored cap.",
+            traceId: input.requestId,
+            ipAddress: input.ipAddress,
+            createdAt: input.now,
+          }),
+        ]
+      : []),
     database
       .update(courtBookings)
       .set({
@@ -2122,6 +2204,7 @@ export async function startCourtCheckout(input: {
           organizationCommissionRateBps: commissionPolicy.rateBps,
           connectedAccountId: resource.stripeAccountId!,
           idempotencyKey: input.idempotencyKey,
+          saveForOffSession: Boolean(shared),
         }),
         createMobilePaymentCustomerSession(customerId),
       ]);
@@ -2192,7 +2275,26 @@ export async function startCourtCheckout(input: {
       };
     }
 
+    let hostedCustomerId: string | undefined;
+    if (shared) {
+      // The owner's card is saved on their own payment customer.
+      hostedCustomerId = await getOrCreatePlayerStripeCustomer({
+        personId: buyer.id,
+        existingCustomerId: buyer.stripeCustomerId ?? undefined,
+        email: buyer.email ?? undefined,
+        displayName: buyer.displayName,
+      });
+      if (buyer.stripeCustomerId !== hostedCustomerId) {
+        await database
+          .update(people)
+          .set({ stripeCustomerId: hostedCustomerId, updatedAt: input.now })
+          .where(eq(people.id, buyer.id));
+      }
+    }
     const checkout = await createCourtCheckoutSession({
+      ...(hostedCustomerId
+        ? { saveForOffSession: { customerId: hostedCustomerId } }
+        : {}),
       orderId: orderId!,
       bookingId: hold.bookingId,
       personId: input.actor.personId,
@@ -2271,18 +2373,15 @@ export async function startCourtCheckout(input: {
         .update(courtBookingParticipants)
         .set({ status: "cancelled", updatedAt: input.now })
         .where(eq(courtBookingParticipants.orderId, orderId!)),
-      ...(input.paymentMode === "full"
-        ? [
-            database
-              .update(courtBookings)
-              .set({
-                status: "cancelled" as const,
-                holdExpiresAt: null,
-                updatedAt: input.now,
-              })
-              .where(eq(courtBookings.id, hold.bookingId)),
-          ]
-        : []),
+      // The owner's checkout could not start, so nothing holds the court.
+      database
+        .update(courtBookings)
+        .set({
+          status: "cancelled" as const,
+          holdExpiresAt: null,
+          updatedAt: input.now,
+        })
+        .where(eq(courtBookings.id, hold.bookingId)),
     ]);
     throw error;
   }
@@ -2392,8 +2491,21 @@ export function canAcceptCourtBookingInvite(input: {
   readonly participantStatus: string;
   readonly shareAmountMinor: number;
   readonly holdExpiresAt: Date | null;
+  /** Present for a booking made under the owner guarantee. */
+  readonly sharedTerms?: { readonly latePayUntil: Date };
   readonly now: Date;
 }): boolean {
+  if (input.sharedTerms && input.shareAmountMinor > 0) {
+    // The owner's payment confirmed the court; a share stays payable until
+    // the late window closes (a lapsed share checkout may be started again).
+    return (
+      input.bookingStatus === "confirmed" &&
+      ["invited", "accepted", "payment-pending", "cancelled"].includes(
+        input.participantStatus,
+      ) &&
+      input.now <= input.sharedTerms.latePayUntil
+    );
+  }
   if (input.participantStatus !== "invited") return false;
   if (input.bookingStatus === "confirmed" && input.shareAmountMinor === 0) {
     return true;
@@ -2408,6 +2520,9 @@ export function canAcceptCourtBookingInvite(input: {
 export async function startParticipantShareCheckout(input: {
   readonly actor: ApiActor;
   readonly inviteToken: string;
+  /** "native" returns a payment sheet instead of a hosted page. */
+  readonly paymentSurface?: "hosted" | "native";
+  readonly billingAddress?: NativeBillingAddress;
   readonly policyAccepted: boolean;
   readonly policyFullScrollConfirmed: boolean;
   readonly successUrl: string;
@@ -2437,6 +2552,9 @@ export async function startParticipantShareCheckout(input: {
   const booking = await database.query.courtBookings.findFirst({
     where: eq(courtBookings.id, participant.bookingId),
   });
+  const sharedTerms = booking
+    ? await loadSharedBookingTerms(booking.id)
+    : undefined;
   if (
     !booking ||
     !canAcceptCourtBookingInvite({
@@ -2445,6 +2563,7 @@ export async function startParticipantShareCheckout(input: {
       participantStatus: participant.status,
       shareAmountMinor: participant.shareAmountMinor,
       holdExpiresAt: booking.holdExpiresAt,
+      sharedTerms,
       now: input.now,
     })
   ) {
@@ -2744,6 +2863,14 @@ export async function startParticipantShareCheckout(input: {
     plan: commissionPolicy.effectivePlan,
     source: commissionPolicy.source,
   });
+  if (sharedTerms) {
+    // An earlier, unpaid attempt at this share is made unpayable first, so
+    // one share can never be paid twice.
+    await releaseStaleShareOrder({ participant, now: input.now });
+  }
+  const paymentSurface = sharedTerms
+    ? (input.paymentSurface ?? "hosted")
+    : "hosted";
   const orderId = crypto.randomUUID();
   const orderItemId = crypto.randomUUID();
   const checkoutExpiresAt = new Date(input.now.getTime() + 30 * 60_000);
@@ -2762,7 +2889,7 @@ export async function startParticipantShareCheckout(input: {
       idempotencyKey: input.idempotencyKey,
       checkoutIpAddress: input.ipAddress,
       checkoutUserAgent: input.userAgent,
-      checkoutSurface: "hosted",
+      checkoutSurface: paymentSurface,
       expiresAt: checkoutExpiresAt,
     }),
     database.insert(orderItems).values({
@@ -2846,26 +2973,142 @@ export async function startParticipantShareCheckout(input: {
         updatedAt: input.now,
       })
       .where(eq(courtBookingParticipants.id, participant.id)),
-    database.insert(bookingPolicyAcceptances).values({
-      acceptanceKey: stableHash({
+    database
+      .insert(bookingPolicyAcceptances)
+      .values({
+        acceptanceKey: stableHash({
+          bookingId: booking.id,
+          subjectPersonId: participant.personId ?? input.actor.personId,
+          acceptedByPersonId: input.actor.personId,
+          policyHash,
+        }),
         bookingId: booking.id,
         subjectPersonId: participant.personId ?? input.actor.personId,
         acceptedByPersonId: input.actor.personId,
-        policyHash,
-      }),
-      bookingId: booking.id,
-      subjectPersonId: participant.personId ?? input.actor.personId,
-      acceptedByPersonId: input.actor.personId,
-      policyTitle: policy.title,
-      documentText: policy.markdown,
-      documentTextHash: policyHash,
-      fullScrollConfirmed: input.policyFullScrollConfirmed,
-      ipAddress: input.ipAddress,
-      acceptedAt: input.now,
-      createdAt: input.now,
-    }),
+        policyTitle: policy.title,
+        documentText: policy.markdown,
+        documentTextHash: policyHash,
+        fullScrollConfirmed: input.policyFullScrollConfirmed,
+        ipAddress: input.ipAddress,
+        acceptedAt: input.now,
+        createdAt: input.now,
+      })
+      // A second attempt at the same share accepts the same policy again.
+      .onConflictDoNothing({ target: bookingPolicyAcceptances.acceptanceKey }),
   ]);
   try {
+    const shareApplicationFeeMinor = Math.min(
+      shareAmountMinor,
+      feeTotalMinor +
+        processingFee.amountMinor +
+        organizationCommissionFee.amountMinor,
+    );
+    if (paymentSurface === "native") {
+      const automaticTaxEnabled = automaticTaxEnabledInCurrentStripeMode(
+        resource.stripeTaxEnabled,
+      );
+      const customerId = await getOrCreatePlayerStripeCustomer({
+        personId: actorPerson.id,
+        existingCustomerId: actorPerson.stripeCustomerId ?? undefined,
+        email: actorPerson.email ?? undefined,
+        displayName: actorPerson.displayName,
+      });
+      if (actorPerson.stripeCustomerId !== customerId) {
+        await database
+          .update(people)
+          .set({ stripeCustomerId: customerId, updatedAt: input.now })
+          .where(eq(people.id, actorPerson.id));
+      }
+      let tax: NativeTaxCalculation | undefined;
+      if (automaticTaxEnabled) {
+        await ensureCustomerTaxLocation({
+          customerId,
+          billingAddress: input.billingAddress,
+        });
+        tax = await calculateNativePaymentTax({
+          customerId,
+          currency: currencyCode(booking.currency) ?? resource.currency,
+          lines: [
+            {
+              reference: orderId,
+              amountMinor: shareAmountMinor,
+              stripeTaxCode: STRIPE_TAX_CODES.singleUseFacilityAccess,
+            },
+          ],
+        });
+        await database
+          .update(orderTaxContexts)
+          .set({
+            stripeTaxCalculationId: tax.calculationId,
+            taxAmountMinor: tax.taxMinor,
+          })
+          .where(eq(orderTaxContexts.orderId, orderId));
+      }
+      const [paymentIntent, customerSessionClientSecret] = await Promise.all([
+        createCourtBookingPaymentIntent({
+          charge: { tax },
+          orderId,
+          bookingId: booking.id,
+          personId: input.actor.personId,
+          customerId,
+          customerEmail: actorPerson.email ?? undefined,
+          description: `${resource.venueName} · ${resource.courtName} · your share`,
+          amountMinor: shareAmountMinor,
+          currency: booking.currency,
+          applicationFeeMinor: shareApplicationFeeMinor,
+          organizationCommissionMinor: organizationCommissionFee.amountMinor,
+          organizationCommissionRateBps: commissionPolicy.rateBps,
+          connectedAccountId: resource.stripeAccountId,
+          idempotencyKey: input.idempotencyKey,
+        }),
+        createMobilePaymentCustomerSession(customerId),
+      ]);
+      await database
+        .update(orders)
+        .set({
+          stripePaymentIntentId: paymentIntent.id,
+          expiresAt: checkoutExpiresAt,
+          updatedAt: input.now,
+        })
+        .where(eq(orders.id, orderId));
+      return {
+        mode: "stripe",
+        bookingId: booking.id,
+        bookingStatus: "confirmed",
+        paymentMode: "split",
+        paymentSheet: {
+          publishableKey: getStripePublishableKey(),
+          paymentIntentId: paymentIntent.id,
+          paymentIntentClientSecret: paymentIntent.clientSecret,
+          customerId,
+          customerSessionClientSecret,
+        },
+        charge: {
+          lines: [
+            {
+              label: `${resource.venueName} · ${resource.courtName} · your share`,
+              amountMinor: shareAmountMinor,
+            },
+          ],
+          taxMinor: tax?.taxMinor ?? 0,
+          totalMinor: tax?.totalMinor ?? shareAmountMinor,
+          currency: currencyCode(booking.currency) ?? "USD",
+        },
+        expiresAt: checkoutExpiresAt.toISOString(),
+        startsAt: booking.startsAt.toISOString(),
+        endsAt: booking.endsAt.toISOString(),
+        alternatives: [],
+        pricing: {
+          subtotalMinor,
+          feeTotalMinor,
+          totalMinor: booking.totalAmountMinor,
+          payNowMinor: shareAmountMinor,
+          currency: currencyCode(booking.currency) ?? "USD",
+          rateUnitMinutes: resource.rateUnitMinutes,
+        },
+        policy,
+      };
+    }
     const checkout = await createCourtCheckoutSession({
       orderId,
       bookingId: booking.id,
@@ -2904,20 +3147,24 @@ export async function startParticipantShareCheckout(input: {
           updatedAt: input.now,
         })
         .where(eq(orders.id, orderId)),
-      database
-        .update(courtBookings)
-        .set({
-          holdExpiresAt: new Date(
-            new Date(checkout.expiresAt).getTime() + 5 * 60_000,
-          ),
-          updatedAt: input.now,
-        })
-        .where(eq(courtBookings.id, booking.id)),
+      ...(sharedTerms
+        ? []
+        : [
+            database
+              .update(courtBookings)
+              .set({
+                holdExpiresAt: new Date(
+                  new Date(checkout.expiresAt).getTime() + 5 * 60_000,
+                ),
+                updatedAt: input.now,
+              })
+              .where(eq(courtBookings.id, booking.id)),
+          ]),
     ]);
     return {
       mode: "stripe",
       bookingId: booking.id,
-      bookingStatus: "held",
+      bookingStatus: sharedTerms ? "confirmed" : "held",
       paymentMode: "split",
       checkoutSessionId: checkout.id,
       checkoutUrl: checkout.url,
@@ -3002,6 +3249,7 @@ export async function loadCourtBookingInvite(inviteToken: string) {
       "The invited court booking is incomplete.",
     );
   }
+  const sharedTerms = await loadSharedBookingTerms(booking.id);
   return {
     bookingId: booking.id,
     inviteToken,
@@ -3038,8 +3286,18 @@ export async function loadCourtBookingInvite(inviteToken: string) {
       participantStatus: participant.status,
       shareAmountMinor: participant.shareAmountMinor,
       holdExpiresAt: booking.holdExpiresAt,
+      sharedTerms,
       now: new Date(),
     }),
+    // Present for a booking under the owner guarantee: the deadline (shown
+    // in the venue's time zone) and what happens then.
+    sharedPayment: sharedTerms
+      ? {
+          shareDeadlineAt: sharedTerms.shareDeadlineAt.toISOString(),
+          latePayUntil: sharedTerms.latePayUntil.toISOString(),
+          afterDeadline: sharedTerms.shareDeadlineAt <= new Date(),
+        }
+      : undefined,
   };
 }
 

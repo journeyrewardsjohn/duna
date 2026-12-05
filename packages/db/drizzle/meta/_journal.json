@@ -995,6 +995,13 @@
       "when": 1796508784249,
       "tag": "0141_money_refund_records",
       "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796512367004,
+      "tag": "0142_shared_bookings",
+      "breakpoints": true
     }
   ]
 }

@@ -13400,3 +13400,6 @@ export * from "./schema/platform-secrets";
 export * from "./schema/connect";
 // TEAMS-A: tryouts, program teams, results (the reveal), changes, notices.
 export * from "./schema/training-teams";
+// SPLIT: shared court bookings (owner guarantee, settlement), join requests
+// outside a Sand Rating range, and open-match court holds.
+export * from "./schema/shared-bookings";

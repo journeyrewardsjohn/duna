@@ -43,6 +43,7 @@ import {
 } from "@duna/core";
 import { and, asc, eq, gt, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import { refundUnappliedPayment } from "./automatic-refunds";
+import { afterSharedBookingPayment } from "./services/shared-bookings/settlement";
 import {
   releaseMembershipFollowOnOrders,
   settleMembershipFollowOnOrders,
@@ -1726,6 +1727,12 @@ export async function projectSucceededOrderPayment(input: {
   await ensureCourtBookingMatchForOrder({
     orderId: order.id,
     requestId: input.traceId,
+    now: input.occurredAt,
+  });
+  // Shared bookings: the owner's share starts the reminders; an invited
+  // share or the settlement order brings the settlement up to date.
+  await afterSharedBookingPayment({
+    orderId: order.id,
     now: input.occurredAt,
   });
   const operatorCollectionId =
