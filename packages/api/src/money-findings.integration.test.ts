@@ -409,3 +409,188 @@ describe("F3: a court payment after the hold lapsed", () => {
     ).toEqual([{ status: "succeeded" }]);
   });
 });
+
+describe("G2: refunds", () => {
+  async function paidOrder() {
+    const orderId = crypto.randomUUID();
+    const paymentId = crypto.randomUUID();
+    const intentId = nextId("pi_paid");
+    await pg.query(
+      `INSERT INTO orders (id, organization_id, buyer_person_id, status, currency, subtotal_minor, total_minor, idempotency_key, stripe_payment_intent_id)
+       VALUES ($1, $2, $3, 'paid', 'USD', 10000, 10000, $4, $5)`,
+      [orderId, org, buyer, nextId("paid"), intentId],
+    );
+    await pg.query(
+      `INSERT INTO payments (id, order_id, method, amount_minor, currency, status, stripe_payment_intent_id, stripe_charge_id)
+       VALUES ($1, $2, 'stripe-checkout', 10000, 'USD', 'succeeded', $3, $4)`,
+      [paymentId, orderId, intentId, `ch_${intentId}`],
+    );
+    await pg.query(
+      `INSERT INTO payment_fund_schedules (organization_id, order_id, payment_id, policy_name, policy_mode, gross_minor, net_minor, currency, status)
+       VALUES ($1, $2, $3, 'Standard', 'non-refundable', 10000, 10000, 'USD', 'held')`,
+      [org, orderId, paymentId],
+    );
+    return { orderId, intentId };
+  }
+  const staff = () => ({
+    personId: academy.owner,
+    displayName: "Owner",
+    roles: ["owner"] as const,
+    organizationId: org,
+    scopes: [],
+    ageBand: "adult" as const,
+    isDemo: false,
+  });
+  async function fund(orderId: string) {
+    return (
+      await rows<{ refunded_minor: number; status: string }>(
+        "select refunded_minor, status from payment_fund_schedules where order_id = $1",
+        [orderId],
+      )
+    )[0]!;
+  }
+  function refundEvent(
+    refundId: string,
+    intentId: string,
+    amount: number,
+    status: string,
+    recordId?: string,
+  ) {
+    return {
+      id: refundId,
+      object: "refund",
+      amount,
+      currency: "usd",
+      payment_intent: intentId,
+      status,
+      metadata: recordId ? { dunaRefundRecordId: recordId } : {},
+    };
+  }
+
+  it("G2: staff refund 40 of a 100 order; the processor sends refund.created and refund.updated: the fund shows 40, not 80, and the record is written before the processor is asked", async () => {
+    const { refundOrganizationOrder } = await import("./catalog-service");
+    const { orderId, intentId } = await paidOrder();
+    fake.state.refundStatus = "pending";
+    const create = (
+      fake.client as { refunds: { create: (...args: unknown[]) => unknown } }
+    ).refunds.create;
+    let pendingBeforeCall = 0;
+    (fake.client as { refunds: { create: unknown } }).refunds.create = async (
+      ...args: unknown[]
+    ) => {
+      pendingBeforeCall = (
+        await rows(
+          "select 1 from refund_records where order_id = $1 and status = 'pending'",
+          [orderId],
+        )
+      ).length;
+      return create(...args);
+    };
+    const result = await refundOrganizationOrder({
+      actor: staff() as never,
+      orderId,
+      amountMinor: 4000,
+      disposition: "original-payment",
+      reason: "Partial refund",
+      requestId: "refund-request-1",
+      now,
+    });
+    expect(pendingBeforeCall).toBe(1);
+    const [record] = await rows<{ id: string; stripe_refund_id: string }>(
+      "select id, stripe_refund_id from refund_records where order_id = $1",
+      [orderId],
+    );
+    expect(record?.id).toBe(result.id);
+    const refundId = record!.stripe_refund_id;
+
+    await deliver(
+      "refund.created",
+      refundEvent(refundId, intentId, 4000, "pending", record!.id),
+    );
+    await deliver(
+      "refund.updated",
+      refundEvent(refundId, intentId, 4000, "succeeded", record!.id),
+    );
+    // Replays, and the older "created" event arriving last.
+    await deliver(
+      "refund.updated",
+      refundEvent(refundId, intentId, 4000, "succeeded", record!.id),
+    );
+    await deliver(
+      "refund.created",
+      refundEvent(refundId, intentId, 4000, "pending", record!.id),
+      new Date(now.getTime() - 60_000),
+    );
+    expect(await fund(orderId)).toEqual({
+      refunded_minor: 4000,
+      status: "partially-refunded",
+    });
+    expect(
+      await rows<{ status: string }>(
+        "select status from refund_records where id = $1",
+        [record!.id],
+      ),
+    ).toEqual([{ status: "succeeded" }]);
+
+    // A second partial refund adds up; a failed third one does not count.
+    await deliver(
+      "refund.created",
+      refundEvent("re_dashboard", intentId, 3000, "succeeded"),
+    );
+    await deliver(
+      "refund.failed",
+      refundEvent("re_failed", intentId, 2000, "failed"),
+    );
+    expect(await fund(orderId)).toEqual({
+      refunded_minor: 7000,
+      status: "partially-refunded",
+    });
+  });
+
+  it("G2: a crash after the processor call: the retried request resumes the same refund and records it once", async () => {
+    const { refundOrganizationOrder } = await import("./catalog-service");
+    const { orderId } = await paidOrder();
+    const input = {
+      actor: staff() as never,
+      orderId,
+      amountMinor: 4000,
+      disposition: "original-payment" as const,
+      reason: "Partial refund",
+      requestId: "refund-request-crash",
+      now,
+    };
+    // The processor refunds, then the function dies before recording it.
+    const update = db.update.bind(db);
+    let failOnce = true;
+    (db as { update: unknown }).update = (table: unknown) => {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error("crash after the processor call");
+      }
+      return update(table as never);
+    };
+    await expect(refundOrganizationOrder(input)).rejects.toThrow("crash");
+    (db as { update: unknown }).update = update;
+    expect(
+      await rows<{ status: string }>(
+        "select status from refund_records where order_id = $1",
+        [orderId],
+      ),
+    ).toEqual([{ status: "pending" }]);
+    await refundOrganizationOrder(input);
+    await refundOrganizationOrder(input);
+    expect(fake.callsTo("refunds.create")).toHaveLength(1);
+    expect(
+      await rows<{ status: string }>(
+        "select status from refund_records where order_id = $1",
+        [orderId],
+      ),
+    ).toEqual([{ status: "succeeded" }]);
+    expect(
+      await rows<{ status: string }>(
+        "select status from orders where id = $1",
+        [orderId],
+      ),
+    ).toEqual([{ status: "partially-refunded" }]);
+  });
+});

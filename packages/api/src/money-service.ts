@@ -16,6 +16,8 @@ import {
   payments,
   payouts,
   people,
+  processorRefunds,
+  refundRecords,
   registrations,
   sessions,
   stripeTransactionLinks,
@@ -31,9 +33,11 @@ import {
   inArray,
   isNotNull,
   lte,
+  ne,
   or,
   sql,
 } from "drizzle-orm";
+import { refundRecordStatus } from "./automatic-refunds";
 import type { OrganizationMoneyWorkspace } from "./contracts";
 import type { ApiActor } from "./context";
 import { ensureLedgerAccount } from "./catalog-service";
@@ -1801,18 +1805,76 @@ export async function synchronizeMoneyPayout(input: {
   ]);
 }
 
+/**
+ * A `refund.*` event (FINDINGS G2). The processor's own statement for that
+ * refund id (amount and status) is stored once per refund, newest event
+ * wins; the payment's refunded total is then the sum of its refunds that are
+ * pending or succeeded. Repeated, reordered and failed-refund events never
+ * add to it, partial refunds add up, and a refund Duna started resolves its
+ * pending record.
+ */
 export async function synchronizeMoneyRefund(input: {
   readonly object: Readonly<Record<string, unknown>>;
   readonly now: Date;
 }): Promise<void> {
+  const refundId =
+    typeof input.object.id === "string" ? input.object.id : undefined;
   const paymentIntentId =
     typeof input.object.payment_intent === "string"
       ? input.object.payment_intent
       : undefined;
   const amount =
     typeof input.object.amount === "number" ? input.object.amount : 0;
-  if (!paymentIntentId || amount <= 0) return;
+  if (!refundId || !paymentIntentId || amount < 0) return;
+  const processorStatus =
+    typeof input.object.status === "string" ? input.object.status : "pending";
+  const status = refundRecordStatus(processorStatus);
+  const currency =
+    typeof input.object.currency === "string"
+      ? input.object.currency.toUpperCase()
+      : "USD";
   const database = getDatabase();
+  await database.execute(sql`
+    INSERT INTO processor_refunds (stripe_refund_id, stripe_payment_intent_id, amount_minor, currency, status, stated_at)
+    VALUES (${refundId}, ${paymentIntentId}, ${amount}, ${currency}, ${status}, ${input.now}::timestamptz)
+    ON CONFLICT (stripe_refund_id) DO UPDATE
+      SET amount_minor = excluded.amount_minor,
+          status = excluded.status,
+          stated_at = excluded.stated_at,
+          updated_at = now()
+      WHERE excluded.stated_at > processor_refunds.stated_at
+         OR (excluded.stated_at = processor_refunds.stated_at
+             AND processor_refunds.status = 'pending')
+  `);
+  const stated = await database.query.processorRefunds.findFirst({
+    where: eq(processorRefunds.stripeRefundId, refundId),
+  });
+  const metadata = input.object.metadata as
+    Readonly<Record<string, unknown>> | undefined;
+  const dunaRefundRecordId =
+    typeof metadata?.dunaRefundRecordId === "string"
+      ? metadata.dunaRefundRecordId
+      : undefined;
+  const statedStatus = refundRecordStatus(stated?.status);
+  await database
+    .update(refundRecords)
+    .set({
+      stripeRefundId: refundId,
+      status: statedStatus,
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        dunaRefundRecordId
+          ? or(
+              eq(refundRecords.id, dunaRefundRecordId),
+              eq(refundRecords.stripeRefundId, refundId),
+            )
+          : eq(refundRecords.stripeRefundId, refundId),
+        eq(refundRecords.disposition, "original-payment"),
+        ne(refundRecords.status, "reversed"),
+      ),
+    );
   const payment = await database.query.payments.findFirst({
     where: eq(payments.stripePaymentIntentId, paymentIntentId),
   });
@@ -1830,13 +1892,36 @@ export async function synchronizeMoneyRefund(input: {
       : eq(paymentFundSchedules.orderId, order.id),
   });
   if (!fund) return;
-  const refundedMinor = Math.min(fund.netMinor, fund.refundedMinor + amount);
+  const [total] = await database
+    .select({
+      amount: sql<number>`coalesce(sum(${processorRefunds.amountMinor}), 0)::bigint`,
+    })
+    .from(processorRefunds)
+    .where(
+      and(
+        eq(processorRefunds.stripePaymentIntentId, paymentIntentId),
+        inArray(processorRefunds.status, ["pending", "succeeded"]),
+      ),
+    );
+  const refundedMinor = Math.min(fund.netMinor, Number(total?.amount ?? 0));
+  const unrefundedStatus =
+    fund.availableAt && fund.availableAt <= input.now
+      ? "available"
+      : fund.processorAvailableAt && fund.processorAvailableAt <= input.now
+        ? "held"
+        : "pending-clearance";
   await database
     .update(paymentFundSchedules)
     .set({
       refundedMinor,
       status:
-        refundedMinor >= fund.netMinor ? "refunded" : "partially-refunded",
+        refundedMinor >= fund.netMinor
+          ? "refunded"
+          : refundedMinor > 0
+            ? "partially-refunded"
+            : fund.status === "refunded" || fund.status === "partially-refunded"
+              ? unrefundedStatus
+              : fund.status,
       updatedAt: input.now,
     })
     .where(eq(paymentFundSchedules.id, fund.id));

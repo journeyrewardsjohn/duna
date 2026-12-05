@@ -44,11 +44,11 @@
 1. Load order (must belong to the actor's organisation), credit applications, fulfilment, catalogue item.
 2. Validate amount; sum earlier `pending`/`succeeded` refunds; reject if over the total.
 3. Credit pack: must be a full refund, `assertUnusedCreditPackIsRefundable`.
-4. `refundPayment` (Stripe).
-5. If Stripe says failed: insert `refund_records` (failed) + audit; return.
+4. Write `refund_records` as `pending` with idempotency key `order-refund:<org>:<request>` (a retried request resumes it), then `refundPayment` with that key and the record id in the refund metadata; store the refund id and status (fixed G2).
+5. If Stripe says failed: the record is `failed`; audit; return.
 6. Credit pack: `reverseUnusedCreditPackGrant`.
 7. Journal: `postFullCatalogOrderReversal` for a first full refund, else `postMoneyRefundJournal`.
-8. One batch: insert `refund_records`, set `orders.status`, set fulfilment `refunded` (full only), audit.
+8. One batch: link the journal to the record, set `orders.status`, set fulfilment `refunded` (full only), audit.
 
 Stripe is called at step 4; the database record is step 8. No transaction spans them.
 
@@ -110,9 +110,9 @@ One refund record created `requested` before the Stripe call (so a crash is visi
 
 ## Gaps and risks noticed
 
-1. Money leaves before the record exists. A crash or thrown error between step 4 and step 8 (the journal step can throw) leaves a Stripe refund with no `refund_records` row and an order still `paid`. A retry with a new request id passes the sum check and refunds again up to the Stripe limit. Money loss. Confirmed in code (ordering); crash is possible.
-2. `pending` refunds are never resolved: `synchronizeMoneyRefund` does not read or write `refund_records`. A refund that later fails at the bank stays `pending`, still counts against the refundable balance, and the order stays `refunded`. Wrong result. Confirmed in code.
-3. `synchronizeMoneyRefund` adds the refund amount on every `refund.*` event (dedup is per event id, not per refund id), so `refund.created` + `refund.updated` double-count, and a `refund.failed` is counted as money refunded. Wrong result in club balances. Confirmed in code.
+1. **Fixed (G2).** The record is written as `pending` before the processor is asked; a crash is resumed by the same key and never refunds twice. Test: `money-findings.integration.test.ts` "G2: a crash after the processor call…". Before: money left before the record existed. A crash or thrown error between step 4 and step 8 (the journal step can throw) leaves a Stripe refund with no `refund_records` row and an order still `paid`. A retry with a new request id passes the sum check and refunds again up to the Stripe limit. Money loss. Confirmed in code (ordering); crash is possible.
+2. **Fixed (G2).** The refund webhook resolves a Duna record (by the record id in the refund's metadata, or the refund id). Before: `pending` refunds were never resolved: `synchronizeMoneyRefund` does not read or write `refund_records`. A refund that later fails at the bank stays `pending`, still counts against the refundable balance, and the order stays `refunded`. Wrong result. Confirmed in code.
+3. **Fixed (G2).** `synchronizeMoneyRefund` stores the processor's amount and status per refund id in `processor_refunds` (newest event wins) and sets the fund's refunded total to the sum of that payment's pending and succeeded refunds: replays and `refund.failed` change nothing, partial refunds add up. Test: "G2: staff refund 40 of a 100 order…". Before: it added the refund amount on every `refund.*` event (dedup is per event id, not per refund id), so `refund.created` + `refund.updated` double-count, and a `refund.failed` is counted as money refunded. Wrong result in club balances. Confirmed in code.
 4. A refund made in the Stripe dashboard changes only the fund schedule: order, fulfilment, registration and `refund_records` are untouched. Surfaces disagree. Confirmed in code.
 5. Player cancels a paid court: `cancelPlayerBooking` sets the booking `cancelled` and returns `review-required`; no refund is attempted even though the booking stores `policy_snapshot.refundBeforeHours`, and no staff task is created. Stuck user. Confirmed in code.
 6. `cancelPlayerBooking` swallows a refund error (`catch {}`) and reports `review-required`; nothing is logged or queued. Stuck. Confirmed in code.
