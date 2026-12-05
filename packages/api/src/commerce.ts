@@ -516,10 +516,20 @@ export async function evaluatePickupParticipant(input: {
             inArray(pickupParticipants.status, ["confirmed", "checked-in"]),
           ),
         });
+  // A request to join from outside the Sand Rating range that the owner (or
+  // two confirmed players) approved lets that person in, on a private match
+  // too (docs/product/shared-bookings.md, section B).
+  const { hasApprovedJoinRequest } =
+    await import("./services/shared-bookings/join-requests");
+  const approvedToJoin = await hasApprovedJoinRequest({
+    pickupSessionId: pickup.id,
+    personId: authority.person.id,
+  });
   if (
     pickup.visibility !== "public" &&
     pickup.hostPersonId !== input.actor.personId &&
-    !actorParticipation
+    !actorParticipation &&
+    !approvedToJoin
   ) {
     throw new CommerceError(
       "PICKUP_NOT_JOINABLE",
@@ -570,10 +580,13 @@ export async function evaluatePickupParticipant(input: {
       `A ${pickup.ratingMaximum.toFixed(2)} maximum Sand Rating applies.`,
     );
   }
-  if (reasons.length > 0) {
+  if (reasons.length > 0 && !approvedToJoin) {
     throw new CommerceError("INELIGIBLE", reasons.join(" "), {
       reasons,
       rating: display,
+      // Clients offer "Request to join" instead of a dead end.
+      canRequestToJoin:
+        pickup.status === "active" && pickup.startsAt > input.now,
     });
   }
   return {
