@@ -7,15 +7,15 @@ Stripe sandbox.
 
 ## Environment map
 
-| | Production | Staging |
-| --- | --- | --- |
-| Web | `duna.coach` (Vercel `duna-web`, Production) | `staging.duna.coach` (custom environment `staging`) |
-| HQ | `hq.duna.coach` (Vercel `duna-hq`, Production) | `staging-hq.duna.coach` (custom environment `staging`) |
-| Deploys from | `main` | the `staging` branch |
-| Database | Neon `duna` / `duna-production` | Neon `duna` / `duna-staging` (copied from production on 4 Dec 2026, before cutover) |
-| WorkOS | Production env, app "Duna Production" `client_01M91CX38CD3JXR9C8HXFH6B89` | Staging env, app "Duna HQ Default" `client_01KYZD6CFHPKW2C43JMF1GKQDN` |
-| Stripe | live keys, live Connect accounts | sandbox keys, sandbox Connect accounts |
-| Native builds | `testflight`, `production` profiles | `development`, `preview`, `preview-simulator` profiles |
+|               | Production                                                                | Staging                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web           | `duna.coach` (Vercel `duna-web`, Production)                              | `staging.duna.coach` (custom environment `staging`)                                                                                                                       |
+| HQ            | `hq.duna.coach` (Vercel `duna-hq`, Production)                            | `staging-hq.duna.coach` (custom environment `staging`)                                                                                                                    |
+| Deploys from  | `main`                                                                    | the `staging` branch                                                                                                                                                      |
+| Database      | Neon `duna` / `duna-production`                                           | Neon `duna` / `duna-staging` (copied from production on 4 Dec 2026, before cutover)                                                                                       |
+| WorkOS        | Production env, app "Duna Production" `client_01M91CX38CD3JXR9C8HXFH6B89` | Staging env, app "Duna HQ Default" `client_01KYZD6CFHPKW2C43JMF1GKQDN`                                                                                                    |
+| Stripe        | live account `acct_1TyxUFEm0gOLDnIs`, live Connect                        | sandbox "Beach Elite Volleyball LLC sandbox" `acct_1TyxULIHZooZ8OZZ`; its webhook `we_1TzdmXIHZooZ8OZZyd7uOl0P` points at `https://staging.duna.coach/api/stripe/webhook` |
+| Native builds | `testflight`, `production` profiles                                       | `development`, `preview`, `preview-simulator` profiles                                                                                                                    |
 
 The staging custom environment shares the provider credentials that are not
 mode-specific (AI Gateway, R2, Blob, Mux, LiveKit, APNs, Wallet, Resend,
@@ -38,19 +38,24 @@ domain is verified). Passkeys are bound to this domain. Google and
 Apple sign-in need Duna's own OAuth credentials in production (staging uses
 WorkOS demo credentials).
 
-Organizations were created with `external_id` = Duna `organizations.id`;
-the three club admins were created with `external_id` = Duna `people.id` and
-no password. People re-link to their Duna record on first sign-in through
+Organizations were created with `external_id` = Duna `organizations.id`,
+which `resolveWorkOSOrganization` also uses to re-link a club; the owner was
+created with `external_id` = Duna `people.id` and no password. People re-link to their Duna record on first sign-in through
 `resolveWorkOSPerson` (WorkOS user id, then external id, then email). Players
 need nothing.
 
-| Club | Staging org | Production org | WorkOS member |
-| --- | --- | --- | --- |
-| Beach Elite VB Academy | `org_01KYZJXEWEN1WSN4NDX3N0ZSW4` | `org_01M91E31EWQYJH8HP50SY3JW2Y` | john@beachelite.org, admin |
-| Phil Dalhausser Beach Volleyball Academy (11 Aug) | `org_01KZRNM3E5KEW0VCNJXF3EHD4T` | `org_01M91E3KVV64BHPM3HRQYXGM1P` | john@beachelite.org, admin |
-| Duna | `org_01M0AJ7ZP2C61B7KEM4G9V8WEC` | `org_01M91E3ZT1YR44NR9AV3ZTBSY3` | john@beachelite.org, member |
-| Phil Dalhausser Beach Volleyball Academy (18 Aug) | `org_01M0B6ZNHT8Z6HZ39356J3J097` | `org_01M91E4C10WX8VXP04SCCGMD7T` | hey@pdbva.com, admin |
-| Coach Sutton Elite Skills | `org_01M0ZE7Z839NBD8BW0CBX1TXGX` | `org_01M91E4NT5HX2JB5H2SJW15GYD` | coachsutton@gmail.com, admin |
+| Organization                                            | Staging org                      | Production org                   | WorkOS member               |
+| ------------------------------------------------------- | -------------------------------- | -------------------------------- | --------------------------- |
+| Beach Elite VB Academy                                  | `org_01KYZJXEWEN1WSN4NDX3N0ZSW4` | `org_01M91E31EWQYJH8HP50SY3JW2Y` | john@beachelite.org, admin  |
+| Duna (platform workspace, `system_key = duna-platform`) | `org_01M0AJ7ZP2C61B7KEM4G9V8WEC` | `org_01M91E3ZT1YR44NR9AV3ZTBSY3` | john@beachelite.org, member |
+
+Owner decision, 5 December 2026: only Beach Elite moves to production. The
+two Phil Dalhausser Beach Volleyball Academy rows and Coach Sutton Elite
+Skills were not fully set up and have no production WorkOS organization; the
+cutover clears their staging WorkOS ids. The platform workspace stays because
+super-admin provisioning adds people to it in WorkOS
+(`super-admin-people-service.ts`). Staff and players reach Beach Elite through
+their Duna membership; only the owner needs a WorkOS membership.
 
 ## Cutover steps
 
@@ -62,7 +67,7 @@ switches until step 5.
    add the production values: `WORKOS_CLIENT_ID`
    (`client_01M91CX38CD3JXR9C8HXFH6B89`), `WORKOS_API_KEY` (Production
    environment key), a new `WORKOS_COOKIE_PASSWORD` (`openssl rand -base64
-   32`), `STRIPE_SECRET_KEY` (`sk_live_`, not `rk_live_`),
+32`), `STRIPE_SECRET_KEY` (`sk_live_`, not `rk_live_`),
    `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (`pk_live_`). Set `NEXT_PUBLIC_APP_URL`
    to `https://duna.coach` (it reads `https://duna-web.vercel.app` today).
 2. **Owner, Stripe live:** create two webhook endpoints at
@@ -85,6 +90,7 @@ switches until step 5.
 
    The JSON it prints has price ids only. Set each `environment` entry in
    both projects' Production (they replace the sandbox ids there).
+
 4. **Database, production branch, one transaction:** run the SQL below with
    the printed Premium price ids filled in.
 5. **Redeploy** `duna-hq` and `duna-web` Production.
@@ -103,12 +109,13 @@ begin;
 update organizations o set workos_organization_id = m.prod
 from (values
   ('org_01KYZJXEWEN1WSN4NDX3N0ZSW4','org_01M91E31EWQYJH8HP50SY3JW2Y'),
-  ('org_01KZRNM3E5KEW0VCNJXF3EHD4T','org_01M91E3KVV64BHPM3HRQYXGM1P'),
-  ('org_01M0AJ7ZP2C61B7KEM4G9V8WEC','org_01M91E3ZT1YR44NR9AV3ZTBSY3'),
-  ('org_01M0B6ZNHT8Z6HZ39356J3J097','org_01M91E4C10WX8VXP04SCCGMD7T'),
-  ('org_01M0ZE7Z839NBD8BW0CBX1TXGX','org_01M91E4NT5HX2JB5H2SJW15GYD')
+  ('org_01M0AJ7ZP2C61B7KEM4G9V8WEC','org_01M91E3ZT1YR44NR9AV3ZTBSY3')
 ) as m(staging, prod)
 where o.workos_organization_id = m.staging;
+-- Clubs that stay behind: no production WorkOS organization.
+update organizations set workos_organization_id = null
+where workos_organization_id in ('org_01KZRNM3E5KEW0VCNJXF3EHD4T',
+  'org_01M0B6ZNHT8Z6HZ39356J3J097', 'org_01M0ZE7Z839NBD8BW0CBX1TXGX');
 
 -- Stripe: drop sandbox object ids; live ones are created on demand.
 update organizations set
