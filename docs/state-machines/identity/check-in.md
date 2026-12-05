@@ -66,7 +66,7 @@ Pass: `active` → `revoked` (row kept; a new `active` row is issued). Code fres
 
 ### The window rule (exact)
 
-`checkInWindowState`: open iff `startsAt - opensMinutesBefore <= at <= endsAt + closesMinutesAfterEnd` (both ends included); earlier is `too-early`, later is `too-late`. `at` is the device's scan time from the request, accepted when `now - 24 h <= at <= now + 5 min` (`assertScanTime`). A coach's arrival has no window (local day).
+`checkInWindowState`: open iff `startsAt - opensMinutesBefore <= at <= endsAt + closesMinutesAfterEnd` (both ends included); earlier is `too-early`, later is `too-late`. `at` is the device's scan time from the request, accepted when `now - 24 h <= at <= now + 5 min` (`assertScanTime`) for the desk; self check-in ignores it and uses the server's `now` (F26 fix). A coach's arrival has no window (local day).
 
 ### Blockers and who can override
 
@@ -208,7 +208,7 @@ Proposed: make the ledger row and the attendance write one transaction, give the
 ## Gaps and risks noticed
 
 1. **Attendance and ledger are not atomic.** `recordArrival` commits the attendance write, then inserts `check_ins`. If the insert fails, the next confirm sees `checked-in` and returns early, so the ledger row is never written: the person is attended but missing from "Checked in today" and from the arrival board's ledger read. Severity: wrong result. Confirmed in code.
-2. **A member can back-date a self check-in.** `selfCheckIn` judges the window with the client's `at`, which may be up to 24 h old; the position is judged against `now`. A member at the club today (or with tap check-in on) can check in to yesterday's session they missed. `recordSessionAttendance` and `recordActivityAttendance` have no time check of their own. Severity: wrong result. Confirmed in code.
+2. **Fixed (F26).** `selfCheckIn` now judges the window, ranks and records at the server's `now`; the client's `at` is ignored. Test: `check-in.integration.test.ts` "F26: a member missed yesterday's session …". CheckIn.tla as-built configs use `FixSelfUsesServerTime`. Was: **A member can back-date a self check-in.** `selfCheckIn` judges the window with the client's `at`, which may be up to 24 h old; the position is judged against `now`. A member at the club today (or with tap check-in on) can check in to yesterday's session they missed. `recordSessionAttendance` and `recordActivityAttendance` have no time check of their own. Severity: wrong result. Confirmed in code.
 3. **A cancelled or refunded registration can be set back to `checked-in`.** `confirmCheckIn` reads the candidate, then `recordSessionAttendance` updates `registrations.status` with no status guard. A cancel or refund between the two leaves a refunded entry checked in. Severity: wrong result (money adjacent). Confirmed in code (the race window is small).
 4. **No undo.** Nothing removes a `check_ins` or `staff_arrivals` row. Marking the person a no-show later leaves them in "Checked in today" and "here" on the arrival board. A wrong `member-entry` or coach arrival cannot be corrected at all. Severity: wrong result. Confirmed in code.
 5. **`replacePass` does not check the person belongs to the club.** `routers/check-in.ts` `replacePass` requires `sessions:write` only, and `replaceMemberPass` takes any `personId`. Desk staff at one club can revoke the Duna-wide pass of anyone whose id they hold. Severity: stuck user (their wallet codes stop working everywhere). Confirmed in code.

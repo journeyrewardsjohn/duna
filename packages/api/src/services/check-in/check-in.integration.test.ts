@@ -925,6 +925,21 @@ describe("player.checkIn.self", () => {
     expect(await count("check_ins")).toBe(0);
   });
 
+  it("F26: a member missed yesterday's session; today, at the club, their app sends yesterday's time", async () => {
+    await turnOn();
+    const today = new Date(at.getTime() + 20 * 3_600_000);
+    const sent = await api(testActor(booked), today).player.checkIn.self({
+      organizationId: org,
+      at: iso,
+      idempotencyKey: key(),
+    });
+    expect(sent.status).not.toBe("checked-in");
+    expect(await count("check_ins")).toBe(0);
+    expect(await count("participation_attendance", `status = 'attended'`)).toBe(
+      0,
+    );
+  });
+
   it("asks which one when two things are ready, and never offers a coach's arrival", async () => {
     await turnOn();
     await book(member);

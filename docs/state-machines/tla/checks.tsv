@@ -63,7 +63,7 @@ Streams	streams-fixed-player	pass	-	Fixed, player adder: all safety and liveness
 CheckIn	checkin-asbuilt-safe	pass	-	As built: nobody owing money is checked in without a desk override; attended means checked in
 CheckIn	checkin-asbuilt-ledger	violates:LedgerMatchesAttendance	F24	As built: the check-in ledger and attendance agree (crash between the two commits)
 CheckIn	checkin-asbuilt-cancelled	violates:CancelledStaysCancelled	F25	As built: a cancelled booking is never checked in
-CheckIn	checkin-asbuilt-self-window	violates:SelfOnlyInTheWindow	F26	As built: self check-in only inside the window (back-dated scan time)
+CheckIn	checkin-asbuilt-self-window	pass	F26	As built (F26 fixed: self check-in uses the server's time): self check-in only inside the window
 CheckIn	checkin-fixed	pass	-	Fixed: all safety
 Arrival	arrival-asbuilt-switches	pass	F27	As built (F27 fixed: a change writes only its own switch): two switch changes at once both stick
 Arrival	arrival-asbuilt-eta	violates:OffMeansDeleted	F28	ETA as built: sharing off leaves nothing shared

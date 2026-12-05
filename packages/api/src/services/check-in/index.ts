@@ -913,7 +913,11 @@ export async function selfCheckIn(input: {
   readonly ipAddress?: string;
   readonly now: Date;
 }): Promise<CheckInSelf> {
-  assertScanTime(input.at, input.now);
+  // Self check-in is judged at the server's time (FINDINGS F26): the
+  // client's `at` is not trusted here, so yesterday's time sent today
+  // cannot check a member in after the fact. Only the desk's kept scans
+  // may carry an earlier time.
+  const at = input.now;
   const refuse = (todo: CheckInSelfTodo[]): CheckInSelf => ({
     status: "refused",
     matches: [],
@@ -954,7 +958,7 @@ export async function selfCheckIn(input: {
   const loaded = await loadFor({
     organizationId: input.organizationId,
     personId: person.id,
-    at: input.at,
+    at,
     viewer: {
       paidState: true,
       // Their own money; a guardian sees a junior's when they may spend for them.
@@ -982,7 +986,7 @@ export async function selfCheckIn(input: {
   );
   const ranked = rankMatches(
     candidates.map((candidate) => candidate.match),
-    { at: input.at, placeId: atPlaceId },
+    { at, placeId: atPlaceId },
   );
   const byMatch = (match: CheckInMatch) =>
     candidates.find((candidate) =>
@@ -1067,7 +1071,7 @@ export async function selfCheckIn(input: {
     idempotencyKey: input.idempotencyKey,
     requestId: input.requestId,
     ipAddress: input.ipAddress,
-    at: input.at,
+    at,
     now: input.now,
   });
   if (!written) return only("NOT_BOOKED");
@@ -1075,7 +1079,7 @@ export async function selfCheckIn(input: {
     status: "checked-in",
     target: chosen.target,
     title: chosen.title,
-    checkedInAt: input.at.toISOString(),
+    checkedInAt: at.toISOString(),
     by,
     matches: [],
     todo: [],
