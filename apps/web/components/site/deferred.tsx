@@ -113,3 +113,90 @@ export const LaterRatingStory = deferHydration<Record<string, never>>(
       ).RatingStory
     : undefined,
 );
+
+/* The looping concepts (docs/design/web-shell.md, "Concept loops"): one
+   chunk per file, fetched after the first screen has settled. */
+
+type Bare = Record<string, never>;
+type Placed = { readonly className?: string };
+
+const homeLive = () => import("./concepts/home-live");
+const homeLiveServer =
+  typeof window === "undefined"
+    ? (require("./concepts/home-live") as typeof import("./concepts/home-live"))
+    : undefined;
+
+export const LaterLiveScoreLoop = deferHydration<Bare>(
+  () => homeLive().then((module) => module.LiveScoreLoop),
+  homeLiveServer?.LiveScoreLoop,
+);
+export const LaterSunArcLoop = deferHydration<Bare>(
+  () => homeLive().then((module) => module.SunArcLoop),
+  homeLiveServer?.SunArcLoop,
+);
+
+const club = () => import("./concepts/club-concepts");
+const clubServer =
+  typeof window === "undefined"
+    ? (require("./concepts/club-concepts") as typeof import("./concepts/club-concepts"))
+    : undefined;
+
+export const LaterConceptLeague = deferHydration<Bare>(
+  () => club().then((module) => module.ConceptLeague),
+  clubServer?.ConceptLeague,
+);
+export const LaterConceptBracket = deferHydration<Bare>(
+  () => club().then((module) => module.ConceptBracket),
+  clubServer?.ConceptBracket,
+);
+export const LaterConceptRoster = deferHydration<Bare>(
+  () => club().then((module) => module.ConceptRoster),
+  clubServer?.ConceptRoster,
+);
+export const LaterConceptTeams = deferHydration<Bare>(
+  () => club().then((module) => module.ConceptTeams),
+  clubServer?.ConceptTeams,
+);
+export const LaterConceptLesson = deferHydration<Bare>(
+  () => club().then((module) => module.ConceptLesson),
+  clubServer?.ConceptLesson,
+);
+export const LaterConceptCourts = deferHydration<Bare>(
+  () => club().then((module) => module.ConceptCourts),
+  clubServer?.ConceptCourts,
+);
+export const LaterConceptShop = deferHydration<Bare>(
+  () => club().then((module) => module.ConceptShop),
+  clubServer?.ConceptShop,
+);
+export const LaterConceptPayout = deferHydration<Bare>(
+  () => club().then((module) => module.ConceptPayout),
+  clubServer?.ConceptPayout,
+);
+
+const player = () => import("./concepts/player-concepts");
+const playerServer =
+  typeof window === "undefined"
+    ? (require("./concepts/player-concepts") as typeof import("./concepts/player-concepts"))
+    : undefined;
+
+export const LaterConceptEventDay = deferHydration<Placed>(
+  () => player().then((module) => module.ConceptEventDay),
+  playerServer?.ConceptEventDay,
+);
+export const LaterConceptCourtBook = deferHydration<Placed>(
+  () => player().then((module) => module.ConceptCourtBook),
+  playerServer?.ConceptCourtBook,
+);
+export const LaterConceptSchedule = deferHydration<Placed>(
+  () => player().then((module) => module.ConceptSchedule),
+  playerServer?.ConceptSchedule,
+);
+export const LaterConceptFeedback = deferHydration<Placed>(
+  () => player().then((module) => module.ConceptFeedback),
+  playerServer?.ConceptFeedback,
+);
+export const LaterConceptHealth = deferHydration<Placed>(
+  () => player().then((module) => module.ConceptHealth),
+  playerServer?.ConceptHealth,
+);

@@ -352,6 +352,25 @@
 
     /* ---------- Header ---------- */
 
+    /* The line that answers a link press until the next page is here. */
+    .site-navline {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: calc(var(--td-z-nav) + 1);
+      height: 2px;
+      background: var(--td-text);
+      opacity: 0;
+      pointer-events: none;
+      transform: scaleX(0);
+      transform-origin: 0 50%;
+      transition: opacity var(--td-duration-base) var(--td-ease-ui);
+
+      &[data-busy] {
+        opacity: 1;
+        animation: site-navline 2400ms var(--td-ease-out) 120ms both;
+      }
+    }
+
     .site-header {
       position: sticky;
       inset-block-start: 0;
@@ -2066,6 +2085,16 @@
     }
   }
 
+  @keyframes site-navline {
+    from {
+      transform: scaleX(0);
+    }
+
+    to {
+      transform: scaleX(0.86);
+    }
+  }
+
   @keyframes site-draw {
     from {
       stroke-dashoffset: 1;
@@ -2100,6 +2129,11 @@
     .td {
       .site-bar i {
         transition-duration: var(--td-duration-fade-reduced);
+      }
+
+      .site-navline[data-busy] {
+        animation: none;
+        transform: none;
       }
     }
   }

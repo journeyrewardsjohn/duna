@@ -89,6 +89,32 @@ end state; a concept below the fold is set to its start only after hydration,
 off screen, and plays at 45% visible. Nothing on the first screen waits for
 script (it Rises with CSS from first paint).
 
+## Concept loops
+
+Owner request, 4 December 2026: the concepts on the home page, For Clubs and
+the apps page move (a score ticks, a league table re-sorts, a tryout list
+becomes teams). This is the one place an entrance does not "play once", and
+it holds to three rules:
+
+- **The server renders the rest state.** Each concept is a complete, readable
+  picture with no script. `useStepLoop` (`components/site/concepts/`) only
+  starts stepping after hydration, and sets `data-run` on the element then, so
+  no animation plays on first paint.
+- **In view only, and never under reduced motion.** The loop pauses when the
+  concept leaves the viewport and does not start at all when the visitor asks
+  for reduced motion; they keep the rest state.
+- **Hydrated late.** Every looping concept is a `Later*` island from
+  `components/site/deferred.tsx`, one shared chunk per concept file, so the
+  loops cost nothing on the first screen.
+
+A page section built from a concept uses `Chapter` / `ChapterStage`
+(`components/site/chapter.tsx`): words on white, the live object on a dark
+Surface or a washed photograph. `NightChapter` is the full-width stretch of
+Night court a page dissolves into and out of through a mask, so the fade
+always resolves to the ground behind it. Styles are in
+`app/(next)/(site)/depth.css`. Every name, number and price inside a concept
+is an example and carries the word "Example".
+
 ## Add a public page, or move one out of `(legacy)`
 
 ```text

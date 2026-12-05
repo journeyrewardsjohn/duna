@@ -83,6 +83,11 @@ const glassUsePattern = /<Glass(?=[\s/>])/;
 const glassGroundPattern =
   /<Surface\b[^>]*\bvariant=(?!\{?["']first-light["'])|<PhotoWash(?=[\s/>])|<GlassGround(?=[\s/>])|<OutcomeMoment(?=[\s/>])(?![^>]*\bground=\{?["']first-light)/;
 
+/** Whether a script renders a ground Glass may sit on. */
+export function rendersGlassGround(source: string) {
+  return glassGroundPattern.test(stripComments(source));
+}
+
 function isTestFile(path: string) {
   return /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path);
 }
