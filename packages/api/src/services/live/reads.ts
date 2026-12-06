@@ -18,6 +18,7 @@ import {
   buildDesk,
   buildSnapshot,
   eventPhase,
+  spectatorsSeeCourts,
   personDay,
   personName,
   personOfPlayerKey,
@@ -37,8 +38,12 @@ const PUBLIC_STATUSES = new Set([
   "completed",
 ]);
 
-function eventRef(event: LiveEvent) {
+function eventRef(event: LiveEvent, audience: "public" | "player") {
   return {
+    courtsShown: audience !== "public" || spectatorsSeeCourts(event),
+    ...(event.schedulePublishedAt
+      ? { schedulePublishedAt: event.schedulePublishedAt }
+      : {}),
     id: event.session.id,
     slug: event.session.slug,
     title: event.session.title,
@@ -126,7 +131,7 @@ export async function loadPlayerEventDay(input: {
     (recipient) => recipient.personId === input.actor.personId,
   )?.openedAt;
   return {
-    event: eventRef(event),
+    event: eventRef(event, "player"),
     version: version ?? "0",
     person: {
       name: subject
@@ -186,7 +191,7 @@ export async function loadEventPlayerDay(input: {
       throw new LiveError("NOT_FOUND", "This team is not in this event.");
     }
     return {
-      event: eventRef(event),
+      event: eventRef(event, "public"),
       version,
       person: { name: day.name ?? "Team" },
       ...(day.next ? { next: day.next } : {}),
@@ -203,7 +208,7 @@ export async function loadEventPlayerDay(input: {
   }
   const day = personDay(event, resolved, found.person.id, "public");
   return {
-    event: eventRef(event),
+    event: eventRef(event, "public"),
     version,
     person: { name: personName(found.person, "public") },
     ...(day.next ? { next: day.next } : {}),

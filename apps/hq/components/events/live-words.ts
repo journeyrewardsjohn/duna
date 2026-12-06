@@ -24,6 +24,8 @@ import {
 type LiveOut = inferRouterOutputs<AppRouter>["operator"]["live"];
 type LiveIn = inferRouterInputs<AppRouter>["operator"]["live"];
 type PublicLive = inferRouterOutputs<AppRouter>["public"]["live"];
+type Scoring = inferRouterOutputs<AppRouter>["player"]["live"]["scoring"];
+type ScoringIn = inferRouterInputs<AppRouter>["player"]["live"]["scoring"];
 
 export type Scorekeeper = NonNullable<DeskMatch["scorekeeper"]>;
 export type ScoreAccess = LiveIn["setScoreAccess"]["access"];
@@ -46,6 +48,10 @@ export type MatchPoints = Extract<
   { changed: true }
 >["points"];
 export type EventPhase = FinishPreview["phase"];
+// LIVE-FINISH.
+export type PublishSchedulePreview = LiveOut["publishSchedulePreview"];
+export type EndMatchPreview = Scoring["endMatchPreview"];
+export type EndMatchHow = ScoringIn["endMatchPreview"]["how"];
 // STREAMS (docs/design/duna-live-streams.md).
 export type EventStreams = LiveOut["streams"];
 export type DeskStream = EventStreams["reports"][number];
@@ -436,6 +442,95 @@ export function pointLines(
   }));
 }
 
+/* ─────────────── Keeping score from the desk (LIVE-FINISH) ─────────────── */
+
+/** "1 of 1 taken" under a team's Timeout button. */
+export function timeoutWords(taken: number, allowed: number): string {
+  return taken === 0
+    ? `${allowed} left this set`
+    : `${Math.min(taken, allowed)} of ${allowed} taken`;
+}
+
+export type ScoreEntryKind = "point" | "timeout" | "undo" | "end-set";
+
+/** What the desk says once an entry is in the point log. */
+export function entrySaid(
+  entry:
+    | { readonly kind: "point" | "timeout"; readonly team: string }
+    | { readonly kind: "undo" | "end-set" },
+  sets: readonly (readonly [number, number])[],
+): string {
+  const index = Math.max(0, sets.length - 1);
+  const set = sets[index] ?? ([0, 0] as const);
+  const score = `Set ${index + 1}: ${set[0]}–${set[1]}.`;
+  switch (entry.kind) {
+    case "point":
+      return `Point for ${entry.team}. ${score}`;
+    case "timeout":
+      return `Timeout, ${entry.team}. It is in the point log; the score did not change.`;
+    case "undo":
+      return `The last entry was taken back. ${score}`;
+    case "end-set":
+      return `The set was closed. ${score}`;
+  }
+}
+
+export interface EndMatchWords {
+  /** "21–17, 21–19". */
+  readonly score: string;
+  readonly headline: string;
+  /** Who goes where, one sentence a later match. */
+  readonly advances: readonly string[];
+  readonly blocked: readonly string[];
+  readonly stands: string;
+}
+
+/**
+ * The end of a match kept point by point, before it is recorded: the final
+ * score, who wins, and where each team goes (the server's preview).
+ */
+export function endMatchWords(
+  preview: EndMatchPreview,
+  match: DeskMatch,
+): EndMatchWords {
+  const score = preview.score.sets
+    .filter((set) => set.a + set.b > 0)
+    .map((set) => `${set.a}–${set.b}`)
+    .join(", ");
+  const winner =
+    preview.winnerTeamId === match.sideA.team?.id
+      ? sideWords(match.sideA)
+      : preview.winnerTeamId === match.sideB.team?.id
+        ? sideWords(match.sideB)
+        : preview.score.winner === "A"
+          ? sideWords(match.sideA)
+          : preview.score.winner === "B"
+            ? sideWords(match.sideB)
+            : undefined;
+  return {
+    score,
+    headline: !preview.endsMatch
+      ? "This does not end the match."
+      : winner
+        ? `${winner} win ${match.label}.`
+        : `${match.label} ends at this score.`,
+    advances: (preview.downstream ?? []).map((change) => {
+      const pair = `${teamOr(change.after.teamA)} v ${teamOr(change.after.teamB)}`;
+      return change.change === "teams-cleared"
+        ? `${change.match.label} goes back to waiting for its teams.`
+        : `${change.match.label} becomes ${pair}.`;
+    }),
+    blocked: (preview.blocked ?? []).map((entry) =>
+      entry.reason === "started"
+        ? `${entry.match.label} has already started with other teams.`
+        : `${entry.match.label} has already been played with other teams.`,
+    ),
+    stands: preview.standsAtOnce
+      ? "Club staff keep this score, so the result stands at once and the bracket moves."
+      : "The result waits for the other team or the desk before the bracket moves.",
+  };
+}
+
 /* ───────────────────────────── Refusals ───────────────────────────── */
 
 export type LiveAction =
@@ -452,6 +547,8 @@ export type LiveAction =
   | "prizes"
   | "award"
   | "streams"
+  | "publish-schedule"
+  | "spectator-courts"
   | "read";
 
 /** The server's own sentences a person should read as they are. */
@@ -514,6 +611,10 @@ const ROLE_WORDS: Readonly<Record<LiveAction, string>> = {
     "Your role can't change prize awards. The club's owner or a director can.",
   streams:
     "Your role can't change streams. The club's owner, a director, a manager or the front desk can.",
+  "publish-schedule":
+    "Your role can't publish the schedule. The club's owner or a director can.",
+  "spectator-courts":
+    "Your role can't change what spectators see. The club's owner or a director can.",
   read: "Your role can't see this. The club's owner can give you access.",
 };
 

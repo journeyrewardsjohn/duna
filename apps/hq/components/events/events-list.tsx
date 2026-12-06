@@ -25,6 +25,7 @@ import { approveTicketAction } from "@/app/(next)/(hq)/events/actions";
 import { PageHeader, PageSection } from "../shell/page-header";
 import { unwrap } from "../money/money-action-result";
 import type { TicketApprovalRow } from "./events-data";
+import { EventRowMenu } from "./event-more";
 import {
   EVENT_SEGMENTS,
   KIND_ICON,
@@ -49,7 +50,10 @@ export function EventsList({
   approvals,
   organization,
   canCreate,
+  canManage = false,
 }: {
+  /** May change an event or record results: rows get their More menu. */
+  readonly canManage?: boolean;
   readonly rows: readonly EventRow[];
   readonly approvals: readonly TicketApprovalRow[];
   readonly organization: string;
@@ -219,7 +223,7 @@ export function EventsList({
             <h2 className="ev-day__title">{group.day}</h2>
             <ul className="ev-rows">
               {group.rows.map((row) => (
-                <EventRowItem key={row.id} row={row} />
+                <EventRowItem canManage={canManage} key={row.id} row={row} />
               ))}
             </ul>
           </section>
@@ -236,9 +240,21 @@ const emptyWords: Readonly<Record<EventSegment, string>> = {
   drafts: "No drafts. Everything is published.",
 };
 
-function EventRowItem({ row }: { readonly row: EventRow }) {
+function EventRowItem({
+  row,
+  canManage,
+}: {
+  readonly row: EventRow;
+  readonly canManage: boolean;
+}) {
+  // A player-hosted match has no stages: only the club's own events do.
+  const menu = canManage && row.href === `/events/${row.id}`;
   return (
-    <li className="ev-row" data-live={row.live || undefined}>
+    <li
+      className="ev-row"
+      data-live={row.live || undefined}
+      data-menu={menu || undefined}
+    >
       <Link className="ev-row__link" href={row.href}>
         <span className="ev-row__main">
           <span className="ev-row__title">{row.title}</span>
@@ -266,6 +282,9 @@ function EventRowItem({ row }: { readonly row: EventRow }) {
           ) : null}
         </span>
       </Link>
+      {menu ? (
+        <EventRowMenu href={row.href} id={row.id} title={row.title} />
+      ) : null}
     </li>
   );
 }

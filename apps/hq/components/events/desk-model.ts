@@ -7,7 +7,7 @@
  *
  * Nothing here is money: the desk answer carries none, for any role.
  */
-import type { AppRouter } from "@duna/api";
+import type { AppRouter, EventDeskArrivals } from "@duna/api";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 
 type LiveOut = inferRouterOutputs<AppRouter>["operator"]["live"];
@@ -526,4 +526,47 @@ export function callOpenedWords(
   return call.openedAt
     ? `Opened the call at ${timeWords(call.openedAt, timeZone)}`
     : `Called at ${timeWords(call.calledAt, timeZone)}, not opened yet`;
+}
+
+/* ─────────────────────────── Team arrivals ─────────────────────────── */
+
+type ArrivalDivision = EventDeskArrivals["divisions"][number];
+type ArrivalTeam = ArrivalDivision["teams"][number];
+
+/** The teams of a division that are not here yet: the ones a message is for. */
+export function missingTeams(
+  division: ArrivalDivision,
+): readonly ArrivalTeam[] {
+  return division.teams.filter((team) => team.state !== "here");
+}
+
+/** "3 teams" / "1 team". */
+const teamsWords = (count: number) =>
+  `${count} ${count === 1 ? "team" : "teams"}`;
+
+/**
+ * What the confirmation says before a check-in message is drafted for the
+ * missing teams only (LIVE-FINISH): how many teams, which, and that nothing
+ * is sent yet. More than 64 teams is more than one Send review takes: the
+ * first 64 are drafted and the confirmation says so.
+ */
+export function missingMessageWords(
+  division: Pick<ArrivalDivision, "name">,
+  missing: readonly ArrivalTeam[],
+): {
+  readonly button: string;
+  readonly title: string;
+  readonly affected: string;
+  readonly teamIds: readonly string[];
+} {
+  const sent = missing.slice(0, 64);
+  const names = sent.slice(0, 6).map((team) => team.name);
+  const rest = sent.length - names.length;
+  const list = `${names.join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+  return {
+    button: `Message the ${teamsWords(sent.length)} not here`,
+    title: `Draft a check-in message for ${teamsWords(sent.length)} of ${division.name}?`,
+    affected: `Only the players of the ${teamsWords(sent.length)} not checked in: ${list}. The other teams of ${division.name} get nothing.${missing.length > sent.length ? ` ${missing.length - sent.length} more teams are missing; message them after this.` : ""} Nothing is sent yet: the draft opens as a Send review in the Inbox, where you send it. Consent, quiet hours and the guardian rule apply there.`,
+    teamIds: sent.map((team) => team.id),
+  };
 }

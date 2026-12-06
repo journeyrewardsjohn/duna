@@ -42,6 +42,20 @@ interface Facts {
   readonly title: string;
 }
 
+/**
+ * Opens a dialog from somewhere else (the event's More menu, a row of the
+ * Events list): the dialog then draws no button of its own.
+ */
+export interface DialogControl {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}
+
+function useOpen(control: DialogControl | undefined) {
+  const own = useState(false);
+  return control ? ([control.open, control.onOpenChange] as const) : own;
+}
+
 type Load<T> =
   | { readonly state: "loading" }
   | { readonly state: "ready"; readonly data: T }
@@ -52,7 +66,7 @@ type Load<T> =
     };
 
 /** Reads a preview when its dialog opens, and again when asked. */
-function usePreview<T>(
+export function usePreview<T>(
   open: boolean,
   read: () => Promise<
     | { readonly ok: true; readonly data: T }
@@ -92,7 +106,8 @@ function usePreview<T>(
 }
 
 /** A save refused because the event moved: read the preview again. */
-const moved = (message: string) => /changed since you reviewed/.test(message);
+export const moved = (message: string) =>
+  /changed since you reviewed/.test(message);
 
 function Blockers({
   sections,
@@ -122,7 +137,7 @@ function Blockers({
   );
 }
 
-function PreviewBody<T>({
+export function PreviewBody<T>({
   load,
   reload,
   label,
@@ -159,12 +174,14 @@ function PreviewBody<T>({
 export function FinishEvent({
   facts,
   variant = "secondary",
+  control,
 }: {
   readonly facts: Facts;
   readonly variant?: Variant;
+  readonly control?: DialogControl;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpen(control);
   const [leave, setLeave] = useState(false);
   const [note, setNote] = useState<string>();
   const inline = useConfirm({ presentation: "inline" });
@@ -179,9 +196,11 @@ export function FinishEvent({
   }, [open]);
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant={variant}>
-        Finish event
-      </Button>
+      {control ? null : (
+        <Button onClick={() => setOpen(true)} variant={variant}>
+          Finish event
+        </Button>
+      )}
       <Dialog {...inline.hostProps} onOpenChange={setOpen} open={open}>
         <DialogContent
           description="Marks the day as over. Scoring claims and court calls stop; results can still be recorded and corrected until you confirm them."
@@ -297,12 +316,14 @@ export function FinishEvent({
 export function ConfirmResults({
   facts,
   variant = "primary",
+  control,
 }: {
   readonly facts: Facts;
   readonly variant?: Variant;
+  readonly control?: DialogControl;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpen(control);
   const [note, setNote] = useState<string>();
   const [done, setDone] = useState<string>();
   const inline = useConfirm({ presentation: "inline" });
@@ -314,10 +335,12 @@ export function ConfirmResults({
   }, [open]);
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant={variant}>
-        Confirm results
-      </Button>
-      {done ? (
+      {control ? null : (
+        <Button onClick={() => setOpen(true)} variant={variant}>
+          Confirm results
+        </Button>
+      )}
+      {done && !control ? (
         <p className="ev-finish__done" role="status">
           {done}
         </p>
@@ -501,17 +524,25 @@ function ConfirmPreviewBody({ preview }: { readonly preview: ConfirmPreview }) {
 }
 
 /** Reopen confirmed results: the owner, with a reason. */
-export function ReopenResults({ facts }: { readonly facts: Facts }) {
+export function ReopenResults({
+  facts,
+  control,
+}: {
+  readonly facts: Facts;
+  readonly control?: DialogControl;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpen(control);
   const [reason, setReason] = useState("");
   const [resume, setResume] = useState(false);
   const inline = useConfirm({ presentation: "inline" });
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant="ghost">
-        Reopen results
-      </Button>
+      {control ? null : (
+        <Button onClick={() => setOpen(true)} variant="ghost">
+          Reopen results
+        </Button>
+      )}
       <Dialog {...inline.hostProps} onOpenChange={setOpen} open={open}>
         <DialogContent
           description="Unlocks the results so a match can be corrected. The stored placings stay as history; confirming again stores new ones."
@@ -586,16 +617,24 @@ export function ReopenResults({ facts }: { readonly facts: Facts }) {
 }
 
 /** Unpublish: a published event nobody has entered goes back to a draft. */
-export function UnpublishEvent({ facts }: { readonly facts: Facts }) {
+export function UnpublishEvent({
+  facts,
+  control,
+}: {
+  readonly facts: Facts;
+  readonly control?: DialogControl;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpen(control);
   const [reason, setReason] = useState("");
   const inline = useConfirm({ presentation: "inline" });
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant="ghost">
-        Unpublish
-      </Button>
+      {control ? null : (
+        <Button onClick={() => setOpen(true)} variant="ghost">
+          Unpublish
+        </Button>
+      )}
       <Dialog {...inline.hostProps} onOpenChange={setOpen} open={open}>
         <DialogContent
           description="Takes the public page down and makes the event a private draft again. Possible only while nobody has entered."

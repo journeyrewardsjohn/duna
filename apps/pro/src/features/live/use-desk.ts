@@ -12,7 +12,11 @@ import { useProRuntime } from "../../../runtime";
 import { peekDevParam } from "../dev/dev-params";
 import { classifyFailure, type Failure } from "../session/failure";
 import { clock } from "./desk-model";
-import { previewDesk, type PreviewRole } from "./preview-desk";
+import {
+  previewDesk,
+  previewPublishedDesk,
+  type PreviewRole,
+} from "./preview-desk";
 import type { LiveDesk } from "./types";
 
 export type DeskSync = "ready" | "updating" | "offline" | "failed";
@@ -71,7 +75,10 @@ export function useDesk(sessionId: string | undefined): DeskData {
     }
     const role: PreviewRole =
       peekDevParam("role") === "scorer" ? "scorer" : "director";
-    const desk = previewDesk(role, Date.now(), applied);
+    const live = previewDesk(role, Date.now(), applied);
+    // "published": the schedule is out and the event is not live yet.
+    const desk =
+      step === "published" ? previewPublishedDesk(live, Date.now()) : live;
     setHeld(
       step === "offline"
         ? {

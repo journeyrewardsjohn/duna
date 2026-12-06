@@ -61,6 +61,65 @@ function match(
 
 export type PreviewRole = "director" | "scorer";
 
+/**
+ * LIVE-FINISH: the same desk before the event is live, with the schedule
+ * published. Every match is as it stands before a point: its court and time,
+ * nothing in play, nothing to rule on.
+ */
+export function previewPublishedDesk(desk: LiveDesk, nowMs: number): LiveDesk {
+  const before = (played: LiveMatchCard): LiveMatchCard => {
+    const card = { ...played };
+    for (const key of [
+      "score",
+      "points",
+      "scorekeeper",
+      "activity",
+      "startedAt",
+      "calledAt",
+      "delayedMinutes",
+    ] as const)
+      delete card[key];
+    return {
+      ...card,
+      state: card.sideA.team && card.sideB.team ? "ready" : "waiting",
+      ...(card.scheduledAt
+        ? {
+            scheduledAt: new Date(
+              Date.parse(card.scheduledAt) + 90 * 60_000,
+            ).toISOString(),
+          }
+        : {}),
+    };
+  };
+  return {
+    ...desk,
+    version: `${desk.version}.published`,
+    event: {
+      ...desk.event,
+      status: "published",
+      phase: "upcoming",
+      courtsShown: true,
+      schedulePublishedAt: new Date(nowMs - 45 * 60_000).toISOString(),
+    },
+    courts: desk.courts.map((entry) => {
+      const first = entry.now ?? entry.next;
+      return {
+        court: entry.court,
+        ...(first ? { next: before(first) } : {}),
+        later: entry.later + (entry.now && entry.next ? 1 : 0),
+      };
+    }),
+    queue: desk.queue.map((entry) => ({
+      ...entry,
+      match: before(entry.match),
+    })),
+    proposals: [],
+    delays: [],
+    needsDecision: [],
+    calls: [],
+  };
+}
+
 export function previewDesk(
   role: PreviewRole,
   nowMs: number,

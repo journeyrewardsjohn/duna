@@ -8,6 +8,10 @@ import {
   UnpublishEvent,
 } from "@/components/events/event-finish";
 import { EventPrizes } from "@/components/events/event-prizes";
+import {
+  SchedulePreview,
+  SchedulePublished,
+} from "@/components/events/event-publish";
 import { demoEventIds } from "@/components/events/events-demo";
 import {
   fixtureAwards,
@@ -166,6 +170,103 @@ export function EventLiveSpecimens({ show }: { readonly show: string }) {
               }}
               timeZone={zone}
             />
+          </Specimen>
+        </>
+      ) : null}
+      {show === "publish" ? (
+        <>
+          <Specimen title="Publish schedule: ready">
+            <div className="ev-form ev-finish">
+              <SchedulePreview
+                preview={{
+                  phase: "upcoming",
+                  divisions: [
+                    {
+                      id: "d1",
+                      name: "Men's Open",
+                      matches: 15,
+                      scheduled: 15,
+                      withCourt: 15,
+                    },
+                    {
+                      id: "d2",
+                      name: "Women's Open",
+                      matches: 12,
+                      scheduled: 12,
+                      withCourt: 9,
+                    },
+                  ],
+                  blockers: [],
+                  peopleTold: 108,
+                  canPublish: true,
+                  previewHash: "fixture-ready",
+                }}
+                timeZone={zone}
+              />
+            </div>
+          </Specimen>
+          <Specimen title="Publish schedule: something is missing">
+            <div className="ev-form ev-finish">
+              <SchedulePreview
+                preview={{
+                  phase: "upcoming",
+                  divisions: [
+                    {
+                      id: "d1",
+                      name: "Men's Open",
+                      matches: 15,
+                      scheduled: 11,
+                      withCourt: 8,
+                    },
+                    {
+                      id: "d3",
+                      name: "Juniors 16U",
+                      matches: 0,
+                      scheduled: 0,
+                      withCourt: 0,
+                    },
+                  ],
+                  blockers: [
+                    "Men's Open: schedule all 15 matches (11 ready).",
+                    "Juniors 16U: finalize the draw or pools.",
+                  ],
+                  peopleTold: 64,
+                  canPublish: false,
+                  previewHash: "fixture-blocked",
+                }}
+                timeZone={zone}
+              />
+            </div>
+          </Specimen>
+          <Specimen title="Publish schedule: already published">
+            <div className="ev-form ev-finish">
+              <SchedulePreview
+                preview={{
+                  phase: "upcoming",
+                  publishedAt: "2026-12-04T18:30:00.000Z",
+                  divisions: [
+                    {
+                      id: "d1",
+                      name: "Men's Open",
+                      matches: 15,
+                      scheduled: 15,
+                      withCourt: 15,
+                    },
+                  ],
+                  blockers: [],
+                  peopleTold: 60,
+                  canPublish: false,
+                  previewHash: "fixture-published",
+                }}
+                timeZone={zone}
+              />
+            </div>
+            <p className="ev-stage__words">
+              <SchedulePublished
+                at="2026-12-04T18:30:00.000Z"
+                timeZone={zone}
+              />
+            </p>
           </Specimen>
         </>
       ) : null}

@@ -15,6 +15,7 @@ import { AccessDeniedState } from "@/lib/access-state";
 import { ShellPage } from "../shell/shell-context";
 import { EventHeaderActions } from "./event-actions";
 import { EventStages, type StageFacts } from "./event-stages";
+import { eventMoreItems } from "./stage-model";
 import { LiveEventProvider } from "./live-event-context";
 import { EventSubNav } from "./event-subnav";
 import { loadEvent, type EventLoad } from "./events-data";
@@ -264,6 +265,7 @@ export function EventScreen({
         actions={
           <EventHeaderActions
             capabilities={context.capabilities}
+            more={eventMoreItems(view.stages)}
             permissions={context.permissions}
             primary={
               tab === "overview" &&
@@ -291,6 +293,7 @@ export function EventScreen({
                 })),
               entries: view.entries,
               status: view.status,
+              timeZone: view.timeZone,
             }}
           />
         }

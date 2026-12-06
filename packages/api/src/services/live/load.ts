@@ -243,7 +243,14 @@ export async function loadLiveEvent(
     : [];
   const bracketOf = new Map<string, typeof brackets.$inferSelect>();
   for (const bracket of bracketRows) {
-    if (visibility === "published" && !bracket.liveAt) continue;
+    // Players and the public read a draw once it is live, or once the club
+    // published the schedule (every draw is final by then).
+    if (
+      visibility === "published" &&
+      !bracket.liveAt &&
+      !stateRows[0]?.schedulePublishedAt
+    )
+      continue;
     if (!bracketOf.has(bracket.divisionId))
       bracketOf.set(bracket.divisionId, bracket);
   }
@@ -669,6 +676,12 @@ export async function loadLiveEvent(
       ? { resultsConfirmedAt: stateRows[0].resultsConfirmedAt.toISOString() }
       : {}),
     resultsVersion: stateRows[0]?.resultsVersion ?? 0,
+    ...(typeof stateRows[0]?.spectatorsSeeCourts === "boolean"
+      ? { spectatorsSeeCourts: stateRows[0].spectatorsSeeCourts }
+      : {}),
+    ...(stateRows[0]?.schedulePublishedAt
+      ? { schedulePublishedAt: stateRows[0].schedulePublishedAt.toISOString() }
+      : {}),
     courts: [...courtRows].sort((left, right) =>
       left.name.localeCompare(right.name, "en", { numeric: true }),
     ),

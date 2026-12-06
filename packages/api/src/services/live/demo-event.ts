@@ -104,7 +104,7 @@ function requirePlayable(matchId: string) {
   if (found.match.status !== "live" && found.match.status !== "scheduled") {
     throw new LiveError(
       "CONFLICT",
-      "This match cannot be scored now: it needs both teams and must not be decided yet.",
+      "This match cannot be scored now: the event must be live, and the match needs both teams and no result yet.",
     );
   }
   return found;

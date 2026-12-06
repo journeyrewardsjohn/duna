@@ -9,6 +9,7 @@ import {
   Select,
   Switch,
   Textarea,
+  useConfirm,
 } from "@duna/ui/tideline";
 import { limitsWords } from "./studio-format";
 import {
@@ -24,6 +25,8 @@ import {
   entryRuleOf,
   entryRuleWords,
   liveOf,
+  spectatorCourtsOf,
+  spectatorCourtsWords,
   streamsOf,
 } from "./studio-live";
 import {
@@ -38,7 +41,8 @@ import { Group, Spot, type StepProps } from "./studio-parts";
  * Step 5: registration. When entries open and close, the waitlist, your
  * approval, the refund rule, the low-attendance rule, the waivers and
  * policies entrants accept, who can enter (everyone or the club's members;
- * a division can have its own rule) and who may keep score.
+ * a division can have its own rule), who may keep score, and whether
+ * spectators see court numbers (each change asks once and says what it does).
  */
 export function RegistrationStep({
   draft,
@@ -52,6 +56,30 @@ export function RegistrationStep({
 }) {
   const rules = draft.rules;
   const live = liveOf(draft);
+  const confirm = useConfirm();
+  const courtsShown = spectatorCourtsOf(live);
+  const setCourtsShown = (visible: boolean) =>
+    void confirm
+      .run({
+        tier: "confirm",
+        title: visible
+          ? "Show court numbers to spectators?"
+          : "Hide court numbers from spectators?",
+        description: spectatorCourtsWords(visible),
+        affected:
+          "Stored when you save this event. Nobody is sent a message. You can change it again here or on the event-day desk.",
+        verb: visible ? "Show court numbers" : "Hide court numbers",
+        cancelLabel: "Keep it as it is",
+        agentConfirm: `${visible ? "Shows" : "Hides"} court numbers for signed-out visitors of this event`,
+        perform: async () => visible,
+      })
+      .then((outcome) => {
+        if (outcome.status !== "done") return;
+        update((current) => ({
+          ...current,
+          live: { ...liveOf(current), spectatorCourts: outcome.result },
+        }));
+      });
   const setRules = (change: Partial<StudioDraft["rules"]>) =>
     update((current) => ({
       ...current,
@@ -431,7 +459,25 @@ export function RegistrationStep({
           must hold Duna Premium.
         </p>
       </Group>
+      <Group
+        description="Players, their guardians and your staff always see which court a match is on. This is about everyone else who opens the event's public page."
+        title="Court numbers for spectators"
+      >
+        <Spot field="live.spectatorCourts">
+          <Switch
+            checked={courtsShown}
+            description={
+              courtsShown
+                ? "On: anyone with the link sees which court a match is on."
+                : "Off: only players, guardians and staff see which court a match is on."
+            }
+            label="Spectators see court numbers"
+            onCheckedChange={(checked) => setCourtsShown(Boolean(checked))}
+          />
+        </Spot>
+      </Group>
       <LiveInfoNotice info={liveInfo} />
+      {confirm.dialog}
     </div>
   );
 }

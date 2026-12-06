@@ -1,8 +1,10 @@
 /**
  * The score sheet of an event match (M-LIVE-2): the one sheet the Player and
  * Pro both show. A Night court ground; one large glass target per team, sized
- * for sun, sand and one thumb; Undo always one tap; End set, End match and
- * Stop keeping score under it, each asked once in plain words.
+ * for sun, sand and one thumb; a Timeout control per team with how many it
+ * has taken this set; Undo always one tap (it takes back the last point or
+ * timeout); End set, End match and Stop keeping score under it, each asked
+ * once in plain words.
  *
  * Every state of `useScorekeeper` has its own words here: loading, the score
  * while someone else keeps it (and why this person cannot), keeping, waiting
@@ -34,6 +36,9 @@ import {
   scorekeeperLine,
   sendWords,
   targetLabel,
+  timeoutAnnouncement,
+  timeoutCount,
+  timeoutLabel,
   type EndMatchPreview,
   type ScoreSide,
 } from "@duna/tideline-core/scorekeeper";
@@ -276,6 +281,78 @@ function Target({
   );
 }
 
+/** A team's timeout: one tap, counted for the set in play, taken back by Undo. */
+function TimeoutButton({
+  side,
+  team,
+  taken,
+  allowed,
+  wide,
+  onPress,
+}: {
+  readonly side: ScoreSide;
+  readonly team: string;
+  readonly taken: number;
+  readonly allowed: number;
+  readonly wide: boolean;
+  readonly onPress: () => void;
+}) {
+  const { colors, tokens } = useTheme();
+  const spent = taken >= allowed;
+  return (
+    <Pressable
+      accessibilityHint={
+        spent
+          ? "No timeouts left this set"
+          : "Enters a timeout. Undo takes it back."
+      }
+      accessibilityLabel={timeoutLabel(team, taken, allowed)}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: spent }}
+      disabled={spent}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.timeout,
+        wide ? styles.flex : null,
+        {
+          borderRadius: tokens.radius.card,
+          paddingHorizontal: tokens.space["3"],
+          borderColor: colors["glass-edge"],
+          backgroundColor: colors["glass-fill"],
+          opacity: spent ? 0.55 : 1,
+        },
+        pressed ? PRESSED : null,
+      ]}
+      testID={`score-timeout-${side}`}
+    >
+      <Icon color={colors["on-sf"]} name="timeout" size="control" />
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.flex}
+      >
+        <Text
+          maxFontSizeMultiplier={1.4}
+          numberOfLines={1}
+          style={{ color: colors["on-sf"] }}
+          variant="phone-meta"
+          weight={600}
+        >
+          {`Timeout · ${team}`}
+        </Text>
+        <Text
+          maxFontSizeMultiplier={1.4}
+          style={{ color: colors["on-sf-muted"] }}
+          tabular
+          variant="micro"
+        >
+          {timeoutCount(taken, allowed)}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
 /** The score, read only: for a person watching, and after the final point. */
 function Board({ sheet }: { readonly sheet: Scorekeeper }) {
   const { colors, tokens } = useTheme();
@@ -403,6 +480,22 @@ export function ScoreSheet({
     if (outcome === "set") haptics.confirmed(1);
     else haptics.pointScored();
     sheet.point(side);
+  };
+
+  const timeout = (side: ScoreSide) => {
+    const counts = sheet.timeouts;
+    if (!counts) return;
+    const index = side === "A" ? 0 : 1;
+    if (counts.left[index] < 1) return;
+    haptics.selection();
+    sheet.timeout(side);
+    AccessibilityInfo.announceForAccessibility(
+      timeoutAnnouncement(
+        side === "A" ? teams.a : teams.b,
+        counts.taken[index] + 1,
+        counts.allowed,
+      ),
+    );
   };
 
   const opened = useRef(false);
@@ -588,6 +681,33 @@ export function ScoreSheet({
             wide={wide}
           />
         </View>
+        {sheet.timeouts && !asking ? (
+          <View
+            style={[
+              styles.timeouts,
+              wide ? styles.timeoutsWide : null,
+              { gap: tokens.space["2"] },
+            ]}
+            testID="score-timeouts"
+          >
+            <TimeoutButton
+              allowed={sheet.timeouts.allowed}
+              onPress={() => timeout("A")}
+              side="A"
+              wide={wide}
+              taken={sheet.timeouts.taken[0]}
+              team={teams.a}
+            />
+            <TimeoutButton
+              allowed={sheet.timeouts.allowed}
+              onPress={() => timeout("B")}
+              side="B"
+              wide={wide}
+              taken={sheet.timeouts.taken[1]}
+              team={teams.b}
+            />
+          </View>
+        ) : null}
         {earlier ? (
           <Text
             style={{ color: colors["on-sf-muted"] }}
@@ -782,7 +902,11 @@ export function ScoreSheet({
           <View style={{ gap: tokens.space["2"] }}>
             <SheetButton
               disabled={!sheet.canUndo}
-              hint="Takes back the last point"
+              hint={
+                sheet.timeouts
+                  ? "Takes back the last point or timeout"
+                  : "Takes back the last point"
+              }
               icon="undo"
               label="Undo"
               onPress={sheet.undo}
@@ -962,6 +1086,16 @@ const styles = StyleSheet.create({
   },
   targetRow: { flexDirection: "row", justifyContent: "space-between" },
   targetWide: { flexDirection: "column" },
+  timeouts: { flexDirection: "column" },
+  timeoutsWide: { flexDirection: "row" },
+  timeout: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 56,
+    borderWidth: 1,
+    paddingVertical: 8,
+  },
   points: { fontSize: 84, lineHeight: 92 },
   pointsWide: { fontSize: 120, lineHeight: 130 },
   boardLine: {

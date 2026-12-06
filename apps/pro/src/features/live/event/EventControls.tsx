@@ -26,6 +26,12 @@ import { ConfirmResultsSheet, FinishSheet, ReopenSheet } from "./FinishSheets";
 import { NonMemberSheet } from "./NonMemberSheet";
 import { previewEventFor } from "./preview-event";
 import { PrizesSheet } from "./PrizesSheet";
+import { PUBLISH_COPY } from "./publish-model";
+import {
+  PublishScheduleSheet,
+  SpectatorCourtsSwitch,
+  UnpublishSheet,
+} from "./PublishSheets";
 import { PressRow } from "./sheet-parts";
 import { STREAM_COPY, streamActions } from "./streams-model";
 import { StreamsSheet } from "./StreamsSheet";
@@ -36,6 +42,8 @@ type Panel =
   | "finish"
   | "confirm"
   | "reopen"
+  | "publish"
+  | "unpublish"
   | "prizes"
   | "non-member"
   | "streams";
@@ -46,6 +54,12 @@ const ROWS: readonly {
   readonly icon: GlyphName;
   readonly copy: { readonly title: string; readonly text: string };
 }[] = [
+  {
+    panel: "publish",
+    allowed: "publishSchedule",
+    icon: "calendar",
+    copy: PUBLISH_COPY.rows.publish,
+  },
   {
     panel: "correct",
     allowed: "correctResult",
@@ -75,6 +89,12 @@ const ROWS: readonly {
     allowed: "reopenResults",
     icon: "undo",
     copy: COPY.rows.reopen,
+  },
+  {
+    panel: "unpublish",
+    allowed: "unpublishEvent",
+    icon: "undo",
+    copy: PUBLISH_COPY.rows.unpublish,
   },
   {
     panel: "prizes",
@@ -214,6 +234,9 @@ export function EventControls({
             title={row.copy.title}
           />
         ))}
+        {actions.spectatorCourts ? (
+          <SpectatorCourtsSwitch desk={desk} onChanged={changed} />
+        ) : null}
         {streams.view ? (
           <PressRow
             icon="film"
@@ -275,6 +298,23 @@ export function EventControls({
           onClose={close}
           phase={phase}
           visible={open === "confirm"}
+        />
+      ) : null}
+      {actions.publishSchedule ? (
+        <PublishScheduleSheet
+          desk={desk}
+          onChanged={changed}
+          onClose={close}
+          phase={phase}
+          visible={open === "publish"}
+        />
+      ) : null}
+      {actions.unpublishEvent ? (
+        <UnpublishSheet
+          desk={desk}
+          onChanged={changed}
+          onClose={close}
+          visible={open === "unpublish"}
         />
       ) : null}
       {actions.reopenResults ? (

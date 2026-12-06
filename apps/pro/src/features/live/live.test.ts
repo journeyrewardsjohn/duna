@@ -13,6 +13,7 @@ import {
 } from "./desk-model";
 import {
   previewDesk,
+  previewPublishedDesk,
   previewResultPreview,
   previewStaffSearch,
 } from "./preview-desk";
@@ -23,7 +24,10 @@ import {
   nextScoreBatch,
   pointOutcome,
   queueFromLog,
+  sheetTimeouts,
+  shownEvents,
 } from "@duna/tideline-core/scorekeeper";
+import { standardBeachFormat, type ScoreEvent } from "@duna/league-engine";
 import {
   keeperActions,
   keeperConfirm,
@@ -74,7 +78,9 @@ describe("courts, from the desk", () => {
   });
 
   it("marks a delayed match and counts what needs the person", () => {
-    expect(rows[7]?.chip).toEqual({ tone: "warn", text: "Delayed" });
+    // The minutes, and the new time in the row's words.
+    expect(rows[7]?.chip).toEqual({ tone: "warn", text: "Delayed 10 min" });
+    expect(rows[7]?.detail).toMatch(/^Up next, now \d{1,2}:\d{2} [AP]M$/);
     const counts = deskCounts(desk, rows, NOW);
     expect(counts).toMatchObject({ live: 3, delayed: 1, open: 3, next: 2 });
     // Court 3 (call), 5 (assign), 8 (delayed) and one score to rule on.
@@ -445,5 +451,70 @@ describe("the score sheet on the shared queue (M-LIVE-2)", () => {
     expect(answer.ended).toBe(true);
     expect(answer.matchStatus).toBe("decided");
     expect(queue.pending).toHaveLength(0);
+  });
+});
+
+describe("the desk before the event is live (schedule published)", () => {
+  const desk = previewPublishedDesk(previewDesk("director", NOW), NOW);
+  const rows = courtRows(desk, NOW);
+
+  it("holds every court's first match with its time and nothing in play", () => {
+    expect(desk.event.phase).toBe("upcoming");
+    expect(desk.event.schedulePublishedAt).toBeDefined();
+    expect(rows.some((row) => row.kind === "live")).toBe(false);
+    expect(rows.filter((row) => row.kind === "next").length).toBeGreaterThan(0);
+    for (const row of rows)
+      if (row.match) {
+        expect(row.match.score).toBeUndefined();
+        expect(["ready", "waiting"]).toContain(row.match.state);
+      }
+    expect(desk.needsDecision).toEqual([]);
+    expect(scorableMatches(desk)).toEqual(
+      scorableMatches(desk).filter((match) => match.state !== "live"),
+    );
+  });
+});
+
+describe("a timeout from Pro's score sheet", () => {
+  const START: ScoreEvent = {
+    id: "s",
+    type: "match-started",
+    initialServer: "A",
+    occurredAt: new Date(0).toISOString(),
+  };
+  const at = new Date(NOW).toISOString();
+
+  it("is an engine entry counted for the set and taken back by undo", () => {
+    expect(scoreEngine.timeoutsPerSet?.(standardBeachFormat)).toBe(
+      standardBeachFormat.timeoutsPerTeamPerSet,
+    );
+    let queue = queueFromLog<ScoreEvent>("m", [START], {
+      nextSequence: 2,
+      nextMonotonicCounter: 2,
+    });
+    queue = enqueueEntry(queue, scoreEngine.point("A", "p1", at));
+    queue = enqueueEntry(queue, scoreEngine.timeout!("B", "t1", at));
+    expect(queue.pending.map((entry) => entry.event.type)).toEqual([
+      "rally-won",
+      "timeout",
+    ]);
+    const folded = scoreEngine.fold(shownEvents(queue), standardBeachFormat);
+    expect(
+      sheetTimeouts(folded, standardBeachFormat.timeoutsPerTeamPerSet),
+    ).toEqual({
+      allowed: standardBeachFormat.timeoutsPerTeamPerSet,
+      taken: [0, 1],
+      left: [
+        standardBeachFormat.timeoutsPerTeamPerSet,
+        standardBeachFormat.timeoutsPerTeamPerSet - 1,
+      ],
+    });
+    // Undo takes back the timeout (the last entry), not the point before it.
+    const undo = scoreEngine.undo(shownEvents(queue), "u1", at);
+    expect(undo).toMatchObject({ type: "undo", targetEventId: "t1" });
+    queue = enqueueEntry(queue, undo!);
+    const after = scoreEngine.fold(shownEvents(queue), standardBeachFormat);
+    expect(after.timeouts).toEqual({ A: 0, B: 0 });
+    expect(after.sets[0]).toMatchObject({ a: 1, b: 0 });
   });
 });

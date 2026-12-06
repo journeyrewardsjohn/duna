@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { LiveEndPreview, LiveScoreSheet } from "./live-types";
 import {
   addPoint,
+  addTimeout,
   addUndo,
   advanceWords,
   deviceId,
@@ -13,6 +14,7 @@ import {
   reconcile,
   sheetMode,
   sheetScore,
+  timeoutWords,
   waitingWords,
   writeLocal,
   type LocalSheet,
@@ -157,6 +159,27 @@ describe("the queue", () => {
     expect(
       addUndo(server([started]), EMPTY_SHEET, { id: uuid(21), occurredAt: at }),
     ).toBeUndefined();
+  });
+
+  it("queues a timeout with the points, counts it and takes it back", () => {
+    const log = server([started, rally(2, "A")]);
+    const called = addTimeout(log, EMPTY_SHEET, {
+      id: uuid(30),
+      team: "B",
+      occurredAt: at,
+    });
+    expect(called.queue[0]).toMatchObject({
+      sequence: log.nextSequence,
+      event: { type: "timeout", team: "B" },
+    });
+    const score = sheetScore(log.events, called, standardBeachFormat);
+    expect(score.timeouts).toEqual({ A: 0, B: 1 });
+    expect([score.sets[0]!.a, score.sets[0]!.b]).toEqual([1, 0]);
+    expect(timeoutWords(score.timeouts.B, 1)).toBe("1 of 1 taken this set");
+    // Not sent yet: Undo simply removes it.
+    expect(
+      addUndo(log, called, { id: uuid(31), occurredAt: at })!.queue,
+    ).toEqual([]);
   });
 
   it("knows the point that would end the match", () => {
