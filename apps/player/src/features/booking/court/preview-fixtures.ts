@@ -77,6 +77,17 @@ export function courtFlowPreview(input: {
     priceKind: "member",
     memberRateApplied: true,
     dunaPlusApplied: true,
+    sharedPayment: {
+      offered: true,
+      capMinor: 2000,
+      shareDeadlineAt: new Date(
+        new Date(input.endsAt).getTime() + 2 * 3_600_000,
+      ).toISOString(),
+      consentText:
+        "Preview: the words the club's server sends for the booker to agree to appear here.",
+      graceHours: 24,
+      balanceOwedMinor: 0,
+    },
   };
   const slot: CourtAvailability["slots"][number] = {
     courtId: input.courtId,
@@ -105,6 +116,7 @@ export function courtFlowPreview(input: {
       step,
       guests: GUESTS,
       paymentMode: "split",
+      guaranteeAccepted: step !== "pay",
       intent: "host",
       policyAccepted: step !== "pay",
       policyRead: step !== "pay",
@@ -131,6 +143,7 @@ export function courtFlowPreview(input: {
             totalMinor: 3000,
             currency: "USD",
             paymentMode: "split" as const,
+            shared: { shareDeadlineAt: quote.sharedPayment!.shareDeadlineAt },
             match: {
               id: "00000000-0000-4000-8000-0000000000cc",
               slug: "preview",

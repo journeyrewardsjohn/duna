@@ -52,6 +52,7 @@ import {
 } from "react";
 import { usePlayerRuntime } from "../../../runtime";
 import { BandGlass, BrandBand, GlassIconButton } from "../../app/BrandBand";
+import { SharedBookingsHome } from "../shared-bookings/SharedBookingsHome";
 import { useShell } from "../../app/ShellContext";
 import { LiveEventCard, useLiveEventReach } from "../event-day/LiveEventCard";
 import { ShellStatus } from "../../app/ShellStatus";
@@ -511,6 +512,7 @@ export function HomeWeek({
   };
   return (
     <View style={styles.column}>
+      <SharedBookingsHome />
       <TeamNoticesHome />
       {model.needsYou.length ? (
         <View style={styles.block}>

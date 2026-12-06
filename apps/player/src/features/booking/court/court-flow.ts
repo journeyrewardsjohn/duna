@@ -18,6 +18,11 @@
  *   to pay and the policy acceptance survive.
  * - A person confirms every payment: `pay` is the only way into
  *   `confirming`, and only from the pay step with the policy accepted.
+ * - Sharing the cost is a promise the booker makes: "I agree" to the
+ *   server's own words (the cap and the deadline) is required to pay a
+ *   split, and anything that changes those words (who is playing, the time,
+ *   the court, the way to pay) asks for it again. The server decides whether
+ *   the club offers sharing at all (`sharedChoice`).
  */
 import type { BookingParticipant } from "../../courts/court-types";
 
@@ -62,6 +67,8 @@ export interface CourtFlowState {
   /** Everyone but the booker (the booker is always first; see roster.ts). */
   readonly guests: readonly BookingParticipant[];
   readonly paymentMode: "full" | "split";
+  /** "I agree" to the shared-payment words shown for this exact quote. */
+  readonly guaranteeAccepted: boolean;
   readonly policyAccepted: boolean;
   /** The whole policy was scrolled to the end (when the venue requires it). */
   readonly policyRead: boolean;
@@ -91,6 +98,7 @@ export type CourtFlowEvent =
       readonly guests: readonly BookingParticipant[];
     }
   | { readonly type: "set-payment-mode"; readonly mode: "full" | "split" }
+  | { readonly type: "set-guarantee"; readonly accepted: boolean }
   | { readonly type: "accept-policy"; readonly read: boolean }
   | { readonly type: "decline-policy" }
   | { readonly type: "pay" }
@@ -114,6 +122,7 @@ export function initialFlowState(input: {
     intent: input.intent ?? "private",
     guests: [],
     paymentMode: "full",
+    guaranteeAccepted: false,
     policyAccepted: false,
     policyRead: false,
     phase: 0,
@@ -127,6 +136,8 @@ export function canContinue(
   input: {
     readonly policyRequired?: boolean;
     readonly requireFullScroll?: boolean;
+    /** The split needs the booker's "I agree" (see `guaranteeRequired`). */
+    readonly guaranteeRequired?: boolean;
   } = {},
 ): boolean {
   switch (state.step) {
@@ -137,6 +148,7 @@ export function canContinue(
     case "pay":
       return (
         canContinue({ ...state, step: "players" }) &&
+        (!input.guaranteeRequired || state.guaranteeAccepted) &&
         (!input.policyRequired ||
           (state.policyAccepted &&
             (!input.requireFullScroll || state.policyRead)))
@@ -172,6 +184,7 @@ export function courtFlowReducer(
           date: event.date,
           durationMinutes: state.selection.durationMinutes,
         },
+        guaranteeAccepted: false,
         policyAccepted: false,
         policyRead: false,
       };
@@ -185,6 +198,7 @@ export function courtFlowReducer(
           date: state.selection.date,
           durationMinutes: event.durationMinutes,
         },
+        guaranteeAccepted: false,
         policyAccepted: false,
         policyRead: false,
       };
@@ -198,6 +212,10 @@ export function courtFlowReducer(
       const courtId = keepCourt ? state.selection.courtId : onlyCourt;
       return {
         ...state,
+        // A new time moves the deadline in the words agreed to.
+        guaranteeAccepted:
+          state.guaranteeAccepted &&
+          event.localStartsAt === state.selection.localStartsAt,
         selection: {
           venueId: state.selection.venueId,
           date: state.selection.date,
@@ -214,6 +232,7 @@ export function courtFlowReducer(
       return {
         ...state,
         selection: { ...state.selection, courtId: event.courtId },
+        guaranteeAccepted: false,
         policyAccepted: false,
         policyRead: false,
       };
@@ -237,11 +256,18 @@ export function courtFlowReducer(
         guests: event.guests,
         // Splitting needs someone to split with.
         paymentMode: event.guests.length === 0 ? "full" : state.paymentMode,
+        // More or fewer shares change the cap in the words agreed to.
+        guaranteeAccepted: false,
       };
     case "set-payment-mode":
       if (busy) return state;
       if (event.mode === "split" && state.guests.length === 0) return state;
-      return { ...state, paymentMode: event.mode };
+      if (event.mode === state.paymentMode) return state;
+      return { ...state, paymentMode: event.mode, guaranteeAccepted: false };
+    case "set-guarantee":
+      // Only while choosing: never while money moves, never for a full payment.
+      if (busy || state.paymentMode !== "split") return state;
+      return { ...state, guaranteeAccepted: event.accepted };
     case "accept-policy":
       return {
         ...state,
@@ -355,3 +381,65 @@ export const MONEY_WORDS: Readonly<Record<MoneyOutcome, string>> = {
   "received-unresolved":
     "Your payment went through but the court couldn't be held. Contact the club or Duna support with the reference below so it can be returned.",
 };
+
+/** The server's shared-payment offer on a quote (`quote.sharedPayment`). */
+export interface SharedPaymentOffer {
+  readonly offered: boolean;
+  readonly capMinor: number;
+  readonly shareDeadlineAt: string;
+  readonly consentText: string;
+  readonly graceHours: number;
+  readonly balanceOwedMinor: number;
+}
+
+/**
+ * What the pay step shows about sharing, from the server's offer alone:
+ * - `not-offered`: the club does not offer it; only "Pay everything".
+ * - `balance-owed`: the booker owes this club a balance from an earlier
+ *   shared booking; it is shown with a way to pay it.
+ * - `offered`: the words to agree to, the cap and the deadline.
+ * - `unknown`: the server sent no offer (the quote is still loading).
+ * Pure.
+ */
+export type SharedChoice =
+  | { readonly kind: "unknown" }
+  | { readonly kind: "not-offered"; readonly balanceOwedMinor: number }
+  | { readonly kind: "balance-owed"; readonly offer: SharedPaymentOffer }
+  | { readonly kind: "offered"; readonly offer: SharedPaymentOffer };
+
+export function sharedChoice(
+  offer: SharedPaymentOffer | undefined,
+): SharedChoice {
+  if (!offer) return { kind: "unknown" };
+  if (!offer.offered)
+    return { kind: "not-offered", balanceOwedMinor: offer.balanceOwedMinor };
+  if (offer.balanceOwedMinor > 0) return { kind: "balance-owed", offer };
+  return { kind: "offered", offer };
+}
+
+/**
+ * Whether paying needs "I agree": a split with something to pay, offered by
+ * the club. (The server requires the same and refuses in words otherwise.)
+ * Pure.
+ */
+export function guaranteeRequired(input: {
+  readonly paymentMode: "full" | "split";
+  readonly totalMinor: number | undefined;
+  readonly offer: SharedPaymentOffer | undefined;
+}): boolean {
+  return (
+    input.paymentMode === "split" &&
+    (input.totalMinor ?? 0) > 0 &&
+    Boolean(input.offer?.offered)
+  );
+}
+
+/** What `startCourtCheckout` is sent as the booker's agreement. Pure. */
+export function ownerGuaranteeInput(
+  state: Pick<CourtFlowState, "paymentMode" | "guaranteeAccepted">,
+  offer: SharedPaymentOffer | undefined,
+): { readonly accepted: true; readonly capMinor: number } | undefined {
+  if (state.paymentMode !== "split" || !state.guaranteeAccepted || !offer)
+    return undefined;
+  return { accepted: true, capMinor: offer.capMinor };
+}

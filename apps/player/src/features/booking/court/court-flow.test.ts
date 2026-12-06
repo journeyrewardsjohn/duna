@@ -4,8 +4,11 @@ import {
   checkoutSettled,
   confirmingPhase,
   courtFlowReducer,
+  guaranteeRequired,
   initialFlowState,
   moneyOutcome,
+  ownerGuaranteeInput,
+  sharedChoice,
   type CourtFlowEvent,
   type CourtFlowState,
 } from "./court-flow";
@@ -262,6 +265,100 @@ describe("confirming steps follow the checkout status", () => {
       "not-charged",
     );
     expect(moneyOutcome(undefined)).toBe("received-pending");
+  });
+});
+
+describe("court booking flow: sharing the cost needs the booker's agreement", () => {
+  const offer = {
+    offered: true,
+    capMinor: 4000,
+    shareDeadlineAt: "2026-11-28T21:00:00.000Z",
+    consentText: "I agree to pay any share still unpaid, up to $40.00.",
+    graceHours: 24,
+    balanceOwedMinor: 0,
+  };
+  const split = run(
+    initialFlowState({ selection: chosen }),
+    { type: "set-guests", guests: [guest] },
+    { type: "set-payment-mode", mode: "split" },
+    { type: "continue" },
+  );
+
+  it("a split with something to pay cannot be paid until I agree is on", () => {
+    const required = guaranteeRequired({
+      paymentMode: split.paymentMode,
+      totalMinor: 6000,
+      offer,
+    });
+    expect(required).toBe(true);
+    expect(canContinue(split, { guaranteeRequired: required })).toBe(false);
+    const agreed = run(split, { type: "set-guarantee", accepted: true });
+    expect(canContinue(agreed, { guaranteeRequired: required })).toBe(true);
+    expect(ownerGuaranteeInput(agreed, offer)).toEqual({
+      accepted: true,
+      capMinor: 4000,
+    });
+    expect(ownerGuaranteeInput(split, offer)).toBeUndefined();
+  });
+  it("paying everything, a free court or a club that does not offer sharing asks for nothing", () => {
+    expect(
+      guaranteeRequired({ paymentMode: "full", totalMinor: 6000, offer }),
+    ).toBe(false);
+    expect(
+      guaranteeRequired({ paymentMode: "split", totalMinor: 0, offer }),
+    ).toBe(false);
+    expect(
+      guaranteeRequired({
+        paymentMode: "split",
+        totalMinor: 6000,
+        offer: { ...offer, offered: false },
+      }),
+    ).toBe(false);
+    const full = run(split, { type: "set-payment-mode", mode: "full" });
+    expect(run(full, { type: "set-guarantee", accepted: true })).toBe(full);
+    expect(ownerGuaranteeInput(full, offer)).toBeUndefined();
+  });
+  it("anything that changes the words agreed to asks again", () => {
+    const agreed = run(split, { type: "set-guarantee", accepted: true });
+    expect(agreed.guaranteeAccepted).toBe(true);
+    for (const event of [
+      { type: "set-guests", guests: [guest, { name: "Kerri" }] },
+      { type: "set-payment-mode", mode: "full" },
+      { type: "choose-court", courtId: "court-9" },
+      { type: "set-date", date: "2026-11-29" },
+      { type: "set-duration", durationMinutes: 60 },
+      {
+        type: "choose-time",
+        localStartsAt: "2026-11-28T13:00",
+        openCourtIds: ["court-2"],
+      },
+    ] as const satisfies readonly CourtFlowEvent[])
+      expect(run(agreed, event).guaranteeAccepted).toBe(false);
+    // Looking at the roster and coming back keeps it.
+    expect(
+      run(agreed, { type: "back" }, { type: "continue" }).guaranteeAccepted,
+    ).toBe(true);
+  });
+  it("reads what to show from the server's offer alone", () => {
+    expect(sharedChoice(undefined)).toEqual({ kind: "unknown" });
+    expect(sharedChoice({ ...offer, offered: false })).toEqual({
+      kind: "not-offered",
+      balanceOwedMinor: 0,
+    });
+    expect(sharedChoice({ ...offer, balanceOwedMinor: 1500 }).kind).toBe(
+      "balance-owed",
+    );
+    expect(sharedChoice(offer)).toEqual({ kind: "offered", offer });
+  });
+  it("the owner's payment confirms the court while other shares are open", () => {
+    const status = {
+      bookingStatus: "confirmed",
+      complete: false,
+      sharePaid: true,
+      awaitingParticipants: false,
+    };
+    expect(confirmingPhase(status, "private")).toBe(3);
+    expect(checkoutSettled(status, "private")).toBe(true);
   });
 });
 

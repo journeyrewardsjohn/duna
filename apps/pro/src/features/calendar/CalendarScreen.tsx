@@ -55,6 +55,7 @@ import { BlockState } from "../today/parts";
 import { useDay } from "../today/use-day";
 import { BlockSheet, useBlockForm, type CalendarNotice } from "./BlockSheet";
 import { CourtMatches } from "./CourtMatches";
+import { SharedSplit } from "../shared-bookings/SharedSplit";
 import { entryLabel } from "./calendar-format";
 import {
   CALENDAR_VIEWS,
@@ -902,6 +903,10 @@ function EntryDetails({
           />
         )}
       </View>
+      {entry.sourceType === "booking" ? (
+        // A shared court booking: who has paid and the desk's own action.
+        <SharedSplit bookingId={entry.id} />
+      ) : null}
       {isBlock(entry) ? (
         <Notice
           text="This protected time stays visible beside sessions so the organization avoids conflicts."

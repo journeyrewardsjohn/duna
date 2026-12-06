@@ -1,4 +1,5 @@
 import { formatMoney, type EventKind, type EventSummary } from "@duna/core";
+import { MatchCourtCard } from "./src/features/shared-bookings/MatchCourt";
 import {
   mobileControl,
   mobileGrid,
@@ -7,7 +8,14 @@ import {
 import type { ResolvedDunaTokens } from "@duna/ui/tokens";
 import * as Crypto from "expo-crypto";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { createDeferredModalTransition } from "./deferred-modal-transition";
 import { DunaIcon, type DunaIconName } from "./duna-icon";
@@ -400,6 +408,19 @@ export function NativeEventDetails({
               />
               {message ? <Text style={styles.message}>{message}</Text> : null}
             </View>
+          ) : null}
+
+          {event.kind === "pickup" && phase === "upcoming" ? (
+            // The court's state, requests to join and how open matches
+            // work (SPLIT); an approved request leads on to confirming.
+            <MatchCourtCard
+              onContinue={() => leaveFor({ kind: "registration", event })}
+              onFindGames={() => {
+                onClose();
+                void Linking.openURL("duna://find");
+              }}
+              pickupSessionId={event.id}
+            />
           ) : null}
 
           {event.kind === "tournament" || event.kind === "league" ? (

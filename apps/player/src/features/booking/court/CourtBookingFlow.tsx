@@ -32,7 +32,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import type { PersonSummary } from "@duna/core";
-import { formatMoney } from "@duna/core";
+import { formatMoney, formatMoneyMinor, formatVenueDateTime } from "@duna/core";
 import { demoPlayer } from "@duna/core/demo";
 import { report } from "@duna/observability";
 import {
@@ -83,12 +83,16 @@ import {
   checkoutSettled,
   confirmingPhase,
   courtFlowReducer,
+  guaranteeRequired,
   initialFlowState,
   moneyOutcome,
   MONEY_WORDS,
+  ownerGuaranteeInput,
+  sharedChoice,
   type CheckoutStatusLike,
   type CourtFlowState,
   type MoneyOutcome,
+  type SharedPaymentOffer,
 } from "./court-flow";
 import { localMinute, slotsAt } from "./court-times";
 import { CourtTimePicker } from "./CourtTimePicker";
@@ -124,6 +128,14 @@ import {
 import { VenueMap } from "./VenueMap";
 import type { CourtFlowPreview } from "./preview-fixtures";
 import { BackControl, CloseControl } from "../../../shared/BackControl";
+import { ToggleRow } from "../../pickup/parts";
+import { Notice } from "../../score/parts";
+import { BalanceOwedSheet } from "../../shared-bookings/BalanceOwedSheet";
+import {
+  QuietLink,
+  RulesSheet,
+  SharedAction,
+} from "../../shared-bookings/parts";
 
 type Client = NonNullable<ReturnType<typeof usePlayerRuntime>["client"]>;
 type CheckoutStatus = Awaited<
@@ -143,6 +155,8 @@ export interface ConfirmedBooking {
   readonly totalMinor: number;
   readonly currency: string;
   readonly paymentMode: "full" | "split";
+  /** A shared booking: when the other shares are due (the server's instant). */
+  readonly shared?: { readonly shareDeadlineAt: string };
   readonly match?: {
     readonly id: string;
     readonly slug: string;
@@ -262,6 +276,8 @@ function Flow({
     preview?.sheet === "invite" || preview?.sheet === "invite-manual",
   );
   const [policyOpen, setPolicyOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [balanceOpen, setBalanceOpen] = useState(false);
   const idempotency = useRef<{ attempt: number; key: string } | null>(null);
   const stepRef = useRef(state.step);
 
@@ -316,6 +332,20 @@ function Flow({
         ? quoteState.previous
         : undefined);
 
+  // Sharing the cost: the server's offer for this exact quote.
+  const offer: SharedPaymentOffer | undefined = quote?.sharedPayment;
+  const needsAgreement = guaranteeRequired({
+    paymentMode: state.paymentMode,
+    totalMinor: quote?.totalMinor,
+    offer,
+  });
+  // A club that does not offer sharing: the booker pays everything.
+  const sharingRefused =
+    offer !== undefined && !offer.offered && state.paymentMode === "split";
+  useEffect(() => {
+    if (sharingRefused) dispatch({ type: "set-payment-mode", mode: "full" });
+  }, [sharingRefused]);
+
   // Preview builds have no signed-in person: the demo player stands in.
   const player = (runtime.dashboard?.player ??
     (runtime.mode === "preview" ? demoPlayer : undefined)) as
@@ -368,6 +398,9 @@ function Flow({
           participants: [...checkoutParticipants(state.guests)],
           expectedPayNowMinor: quote.payNowMinor,
           expectedTotalMinor: quote.totalMinor,
+          ...(ownerGuaranteeInput(state, offer)
+            ? { ownerGuarantee: ownerGuaranteeInput(state, offer) }
+            : {}),
           policyAccepted: state.policyAccepted,
           policyFullScrollConfirmed:
             state.policyRead || !policy?.requireFullScroll,
@@ -459,10 +492,12 @@ function Flow({
       }
 
       let match = status?.match ?? result.match;
+      // The booker's own payment confirms the court, even while other
+      // shares are still open.
       const secured =
         result.mode === "free"
           ? result.bookingStatus === "confirmed"
-          : Boolean(status?.complete);
+          : Boolean(status?.complete) || status?.bookingStatus === "confirmed";
       if (intent === "host" && secured && !match) {
         const recovered = await live.player.ensureCourtBookingMatch.mutate({
           bookingId: result.bookingId,
@@ -476,12 +511,15 @@ function Flow({
         bookingId: result.bookingId,
         startsAt: result.startsAt,
         endsAt: result.endsAt,
-        complete: result.mode === "free" ? secured : Boolean(status?.complete),
+        complete: secured,
         awaitingParticipants: Boolean(status?.awaitingParticipants),
         paidMinor: result.pricing?.payNowMinor ?? quote.payNowMinor,
         totalMinor: result.pricing?.totalMinor ?? quote.totalMinor,
         currency: result.pricing?.currency ?? quote.currency,
         paymentMode: state.paymentMode,
+        ...(state.paymentMode === "split" && offer?.offered
+          ? { shared: { shareDeadlineAt: offer.shareDeadlineAt } }
+          : {}),
         ...(match ? { match } : {}),
         participants: status?.participants ?? result.participants ?? [],
       });
@@ -587,6 +625,7 @@ function Flow({
       policyRequired,
       requireFullScroll: policy?.requireFullScroll ?? false,
     });
+    const agreementMissing = needsAgreement && !state.guaranteeAccepted;
     const policyButton = payButton({
       requirements: policy
         ? [
@@ -635,6 +674,10 @@ function Flow({
             <Text tone="warning" variant="phone-meta">
               {`${venue.organizationName} hasn't finished setting up Duna Pay, so this court can't be paid for in the app yet.`}
             </Text>
+          ) : agreementMissing ? (
+            <Text tone="text-2" variant="phone-meta">
+              Turn on "I agree" above to share the cost, or pay in full.
+            </Text>
           ) : policyButton.remaining ? (
             <Text tone="text-2" variant="phone-meta">
               {`${policyButton.remaining} · ${
@@ -652,6 +695,7 @@ function Flow({
               !canContinue({ ...state, step: "players" }) ||
               !quote ||
               !paymentsReady ||
+              agreementMissing ||
               (!live && !preview)
             }
             label={!lines ? "Confirming your price…" : policyButton.label}
@@ -752,8 +796,16 @@ function Flow({
                   onMode={(mode) =>
                     dispatch({ type: "set-payment-mode", mode })
                   }
+                  offer={offer}
+                  onGuarantee={(accepted) =>
+                    dispatch({ type: "set-guarantee", accepted })
+                  }
+                  onPayBalance={() => setBalanceOpen(true)}
                   onPolicy={() => setPolicyOpen(true)}
+                  onRules={() => setRulesOpen(true)}
+                  organizationName={venue.organizationName}
                   policy={policy}
+                  timeZone={venue.timezone}
                   quoteError={
                     quoteState.kind === "error"
                       ? quoteState.reference
@@ -859,6 +911,19 @@ function Flow({
           visible={policyOpen}
         />
       ) : null}
+      <RulesSheet
+        onClose={() => setRulesOpen(false)}
+        sections={["shared-payment", "reminders", "failed-charge"]}
+        visible={rulesOpen}
+      />
+      <BalanceOwedSheet
+        onClose={() => {
+          setBalanceOpen(false);
+          // The balance may be paid now: ask for the offer again.
+          quoteState.retry();
+        }}
+        visible={balanceOpen}
+      />
       {billing.element}
     </AdaptiveSheet>
   );
@@ -1114,7 +1179,13 @@ function PayStep({
   listedCurrency,
   policy,
   signedOut,
+  offer,
+  timeZone,
+  organizationName,
   onMode,
+  onGuarantee,
+  onRules,
+  onPayBalance,
   onPolicy,
 }: {
   readonly state: CourtFlowState;
@@ -1137,10 +1208,25 @@ function PayStep({
     readonly requireFullScroll: boolean;
   };
   readonly signedOut: boolean;
+  /** The server's shared-payment offer for this quote. */
+  readonly offer?: SharedPaymentOffer;
+  readonly timeZone: string;
+  readonly organizationName: string;
   readonly onMode: (mode: "full" | "split") => void;
+  readonly onGuarantee: (accepted: boolean) => void;
+  readonly onRules: () => void;
+  readonly onPayBalance: () => void;
   readonly onPolicy: () => void;
 }) {
   const { colors, tokens } = useTheme();
+  const choice = sharedChoice(offer);
+  const notOffered = choice.kind === "not-offered";
+  const owed =
+    choice.kind === "balance-owed"
+      ? choice.offer.balanceOwedMinor
+      : choice.kind === "not-offered"
+        ? choice.balanceOwedMinor
+        : 0;
   const seats = rosterSeats({
     booker,
     guests: state.guests,
@@ -1190,17 +1276,95 @@ function PayStep({
           },
           {
             value: "split",
-            title: "Pay your part",
-            detail: !state.guests.length
-              ? "Add players first"
-              : state.paymentMode === "split" && lines
-                ? `${money(lines.payNowMinor)}, split ${state.guests.length + 1} ways`
-                : `Split ${state.guests.length + 1} ways`,
-            disabled: state.guests.length === 0,
+            title: "Share the cost",
+            detail: notOffered
+              ? "Not offered by this club"
+              : !state.guests.length
+                ? "Add players first"
+                : state.paymentMode === "split" && lines
+                  ? `${money(lines.payNowMinor)}, split ${state.guests.length + 1} ways`
+                  : `Split ${state.guests.length + 1} ways`,
+            disabled: state.guests.length === 0 || notOffered,
           },
         ]}
         value={state.paymentMode}
       />
+      {notOffered && state.guests.length > 0 ? (
+        <Notice title="Shared payment isn't offered here" tone="info">
+          {`${organizationName} doesn't offer shared payment, so the booker pays for the whole court.`}
+        </Notice>
+      ) : null}
+      {owed > 0 && quote ? (
+        <Card testID="shared-balance-owed">
+          <Notice
+            title={`You owe ${formatMoneyMinor(owed, quote.currency)} at ${organizationName}`}
+            tone="warning"
+          >
+            It is from an earlier shared booking. Pay it to keep sharing the
+            cost here.
+          </Notice>
+          <SharedAction
+            icon="pay"
+            kind="secondary"
+            label={`Pay ${formatMoneyMinor(owed, quote.currency)} balance`}
+            onPress={onPayBalance}
+            testID="shared-balance-pay"
+          />
+        </Card>
+      ) : null}
+      {state.paymentMode === "split" &&
+      quote &&
+      (choice.kind === "offered" || choice.kind === "balance-owed") ? (
+        <Rise>
+          <Card testID="shared-payment">
+            <SectionLabel>Sharing the cost</SectionLabel>
+            <Text testID="shared-consent" variant="phone-body">
+              {choice.offer.consentText}
+            </Text>
+            <View style={{ gap: tokens.space["2"] }}>
+              <PriceLine
+                label="The most you could be charged"
+                value={formatMoneyMinor(choice.offer.capMinor, quote.currency)}
+              />
+              <PriceLine
+                label="Shares are due"
+                value={formatVenueDateTime(
+                  new Date(choice.offer.shareDeadlineAt),
+                  timeZone,
+                )}
+                wrap
+              />
+            </View>
+            <View
+              style={{
+                height: StyleSheet.hairlineWidth,
+                backgroundColor: colors.line,
+              }}
+            />
+            <ToggleRow
+              body="Required to share the cost"
+              onChange={onGuarantee}
+              title="I agree"
+              value={state.guaranteeAccepted}
+            />
+            <View
+              style={[styles.sharedLinks, { columnGap: tokens.space["4"] }]}
+            >
+              <QuietLink
+                label="How shared payment works"
+                onPress={onRules}
+                testID="shared-rules"
+              />
+              <QuietLink
+                icon="pay"
+                label="Pay in full instead"
+                onPress={() => onMode("full")}
+                testID="shared-pay-full"
+              />
+            </View>
+          </Card>
+        </Rise>
+      ) : null}
       <Card testID="price">
         <SectionLabel>Price</SectionLabel>
         {quote && lines ? (
@@ -1322,15 +1486,18 @@ function PriceLine({
   label,
   value,
   strong = false,
+  wrap = false,
 }: {
   readonly label: string;
   readonly value: string;
   readonly strong?: boolean;
+  /** A long value (a date and time) goes under its label. */
+  readonly wrap?: boolean;
 }) {
   return (
-    <View style={styles.rowBetween}>
+    <View style={wrap ? styles.stacked : styles.rowBetween}>
       <Text
-        style={styles.fill}
+        style={wrap ? undefined : styles.fill}
         tone={strong ? "text" : "text-2"}
         variant="phone-body"
         weight={strong ? 600 : 400}
@@ -1586,6 +1753,10 @@ function ConfirmedStep({
     : booking.complete
       ? "Court booked"
       : "Your share is paid";
+  // Other players' shares still to pay, as the checkout's roster has them.
+  const sharesOpen = booking.participants.filter(
+    (entry) => entry.status === "payment-pending" && entry.shareAmountMinor > 0,
+  ).length;
 
   // The checkout's roster has names, not numbers: the booker's own entry
   // (still on this phone) supplies the number or email to address it to.
@@ -1910,9 +2081,11 @@ function ConfirmedStep({
               >
                 {booking.match
                   ? "CONFIRMED · OPEN MATCH"
-                  : booking.complete
-                    ? "CONFIRMED"
-                    : "HELD FOR YOUR PLAYERS"}
+                  : booking.complete && booking.shared && sharesOpen > 0
+                    ? "CONFIRMED · SHARES OPEN"
+                    : booking.complete
+                      ? "CONFIRMED"
+                      : "HELD FOR YOUR PLAYERS"}
               </Text>
               <Title>{title}</Title>
               <Text variant="phone-body" weight={600}>
@@ -2090,10 +2263,23 @@ function ConfirmedStep({
                   : formatMoney(booking.paidMinor, booking.currency)
             }
           />
-          {booking.awaitingParticipants ? (
+          {booking.shared ? (
+            <View
+              style={[styles.row, { gap: tokens.space["2"] }]}
+              testID="confirmed-shared"
+            >
+              <Icon color={colors["text-2"]} name="schedule" size="inline" />
+              <Text style={styles.fill} tone="text-2" variant="phone-meta">
+                {`Your court is confirmed. ${
+                  sharesOpen > 0
+                    ? `${sharesOpen} ${sharesOpen === 1 ? "share is" : "shares are"} still open. `
+                    : ""
+                }Shares are due ${formatVenueDateTime(new Date(booking.shared.shareDeadlineAt), venue.timezone)}; you are charged any share still unpaid then. Each person has their own secure link.`}
+              </Text>
+            </View>
+          ) : booking.awaitingParticipants ? (
             <Text tone="warning" variant="phone-meta">
-              The court confirms when everyone has paid their share. Each person
-              has their own secure link.
+              Each person has their own secure link to pay their share.
             </Text>
           ) : null}
         </Card>
@@ -2247,6 +2433,8 @@ function PersonLine({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  stacked: { gap: 2 },
+  sharedLinks: { flexDirection: "row", flexWrap: "wrap" },
   fillCenter: { flex: 1, textAlign: "center" },
   center: { flex: 1, justifyContent: "center" },
   centerText: { textAlign: "center" },

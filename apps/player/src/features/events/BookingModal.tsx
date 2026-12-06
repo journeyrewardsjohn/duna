@@ -68,6 +68,9 @@ import {
 } from "./registration-participants";
 import { colors } from "../../shared/palette";
 import { displayError } from "../../shared/display-error";
+import { RequestToJoinSheet } from "../shared-bookings/MatchCourt";
+import { SharedAction } from "../shared-bookings/parts";
+import { canRequestToJoin } from "../shared-bookings/shared-booking-model";
 import { selectionHaptic } from "../../shared/haptics";
 import { Pill } from "../../shared/Pill";
 import {
@@ -109,6 +112,10 @@ export function BookingModal({
   const billing = useBillingAddressStep();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // A join refused for Sand Rating that the server says may be asked for:
+  // "Request to join" stands where the error would (SPLIT).
+  const [joinRefusal, setJoinRefusal] = useState<string>();
+  const [requestOpen, setRequestOpen] = useState(false);
   const [complete, setComplete] = useState<{
     readonly title: string;
     readonly body: string;
@@ -172,6 +179,8 @@ export function BookingModal({
     setTeammateQuery("");
     setTeammateResults([]);
     setError(undefined);
+    setJoinRefusal(undefined);
+    setRequestOpen(false);
   }, [defaultDivisionId, defaultTicketTypeId, eventId]);
 
   useEffect(() => {
@@ -658,7 +667,10 @@ export function BookingModal({
       }
       await refresh();
     } catch (reason) {
-      setError(displayError(reason));
+      if (selectedEvent.kind === "pickup" && canRequestToJoin(reason)) {
+        setJoinRefusal(displayError(reason));
+        setRequestOpen(true);
+      } else setError(displayError(reason));
     } finally {
       setBusy(false);
     }
@@ -922,11 +934,30 @@ export function BookingModal({
                       </View>
                     </View>
 
-                    {error && (
+                    {joinRefusal ? (
+                      <View style={{ gap: 8 }} testID="pickup-request-to-join">
+                        <Text style={styles.hostedTotalMeta}>
+                          {`${joinRefusal} You can still ask the host and players.`}
+                        </Text>
+                        <SharedAction
+                          icon="send"
+                          label="Request to join"
+                          onPress={() => setRequestOpen(true)}
+                          testID="pickup-request-open"
+                        />
+                      </View>
+                    ) : error ? (
                       <View style={styles.errorBanner}>
                         <Text style={styles.errorText}>{error}</Text>
                       </View>
-                    )}
+                    ) : null}
+                    <RequestToJoinSheet
+                      matchTitle={selectedEvent.title}
+                      onClose={() => setRequestOpen(false)}
+                      pickupSessionId={selectedEvent.id}
+                      reason={joinRefusal}
+                      visible={requestOpen}
+                    />
                   </ScrollView>
                   <View style={styles.hostedReviewFooter}>
                     <Pressable

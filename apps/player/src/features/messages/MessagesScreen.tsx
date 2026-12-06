@@ -16,6 +16,8 @@ import { RouteEntryContext, useShell } from "../../app/ShellContext";
 import { useRouteMemory } from "../../app/use-route-memory";
 import { NewConversationSheet } from "./NewConversationSheet";
 import { ThreadList } from "./ThreadList";
+import { useJoinRequests } from "../shared-bookings/use-shared-bookings";
+import { MatchRequestsRow, MatchRequestsThread } from "./MatchRequests";
 import { ThreadView } from "./ThreadView";
 import { useMessages } from "./use-messages";
 
@@ -66,6 +68,13 @@ export function MessagesScreen() {
     if (selectedId !== thread) rememberThread(selectedId);
   }, [rememberThread, selectedId, thread]);
   const [composing, setComposing] = useState(false);
+  // "Match requests" (SPLIT): a pinned row and its thread of request cards.
+  const requests = useJoinRequests();
+  const [requestsOpen, setRequestsOpen] = useState(false);
+  useEffect(() => {
+    if (selectedId) setRequestsOpen(false);
+  }, [selectedId]);
+  const showRequests = requestsOpen && !model.selectedId;
   const close = () => shell.closeWindow();
   const openAi = () => shell.open("ai");
 
@@ -85,6 +94,20 @@ export function MessagesScreen() {
               onOpenAi={openAi}
               sideBySide={sideBySide}
             />
+          ) : showRequests ? (
+            <MatchRequestsThread
+              onBack={() => setRequestsOpen(false)}
+              onContinue={(request) =>
+                shell.openPath(
+                  `/events/${encodeURIComponent(request.matchSlug)}`,
+                )
+              }
+              onFindGames={() =>
+                shell.open("discover", { intent: "find-match" })
+              }
+              requests={requests}
+              sideBySide={sideBySide}
+            />
           ) : null
         }
         emptyDetail={sideBySide ? <ChooseThread /> : null}
@@ -98,6 +121,16 @@ export function MessagesScreen() {
               setComposing(true);
             }}
             onOpenAi={openAi}
+            pinned={
+              <MatchRequestsRow
+                onPress={() => {
+                  model.select(undefined);
+                  setRequestsOpen(true);
+                }}
+                requests={requests.data ?? []}
+                selected={sideBySide && showRequests}
+              />
+            }
             sideBySide={sideBySide}
           />
         }

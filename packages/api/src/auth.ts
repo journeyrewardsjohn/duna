@@ -27,8 +27,22 @@ export const t = initTRPC
         typeof cause?.healthReason === "string"
           ? cause.healthReason
           : undefined;
-      return healthReason
-        ? { ...observed, data: { ...observed.data, healthReason } }
+      // A join refused only for Sand Rating can be asked for instead
+      // (docs/product/shared-bookings.md, section B): one boolean, no detail.
+      const canRequestToJoin =
+        (
+          error.cause as
+            { details?: { canRequestToJoin?: unknown } } | undefined
+        )?.details?.canRequestToJoin === true;
+      return healthReason || canRequestToJoin
+        ? {
+            ...observed,
+            data: {
+              ...observed.data,
+              ...(healthReason ? { healthReason } : {}),
+              ...(canRequestToJoin ? { canRequestToJoin: true } : {}),
+            },
+          }
         : observed;
     },
   });

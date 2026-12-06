@@ -102,6 +102,25 @@ describe("parsePlayerDeepLink", () => {
     });
   });
 
+  it("routes shared-booking notices and invitation links to their sheets", () => {
+    const match = parsePlayerDeepLink("duna://match/pickup-ps_1?source=push");
+    expect(match).toEqual({ kind: "pickup-match", pickupSessionId: "ps_1" });
+    expect(deepLinkNavigation(match!)).toBeNull();
+    for (const url of [
+      "duna://booking-invite/tok_1",
+      "https://duna.coach/app/booking-invite/tok_1?x=1",
+    ])
+      expect(parsePlayerDeepLink(url)).toEqual({
+        kind: "booking-invite",
+        token: "tok_1",
+      });
+    expect(internalPathTarget("/app/booking-invite/tok_2")).toEqual({
+      kind: "booking-invite",
+      token: "tok_2",
+    });
+    // A result's link is still a result.
+    expect(parsePlayerDeepLink("duna://matches/m_1")?.kind).toBe("match");
+  });
   it("routes a booking", () => {
     expect(parsePlayerDeepLink("duna://booking/bk_9?source=push")).toEqual({
       kind: "booking",

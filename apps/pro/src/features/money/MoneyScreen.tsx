@@ -38,6 +38,7 @@ import {
   type MoneySummary,
 } from "./money-model";
 import { previewMoney } from "./preview-money";
+import { BalancesOwed } from "../shared-bookings/BalancesOwed";
 
 const TONE_ROLES = {
   neutral: { fill: "surface-sunken", ink: "text-2" },
@@ -149,6 +150,8 @@ function ClubMoney() {
           />
           <PayoutBank workspace={workspace} summary={summary} />
         </View>
+
+        <BalancesOwed />
 
         <View style={styles.section}>
           <SectionHead title="Recent sales" />
