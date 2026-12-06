@@ -4,6 +4,8 @@ import "@/components/pro/pro.css";
 import { Icon, SectionHeadline } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { matchSessionId } from "@/components/player/demo";
+import { MatchPanel } from "@/components/player/shared/match-panel";
 import { PickupActions } from "@/components/pro/pickup-actions";
 import Link from "@/components/site/site-link";
 import { getServerCaller } from "@/lib/api";
@@ -41,6 +43,13 @@ export default async function PickupParticipationPage({
   const management = await caller.player
     .pickupManagement({ pickupSessionId: event.id })
     .catch(() => undefined);
+  // The court's state and requests to join, for a signed-in person.
+  const matchId = matchSessionId(event.id);
+  const matchStatus = matchId
+    ? await caller.player.sharedBookings
+        .match({ pickupSessionId: matchId })
+        .catch(() => undefined)
+    : undefined;
   const phase = event.live
     ? "live"
     : event.lifecycleStatus === "completed"
@@ -71,6 +80,7 @@ export default async function PickupParticipationPage({
           </div>
         </div>
         <div className="pro-pickup-hero__panel td-rise">
+          {matchStatus ? <MatchPanel status={matchStatus} /> : null}
           <PickupActions
             approvalRequired={event.approvalRequired ?? false}
             management={management}

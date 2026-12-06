@@ -66,10 +66,18 @@ export async function startEventCheckoutAction(input: {
     });
     return { ok: true as const, result };
   } catch (error) {
+    // A join refused for Sand Rating can become a request to join: the
+    // server says so in the refusal's details.
+    const details = (
+      error as { cause?: { details?: { canRequestToJoin?: unknown } } }
+    )?.cause?.details;
     return {
       ok: false as const,
       error:
         error instanceof Error ? error.message : "Checkout could not start.",
+      ...(details?.canRequestToJoin === true
+        ? { canRequestToJoin: true as const }
+        : {}),
     };
   }
 }

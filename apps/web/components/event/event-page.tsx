@@ -8,6 +8,7 @@ import {
   Surface,
 } from "@duna/ui/tideline";
 import Image from "next/image";
+import type { ReactNode } from "react";
 import {
   LaterClubMark as ClubMark,
   LaterConditionsLine as ConditionsLine,
@@ -128,7 +129,10 @@ export function EventPage({
   viewer,
   organiserColor = null,
   extras = {},
+  matchPanel,
 }: {
+  /** A pickup match's court and join requests, for a signed-in person. */
+  readonly matchPanel?: ReactNode;
   readonly event: EventSummary;
   /** The live answer, when the event has a public draw. */
   readonly live?: EventLive;
@@ -310,6 +314,10 @@ export function EventPage({
             </div>
           ) : null}
         </LiveProvider>
+      ) : null}
+
+      {matchPanel ? (
+        <div className="site-wrap live-match-panel">{matchPanel}</div>
       ) : null}
 
       <div className="site-wrap live-host">

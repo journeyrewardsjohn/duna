@@ -21,6 +21,9 @@ import {
 } from "@/components/settings/settings-rows";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { SettingsBlockState } from "@/components/settings/settings-states";
+import { hasScope } from "@/components/shell/hq-session";
+import { loadSharedSettings } from "@/components/shared-bookings/shared-data";
+import { settingsSummary } from "@/components/shared-bookings/shared-model";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -35,8 +38,9 @@ const sportWords = { beach: "Beach", indoor: "Indoor" } as const;
  */
 export default async function SettingsPage() {
   const context = await settingsContext();
-  const [business, plan, waivers] = await Promise.all([
+  const [business, shared, plan, waivers] = await Promise.all([
     loadBusiness(),
+    loadSharedSettings(),
     context.canSeePlan ? loadPlan() : Promise.resolve(undefined),
     context.canSeeWaivers ? loadWaivers() : Promise.resolve(undefined),
   ]);
@@ -82,6 +86,17 @@ export default async function SettingsPage() {
         action: context.canChangeLegal ? "Change" : "Review",
       },
     );
+  }
+  if (shared.state === "ok") {
+    here.push({
+      id: "shared-bookings",
+      label: "Shared bookings and open matches",
+      description:
+        "Sharing a court's cost, and when an open match holds its court",
+      value: settingsSummary(shared.data),
+      href: `${hqHref("settingsBusiness")}#shared-bookings-title`,
+      action: hasScope(context.session, "payments:write") ? "Change" : "Review",
+    });
   }
   if (waivers) {
     here.push({

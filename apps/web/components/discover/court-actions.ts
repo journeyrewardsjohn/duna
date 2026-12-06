@@ -29,6 +29,11 @@ export async function startCourtCheckoutAction(input: {
   readonly expectedTotalMinor: number;
   readonly policyAccepted: boolean;
   readonly policyFullScrollConfirmed: boolean;
+  /** Sharing: the owner agreed to cover unpaid shares, up to the quote's cap. */
+  readonly ownerGuarantee?: {
+    readonly accepted: true;
+    readonly capMinor: number;
+  };
   readonly checkoutIntent: "private" | "host";
   readonly idempotencyKey: string;
 }) {
@@ -54,6 +59,7 @@ export async function startCourtCheckoutAction(input: {
       expectedTotalMinor: input.expectedTotalMinor,
       policyAccepted: input.policyAccepted,
       policyFullScrollConfirmed: input.policyFullScrollConfirmed,
+      ...(input.ownerGuarantee ? { ownerGuarantee: input.ownerGuarantee } : {}),
       successUrl: `${origin}/app/venues/${input.venueId}?checkout=success&session_id={CHECKOUT_SESSION_ID}${intentQuery}`,
       cancelUrl: `${origin}/app/venues/${input.venueId}?checkout=cancelled`,
       idempotencyKey: input.idempotencyKey,
@@ -169,5 +175,16 @@ export async function courtCheckoutStatusAction(checkoutSessionId: string) {
           ? error.message
           : "Court checkout status is unavailable.",
     };
+  }
+}
+
+/** A shared booking's state after checkout: who has paid, and the deadline. */
+export async function loadSharedBookingAction(bookingId: string) {
+  try {
+    const caller = await getServerCaller();
+    const booking = await caller.player.sharedBookings.booking({ bookingId });
+    return { ok: true as const, booking };
+  } catch {
+    return { ok: false as const };
   }
 }

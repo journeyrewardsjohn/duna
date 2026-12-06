@@ -24,6 +24,7 @@ import {
   equipmentAction,
   rosterAction,
 } from "@/app/(next)/(hq)/schedule/actions";
+import { BookingSplit } from "../shared-bookings/booking-split";
 import {
   BookingCancelForm,
   DeskPaymentForm,
@@ -484,6 +485,15 @@ function PanelBody({
             <p className="sch-quiet">{item.groupLine}</p>
           ) : null}
         </div>
+      ) : null}
+
+      {courtBooking && !item.cancelled ? (
+        <BookingSplit
+          canCollect={permissions.collect}
+          confirm={confirm}
+          item={item}
+          onChanged={onChanged}
+        />
       ) : null}
 
       {people.length > 0 ? (

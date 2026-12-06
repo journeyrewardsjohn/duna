@@ -68,6 +68,14 @@ export default async function BookingInvitePage({
     );
   }
   const invite = loaded.value;
+  // Who has paid and the deadline, for a booking whose cost is shared.
+  const shared = invite?.sharedPayment
+    ? await getServerCaller()
+        .then((caller) =>
+          caller.player.sharedBookings.booking({ bookingId: invite.bookingId }),
+        )
+        .catch(() => undefined)
+    : undefined;
   if (!invite) {
     return (
       <div className="pp pp--narrow">
@@ -100,7 +108,9 @@ export default async function BookingInvitePage({
           <p className="td-lead">
             {invite.participant.shareAmountMinor === 0
               ? "The court is booked and paid. Accept so they know you’re in."
-              : "Your place is held while every player accepts and pays their share."}
+              : invite.sharedPayment
+                ? "The court is confirmed. Pay your share by the deadline below."
+                : "Your place is held while every player accepts and pays their share."}
           </p>
         </div>
       </header>
@@ -110,6 +120,7 @@ export default async function BookingInvitePage({
           ? { checkoutSessionId: query.session_id }
           : {})}
         invite={invite}
+        {...(shared ? { shared } : {})}
       />
     </div>
   );

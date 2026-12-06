@@ -30,6 +30,8 @@ import {
   loadSnapshot,
   type EventExtrasData,
 } from "@/components/live/live-data";
+import { matchSessionId } from "@/components/player/demo";
+import { MatchPanel } from "@/components/player/shared/match-panel";
 import { siteOgImage } from "@/components/site/og";
 import { getServerCaller, getServerContext } from "@/lib/api";
 import {
@@ -262,6 +264,26 @@ export default async function EventRoute({
     ...(conditions ? { conditions } : {}),
     ...(nearbyHref ? { nearbyHref } : {}),
   };
+  // A pickup match's court and join requests: a signed-in person's own
+  // answer (the server decides what they may see and decide).
+  const pickupId =
+    event.value.kind === "pickup" ? matchSessionId(event.value.id) : undefined;
+  const [matchStatus, matchBooking] =
+    pickupId && viewer.signedIn
+      ? await Promise.all([
+          caller.player.sharedBookings
+            .match({ pickupSessionId: pickupId })
+            .catch(() => undefined),
+          caller.player.sharedBookings
+            .mine()
+            .then((bookings) =>
+              bookings.find(
+                (booking) => booking.match?.pickupSessionId === pickupId,
+              ),
+            )
+            .catch(() => undefined),
+        ])
+      : [undefined, undefined];
   const [liveViewer, leadTrail] =
     snapshot.status === "ok"
       ? await Promise.all([
@@ -295,6 +317,16 @@ export default async function EventRoute({
             : undefined
         }
         extras={extras}
+        {...(matchStatus
+          ? {
+              matchPanel: (
+                <MatchPanel
+                  status={matchStatus}
+                  {...(matchBooking ? { booking: matchBooking } : {})}
+                />
+              ),
+            }
+          : {})}
         organiserColor={clubThemeView(organiser?.theme).color}
         viewer={viewer}
       />

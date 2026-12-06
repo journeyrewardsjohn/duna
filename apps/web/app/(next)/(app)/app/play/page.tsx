@@ -4,6 +4,8 @@ import { Button } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { loadPlay } from "@/components/player/play/play-data";
 import { PlayView } from "@/components/player/play/play-view";
+import { SharedBookingList } from "@/components/player/shared/shared-booking-card";
+import { UpdatesList } from "@/components/player/shared/updates-list";
 import { ReadFailed } from "@/components/player/states";
 
 export const metadata: Metadata = { title: "Plans" };
@@ -28,7 +30,8 @@ export default async function PlayPage() {
       </div>
     );
   }
-  const { session, agenda, catalogMissing } = loaded.value;
+  const { session, agenda, catalogMissing, sharedBookings, sharedNotices } =
+    loaded.value;
   const acting = session.actingFor;
   const count = agenda.count;
   return (
@@ -55,6 +58,8 @@ export default async function PlayPage() {
           )}
         </div>
       </header>
+      <SharedBookingList bookings={sharedBookings} />
+      <UpdatesList notices={sharedNotices} />
       <PlayView
         actingFor={acting}
         agenda={agenda}

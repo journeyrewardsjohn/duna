@@ -12,6 +12,9 @@ import {
 } from "@/components/settings/settings-data";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { SettingsBlockState } from "@/components/settings/settings-states";
+import { hasScope } from "@/components/shell/hq-session";
+import { loadSharedSettings } from "@/components/shared-bookings/shared-data";
+import { SharedSettingsForm } from "@/components/shared-bookings/shared-settings-form";
 
 export const metadata: Metadata = { title: "Business details" };
 
@@ -19,7 +22,8 @@ const sportWords = { beach: "beach", indoor: "indoor" } as const;
 
 /**
  * Settings › Business details (H-SETTINGS): the club's time zone and its
- * legal name and address, each with its value now and one save. The club's
+ * legal name and address, each with its value now and one save; then how
+ * shared court bookings and open matches work at this club. The club's
  * name and sports are edited in one place, Club identity, so this page
  * shows them and links there.
  */
@@ -27,6 +31,13 @@ export default async function BusinessPage() {
   const context = await settingsContext();
   const business =
     context.session.access === "operator" ? await loadBusiness() : undefined;
+  const shared =
+    context.session.access === "operator"
+      ? await loadSharedSettings()
+      : undefined;
+  const publicOrigin = (
+    process.env.NEXT_PUBLIC_WEB_URL ?? "https://duna.coach"
+  ).replace(/\/$/, "");
   return (
     <SettingsScreen
       askLabel="Business details"
@@ -83,6 +94,31 @@ export default async function BusinessPage() {
               value={business.data.legal}
             />
           </PageSection>
+          {shared?.state === "ok" ? (
+            <PageSection
+              id="shared-bookings"
+              title="Shared bookings and open matches"
+            >
+              <SharedSettingsForm
+                canChange={hasScope(context.session, "payments:write")}
+                organization={context.organization}
+                publicOrigin={publicOrigin}
+                value={shared.data}
+              />
+            </PageSection>
+          ) : shared && shared.state === "error" ? (
+            <PageSection
+              id="shared-bookings"
+              title="Shared bookings and open matches"
+            >
+              <SettingsBlockState
+                loaded={shared}
+                organization={context.organization}
+                retryHref={hqHref("settingsBusiness")}
+                what="the shared booking settings"
+              />
+            </PageSection>
+          ) : null}
         </>
       )}
     </SettingsScreen>

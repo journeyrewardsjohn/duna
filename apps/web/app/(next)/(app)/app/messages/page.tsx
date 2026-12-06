@@ -23,6 +23,13 @@ import {
   SupportButton,
 } from "@/components/player/messages/thread-actions";
 import { NewestInView } from "@/components/player/messages/thread-client";
+import { JoinRequestCard } from "@/components/player/shared/join-requests";
+import { RulesLink } from "@/components/player/shared/rules-dialog";
+import {
+  requestsByMatch,
+  requestsSummary,
+  type JoinRequest,
+} from "@/components/player/shared/shared-model";
 import {
   NotForThisAccount,
   OfflineNotice,
@@ -60,6 +67,9 @@ function ConversationMark({
   return <Avatar decorative name={conversation.title} />;
 }
 
+/** The address of the "Match requests" item (`?thread=match-requests`). */
+const MATCH_REQUESTS = "match-requests";
+
 function first(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
@@ -90,13 +100,18 @@ export default async function MessagesPage({
   const loaded = await settleServerRead(async () => {
     const caller = await getServerCaller();
     try {
-      const [inbox, composeOptions, clubContact] = await Promise.all([
-        caller.messaging.inbox({ asPrincipal: "user" }),
-        caller.messaging.composeOptions(),
-        club
-          ? caller.messaging.clubContact({ club }).catch(() => null)
-          : Promise.resolve(undefined),
-      ]);
+      const [inbox, joinRequests, composeOptions, clubContact] =
+        await Promise.all([
+          caller.messaging.inbox({ asPrincipal: "user" }),
+          // Requests to join a match: a part that can fail alone.
+          caller.player.sharedBookings
+            .joinRequests()
+            .catch((): readonly JoinRequest[] => []),
+          caller.messaging.composeOptions(),
+          club
+            ? caller.messaging.clubContact({ club }).catch(() => null)
+            : Promise.resolve(undefined),
+        ]);
       const selected =
         !club && !composing && thread
           ? inbox.conversations.find(
@@ -112,6 +127,7 @@ export default async function MessagesPage({
       return {
         refused: false as const,
         inbox,
+        joinRequests,
         composeOptions,
         clubContact,
         selected,
@@ -146,7 +162,14 @@ export default async function MessagesPage({
     );
   }
 
-  const { inbox, composeOptions, clubContact, selected, detail } = loaded.value;
+  const { inbox, joinRequests, composeOptions, clubContact, selected, detail } =
+    loaded.value;
+  const requestGroups = requestsByMatch(joinRequests);
+  const requestsWaiting = joinRequests.filter(
+    (request) => request.mayDecide,
+  ).length;
+  const requestsOpen =
+    thread === MATCH_REQUESTS && !club && !composing && joinRequests.length > 0;
   const support = inbox.conversations.find((item) => item.type === "support");
   const blockTarget = detail?.participants.find(
     (participant) =>
@@ -154,8 +177,11 @@ export default async function MessagesPage({
       participant.principal.type !== "agent",
   )?.principal;
   const pane =
-    club !== undefined || composing || detail !== undefined ? "thread" : "list";
-  const missingThread = Boolean(thread) && !club && !composing && !selected;
+    club !== undefined || composing || detail !== undefined || requestsOpen
+      ? "thread"
+      : "list";
+  const missingThread =
+    Boolean(thread) && !club && !composing && !selected && !requestsOpen;
   const sendId = crypto.randomUUID();
   const responseId = crypto.randomUUID();
   const backToInbox = (
@@ -229,9 +255,37 @@ export default async function MessagesPage({
               <Badge label="unread">{inbox.totalUnread}</Badge>
             ) : null}
           </div>
-          {inbox.conversations.length > 0 ? (
+          {inbox.conversations.length > 0 || joinRequests.length > 0 ? (
             <nav aria-label="Message conversations">
               <ul className="ms-threads">
+                {joinRequests.length > 0 ? (
+                  <li>
+                    <AppLink
+                      aria-current={requestsOpen ? "page" : undefined}
+                      className="ms-thread"
+                      data-testid="match-requests-thread"
+                      data-unread={requestsWaiting > 0 ? "" : undefined}
+                      href={`/app/messages?thread=${MATCH_REQUESTS}`}
+                    >
+                      <span aria-hidden="true" className="ms-mark">
+                        <Icon name="user-plus" />
+                      </span>
+                      <span className="ms-thread__text">
+                        <b>Match requests</b>
+                        <span className="td-meta">
+                          {requestsSummary(joinRequests)}
+                        </span>
+                      </span>
+                      <span className="ms-thread__side">
+                        {requestsWaiting > 0 ? (
+                          <Badge label="waiting for you">
+                            {requestsWaiting}
+                          </Badge>
+                        ) : null}
+                      </span>
+                    </AppLink>
+                  </li>
+                ) : null}
                 {inbox.conversations.map((conversation) => (
                   <li key={conversation.id}>
                     <AppLink
@@ -329,6 +383,64 @@ export default async function MessagesPage({
                   title="No message has been sent"
                 />
               )}
+            </>
+          ) : requestsOpen ? (
+            <>
+              <header className="ms-open__head">
+                {backToInbox}
+                <span aria-hidden="true" className="ms-mark">
+                  <Icon name="user-plus" />
+                </span>
+                <div className="ms-open__title">
+                  <h2 className="pp-h2" id="ms-open">
+                    Match requests
+                  </h2>
+                  <p className="td-meta">
+                    Players asking to join a match outside its Sand Rating range
+                  </p>
+                </div>
+              </header>
+              <div className="sb-stack">
+                {requestGroups.map((group) => (
+                  <section
+                    aria-label={group.matchTitle}
+                    className="sb-stack"
+                    key={group.pickupSessionId}
+                  >
+                    <h3 className="sb-group__title">
+                      <AppLink
+                        className="ms-link"
+                        href={`/events/${encodeURIComponent(group.matchSlug)}`}
+                      >
+                        {group.matchTitle}
+                      </AppLink>
+                      <time
+                        className="td-meta td-num"
+                        dateTime={group.startsAt}
+                      >
+                        {new Intl.DateTimeFormat("en-US", {
+                          weekday: "short",
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        }).format(new Date(group.startsAt))}
+                      </time>
+                    </h3>
+                    <ul className="sb-list">
+                      {group.requests.map((request) => (
+                        <li key={request.id}>
+                          <JoinRequestCard request={request} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+                <RulesLink
+                  label="How join requests work"
+                  section="join-requests"
+                />
+              </div>
             </>
           ) : composing ? (
             <>

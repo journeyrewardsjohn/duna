@@ -5,7 +5,12 @@ import type {
   CourtBookingInventory,
   CourtCheckoutQuote,
 } from "@duna/api";
-import { formatMoney, type PersonSummary } from "@duna/core";
+import {
+  formatMoney,
+  formatMoneyMinor,
+  formatVenueDateTime,
+  type PersonSummary,
+} from "@duna/core";
 import { report } from "@duna/observability";
 import { priceConsumerOrder } from "@duna/pricing";
 import {
@@ -43,6 +48,7 @@ import {
   courtCheckoutStatusAction,
   createAvailabilityAlertAction,
   loadCourtAvailabilityAction,
+  loadSharedBookingAction,
   quoteCourtCheckoutAction,
   startCourtCheckoutAction,
 } from "./court-actions";
@@ -51,6 +57,9 @@ import {
   BookingInvites,
   type BookingInviteSeat,
 } from "../player/invite/booking-invites";
+import { RulesLink } from "../player/shared/rules-dialog";
+import { SharedBookingCard } from "../player/shared/shared-booking-card";
+import type { SharedBooking } from "../player/shared/shared-model";
 
 type InvitedPlayer = {
   readonly key: string;
@@ -174,6 +183,9 @@ export function CourtBooking({
     initialCheckoutIntent ?? "private",
   );
   const [policyAccepted, setPolicyAccepted] = useState(false);
+  // Sharing: the owner's agreement to cover unpaid shares, up to the cap.
+  const [guaranteeAccepted, setGuaranteeAccepted] = useState(false);
+  const [sharedBooking, setSharedBooking] = useState<SharedBooking>();
   const [pointed, setPointed] = useState<string>();
   // The confirmed court, so the page ends on the booking.
   const [confirmed, setConfirmed] = useState<{
@@ -281,6 +293,15 @@ export function CourtBooking({
     }
   }, [courtId, selectedSlots]);
 
+  // A shared booking ends on its state: who has paid, and the deadline.
+  const showSharedBooking = async (bookingId: string | undefined) => {
+    if (!bookingId) return;
+    const answer = await loadSharedBookingAction(bookingId);
+    if (answer.ok && answer.booking.rule !== "full") {
+      setSharedBooking(answer.booking);
+    }
+  };
+
   // Back from the payment page: follow the booking until it is confirmed.
   useEffect(() => {
     if (!checkoutSessionId) return;
@@ -305,16 +326,24 @@ export function CourtBooking({
           );
           return;
         }
-        setInviteSeats(response.status.participants ?? []);
-        setNotice("Payment received. Your court is confirmed.");
+        const seats = response.status.participants ?? [];
+        setInviteSeats(seats);
+        setNotice(
+          seats.length > 0
+            ? "Payment received. Your court is confirmed. The other shares stay open until the deadline below."
+            : "Payment received. Your court is confirmed.",
+        );
         setConfirmed({ bookingId: response.status.bookingId });
+        void showSharedBooking(response.status.bookingId);
         return;
       }
       if (response.status.awaitingParticipants) {
         setInviteSeats(response.status.participants ?? []);
         setNotice(
-          "Your share is paid. The court stays reserved while the invited players finish their shares.",
+          "Your share is paid and your court is confirmed. Send each player their link; their shares stay open until the deadline below.",
         );
+        setConfirmed({ bookingId: response.status.bookingId });
+        void showSharedBooking(response.status.bookingId);
         return;
       }
       setNotice("Payment received. Confirming your reservation…");
@@ -398,6 +427,21 @@ export function CourtBooking({
     subject?.id,
   ]);
 
+  // The server's shared-payment terms for this court and time.
+  const shared = quote?.sharedPayment;
+  const sharingOff = shared?.offered === false;
+  const sharing = paymentMode === "split" && !sharingOff;
+  const guaranteeNeeded = Boolean(
+    sharing && shared && (quote?.totalMinor ?? 0) > 0,
+  );
+  useEffect(() => {
+    if (sharingOff && paymentMode === "split") setPaymentMode("full");
+  }, [paymentMode, sharingOff]);
+  // A new cap is a new agreement.
+  useEffect(() => {
+    setGuaranteeAccepted(false);
+  }, [shared?.capMinor, shared?.shareDeadlineAt, paymentMode]);
+
   const estimate = quote ?? publicEstimate;
   const priceReady = Boolean(guest || quote);
   const splitCount = players.length + 1;
@@ -415,6 +459,7 @@ export function CourtBooking({
     if (next === "host") setPaymentMode("full");
     idempotencyKey.current = createIdempotencyKey();
     setPolicyAccepted(false);
+    setGuaranteeAccepted(false);
     setPolicyScrolled(!policy?.requireFullScroll);
     setReviewOpen(true);
   };
@@ -526,6 +571,16 @@ export function CourtBooking({
           },
         ]
       : []),
+    ...(guaranteeNeeded
+      ? [
+          {
+            id: "guarantee",
+            name: "the shared payment terms",
+            kind: "agreement" as const,
+            satisfied: guaranteeAccepted,
+          },
+        ]
+      : []),
     {
       id: "policy",
       name: "the cancellation policy",
@@ -592,6 +647,9 @@ export function CourtBooking({
         expectedTotalMinor: quote.totalMinor,
         policyAccepted,
         policyFullScrollConfirmed: !policy?.requireFullScroll || policyScrolled,
+        ...(guaranteeNeeded && guaranteeAccepted && shared
+          ? { ownerGuarantee: { accepted: true, capMinor: shared.capMinor } }
+          : {}),
         checkoutIntent: intent,
         idempotencyKey: idempotencyKey.current,
       });
@@ -619,7 +677,12 @@ export function CourtBooking({
       setInviteWhen(
         `${new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: venue.timezone }).format(new Date(response.result.startsAt))} ${instantTime(response.result.startsAt, venue.timezone)}`,
       );
-      setNotice("Your court is confirmed.");
+      setNotice(
+        paymentMode === "split"
+          ? "Your court is confirmed. The other shares stay open until the deadline below."
+          : "Your court is confirmed.",
+      );
+      void showSharedBooking(response.result.bookingId);
       setConfirmed({
         startsAt: response.result.startsAt,
         endsAt: response.result.endsAt,
@@ -949,6 +1012,9 @@ export function CourtBooking({
             {notice}
           </p>
         ) : null}
+        {sharedBooking && !reviewOpen ? (
+          <SharedBookingCard booking={sharedBooking} headingLevel={3} />
+        ) : null}
         {confirmed && !reviewOpen ? (
           <div className="vn-book__actions" data-testid="court-confirmed">
             {confirmed.startsAt && confirmed.endsAt ? (
@@ -1107,32 +1173,107 @@ export function CourtBooking({
                       {formatMoney(estimate.totalMinor, estimate.currency)}
                     </span>
                   </label>
-                  <label className="vn-court">
-                    <input
-                      checked={paymentMode === "split"}
-                      className="vn-court__radio"
-                      name="vn-pay"
-                      onChange={() => setPaymentMode("split")}
-                      type="radio"
-                    />
-                    <span className="vn-court__text">
-                      <span className="vn-court__name">Split it</span>
-                      <span className="site-meta">
-                        You pay your share, then send everyone else their link
-                        from your own phone.
+                  {sharingOff ? (
+                    <p className="site-meta" data-testid="sharing-off">
+                      {inventory.venue.organizationName} doesn’t offer shared
+                      payment, so the court is paid in full by the person who
+                      books it.
+                    </p>
+                  ) : (
+                    <label className="vn-court">
+                      <input
+                        checked={paymentMode === "split"}
+                        className="vn-court__radio"
+                        name="vn-pay"
+                        onChange={() => setPaymentMode("split")}
+                        type="radio"
+                      />
+                      <span className="vn-court__text">
+                        <span className="vn-court__name">Split it</span>
+                        <span className="site-meta">
+                          You pay your share, then send everyone else their link
+                          from your own phone.
+                        </span>
                       </span>
-                    </span>
-                    <span className="vn-price">
-                      {formatMoney(
-                        payNowMinor ?? estimate.totalMinor,
-                        estimate.currency,
-                      )}
-                    </span>
-                  </label>
+                      <span className="vn-price">
+                        {formatMoney(
+                          payNowMinor ?? estimate.totalMinor,
+                          estimate.currency,
+                        )}
+                      </span>
+                    </label>
+                  )}
+                  {shared && shared.balanceOwedMinor > 0 ? (
+                    <Notice
+                      action={
+                        <Link className="site-textbutton" href="/app/play">
+                          Pay it in Play
+                        </Link>
+                      }
+                      title={`You owe ${formatMoneyMinor(shared.balanceOwedMinor, estimate.currency)} for an earlier shared booking`}
+                      tone="warning"
+                    >
+                      Pay that balance before you book here again.
+                    </Notice>
+                  ) : null}
                 </fieldset>
               )}
 
-              {intent === "private" && paymentMode === "split" ? (
+              {intent === "private" && sharing && shared ? (
+                <section
+                  aria-labelledby="vn-guarantee-title"
+                  className="vn-review__group ck-required sb-consent"
+                  {...pointedProps("guarantee")}
+                >
+                  <p className="site-label" id="vn-guarantee-title">
+                    Sharing the cost
+                  </p>
+                  <p className="sb-consent__text" data-testid="consent-text">
+                    {shared.consentText}
+                  </p>
+                  <dl className="sb-consent__facts">
+                    <div>
+                      <dt>The most you could be charged</dt>
+                      <dd>
+                        {formatMoneyMinor(shared.capMinor, estimate.currency)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Players pay by</dt>
+                      <dd>
+                        {formatVenueDateTime(
+                          new Date(shared.shareDeadlineAt),
+                          venue.timezone,
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                  <Checkbox
+                    checked={guaranteeAccepted}
+                    label="I agree"
+                    onCheckedChange={(checked) =>
+                      setGuaranteeAccepted(checked === true)
+                    }
+                  />
+                  <div className="sb-actions">
+                    <RulesLink
+                      graceHours={shared.graceHours}
+                      label="How shared payment works"
+                      section="shared-payment"
+                    />
+                    <Button
+                      onClick={() => setPaymentMode("full")}
+                      size="sm"
+                      variant="secondary"
+                    >
+                      Pay in full instead
+                    </Button>
+                  </div>
+                  {needed("guarantee")}
+                </section>
+              ) : null}
+
+              {intent === "private" && sharing ? (
                 <fieldset
                   className="vn-review__group ck-required"
                   {...pointedProps("players")}
@@ -1303,7 +1444,11 @@ export function CourtBooking({
               ) : null}
               <Button
                 block
-                disabled={!quote || !venue.paymentsReady}
+                disabled={
+                  !quote ||
+                  !venue.paymentsReady ||
+                  (guaranteeNeeded && !guaranteeAccepted)
+                }
                 loading={isPending}
                 type="submit"
                 variant="primary"
