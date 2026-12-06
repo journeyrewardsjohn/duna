@@ -1,7 +1,7 @@
 import "@/components/player/player.css";
 import "@/components/live/live.css";
 
-import { EmptyState } from "@duna/ui/tideline";
+import { EmptyState, PlaceMedal } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { getAppSession } from "@/components/app-shell/session";
 import { AppLink } from "@/components/app-shell/navigation";
@@ -9,7 +9,7 @@ import { load } from "@/components/club/load";
 import { directionsHref, eventPhase } from "@/components/event/event-model";
 import { MyDay } from "@/components/live/day-views";
 import { loadPublicEvent } from "@/components/live/event-frame";
-import { ownPlacings } from "@/components/live/event-extras-model";
+import { ownPlacingRows } from "@/components/live/event-extras-model";
 import { loadEventExtras, loadSnapshot } from "@/components/live/live-data";
 import { KeepScoreOffer } from "@/components/live/score-offer";
 import { loadScoreOffer } from "@/components/live/scoring-data";
@@ -122,7 +122,7 @@ export default async function MyDayPage({
     snapshot.value.snapshot.event.phase === "confirmed"
       ? (await loadEventExtras(slug)).results
       : undefined;
-  const placings = ownPlacings(
+  const placings = ownPlacingRows(
     results,
     day.value.entries.flatMap((entry) => (entry.team ? [entry.team.id] : [])),
     acting ? acting.firstName : "You",
@@ -133,9 +133,19 @@ export default async function MyDayPage({
         placing={
           placings.length ? (
             <div className="live-myday__placing" data-placing>
-              {placings.map((sentence) => (
-                <p className="live-myday__court" key={sentence}>
-                  {sentence}
+              {/* Confirmed, final places: 1st to 3rd wear the medal. */}
+              {placings.map((placing) => (
+                <p
+                  className="live-myday__court live-myday__place"
+                  key={placing.sentence}
+                >
+                  <PlaceMedal
+                    final
+                    place={placing.place}
+                    size="md"
+                    tied={placing.tied && placing.place > 3}
+                  />
+                  <span>{placing.sentence}</span>
                 </p>
               ))}
               <p className="live-myday__when">

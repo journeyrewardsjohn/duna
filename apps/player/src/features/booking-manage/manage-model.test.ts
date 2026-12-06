@@ -12,6 +12,7 @@ import {
   rosterDraftFrom,
   statusChip,
   statusLabel,
+  teamComplete,
   type ManagedBooking,
 } from "./manage-model";
 
@@ -181,5 +182,39 @@ describe("managing a booking", () => {
     expect(placesConfirmedText(0, false)).toBe("1 place is confirmed.");
     expect(placesConfirmedText(1, true)).toBe("1 free place is confirmed.");
     expect(placesConfirmedText(3, false)).toBe("3 places are confirmed.");
+  });
+});
+
+describe("a team entry is complete", () => {
+  const team = (
+    statuses: readonly ("captain" | "selected" | "invited" | "claimed")[],
+    expectedTeamSize = statuses.length,
+  ): NonNullable<ManagedBooking["team"]> => ({
+    divisionId: "division_1",
+    claimToken: "token",
+    expectedTeamSize,
+    paymentMode: "self",
+    status: "registered",
+    roster: statuses.map((status, index) => ({
+      personId: `person_${index}`,
+      displayName: `Player ${index}`,
+      status,
+      paid: true,
+      editable: status !== "captain",
+    })),
+  });
+
+  it("only when everyone has taken their spot", () => {
+    expect(
+      teamComplete(team(["captain", "claimed", "claimed", "claimed"])),
+    ).toBe(true);
+    // An invitation not taken up, or a name only picked, does not count.
+    expect(
+      teamComplete(team(["captain", "claimed", "invited", "claimed"])),
+    ).toBe(false);
+    expect(teamComplete(team(["captain", "selected"]))).toBe(false);
+    // Short of the division's size.
+    expect(teamComplete(team(["captain", "claimed"], 4))).toBe(false);
+    expect(teamComplete(team([], 0))).toBe(false);
   });
 });

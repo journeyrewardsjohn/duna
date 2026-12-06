@@ -104,6 +104,28 @@ describe("R3 domain seams", () => {
     });
   });
 
+  it("mounts moments on the player, operator and public routers", async () => {
+    const caller = demo();
+    const [mine, club, shared] = await Promise.all([
+      caller.player.moments.pending({ surface: "player" }),
+      caller.operator.moments.pending(),
+      caller.public.moments.share({ token: "not-a-real-share-token-0000" }),
+    ]);
+    expect(mine.moments.length).toBeGreaterThan(0);
+    expect(club.moments.length).toBeGreaterThan(0);
+    expect(shared).toEqual({ state: "not-found" });
+    const anonymous = createCaller(createApiContext({ useDemoActor: false }));
+    await expect(
+      anonymous.player.moments.pending({ surface: "player" }),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(anonymous.operator.moments.pending()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    await expect(
+      anonymous.public.moments.share({ token: "not-a-real-share-token-0000" }),
+    ).resolves.toEqual({ state: "not-found" });
+  });
+
   it("serves client flags (registry defaults in demo mode)", async () => {
     const flags = await demo().public.flags.enabled();
     expect(flags["website.workspace"]).toBe(true);

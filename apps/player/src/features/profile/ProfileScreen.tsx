@@ -40,6 +40,7 @@ import {
   NotificationsSheet,
   SubscriptionsSheet,
 } from "./ProfileSheets";
+import { MedalShelf } from "../moments/MedalShelf";
 import { PROFILE_SECTIONS, type ProfileSectionKey } from "./profile-sections";
 
 function money(minor: number) {
@@ -313,6 +314,9 @@ export function ProfileScreen() {
             wash="danger-wash"
           />
         ) : null}
+
+        {/* Medals, most recent first; nothing when there are none. */}
+        <MedalShelf />
 
         <Rally>
           <Section section="game">

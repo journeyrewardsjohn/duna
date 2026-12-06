@@ -24,6 +24,7 @@ import {
 import { usePane } from "@duna/ui/native/layout";
 import { Card } from "../../app/ui";
 import { useLargeText } from "../messages/parts";
+import { EverydayPuff } from "../moments/EverydayPuff";
 import {
   DEFAULT_PICK_STAKE,
   PICK_STAKES,
@@ -299,6 +300,11 @@ export function PickCard({
 
       {picks.length ? (
         <View style={{ gap: tokens.space["1"] }}>
+          {/* A pick that came in: one puff, once. Not on a corrected
+              result (it stays as settled) and never on a void or a loss. */}
+          {!corrected && picks.some((pick) => pick.status === "won") ? (
+            <EverydayPuff id={market.id} kind="pick-won" />
+          ) : null}
           {picks.map((pick) => (
             <Text
               key={pick.side}

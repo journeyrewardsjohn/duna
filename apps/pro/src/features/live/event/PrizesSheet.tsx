@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { StatusChip, Text, useTheme } from "@duna/ui/native";
+import { PlaceMedal, StatusChip, Text, useTheme } from "@duna/ui/native";
 import { useProRuntime } from "../../../../runtime";
 import { ConfirmSheet } from "../../session/ConfirmSheet";
 import { ActionButton, Notice } from "../../session/parts";
@@ -177,11 +177,28 @@ export function PrizesSheet({
                         ) : null}
                         {division.awards.map((award) => (
                           <Panel key={award.id} testID={`award-${award.id}`}>
-                            <Pair
-                              figure
-                              label={`${award.place}: ${award.team}`}
-                              value={award.amount}
-                            />
+                            <View
+                              style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: tokens.space["3"],
+                              }}
+                            >
+                              {/* Awards exist only on confirmed results. */}
+                              <PlaceMedal
+                                final
+                                place={award.placeNumber}
+                                size="sm"
+                                testID={`award-place-${award.id}`}
+                              />
+                              <View style={{ flex: 1 }}>
+                                <Pair
+                                  figure
+                                  label={`${award.place}: ${award.team}`}
+                                  value={award.amount}
+                                />
+                              </View>
+                            </View>
                             <View
                               style={{
                                 flexDirection: "row",

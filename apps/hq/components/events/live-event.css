@@ -468,6 +468,23 @@
       padding-block: var(--td-space-1);
     }
 
+    /* Confirmed placings: room for the small medal beside the place. */
+    .ev-finish__placings--final > li {
+      grid-template-columns: minmax(132px, auto) minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .ev-finish__place {
+      display: inline-grid;
+      grid-template-columns: 2rem auto;
+      align-items: center;
+      gap: var(--td-space-2);
+
+      & > .ev-num:only-child {
+        grid-column: 2;
+      }
+    }
+
     .ev-finish__done {
       flex-basis: 100%;
       margin: 0;

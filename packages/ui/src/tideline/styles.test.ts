@@ -163,6 +163,8 @@ describe("Tideline stylesheet rules", () => {
       new Set([
         "td-spin",
         "td-pulse",
+        "td-moment-in",
+        "td-medal-sheen",
         "td-sunrise",
         "td-sweep",
         "td-shimmer",

@@ -71,8 +71,16 @@ with the pure parts shared from
 - **`OutcomeMoment`** gains `powder` (`true` or a tone) for `rally` (web) and
   `won` (native): the burst blooms behind the mark on the rally's beat
   (620 ms).
-- **`PlaceMedal`**: gold, silver, bronze (`medal-*` tokens, Geist numeral,
-  `on-medal` ink at 5.8:1 or more) or the quiet ordinal.
+- **`PlaceMedal`**: gold, silver, bronze or the quiet ordinal. One drawing
+  for every platform, as plain data in
+  `packages/ui/src/tideline/outcome/medal-art.ts` (web draws it with
+  `MedalArt`, the share card image and the native apps read the same
+  numbers): a disc with the Crest and the place numeral (Geist, never Jost;
+  `on-medal` ink at 5.8:1 or more), an inner ring and a soft highlight, hung
+  from a ribbon in the event's or club's colour (`ribbon`; Night court by
+  default, Solar refused). `arrive` crosses one band of light over the face,
+  once; reduced motion keeps the still highlight. A shared place reads
+  "3rd, shared".
 - **`Podium`**: silver, gold, bronze across on rising steps, the rest as
   rows (ties as "T-5th"), powder over 1st. Web keeps place order in the DOM
   and moves gold to the middle with CSS `order`.

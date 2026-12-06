@@ -13,6 +13,7 @@ import {
   Input,
   MoneyInput,
   Notice,
+  PlaceMedal,
   Skeleton,
   StatusChip,
   useConfirm,
@@ -78,11 +79,17 @@ export function FinalPlacings({
           {division.placings.length === 0 ? (
             <p className="ev-quiet">No team has a final place here.</p>
           ) : (
-            <ol className="ev-finish__placings">
+            <ol className="ev-finish__placings ev-finish__placings--final">
               {division.placings.map((placing, index) => (
                 <li key={`${placing.team}:${index}`}>
-                  <span className="ev-num">
-                    {placeWords(placing.place, placing.tied)}
+                  {/* Confirmed places only: a small medal for 1st to 3rd. */}
+                  <span className="ev-finish__place">
+                    {placing.place <= 3 ? (
+                      <PlaceMedal final place={placing.place} size="sm" />
+                    ) : null}
+                    <span className="ev-num">
+                      {placeWords(placing.place, placing.tied)}
+                    </span>
                   </span>
                   <span>{placing.team}</span>
                 </li>

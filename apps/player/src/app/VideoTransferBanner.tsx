@@ -17,6 +17,7 @@ import {
 import { useMemo, useRef } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { VideoTransferStatus } from "../../video-studio";
+import { EverydayPuff } from "../features/moments/EverydayPuff";
 
 /**
  * Upload and import progress for a recording, shown by the shell over every
@@ -103,6 +104,10 @@ export function VideoTransferBanner({
         ]}
       >
         <View style={styles.mark}>
+          {/* The first film this person uploads from this phone: one puff. */}
+          {status.stage === "complete" ? (
+            <EverydayPuff id="first" kind="first-film" />
+          ) : null}
           {active ? (
             <Spinner label={status.title} />
           ) : (

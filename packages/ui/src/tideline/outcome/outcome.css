@@ -268,52 +268,47 @@
       border-style: dashed;
     }
 
-    /* A medal: the metal face, a rim and an inner ring; Geist numeral (never Jost). */
+    /* A medal: one drawing (medal-art.ts), sized by --td-medal-size; Geist numeral (never Jost). */
     .td-medal {
       --td-medal-size: 2.75rem;
-      --td-medal-face: var(--td-medal-gold);
-      --td-medal-deep: var(--td-medal-gold-deep);
 
       position: relative;
-      display: inline-grid;
-      width: var(--td-medal-size);
-      height: var(--td-medal-size);
+      display: inline-flex;
       flex: none;
-      place-items: center;
-      border: calc(var(--td-medal-size) * 0.06) solid var(--td-medal-deep);
-      border-radius: 50%;
-      background: linear-gradient(
-        145deg,
-        var(--td-medal-face) 0%,
-        var(--td-medal-face) 42%,
-        var(--td-medal-deep) 100%
-      );
-      box-shadow: inset 0 0 0 calc(var(--td-medal-size) * 0.1)
-        color-mix(in srgb, var(--td-medal-face) 70%, transparent);
-      color: var(--td-on-medal);
-      font-family: var(--td-font-numeric);
-      font-size: calc(var(--td-medal-size) * 0.44);
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--td-space-1);
       line-height: 1;
+      vertical-align: middle;
     }
 
     .td-medal--sm {
-      --td-medal-size: 1.75rem;
+      --td-medal-size: 2rem;
     }
 
     .td-medal--lg {
       --td-medal-size: 4.5rem;
     }
 
-    .td-medal--silver {
-      --td-medal-face: var(--td-medal-silver);
-      --td-medal-deep: var(--td-medal-silver-deep);
+    .td-medal--xl {
+      --td-medal-size: clamp(8.5rem, 5rem + 12vw, 11rem);
     }
 
-    .td-medal--bronze {
-      --td-medal-face: var(--td-medal-bronze);
-      --td-medal-deep: var(--td-medal-bronze-deep);
+    .td-medal-art__numeral {
+      font-family: var(--td-font-ui);
+    }
+
+    /* The band of light rests out of sight; it crosses once on arrival. */
+    .td-medal-art__sheen {
+      opacity: 0;
+    }
+
+    .td-medal__shared {
+      color: var(--td-ink-2, var(--td-text-2));
+      font-family: var(--td-font-numeric);
+      font-size: var(--td-type-label-size);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     /* The podium: gold in the middle, silver left, bronze right; rows below. */
@@ -567,6 +562,617 @@
       gap: var(--td-space-2);
     }
 
+    /* A shared moment's public page (/s/<token>): Night court, the card, then its facts. */
+    .td-shared-moment {
+      --td-text: var(--td-on-sf);
+      --td-ink: var(--td-on-sf);
+      --td-ink-2: var(--td-on-sf-muted);
+      --td-focus-color: var(--td-on-sf);
+
+      display: flex;
+      min-height: 100dvh;
+      flex-direction: column;
+      align-items: center;
+      padding: var(--td-space-5) var(--td-space-4) var(--td-space-8);
+      background:
+        radial-gradient(
+          52% 64% at 92% 0%,
+          var(--td-sf-night-court-a),
+          transparent 70%
+        ),
+        radial-gradient(
+          54% 70% at 0% 100%,
+          var(--td-sf-night-court-b),
+          transparent 70%
+        ),
+        radial-gradient(
+          34% 44% at 76% 104%,
+          var(--td-sf-night-court-c),
+          transparent 70%
+        ),
+        var(--td-brand-night-court);
+      color: var(--td-on-sf);
+      text-align: center;
+    }
+
+    .td-shared-moment__head {
+      width: min(46rem, 100%);
+      margin-bottom: var(--td-space-5);
+      color: var(--td-on-sf);
+      text-align: start;
+
+      & a {
+        display: inline-flex;
+        min-height: 2.75rem;
+        align-items: center;
+        color: inherit;
+      }
+    }
+
+    .td-shared-moment__body {
+      display: flex;
+      width: min(46rem, 100%);
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--td-space-5);
+    }
+
+    .td-shared-moment__card {
+      display: block;
+      width: 100%;
+      max-width: 28rem;
+      height: auto;
+      border-radius: var(--td-radius-card, 24px);
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--td-on-sf) 14%, transparent),
+        0 28px 80px -24px
+          color-mix(in srgb, var(--td-tide-950) 90%, transparent);
+    }
+
+    @media (min-width: 720px) {
+      .td-shared-moment__card {
+        max-width: none;
+      }
+    }
+
+    .td-shared-moment__words {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
+    .td-shared-moment__club,
+    .td-shared-moment__detail {
+      margin: 0;
+      color: var(--td-on-sf-muted);
+      font-size: 1.0625rem;
+    }
+
+    .td-shared-moment__title {
+      margin: 0;
+      color: var(--td-on-sf);
+      font-family: var(--td-font-brand);
+      font-size: clamp(1.75rem, 1.2rem + 2.6vw, 2.75rem);
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      line-height: 1.08;
+      text-wrap: balance;
+    }
+
+    .td-shared-moment__marks {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--td-space-2);
+      margin: var(--td-space-1) 0 0;
+      padding: 0;
+      list-style: none;
+
+      & > li {
+        padding: var(--td-space-1) var(--td-space-3);
+        border-radius: var(--td-radius-pill);
+        background: color-mix(in srgb, var(--td-on-sf) 12%, transparent);
+        box-shadow: inset 0 0 0 1px
+          color-mix(in srgb, var(--td-on-sf) 28%, transparent);
+        font-size: var(--td-type-label-size);
+        font-variant-numeric: tabular-nums;
+        font-weight: 500;
+      }
+    }
+
+    .td-shared-moment__sides {
+      display: flex;
+      flex-direction: column;
+      gap: var(--td-space-1);
+      margin: var(--td-space-1) 0 0;
+      padding: 0;
+      list-style: none;
+      font-weight: 600;
+    }
+
+    .td-shared-moment__score {
+      margin: 0;
+      color: var(--td-on-sf);
+      font-family: var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    /* A moment, shown once over the page's corner. It never blocks. */
+    .td-moment {
+      position: fixed;
+      z-index: 40;
+      right: max(var(--td-space-4), env(safe-area-inset-right));
+      bottom: max(var(--td-space-4), env(safe-area-inset-bottom));
+      left: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--td-space-3);
+      width: min(24rem, calc(100vw - 2 * var(--td-space-4)));
+      padding: var(--td-space-5) var(--td-space-4) var(--td-space-4);
+      overflow: hidden;
+      border-radius: var(--td-radius-card, 24px);
+      background: var(--td-surface-raised, var(--td-surface));
+      box-shadow: var(--td-shadow-float);
+      color: var(--td-text);
+      text-align: center;
+    }
+
+    .td-moment__art {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      min-height: 7.5rem;
+    }
+
+    .td-moment__art > :not(.td-powder) {
+      position: relative;
+      z-index: 1;
+    }
+
+    .td-moment__words {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--td-space-1);
+    }
+
+    .td-moment__club,
+    .td-moment__detail {
+      margin: 0;
+      color: var(--td-text-2);
+    }
+
+    .td-moment__title {
+      margin: 0;
+      font-family: var(--td-font-brand);
+      font-size: 1.625rem;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      line-height: 1.1;
+      text-wrap: balance;
+    }
+
+    .td-moment__actions {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--td-space-2);
+    }
+
+    /* A big moment takes the screen: a ground that crosses from Night court, the powder, the words in the middle. */
+    .td-moment-screen {
+      --td-ink: var(--td-on-sf);
+      --td-ink-2: var(--td-on-sf-muted);
+      --td-ink-3: var(--td-on-sf-muted);
+      --td-focus-color: var(--td-on-sf);
+      --td-moment-night:
+        radial-gradient(
+          52% 64% at 92% 0%,
+          var(--td-sf-night-court-a),
+          transparent 70%
+        ),
+        radial-gradient(
+          54% 70% at 0% 100%,
+          var(--td-sf-night-court-b),
+          transparent 70%
+        ),
+        radial-gradient(
+          40% 50% at 30% 10%,
+          var(--td-sf-night-court-d),
+          transparent 70%
+        ),
+        var(--td-brand-night-court);
+
+      position: fixed;
+      z-index: calc(var(--td-z-scrim) - 1);
+      inset: 0;
+      overflow: hidden;
+      background: var(--td-moment-night);
+      color: var(--td-on-sf);
+      text-align: center;
+    }
+
+    .td-moment-screen__back,
+    .td-moment-screen__ground,
+    .td-moment-screen__scroll {
+      position: absolute;
+      inset: 0;
+    }
+
+    .td-moment-screen__back {
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    /* A film grain, as on the dark surfaces. */
+    .td-moment-screen__back::after {
+      position: absolute;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      content: "";
+      mix-blend-mode: overlay;
+      opacity: 0.1;
+    }
+
+    /* Where the ground crosses to. */
+    [data-ground="golden"] > * > .td-moment-screen__ground {
+      background:
+        radial-gradient(
+          58% 70% at 92% 4%,
+          var(--td-sf-golden-hour-a),
+          transparent 68%
+        ),
+        radial-gradient(
+          46% 60% at 62% 100%,
+          var(--td-sf-golden-hour-b),
+          transparent 70%
+        ),
+        radial-gradient(
+          60% 80% at 0% 100%,
+          var(--td-sf-golden-hour-c),
+          transparent 70%
+        ),
+        radial-gradient(
+          50% 60% at 20% 0%,
+          var(--td-sf-golden-hour-d),
+          transparent 72%
+        ),
+        var(--td-sf-golden-hour-base);
+    }
+
+    [data-ground="tide"] > * > .td-moment-screen__ground {
+      background:
+        radial-gradient(
+          56% 70% at 96% 6%,
+          var(--td-sf-tide-a),
+          transparent 68%
+        ),
+        radial-gradient(50% 64% at 0% 0%, var(--td-sf-tide-b), transparent 70%),
+        radial-gradient(
+          44% 56% at 16% 104%,
+          var(--td-sf-tide-c),
+          transparent 70%
+        ),
+        radial-gradient(
+          36% 46% at 88% 100%,
+          var(--td-sf-tide-d),
+          transparent 72%
+        ),
+        var(--td-sf-tide-base);
+    }
+
+    [data-ground="silver"] > * > .td-moment-screen__ground {
+      background:
+        radial-gradient(
+          58% 70% at 92% 4%,
+          color-mix(in srgb, var(--td-medal-silver) 62%, transparent),
+          transparent 68%
+        ),
+        radial-gradient(
+          50% 60% at 16% 0%,
+          color-mix(in srgb, var(--td-on-sf) 26%, transparent),
+          transparent 72%
+        ),
+        radial-gradient(
+          60% 80% at 0% 100%,
+          color-mix(in srgb, var(--td-brand-night-court) 86%, transparent),
+          transparent 70%
+        ),
+        color-mix(
+          in srgb,
+          var(--td-medal-silver-deep) 52%,
+          var(--td-brand-night-court)
+        );
+    }
+
+    [data-ground="bronze"] > * > .td-moment-screen__ground {
+      background:
+        radial-gradient(
+          58% 70% at 92% 4%,
+          color-mix(in srgb, var(--td-medal-bronze) 70%, transparent),
+          transparent 68%
+        ),
+        radial-gradient(
+          50% 60% at 18% 0%,
+          color-mix(in srgb, var(--td-brand-hardwood) 46%, transparent),
+          transparent 72%
+        ),
+        radial-gradient(
+          60% 80% at 0% 100%,
+          var(--td-sf-golden-hour-c),
+          transparent 70%
+        ),
+        color-mix(
+          in srgb,
+          var(--td-medal-bronze-deep) 80%,
+          var(--td-brand-night-court)
+        );
+    }
+
+    [data-ground="club"] > * > .td-moment-screen__ground {
+      background:
+        radial-gradient(
+          58% 70% at 92% 4%,
+          color-mix(
+            in srgb,
+            var(--td-moment-club, var(--td-brand-dune)) 62%,
+            var(--td-on-sf)
+          ),
+          transparent 68%
+        ),
+        radial-gradient(
+          46% 60% at 62% 100%,
+          color-mix(in srgb, var(--td-brand-dune) 34%, transparent),
+          transparent 70%
+        ),
+        radial-gradient(
+          60% 80% at 0% 100%,
+          color-mix(in srgb, var(--td-brand-night-court) 82%, transparent),
+          transparent 70%
+        ),
+        color-mix(
+          in oklab,
+          var(--td-moment-club, var(--td-brand-dune)) 64%,
+          var(--td-brand-night-court)
+        );
+    }
+
+    .td-moment-screen__scroll {
+      display: grid;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: max(var(--td-space-6), env(safe-area-inset-top))
+        var(--td-space-4) max(var(--td-space-6), env(safe-area-inset-bottom));
+      place-items: center;
+    }
+
+    .td-moment-screen__body {
+      position: relative;
+      display: flex;
+      width: min(34rem, 100%);
+      flex-direction: column;
+      align-items: center;
+      gap: var(--td-space-3);
+    }
+
+    /* A soft shade behind the words, so they read on the lightest ground. */
+    .td-moment-screen__body::before {
+      position: absolute;
+      z-index: -1;
+      inset: -18% -30%;
+      background: radial-gradient(
+        closest-side,
+        color-mix(in srgb, var(--td-brand-night-court) 44%, transparent),
+        transparent
+      );
+      content: "";
+      pointer-events: none;
+    }
+
+    .td-moment-screen__art {
+      position: relative;
+      display: grid;
+      min-height: 7.5rem;
+      margin-bottom: var(--td-space-3);
+      place-items: center;
+    }
+
+    /* The sun behind a medal: the metal's own light on the ground. */
+    .td-moment-screen__art:has(.td-medal[data-medal])::before {
+      position: absolute;
+      z-index: -1;
+      top: 56%;
+      left: 50%;
+      width: min(34rem, 120vw);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(
+        closest-side,
+        color-mix(
+          in srgb,
+          var(--td-moment-sun, var(--td-medal-gold)) 58%,
+          transparent
+        ),
+        color-mix(
+            in srgb,
+            var(--td-moment-sun, var(--td-medal-gold)) 18%,
+            transparent
+          )
+          52%,
+        transparent
+      );
+      content: "";
+      pointer-events: none;
+      translate: -50% -50%;
+    }
+
+    [data-ground="silver"] .td-moment-screen__art {
+      --td-moment-sun: var(--td-medal-silver);
+    }
+
+    [data-ground="bronze"] .td-moment-screen__art {
+      --td-moment-sun: var(--td-medal-bronze);
+    }
+
+    .td-moment-screen__club,
+    .td-moment-screen__detail {
+      margin: 0;
+      color: var(--td-on-sf-muted);
+      font-size: 1.0625rem;
+      line-height: 1.4;
+      text-wrap: balance;
+    }
+
+    .td-moment-screen__club {
+      color: var(--td-on-sf);
+      font-weight: 500;
+    }
+
+    .td-moment-screen__title {
+      margin: 0;
+      color: var(--td-on-sf);
+      font-family: var(--td-font-brand);
+      font-size: clamp(2.25rem, 1.4rem + 4.2vw, 4rem);
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      line-height: 1.04;
+      text-wrap: balance;
+    }
+
+    .td-moment-screen__marks {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--td-space-2);
+      margin: var(--td-space-1) 0 0;
+      padding: 0;
+      list-style: none;
+
+      & > li {
+        padding: var(--td-space-1) var(--td-space-3);
+        border-radius: var(--td-radius-pill);
+        background: color-mix(in srgb, var(--td-on-sf) 16%, transparent);
+        box-shadow: inset 0 0 0 1px
+          color-mix(in srgb, var(--td-on-sf) 32%, transparent);
+        font-size: var(--td-type-label-size);
+        font-variant-numeric: tabular-nums;
+        font-weight: 500;
+      }
+    }
+
+    .td-moment-screen__actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--td-space-2);
+      margin-top: var(--td-space-5);
+    }
+
+    /* On the dark ground the quiet buttons are glass and white ink. */
+    .td-moment-screen
+      :is(
+        .td-btn--secondary,
+        a.td-btn--secondary:is(:link, :visited, :hover, :active)
+      ) {
+      background: color-mix(in srgb, var(--td-on-sf) 14%, transparent);
+      box-shadow: inset 0 0 0 1px
+        color-mix(in srgb, var(--td-on-sf) 42%, transparent);
+      color: var(--td-on-sf);
+      -webkit-text-fill-color: var(--td-on-sf);
+
+      &:hover {
+        background: color-mix(in srgb, var(--td-on-sf) 22%, transparent);
+      }
+    }
+
+    .td-moment-screen .td-btn--ghost {
+      color: var(--td-on-sf);
+      -webkit-text-fill-color: var(--td-on-sf);
+    }
+
+    .td-moment-screen .td-place {
+      border-color: color-mix(in srgb, var(--td-on-sf) 46%, transparent);
+      background: color-mix(in srgb, var(--td-on-sf) 10%, transparent);
+      color: var(--td-on-sf);
+    }
+
+    .td-place--xl {
+      min-width: 6.5rem;
+      height: 4rem;
+      padding: 0 var(--td-space-5);
+      font-size: 1.75rem;
+      font-weight: 600;
+    }
+
+    /* The headline already says "3rd, shared". */
+    .td-moment-screen .td-medal__shared {
+      display: none;
+    }
+
+    /* Jost never sets a numeral: a headline with one is set in Geist. */
+    :is(
+      .td-moment-screen__title,
+      .td-moment__title,
+      .td-shared-moment__title
+    )[data-numeral] {
+      font-family: var(--td-font-ui);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    /* The share sheet's preview: the link as a message shows it. */
+    .td-moment-share__preview {
+      overflow: hidden;
+      width: min(26rem, 100%);
+      margin: var(--td-space-3) auto var(--td-space-4);
+      border-radius: var(--td-radius-field, 16px);
+      background: var(--td-surface-sunken, var(--td-surface-subtle));
+      box-shadow: var(--td-shadow-float);
+    }
+
+    .td-moment-share__card {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1200 / 630;
+      background: var(--td-brand-night-court);
+    }
+
+    .td-moment-share__caption {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: var(--td-space-3) var(--td-space-4);
+      text-align: start;
+
+      & > strong {
+        color: var(--td-text);
+        font-weight: 600;
+      }
+
+      & > span {
+        color: var(--td-text-2);
+        font-size: var(--td-type-label-size);
+      }
+    }
+
+    .td-moment-share__switches {
+      display: flex;
+      flex-direction: column;
+      gap: var(--td-space-3);
+      width: min(26rem, 100%);
+      margin: 0 auto var(--td-space-4);
+    }
+
     .td-share__status {
       min-height: 1.5em;
       margin: var(--td-space-2) 0 0;
@@ -575,6 +1181,57 @@
     }
 
     @media (prefers-reduced-motion: no-preference) {
+      /* The moment arrives: the layer fades in, the ground crosses, the words rise. */
+      .td-moment-screen {
+        animation: td-moment-in 240ms var(--td-ease-rise) backwards;
+      }
+
+      .td-moment-screen__ground {
+        animation: td-moment-in 900ms var(--td-ease-rise) 160ms backwards;
+      }
+
+      .td-moment-screen__body > * {
+        animation: td-celebrate-rise var(--td-duration-rise) var(--td-ease-rise)
+          var(--td-moment-delay, 120ms) backwards;
+      }
+
+      .td-moment-screen__body > .td-moment-screen__art {
+        --td-moment-delay: 60ms;
+      }
+
+      .td-moment-screen__body > .td-moment-screen__title {
+        --td-moment-delay: 160ms;
+      }
+
+      .td-moment-screen__body > .td-moment-screen__detail {
+        --td-moment-delay: 220ms;
+      }
+
+      .td-moment-screen__body > .td-moment-screen__marks {
+        --td-moment-delay: 280ms;
+      }
+
+      .td-moment-screen__body > .td-moment-screen__actions {
+        --td-moment-delay: 340ms;
+      }
+
+      .td-moment-screen .td-medal--arrive {
+        --td-medal-sheen-delay: 700ms;
+      }
+
+      .td-medal--arrive .td-medal-art__sheen {
+        animation: td-medal-sheen 900ms var(--td-ease-rise)
+          var(--td-medal-sheen-delay, 420ms) both;
+      }
+
+      .td-podium__step .td-medal--arrive {
+        --td-medal-sheen-delay: calc(var(--td-podium-delay, 0ms) + 800ms);
+      }
+
+      .td-podium--still .td-medal-art__sheen {
+        animation: none;
+      }
+
       .td-podium__step {
         animation: td-celebrate-rise var(--td-duration-rise) var(--td-ease-rise)
           var(--td-podium-delay, 0ms) backwards;
@@ -609,6 +1266,30 @@
         ) {
         animation: none;
       }
+    }
+  }
+
+  @keyframes td-moment-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Light crosses the medal's face, once. */
+  @keyframes td-medal-sheen {
+    0% {
+      opacity: 0;
+      transform: translateX(0);
+    }
+
+    20%,
+    70% {
+      opacity: 0.6;
+    }
+
+    100% {
+      opacity: 0;
+      transform: translateX(150px);
     }
   }
 

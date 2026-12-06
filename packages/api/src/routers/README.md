@@ -29,6 +29,7 @@ the per-domain seams below; nobody else edits those files.
 | `brand`             | BRAND        | `operator.brand`, `player.brand` (logo, membership card backgrounds)         |
 | `premium-iap`       | PREMIUM-IAP  | `player.premium` (Duna Premium through Apple's in-app purchase)              |
 | `training-teams`    | TEAMS-A      | `operator.trainingTeams`, `player.trainingTeams` (tryouts, teams, reveal)    |
+| `moments`           | MOMENTS      | `player.moments`, `operator.moments`, `public.moments` (shown once; share)   |
 | flags (R3)          | R3           | `public.flags` (`public.flags.enabled`)                                      |
 | readiness (R3)      | R3           | `admin.readiness` (`admin.readiness.providers`, Super Admin only)            |
 

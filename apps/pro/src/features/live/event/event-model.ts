@@ -645,6 +645,8 @@ export interface ConfirmView {
     readonly placings: readonly {
       readonly key: string;
       readonly place: string;
+      /** The place as a number, for the place chip. */
+      readonly placeNumber: number;
       readonly shared: boolean;
       readonly team: string;
     }[];
@@ -665,6 +667,7 @@ export function confirmView(preview: ConfirmPreview): ConfirmView {
       placings: division.placings.map((placing) => ({
         key: `${placing.place}:${placing.team.id}`,
         place: ordinal(placing.place),
+        placeNumber: placing.place,
         shared: placing.tied,
         team: placing.team.name,
       })),
@@ -716,6 +719,8 @@ export interface AwardRow {
   readonly id: string;
   readonly team: string;
   readonly place: string;
+  /** The place as a number, for the medal (awards exist on final results). */
+  readonly placeNumber: number;
   readonly amount: string;
   /** "Mara Lewis $250.00". */
   readonly split: readonly string[];
@@ -773,6 +778,7 @@ function awardRow(
     id: award.id,
     team: award.team.name,
     place: ordinal(award.place),
+    placeNumber: award.place,
     amount: formatMoney(award.amountMinor, award.currency),
     split: award.split.map(
       (part) => `${part.name} ${formatMoney(part.amountMinor, award.currency)}`,

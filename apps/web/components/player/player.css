@@ -195,6 +195,64 @@
       margin: 0;
     }
 
+    /* The medal shelf: a count per metal, then each medal with its event. */
+    .pp-shelf__counts {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      & > li {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--td-space-2);
+        color: var(--td-text);
+        font: var(--td-type-label);
+        font-weight: 600;
+      }
+    }
+
+    .pp-shelf__list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .pp-shelf__medal {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: var(--td-space-4);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-card, var(--td-radius-xl));
+      background: var(--td-surface);
+    }
+
+    .pp-shelf__words {
+      display: grid;
+      min-width: 0;
+      gap: 2px;
+      color: var(--td-text-2);
+      font: var(--td-type-label);
+
+      & > strong {
+        overflow-wrap: anywhere;
+        color: var(--td-text);
+        font: var(--td-type-body);
+        font-weight: 600;
+      }
+    }
+
+    .pp-shelf__when {
+      color: var(--td-text-3);
+    }
+
     .pp-link {
       color: var(--td-link);
       font: var(--td-type-label);

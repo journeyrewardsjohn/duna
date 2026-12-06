@@ -29,6 +29,7 @@ export * from "./contracts/invites";
 export * from "./contracts/check-in";
 export * from "./contracts/arrival";
 export * from "./contracts/training-teams";
+export * from "./contracts/moments";
 export * from "./contracts/live";
 export * from "./contracts/people";
 export * from "./contracts/reports";

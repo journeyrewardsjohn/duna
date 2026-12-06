@@ -73,7 +73,13 @@ export function PowderBurst({
     const context = element.getContext?.("2d");
     if (!context) return;
     const box = element.getBoundingClientRect();
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    // Soft puffs need no more than about 2000 px of canvas: a cloud that
+    // covers a large screen is drawn at a lower density, not a larger bitmap.
+    const ratio = Math.min(
+      2,
+      window.devicePixelRatio || 1,
+      Math.max(0.5, 2048 / Math.max(1, box.width)),
+    );
     element.width = Math.round(box.width * ratio);
     element.height = Math.round(box.height * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);

@@ -1,3 +1,4 @@
+import type { MomentsShelfOutput } from "@duna/api";
 import type { MatchSummary, PersonSummary } from "@duna/core";
 import {
   Avatar,
@@ -14,6 +15,7 @@ import { AppLink } from "@/components/app-shell/navigation";
 import type { AppSession } from "@/components/app-shell/session-types";
 import type { PlayerSettingsData } from "../api-types";
 import { historyModel } from "../matches/history-model";
+import { MedalShelf } from "../moments/medal-shelf";
 import { ringProps } from "../result-copy";
 import { PrivacyChoice } from "../settings/privacy-choice";
 
@@ -41,6 +43,7 @@ export function ProfileView({
   wallets,
   matches,
   timeZone,
+  shelf,
 }: {
   readonly session: AppSession;
   readonly me: PersonSummary;
@@ -48,6 +51,8 @@ export function ProfileView({
   readonly wallets: readonly ProfileClubWallet[] | null;
   readonly matches: readonly MatchSummary[];
   readonly timeZone: string;
+  /** The person's medals; absent when the read failed. */
+  readonly shelf?: MomentsShelfOutput | null;
 }) {
   const ring = ringProps({ rating: me.rating });
   const provisional = me.rating.confidence === "Provisional";
@@ -145,6 +150,8 @@ export function ProfileView({
           )}
         </Card>
       </section>
+
+      {shelf ? <MedalShelf shelf={shelf} timeZone={timeZone} /> : null}
 
       <section aria-labelledby="pp-public" className="pp-section">
         <h2 className="pp-h2" id="pp-public">

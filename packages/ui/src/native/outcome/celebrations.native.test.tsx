@@ -14,7 +14,13 @@ import { nativeTokens } from "../tokens";
 import { MembershipMoment } from "./MembershipMoment";
 import { OutcomeMoment } from "./OutcomeMoment";
 import { PlaceMedal, Podium } from "./Podium";
-import { powderColours, PowderBurst } from "./PowderBurst";
+import {
+  POWDER_AMOUNTS,
+  POWDER_PARTICLE_CAP,
+  powderBudget,
+  powderColours,
+  PowderBurst,
+} from "./PowderBurst";
 import { shareCardImageUri, shareContent, ShareSheet } from "./ShareSheet";
 
 const count = (tree: ReturnType<typeof render>, testID: string) =>
@@ -87,6 +93,49 @@ describe("PowderBurst", () => {
     expect(
       powderColours(nativeTokens, "golden", ["#F2542D", "#123456"]),
     ).toEqual(["#123456"]);
+  });
+
+  it("a puff, a burst and a bloom each throw their own amount, never over the cap", () => {
+    const thrown: number[] = [];
+    for (const amount of ["puff", "burst", "bloom"] as const) {
+      for (const lift of [false, true]) {
+        const budget = powderBudget(amount, lift);
+        expect(budget.puffs + budget.specks).toBeLessThanOrEqual(
+          POWDER_PARTICLE_CAP,
+        );
+        testAnimations.length = 0;
+        const tree = render(
+          createElement(PowderBurst, { amount, lift, testID: "powder" }),
+        );
+        expect(count(tree, "powder-puff")).toBe(budget.puffs);
+        expect(count(tree, "powder-speck")).toBe(budget.specks);
+        // One native-driver timing a particle, and nothing else.
+        expect(timings()).toHaveLength(budget.puffs + budget.specks);
+        expect(timings().every((item) => item.useNativeDriver)).toBe(true);
+        thrown.push(budget.puffs + budget.specks);
+      }
+    }
+    expect(thrown).toEqual([13, 19, 46, 54, 60, 64]);
+    expect(POWDER_AMOUNTS.puff.size).toBeLessThan(POWDER_AMOUNTS.burst.size);
+    expect(POWDER_AMOUNTS.burst.size).toBeLessThan(POWDER_AMOUNTS.bloom.size);
+    // The default is the burst it always was.
+    expect(powderBudget()).toEqual({ puffs: 12, specks: 34, size: 300 });
+  });
+
+  it("a club's colours replace the tone, and the still keeps the amount", () => {
+    const tree = render(
+      reduced(
+        createElement(PowderBurst, {
+          amount: "puff",
+          colours: ["#1F6F78", "#F4EFE6"],
+          testID: "powder",
+        }),
+      ),
+    );
+    expect(count(tree, "powder-puff")).toBe(5);
+    expect(count(tree, "powder-speck")).toBe(0);
+    expect(JSON.stringify(tree.toJSON())).toContain("#1F6F78");
+    expect(timings()).toHaveLength(0);
   });
 
   it("joins the won moment only when asked", () => {
@@ -215,6 +264,25 @@ describe("MembershipMoment", () => {
     expect(JSON.stringify(tree.toJSON())).toContain("No. 0142");
     expect(count(tree, "member-powder")).toBe(1);
     expect(timings()).toHaveLength(0);
+  });
+});
+
+describe("MembershipMoment without a member number", () => {
+  it("draws no number and reads the club and the name", () => {
+    const tree = render(
+      createElement(MembershipMoment, {
+        clubName: "Hermosa Beach VC",
+        memberName: "Ana Ortega",
+        powderAmount: "burst",
+        testID: "member",
+      }),
+    );
+    expect(count(tree, "member-number")).toBe(0);
+    const card = tree.root.find(
+      (node) =>
+        node.props.testID === "member-card" && typeof node.type === "string",
+    );
+    expect(card.props.accessibilityLabel).toBe("Hermosa Beach VC. Ana Ortega");
   });
 });
 

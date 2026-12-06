@@ -45,6 +45,8 @@ import { usePaneEdges } from "../../app/ui";
 import { BackControl } from "../../shared/BackControl";
 import { SurfaceTopRow } from "../event-day/parts";
 import { Button } from "../messages/parts";
+import { useMoments } from "../moments/MomentsHost";
+import { canOfferShare, teamMadeKey } from "../moments/moments-model";
 import { useReadableInset } from "../score/parts";
 import { MessageCoachSheet } from "./MessageCoachSheet";
 import {
@@ -230,11 +232,17 @@ function Revealed({
 }) {
   const shell = useShell();
   const haptics = useHaptics();
+  const moments = useMoments();
+  const runtime = usePlayerRuntime();
   const reduceMotion = useReducedMotion();
   const pane = usePane();
   const { colors, tokens } = useTheme();
   const { edges, side } = useSides();
   const team = reveal.team;
+  // This screen is the team-made moment: the host never repeats it.
+  useEffect(() => {
+    moments.seen([teamMadeKey(team.teamId)]);
+  }, [moments.seen, team.teamId]);
   const colour = teamColour(team.colourKey, tokens);
   const mates = revealMates(reveal);
   const shown = mates.slice(0, MATES_SHOWN);
@@ -410,7 +418,43 @@ function Revealed({
           </Rise>
         ) : null}
         <Rise appear={animate} delay={plan.action}>
-          <Button label="Meet your team" onPress={meet} testID="team-meet" />
+          <View style={styles.actions}>
+            <View style={styles.actionFill}>
+              <Button
+                label="Meet your team"
+                onPress={meet}
+                testID="team-meet"
+              />
+            </View>
+            {canOfferShare("team-made", runtime.mode) ? (
+              <Pressable
+                accessibilityLabel="Share"
+                accessibilityRole="button"
+                hitSlop={4}
+                // The team card: made and cleaned on the server (a junior's
+                // only by their guardian). Quiet: an icon beside what is next.
+                onPress={() =>
+                  moments.share({
+                    keys: [teamMadeKey(team.teamId)],
+                    kind: "team-made",
+                    title: madeTitle(team.name),
+                    share: "quiet",
+                    animation: true,
+                  })
+                }
+                style={[
+                  styles.shareIcon,
+                  {
+                    borderColor: colors["glass-edge"],
+                    backgroundColor: colors["glass-fill"],
+                  },
+                ]}
+                testID="team-share"
+              >
+                <Icon color={colors["on-sf"]} name="upload" size="control" />
+              </Pressable>
+            ) : null}
+          </View>
         </Rise>
       </View>
     </OutcomeMoment>
@@ -677,6 +721,16 @@ export function TeamResultScreen() {
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  actionFill: { flex: 1 },
+  shareIcon: {
+    width: 56,
+    height: 56,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderRadius: 28,
+  },
   grow: { flexGrow: 1 },
   fill: { flexGrow: 1 },
   centre: { justifyContent: "center" },
