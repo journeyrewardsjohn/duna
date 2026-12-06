@@ -772,7 +772,12 @@ test.describe(BOTH_WIDTHS, () => {
 
   test("HQ desk: recording a share asks the server for that one amount and names it in the confirmation", async ({
     page,
-  }) => {
+  }, testInfo) => {
+    // The desk works at a desktop; on a phone this job belongs to Duna Pro.
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "HQ's desk flow is a desktop surface",
+    );
     await signIn(page, "club-owner");
     await page.goto(hq(`/schedule?date=${placeDate(1)}&view=agenda`));
     await page
