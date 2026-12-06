@@ -11,6 +11,7 @@ import {
   prizeMoney,
   projectedWords,
   totalPoolWords,
+  ownPlacingRows,
 } from "./event-extras-model";
 import type {
   LiveDivisionPrize,
@@ -158,6 +159,26 @@ describe("final results", () => {
       ["3rd", true, "Emeka / Tobias", "$28.80"],
     ]);
     expect(placingRows(division, prize)[0]!.champion).toBe(true);
+    // The place as a number, for the medal beside 1st to 3rd.
+    expect(placingRows(division, prize).map((row) => row.rank)).toEqual([
+      1, 2, 3, 3,
+    ]);
+  });
+
+  it("gives a person's own place a medal only once the results are confirmed", () => {
+    expect(ownPlacingRows(results, [id(13)])).toEqual([
+      {
+        divisionId: id(1),
+        place: 3,
+        tied: true,
+        sentence: "You finished 3rd (shared) in Men's Open.",
+      },
+    ]);
+    // Not confirmed: no place, so no medal can show early.
+    expect(
+      ownPlacingRows({ ...results, phase: "finished" } as never, [id(13)]),
+    ).toEqual([]);
+    expect(ownPlacingRows(undefined, [id(13)])).toEqual([]);
   });
 
   it("never states a prize the server did not publish", () => {

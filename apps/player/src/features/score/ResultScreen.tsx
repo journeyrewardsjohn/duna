@@ -41,6 +41,8 @@ import { knownMatch, rememberSummary, type MatchScoring } from "./match-cache";
 import { NetScoreCard } from "./NetScoreCard";
 import { Field, Notice, Segmented, useReadableInset } from "./parts";
 import { confirmationMessage } from "./result-rules";
+import { useMomentFor, useMoments } from "../moments/MomentsHost";
+import { resultShareKeys } from "../moments/moments-model";
 import { resultModel, summaryFromScoring } from "./result-model";
 import { CloseControl } from "../../shared/BackControl";
 import { PersonAvatar } from "../../shared/PersonAvatar";
@@ -112,6 +114,7 @@ export function ResultScreen() {
     text: string;
   }>();
   const [justConfirmed, setJustConfirmed] = useState(false);
+  const moments = useMoments();
 
   const refresh = useCallback(async () => {
     if (!matchId) return;
@@ -207,6 +210,13 @@ export function ResultScreen() {
           })
         : null,
     [myId, previewStatus, scoring, summary],
+  );
+  // A confirmed result asks for its moment (a win's burst, a loss saved
+  // quietly): shown once, by the host. Unconfirmed: no moment at all.
+  useMomentFor(
+    matchId && model?.state === "confirmed" && model.mySide
+      ? { type: "match", id: matchId }
+      : undefined,
   );
 
   if (!matchId) {
@@ -534,12 +544,31 @@ export function ResultScreen() {
         {model.state === "confirmed" ? (
           <Row
             icon="send"
-            onPress={() =>
+            onPress={() => {
+              // A player shares their own moment: the card, the image and
+              // the animation, made and cleaned on the server. Someone who
+              // only watched shares the match page.
+              if (model.mySide) {
+                const won = summary.winner === model.mySide;
+                moments.share({
+                  keys: resultShareKeys(summary.id, won),
+                  kind: won ? "match-won" : "match-lost",
+                  title: `${model.title} ${formatSetList(model.net.rows)}`,
+                  share: won ? "lead" : "quiet",
+                  animation: won,
+                });
+                return;
+              }
               void Share.share({
                 message: `${model.title} ${formatSetList(model.net.rows)} · ${summary.venueName} ${link}`,
-              })
+              });
+            }}
+            summary={
+              model.mySide
+                ? "A link, an image or the animation"
+                : "Through your apps"
             }
-            summary="Through your apps"
+            testID="share-result"
             title="Share the result"
           />
         ) : null}

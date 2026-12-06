@@ -37,13 +37,85 @@ import type { NativeTokens } from "../tokens";
 /** The size the burst is planned at (a cloud about 300 pt across at scale 1). */
 const PLANNED = 300;
 const SPECK_SAMPLES = 8;
+/**
+ * The widest a puff's gradient is drawn, pt. A full-screen bloom's puffs
+ * are hundreds of points across; each is drawn no larger than this and
+ * scaled up by its transform (a soft gradient loses nothing), so the layers
+ * the compositor holds stay small.
+ */
+export const POWDER_ART_CAP = 168;
+
+/** How much powder a moment throws (docs/product/moments.md: `size`). */
+export type PowderAmount = "puff" | "burst" | "bloom";
+
+/**
+ * The most views one burst may animate, puffs and specks together. Every
+ * one is a single `Animated.timing` on the native driver (opacity and
+ * transform only), so the cost per frame is this many composited layers on
+ * the UI thread and no JavaScript; a test holds every amount under it.
+ */
+export const POWDER_PARTICLE_CAP = 64;
+
+/**
+ * What each amount throws: soft puffs, fine specks and the square it fills
+ * (pt). `lift` (an upset, a comeback, a deciding set) is the larger throw
+ * of the same amount.
+ */
+export const POWDER_AMOUNTS: Record<
+  PowderAmount,
+  {
+    readonly puffs: number;
+    readonly specks: number;
+    readonly size: number;
+    readonly lifted: {
+      readonly puffs: number;
+      readonly specks: number;
+      readonly size: number;
+    };
+  }
+> = {
+  puff: {
+    puffs: 5,
+    specks: 8,
+    size: 160,
+    lifted: { puffs: 7, specks: 12, size: 190 },
+  },
+  burst: {
+    puffs: 12,
+    specks: 34,
+    size: 300,
+    lifted: { puffs: 14, specks: 40, size: 340 },
+  },
+  bloom: {
+    puffs: 16,
+    specks: 44,
+    size: 380,
+    lifted: { puffs: 18, specks: 46, size: 420 },
+  },
+};
+
+/** Puffs, specks and size for an amount, never over the cap. Pure. */
+export function powderBudget(amount: PowderAmount = "burst", lift = false) {
+  const base = POWDER_AMOUNTS[amount];
+  const { puffs, specks, size } = lift ? base.lifted : base;
+  const cappedPuffs = Math.min(puffs, POWDER_PARTICLE_CAP);
+  return {
+    puffs: cappedPuffs,
+    specks: Math.max(0, Math.min(specks, POWDER_PARTICLE_CAP - cappedPuffs)),
+    size,
+  } as const;
+}
 
 export interface PowderBurstProps {
   /** Which gradient the powder is thrown in. Default Golden hour. */
   readonly tone?: PowderTone;
   /** Colours that replace the tone (a club's own). Solar is refused. */
   readonly colours?: readonly string[];
-  /** The square the cloud fills, pt. Default 300. */
+  /** How much powder: a puff, a burst (the default) or a bloom. */
+  readonly amount?: PowderAmount;
+  /** The larger throw of the same amount. */
+  readonly lift?: boolean;
+  /** The square the cloud fills, pt. Default: the amount's own (300). */
   readonly size?: number;
   /** Wait this long first (to land on a beat), ms. */
   readonly delay?: number;
@@ -80,7 +152,9 @@ export function powderColours(
 export function PowderBurst({
   tone = "golden",
   colours,
-  size = PLANNED,
+  amount = "burst",
+  lift = false,
+  size: sizeProp,
   delay = 0,
   play = true,
   trigger,
@@ -93,14 +167,23 @@ export function PowderBurst({
   const reduceMotion = useReducedMotion();
   const quiet = still || reduceMotion;
   const moving = play && !quiet;
+  const budget = powderBudget(amount, lift);
+  const size = sizeProp ?? budget.size;
   const scale = size / PLANNED;
   const palette = useMemo(
     () => powderColours(tokens, tone, colours),
     [tokens, tone, (colours ?? []).join(",")],
   );
   const plan = useMemo(
-    () => planPowder({ scale, tones: palette.length, seed }),
-    [palette.length, scale, seed],
+    () =>
+      planPowder({
+        puffs: budget.puffs,
+        specks: budget.specks,
+        scale,
+        tones: palette.length,
+        seed,
+      }),
+    [budget.puffs, budget.specks, palette.length, scale, seed],
   );
   const values = useRef<{ puffs: Animated.Value[]; specks: Animated.Value[] }>({
     puffs: [],
@@ -174,7 +257,10 @@ export function PowderBurst({
     >
       {plan.puffs.map((puff, index) => {
         const colour = palette[puff.tone]!;
-        const box = puff.to * 2;
+        // Drawn at `drawn`, shown at `puff.to`: `grown` is the difference.
+        const drawn = Math.min(puff.to, POWDER_ART_CAP / 2);
+        const grown = puff.to / drawn;
+        const box = drawn * 2;
         const gradientId = `powder-${seed}-${index}`;
         const art = (
           <Svg height={box} width={box}>
@@ -186,16 +272,16 @@ export function PowderBurst({
               </RadialGradient>
             </Defs>
             <Circle
-              cx={puff.to}
-              cy={puff.to}
+              cx={drawn}
+              cy={drawn}
               fill={`url(#${gradientId})`}
-              r={puff.to}
+              r={drawn}
             />
           </Svg>
         );
         const placed = {
-          left: size / 2 - puff.to,
-          top: size / 2 - puff.to,
+          left: size / 2 - drawn,
+          top: size / 2 - drawn,
           width: box,
           height: box,
         };
@@ -212,7 +298,7 @@ export function PowderBurst({
                   transform: [
                     { translateX: point.x },
                     { translateY: point.y },
-                    { scale: point.radius / puff.to },
+                    { scale: point.radius / drawn },
                   ],
                 },
               ]}
@@ -244,7 +330,7 @@ export function PowderBurst({
                   // Drawn at full size; scaled from its small start.
                   {
                     scale: along(
-                      path.scale.map((s) => (s * puff.from) / puff.to),
+                      path.scale.map((s) => (s * puff.from * grown) / puff.to),
                     ),
                   },
                 ],

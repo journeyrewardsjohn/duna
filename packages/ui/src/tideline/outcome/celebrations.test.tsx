@@ -274,6 +274,118 @@ describe("share card", () => {
     );
     expect(member).toContain("No. 0042");
   });
+
+  it("reads as Duna: the club, the place in words, the team, the lock-up", () => {
+    const card = toShareCard({
+      moment: "placed",
+      title: "Mara Lewis won",
+      club: "South Bay Volleyball Club",
+      place: 3,
+      detail: "Sunset Open · Mixed Open · Dec 5, 2026",
+    });
+    const art = text(
+      render(
+        <ShareCardArt
+          card={card}
+          format="link"
+          look={{
+            clubColour: "#1F5F5B",
+            team: "Mara Lewis / Jo Park",
+            shared: true,
+          }}
+        />,
+      ),
+    );
+    // The club leads, as its monogram on its own colour.
+    expect(art).toContain('"SB"');
+    expect(art).toContain("#1f5f5b");
+    expect(art).toContain("3rd place, shared");
+    // The team, not one name.
+    expect(art).toContain("Mara Lewis / Jo Park");
+    expect(art).not.toContain("Mara Lewis won");
+    expect(art).toContain("Sunset Open · Mixed Open · Dec 5, 2026");
+    // The Duna mark and the wordmark, and the same medal as everywhere else.
+    expect(art).toContain("M55.5 0V100");
+    expect(art).toContain("td-medal-bronze-face");
+    // The ribbon takes the club's colour; Solar never does.
+    const solar = text(
+      render(<ShareCardArt card={card} look={{ clubColour: "#F2542D" }} />),
+    );
+    expect(solar.toLowerCase()).not.toContain("#f2542d");
+  });
+
+  it("sets a name with a numeral in Geist, never Jost", () => {
+    const fontOf = (title: string) =>
+      render(
+        <ShareCardArt
+          card={toShareCard({ moment: "team-made", title })}
+          format="link"
+        />,
+      ).root.find(
+        (node) =>
+          node.type === "div" &&
+          node.children.length === 1 &&
+          node.children[0] === title,
+      ).props.style.fontFamily as string;
+    expect(fontOf("Sand Sharks")).toMatch(/^Jost/);
+    expect(fontOf("16 Gold")).toMatch(/^Geist/);
+  });
+});
+
+describe("the one medal drawing", () => {
+  it("is the same in a row, on the podium and at full size, with a Geist numeral", () => {
+    for (const size of ["sm", "md", "lg", "xl"] as const) {
+      const medal = render(<PlaceMedal final place={2} size={size} />);
+      expect(byClass(medal, "td-medal-art")).toHaveLength(1);
+      expect(text(medal)).toContain("td-medal-silver-face");
+      expect(byClass(medal, "td-medal-art__numeral")[0]!.children).toEqual([
+        "2",
+      ]);
+    }
+    expect(css).toMatch(
+      /\.td-medal-art__numeral\s*{[^}]*font-family: var\(--td-font-ui\)/,
+    );
+  });
+
+  it("says a shared place in words and hangs from the asked colour", () => {
+    const shared = render(
+      <PlaceMedal final place={3} ribbon="#1F5F5B" size="lg" tied />,
+    );
+    const medal = byClass(shared, "td-medal")[0]!;
+    expect(medal.props["aria-label"]).toBe("3rd place, bronze medal, shared");
+    expect(byClass(shared, "td-medal__shared")[0]!.children).toEqual([
+      "3rd, shared",
+    ]);
+    expect(text(shared)).toContain("#1f5f5b");
+    // Solar is for live only.
+    expect(
+      text(render(<PlaceMedal final place={1} ribbon="#F2542D" />)),
+    ).not.toMatch(/f2542d/i);
+  });
+
+  it("crosses its sheen once on arrival, and holds still under reduced motion", () => {
+    expect(
+      byClass(render(<PlaceMedal final place={1} />), "td-medal-art__sheen"),
+    ).toHaveLength(0);
+    expect(
+      byClass(
+        render(<PlaceMedal arrive final place={1} />),
+        "td-medal-art__sheen",
+      ),
+    ).toHaveLength(1);
+    // At rest the band is out of sight; it moves only when motion is allowed.
+    expect(css).toMatch(/\.td-medal-art__sheen\s*{\s*opacity: 0;/);
+    const moving = css.slice(
+      css.indexOf("@media (prefers-reduced-motion: no-preference)"),
+    );
+    expect(moving).toContain("animation: td-medal-sheen");
+    expect(css.split("animation: td-medal-sheen")).toHaveLength(2);
+  });
+
+  it("never draws a medal before the result is final", () => {
+    const early = render(<PlaceMedal arrive final={false} place={1} />);
+    expect(byClass(early, "td-medal-art")).toHaveLength(0);
+  });
 });
 
 function contrast(a: string, b: string): number {

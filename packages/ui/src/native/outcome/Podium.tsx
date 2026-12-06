@@ -1,6 +1,7 @@
 /**
- * PlaceMedal and Podium on native (docs/design/celebrations.md): gold,
- * silver and bronze for 1st to 3rd on a final result, a quiet ordinal from
+ * PlaceMedal and Podium on native (docs/design/celebrations.md): the medal
+ * (`Medal`, the web's own drawing: a disc with the Crest and the numeral on
+ * a ribbon) in gold, silver and bronze for 1st to 3rd on a final result, a quiet ordinal from
  * 4th down and for anything not final. A medal is never drawn before a
  * result is final. The podium's steps rise once (Rise, staggered 3rd, 2nd,
  * 1st, through `runWithWatchdog`), the medals land and a powder burst may
@@ -15,7 +16,6 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   arrangePlacings,
   medalFor,
@@ -33,10 +33,12 @@ import { runWithWatchdog, settleValues } from "../motion/watchdog";
 import { useTheme } from "../theme/ThemeProvider";
 import type { NativeColors } from "../tokens";
 import { Text } from "../type/Text";
-import { PowderBurst } from "./PowderBurst";
+import { Medal as MedalArt } from "./Medal";
+import { PowderBurst, type PowderAmount } from "./PowderBurst";
 
-export type MedalSize = "sm" | "md" | "lg";
-const MEDAL: Record<MedalSize, number> = { sm: 32, md: 48, lg: 76 };
+export type MedalSize = "sm" | "md" | "lg" | "xl";
+/** How wide the medal is, pt (it hangs 1.28 times as tall). */
+const MEDAL: Record<MedalSize, number> = { sm: 30, md: 44, lg: 72, xl: 136 };
 
 export function medalColours(colors: NativeColors, medal: Medal) {
   return {
@@ -52,6 +54,12 @@ export interface PlaceMedalProps {
   readonly final: boolean;
   readonly size?: MedalSize;
   readonly tied?: boolean;
+  /** The ribbon: the event's or club's colour. Default Night court. */
+  readonly ribbon?: string | null;
+  /** The band of light crosses the face once, on arrival. Default false. */
+  readonly sheen?: boolean;
+  /** Changing it sends the sheen across again. */
+  readonly trigger?: unknown;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
 }
@@ -61,6 +69,9 @@ export function PlaceMedal({
   final,
   size = "md",
   tied = false,
+  ribbon,
+  sheen = false,
+  trigger,
   style,
   testID,
 }: PlaceMedalProps) {
@@ -90,62 +101,21 @@ export function PlaceMedal({
       </View>
     );
   }
-  const d = MEDAL[size];
-  const { face, deep, ink } = medalColours(colors, medal);
-  const id = `medal-${medal}-${size}`;
   return (
     <View
       accessibilityLabel={words}
       accessibilityRole="image"
       accessible
-      style={[{ width: d, height: d }, style]}
+      style={style}
       testID={testID}
     >
-      <Svg height={d} style={StyleSheet.absoluteFill} width={d}>
-        <Defs>
-          <LinearGradient id={id} x1="0" x2="1" y1="0" y2="1">
-            <Stop offset="0" stopColor={face} />
-            <Stop offset="0.42" stopColor={face} />
-            <Stop offset="1" stopColor={deep} />
-          </LinearGradient>
-        </Defs>
-        <Rect fill={`url(#${id})`} height={d} rx={d / 2} width={d} />
-        <Rect
-          fill="none"
-          height={d - d * 0.06}
-          rx={(d - d * 0.06) / 2}
-          stroke={deep}
-          strokeWidth={d * 0.06}
-          width={d - d * 0.06}
-          x={d * 0.03}
-          y={d * 0.03}
-        />
-        <Rect
-          fill="none"
-          height={d * 0.7}
-          rx={d * 0.35}
-          stroke={deep}
-          strokeOpacity={0.6}
-          strokeWidth={1}
-          width={d * 0.7}
-          x={d * 0.15}
-          y={d * 0.15}
-        />
-      </Svg>
-      <View style={styles.numeral}>
-        <Text
-          style={{
-            color: ink,
-            fontSize: Math.round(d * 0.44),
-            lineHeight: Math.round(d * 0.52),
-          }}
-          tabular
-          variant="figure"
-          weight={600}
-        >
-          {String(place)}
-        </Text>
-      </View>
+      <MedalArt
+        place={place}
+        ribbon={ribbon}
+        sheen={sheen}
+        trigger={trigger}
+        width={MEDAL[size]}
+      />
     </View>
   );
 }
@@ -158,6 +128,10 @@ export interface PodiumProps {
   /** Powder over 1st as the podium lands. Default true. */
   readonly celebrate?: boolean;
   readonly powderTone?: PowderTone;
+  /** The medals' ribbon: the event's or club's colour. */
+  readonly ribbon?: string | null;
+  /** How much powder over 1st. Default a burst. */
+  readonly powderAmount?: PowderAmount;
   /** False: the finished podium, nothing moves. */
   readonly play?: boolean;
   readonly trigger?: unknown;
@@ -183,6 +157,8 @@ export function Podium({
   provisionalNote = "Places are not final yet.",
   celebrate = true,
   powderTone = "salt",
+  powderAmount = "burst",
+  ribbon,
   play = true,
   trigger,
   onLanded,
@@ -260,6 +236,7 @@ export function Podium({
               >
                 {celebrate && step === 1 ? (
                   <PowderBurst
+                    amount={powderAmount}
                     delay={PODIUM_TIMING.powder}
                     play={play}
                     size={260}
@@ -272,8 +249,11 @@ export function Podium({
                 <PlaceMedal
                   final
                   place={row.place}
+                  ribbon={ribbon}
+                  sheen={play}
                   size={step === 1 ? "lg" : "md"}
                   tied={row.tied}
+                  trigger={trigger}
                 />
                 <Text
                   numberOfLines={2}
@@ -334,6 +314,7 @@ export function Podium({
               <PlaceMedal
                 final={final}
                 place={row.place}
+                ribbon={ribbon}
                 size="sm"
                 tied={row.tied}
               />
@@ -365,15 +346,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderRadius: 999,
-  },
-  numeral: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    alignItems: "center",
-    justifyContent: "center",
   },
   podium: { alignSelf: "stretch" },
   steps: {

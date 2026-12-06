@@ -71,6 +71,7 @@ import {
   SharedBookingSheet,
 } from "../features/shared-bookings/BalanceOwedSheet";
 import { IntroSheet, type IntroRequest } from "../features/intro/IntroSheet";
+import { MomentsLayer, useMoments } from "../features/moments/MomentsHost";
 import { isIntroKey } from "../features/intro/intro-content";
 import { useIntros } from "../features/intro/use-intros";
 import { colors } from "../shared/palette";
@@ -139,6 +140,9 @@ export function DunaApp() {
   const { statusBar, setPreference, colors: themeColors } = useTheme();
   const setPreferenceRef = useRef(setPreference);
   setPreferenceRef.current = setPreference;
+  const moments = useMoments();
+  const momentsRef = useRef(moments);
+  momentsRef.current = moments;
   const [state, rawDispatch] = useReducer(shellReducer, undefined, () =>
     initialShellState(),
   );
@@ -272,6 +276,21 @@ export function DunaApp() {
           if (action.type === "open-sheet") setNewSheetOpen(true);
           else dispatch(action);
         }
+        return;
+      }
+      if (url?.startsWith("duna://dev/moment")) {
+        // Preview builds: one demo moment again, for the gallery and
+        // screenshots (kind=placed, index=1, place=2, motion=reduced, share=1).
+        if (!previewRef.current) return;
+        const query = new URLSearchParams(url.split("?")[1] ?? "");
+        momentsRef.current.preview(query.get("kind") ?? "match-won", {
+          index: Number(query.get("index") ?? 0) || 0,
+          ...(["1", "2", "3"].includes(query.get("place") ?? "")
+            ? { place: Number(query.get("place")) as 1 | 2 | 3 }
+            : {}),
+          still: query.get("motion") === "reduced",
+          share: query.get("share") === "1",
+        });
         return;
       }
       if (url?.startsWith("duna://dev/gate")) {
@@ -622,6 +641,21 @@ export function DunaApp() {
       profileEditorOpen ||
       artworkStudioOpen,
   });
+  // A moment waits while anything is over the app (it is never spent
+  // behind a sheet) and while a section intro is up.
+  const momentsBlocked =
+    Boolean(state.window) ||
+    newSheetOpen ||
+    Boolean(bookingId) ||
+    eventIndex !== null ||
+    eventDetailIndex !== null ||
+    Boolean(selectedMatch) ||
+    Boolean(organizationSlug) ||
+    createMatchOpen ||
+    courtFinderOpen ||
+    profileEditorOpen ||
+    artworkStudioOpen ||
+    Boolean(intros.request);
   const showIntro = intros.show;
   showIntroRef.current = showIntro;
 
@@ -1149,6 +1183,10 @@ export function DunaApp() {
                         });
                     }}
                     request={intros.request}
+                  />
+                  <MomentsLayer
+                    blocked={momentsBlocked}
+                    onOpenPath={openPath}
                   />
                 </View>
               </PlayerProfileProvider>

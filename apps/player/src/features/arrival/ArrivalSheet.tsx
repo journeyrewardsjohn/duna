@@ -41,6 +41,7 @@ import { CloseControl } from "../../shared/BackControl";
 import { Button } from "../messages/parts";
 import { usePaymentRunner } from "../payments/use-payments";
 import { takeArrivalEvidence } from "./arrival-device";
+import { EverydayPuff } from "../moments/EverydayPuff";
 import {
   clockTime,
   commitmentLine,
@@ -345,6 +346,14 @@ export function ArrivalSheet({
             variant="night-court"
           >
             <View style={[styles.row, { gap: tokens.space["2"] }]}>
+              {/* A puff the first time this check-in lands; never for
+                  "already checked in". */}
+              {step.kind === "done" && !step.already ? (
+                <EverydayPuff
+                  id={`${commitment.personId}:${commitment.target.id}`}
+                  kind="checked-in"
+                />
+              ) : null}
               <Icon
                 color={tokens.brand.dune}
                 name={

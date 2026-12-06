@@ -33,7 +33,7 @@ import { runWithWatchdog, settleValues } from "../motion/watchdog";
 import { isGlassGround, Surface, type SurfaceVariant } from "../site/Surface";
 import { useTheme } from "../theme/ThemeProvider";
 import type { PowderTone } from "../../tideline/outcome/celebration-core";
-import { PowderBurst } from "./PowderBurst";
+import { PowderBurst, type PowderAmount } from "./PowderBurst";
 import { sandThrow } from "./sand";
 
 /**
@@ -57,8 +57,17 @@ export interface OutcomeMomentProps {
    * Default none.
    */
   readonly powder?: boolean | PowderTone;
-  /** The surface the moment starts on. Default Night court. */
-  readonly ground?: SurfaceVariant;
+  /** How much powder: a puff, a burst (the default) or a bloom. */
+  readonly powderAmount?: PowderAmount;
+  /** The larger throw (an upset, a comeback, a deciding set). */
+  readonly powderLift?: boolean;
+  /** Colours that replace the tone (a club's own). */
+  readonly powderColours?: readonly string[];
+  /**
+   * The surface the moment starts on. Default Night court. `none`: no
+   * ground of its own (it sits on a `MomentGround` that fills the screen).
+   */
+  readonly ground?: SurfaceVariant | "none";
   /** A second ground the surface cross-fades to (a colour from the tokens). */
   readonly crossTo?: string;
   /** False: the finished state, nothing moves (a page that shows the result). */
@@ -97,6 +106,12 @@ export const OUTCOME_TIMING = {
   sandAt: 620,
 } as const;
 
+/** How far the powder reaches, in mark heights, for each amount. */
+const POWDER_REACH: Record<PowderAmount, number> = {
+  puff: 2.2,
+  burst: 4,
+  bloom: 4.8,
+};
 const RING_COUNT = 3;
 const SAND_GRAINS = 46;
 const MARK_HEIGHT: Record<OutcomeSize, number> = { hero: 96, band: 56 };
@@ -131,6 +146,9 @@ export function OutcomeMoment({
   rings = kind === "won",
   sand = kind === "won",
   powder = false,
+  powderAmount = "burst",
+  powderLift = false,
+  powderColours,
   ground = "night-court",
   crossTo,
   play = true,
@@ -281,7 +299,9 @@ export function OutcomeMoment({
 
   // On the dark grounds the mark is Dune (brand book); on first light, ink.
   const lightMark = useMarkColor();
-  const markColor = isGlassGround(ground) ? tokens.brand.dune : lightMark;
+  const bare = ground === "none";
+  const markColor =
+    bare || isGlassGround(ground) ? tokens.brand.dune : lightMark;
   const ringColor = tokens.brand.dune;
   const sandTones = [
     tokens.brand.dune,
@@ -292,13 +312,8 @@ export function OutcomeMoment({
   const ring = ringStartDiameter(height);
   const ringBox = { width: ring, height: ring };
 
-  return (
-    <Surface
-      radius={radius}
-      style={[styles.ground, style]}
-      testID={testID}
-      variant={ground}
-    >
+  const content = (
+    <>
       {crossTo ? (
         <Animated.View
           pointerEvents="none"
@@ -320,9 +335,14 @@ export function OutcomeMoment({
           >
             {powder ? (
               <PowderBurst
+                amount={powderAmount}
+                colours={powderColours}
                 delay={OUTCOME_TIMING.ringsAt}
+                lift={powderLift}
                 play={play}
-                size={Math.round(height * 4)}
+                size={Math.round(
+                  height * POWDER_REACH[powderAmount] * (powderLift ? 1.12 : 1),
+                )}
                 testID={testID ? `${testID}-powder` : undefined}
                 tone={powder === true ? "golden" : powder}
                 trigger={trigger}
@@ -416,6 +436,23 @@ export function OutcomeMoment({
         ) : null}
         {children}
       </Animated.View>
+    </>
+  );
+  if (bare) {
+    return (
+      <View style={style} testID={testID}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Surface
+      radius={radius}
+      style={[styles.ground, style]}
+      testID={testID}
+      variant={ground}
+    >
+      {content}
     </Surface>
   );
 }

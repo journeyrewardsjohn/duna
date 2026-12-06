@@ -12,6 +12,7 @@
     "./observability": "./src/observability/index.ts",
     "./payments": "./src/payments.ts",
     "./rate-limit": "./src/rate-limit.ts",
+    "./moments-revoke": "./src/services/moments/revoke-hook.ts",
     "./messaging-delivery": "./src/messaging-delivery.ts",
     "./messaging-wakeups": "./src/messaging-wakeups.ts",
     "./organization-setup": "./src/organization-setup.ts",

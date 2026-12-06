@@ -28,6 +28,7 @@ import { usePlayerRuntime } from "../../../runtime";
 import { ActionButton } from "../find/parts";
 import type { FindSession, FindSessionPrice } from "../find/find-sessions";
 import type { ParticipationViewInput } from "@duna/ui/native/participation";
+import { EverydayPuff } from "../moments/EverydayPuff";
 import {
   bookingReducer,
   canConfirmCancel,
@@ -399,7 +400,14 @@ export function BookingSheet({
     const needsPlayers = participation?.displayState === "needs-players";
     body = (
       <View style={{ gap: tokens.space["3"] }}>
-        <Icon color={colors.positive} name="success" size="nav" />
+        <View style={{ alignSelf: "flex-start" }}>
+          {/* A puff for a place that is theirs: never for a cancellation
+              or a place on the waitlist. */}
+          {step.kind === "success" && step.outcome !== "waitlisted" ? (
+            <EverydayPuff id={session.id} kind="booking-confirmed" />
+          ) : null}
+          <Icon color={colors.positive} name="success" size="nav" />
+        </View>
         <Text accessibilityRole="header" variant="phone-heading">
           {step.kind === "cancelled"
             ? "Booking cancelled"

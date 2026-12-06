@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { StatusChip, Text, useTheme } from "@duna/ui/native";
+import { PlaceMedal, StatusChip, Text, useTheme } from "@duna/ui/native";
 import { useProRuntime } from "../../../../runtime";
 import { ConfirmSheet } from "../../session/ConfirmSheet";
 import { ActionButton, Notice } from "../../session/parts";
@@ -358,15 +358,15 @@ export function ConfirmResultsSheet({
                             gap: tokens.space["2"],
                           }}
                         >
-                          <Text
-                            family="mono"
-                            style={{ minWidth: 44 }}
-                            tabular
-                            variant="phone-body"
-                            weight={600}
-                          >
-                            {placing.place}
-                          </Text>
+                          {/* Not final until confirmed: a quiet place chip,
+                              never a medal (docs/design/celebrations.md). */}
+                          <PlaceMedal
+                            final={false}
+                            place={placing.placeNumber}
+                            size="sm"
+                            testID={`confirm-place-${placing.key}`}
+                            tied={placing.shared}
+                          />
                           <Text
                             style={{ flexGrow: 1, flexShrink: 1 }}
                             variant="phone-body"

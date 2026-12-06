@@ -163,6 +163,11 @@ import {
   sharedBookingsPlayerRouter,
 } from "./routers/shared-bookings";
 import { SharedBookingError } from "./services/shared-bookings/errors";
+import {
+  momentsOperatorRouter,
+  momentsPlayerRouter,
+  momentsPublicRouter,
+} from "./routers/moments";
 import { invitesPlayerRouter } from "./routers/invites";
 import {
   connectOperatorRouter,
@@ -2988,6 +2993,8 @@ const publicRouter = router({
   addScore: addScorePublicRouter,
   // LIVE-API: Duna Live snapshot, player search and a player's day.
   live: livePublicRouter,
+  // MOMENTS: a share link's stored card, by its token.
+  moments: momentsPublicRouter,
 });
 
 const playerRouter = router({
@@ -9041,6 +9048,8 @@ const playerRouter = router({
   // TEAMS-A: tryout sign-up, results (the reveal), team page, notices.
   trainingTeams: trainingTeamsPlayerRouter,
   sharedBookings: sharedBookingsPlayerRouter,
+  // MOMENTS: celebrations shown once, the medal shelf, share links.
+  moments: momentsPlayerRouter,
   // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
   premium: premiumIapPlayerRouter,
   // CONNECT: club websites the member is signed in to, and what a club
@@ -14685,6 +14694,8 @@ const operatorRouter = router({
   sharedBookings: sharedBookingsOperatorRouter,
   // Flat, so Ask Duna can read it ("who still owes for tonight?").
   whoStillOwes: whoStillOwesProcedure,
+  // MOMENTS: staff moments for the club, shown once.
+  moments: momentsOperatorRouter,
 });
 
 const agentConfirmationSchema = z.object({

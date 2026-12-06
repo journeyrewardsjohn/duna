@@ -11,10 +11,12 @@ import {
   type Placing,
   type PowderTone,
 } from "./celebration-core";
+import { MedalArt } from "./medal";
+import { medalLabel } from "./medal-art";
 import { PowderBurst } from "./powder-burst";
 
-/** 28, 44 or 72 px across. */
-export type MedalSize = "sm" | "md" | "lg";
+/** 32, 44, 72 or 144 px across (the medal is 1.28 times as tall). */
+export type MedalSize = "sm" | "md" | "lg" | "xl";
 
 export interface PlaceMedalProps {
   place: number;
@@ -24,23 +26,36 @@ export interface PlaceMedalProps {
    */
   final: boolean;
   size?: MedalSize;
-  /** Shared with another placing ("T-5th"). */
+  /** Shared with another placing ("3rd, shared"; "T-5th" on a chip). */
   tied?: boolean;
+  /**
+   * The ribbon's colour: the event's or the club's, `#rrggbb`. Default
+   * Night court. Solar is refused (it is for live only).
+   */
+  ribbon?: string | null;
+  /**
+   * The medal has just arrived: a band of light crosses its face, once.
+   * Reduced motion keeps the still highlight.
+   */
+  arrive?: boolean;
   className?: string;
 }
 
 /**
  * A place, as a medal: gold, silver or bronze for 1st to 3rd on a final
- * result, with the numeral in Geist (Jost never sets a numeral). From 4th
- * down, and for any place that is not final yet, it is quiet: the ordinal in
- * an outlined pill, no metal. It does not move; `Podium` gives it its
- * moment.
+ * result. One drawing (`MedalArt`, from `medal-art.ts`): a disc with the
+ * Crest and the numeral in Geist (Jost never sets a numeral), hung from a
+ * ribbon. From 4th down, and for any place that is not final yet, it is
+ * quiet: the ordinal in an outlined pill, no metal. It does not move, apart
+ * from the one sheen when `arrive` is set; `Podium` gives it its landing.
  */
 export function PlaceMedal({
   place,
   final,
   size = "md",
   tied = false,
+  ribbon,
+  arrive = false,
   className,
 }: PlaceMedalProps) {
   const medal = final ? medalFor(place) : null;
@@ -63,19 +78,28 @@ export function PlaceMedal({
   }
   return (
     <span
-      aria-label={tied ? `Tied ${words}` : words}
+      aria-label={tied ? `${words}, shared` : words}
       className={cx(
         "td-medal",
         `td-medal--${medal}`,
         `td-medal--${size}`,
+        arrive && "td-medal--arrive",
         className,
       )}
       data-medal={medal}
       role="img"
     >
-      <span aria-hidden className="td-medal__numeral">
-        {place}
-      </span>
+      <MedalArt
+        place={place}
+        ribbon={ribbon}
+        sheen={arrive}
+        size="var(--td-medal-size)"
+      />
+      {tied && size !== "sm" ? (
+        <span aria-hidden className="td-medal__shared">
+          {medalLabel(place, true)}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -96,6 +120,8 @@ export interface PodiumProps {
   replayKey?: string | number;
   /** Names the list ("Coed AA final placings"). */
   label: string;
+  /** The medals' ribbon: the event's or the club's colour. */
+  ribbon?: string | null;
   className?: string;
 }
 
@@ -124,6 +150,7 @@ export function Podium({
   play = true,
   replayKey,
   label,
+  ribbon,
   className,
 }: PodiumProps) {
   const { podium, rows } = arrangePlacings(placings, final);
@@ -169,9 +196,11 @@ export function Podium({
                     />
                   ) : null}
                   <PlaceMedal
+                    arrive={play}
                     className="td-podium__medal"
                     final
                     place={row.place}
+                    ribbon={ribbon}
                     size={step === 1 ? "lg" : "md"}
                     tied={row.tied}
                   />

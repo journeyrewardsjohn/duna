@@ -9,10 +9,10 @@ The plain-language version players read is generated from the same constants: `p
 | Part                                             | Path                                                                                                                                                                     |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Rules as pure functions, timers, defaults, words | `packages/core/src/shared-bookings.ts`, `shared-bookings-rules.ts`                                                                                                       |
-| Tables                                           | `packages/db/src/schema/shared-bookings.ts` (migration `0143_shared_bookings`)                                                                                           |
+| Tables                                           | `packages/db/src/schema/shared-bookings.ts` (migration `0144_shared_bookings`)                                                                                           |
 | Services                                         | `packages/api/src/services/shared-bookings/` (`terms`, `settlement`, `notices`, `join-requests`, `open-match`, `status`)                                                 |
 | API                                              | `packages/api/src/routers/shared-bookings.ts` (`player.sharedBookings`, `operator.sharedBookings`, `operator.whoStillOwes`), contracts in `contracts/shared-bookings.ts` |
-| Court checkout changes                           | `packages/api/src/court-checkout.ts`, payment projection `duna_project_order_payment` (migration 0143)                                                                   |
+| Court checkout changes                           | `packages/api/src/court-checkout.ts`, payment projection `duna_project_order_payment` (migration 0144)                                                                   |
 | Job                                              | `/api/cron/shared-bookings` every 5 minutes → `runSharedBookingJobs`                                                                                                     |
 | Formal models                                    | `docs/state-machines/tla/SplitSettlement.tla`, `OpenMatchCourt.tla`                                                                                                      |
 

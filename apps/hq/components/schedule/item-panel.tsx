@@ -10,6 +10,8 @@ import {
   Combobox,
   ConfirmSlot,
   Field,
+  IconButton,
+  Input,
   Notice,
   Select,
   Sheet,
@@ -34,6 +36,7 @@ import { paymentStateWords, type DraftHandoff } from "./schedule-desk";
 import {
   clock,
   clockRange,
+  durationWords,
   longDate,
   MINUTE_MS,
   minuteOfPlaceDay,
@@ -194,6 +197,7 @@ function PanelBody({
     "home" | "move" | "cancel" | "pay" | "remove"
   >("home");
   const [reason, setReason] = useState("");
+  const [query, setQuery] = useState("");
   const [adding, setAdding] = useState<string | null>(null);
   const [gear, setGear] = useState<string | null>(null);
   const zone = item.timeZone;
@@ -420,71 +424,197 @@ function PanelBody({
     );
   }
 
+  const startMs = Date.parse(item.startsAt);
+  const live = !item.cancelled && startMs <= nowMs && !isOver;
+  const minutes = Math.round((Date.parse(item.endsAt) - startMs) / MINUTE_MS);
+  const status: {
+    readonly tone: "danger" | "live" | "info" | "neutral";
+    readonly words: string;
+  } = item.cancelled
+    ? { tone: "danger", words: "Cancelled" }
+    : isOver
+      ? { tone: "neutral", words: "Ended" }
+      : live
+        ? { tone: "live", words: "On now" }
+        : { tone: "info", words: startsInWords(startMs - nowMs) };
+  const checkedIn = people.filter((person) => person.checkedIn).length;
+  const owing = people.filter((person) => person.payment === "due").length;
+  const filled = item.booked ?? people.length;
+  const reachable = [
+    ...new Set(
+      people
+        .map((person) => person.personId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const messageEveryone =
+    reachable.length > 1
+      ? `${hqHref("inboxCreate")}?${new URLSearchParams({
+          recipients: reachable.join(","),
+          subject: `${item.title} · ${shortDate(date)}`.slice(0, 160),
+        }).toString()}`
+      : reachable.length === 1
+        ? `${hqHref("inboxCreate")}?recipient=${encodeURIComponent(reachable[0]!)}`
+        : undefined;
+  const needle = query.trim().toLocaleLowerCase();
+  const shown = needle
+    ? people.filter((person) =>
+        person.name.toLocaleLowerCase().includes(needle),
+      )
+    : people;
+  const canCancel =
+    permissions.change &&
+    permissions.cancel &&
+    item.kind !== "event" &&
+    item.kind !== "block" &&
+    !item.cancelled &&
+    !isOver;
+
   return (
     <div className="sch-panel" data-testid="schedule-panel">
-      <dl className="sch-panel__facts">
-        <dt>When</dt>
-        <dd>
+      <section aria-label="Summary" className="sch-sum">
+        <div className="sch-sum__chips">
+          <Chip kind="status" tone={status.tone}>
+            {status.tone === "live" ? (
+              <span aria-hidden="true" className="sch-sum__pulse" />
+            ) : null}
+            {status.words}
+          </Chip>
+          <Chip>
+            <KindIcon kind={item.kind} /> {kindWords(item)}
+          </Chip>
+          {item.groupStatus ? <GroupChip item={item} /> : null}
+        </div>
+        <p className="sch-sum__when">
           <span className="sch-time">
             {clockRange(item.startsAt, item.endsAt, zone)}
           </span>
-        </dd>
-        {item.courtName ? (
-          <>
-            <dt>Where</dt>
-            <dd>
-              {item.courtName}
-              {item.placeName ? ` · ${item.placeName}` : ""}
-            </dd>
-          </>
-        ) : null}
-        {item.coachName ? (
-          <>
-            <dt>Coach</dt>
-            <dd>{item.coachName}</dd>
-          </>
-        ) : null}
-        <dt>What</dt>
-        <dd>
-          <KindIcon kind={item.kind} /> {kindWords(item)}
-          {item.cancelled ? " · Cancelled" : ""}
-        </dd>
-        {item.reason && item.kind === "block" ? (
-          <>
-            <dt>Why</dt>
-            <dd>{item.reason}</dd>
-          </>
-        ) : null}
-        {item.amountMinor !== undefined ? (
-          <>
-            <dt>Payment</dt>
-            <dd className="sch-panel__pay">
-              <Chip tone={due > 0 ? "attention" : "positive"}>
-                {due > 0
-                  ? item.paymentState === "part-paid"
-                    ? paymentStateWords["part-paid"]
-                    : paymentStateWords.unpaid
-                  : item.paymentState
-                    ? paymentStateWords[item.paymentState]
-                    : paymentStateWords.paid}
-              </Chip>
-              <span className="sch-time">
-                {due > 0
-                  ? `${money(due, item.currency)} due of ${money(item.amountMinor, item.currency)}`
-                  : money(item.amountMinor, item.currency)}
+          <span className="sch-quiet"> · {durationWords(minutes)}</span>
+        </p>
+        <ul className="sch-sum__facts">
+          {item.courtName || item.placeName ? (
+            <li>
+              <Icon name="court" size="inline" />
+              <span>
+                {[item.courtName, item.placeName].filter(Boolean).join(" · ")}
               </span>
-            </dd>
-          </>
-        ) : null}
-      </dl>
-
-      {item.groupStatus ? (
-        <div>
-          <GroupChip item={item} />
-          {item.groupLine ? (
-            <p className="sch-quiet">{item.groupLine}</p>
+            </li>
           ) : null}
-        </div>
+          {item.coachName ? (
+            <li>
+              <Icon name="whistle" size="inline" />
+              {item.coachId ? (
+                <a
+                  className="sch-sum__link"
+                  href={hqHref("teamMember", { personId: item.coachId })}
+                >
+                  {item.coachName}
+                </a>
+              ) : (
+                <span>{item.coachName}</span>
+              )}
+            </li>
+          ) : null}
+          {item.who && item.kind === "booking" && people.length === 0 ? (
+            <li>
+              <Icon name="users" size="inline" />
+              <span>{item.who}</span>
+            </li>
+          ) : null}
+          {item.reason && item.kind === "block" ? (
+            <li>
+              <Icon name="info" size="inline" />
+              <span>{item.reason}</span>
+            </li>
+          ) : null}
+        </ul>
+        {item.groupLine ? <p className="sch-quiet">{item.groupLine}</p> : null}
+      </section>
+
+      {item.kind !== "block" ? (
+        <dl className="sch-stats">
+          {item.capacity !== undefined || people.length > 0 ? (
+            <div className="sch-stat">
+              <dt>Booked</dt>
+              <dd>
+                <span className="sch-time">
+                  {filled}
+                  {item.capacity !== undefined ? ` / ${item.capacity}` : ""}
+                </span>
+                {item.capacity ? (
+                  <span aria-hidden="true" className="sch-stat__bar">
+                    <span
+                      style={{
+                        transform: `scaleX(${Math.min(1, filled / item.capacity)})`,
+                      }}
+                    />
+                  </span>
+                ) : null}
+                {item.minimum !== undefined && filled < item.minimum ? (
+                  <small>Needs {item.minimum - filled} more to run</small>
+                ) : item.capacity !== undefined && filled < item.capacity ? (
+                  <small>{plural(item.capacity - filled, "place")} open</small>
+                ) : item.capacity !== undefined ? (
+                  <small>Full</small>
+                ) : null}
+              </dd>
+            </div>
+          ) : null}
+          {people.length > 0 ? (
+            <div className="sch-stat">
+              <dt>Checked in</dt>
+              <dd>
+                <span className="sch-time">
+                  {checkedIn} / {people.length}
+                </span>
+                <span aria-hidden="true" className="sch-stat__bar">
+                  <span
+                    style={{
+                      transform: `scaleX(${checkedIn / people.length})`,
+                    }}
+                  />
+                </span>
+                <small>
+                  {checkedIn === people.length
+                    ? "Everyone is here"
+                    : `${people.length - checkedIn} to go`}
+                </small>
+              </dd>
+            </div>
+          ) : null}
+          {item.amountMinor !== undefined && permissions.money ? (
+            <div className="sch-stat">
+              <dt>Payment</dt>
+              <dd>
+                <span className="sch-time">
+                  {due > 0
+                    ? money(due, item.currency)
+                    : money(item.amountMinor, item.currency)}
+                </span>
+                <Chip kind="status" tone={due > 0 ? "attention" : "positive"}>
+                  {due > 0
+                    ? item.paymentState === "part-paid"
+                      ? paymentStateWords["part-paid"]
+                      : paymentStateWords.unpaid
+                    : item.paymentState
+                      ? paymentStateWords[item.paymentState]
+                      : paymentStateWords.paid}
+                </Chip>
+                {due > 0 ? (
+                  <small>due of {money(item.amountMinor, item.currency)}</small>
+                ) : null}
+              </dd>
+            </div>
+          ) : owing > 0 && permissions.money ? (
+            <div className="sch-stat">
+              <dt>Payment</dt>
+              <dd>
+                <span className="sch-time">{owing}</span>
+                <small>{owing === 1 ? "person owes" : "people owe"}</small>
+              </dd>
+            </div>
+          ) : null}
+        </dl>
       ) : null}
 
       {courtBooking && !item.cancelled ? (
@@ -495,36 +625,114 @@ function PanelBody({
           onChanged={onChanged}
         />
       ) : null}
+      <div className="sch-quick" role="group" aria-label="Actions">
+        {permissions.collect &&
+        permissions.deskPayment &&
+        courtBooking &&
+        due > 0 &&
+        !item.cancelled ? (
+          <Button
+            icon={<Icon name="pay" size="control" />}
+            onClick={() => setPanel("pay")}
+            variant="primary"
+          >
+            Take payment
+          </Button>
+        ) : null}
+        {messageEveryone ? (
+          <Button
+            href={messageEveryone}
+            icon={<Icon name="message" size="control" />}
+            variant="secondary"
+          >
+            {reachable.length === 1
+              ? `Message ${people.find((person) => person.personId === reachable[0])?.name.split(" ")[0] ?? "them"}`
+              : `Message all ${reachable.length}`}
+          </Button>
+        ) : null}
+        {permissions.move && !isOver && !item.cancelled ? (
+          <Button
+            icon={<Icon name="clock" size="control" />}
+            onClick={() => setPanel("move")}
+            variant="secondary"
+          >
+            {courts.length > 1 && item.courtId
+              ? "Change time or court"
+              : "Change time"}
+          </Button>
+        ) : null}
+        {item.href ? (
+          <Button
+            href={item.href}
+            icon={<Icon name="chevron-right" size="control" />}
+            variant="secondary"
+          >
+            {item.kind === "event" ? "Open the event" : "Open in Offerings"}
+          </Button>
+        ) : null}
+        {canCancel ? (
+          <Button onClick={() => setPanel("cancel")} variant="ghost">
+            Cancel{" "}
+            {item.kind === "booking"
+              ? "booking"
+              : item.kind === "lesson"
+                ? "lesson"
+                : "session"}
+            …
+          </Button>
+        ) : null}
+        {permissions.change &&
+        permissions.removeBlock &&
+        item.kind === "block" &&
+        item.removable ? (
+          <Button onClick={() => setPanel("remove")} variant="ghost">
+            Remove block…
+          </Button>
+        ) : null}
+      </div>
 
       {people.length > 0 ? (
-        <section aria-label="People">
-          <h3>
-            People · <span className="sch-time">{people.length}</span>
-          </h3>
+        <section aria-label="People" className="sch-people">
+          <header className="sch-people__head">
+            <h3>
+              People · <span className="sch-time">{people.length}</span>
+            </h3>
+            {people.length > 6 ? (
+              <Input
+                aria-label="Find someone on this list"
+                className="sch-people__find"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Find someone"
+                type="search"
+                value={query}
+              />
+            ) : null}
+          </header>
           <ul className="sch-roster">
-            {people.map((person) => (
-              <li key={person.id}>
-                <Avatar decorative name={person.name} size="sm" />
-                <span className="sch-roster__who">
-                  <span className="sch-roster__name">{person.name}</span>
-                  <small>
-                    {[
-                      person.checkedIn
-                        ? "Checked in"
-                        : person.noShow
-                          ? "No-show"
-                          : "Not checked in",
-                      person.payment === "due"
-                        ? "Payment due"
-                        : person.payment === "paid"
-                          ? "Paid"
-                          : undefined,
-                      person.minor ? "Junior" : undefined,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </small>
-                </span>
+            {shown.map((person) => (
+              <li data-in={person.checkedIn || undefined} key={person.id}>
+                {person.personId ? (
+                  <a
+                    className="sch-roster__open"
+                    href={hqHref("member", { personId: person.personId })}
+                    title={`Open ${person.name}`}
+                  >
+                    <Avatar decorative name={person.name} size="sm" />
+                    <span className="sch-roster__who">
+                      <span className="sch-roster__name">{person.name}</span>
+                      <PersonLine person={person} money={permissions.money} />
+                    </span>
+                    <Icon name="chevron-right" size="inline" />
+                  </a>
+                ) : (
+                  <span className="sch-roster__open">
+                    <Avatar decorative name={person.name} size="sm" />
+                    <span className="sch-roster__who">
+                      <span className="sch-roster__name">{person.name}</span>
+                      <PersonLine person={person} money={permissions.money} />
+                    </span>
+                  </span>
+                )}
                 <span className="sch-actions">
                   {permissions.checkIn &&
                   !item.cancelled &&
@@ -537,37 +745,39 @@ function PanelBody({
                     >
                       Check in
                     </Button>
-                  ) : null}
-                  {rosterEditable ? (
-                    <Button
-                      aria-label={`Take ${person.name} off`}
-                      onClick={() => takeOff(person)}
-                      size="sm"
-                      title="Take off"
-                      variant="ghost"
-                    >
-                      <Icon name="minus" size="inline" />
-                    </Button>
+                  ) : person.checkedIn ? (
+                    <span className="sch-roster__here">
+                      <Icon name="check" size="chip" /> Here
+                    </span>
                   ) : null}
                   {person.personId ? (
                     <Button
-                      aria-label={`Message ${person.name} in Inbox`}
+                      aria-label={`Message ${person.name}`}
                       href={`${hqHref("inboxCreate")}?recipient=${encodeURIComponent(person.personId)}`}
                       size="sm"
-                      title="Message in Inbox"
+                      title="Message"
                       variant="ghost"
                     >
                       <Icon name="message" size="inline" />
                     </Button>
                   ) : null}
+                  {rosterEditable ? (
+                    <IconButton
+                      label={`Take ${person.name} off`}
+                      onClick={() => takeOff(person)}
+                      size="sm"
+                      variant="ghost"
+                    >
+                      <Icon name="minus" size="inline" />
+                    </IconButton>
+                  ) : null}
                 </span>
               </li>
             ))}
+            {shown.length === 0 ? (
+              <li className="sch-quiet">Nobody on this list by that name.</li>
+            ) : null}
           </ul>
-          <p className="sch-quiet">
-            Messages open in Inbox, where you review them before anything is
-            sent.
-          </p>
         </section>
       ) : item.kind !== "block" && item.kind !== "event" ? (
         <p className="sch-quiet">Nobody is booked yet.</p>
@@ -575,7 +785,7 @@ function PanelBody({
 
       {rosterEditable && members.length > 0 ? (
         <div className="sch-add">
-          <Field label="Add a member">
+          <Field label="Add someone">
             <Combobox
               emptyText="Nobody by that name."
               onValueChange={setAdding}
@@ -585,7 +795,7 @@ function PanelBody({
                     !people.some((person) => person.personId === member.id),
                 )
                 .map((member) => ({ value: member.id, label: member.name }))}
-              placeholder="Search members"
+              placeholder="Search people"
               value={adding}
             />
           </Field>
@@ -704,45 +914,6 @@ function PanelBody({
         </section>
       ) : null}
 
-      <div className="sch-actions">
-        {item.href ? (
-          <Button href={item.href} variant="secondary">
-            {item.kind === "event" ? "Open the event" : "Open in Offerings"}
-          </Button>
-        ) : null}
-        {permissions.collect &&
-        permissions.deskPayment &&
-        courtBooking &&
-        due > 0 &&
-        !item.cancelled ? (
-          <Button onClick={() => setPanel("pay")} variant="primary">
-            Record desk payment…
-          </Button>
-        ) : null}
-        {permissions.move && !isOver ? (
-          <Button onClick={() => setPanel("move")} variant="secondary">
-            Move…
-          </Button>
-        ) : null}
-        {permissions.change &&
-        permissions.cancel &&
-        item.kind !== "event" &&
-        item.kind !== "block" &&
-        !item.cancelled &&
-        !isOver ? (
-          <Button onClick={() => setPanel("cancel")} variant="ghost">
-            Cancel…
-          </Button>
-        ) : null}
-        {permissions.change &&
-        permissions.removeBlock &&
-        item.kind === "block" &&
-        item.removable ? (
-          <Button onClick={() => setPanel("remove")} variant="ghost">
-            Remove block…
-          </Button>
-        ) : null}
-      </div>
       {!permissions.change ? (
         <p className="sch-quiet">
           You can see this; changing it is for the club's owner or front desk.
@@ -754,6 +925,54 @@ function PanelBody({
 
 function ended(item: ScheduleItem, nowMs: number) {
   return Date.parse(item.endsAt) <= nowMs;
+}
+
+/** "Starts in 25 min", "Starts in 3 h", "Starts in 2 days". */
+function startsInWords(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / MINUTE_MS));
+  if (minutes < 60) return `Starts in ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `Starts in ${hours} h`;
+  const days = Math.round(hours / 24);
+  return `Starts in ${days} ${days === 1 ? "day" : "days"}`;
+}
+
+function shortDate(date: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T12:00:00Z`));
+}
+
+/** A roster row's second line: check-in, payment (only with money access), junior. */
+function PersonLine({
+  person,
+  money: canSeeMoney,
+}: {
+  readonly person: ItemPerson;
+  readonly money: boolean;
+}) {
+  return (
+    <small>
+      {[
+        person.checkedIn
+          ? "Checked in"
+          : person.noShow
+            ? "No-show"
+            : "Not checked in",
+        canSeeMoney && person.payment === "due"
+          ? "Payment due"
+          : canSeeMoney && person.payment === "paid"
+            ? "Paid"
+            : undefined,
+        person.minor ? "Junior" : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </small>
+  );
 }
 
 function MoveForm({

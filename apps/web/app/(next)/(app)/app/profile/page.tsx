@@ -20,12 +20,16 @@ export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage() {
   const session = await getAppSession();
   const caller = await getServerCaller();
-  const [settings, matches, wallets] = await Promise.all([
+  const [settings, matches, wallets, shelf] = await Promise.all([
     loadSettingsPage(),
     loadMatches(),
     settleServerRead(
       () => caller.player.organizationWallets(),
       "web.profile.wallets_failed",
+    ),
+    settleServerRead(
+      () => caller.player.moments.shelf(),
+      "web.profile.medal_shelf_failed",
     ),
   ]);
   if (!settings.ok || !matches.ok) {
@@ -52,6 +56,7 @@ export default async function ProfilePage() {
         me={matches.value.me}
         session={session}
         settings={settings.value.settings}
+        shelf={shelf.ok ? shelf.value : null}
         timeZone={timeZone}
         wallets={wallets.ok ? wallets.value : null}
       />

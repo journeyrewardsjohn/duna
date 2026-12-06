@@ -53,9 +53,20 @@ const ALLOWED_OUTSIDE = [
   "tideline/event-day/event-day-core",
   // Celebrations: powder, places, share card rules, count-up (no DOM).
   "tideline/outcome/celebration-core",
+  // The medal's drawing as data, shared with the web and the share card.
+  "tideline/outcome/medal-art",
   // The legacy native palette the layout primitives default to (no DOM).
   "mobile",
 ];
+
+/**
+ * What a shared pure file may import from outside its own folder: only
+ * generated data. The medal reads its metals from the token table (plain
+ * hex values, no imports of its own; checked below).
+ */
+const PURE_IMPORTS: Record<string, readonly string[]> = {
+  "tideline/outcome/medal-art": ["../tokens/tokens"],
+};
 
 describe("native boundary", () => {
   it("native code never imports DOM code", () => {
@@ -89,13 +100,26 @@ describe("native boundary", () => {
     for (const allowed of ALLOWED_OUTSIDE) {
       const source = readFileSync(join(here, "..", `${allowed}.ts`), "utf8");
       expect(
-        importsOf(source).filter((spec) => !spec.startsWith("./")),
+        importsOf(source).filter(
+          (spec) =>
+            !spec.startsWith("./") &&
+            !(PURE_IMPORTS[allowed] ?? []).includes(spec),
+        ),
         allowed,
       ).toEqual([]);
       expect(source, allowed).not.toMatch(
         /document\.|window\.|react-dom|<(?:div|span|svg|path|button)\b/,
       );
     }
+  });
+
+  it("the data a shared pure file reads is data: no imports, no DOM", () => {
+    const table = readFileSync(
+      join(here, "..", "tideline/tokens/tokens.ts"),
+      "utf8",
+    );
+    expect(importsOf(table)).toEqual([]);
+    expect(table).not.toMatch(/document\.|window\.|react-dom/);
   });
 
   it("web never imports the native layer", () => {

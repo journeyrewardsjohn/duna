@@ -171,7 +171,7 @@ function OwnRequest({
         radius="card"
         variant="night-court"
       >
-        <OutcomeMoment kind="rally" label="Approved" size="sm" />
+        <OutcomeMoment kind="rally" label="Approved" powder size="sm" />
         <p className="sb-approved__title">You’re approved to join {match}.</p>
         <p className="sb-approved__text">Book your place now so it is yours.</p>
         <Button

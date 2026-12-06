@@ -375,3 +375,15 @@ export function placesConfirmedText(selectedCount: number, free: boolean) {
     count === 1 ? "place is" : "places are"
   } confirmed.`;
 }
+
+/**
+ * A team entry is complete when every spot is held by someone who is really
+ * on it: the captain and players who claimed theirs. An invitation that has
+ * not been taken up does not count.
+ */
+export function teamComplete(team: NonNullable<ManagedBooking["team"]>) {
+  const held = team.roster.filter(
+    (member) => member.status === "captain" || member.status === "claimed",
+  ).length;
+  return team.expectedTeamSize > 0 && held >= team.expectedTeamSize;
+}

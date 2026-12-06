@@ -115,6 +115,8 @@ export function JoinRequestCard({
     return (
       <OutcomeMoment
         kind="won"
+        powder
+        powderAmount="puff"
         onMarkBuilt={() => {
           if (!first) return;
           celebrated.add(request.id);

@@ -1,5 +1,5 @@
 import { Icon } from "@duna/ui/icons";
-import { Chip } from "@duna/ui/tideline";
+import { Chip, PlaceMedal } from "@duna/ui/tideline";
 import Link from "@/components/site/site-link";
 import {
   membersOnlyWords,
@@ -140,14 +140,26 @@ export function PlacingsTable({
             key={row.teamId}
           >
             <td className="live-placings__place td-num">
-              {row.place}
-              {row.shared ? (
-                <span className="live-placings__shared"> shared</span>
-              ) : null}
+              {/* These are final, confirmed places: 1st to 3rd wear a medal
+                  beside the place in words, the rest a clean place chip. */}
+              <span className="live-placings__rank">
+                {row.rank <= 3 ? (
+                  <>
+                    <span aria-hidden>
+                      <PlaceMedal final place={row.rank} size="sm" />
+                    </span>
+                    <span>{row.place}</span>
+                  </>
+                ) : (
+                  <PlaceMedal final place={row.rank} size="sm" />
+                )}{" "}
+                {row.shared ? (
+                  <span className="live-placings__shared">shared</span>
+                ) : null}
+              </span>
             </td>
             <th scope="row">
               <span className="live-placings__team">
-                {row.champion ? <Icon name="trophy" size="inline" /> : null}
                 {row.team}
                 {row.champion ? (
                   <span className="td-sr"> (champions)</span>

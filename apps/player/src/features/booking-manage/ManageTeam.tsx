@@ -9,6 +9,7 @@ import { View } from "react-native";
 import { StatusChip, Text, useTheme } from "@duna/ui/native";
 import { Card } from "../../app/ui";
 import { Button, useLargeText } from "../messages/parts";
+import { EverydayPuff } from "../moments/EverydayPuff";
 import {
   Hairline,
   Label,
@@ -16,7 +17,11 @@ import {
   RowAction,
   TextField,
 } from "../pickup/parts";
-import { memberStatusLabel, type ManagedBooking } from "./manage-model";
+import {
+  memberStatusLabel,
+  teamComplete,
+  type ManagedBooking,
+} from "./manage-model";
 import type { ManageBooking } from "./use-manage-booking";
 
 type Team = NonNullable<ManagedBooking["team"]>;
@@ -43,6 +48,7 @@ export function TeamSection({
   const { tokens } = useTheme();
   const large = useLargeText();
   const editing = manage.editing;
+  const complete = !editing && teamComplete(team);
   // While editing, the list is the draft (the captain, then everyone the
   // save would send), so a removal or an addition shows before it is saved.
   const captains = team.roster.filter((member) => member.status === "captain");
@@ -102,6 +108,15 @@ export function TeamSection({
               {team.roster.length} of {team.expectedTeamSize} players
             </Text>
           </View>
+          {complete ? (
+            <View testID="booking-team-complete">
+              {/* Once per team: everyone has taken their spot. */}
+              <EverydayPuff id={booking.id} kind="team-complete" />
+              <StatusChip size="sm" tone="ok">
+                Team complete
+              </StatusChip>
+            </View>
+          ) : null}
           {booking.canEdit ? (
             <RowAction
               label={editing ? "Done" : "Edit"}
