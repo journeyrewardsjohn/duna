@@ -39,6 +39,15 @@ export interface ShellNavigation {
   readonly openEvent: (event: EventSummary) => void;
   readonly openEventAtIndex: (index: number) => void;
   readonly registerForEvent: (index: number) => void;
+  /**
+   * An open match's own checkout, to pay a place (SPLIT): the match's join
+   * and pay flow when the app can load it, otherwise the match with "Pay
+   * your place". Closing the checkout without paying shows the match.
+   */
+  readonly payMatchPlace: (match: {
+    readonly pickupSessionId: string;
+    readonly slug: string;
+  }) => void;
   /** A match's result (route `result`). */
   readonly openMatch: (match: MatchSummary) => void;
   /** The film, private notes and conversation of a match (a sheet). */

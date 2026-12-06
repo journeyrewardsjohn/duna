@@ -1,8 +1,10 @@
 /**
  * What Messages shows in a preview build (no signed-in account): the shared
  * Duna Messaging demo (the youth-safe event thread with its schedule card,
- * and Duna Support) plus a club thread, a lesson thread and a match group,
- * so every kind of thread and card can be seen. Times are relative to now so
+ * and Duna Support) plus a club thread, a lesson thread, a match group and
+ * an open match's own conversation (its context is the match, so the
+ * request to join it shows as a card in the thread, after the system
+ * message that announced it), so every kind of thread and card can be seen. Times are relative to now so
  * the day separators read as they will for a person. Nothing here is sent
  * anywhere.
  */
@@ -15,8 +17,14 @@ import {
   type MessagingInbox,
   type MessagingPrincipal,
 } from "@duna/messaging-client";
+import { demoSharedIds } from "@duna/core/demo/shared-bookings";
+
+/** The conversation of the demo's open match ("Friday doubles"). */
+export const PREVIEW_MATCH_CONVERSATION_ID =
+  "5b0e8f43-1f1a-4c55-9a0b-2b7d3c1e9a04";
 
 const ids = {
+  openMatch: PREVIEW_MATCH_CONVERSATION_ID,
   club: "5b0e8f43-1f1a-4c55-9a0b-2b7d3c1e9a01",
   lesson: "5b0e8f43-1f1a-4c55-9a0b-2b7d3c1e9a02",
   match: "5b0e8f43-1f1a-4c55-9a0b-2b7d3c1e9a03",
@@ -45,6 +53,11 @@ const casey: MessagingPrincipal = {
   type: "user",
   id: ids.casey,
   displayName: "Casey Park",
+};
+const dunaAgent: MessagingPrincipal = {
+  type: "agent",
+  id: "7c1f9054-2a2b-4d66-8b1c-3c8e4d2f0b14",
+  displayName: "Duna",
 };
 
 let counter = 0;
@@ -182,6 +195,18 @@ function previewThreads(me: MessagingPrincipal, now: Date): PreviewThread[] {
       body: "Morning works for me. I'll bring balls.",
     }),
   ];
+  const openMatchMessages = [
+    message(now, ids.openMatch, 1, jordan, 60 * 5, {
+      body: "Court 2 is held for us. One more and it's locked.",
+    }),
+    message(now, ids.openMatch, 2, casey, 60 * 4, {
+      body: "I asked around at the club. Should fill today.",
+    }),
+    message(now, ids.openMatch, 3, dunaAgent, 60, {
+      kind: "system",
+      body: "Leo Marin asked to join. His Sand Rating is outside this match's range, so the host, or two players, can approve.",
+    }),
+  ];
   const participant = (
     principal: MessagingPrincipal,
     role: "member" | "moderator" | "guardian",
@@ -229,7 +254,38 @@ function previewThreads(me: MessagingPrincipal, now: Date): PreviewThread[] {
     lastMessage: matchMessages.at(-1)!,
     unreadCount: 3,
   });
+  const openMatchSummary = summary({
+    id: ids.openMatch,
+    type: "group",
+    title: "Friday doubles",
+    context: {
+      type: "match",
+      id: `pickup-${demoSharedIds.match}`,
+      label: "Open match · Court 2",
+    },
+    participants: [jordan, casey, me],
+    lastMessage: openMatchMessages.at(-1)!,
+    unreadCount: 1,
+  });
   return [
+    {
+      summary: openMatchSummary,
+      detail: {
+        conversation: openMatchSummary,
+        participants: [
+          participant(jordan, "member", 3),
+          participant(casey, "member", 3),
+          participant(me, "member", 2),
+        ],
+        messages: openMatchMessages,
+        permissions: {
+          canPost: true,
+          canAddParticipants: false,
+          canManageConversation: false,
+          canBlock: true,
+        },
+      },
+    },
     {
       summary: clubSummary,
       detail: {

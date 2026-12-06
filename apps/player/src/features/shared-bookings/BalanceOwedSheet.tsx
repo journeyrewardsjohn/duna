@@ -7,8 +7,9 @@
  *   booking Plans does not list yet), or where an invited player lands from
  *   an invitation link: the invitation's facts, then the same card with
  *   "Pay my share".
- * - `MatchSheet`: an open match by id (a notification's link): its court
- *   and its join requests.
+ * - `MatchSheet`: an open match by id (a notification's link, or a match
+ *   made a moment ago): its court and its join requests. A match nobody has
+ *   paid a place in yet leads with "Pay your place".
  *
  * Every state has a way forward: a retry, the booking, Find, or Close.
  */
@@ -27,11 +28,16 @@ import { SharedBookingCard } from "./SharedBookingCard";
 import {
   bookingWhen,
   byUrgency,
+  newMatchWords,
   serverMessage,
   venueTime,
   type JoinRequest,
 } from "./shared-booking-model";
-import { useMySharedBookings, useSharedBooking } from "./use-shared-bookings";
+import {
+  useMatchStatus,
+  useMySharedBookings,
+  useSharedBooking,
+} from "./use-shared-bookings";
 
 export function BalanceOwedSheet({
   visible,
@@ -252,15 +258,20 @@ export function MatchSheet({
   onOpenDetails,
   onContinue,
   onFindGames,
+  onPayPlace,
 }: {
   readonly pickupSessionId?: string;
   readonly onClose: () => void;
   /** The match's own page, when the app has it. */
   readonly onOpenDetails?: () => void;
+  /** On to the match's own checkout to pay a place. */
+  readonly onPayPlace?: () => void;
   readonly onContinue?: (request: JoinRequest) => void;
   readonly onFindGames?: () => void;
 }) {
   const { tokens } = useTheme();
+  const status = useMatchStatus(pickupSessionId);
+  const unpaid = newMatchWords(status.data?.court);
   return (
     <AdaptiveSheet
       accessibilityLabel="Open match"
@@ -283,6 +294,17 @@ export function MatchSheet({
             onFindGames={onFindGames}
             pickupSessionId={pickupSessionId}
           />
+        ) : null}
+        {unpaid && onPayPlace ? (
+          <View style={{ gap: tokens.space["2"] }} testID="match-sheet-new">
+            <Text variant="phone-body">{unpaid}</Text>
+            <SharedAction
+              icon="pay"
+              label="Pay your place"
+              onPress={onPayPlace}
+              testID="match-sheet-pay-place"
+            />
+          </View>
         ) : null}
         {onOpenDetails ? (
           <SharedAction

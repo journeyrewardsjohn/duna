@@ -136,9 +136,9 @@ export function SheetBand({
  */
 export type ViewInstance = ComponentRef<typeof View>;
 
-const ScrollToContext = createContext<(target: ViewInstance | null) => void>(
-  () => undefined,
-);
+export const ScrollToContext = createContext<
+  (target: ViewInstance | null) => void
+>(() => undefined);
 
 /**
  * Brings a view of the enclosing `SheetScroll` into sight, a little below

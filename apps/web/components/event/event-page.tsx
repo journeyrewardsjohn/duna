@@ -130,7 +130,13 @@ export function EventPage({
   organiserColor = null,
   extras = {},
   matchPanel,
+  placeAction,
 }: {
+  /**
+   * An open match at a club court whose places are paid: the one action is
+   * to pay a place, through the match checkout.
+   */
+  readonly placeAction?: { readonly label: string; readonly href: string };
   /** A pickup match's court and join requests, for a signed-in person. */
   readonly matchPanel?: ReactNode;
   readonly event: EventSummary;
@@ -181,7 +187,17 @@ export function EventPage({
 
   let action: PageAction | undefined;
   if (phase === "cancelled") action = undefined;
-  else if (pickup) {
+  else if (pickup && placeAction && phase === "open") {
+    action = {
+      label: placeAction.label,
+      href: actionHref({
+        signedIn: viewer.signedIn,
+        target: placeAction.href,
+        product: event.title,
+        organization: organiser,
+      }),
+    };
+  } else if (pickup) {
     action = {
       label: phase === "final" ? "See the game" : "Join this game",
       href: actionHref({

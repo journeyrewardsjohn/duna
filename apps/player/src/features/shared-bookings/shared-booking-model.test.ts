@@ -10,16 +10,19 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   actionLabel,
   byUrgency,
+  canOpenToPublic,
   canRequestToJoin,
   countdownTickMs,
   countdownWords,
   courtFacts,
+  newMatchWords,
   noteCount,
+  openMatchRule,
   orderNotices,
   paidTally,
   removableShares,
+  removeWords,
   requestNote,
-  requestsThread,
   requestView,
   serverMessage,
   sharedBookingPushLink,
@@ -299,20 +302,86 @@ describe("join requests", () => {
       /^Your request · /,
     );
   });
-  it("the Messages row is unread while any request needs an answer", () => {
-    expect(requestsThread([])).toBeUndefined();
-    const list = requests();
-    const thread = requestsThread(list)!;
-    expect(thread.unread).toBe(list.some((request) => request.mayDecide));
-    expect(thread.count).toBe(
-      list.filter((request) => request.mayDecide).length,
+});
+
+describe("confirming before a change", () => {
+  const owner = () =>
+    mine().find((booking) => booking.bookingId === demoSharedIds.ownerBooking)!;
+
+  it("says what removing a player means: their share, and when it is charged", () => {
+    const booking = {
+      currency: "USD",
+      shareDeadlineAt: "2026-12-06T05:00:00.000Z",
+      timeZone: "America/Los_Angeles",
+    };
+    const words = removeWords(booking, {
+      displayName: "Jonah",
+      shareMinor: 2000,
+    });
+    expect(words.title).toBe("Remove Jonah?");
+    expect(words.body).toBe(
+      "Their $20.00 share stays with you and is charged at Sat, Dec 5, 9:00 PM PST if nobody pays it.",
     );
-    const answered = list.map((request) => ({ ...request, mayDecide: false }));
-    expect(requestsThread(answered)).toMatchObject({ unread: false, count: 0 });
-    const two = [list[0]!, { ...list[0]!, id: "other", mayDecide: true }].map(
-      (request) => ({ ...request, mayDecide: true }),
+    // No amount from the server: none is shown (never a zero).
+    expect(
+      removeWords(booking, { displayName: "Jonah", shareMinor: undefined })
+        .body,
+    ).toBe(
+      "Their share stays with you and is charged at Sat, Dec 5, 9:00 PM PST if nobody pays it.",
     );
-    expect(requestsThread(two)!.preview).toBe("2 requests need your answer");
+    expect(
+      removeWords(
+        { ...booking, shareDeadlineAt: undefined },
+        { displayName: "Jonah", shareMinor: 2000 },
+      ).body,
+    ).toBe("Their $20.00 share stays with you if nobody pays it.");
+  });
+
+  it("offers opening to the public to the owner of a confirmed booking with a private match", () => {
+    const booking = {
+      ...owner(),
+      bookingStatus: "confirmed",
+      viewerRole: "owner" as const,
+      openedToPublic: false,
+    };
+    expect(booking.match).toBeDefined();
+    expect(canOpenToPublic(booking)).toBe(true);
+    expect(canOpenToPublic({ ...booking, viewerRole: "player" })).toBe(false);
+    expect(canOpenToPublic({ ...booking, bookingStatus: "pending" })).toBe(
+      false,
+    );
+    expect(canOpenToPublic({ ...booking, openedToPublic: true })).toBe(false);
+    expect(
+      canOpenToPublic({
+        ...booking,
+        match: { ...booking.match!, visibility: "public" },
+      }),
+    ).toBe(false);
+    expect(canOpenToPublic({ ...booking, match: undefined })).toBe(false);
+  });
+
+  it("takes the rules shown in a confirmation sheet from Duna's own words", () => {
+    expect(openMatchRule("public")?.answer).toContain("stays booked");
+    expect(openMatchRule("public")?.answer).toContain("unfilled spots");
+    expect(openMatchRule("held")?.answer).toContain("held until");
+  });
+
+  it("a match nobody is in yet leads with paying a place", () => {
+    const court = (
+      demoMatchStatus(demoSharedIds.match, now) as unknown as MatchStatus
+    ).court!;
+    expect(newMatchWords(court)).toBeUndefined();
+    expect(newMatchWords(undefined)).toBeUndefined();
+    const fresh = {
+      ...court,
+      state: "not-held" as const,
+      confirmedPlayers: 0,
+      playersNeeded: 4,
+    };
+    expect(newMatchWords(fresh)).toContain("Nobody is in yet");
+    expect(newMatchWords(fresh)).toContain("4 players");
+    expect(newMatchWords({ ...fresh, confirmedPlayers: 1 })).toBeUndefined();
+    expect(newMatchWords({ ...fresh, origin: "private" })).toBeUndefined();
   });
 });
 
@@ -324,6 +393,13 @@ describe("notices and pushes", () => {
         deepLink: "duna://booking/b1",
       }),
     ).toBe("duna://booking/b1");
+    // A request to join opens the match's own conversation.
+    expect(
+      sharedBookingPushLink({
+        type: "duna.shared-booking",
+        deepLink: "duna://messages/c-1",
+      }),
+    ).toBe("duna://messages/c-1");
     expect(
       sharedBookingPushLink({
         type: "duna.shared-booking",

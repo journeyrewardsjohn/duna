@@ -11,6 +11,7 @@ import {
   SHARED_BOOKING_RULES_PATH,
   sharedBookingRules,
   type RuleSection,
+  type SharedBookingSettings,
 } from "@duna/core";
 import { Icon } from "@duna/ui/icons";
 import {
@@ -26,19 +27,22 @@ export function RulesLink({
   section,
   label,
   graceHours,
+  settings,
 }: {
   readonly section: RuleSection["id"];
   /** "How shared payment works". */
   readonly label: string;
   /** The club's own grace period, when the server sent it. */
   readonly graceHours?: number;
+  /** The club's own values, when the server sent them. */
+  readonly settings?: Partial<SharedBookingSettings>;
 }) {
   const [open, setOpen] = useState(false);
-  const rules = sharedBookingRules(
-    graceHours === undefined
-      ? SHARED_BOOKING_DEFAULTS
-      : { ...SHARED_BOOKING_DEFAULTS, graceHours },
-  ).find((entry) => entry.id === section);
+  const rules = sharedBookingRules({
+    ...SHARED_BOOKING_DEFAULTS,
+    ...settings,
+    ...(graceHours === undefined ? {} : { graceHours }),
+  }).find((entry) => entry.id === section);
   if (!rules) return null;
   return (
     <>

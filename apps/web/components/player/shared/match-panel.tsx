@@ -3,16 +3,23 @@
  * the server's court line, whether the court is held, released, locked or
  * cancelled and until when, how many players it still needs, and the
  * auto-cancel time while the match is at risk; then the requests to join,
- * and the shared booking's state when the viewer is on it. Every word of
- * the rule and every instant is the server's.
+ * and the shared booking's state when the viewer is on it. A request that
+ * sits in the match's own conversation is answered there, so here it is a
+ * link to that conversation; one without a conversation is answered here.
+ * Every word of the rule and every instant is the server's.
  */
 import { formatVenueDateTime } from "@duna/core";
 import { Icon } from "@duna/ui/icons";
 import { Card } from "@duna/ui/tideline";
+import { inDemoMatchConversation } from "../messages/demo-match-conversation";
 import { JoinRequestCard, type MatchStatus } from "./join-requests";
 import { RulesLink } from "./rules-dialog";
 import { Countdown, SharedBookingCard } from "./shared-booking-card";
-import type { SharedBooking } from "./shared-model";
+import {
+  conversationHref,
+  requestStateWords,
+  type SharedBooking,
+} from "./shared-model";
 import "./shared.css";
 
 type Court = NonNullable<MatchStatus["court"]>;
@@ -64,10 +71,13 @@ function CourtState({ court }: { readonly court: Court }) {
         <div>
           <dt>Players</dt>
           <dd>
-            {court.confirmedPlayers} of {court.requiredPlayers} confirmed
-            {court.playersNeeded > 0
-              ? ` · ${court.playersNeeded} more needed`
-              : ""}
+            {court.confirmedPlayers === 0
+              ? `Nobody is in yet · ${court.requiredPlayers} needed`
+              : `${court.confirmedPlayers} of ${court.requiredPlayers} confirmed${
+                  court.playersNeeded > 0
+                    ? ` · ${court.playersNeeded} more needed`
+                    : ""
+                }`}
           </dd>
         </div>
         {court.state === "held" && court.holdUntil ? (
@@ -104,7 +114,9 @@ export function MatchPanel({
   /** The viewer's shared booking for this match's court, when they are on it. */
   readonly booking?: SharedBooking;
 }) {
-  const requests = status.joinRequests;
+  const requests = status.joinRequests.map((request) =>
+    inDemoMatchConversation(request),
+  );
   if (!status.court && requests.length === 0 && !booking) return null;
   return (
     <section aria-label="Court and requests" className="sb-stack">
@@ -118,7 +130,30 @@ export function MatchPanel({
           <ul className="sb-list">
             {requests.map((request) => (
               <li key={request.id}>
-                <JoinRequestCard request={request} />
+                {request.conversationId && !request.viewerIsRequester ? (
+                  <a
+                    className="sb-update"
+                    data-testid="join-request-link"
+                    href={conversationHref(request.conversationId)}
+                  >
+                    <span className="sb-update__text">
+                      <span className="sb-update__title">
+                        {request.requester.displayName} asked to join
+                      </span>
+                      <span className="sb-update__body">
+                        {request.status === "requested"
+                          ? request.tally
+                          : requestStateWords(request).label}
+                        {request.mayDecide
+                          ? " · Answer in the match conversation"
+                          : " · In the match conversation"}
+                      </span>
+                    </span>
+                    <Icon name="chevron-right" size="inline" />
+                  </a>
+                ) : (
+                  <JoinRequestCard request={request} />
+                )}
               </li>
             ))}
           </ul>

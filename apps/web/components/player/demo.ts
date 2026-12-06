@@ -20,10 +20,7 @@ import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import type { BookingSummary, MatchSummary, PersonSummary } from "@duna/core";
 import { demoPeople, demoPlayer } from "@duna/core/demo";
 import { addScoreDemo } from "@duna/core/demo/add-score";
-import {
-  demoMySharedBooking,
-  demoSharedIds,
-} from "@duna/core/demo/shared-bookings";
+import { demoSharedIds } from "@duna/core/demo/shared-bookings";
 import { cookies } from "next/headers";
 import type { CatalogBooking, CourtInvite } from "./api-types";
 
@@ -61,6 +58,25 @@ export function matchSessionId(
     ? demoSharedIds.match
     : undefined;
 }
+
+/**
+ * The other direction: the demo match's own address (`pickup-<id>`, where a
+ * notice or a newly created open match leads) is the demo pickup's page
+ * when there is no database. Undefined everywhere else.
+ */
+export function demoMatchEventSlug(
+  slug: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string | undefined {
+  return slug === `pickup-${demoSharedIds.match}` &&
+    !isWorkOSAuthKitConfigured(env) &&
+    !env.DATABASE_URL
+    ? DEMO_MATCH_EVENT_SLUG
+    : undefined;
+}
+
+/** The demo pickup that stands for the demo match (`@duna/core/demo`). */
+const DEMO_MATCH_EVENT_SLUG = "golden-hour-fours";
 
 /** Demo mode without a database: writes cannot reach a real table. */
 export function demoWithoutDatabase(demo: boolean): boolean {
@@ -549,55 +565,6 @@ export function demoMatchScoring(id: string):
 
 export const DEMO_INVITE_TOKEN = "demo-court-invite";
 
-/**
- * The invitation to the demo's shared booking the player still owes a share
- * for (`@duna/core/demo/shared-bookings`): payable after the game, until the
- * late-payment window the fixture gives.
- */
-function demoSharedInvite(now: number): CourtInvite | undefined {
-  const booking = demoMySharedBooking(
-    demoSharedIds.playerBooking,
-    new Date(now),
-  );
-  const mine = booking.shares.find((share) => share.isViewer);
-  const owner = booking.shares.find((share) => share.owner);
-  if (!mine || !booking.shareDeadlineAt || !booking.latePayUntil) {
-    return undefined;
-  }
-  return {
-    bookingId: booking.bookingId,
-    inviteToken: demoSharedIds.inviteToken,
-    venueName: booking.venueName,
-    courtName: booking.courtName,
-    organizerName: owner?.displayName ?? "The booking owner",
-    startsAt: booking.startsAt,
-    endsAt: booking.endsAt,
-    timezone: booking.timeZone,
-    bookingStatus: "confirmed" as const,
-    participant: {
-      id: mine.participantId,
-      displayName: demoPlayer.displayName,
-      role: "player",
-      status: mine.state === "paid" ? ("paid" as const) : ("invited" as const),
-      shareAmountMinor: mine.shareMinor ?? 0,
-    },
-    policy: {
-      title: `${booking.venueName} cancellation policy`,
-      markdown:
-        "Cancel at least 24 hours before the start for a full refund. Inside 24 hours the court is still yours and the booking is not refunded.",
-      refundBeforeHours: 24,
-      requireFullScroll: false,
-    },
-    currency: "USD",
-    available: mine.state !== "paid",
-    sharedPayment: {
-      shareDeadlineAt: booking.shareDeadlineAt,
-      latePayUntil: booking.latePayUntil,
-      afterDeadline: booking.afterDeadline,
-    },
-  };
-}
-
 const acceptedInvites = new Set<string>();
 
 /** A sample court invitation (demo mode, no database). */
@@ -606,7 +573,6 @@ export function demoCourtInvite(
   scope: string | null,
   now = Date.now(),
 ): CourtInvite | undefined {
-  if (token === demoSharedIds.inviteToken) return demoSharedInvite(now);
   if (token !== DEMO_INVITE_TOKEN) return undefined;
   const accepted = acceptedInvites.has(`${scope ?? ""}:${token}`);
   const startsAt = new Date(now + 2 * 86_400_000);

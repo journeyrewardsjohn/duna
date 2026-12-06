@@ -71,7 +71,7 @@ import { displayError } from "../../shared/display-error";
 import { RequestToJoinSheet } from "../shared-bookings/MatchCourt";
 import { SharedAction } from "../shared-bookings/parts";
 import { canRequestToJoin } from "../shared-bookings/shared-booking-model";
-import { selectionHaptic } from "../../shared/haptics";
+import { selectionHaptic, successHaptic } from "../../shared/haptics";
 import { Pill } from "../../shared/Pill";
 import {
   type MobilePolicyReviewDocument,
@@ -123,6 +123,11 @@ export function BookingModal({
     readonly admissionReady: boolean;
     readonly admissionKind: "player-registration" | "fan-ticket";
   }>();
+  // A place confirmed is an outcome: it lands with a haptic.
+  const completeLabel = complete?.label;
+  useEffect(() => {
+    if (completeLabel === "Confirmed") successHaptic();
+  }, [completeLabel]);
   const [purchaseKind, setPurchaseKind] = useState<"entry" | "ticket">("entry");
   const [divisionId, setDivisionId] = useState<string>();
   const [ticketTypeId, setTicketTypeId] = useState<string>();
@@ -974,7 +979,9 @@ export function BookingModal({
                           : busy
                             ? "Securing places…"
                             : listedPrice.amountMinor
-                              ? "Continue payment"
+                              ? partner
+                                ? "Pay both places"
+                                : "Pay your place"
                               : partner
                                 ? "Confirm both places"
                                 : "Confirm place"}

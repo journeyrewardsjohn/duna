@@ -8,6 +8,7 @@ import { settleServerRead, type ServerRead } from "@/lib/server-read";
 import { buildAgenda, type Agenda } from "../agenda-model";
 import type { CatalogBooking } from "../api-types";
 import { demoPlans, demoPlansScope, demoWithoutDatabase } from "../demo";
+import { inDemoMatchConversation } from "../messages/demo-match-conversation";
 import {
   byUrgency,
   type SharedBooking,
@@ -53,6 +54,14 @@ export async function loadPlay(): Promise<ServerRead<PlayData>> {
           ? Promise.resolve<readonly SharedNotice[]>([])
           : caller.player.sharedBookings
               .notices()
+              .then((notices) =>
+                // Demo mode: the demo request sits in the sample conversation.
+                notices.map((notice) =>
+                  notice.joinRequestId
+                    ? inDemoMatchConversation(notice)
+                    : notice,
+                ),
+              )
               .catch((): readonly SharedNotice[] => []),
         noDatabase
           ? Promise.resolve<ServerRead<readonly CatalogBooking[]>>({

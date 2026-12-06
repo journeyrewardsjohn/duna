@@ -11,10 +11,16 @@ import {
   Notice,
 } from "@duna/ui/tideline";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import { AppLink } from "@/components/app-shell/navigation";
 import { getAppSession } from "@/components/app-shell/session";
 import { ClubContactForm } from "@/components/player/messages/club-contact-form";
 import { Composer } from "@/components/player/messages/composer";
+import {
+  demoMatchConversation,
+  demoMatchConversationOn,
+  inDemoMatchConversation,
+} from "@/components/player/messages/demo-match-conversation";
 import { MessagingLiveRefresh } from "@/components/player/messages/live-refresh";
 import { NewConversationForm } from "@/components/player/messages/new-conversation-form";
 import { ThreadMessage } from "@/components/player/messages/thread";
@@ -26,8 +32,8 @@ import { NewestInView } from "@/components/player/messages/thread-client";
 import { JoinRequestCard } from "@/components/player/shared/join-requests";
 import { RulesLink } from "@/components/player/shared/rules-dialog";
 import {
-  requestsByMatch,
-  requestsSummary,
+  anchorRequests,
+  matchConversationSessionId,
   type JoinRequest,
 } from "@/components/player/shared/shared-model";
 import {
@@ -67,8 +73,23 @@ function ConversationMark({
   return <Avatar decorative name={conversation.title} />;
 }
 
-/** The address of the "Match requests" item (`?thread=match-requests`). */
-const MATCH_REQUESTS = "match-requests";
+/** The request cards that sit at one place in a match's conversation. */
+function RequestCards({
+  requests,
+}: {
+  readonly requests: readonly JoinRequest[];
+}) {
+  if (requests.length === 0) return null;
+  return (
+    <ul className="sb-list ms-requests">
+      {requests.map((request) => (
+        <li key={request.id}>
+          <JoinRequestCard request={request} />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function first(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" ? value : undefined;
@@ -79,7 +100,9 @@ function first(value: string | string[] | undefined): string | undefined {
  * 1,024 px, one pane at a time on a phone with one way back to the inbox.
  * `?thread=` opens a conversation, `?compose=new` starts one, `?club=<slug>`
  * writes to a club. The server decides what is in the inbox and what the
- * person may post; the shell's top bar carries the unread count.
+ * person may post; the shell's top bar carries the unread count. A match's
+ * own conversation also carries its requests to join, each a card after the
+ * message that announced it.
  */
 export default async function MessagesPage({
   searchParams,
@@ -100,38 +123,58 @@ export default async function MessagesPage({
   const loaded = await settleServerRead(async () => {
     const caller = await getServerCaller();
     try {
-      const [inbox, joinRequests, composeOptions, clubContact] =
-        await Promise.all([
-          caller.messaging.inbox({ asPrincipal: "user" }),
-          // Requests to join a match: a part that can fail alone.
-          caller.player.sharedBookings
-            .joinRequests()
-            .catch((): readonly JoinRequest[] => []),
-          caller.messaging.composeOptions(),
-          club
-            ? caller.messaging.clubContact({ club }).catch(() => null)
-            : Promise.resolve(undefined),
-        ]);
+      const [inbox, composeOptions, clubContact] = await Promise.all([
+        caller.messaging.inbox({ asPrincipal: "user" }),
+        caller.messaging.composeOptions(),
+        club
+          ? caller.messaging.clubContact({ club }).catch(() => null)
+          : Promise.resolve(undefined),
+      ]);
+      // Demo mode has no match conversation of its own: a sample one.
+      const demoMatch = demoMatchConversationOn()
+        ? demoMatchConversation(inbox.principal, new Date())
+        : undefined;
+      const conversations = demoMatch
+        ? [demoMatch.summary, ...inbox.conversations]
+        : inbox.conversations;
       const selected =
         !club && !composing && thread
-          ? inbox.conversations.find(
-              (conversation) => conversation.id === thread,
-            )
+          ? conversations.find((conversation) => conversation.id === thread)
           : undefined;
-      const detail = selected
-        ? await caller.messaging.conversation({
-            conversationId: selected.id,
-            asPrincipal: "user",
-          })
-        : undefined;
+      const detail = !selected
+        ? undefined
+        : selected.id === demoMatch?.summary.id
+          ? demoMatch.detail
+          : await caller.messaging.conversation({
+              conversationId: selected.id,
+              asPrincipal: "user",
+            });
+      // A match's conversation carries its requests to join: a part that
+      // can fail alone.
+      const matchSessionId = matchConversationSessionId(
+        detail?.conversation.context,
+      );
+      const matchRequests = matchSessionId
+        ? await caller.player.sharedBookings
+            .match({ pickupSessionId: matchSessionId })
+            .then((status) =>
+              status.joinRequests.map((request) =>
+                inDemoMatchConversation(request),
+              ),
+            )
+            .catch((): readonly JoinRequest[] => [])
+        : [];
       return {
         refused: false as const,
         inbox,
-        joinRequests,
+        conversations,
         composeOptions,
         clubContact,
         selected,
         detail,
+        sample: Boolean(detail && selected?.id === demoMatch?.summary.id),
+        matchSessionId,
+        matchRequests,
       };
     } catch (error) {
       if ((error as { code?: unknown })?.code === "FORBIDDEN") {
@@ -162,14 +205,24 @@ export default async function MessagesPage({
     );
   }
 
-  const { inbox, joinRequests, composeOptions, clubContact, selected, detail } =
-    loaded.value;
-  const requestGroups = requestsByMatch(joinRequests);
-  const requestsWaiting = joinRequests.filter(
-    (request) => request.mayDecide,
-  ).length;
-  const requestsOpen =
-    thread === MATCH_REQUESTS && !club && !composing && joinRequests.length > 0;
+  const {
+    inbox,
+    conversations,
+    composeOptions,
+    clubContact,
+    selected,
+    detail,
+    sample,
+    matchSessionId,
+    matchRequests,
+  } = loaded.value;
+  const anchored = detail
+    ? anchorRequests(
+        matchRequests,
+        detail.conversation.id,
+        detail.messages.map((message) => message.id),
+      )
+    : undefined;
   const support = inbox.conversations.find((item) => item.type === "support");
   const blockTarget = detail?.participants.find(
     (participant) =>
@@ -177,11 +230,8 @@ export default async function MessagesPage({
       participant.principal.type !== "agent",
   )?.principal;
   const pane =
-    club !== undefined || composing || detail !== undefined || requestsOpen
-      ? "thread"
-      : "list";
-  const missingThread =
-    Boolean(thread) && !club && !composing && !selected && !requestsOpen;
+    club !== undefined || composing || detail !== undefined ? "thread" : "list";
+  const missingThread = Boolean(thread) && !club && !composing && !selected;
   const sendId = crypto.randomUUID();
   const responseId = crypto.randomUUID();
   const backToInbox = (
@@ -193,7 +243,9 @@ export default async function MessagesPage({
 
   return (
     <div className="pp ms" data-pane={pane}>
-      <MessagingLiveRefresh conversationId={detail?.conversation.id} />
+      <MessagingLiveRefresh
+        conversationId={sample ? undefined : detail?.conversation.id}
+      />
       <header className="pp-head ms-head">
         <div className="pp-head__text">
           <h1 className="td-display pp-title">Messages</h1>
@@ -255,38 +307,10 @@ export default async function MessagesPage({
               <Badge label="unread">{inbox.totalUnread}</Badge>
             ) : null}
           </div>
-          {inbox.conversations.length > 0 || joinRequests.length > 0 ? (
+          {conversations.length > 0 ? (
             <nav aria-label="Message conversations">
               <ul className="ms-threads">
-                {joinRequests.length > 0 ? (
-                  <li>
-                    <AppLink
-                      aria-current={requestsOpen ? "page" : undefined}
-                      className="ms-thread"
-                      data-testid="match-requests-thread"
-                      data-unread={requestsWaiting > 0 ? "" : undefined}
-                      href={`/app/messages?thread=${MATCH_REQUESTS}`}
-                    >
-                      <span aria-hidden="true" className="ms-mark">
-                        <Icon name="user-plus" />
-                      </span>
-                      <span className="ms-thread__text">
-                        <b>Match requests</b>
-                        <span className="td-meta">
-                          {requestsSummary(joinRequests)}
-                        </span>
-                      </span>
-                      <span className="ms-thread__side">
-                        {requestsWaiting > 0 ? (
-                          <Badge label="waiting for you">
-                            {requestsWaiting}
-                          </Badge>
-                        ) : null}
-                      </span>
-                    </AppLink>
-                  </li>
-                ) : null}
-                {inbox.conversations.map((conversation) => (
+                {conversations.map((conversation) => (
                   <li key={conversation.id}>
                     <AppLink
                       aria-current={
@@ -384,64 +408,6 @@ export default async function MessagesPage({
                 />
               )}
             </>
-          ) : requestsOpen ? (
-            <>
-              <header className="ms-open__head">
-                {backToInbox}
-                <span aria-hidden="true" className="ms-mark">
-                  <Icon name="user-plus" />
-                </span>
-                <div className="ms-open__title">
-                  <h2 className="pp-h2" id="ms-open">
-                    Match requests
-                  </h2>
-                  <p className="td-meta">
-                    Players asking to join a match outside its Sand Rating range
-                  </p>
-                </div>
-              </header>
-              <div className="sb-stack">
-                {requestGroups.map((group) => (
-                  <section
-                    aria-label={group.matchTitle}
-                    className="sb-stack"
-                    key={group.pickupSessionId}
-                  >
-                    <h3 className="sb-group__title">
-                      <AppLink
-                        className="ms-link"
-                        href={`/events/${encodeURIComponent(group.matchSlug)}`}
-                      >
-                        {group.matchTitle}
-                      </AppLink>
-                      <time
-                        className="td-meta td-num"
-                        dateTime={group.startsAt}
-                      >
-                        {new Intl.DateTimeFormat("en-US", {
-                          weekday: "short",
-                          month: "short",
-                          day: "numeric",
-                          hour: "numeric",
-                          minute: "2-digit",
-                        }).format(new Date(group.startsAt))}
-                      </time>
-                    </h3>
-                    <ul className="sb-list">
-                      {group.requests.map((request) => (
-                        <li key={request.id}>
-                          <JoinRequestCard request={request} />
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-                <RulesLink
-                  label="How join requests work"
-                  section="join-requests"
-                />
-              </div>
-            </>
           ) : composing ? (
             <>
               <header className="ms-open__head">
@@ -511,7 +477,11 @@ export default async function MessagesPage({
                   <div className="pp-row-actions">
                     {detail.conversation.context ? (
                       <Button
-                        href="/app/play"
+                        href={
+                          matchSessionId
+                            ? `/events/pickup-${matchSessionId}`
+                            : "/app/play"
+                        }
                         iconEnd={<Icon name="chevron-right" />}
                         size="sm"
                         variant="secondary"
@@ -544,11 +514,15 @@ export default async function MessagesPage({
               >
                 {detail.messages.length > 0 ? (
                   detail.messages.map((message) => (
-                    <ThreadMessage
-                      key={message.id}
-                      message={message}
-                      mine={message.sender.id === inbox.principal.id}
-                    />
+                    <Fragment key={message.id}>
+                      <ThreadMessage
+                        message={message}
+                        mine={message.sender.id === inbox.principal.id}
+                      />
+                      <RequestCards
+                        requests={anchored?.after.get(message.id) ?? []}
+                      />
+                    </Fragment>
                   ))
                 ) : (
                   <p className="ms-messages__empty td-meta">
@@ -557,7 +531,14 @@ export default async function MessagesPage({
                       : "No messages yet."}
                   </p>
                 )}
+                <RequestCards requests={anchored?.atEnd ?? []} />
               </NewestInView>
+              {matchRequests.length > 0 ? (
+                <RulesLink
+                  label="How join requests work"
+                  section="join-requests"
+                />
+              ) : null}
               {detail.permissions.canPost ? (
                 <Composer
                   conversationId={detail.conversation.id}

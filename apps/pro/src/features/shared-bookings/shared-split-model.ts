@@ -26,6 +26,10 @@ export type BalanceOwed = Awaited<
 export type DeskMethod = Parameters<
   OperatorShared["recordDeskShare"]["mutate"]
 >[0]["method"];
+/** The one figure the desk collects (`deskShareQuote`, payments:collect). */
+export type DeskShareQuote = Awaited<
+  ReturnType<OperatorShared["deskShareQuote"]["query"]>
+>;
 
 export type SplitTone = "positive" | "warning" | "text-2";
 
@@ -40,6 +44,14 @@ export interface SplitRow {
   readonly amount?: string;
   /** An unpaid share the desk may record as paid (the server decides). */
   readonly unpaid: boolean;
+  /**
+   * Whether "Record a share paid at the desk" is offered: `unpaid` when the
+   * server said so; `ask` when it sent no state for this viewer (a coach
+   * sees names only), so the desk sheet asks the server, which answers with
+   * the one figure or refuses in words. Absent for the booker and for a
+   * share the server said is settled.
+   */
+  readonly desk?: "unpaid" | "ask";
   readonly label: string;
 }
 
@@ -73,6 +85,11 @@ export function splitRows(split: OperatorSplit): readonly SplitRow[] {
       ...(state ? { state } : {}),
       ...(amount ? { amount } : {}),
       unpaid: share.state === "unpaid",
+      ...(share.state === "unpaid"
+        ? { desk: "unpaid" as const }
+        : share.state === undefined && !share.owner
+          ? { desk: "ask" as const }
+          : {}),
       label: [name, state?.word, amount].filter(Boolean).join(", "),
     };
   });
@@ -134,6 +151,78 @@ export function splitFacts(split: OperatorSplit): SplitFacts {
 /** A split worth showing: a shared booking, not one paid in full. Pure. */
 export function isShared(split: OperatorSplit | undefined): boolean {
   return Boolean(split && split.rule !== "full" && split.shares.length > 0);
+}
+
+/** What the desk sheet shows while, and after, it asks for the one figure. */
+export type DeskQuoteState =
+  | { readonly kind: "loading" }
+  | { readonly kind: "ready"; readonly quote: DeskShareQuote }
+  /** The server's own words. */
+  | { readonly kind: "refused"; readonly message: string };
+
+export interface DeskConfirm {
+  /** "Record $20.00 from Jonah Kim". */
+  readonly title: string;
+  /** "Record $20.00". */
+  readonly verb: string;
+  /** The verb can be pressed: the server sent a figure it will accept. */
+  readonly ready: boolean;
+  /** Why not, said beside the verb. */
+  readonly hint?: string;
+  /** The one amount, only from the server's quote (never from the list). */
+  readonly amount?: string;
+  readonly name: string;
+}
+
+/**
+ * The desk sheet's words. The amount comes only from `deskShareQuote`: a
+ * coach who may collect sees that one figure here and nowhere else, and a
+ * refusal is the server's sentence. Pure.
+ */
+export function deskConfirm(
+  state: DeskQuoteState | undefined,
+  fallbackName: string,
+): DeskConfirm {
+  if (!state || state.kind === "loading")
+    return {
+      title: "Record a share paid at the desk",
+      verb: "Record as paid",
+      ready: false,
+      hint: "Checking the amount with Duna…",
+      name: fallbackName,
+    };
+  if (state.kind === "refused")
+    return {
+      title: "Record a share paid at the desk",
+      verb: "Record as paid",
+      ready: false,
+      hint: state.message,
+      name: fallbackName,
+    };
+  const amount = formatMoneyMinor(
+    state.quote.amountMinor,
+    state.quote.currency,
+  );
+  return {
+    title: `Record ${amount} from ${state.quote.displayName}`,
+    verb: `Record ${amount}`,
+    ready: state.quote.payable,
+    ...(state.quote.payable
+      ? {}
+      : {
+          hint: `${state.quote.displayName}'s share is already paid, or can no longer be recorded at the desk.`,
+        }),
+    amount,
+    name: state.quote.displayName,
+  };
+}
+
+/** Duna's own sentence from a refusal, or a fallback that still helps. Pure. */
+export function refusalWords(reason: unknown, fallback: string): string {
+  const message = reason instanceof Error ? reason.message.trim() : "";
+  return message && message.length <= 240 && !/[{}<>]/.test(message)
+    ? message
+    : fallback;
 }
 
 export const DESK_METHODS: readonly {

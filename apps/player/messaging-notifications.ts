@@ -121,8 +121,10 @@ function openMessagingResponse(
     return;
   }
   // Shared bookings (a share to pay, a deadline, a join request, a court
-  // held or released) open their booking or match; the shell routes the
-  // link (`duna://booking/<id>`, `duna://match/pickup-<id>`).
+  // held or released) open their booking or match, and a request to join
+  // opens the match's own conversation; the shell routes the link
+  // (`duna://booking/<id>`, `duna://match/pickup-<id>`,
+  // `duna://messages/<conversationId>`).
   const shared = sharedBookingPushLink(
     response.notification.request.content.data,
   );

@@ -3,9 +3,12 @@
  * the schedule: each player's share as the server sent it (a coach gets
  * names only; an amount that was not sent is never shown as zero), the
  * deadline in the venue's time, what happens next in the server's words,
- * and "Record a share paid at the desk" beside an unpaid share. Recording
- * asks to confirm first, sends a fresh idempotency key, ends on a haptic,
- * and a refusal shows the server's words.
+ * and "Record a share paid at the desk" beside an unpaid share. When the
+ * desk sheet opens it asks the server for the one amount to collect
+ * (`deskShareQuote`) and shows it in the confirmation ("Record $20.00 from
+ * Jonah Kim"); a coach who may collect sees that figure there and nowhere
+ * else. Recording asks to confirm first, sends a fresh idempotency key, ends
+ * on a haptic, and a refusal shows the server's words.
  */
 import { Pressable, StyleSheet, View } from "react-native";
 import { demoOperatorSharedBooking } from "@duna/core/demo/shared-bookings";
@@ -25,11 +28,14 @@ import { ConfirmSheet } from "../session/ConfirmSheet";
 import { ActionButton, Notice } from "../session/parts";
 import {
   DESK_METHODS,
+  deskConfirm,
   isShared,
+  refusalWords,
   refusedForRole,
   splitFacts,
   splitRows,
   type DeskMethod,
+  type DeskQuoteState,
   type OperatorSplit,
   type SplitRow,
 } from "./shared-split-model";
@@ -50,7 +56,64 @@ export function SharedSplit({ bookingId }: { readonly bookingId: string }) {
   const [desk, setDesk] = useState<SplitRow>();
   const [method, setMethod] = useState<DeskMethod>("cash");
   const [done, setDone] = useState<string>();
+  const [deskQuote, setDeskQuote] = useState<DeskQuoteState>();
   const reload = useCallback(() => setAttempt((count) => count + 1), []);
+
+  // The desk sheet opened: ask the server for the one amount to collect.
+  const deskParticipantId = desk?.participantId;
+  useEffect(() => {
+    if (!deskParticipantId) {
+      setDeskQuote(undefined);
+      return;
+    }
+    let active = true;
+    setDeskQuote({ kind: "loading" });
+    if (!client) {
+      // Preview builds: the demo's own share stands in for the quote.
+      const share = split?.shares.find(
+        (entry) => entry.participantId === deskParticipantId,
+      );
+      setDeskQuote(
+        preview && split && share?.shareMinor !== undefined
+          ? {
+              kind: "ready",
+              quote: {
+                participantId: deskParticipantId,
+                displayName: share.displayName,
+                amountMinor: share.shareMinor,
+                currency: split.currency,
+                payable: share.state === "unpaid",
+              },
+            }
+          : {
+              kind: "refused",
+              message: "Sign in to record a payment at the desk.",
+            },
+      );
+      return;
+    }
+    void client.operator.sharedBookings.deskShareQuote
+      .query({ bookingId, participantId: deskParticipantId })
+      .then((quote) => {
+        if (active) setDeskQuote({ kind: "ready", quote });
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        if (!refusedForRole(reason))
+          report(reason, { event: "pro.shared.desk_quote_failed" });
+        setDeskQuote({
+          kind: "refused",
+          message: refusalWords(
+            reason,
+            "Duna couldn't confirm the amount. Nothing was recorded; close this and try again.",
+          ),
+        });
+      });
+    return () => {
+      active = false;
+    };
+    // The split is read once, when the sheet opens (preview only).
+  }, [bookingId, client, deskParticipantId, preview]);
 
   useEffect(() => {
     let active = true;
@@ -114,6 +177,7 @@ export function SharedSplit({ bookingId }: { readonly bookingId: string }) {
 
   const rows = splitRows(split);
   const facts = splitFacts(split);
+  const confirm = deskConfirm(deskQuote, desk?.name ?? "");
   return (
     <View style={{ gap: tokens.space["2"] }} testID="shared-split">
       <SectionHead title="Shared payment" />
@@ -195,7 +259,7 @@ export function SharedSplit({ bookingId }: { readonly bookingId: string }) {
                 </Text>
               ) : null}
             </View>
-            {row.unpaid ? (
+            {row.desk ? (
               <ActionButton
                 hint={`Asks you to confirm before ${row.name}'s share is marked paid`}
                 icon="pay"
@@ -240,28 +304,41 @@ export function SharedSplit({ bookingId }: { readonly bookingId: string }) {
         description="The share is marked paid and the player is told. Card payments taken on your own terminal are not charged again by Duna."
         event="pro.shared.desk_share_failed"
         onClose={() => setDesk(undefined)}
+        notReadyHint={confirm.hint}
         onDone={() => {
           setDone(
-            `${desk?.name ?? "The share"} is recorded as paid at the desk.`,
+            `${confirm.name || "The share"} is recorded as paid at the desk.`,
           );
           reload();
         }}
         perform={async (key) => {
           if (!client || !desk)
-            throw Object.assign(
-              new Error("Preview builds can't record payments."),
-              { data: { code: "PRECONDITION_FAILED" } },
+            throw new Error(
+              "Preview builds can't record payments. Nothing was recorded.",
             );
-          await client.operator.sharedBookings.recordDeskShare.mutate({
-            bookingId,
-            participantId: desk.participantId,
-            method,
-            idempotencyKey: key,
-          });
+          try {
+            await client.operator.sharedBookings.recordDeskShare.mutate({
+              bookingId,
+              participantId: desk.participantId,
+              method,
+              idempotencyKey: key,
+            });
+          } catch (reason) {
+            // A refusal in Duna's own words is shown as said, whatever its
+            // code; anything else keeps its own handling (offline, denied).
+            const words = refusalWords(reason, "");
+            const code = (reason as { data?: { code?: string } })?.data?.code;
+            if (words && code !== "FORBIDDEN" && code !== "UNAUTHORIZED")
+              throw new Error(words, { cause: reason });
+            throw reason;
+          }
         }}
+        ready={confirm.ready}
         rows={[
-          { label: "Player", value: desk?.name ?? "" },
-          ...(desk?.amount ? [{ label: "Share", value: desk.amount }] : []),
+          { label: "Player", value: confirm.name },
+          ...(confirm.amount
+            ? [{ label: "Amount", value: confirm.amount }]
+            : []),
           {
             label: "Paid by",
             value:
@@ -270,8 +347,8 @@ export function SharedSplit({ bookingId }: { readonly bookingId: string }) {
         ]}
         testID="sheet-desk-share"
         tier={2}
-        title="Record this share as paid?"
-        verb="Record as paid"
+        title={confirm.title}
+        verb={confirm.verb}
         visible={Boolean(desk)}
       >
         <View

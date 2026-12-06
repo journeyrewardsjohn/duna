@@ -18,6 +18,7 @@ import type { MoneyActionResult } from "../money/money-action-result";
 import {
   mayHaveSplit,
   type DeskMethod,
+  type DeskShareQuote,
   type SharedSettings,
   type SplitStatus,
 } from "./shared-model";
@@ -143,6 +144,22 @@ export async function loadBookingSplitAction(input: {
       reference: requestId,
     };
   }
+}
+
+/**
+ * The amount of the one share about to be recorded at the desk, for the
+ * person collecting it (`payments:collect`). Asked when the desk form opens.
+ */
+export async function deskShareQuoteAction(input: {
+  readonly bookingId: string;
+  readonly participantId: string;
+}): Promise<MoneyActionResult<DeskShareQuote>> {
+  return run(
+    "desk_share_quote",
+    async () =>
+      (await getServerCaller()).operator.sharedBookings.deskShareQuote(input),
+    [],
+  );
 }
 
 /** Records a share paid at the desk; answers the split as it is now. */

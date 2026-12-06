@@ -411,6 +411,88 @@ export function buildThreadItems(
   return items;
 }
 
+/**
+ * The match a conversation is about: a match's own conversation carries the
+ * context `{ type: "match", id: "pickup-<pickupSessionId>" }`. Pure.
+ */
+export function matchOfConversation(conversation: {
+  readonly context?: { readonly type: string; readonly id: string };
+}): string | undefined {
+  const context = conversation.context;
+  if (context?.type !== "match" || !context.id.startsWith("pickup-"))
+    return undefined;
+  return context.id.slice("pickup-".length) || undefined;
+}
+
+/** What the thread needs to place a request to join a match. */
+export interface ThreadJoinRequest {
+  readonly id: string;
+  readonly conversationId?: string;
+  /** The system message the request was announced with. */
+  readonly messageId?: string;
+  readonly status: string;
+  readonly viewerIsRequester: boolean;
+  readonly createdAt: string;
+}
+
+export interface ThreadRequestItem<R extends ThreadJoinRequest> {
+  readonly type: "join-request";
+  readonly key: string;
+  readonly request: R;
+}
+
+/**
+ * A match conversation's rows with its requests to join in place: each card
+ * sits straight after the system message that announced it (`messageId`),
+ * or at the end of the thread when that message is not loaded. Only this
+ * conversation's requests appear, and only while they still need something:
+ * waiting for an answer, or approved for the person who asked (who confirms
+ * their place from the card). A card already on screen (`keep`) stays for
+ * this visit, so an answer just given is seen landing. A request that names
+ * no conversation is never placed here: it shows on the match and in
+ * Updates. Pure.
+ */
+export function placeJoinRequests<R extends ThreadJoinRequest>(
+  items: readonly ThreadItem[],
+  requests: readonly R[],
+  conversationId: string,
+  keep: ReadonlySet<string> = new Set(),
+): (ThreadItem | ThreadRequestItem<R>)[] {
+  const shown = requests
+    .filter(
+      (request) =>
+        request.conversationId === conversationId &&
+        (request.status === "requested" ||
+          (request.status === "approved" && request.viewerIsRequester) ||
+          keep.has(request.id)),
+    )
+    .sort(
+      (left, right) =>
+        Date.parse(left.createdAt) - Date.parse(right.createdAt) ||
+        left.id.localeCompare(right.id),
+    );
+  if (shown.length === 0) return [...items];
+  const card = (request: R): ThreadRequestItem<R> => ({
+    type: "join-request",
+    key: `join-request:${request.id}`,
+    request,
+  });
+  const loaded = new Set(
+    items.flatMap((item) => (item.type === "message" ? [item.key] : [])),
+  );
+  const result: (ThreadItem | ThreadRequestItem<R>)[] = [];
+  for (const item of items) {
+    result.push(item);
+    if (item.type !== "message") continue;
+    for (const request of shown)
+      if (request.messageId === item.key) result.push(card(request));
+  }
+  for (const request of shown)
+    if (!request.messageId || !loaded.has(request.messageId))
+      result.push(card(request));
+  return result;
+}
+
 /** Search across title, context, last line and people. */
 export function filterThreads(
   conversations: readonly ConversationSummary[],

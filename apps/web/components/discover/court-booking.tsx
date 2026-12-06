@@ -6,9 +6,13 @@ import type {
   CourtCheckoutQuote,
 } from "@duna/api";
 import {
+  SHARED_BOOKING_DEFAULTS,
+  decideOpenMatchCourt,
   formatMoney,
   formatMoneyMinor,
   formatVenueDateTime,
+  openMatchCourtLine,
+  sharedBookingRules,
   type PersonSummary,
 } from "@duna/core";
 import { report } from "@duna/observability";
@@ -47,11 +51,18 @@ import {
 import {
   courtCheckoutStatusAction,
   createAvailabilityAlertAction,
+  createOpenMatchAction,
   loadCourtAvailabilityAction,
   loadSharedBookingAction,
   quoteCourtCheckoutAction,
+  quoteOpenMatchAction,
   startCourtCheckoutAction,
 } from "./court-actions";
+import {
+  OPEN_MATCH_FORMATS,
+  openMatchRatingRange,
+  type OpenMatchFormat,
+} from "./open-match-model";
 import { groupWords } from "./results";
 import {
   BookingInvites,
@@ -109,6 +120,17 @@ function fahrenheit(celsius: number) {
   return Math.round((celsius * 9) / 5 + 32);
 }
 
+type OpenMatchQuote = Extract<
+  Awaited<ReturnType<typeof quoteOpenMatchAction>>,
+  { readonly ok: true }
+>["quote"];
+
+/** The two answers of Duna's open-match rules a host reads before creating. */
+const OPEN_MATCH_QUESTIONS = [
+  "When is the court held, and when is it released?",
+  "When is an open match cancelled?",
+];
+
 export interface CourtBookingProps {
   readonly inventory: CourtBookingInventory;
   /** YYYY-MM-DDTHH:mm at the venue. */
@@ -130,7 +152,9 @@ export interface CourtBookingProps {
  * Signed out, every choice travels through sign-in and back to this same
  * place; signed in, the review restates the court, the time, who pays what
  * and the venue's cancellation policy, and checkout holds the court with an
- * idempotency key before the person pays on the secure payment page.
+ * idempotency key before the person pays on the secure payment page. The
+ * third way to book is an open match: public, no court held yet, and every
+ * player (the host too) pays a place on the match page.
  */
 export function CourtBooking({
   inventory,
@@ -179,9 +203,19 @@ export function CourtBooking({
   const [players, setPlayers] = useState<readonly InvitedPlayer[]>([]);
   const [inviteValue, setInviteValue] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [intent, setIntent] = useState<"private" | "host">(
-    initialCheckoutIntent ?? "private",
+  // The third way to book: an open match where every player pays a place.
+  const [openWay, setOpenWay] = useState(false);
+  const [format, setFormat] = useState<OpenMatchFormat>("2s");
+  const [matchType, setMatchType] = useState<"casual" | "competitive">(
+    "casual",
   );
+  const [ratingLow, setRatingLow] = useState("");
+  const [ratingHigh, setRatingHigh] = useState("");
+  const [openQuote, setOpenQuote] = useState<OpenMatchQuote>();
+  const [openQuoteError, setOpenQuoteError] = useState<string>();
+  const [chargeLines, setChargeLines] = useState<
+    readonly { readonly label: string; readonly amountMinor: number }[]
+  >([]);
   const [policyAccepted, setPolicyAccepted] = useState(false);
   // Sharing: the owner's agreement to cover unpaid shares, up to the cap.
   const [guaranteeAccepted, setGuaranteeAccepted] = useState(false);
@@ -427,10 +461,42 @@ export function CourtBooking({
     subject?.id,
   ]);
 
+  // The server's price of a place in an open match at this court and time.
+  useEffect(() => {
+    if (!reviewOpen || !openWay || !selectedCourt || !selectedSlot) {
+      setOpenQuote(undefined);
+      setOpenQuoteError(undefined);
+      return;
+    }
+    let cancelled = false;
+    setOpenQuote(undefined);
+    setOpenQuoteError(undefined);
+    void quoteOpenMatchAction({
+      courtId: selectedCourt.id,
+      localStartsAt: selectedSlot.localStartsAt,
+      durationMinutes,
+      format,
+    }).then((response) => {
+      if (cancelled) return;
+      if (response.ok) setOpenQuote(response.quote);
+      else setOpenQuoteError(response.error);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    durationMinutes,
+    format,
+    openWay,
+    reviewOpen,
+    selectedCourt?.id,
+    selectedSlot?.localStartsAt,
+  ]);
+
   // The server's shared-payment terms for this court and time.
   const shared = quote?.sharedPayment;
   const sharingOff = shared?.offered === false;
-  const sharing = paymentMode === "split" && !sharingOff;
+  const sharing = !openWay && paymentMode === "split" && !sharingOff;
   const guaranteeNeeded = Boolean(
     sharing && shared && (quote?.totalMinor ?? 0) > 0,
   );
@@ -454,9 +520,9 @@ export function CourtBooking({
         : estimate.totalMinor
       : undefined);
 
-  const openReview = (next: "private" | "host") => {
-    setIntent(next);
-    if (next === "host") setPaymentMode("full");
+  const openReview = (openMatch: boolean) => {
+    setOpenWay(openMatch);
+    if (openMatch) setPaymentMode("full");
     idempotencyKey.current = createIdempotencyKey();
     setPolicyAccepted(false);
     setGuaranteeAccepted(false);
@@ -477,7 +543,7 @@ export function CourtBooking({
       return;
     }
     hostReviewOpened.current = true;
-    openReview("host");
+    openReview(true);
     // Opens once, when the returning host's price is known.
   }, [priceReady, estimate, selectedSlot]);
 
@@ -557,46 +623,88 @@ export function CourtBooking({
     });
   };
 
+  // The open match's own terms: the club's hold and cancel times as the
+  // server quoted them, in Duna's rule words.
+  const openSettings = openQuote
+    ? {
+        ...SHARED_BOOKING_DEFAULTS,
+        halfHoldHours: openQuote.halfHoldHours,
+        lastSeatHoldHours: openQuote.lastSeatHoldHours,
+        autoCancelHours: openQuote.autoCancelHours,
+      }
+    : undefined;
+  const openDecision =
+    openQuote && openSettings && selectedSlot
+      ? decideOpenMatchCourt({
+          now: new Date(),
+          startsAt: new Date(selectedSlot.startsAt),
+          required: openQuote.requiredPlayers,
+          confirmed: 0,
+          holdsCourt: false,
+          everHeld: false,
+          courtAvailable: true,
+          settings: openSettings,
+        })
+      : undefined;
+  const openRules = openSettings
+    ? (sharedBookingRules(openSettings)
+        .find((section) => section.id === "open-matches")
+        ?.questions.filter((entry) =>
+          OPEN_MATCH_QUESTIONS.includes(entry.question),
+        ) ?? [])
+    : [];
+  const ratingRange = openMatchRatingRange(ratingLow, ratingHigh);
+
   // What the booker still has to do in the review. The button is never
-  // silently off for these: it names the first one and leads to it.
-  const requirements: readonly CheckoutRequirement[] = [
-    ...(paymentMode === "split"
-      ? [
-          {
-            id: "players",
-            name: "the players sharing the court",
-            kind: "choice" as const,
-            prompt: "Add a player to split the court",
-            satisfied: players.length > 0,
-          },
-        ]
-      : []),
-    ...(guaranteeNeeded
-      ? [
-          {
-            id: "guarantee",
-            name: "the shared payment terms",
-            kind: "agreement" as const,
-            satisfied: guaranteeAccepted,
-          },
-        ]
-      : []),
-    {
-      id: "policy",
-      name: "the cancellation policy",
-      kind: "agreement" as const,
-      mustRead: Boolean(policy?.requireFullScroll),
-      read: policyScrolled,
-      satisfied: policyAccepted,
-    },
-  ];
-  const pay = payButton({
-    requirements,
-    readyLabel:
-      intent === "host"
-        ? "Reserve the court and continue"
-        : "Continue to secure payment",
-  });
+  // silently off for these: its helper names the first one and a press
+  // leads to it.
+  const requirements: readonly CheckoutRequirement[] = openWay
+    ? [
+        {
+          id: "rating",
+          name: "the Sand Rating range",
+          kind: "choice" as const,
+          prompt: ratingRange.ok
+            ? "Set the Sand Rating range to continue"
+            : ratingRange.message,
+          satisfied: ratingRange.ok,
+        },
+      ]
+    : [
+        ...(paymentMode === "split"
+          ? [
+              {
+                id: "players",
+                name: "the players sharing the court",
+                kind: "choice" as const,
+                prompt: "Add a player to split the court",
+                satisfied: players.length > 0,
+              },
+            ]
+          : []),
+        ...(guaranteeNeeded
+          ? [
+              {
+                id: "guarantee",
+                name: "cover unpaid shares",
+                kind: "agreement" as const,
+                satisfied: guaranteeAccepted,
+              },
+            ]
+          : []),
+        {
+          id: "policy",
+          name: "the cancellation policy",
+          kind: "agreement" as const,
+          mustRead: Boolean(policy?.requireFullScroll),
+          read: policyScrolled,
+          satisfied: policyAccepted,
+        },
+      ];
+  const readyLabel = openWay
+    ? "Create the open match"
+    : "Continue to secure payment";
+  const pay = payButton({ requirements, readyLabel });
   const pointedProps = (id: string) => ({
     id: `vn-required-${id}`,
     "data-pointed": pointed === id && pay.target === id ? "" : undefined,
@@ -609,22 +717,98 @@ export function CourtBooking({
       </p>
     ) : null;
 
+  /**
+   * Outline what is missing, bring the control that answers it to the
+   * middle of the sheet and put the keyboard on it.
+   */
+  const pointAt = (id: string) => {
+    setPointed(id);
+    const target = document.getElementById(`vn-required-${id}`);
+    const control =
+      target?.querySelector<HTMLElement>(
+        '[role="checkbox"]:not([aria-disabled="true"]), input:not([disabled])',
+      ) ?? target;
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches
+      ? "auto"
+      : "smooth";
+    // Scroll the sheet itself, and only it: on a phone the sheet sits in a
+    // snapping container that a wider scroll would move (and so close).
+    const sheet = control?.closest<HTMLElement>(".td-sheet");
+    if (control && sheet) {
+      const box = control.getBoundingClientRect();
+      const frame = sheet.getBoundingClientRect();
+      sheet.scrollTo({
+        top:
+          sheet.scrollTop +
+          (box.top - frame.top) -
+          (sheet.clientHeight - box.height) / 2,
+        behavior,
+      });
+    } else {
+      control?.scrollIntoView({ block: "center", behavior });
+    }
+    control?.focus({ preventScroll: true });
+  };
+
+  const createOpenMatch = () => {
+    if (!selectedCourt || !selectedSlot || !openQuote || !ratingRange.ok) {
+      return;
+    }
+    startTransition(async () => {
+      const response = await createOpenMatchAction({
+        courtId: selectedCourt.id,
+        localStartsAt: selectedSlot.localStartsAt,
+        durationMinutes,
+        format,
+        matchType,
+        ...(ratingRange.minimum !== undefined
+          ? { ratingMinimum: ratingRange.minimum }
+          : {}),
+        ...(ratingRange.maximum !== undefined
+          ? { ratingMaximum: ratingRange.maximum }
+          : {}),
+        expectedPlacePriceMinor: openQuote.placePriceMinor,
+        idempotencyKey: idempotencyKey.current,
+      });
+      if (!response.ok) {
+        // A refusal used the key: the next try is a new request.
+        idempotencyKey.current = createIdempotencyKey();
+        setNotice(response.error);
+        return;
+      }
+      // Straight to the match, where the host pays their own place.
+      window.location.assign(
+        `/events/${encodeURIComponent(response.match.slug)}`,
+      );
+    });
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!pay.ready && pay.target) {
+      pointAt(pay.target);
+      return;
+    }
+    if (openWay) {
+      if (!openQuote) {
+        setNotice(
+          openQuoteError ??
+            "We’re confirming the price of a place. Try again in a moment.",
+        );
+        return;
+      }
+      setPointed(undefined);
+      setNotice("");
+      createOpenMatch();
+      return;
+    }
     if (!selectedCourt || !selectedSlot || !quote) {
       setNotice(
         quote
           ? "Choose an open time and a court first."
           : "We’re confirming your exact price. Try again in a moment.",
       );
-      return;
-    }
-    if (!pay.ready && pay.target) {
-      // Scroll to what is missing, outline it and say what to do.
-      setPointed(pay.target);
-      const target = document.getElementById(`vn-required-${pay.target}`);
-      target?.scrollIntoView({ block: "center", behavior: "smooth" });
-      target?.focus({ preventScroll: true });
       return;
     }
     setPointed(undefined);
@@ -650,10 +834,11 @@ export function CourtBooking({
         ...(guaranteeNeeded && guaranteeAccepted && shared
           ? { ownerGuarantee: { accepted: true, capMinor: shared.capMinor } }
           : {}),
-        checkoutIntent: intent,
+        checkoutIntent: "private",
         idempotencyKey: idempotencyKey.current,
       });
       if (!response.ok) {
+        idempotencyKey.current = createIdempotencyKey();
         setNotice(response.error);
         return;
       }
@@ -667,12 +852,6 @@ export function CourtBooking({
         window.location.assign(response.result.checkoutUrl);
         return;
       }
-      if (intent === "host" && response.result.bookingId) {
-        window.location.assign(
-          `/app/pickup/new?courtBookingId=${encodeURIComponent(response.result.bookingId)}`,
-        );
-        return;
-      }
       setInviteSeats(response.result.participants ?? []);
       setInviteWhen(
         `${new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: venue.timezone }).format(new Date(response.result.startsAt))} ${instantTime(response.result.startsAt, venue.timezone)}`,
@@ -682,8 +861,13 @@ export function CourtBooking({
           ? "Your court is confirmed. The other shares stay open until the deadline below."
           : "Your court is confirmed.",
       );
+      // What was taken, line by line, exactly as the server said it.
+      setChargeLines(response.result.charge?.lines ?? []);
       void showSharedBooking(response.result.bookingId);
       setConfirmed({
+        ...(response.result.bookingId
+          ? { bookingId: response.result.bookingId }
+          : {}),
         startsAt: response.result.startsAt,
         endsAt: response.result.endsAt,
       });
@@ -739,7 +923,7 @@ export function CourtBooking({
       <Button
         className={className}
         disabled={!selectedSlot || !estimate || !priceReady}
-        onClick={() => openReview("private")}
+        onClick={() => openReview(false)}
         variant="primary"
       >
         {primaryLabel}
@@ -1012,6 +1196,21 @@ export function CourtBooking({
             {notice}
           </p>
         ) : null}
+        {chargeLines.length > 0 && !reviewOpen ? (
+          <ul className="vn-charge" data-testid="court-charge">
+            {chargeLines.map((line) => (
+              <li key={line.label}>
+                <span>{line.label}</span>
+                <span className="td-num">
+                  {formatMoneyMinor(
+                    line.amountMinor,
+                    estimate?.currency ?? "USD",
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {sharedBooking && !reviewOpen ? (
           <SharedBookingCard booking={sharedBooking} headingLevel={3} />
         ) : null}
@@ -1057,7 +1256,7 @@ export function CourtBooking({
             ) : (
               <Button
                 disabled={!selectedSlot || !estimate || !priceReady}
-                onClick={() => openReview("host")}
+                onClick={() => openReview(true)}
                 variant="secondary"
               >
                 Start an open match
@@ -1086,9 +1285,7 @@ export function CourtBooking({
         <SheetContent
           className="vn-review"
           closeLabel="Close review"
-          title={
-            intent === "host" ? "Reserve the court, then invite" : "Your court"
-          }
+          title={openWay ? "Start an open match" : "Your court"}
         >
           {selectedCourt && selectedSlot && estimate ? (
             <form onSubmit={submit}>
@@ -1149,77 +1346,255 @@ export function CourtBooking({
                 </fieldset>
               ) : null}
 
-              {intent === "host" ? (
-                <p className="vn-review__line">
-                  After the court is confirmed, you set up the match with this
-                  venue, time and court already filled in.
-                </p>
-              ) : (
-                <fieldset className="vn-review__group">
-                  <legend className="site-label">How you pay</legend>
+              <fieldset className="vn-review__group">
+                <legend className="site-label">How you book</legend>
+                <label className="vn-court">
+                  <input
+                    checked={!openWay && paymentMode === "full"}
+                    className="vn-court__radio"
+                    name="vn-pay"
+                    onChange={() => {
+                      setOpenWay(false);
+                      setPaymentMode("full");
+                    }}
+                    type="radio"
+                  />
+                  <span className="vn-court__text">
+                    <span className="vn-court__name">Pay for the court</span>
+                    <span className="site-meta">You cover it all now.</span>
+                  </span>
+                  <span className="vn-price">
+                    {formatMoney(estimate.totalMinor, estimate.currency)}
+                  </span>
+                </label>
+                {sharingOff ? (
+                  <p className="site-meta" data-testid="sharing-off">
+                    {inventory.venue.organizationName} doesn’t offer shared
+                    payment, so the court is paid in full by the person who
+                    books it.
+                  </p>
+                ) : (
                   <label className="vn-court">
                     <input
-                      checked={paymentMode === "full"}
+                      checked={!openWay && paymentMode === "split"}
                       className="vn-court__radio"
                       name="vn-pay"
-                      onChange={() => setPaymentMode("full")}
+                      onChange={() => {
+                        setOpenWay(false);
+                        setPaymentMode("split");
+                      }}
                       type="radio"
                     />
                     <span className="vn-court__text">
-                      <span className="vn-court__name">Pay for the court</span>
-                      <span className="site-meta">You cover it all now.</span>
+                      <span className="vn-court__name">Split it</span>
+                      <span className="site-meta">
+                        You pay your share, then send everyone else their link
+                        from your own phone.
+                      </span>
                     </span>
                     <span className="vn-price">
-                      {formatMoney(estimate.totalMinor, estimate.currency)}
+                      {formatMoney(
+                        payNowMinor ?? estimate.totalMinor,
+                        estimate.currency,
+                      )}
                     </span>
                   </label>
-                  {sharingOff ? (
-                    <p className="site-meta" data-testid="sharing-off">
-                      {inventory.venue.organizationName} doesn’t offer shared
-                      payment, so the court is paid in full by the person who
-                      books it.
-                    </p>
-                  ) : (
-                    <label className="vn-court">
-                      <input
-                        checked={paymentMode === "split"}
-                        className="vn-court__radio"
-                        name="vn-pay"
-                        onChange={() => setPaymentMode("split")}
-                        type="radio"
-                      />
-                      <span className="vn-court__text">
-                        <span className="vn-court__name">Split it</span>
-                        <span className="site-meta">
-                          You pay your share, then send everyone else their link
-                          from your own phone.
-                        </span>
-                      </span>
-                      <span className="vn-price">
-                        {formatMoney(
-                          payNowMinor ?? estimate.totalMinor,
-                          estimate.currency,
-                        )}
-                      </span>
-                    </label>
-                  )}
-                  {shared && shared.balanceOwedMinor > 0 ? (
-                    <Notice
-                      action={
-                        <Link className="site-textbutton" href="/app/play">
-                          Pay it in Play
-                        </Link>
-                      }
-                      title={`You owe ${formatMoneyMinor(shared.balanceOwedMinor, estimate.currency)} for an earlier shared booking`}
-                      tone="warning"
-                    >
-                      Pay that balance before you book here again.
-                    </Notice>
+                )}
+                <label className="vn-court">
+                  <input
+                    checked={openWay}
+                    className="vn-court__radio"
+                    name="vn-pay"
+                    onChange={() => {
+                      setOpenWay(true);
+                      setPaymentMode("full");
+                    }}
+                    type="radio"
+                  />
+                  <span className="vn-court__text">
+                    <span className="vn-court__name">Start an open match</span>
+                    <span className="site-meta">
+                      Anyone can join. Every player, you included, pays a place.
+                    </span>
+                  </span>
+                  {openWay && openQuote ? (
+                    <span className="vn-price">
+                      {formatMoneyMinor(
+                        openQuote.placePriceMinor,
+                        openQuote.currency,
+                      )}
+                    </span>
                   ) : null}
-                </fieldset>
-              )}
+                </label>
+                {shared && shared.balanceOwedMinor > 0 ? (
+                  <Notice
+                    action={
+                      <Link className="site-textbutton" href="/app/play">
+                        Pay it in Play
+                      </Link>
+                    }
+                    title={`You owe ${formatMoneyMinor(shared.balanceOwedMinor, estimate.currency)} for an earlier shared booking`}
+                    tone="warning"
+                  >
+                    Pay that balance before you book here again.
+                  </Notice>
+                ) : null}
+              </fieldset>
 
-              {intent === "private" && sharing && shared ? (
+              {openWay ? (
+                <section
+                  aria-labelledby="vn-open-title"
+                  className="vn-review__group sb-consent"
+                  data-testid="open-match-step"
+                >
+                  <p className="site-label" id="vn-open-title">
+                    Your open match
+                  </p>
+                  <div
+                    aria-label="Format"
+                    className="site-choices"
+                    role="group"
+                  >
+                    {OPEN_MATCH_FORMATS.map((option) => (
+                      <button
+                        aria-pressed={option === format}
+                        className="site-choice"
+                        key={option}
+                        onClick={() => setFormat(option)}
+                        type="button"
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                  <div
+                    aria-label="Match type"
+                    className="site-choices"
+                    role="group"
+                  >
+                    {(["casual", "competitive"] as const).map((option) => (
+                      <button
+                        aria-pressed={option === matchType}
+                        className="site-choice"
+                        key={option}
+                        onClick={() => setMatchType(option)}
+                        type="button"
+                      >
+                        {option === "casual" ? "Casual" : "Competitive"}
+                      </button>
+                    ))}
+                  </div>
+                  <fieldset
+                    className="vn-open__range ck-required"
+                    {...pointedProps("rating")}
+                  >
+                    <legend className="site-label">
+                      Sand Rating range (optional)
+                    </legend>
+                    <div className="vn-open__inputs">
+                      <Input
+                        aria-label="Lowest Sand Rating"
+                        inputMode="decimal"
+                        onChange={(event) => setRatingLow(event.target.value)}
+                        placeholder="Lowest, e.g. 3.0"
+                        value={ratingLow}
+                      />
+                      <Input
+                        aria-label="Highest Sand Rating"
+                        inputMode="decimal"
+                        onChange={(event) => setRatingHigh(event.target.value)}
+                        placeholder="Highest, e.g. 4.0"
+                        value={ratingHigh}
+                      />
+                    </div>
+                    <p className="site-meta">
+                      Leave both empty to welcome every level. A player outside
+                      the range can ask to join.
+                    </p>
+                    {needed("rating")}
+                  </fieldset>
+                  {openQuote ? (
+                    <>
+                      <dl
+                        className="sb-consent__facts"
+                        data-testid="open-match-quote"
+                      >
+                        <div>
+                          <dt>A place, for each player</dt>
+                          <dd className="td-num">
+                            {formatMoneyMinor(
+                              openQuote.placePriceMinor,
+                              openQuote.currency,
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Players needed</dt>
+                          <dd className="td-num">
+                            {openQuote.requiredPlayers}
+                          </dd>
+                        </div>
+                        {openDecision?.cancelAt &&
+                        openDecision.state !== "cancelled" ? (
+                          <div>
+                            <dt>Cancels itself, if not full, at</dt>
+                            <dd className="td-num">
+                              {formatVenueDateTime(
+                                openDecision.cancelAt,
+                                venue.timezone,
+                              )}
+                            </dd>
+                          </div>
+                        ) : null}
+                      </dl>
+                      {openDecision ? (
+                        openDecision.state === "cancelled" ? (
+                          <Notice
+                            title="This start is too soon for an open match"
+                            tone="warning"
+                          >
+                            Here an open match that is not full cancels itself{" "}
+                            {openQuote.autoCancelHours}{" "}
+                            {openQuote.autoCancelHours === 1 ? "hour" : "hours"}{" "}
+                            before the start. Choose a later time.
+                          </Notice>
+                        ) : (
+                          <p
+                            className="sb-consent__text"
+                            data-testid="open-match-line"
+                          >
+                            {openMatchCourtLine({
+                              decision: openDecision,
+                              timeZone: venue.timezone,
+                            })}
+                          </p>
+                        )
+                      ) : null}
+                      <dl className="sb-rules">
+                        {openRules.map((entry) => (
+                          <div className="sb-rules__item" key={entry.question}>
+                            <dt>{entry.question}</dt>
+                            <dd>{entry.answer}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </>
+                  ) : (
+                    <p className="site-meta" role="status">
+                      {openQuoteError ?? "Confirming the price of a place…"}
+                    </p>
+                  )}
+                  <div className="sb-actions">
+                    <RulesLink
+                      label="How open matches work"
+                      section="open-matches"
+                      {...(openSettings ? { settings: openSettings } : {})}
+                    />
+                  </div>
+                </section>
+              ) : null}
+
+              {sharing && shared ? (
                 <section
                   aria-labelledby="vn-guarantee-title"
                   className="vn-review__group ck-required sb-consent"
@@ -1234,8 +1609,10 @@ export function CourtBooking({
                   <dl className="sb-consent__facts">
                     <div>
                       <dt>The most you could be charged</dt>
-                      <dd>
-                        {formatMoneyMinor(shared.capMinor, estimate.currency)}
+                      <dd data-testid="consent-cap">
+                        At most{" "}
+                        {formatMoneyMinor(shared.capMinor, estimate.currency)}{" "}
+                        in total, including any sales tax
                       </dd>
                     </div>
                     <div>
@@ -1273,7 +1650,7 @@ export function CourtBooking({
                 </section>
               ) : null}
 
-              {intent === "private" && sharing ? (
+              {sharing ? (
                 <fieldset
                   className="vn-review__group ck-required"
                   {...pointedProps("players")}
@@ -1353,84 +1730,99 @@ export function CourtBooking({
                 </fieldset>
               ) : null}
 
-              <section
-                className="vn-review__group ck-required"
-                {...pointedProps("policy")}
-              >
-                <p className="site-label">
-                  {policy?.title ?? "Cancellation policy"}
-                  {policy?.refundBeforeHours !== undefined
-                    ? ` · refundable until ${policy.refundBeforeHours} hours before`
-                    : ""}
-                </p>
-                <div
-                  className="vn-policy"
-                  onScroll={(event) => {
-                    const element = event.currentTarget;
-                    if (
-                      element.scrollTop + element.clientHeight >=
-                      element.scrollHeight - 4
-                    ) {
-                      setPolicyScrolled(true);
-                    }
-                  }}
-                  ref={policyRef}
-                  tabIndex={0}
+              {openWay ? null : (
+                <section
+                  className="vn-review__group ck-required"
+                  {...pointedProps("policy")}
                 >
-                  <p>{policy?.markdown}</p>
-                  {policy?.lateCancellation ? (
-                    <p>
-                      <strong>Inside the cancellation window:</strong>{" "}
-                      {policy.lateCancellation}
-                    </p>
-                  ) : null}
-                  <p className="site-meta">End of policy</p>
-                </div>
-                <Checkbox
-                  checked={policyAccepted}
-                  description={
-                    policy?.requireFullScroll && !policyScrolled
-                      ? "Scroll to the end of the policy first."
-                      : undefined
-                  }
-                  disabled={Boolean(
-                    policy?.requireFullScroll && !policyScrolled,
-                  )}
-                  label="I’ve read and accept the cancellation policy"
-                  onCheckedChange={(checked) =>
-                    setPolicyAccepted(checked === true)
-                  }
-                />
-                {needed("policy")}
-              </section>
+                  <p className="site-label">
+                    {policy?.title ?? "Cancellation policy"}
+                    {policy?.refundBeforeHours !== undefined
+                      ? ` · refundable until ${policy.refundBeforeHours} hours before`
+                      : ""}
+                  </p>
+                  <div
+                    className="vn-policy"
+                    onScroll={(event) => {
+                      const element = event.currentTarget;
+                      if (
+                        element.scrollTop + element.clientHeight >=
+                        element.scrollHeight - 4
+                      ) {
+                        setPolicyScrolled(true);
+                      }
+                    }}
+                    ref={policyRef}
+                    tabIndex={0}
+                  >
+                    <p>{policy?.markdown}</p>
+                    {policy?.lateCancellation ? (
+                      <p>
+                        <strong>Inside the cancellation window:</strong>{" "}
+                        {policy.lateCancellation}
+                      </p>
+                    ) : null}
+                    <p className="site-meta">End of policy</p>
+                  </div>
+                  <Checkbox
+                    checked={policyAccepted}
+                    description={
+                      policy?.requireFullScroll && !policyScrolled
+                        ? "Scroll to the end of the policy first."
+                        : undefined
+                    }
+                    disabled={Boolean(
+                      policy?.requireFullScroll && !policyScrolled,
+                    )}
+                    label="I’ve read and accept the cancellation policy"
+                    onCheckedChange={(checked) =>
+                      setPolicyAccepted(checked === true)
+                    }
+                  />
+                  {needed("policy")}
+                </section>
+              )}
 
-              <div className="vn-review__total">
-                <span className="site-meta">
-                  {paymentMode === "split"
-                    ? `Your share today · ${splitCount} players`
-                    : "Total today"}
-                </span>
-                <strong className="vn-review__amount">
-                  {formatMoney(
-                    paymentMode === "split"
-                      ? (payNowMinor ?? estimate.totalMinor)
-                      : estimate.totalMinor,
-                    estimate.currency,
-                  )}
-                </strong>
-                {quote ? (
+              {openWay ? (
+                <div className="vn-review__total">
+                  <span className="site-meta">Nothing to pay now</span>
                   <span className="site-meta">
-                    {quote.ratePlanName}
-                    {quote.dunaPlusApplied ? " · Premium: no service fee" : ""}
+                    The match is public and listed as soon as you create it.
+                    Next you pay your own place on the match page, like every
+                    player who joins.
                   </span>
-                ) : (
-                  <span className="site-meta" role="status">
-                    {quoteLoading
-                      ? "Updating your exact price…"
-                      : "We couldn’t confirm your exact price yet."}
+                </div>
+              ) : (
+                <div className="vn-review__total">
+                  <span className="site-meta">
+                    {paymentMode === "split"
+                      ? `Your share today · ${splitCount} players`
+                      : "Total today"}
                   </span>
-                )}
-              </div>
+                  <strong className="vn-review__amount">
+                    {formatMoney(
+                      paymentMode === "split"
+                        ? (payNowMinor ?? estimate.totalMinor)
+                        : estimate.totalMinor,
+                      estimate.currency,
+                    )}
+                  </strong>
+                  {quote ? (
+                    <span className="site-meta">
+                      {quote.ratePlanName}
+                      {quote.dunaPlusApplied
+                        ? " · Premium: no service fee"
+                        : ""}
+                    </span>
+                  ) : (
+                    <span className="site-meta" role="status">
+                      {quoteLoading
+                        ? "Updating your exact price…"
+                        : "We couldn’t confirm your exact price yet."}
+                    </span>
+                  )}
+                </div>
+              )}
               {!venue.paymentsReady ? (
                 <Notice tone="info" title="Payments aren’t open here yet">
                   {inventory.venue.organizationName} hasn’t finished setting up
@@ -1442,19 +1834,36 @@ export function CourtBooking({
                   {notice}
                 </p>
               ) : null}
+              {/* Never silently off: while something is missing the button
+                  still takes a press, and leads to it. */}
               <Button
+                aria-describedby="vn-pay-helper"
                 block
+                data-testid="court-pay"
                 disabled={
-                  !quote ||
-                  !venue.paymentsReady ||
-                  (guaranteeNeeded && !guaranteeAccepted)
+                  openWay ? Boolean(openQuoteError) : !venue.paymentsReady
                 }
                 loading={isPending}
                 type="submit"
                 variant="primary"
               >
-                {pay.label}
+                {readyLabel}
               </Button>
+              <p
+                className="site-meta vn-review__helper"
+                data-testid="court-pay-helper"
+                id="vn-pay-helper"
+              >
+                {pay.ready
+                  ? openWay
+                    ? openQuote
+                      ? `A place is ${formatMoneyMinor(openQuote.placePriceMinor, openQuote.currency)}. You pay yours next, on the match page.`
+                      : (openQuoteError ?? "Confirming the price of a place…")
+                    : quote
+                      ? "You pay on the secure payment page."
+                      : "Confirming your exact price…"
+                  : `${pay.label}${pay.remaining ? ` · ${pay.remaining}` : ""}`}
+              </p>
             </form>
           ) : null}
         </SheetContent>

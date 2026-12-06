@@ -33,10 +33,17 @@ import { StatusChip } from "../../app/ui";
 import { PersonAvatar } from "../../shared/PersonAvatar";
 import { SheetHeader } from "../booking/court/sheets";
 import { TextField } from "../pickup/parts";
-import { QuietLink, Refusal, RulesSheet, SharedAction } from "./parts";
+import {
+  ConfirmSheet,
+  QuietLink,
+  Refusal,
+  RulesSheet,
+  SharedAction,
+} from "./parts";
 import {
   courtFacts,
   noteCount,
+  openMatchRule,
   orderRequests,
   requestNote,
   requestView,
@@ -277,6 +284,7 @@ export function MatchCourtCard({
   const api = useSharedBookingsApi();
   const status = useMatchStatus(pickupSessionId);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [holdOpen, setHoldOpen] = useState(false);
   const [holding, setHolding] = useState(false);
   const [note, setNote] = useState<string>();
   const [refusal, setRefusal] = useState<{
@@ -295,6 +303,7 @@ export function MatchCourtCard({
     try {
       await api.attachCourt(pickupSessionId);
       haptics.confirmed(1);
+      setHoldOpen(false);
       setNote("Done. Duna holds a court as players join.");
       sharedBookingsChanged();
     } catch (reason) {
@@ -382,12 +391,15 @@ export function MatchCourtCard({
       {canHold ? (
         <View style={{ gap: tokens.space["2"] }}>
           <SharedAction
-            busy={holding}
+            accessibilityHint="Asks you to confirm first"
             disabled={!api}
             icon="court"
             kind={facts ? "secondary" : "primary"}
             label="Hold a court when players join"
-            onPress={() => void hold()}
+            onPress={() => {
+              setRefusal(undefined);
+              setHoldOpen(true);
+            }}
             testID="match-hold-court"
           />
           {!facts ? (
@@ -408,9 +420,35 @@ export function MatchCourtCard({
           {note}
         </Text>
       ) : null}
-      {refusal ? (
+      {refusal && !holdOpen ? (
         <Refusal message={refusal.message} reference={refusal.reference} />
       ) : null}
+      <ConfirmSheet
+        body="Duna will hold a court at the club for this match as players join."
+        busy={holding}
+        confirmLabel="Hold a court"
+        icon="court"
+        onClose={() => setHoldOpen(false)}
+        onConfirm={() => void hold()}
+        rule={openMatchRule("held")}
+        testID="match-hold-sheet"
+        title="Hold a court when players join"
+        visible={holdOpen}
+      >
+        {refusal ? (
+          <Refusal
+            action={{
+              label: "How open matches work",
+              onPress: () => {
+                setHoldOpen(false);
+                setRulesOpen(true);
+              },
+            }}
+            message={refusal.message}
+            reference={refusal.reference}
+          />
+        ) : null}
+      </ConfirmSheet>
       {requests.length > 0 ? (
         <View style={{ gap: tokens.space["2"] }}>
           <Text accessibilityRole="header" variant="phone-heading">
@@ -511,7 +549,7 @@ export function RequestToJoinSheet({
                 </Text>
               </View>
               <Text tone="text-2" variant="phone-body">
-                {`The host of ${matchTitle} and its players have been asked. You'll get a notification as soon as they answer, and it shows in Messages under Match requests.`}
+                {`The host of ${matchTitle} and its players have been asked. You'll get a notification as soon as they answer, and your request shows on the match and in Updates.`}
               </Text>
               <SharedAction
                 label="Done"

@@ -1,11 +1,11 @@
 /**
  * Small parts the shared-booking screens share (SPLIT): the action button
  * (56 pt when it is the one primary action, 48 pt otherwise, single flight,
- * a haptic on press), the confirm-first prompt, the "How it works" sheet
- * that renders Duna's own rule words, and the refusal note that always
- * carries a way forward.
+ * a haptic on press), the confirmation sheet a person answers before a
+ * change is made, the "How it works" sheet that renders Duna's own rule
+ * words, and the refusal note that always carries a way forward.
  */
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { sharedBookingRules, type RuleSection } from "@duna/core";
 import {
   ButtonLoader,
@@ -16,6 +16,7 @@ import {
   type GlyphName,
 } from "@duna/ui/native";
 import { AdaptiveSheet } from "@duna/ui/native/layout";
+import type { ReactNode } from "react";
 import { SheetHeader } from "../booking/court/sheets";
 
 export function SharedAction({
@@ -98,28 +99,108 @@ export function SharedAction({
   );
 }
 
-/** A person confirms first. Resolves true only on the confirming button. */
-export function confirmFirst(input: {
+/**
+ * A person confirms first, in the app's own sheet: what will happen in
+ * plain words, the confirming action (56 pt) and "Not now". The caller makes
+ * the change on `onConfirm` and closes the sheet when it is done; a refusal
+ * (`children`) shows above the actions so the way forward stays in reach.
+ */
+export function ConfirmSheet({
+  visible,
+  title,
+  body,
+  rule,
+  confirmLabel,
+  icon,
+  busy = false,
+  destructive = false,
+  onConfirm,
+  onClose,
+  children,
+  testID = "confirm-sheet",
+}: {
+  readonly visible: boolean;
   readonly title: string;
-  readonly message: string;
-  readonly confirm: string;
+  readonly body: string;
+  /** The rule that applies, in Duna's own words (`sharedBookingRules`). */
+  readonly rule?: { readonly question: string; readonly answer: string };
+  readonly confirmLabel: string;
+  readonly icon?: GlyphName;
+  readonly busy?: boolean;
+  /** Removing something: said with a warning mark beside the words. */
   readonly destructive?: boolean;
-}): Promise<boolean> {
-  return new Promise((resolve) => {
-    Alert.alert(
-      input.title,
-      input.message,
-      [
-        { text: "Not now", style: "cancel", onPress: () => resolve(false) },
-        {
-          text: input.confirm,
-          style: input.destructive ? "destructive" : "default",
-          onPress: () => resolve(true),
-        },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
-  });
+  readonly onConfirm: () => void;
+  readonly onClose: () => void;
+  readonly children?: ReactNode;
+  readonly testID?: string;
+}) {
+  const { colors, tokens } = useTheme();
+  const close = () => {
+    if (!busy) onClose();
+  };
+  return (
+    <AdaptiveSheet
+      accessibilityLabel={title}
+      kind="dialog"
+      onClose={close}
+      testID={testID}
+      visible={visible}
+    >
+      <SheetHeader closeLabel="Not now" onClose={close} title={title} />
+      <ScrollView
+        contentContainerStyle={{
+          padding: tokens.space["4"],
+          paddingBottom: tokens.space["6"],
+          gap: tokens.space["4"],
+        }}
+      >
+        <View style={[styles.row, { gap: tokens.space["3"] }]}>
+          <Icon
+            name={destructive ? "alert" : (icon ?? "info")}
+            size="control"
+            tone={destructive ? "warning" : "text-2"}
+          />
+          <Text style={styles.fill} variant="phone-body">
+            {body}
+          </Text>
+        </View>
+        {rule ? (
+          <View
+            style={{
+              backgroundColor: colors["surface-sunken"],
+              borderRadius: tokens.radius.lg,
+              padding: tokens.space["3"],
+              gap: tokens.space["1"],
+            }}
+          >
+            <Text variant="phone-meta" weight={600}>
+              {rule.question}
+            </Text>
+            <Text tone="text-2" variant="phone-meta">
+              {rule.answer}
+            </Text>
+          </View>
+        ) : null}
+        {children}
+        <View style={{ gap: tokens.space["2"] }}>
+          <SharedAction
+            busy={busy}
+            icon={icon}
+            label={confirmLabel}
+            onPress={onConfirm}
+            testID={`${testID}-confirm`}
+          />
+          <SharedAction
+            disabled={busy}
+            kind="quiet"
+            label="Not now"
+            onPress={close}
+            testID={`${testID}-cancel`}
+          />
+        </View>
+      </ScrollView>
+    </AdaptiveSheet>
+  );
 }
 
 /** The server's refusal, in its words, with the way forward beside it. */

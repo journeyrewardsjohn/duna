@@ -19,6 +19,7 @@ const migrated: readonly string[] = [
   "apps/pro/src/features/create",
   "apps/pro/src/features/notes",
   "apps/pro/src/features/messages",
+  "apps/pro/src/features/shared-bookings",
   "apps/pro/src/features/ask",
   "apps/pro/src/features/teams",
 ];

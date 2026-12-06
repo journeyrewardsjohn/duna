@@ -6,7 +6,9 @@
  * for this role: amounts for people who may see money, who has paid for the
  * front desk, names only for a coach or a scorer (no state, no amount, and
  * never a zero in their place). A person who may collect at the desk can
- * record an unpaid share as paid there, after a confirmation.
+ * record an unpaid share as paid there, after a confirmation that names the
+ * one amount the server quotes for that share when the desk form opens
+ * ("Record $20.00 from Jonah Kim"): the only figure the front desk sees.
  */
 import { formatMoneyMinor, formatVenueDateTime } from "@duna/core";
 import { report } from "@duna/observability";
@@ -22,20 +24,32 @@ import {
 } from "@duna/ui/tideline";
 import { useEffect, useState } from "react";
 import { unwrap } from "../money/money-action-result";
-import { loadBookingSplitAction, recordDeskShareAction } from "./actions";
+import {
+  deskShareQuoteAction,
+  loadBookingSplitAction,
+  recordDeskShareAction,
+} from "./actions";
 import {
   deskMethods,
   deskPayable,
+  deskRecordWords,
   mayHaveSplit,
   shareWords,
   showsPaidState,
   type DeskMethod,
+  type DeskShareQuote,
   type SplitShare,
   type SplitStatus,
 } from "./shared-model";
 import "./shared-bookings.css";
 
 type Confirm = ReturnType<typeof useConfirm>;
+
+/** The server's quote for the share whose desk form is open. */
+type DeskQuote =
+  | { readonly state: "loading" }
+  | { readonly state: "ready"; readonly quote: DeskShareQuote }
+  | { readonly state: "failed"; readonly message: string };
 
 export function BookingSplit({
   item,
@@ -54,6 +68,31 @@ export function BookingSplit({
   const [recording, setRecording] = useState<string | null>(null);
   const [method, setMethod] = useState<DeskMethod>("cash");
   const [note, setNote] = useState("");
+  const [deskQuote, setDeskQuote] = useState<DeskQuote>();
+  const bookingId = status?.bookingId;
+
+  // The desk form opened: ask the server for that one share's amount.
+  useEffect(() => {
+    if (!recording || !bookingId) {
+      setDeskQuote(undefined);
+      return;
+    }
+    let stale = false;
+    setDeskQuote({ state: "loading" });
+    void deskShareQuoteAction({ bookingId, participantId: recording }).then(
+      (answer) => {
+        if (stale) return;
+        setDeskQuote(
+          answer.ok
+            ? { state: "ready", quote: answer.data }
+            : { state: "failed", message: answer.message },
+        );
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [bookingId, recording]);
 
   useEffect(() => {
     if (!mayHaveSplit({ id: item.id, source: item.source })) return;
@@ -83,25 +122,25 @@ export function BookingSplit({
   const active = status.shares.filter((share) => share.state !== "removed");
   const cash = (minor: number) => formatMoneyMinor(minor, status.currency);
 
+  const quoted = deskQuote?.state === "ready" ? deskQuote.quote : undefined;
+  const words = (share: SplitShare) =>
+    deskRecordWords({
+      displayName: share.displayName,
+      quote: quoted?.participantId === share.participantId ? quoted : undefined,
+      format: formatMoneyMinor,
+    });
+
   const record = (share: SplitShare) =>
     void confirm
       .run({
         tier: "strong",
-        title:
-          share.shareMinor !== undefined
-            ? `Record ${cash(share.shareMinor)} paid at the desk?`
-            : `Record ${share.displayName}’s share as paid at the desk?`,
+        title: `${words(share).line}?`,
         description: `Marks ${share.displayName}’s share of this booking paid at the desk (${deskMethods.find((entry) => entry.value === method)?.label.toLowerCase()}).`,
-        ...(share.shareMinor !== undefined
-          ? { amount: cash(share.shareMinor) }
-          : {}),
+        ...(words(share).amount ? { amount: words(share).amount } : {}),
         recipients: share.displayName,
         consequence:
           "No card is charged and no money moves in Duna Pay. The booking owner is no longer charged for this share.",
-        verb:
-          share.shareMinor !== undefined
-            ? `Record ${cash(share.shareMinor)} paid`
-            : "Record the share as paid",
+        verb: words(share).line,
         cancelLabel: "Not yet",
         agentConfirm: `Records ${share.displayName}'s share of a shared court booking as paid at the desk`,
         perform: async ({ idempotencyKey }) =>
@@ -146,7 +185,7 @@ export function BookingSplit({
       </h3>
       <ul className="sbk-shares">
         {active.map((share) => {
-          const words = shareWords(share.state);
+          const stateWords = shareWords(share.state);
           const open = recording === share.participantId;
           return (
             <li className="sbk-share" key={share.participantId}>
@@ -158,10 +197,10 @@ export function BookingSplit({
                 {share.shareMinor !== undefined ? (
                   <span className="sbk-amount">{cash(share.shareMinor)}</span>
                 ) : null}
-                {words ? (
-                  <span className="sbk-state" data-tone={words.tone}>
-                    <Icon name={words.icon} size="chip" />
-                    {words.label}
+                {stateWords ? (
+                  <span className="sbk-state" data-tone={stateWords.tone}>
+                    <Icon name={stateWords.icon} size="chip" />
+                    {stateWords.label}
                   </span>
                 ) : null}
                 {canCollect && deskPayable(share) && !open ? (
@@ -199,6 +238,28 @@ export function BookingSplit({
                       value={note}
                     />
                   </Field>
+                  <p
+                    className="sbk-desk"
+                    data-testid="desk-share-quote"
+                    role="status"
+                  >
+                    {deskQuote?.state === "ready" ? (
+                      deskQuote.quote.payable ? (
+                        <>
+                          <span>To record</span>
+                          <span className="sbk-amount">
+                            {words(share).amount}
+                          </span>
+                        </>
+                      ) : (
+                        "This share is no longer open to record at the desk."
+                      )
+                    ) : deskQuote?.state === "failed" ? (
+                      deskQuote.message
+                    ) : (
+                      "Getting the amount of this share…"
+                    )}
+                  </p>
                   <div className="sbk-actions">
                     <Button
                       onClick={() => setRecording(null)}
@@ -207,13 +268,17 @@ export function BookingSplit({
                     >
                       Cancel
                     </Button>
-                    <Button
-                      onClick={() => record(share)}
-                      size="sm"
-                      variant="primary"
-                    >
-                      Record as paid…
-                    </Button>
+                    {deskQuote?.state === "ready" &&
+                    !deskQuote.quote.payable ? null : (
+                      <Button
+                        loading={deskQuote?.state === "loading"}
+                        onClick={() => record(share)}
+                        size="sm"
+                        variant="primary"
+                      >
+                        {words(share).line}…
+                      </Button>
+                    )}
                   </div>
                 </Rise>
               ) : null}

@@ -7,7 +7,9 @@ import {
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   balanceRows,
+  deskConfirm,
   isShared,
+  refusalWords,
   refusedForRole,
   splitFacts,
   splitRows,
@@ -116,5 +118,73 @@ describe("balances owed", () => {
       false,
     );
     expect(refusedForRole(new Error("offline"))).toBe(false);
+  });
+});
+
+describe("recording a share paid at the desk", () => {
+  const quote = {
+    participantId: "p-1",
+    displayName: "Jonah Kim",
+    amountMinor: 2000,
+    currency: "USD",
+    payable: true,
+  };
+
+  it("shows the server's one amount in the confirmation", () => {
+    const confirm = deskConfirm({ kind: "ready", quote }, "Jonah");
+    expect(confirm.title).toBe("Record $20.00 from Jonah Kim");
+    expect(confirm.verb).toBe("Record $20.00");
+    expect(confirm.amount).toBe("$20.00");
+    expect(confirm.ready).toBe(true);
+    expect(confirm.hint).toBeUndefined();
+  });
+
+  it("cannot be confirmed before the amount arrives, and never shows one of its own", () => {
+    for (const state of [undefined, { kind: "loading" as const }]) {
+      const confirm = deskConfirm(state, "Jonah");
+      expect(confirm.ready).toBe(false);
+      expect(confirm.amount).toBeUndefined();
+      expect(confirm.title).not.toMatch(/\$/);
+      expect(confirm.name).toBe("Jonah");
+    }
+  });
+
+  it("says the server's words when it refuses, and why a paid share can't be recorded", () => {
+    const refused = deskConfirm(
+      { kind: "refused", message: "That share was not found." },
+      "Jonah",
+    );
+    expect(refused.ready).toBe(false);
+    expect(refused.hint).toBe("That share was not found.");
+    const paid = deskConfirm(
+      { kind: "ready", quote: { ...quote, payable: false } },
+      "Jonah",
+    );
+    expect(paid.ready).toBe(false);
+    expect(paid.hint).toContain("already paid");
+  });
+
+  it("offers the desk action for an unpaid share, and asks the server when it sent no state", () => {
+    const manager = splitRows(split({ amounts: true, paidState: true }));
+    expect(manager.every((row) => (row.desk === "unpaid") === row.unpaid)).toBe(
+      true,
+    );
+    // A coach gets names only: no amount in the list, and the sheet asks.
+    const status = split({ amounts: false, paidState: false });
+    const coach = splitRows(status);
+    expect(coach.every((row) => row.amount === undefined)).toBe(true);
+    coach.forEach((row, index) => {
+      expect(row.desk).toBe(status.shares[index]!.owner ? undefined : "ask");
+    });
+  });
+
+  it("keeps Duna's sentence from a refusal and falls back otherwise", () => {
+    expect(refusalWords(new Error("The share is already paid."), "x")).toBe(
+      "The share is already paid.",
+    );
+    expect(refusalWords(new Error('{"code":500}'), "Try again.")).toBe(
+      "Try again.",
+    );
+    expect(refusalWords(undefined, "Try again.")).toBe("Try again.");
   });
 });

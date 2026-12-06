@@ -34,6 +34,7 @@ import {
 } from "../pickup/sheet";
 import { Notice } from "../score/parts";
 import { MatchCourtCard } from "../shared-bookings/MatchCourt";
+import { OpenToPublic } from "../shared-bookings/OpenToPublic";
 import { SharedBookingCard } from "../shared-bookings/SharedBookingCard";
 import { useSharedBooking } from "../shared-bookings/use-shared-bookings";
 import {
@@ -183,12 +184,15 @@ export function BookingManagementModal({
   booking,
   client,
   onClose,
+  onOpenMatch,
   onUpdated,
   visible = true,
 }: {
   readonly booking?: ManagedBooking;
   readonly client?: DunaApiClient;
   readonly onClose: () => void;
+  /** The booking's match, once it is opened to the public. */
+  readonly onOpenMatch?: (pickupSessionId: string) => void;
   readonly onUpdated: () => Promise<void>;
   /** No longer read: the sheet takes its colours from the theme. */
   readonly palette?: MobileSocialPalette;
@@ -286,6 +290,19 @@ export function BookingManagementModal({
               <SharedBookingCard
                 booking={shared.data}
                 testID="booking-shared-status"
+              />
+            ) : null}
+            {!cancelled && shared.data ? (
+              <OpenToPublic
+                booking={shared.data}
+                onOpenMatch={
+                  onOpenMatch
+                    ? (pickupSessionId) => {
+                        finish();
+                        onOpenMatch(pickupSessionId);
+                      }
+                    : undefined
+                }
               />
             ) : null}
             {!cancelled && booking.pickup && booking.sessionId ? (

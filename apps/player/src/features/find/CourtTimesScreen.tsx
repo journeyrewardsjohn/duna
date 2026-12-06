@@ -275,6 +275,11 @@ function CourtTimes({ venueId }: { readonly venueId: string }) {
       <CourtBookingFlow
         onClose={() => setFlow(undefined)}
         onOpenMatch={openMatch}
+        onPayPlace={(pickupSessionId, slug) => {
+          // The flow closes; the match's own checkout opens for the place.
+          setFlow(undefined);
+          setTimeout(() => shell.payMatchPlace({ pickupSessionId, slug }), 280);
+        }}
         onViewBooking={(bookingId) => {
           setFlow(undefined);
           setTimeout(() => shell.openBooking(bookingId), 280);

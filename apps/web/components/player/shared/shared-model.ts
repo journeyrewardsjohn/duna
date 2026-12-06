@@ -7,6 +7,7 @@
  */
 import type {
   JoinRequestOutput,
+  MatchStatusOutput,
   SharedBookingStatusOutput,
   SharedNoticeOutput,
 } from "@duna/api";
@@ -109,60 +110,89 @@ export function countdownTarget(
     : undefined;
 }
 
-export interface RequestGroup {
-  readonly pickupSessionId: string;
-  readonly matchTitle: string;
-  readonly matchSlug: string;
-  readonly startsAt: string;
-  readonly requests: readonly JoinRequest[];
-  /** Any request here still waits for this person's answer. */
-  readonly needsMe: boolean;
+/**
+ * The pickup session a match conversation belongs to: its context is
+ * `{ type: "match", id: "pickup-<pickupSessionId>" }`. Undefined for every
+ * other conversation.
+ */
+export function matchConversationSessionId(
+  context: { readonly type: string; readonly id: string } | undefined,
+): string | undefined {
+  const id =
+    context?.type === "match" && context.id.startsWith("pickup-")
+      ? context.id.slice("pickup-".length)
+      : undefined;
+  return id &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+    ? id
+    : undefined;
 }
 
-/** Join requests by match; matches that wait for the person come first. */
-export function requestsByMatch(
+export interface AnchoredRequests {
+  /** Requests to show right after a message, by that message's id. */
+  readonly after: ReadonlyMap<string, readonly JoinRequest[]>;
+  /** Requests whose message is not on screen: shown after the last one. */
+  readonly atEnd: readonly JoinRequest[];
+}
+
+/**
+ * Where each request card sits in its match's conversation: after the
+ * system message that announced it (`messageId`), or at the end when that
+ * message is not among those loaded. Only requests of this conversation.
+ */
+export function anchorRequests(
   requests: readonly JoinRequest[],
-): readonly RequestGroup[] {
-  const groups = new Map<string, JoinRequest[]>();
+  conversationId: string,
+  messageIds: readonly string[],
+): AnchoredRequests {
+  const known = new Set(messageIds);
+  const after = new Map<string, JoinRequest[]>();
+  const atEnd: JoinRequest[] = [];
   for (const request of requests) {
-    const list = groups.get(request.pickupSessionId) ?? [];
-    list.push(request);
-    groups.set(request.pickupSessionId, list);
+    if (request.conversationId !== conversationId) continue;
+    if (request.messageId && known.has(request.messageId)) {
+      const list = after.get(request.messageId) ?? [];
+      list.push(request);
+      after.set(request.messageId, list);
+    } else {
+      atEnd.push(request);
+    }
   }
-  return [...groups.values()]
-    .map((list) => {
-      const first = list[0]!;
-      return {
-        pickupSessionId: first.pickupSessionId,
-        matchTitle: first.matchTitle,
-        matchSlug: first.matchSlug,
-        startsAt: first.startsAt,
-        requests: [...list].sort(
-          (a, b) =>
-            Number(b.mayDecide) - Number(a.mayDecide) ||
-            Date.parse(a.createdAt) - Date.parse(b.createdAt),
-        ),
-        needsMe: list.some((request) => request.mayDecide),
-      };
-    })
-    .sort(
-      (a, b) =>
-        Number(b.needsMe) - Number(a.needsMe) ||
-        Date.parse(a.startsAt) - Date.parse(b.startsAt),
-    );
+  return { after, atEnd };
 }
 
-/** The one line the Messages inbox shows for the "Match requests" item. */
-export function requestsSummary(requests: readonly JoinRequest[]): string {
-  const waiting = requests.filter((request) => request.mayDecide);
-  if (waiting.length === 1) {
-    const only = waiting[0]!;
-    return `${only.requester.displayName} asked to join ${only.matchTitle}`;
+/** The address of a request's (or a notice's) own match conversation. */
+export function conversationHref(conversationId: string): string {
+  return `/app/messages?thread=${encodeURIComponent(conversationId)}`;
+}
+
+/**
+ * "Pay your place": the one action on an open match at a club court whose
+ * places are paid, while nobody is in it yet or the server says the viewer
+ * has a place to confirm. Everyone pays the same place price through the
+ * match checkout. Undefined for every other match.
+ */
+export function matchPlaceAction(
+  status: MatchStatusOutput,
+  event: {
+    readonly slug: string;
+    readonly price: { readonly amountMinor: number };
+  },
+): { readonly label: string; readonly href: string } | undefined {
+  const court = status.court;
+  if (!court || court.origin !== "open" || event.price.amountMinor <= 0) {
+    return undefined;
   }
-  if (waiting.length > 1) return `${waiting.length} requests wait for you`;
-  const own = requests.find((request) => request.viewerIsRequester);
-  if (own) return `Your request to join ${own.matchTitle}: ${own.tally}`;
-  return requests.length === 1 ? "1 request" : `${requests.length} requests`;
+  if (court.state === "locked" || court.state === "cancelled") {
+    return undefined;
+  }
+  return court.confirmedPlayers === 0 ||
+    status.nextAction.kind === "confirm-place"
+    ? {
+        label: "Pay your place",
+        href: `/app/checkout/${encodeURIComponent(event.slug)}`,
+      }
+    : undefined;
 }
 
 /** A request's state in a word, for the requester and for those deciding. */
@@ -197,7 +227,9 @@ export function ratingRangeWords(
  * address; the web one is built from the ids it sent beside it.
  */
 export function noticeHref(notice: SharedNotice): string {
-  if (notice.joinRequestId) return "/app/messages?thread=match-requests";
+  // A request sits in its match's own conversation; without one (the owner
+  // is alone, or a junior is in the match) it is on the match itself.
+  if (notice.conversationId) return conversationHref(notice.conversationId);
   if (notice.pickupSessionId) {
     return `/events/pickup-${notice.pickupSessionId}`;
   }

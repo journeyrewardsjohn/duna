@@ -7,6 +7,11 @@
  * action; the player's own messages show their delivery state. The composer
  * sits above the keyboard and the newest message is never behind it (the
  * list is anchored at the bottom).
+ *
+ * A match's own conversation (context `match`, `pickup-<id>`) also carries
+ * its requests to join (SPLIT): each request is a card in the thread, after
+ * the system message that announced it, with the requester's note, the
+ * tally and Approve / Decline for those who may decide.
  */
 import type {
   ConversationMessage,
@@ -55,19 +60,22 @@ import {
   admitAttachments,
   audienceSentence,
   buildThreadItems,
+  matchOfConversation,
   otherPeople,
+  placeJoinRequests,
   THREAD_KIND_LABELS,
   threadAudience,
   threadCounterpart,
   threadKind,
   type ChosenAttachment,
-  type ThreadItem,
 } from "./messages-model";
 import { GroupMark, HeaderButton, PrincipalMark, useLargeText } from "./parts";
 import { NoticeBar } from "./ThreadList";
 import { ReportSheet, ThreadMenuSheet } from "./ThreadSheets";
 import type { MessagesModel } from "./use-messages";
 import { BackControl } from "../../shared/BackControl";
+import { JoinRequestCard } from "../shared-bookings/MatchCourt";
+import { useMatchStatus } from "../shared-bookings/use-shared-bookings";
 
 function useKeyboardShown(): boolean {
   const [shown, setShown] = useState(false);
@@ -123,19 +131,39 @@ export function ThreadView({
     setReporting(null);
   }, [model.selectedId]);
 
-  const items = useMemo(
-    () =>
-      detail
-        ? buildThreadItems(
-            detail.messages,
-            model.localForThread,
-            detail.participants,
-            me,
-            new Date(),
-          )
-        : [],
-    [detail, me, model.localForThread],
+  // A match's conversation carries its requests to join.
+  const conversationId = detail?.conversation.id;
+  const match = useMatchStatus(
+    detail ? matchOfConversation(detail.conversation) : undefined,
   );
+  const joinRequests = match.data?.joinRequests;
+  // A card once shown stays for this visit, so an answer is seen landing.
+  const shownRequests = useRef<{ thread?: string; ids: Set<string> }>({
+    ids: new Set(),
+  });
+  if (shownRequests.current.thread !== conversationId)
+    shownRequests.current = { thread: conversationId, ids: new Set() };
+
+  const items = useMemo(() => {
+    if (!detail) return [];
+    const rows = buildThreadItems(
+      detail.messages,
+      model.localForThread,
+      detail.participants,
+      me,
+      new Date(),
+    );
+    const placed = placeJoinRequests(
+      rows,
+      joinRequests ?? [],
+      detail.conversation.id,
+      shownRequests.current.ids,
+    );
+    for (const item of placed)
+      if (item.type === "join-request")
+        shownRequests.current.ids.add(item.request.id);
+    return placed;
+  }, [detail, joinRequests, me, model.localForThread]);
 
   // Rows present at first load sit still; rows that arrive later rise in.
   if (detail && seenFor.current !== detail.conversation.id) {
@@ -451,7 +479,7 @@ export function ThreadView({
         inverted
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         keyboardShouldPersistTaps="handled"
-        keyExtractor={(item: ThreadItem) => item.key}
+        keyExtractor={(item) => item.key}
         ListFooterComponent={
           reversed.length === 0 ? (
             <View
@@ -468,22 +496,38 @@ export function ThreadView({
             </View>
           ) : undefined
         }
-        renderItem={({ item }) => (
-          <ThreadRow
-            arrived={arrivedKeys.has(item.key)}
-            cards={cardHandlers}
-            direct={direct}
-            item={item}
-            me={me}
-            onLongPress={(message) => setReporting(message)}
-            onRetry={() => {
-              haptics.selection();
-              void model.retry().then((ok) => {
-                if (!ok) haptics.refused();
-              });
-            }}
-          />
-        )}
+        renderItem={({ item }) =>
+          item.type === "join-request" ? (
+            <View style={{ paddingVertical: tokens.space["2"] }}>
+              <JoinRequestCard
+                onContinue={(request) =>
+                  shell.openPath(
+                    `/events/${encodeURIComponent(request.matchSlug)}`,
+                  )
+                }
+                onFindGames={() =>
+                  shell.open("discover", { intent: "find-match" })
+                }
+                request={item.request}
+              />
+            </View>
+          ) : (
+            <ThreadRow
+              arrived={arrivedKeys.has(item.key)}
+              cards={cardHandlers}
+              direct={direct}
+              item={item}
+              me={me}
+              onLongPress={(message) => setReporting(message)}
+              onRetry={() => {
+                haptics.selection();
+                void model.retry().then((ok) => {
+                  if (!ok) haptics.refused();
+                });
+              }}
+            />
+          )
+        }
         style={styles.fill}
         testID="thread-messages"
       />

@@ -303,6 +303,12 @@
       text-align: center;
     }
 
+    /* Requests to join, inside a match's own conversation. */
+    .ms-requests {
+      align-self: stretch;
+      max-width: 36rem;
+    }
+
     .ms-message {
       display: flex;
       align-items: flex-end;

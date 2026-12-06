@@ -1,10 +1,12 @@
 import {
   demoJoinRequests,
+  demoMatchStatus,
   demoMySharedBookings,
   demoSharedIds,
   demoSharedNotices,
   resetDemoSharedBookings,
 } from "@duna/core/demo/shared-bookings";
+import type { MatchStatusOutput } from "@duna/api";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   agoWords,
@@ -15,8 +17,10 @@ import {
   noticeHref,
   ratingRangeWords,
   requestStateWords,
-  requestsByMatch,
-  requestsSummary,
+  anchorRequests,
+  conversationHref,
+  matchConversationSessionId,
+  matchPlaceAction,
   shareStateWords,
   type JoinRequest,
 } from "./shared-model";
@@ -111,35 +115,38 @@ describe("join requests", () => {
     ...patch,
   });
 
-  it("groups by match, with the ones waiting for the person first", () => {
-    const groups = requestsByMatch([
-      request({
-        id: "a",
-        pickupSessionId: "m2",
-        matchTitle: "Sunday fours",
-        mayDecide: false,
-        startsAt: "2026-12-06T18:00:00.000Z",
-      }),
-      request({ id: "b", pickupSessionId: "m1", mayDecide: true }),
-      request({ id: "c", pickupSessionId: "m1", mayDecide: false }),
-    ]);
-    expect(groups.map((group) => group.pickupSessionId)).toEqual(["m1", "m2"]);
-    expect(groups[0]!.needsMe).toBe(true);
-    expect(groups[0]!.requests.map((entry) => entry.id)).toEqual(["b", "c"]);
-    expect(groups[1]!.needsMe).toBe(false);
+  it("places each request after the message that announced it, in its own conversation", () => {
+    const conversation = "5d000000-0000-4000-8000-000000000001";
+    const anchored = anchorRequests(
+      [
+        request({ id: "a", conversationId: conversation, messageId: "m2" }),
+        request({ id: "b", conversationId: conversation, messageId: "gone" }),
+        request({ id: "c", conversationId: conversation }),
+        request({ id: "d", conversationId: "another" }),
+        request({ id: "e" }),
+      ],
+      conversation,
+      ["m1", "m2", "m3"],
+    );
+    expect(anchored.after.get("m2")?.map((entry) => entry.id)).toEqual(["a"]);
+    expect(anchored.after.size).toBe(1);
+    // A message not on screen, or none named: at the end of the thread.
+    expect(anchored.atEnd.map((entry) => entry.id)).toEqual(["b", "c"]);
   });
 
-  it("summarises the inbox item in one line", () => {
-    expect(requestsSummary([request({})])).toBe(
-      "Leo Marin asked to join Friday doubles",
-    );
-    expect(requestsSummary([request({ id: "a" }), request({ id: "b" })])).toBe(
-      "2 requests wait for you",
-    );
+  it("reads the match of a conversation from its context only", () => {
+    const match = demoSharedIds.match;
     expect(
-      requestsSummary([request({ mayDecide: false, viewerIsRequester: true })]),
-    ).toBe("Your request to join Friday doubles: 1 of 2 approvals");
-    expect(requestsSummary([request({ mayDecide: false })])).toBe("1 request");
+      matchConversationSessionId({ type: "match", id: `pickup-${match}` }),
+    ).toBe(match);
+    expect(
+      matchConversationSessionId({ type: "event", id: `pickup-${match}` }),
+    ).toBeUndefined();
+    expect(
+      matchConversationSessionId({ type: "match", id: "pickup-not-an-id" }),
+    ).toBeUndefined();
+    expect(matchConversationSessionId(undefined)).toBeUndefined();
+    expect(conversationHref("abc")).toBe("/app/messages?thread=abc");
   });
 
   it("names a request's state and the match's range", () => {
@@ -161,12 +168,17 @@ describe("join requests", () => {
 describe("updates", () => {
   it("opens each notice at its place on the web", () => {
     const notices = demoSharedNotices(now);
+    // Without a conversation a request is on the match itself.
     expect(notices.map(noticeHref)).toEqual([
       `/app/play#shared-${demoSharedIds.playerBooking}`,
-      "/app/messages?thread=match-requests",
+      `/events/pickup-${demoSharedIds.match}`,
       `/app/play#shared-${demoSharedIds.balanceBooking}`,
       `/events/pickup-${demoSharedIds.match}`,
     ]);
+    // With one (the match's own), it opens there.
+    expect(noticeHref({ ...notices[1]!, conversationId: "c-1" })).toBe(
+      "/app/messages?thread=c-1",
+    );
   });
 
   it("says how long ago in short words", () => {
@@ -179,5 +191,54 @@ describe("updates", () => {
       "5 h ago",
     );
     expect(agoWords("2026-11-30T18:00:00.000Z", at)).toMatch(/Nov 30/);
+  });
+});
+
+describe("an open match at a club court", () => {
+  const event = { slug: "pickup-abc", price: { amountMinor: 1800 } };
+  const status = (
+    court: Partial<NonNullable<MatchStatusOutput["court"]>>,
+    nextAction: MatchStatusOutput["nextAction"] = { kind: "none", label: "" },
+  ): MatchStatusOutput => ({
+    ...demoMatchStatus(demoSharedIds.match, now),
+    court: { ...demoMatchStatus(demoSharedIds.match, now).court, ...court },
+    joinRequests: [],
+    nextAction,
+  });
+
+  it("asks a brand-new match's first player to pay their place", () => {
+    expect(
+      matchPlaceAction(
+        status({ state: "not-held", confirmedPlayers: 0, playersNeeded: 4 }),
+        event,
+      ),
+    ).toEqual({ label: "Pay your place", href: "/app/checkout/pickup-abc" });
+  });
+
+  it("asks an approved player to pay too, and nobody once it is locked or free", () => {
+    expect(
+      matchPlaceAction(
+        status({}, { kind: "confirm-place", label: "Confirm your place" }),
+        event,
+      )?.label,
+    ).toBe("Pay your place");
+    // Players are in and the server names no place to confirm.
+    expect(matchPlaceAction(status({}), event)).toBeUndefined();
+    expect(
+      matchPlaceAction(status({ state: "locked", confirmedPlayers: 0 }), event),
+    ).toBeUndefined();
+    expect(
+      matchPlaceAction(status({ confirmedPlayers: 0 }), {
+        ...event,
+        price: { amountMinor: 0 },
+      }),
+    ).toBeUndefined();
+    // A private booking opened to the public was paid as a court.
+    expect(
+      matchPlaceAction(
+        status({ origin: "private", confirmedPlayers: 0 }),
+        event,
+      ),
+    ).toBeUndefined();
   });
 });

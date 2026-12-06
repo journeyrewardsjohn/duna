@@ -114,7 +114,7 @@ export function sharedBookingRules(
       questions: [
         {
           question: "How are unpaid players reminded?",
-          answer: `Each unpaid player gets up to five reminders, in the app and as a notification: when they are invited; at 9:00 AM on the day of the booking (the evening before, at 6:00 PM, when the booking starts before 11:00 AM); ${BEFORE_START_REMINDER_MINUTES / 60 === 1 ? "one hour" : `${BEFORE_START_REMINDER_MINUTES} minutes`} before it starts; when it ends; and ${FINAL_REMINDER_MINUTES_BEFORE_DEADLINE} minutes before the deadline. Every one says plainly that the owner will be charged the share if it stays unpaid. The final reminder also goes by e-mail.`,
+          answer: `Each unpaid player gets up to five reminders, in the app and as a notification: when they are invited; at 9:00 AM on the day of the booking (the evening before, at 6:00 PM, when the booking starts before 11:00 AM); ${BEFORE_START_REMINDER_MINUTES / 60 === 1 ? "one hour" : `${BEFORE_START_REMINDER_MINUTES} minutes`} before it starts; when it ends; and ${FINAL_REMINDER_MINUTES_BEFORE_DEADLINE} minutes before the deadline. Every one says plainly that the owner will be charged the share if it stays unpaid. The final reminder also goes by e-mail. A player invited without a Duna account gets the invitation and the final reminder at the phone number or e-mail address the owner gave, with the link to pay.`,
         },
         {
           question: "Are reminders sent at night?",
@@ -169,7 +169,7 @@ export function sharedBookingRules(
         },
         {
           question: "Who can approve or decline?",
-          answer: `The owner alone, or any ${JOIN_REQUEST_PLAYER_VOTES_NEEDED} confirmed players other than you who agree. The first decision reached stands. Everyone who can decide sees the request in Messages and as a notification, with the count so far ("1 of ${JOIN_REQUEST_PLAYER_VOTES_NEEDED} approvals").`,
+          answer: `The owner alone, or any ${JOIN_REQUEST_PLAYER_VOTES_NEEDED} confirmed players other than you who agree. The first decision reached stands. Everyone who can decide sees the request in the match's conversation in Messages and as a notification, with the count so far ("1 of ${JOIN_REQUEST_PLAYER_VOTES_NEEDED} approvals").`,
         },
         {
           question: "What happens when I am approved or declined?",
@@ -191,7 +191,7 @@ export function sharedBookingRules(
       questions: [
         {
           question: "Is a court reserved as soon as an open match is created?",
-          answer: `No. An open match is listed for players to join, and a court is held for it only while enough players are in and enough time remains. With one player (or fewer than half the players the format needs) no court is held.`,
+          answer: `No. You start one from a club court's times ("Start an open match"). Every player, the host included, pays a place when they join: the court's price divided by the players the format needs. The match is listed for players to join, and a court is held for it only while enough players are in and enough time remains. With one player (or fewer than half the players the format needs) no court is held.`,
         },
         {
           question: "When is the court held, and when is it released?",

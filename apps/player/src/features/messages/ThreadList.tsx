@@ -198,11 +198,8 @@ export function ThreadList({
   onClose,
   onOpenAi,
   onCompose,
-  pinned,
 }: {
   readonly model: MessagesModel;
-  /** A row above every thread ("Match requests"). */
-  readonly pinned?: ReactNode;
   readonly sideBySide: boolean;
   readonly onClose: () => void;
   readonly onOpenAi: () => void;
@@ -440,12 +437,9 @@ export function ThreadList({
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={empty}
         ListHeaderComponent={
-          <>
-            {pinned}
-            <View style={{ paddingHorizontal: tokens.space["2"] }}>
-              {banners}
-            </View>
-          </>
+          <View style={{ paddingHorizontal: tokens.space["2"] }}>
+            {banners}
+          </View>
         }
         refreshControl={
           <RefreshControl

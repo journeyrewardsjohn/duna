@@ -15,6 +15,7 @@ import {
   courts,
   getDatabase,
   people,
+  pickupParticipants,
   pickupSessions,
   sharedBookingSettlements,
   sharedBookingTerms,
@@ -525,8 +526,30 @@ export async function loadMatchStatus(input: {
   ]);
   const toDecide = joinRequests.find((request) => request.mayDecide);
   const own = joinRequests.find((request) => request.viewerIsRequester);
+  const database = getDatabase();
+  const [pickup] = await database
+    .select({
+      costMinor: pickupSessions.costMinor,
+      currency: pickupSessions.currency,
+    })
+    .from(pickupSessions)
+    .where(eq(pickupSessions.id, input.pickupSessionId));
+  const [place] = await database
+    .select({ status: pickupParticipants.status })
+    .from(pickupParticipants)
+    .where(
+      and(
+        eq(pickupParticipants.pickupSessionId, input.pickupSessionId),
+        eq(pickupParticipants.personId, input.personId),
+        inArray(pickupParticipants.status, ["confirmed", "checked-in"]),
+      ),
+    );
   return {
     pickupSessionId: input.pickupSessionId,
+    /** Whether the viewer holds a confirmed place, and what a place costs. */
+    viewerHasPlace: Boolean(place),
+    placePriceMinor: pickup?.costMinor,
+    currency: pickup?.currency,
     court,
     joinRequests,
     nextAction: toDecide

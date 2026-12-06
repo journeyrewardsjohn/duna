@@ -11,6 +11,7 @@ import {
   balanceWords,
   changedSettings,
   deskPayable,
+  deskRecordWords,
   draftOf,
   draftProblems,
   graceField,
@@ -174,5 +175,35 @@ describe("balances owed", () => {
     expect(waiveReasonProblem("x".repeat(501))).toBe(
       "Keep it under 500 characters.",
     );
+  });
+});
+
+describe("a share recorded at the desk", () => {
+  const format = (amountMinor: number, currency: string) =>
+    `${currency} ${(amountMinor / 100).toFixed(2)}`;
+
+  it("names the server's one amount and who it is from", () => {
+    expect(
+      deskRecordWords({
+        displayName: "Jonah K.",
+        quote: {
+          participantId: "p1",
+          displayName: "Jonah Kim",
+          amountMinor: 2000,
+          currency: "USD",
+          payable: true,
+        },
+        format,
+      }),
+    ).toEqual({
+      line: "Record USD 20.00 from Jonah Kim",
+      amount: "USD 20.00",
+    });
+  });
+
+  it("shows no figure until the server has quoted one", () => {
+    const words = deskRecordWords({ displayName: "Jonah Kim", format });
+    expect(words).toEqual({ line: "Record Jonah Kim’s share as paid" });
+    expect(words.line).not.toMatch(/\d/);
   });
 });

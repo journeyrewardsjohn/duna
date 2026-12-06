@@ -18,6 +18,7 @@ export type CourtFlowPreviewStep =
   | "invite"
   | "invite-manual"
   | "pay"
+  | "open-match"
   | "confirming"
   | "confirmed"
   | "failed";
@@ -41,6 +42,7 @@ export function isPreviewStep(
     value === "invite" ||
     value === "invite-manual" ||
     value === "pay" ||
+    value === "open-match" ||
     value === "confirming" ||
     value === "confirmed" ||
     value === "failed"
@@ -106,7 +108,11 @@ export function courtFlowPreview(input: {
     input.step === "invite-manual"
       ? input.step
       : undefined;
-  const step = (sheet ? "players" : input.step) as CourtFlowState["step"];
+  // "open-match": the pay step with the third way chosen.
+  const openMatch = input.step === "open-match";
+  const step = (
+    sheet ? "players" : openMatch ? "pay" : input.step
+  ) as CourtFlowState["step"];
   return {
     ...(sheet ? { sheet } : {}),
     bookerName: "John Sutton",
@@ -114,8 +120,9 @@ export function courtFlowPreview(input: {
     slot,
     state: () => ({
       step,
-      guests: GUESTS,
-      paymentMode: "split",
+      guests: openMatch ? [] : GUESTS,
+      paymentMode: openMatch ? "full" : "split",
+      ...(openMatch ? { way: "open-match" as const } : {}),
       guaranteeAccepted: step !== "pay",
       intent: "host",
       policyAccepted: step !== "pay",

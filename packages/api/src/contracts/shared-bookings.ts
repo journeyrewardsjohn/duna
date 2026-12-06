@@ -187,6 +187,9 @@ export const openMatchCourtSchema = z.object({
 
 export const matchStatusSchema = z.object({
   pickupSessionId: id,
+  viewerHasPlace: z.boolean().optional(),
+  placePriceMinor: minor.optional(),
+  currency: z.string().length(3).optional(),
   court: openMatchCourtSchema.optional(),
   joinRequests: joinRequestListSchema,
   nextAction: z.object({

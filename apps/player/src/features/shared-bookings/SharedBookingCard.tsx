@@ -6,7 +6,8 @@
  * server's own "what happens next" sentence, and ONE primary action from
  * `nextAction` (pay my share, pay the balance, nudge, invite).
  *
- * The owner can remove a player who has not paid, after confirming. Every
+ * The owner can remove a player who has not paid, after confirming in the
+ * app's own sheet (what their share is, and when it is charged). Every
  * amount, time and sentence is the server's; a refusal shows its words
  * beside a way forward. Paying uses the existing native payment sheet and
  * ends on the booking flow's own crest, with a haptic.
@@ -30,11 +31,11 @@ import { bookingInviteUrl, inviteMessage } from "../booking/court/invite-links";
 import { ReservationCrest } from "../booking/court/ReservationCrest";
 import { PolicySheet } from "../booking/court/sheets";
 import {
+  ConfirmSheet,
   QuietLink,
   Refusal,
   RulesSheet,
   SharedAction,
-  confirmFirst,
 } from "./parts";
 import {
   actionLabel,
@@ -43,10 +44,12 @@ import {
   countdownWords,
   paidTally,
   removableShares,
+  removeWords,
   serverMessage,
   shareRow,
   venueTime,
   type SharedBooking,
+  type SharedShare,
 } from "./shared-booking-model";
 import {
   sharedBookingsChanged,
@@ -87,6 +90,12 @@ export function SharedBookingCard({
   const [nudged, setNudged] = useState(false);
   const [justPaid, setJustPaid] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  // The player the owner is about to remove (they confirm in a sheet first).
+  const [removing, setRemoving] = useState<SharedShare>();
+  const [removeRefusal, setRemoveRefusal] = useState<{
+    readonly message: string;
+    readonly reference?: string;
+  }>();
   const deadline = booking.shareDeadlineAt;
   const now = useNow(deadline ? countdownTickMs(deadline, Date.now()) : 60_000);
   const wide = width >= 560;
@@ -165,25 +174,21 @@ export function SharedBookingCard({
     }
   };
 
-  const remove = async (participantId: string, name: string) => {
+  const remove = async (share: SharedShare) => {
     if (!api) return;
-    const confirmed = await confirmFirst({
-      title: `Remove ${name}?`,
-      message: `${name} comes off this booking. Their unpaid share stays with you as the booker.`,
-      confirm: "Remove",
-      destructive: true,
-    });
-    if (!confirmed) return;
-    setRefusal(undefined);
-    setBusy(participantId);
+    const name = share.displayName;
+    setRemoveRefusal(undefined);
+    setBusy(share.participantId);
     try {
-      await api.removePlayer(booking.bookingId, participantId);
-      haptics.confirmed(1);
+      await api.removePlayer(booking.bookingId, share.participantId);
+      haptics.confirmed(2);
+      setRemoving(undefined);
       setNote(`${name} was removed. Their share is now yours.`);
       sharedBookingsChanged();
     } catch (reason) {
       haptics.refused();
-      setRefusal({
+      // The refusal stays in the sheet, beside the way out.
+      setRemoveRefusal({
         message: serverMessage(reason, `${name} couldn't be removed.`),
         reference: report(reason, { event: "player.shared.remove_failed" }),
       });
@@ -326,13 +331,13 @@ export function SharedBookingCard({
                 <SharedAction
                   accessibilityHint="Asks you to confirm first"
                   accessibilityLabel={`Remove ${share.displayName}`}
-                  busy={busy === share.participantId}
                   disabled={busy !== undefined}
                   kind="secondary"
                   label="Remove"
-                  onPress={() =>
-                    void remove(share.participantId, share.displayName)
-                  }
+                  onPress={() => {
+                    setRemoveRefusal(undefined);
+                    setRemoving(share);
+                  }}
                   testID={`shared-remove-${share.participantId}`}
                 />
               ) : null}
@@ -429,6 +434,30 @@ export function SharedBookingCard({
         sections={["shared-payment", "reminders", "failed-charge"]}
         visible={rulesOpen}
       />
+      <ConfirmSheet
+        body={removing ? removeWords(booking, removing).body : ""}
+        busy={removing !== undefined && busy === removing.participantId}
+        confirmLabel={removing ? `Remove ${removing.displayName}` : "Remove"}
+        destructive
+        onClose={() => setRemoving(undefined)}
+        onConfirm={() => {
+          if (removing) void remove(removing);
+        }}
+        testID="shared-remove-sheet"
+        title={removing ? removeWords(booking, removing).title : "Remove"}
+        visible={removing !== undefined}
+      >
+        {removeRefusal ? (
+          <Refusal
+            action={{
+              label: "Keep them on the booking",
+              onPress: () => setRemoving(undefined),
+            }}
+            message={removeRefusal.message}
+            reference={removeRefusal.reference}
+          />
+        ) : null}
+      </ConfirmSheet>
       {payment.policy ? (
         <PolicySheet
           accepted={false}

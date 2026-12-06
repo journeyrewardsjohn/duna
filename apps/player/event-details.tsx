@@ -303,7 +303,12 @@ export function NativeEventDetails({
               label="PLAYERS"
               secondary={`${event.spotsRemaining} ${event.spotsRemaining === 1 ? "spot" : "spots"} remaining`}
               styles={styles}
-              value={`${joinedCount} of ${event.capacity} joined`}
+              value={
+                // A match made a moment ago: nobody is in until they pay.
+                joinedCount === 0 && event.kind === "pickup"
+                  ? `Nobody in yet · ${event.capacity} players needed`
+                  : `${joinedCount} of ${event.capacity} joined`
+              }
             />
             <View style={styles.divider} />
             <DetailRow
@@ -347,9 +352,14 @@ export function NativeEventDetails({
               label={
                 bookingId
                   ? "Open your booking"
-                  : event.spotsRemaining > 0
-                    ? "View registration"
-                    : "View event options"
+                  : event.kind === "pickup" &&
+                      event.spotsRemaining > 0 &&
+                      event.price.amountMinor > 0
+                    ? // An open match: every player pays a place to join.
+                      `Pay your place · ${price}`
+                    : event.spotsRemaining > 0
+                      ? "View registration"
+                      : "View event options"
               }
               onPress={() =>
                 bookingId

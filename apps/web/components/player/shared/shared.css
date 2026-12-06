@@ -415,17 +415,6 @@
       font: var(--td-type-body);
     }
 
-    .sb-group__title {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--td-space-1) var(--td-space-3);
-      margin: 0;
-      color: var(--td-text);
-      font: var(--td-type-label);
-    }
-
     /* ---------- Updates ---------- */
 
     .sb-updates {

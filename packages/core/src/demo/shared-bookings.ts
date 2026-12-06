@@ -49,7 +49,31 @@ const state = {
   requested: new Set<string>(),
   noticesRead: new Set<string>(),
   settings: { ...SHARED_BOOKING_DEFAULTS } as SharedBookingSettings,
+  /** Shared bookings made in the demo court checkout, by booking id. */
+  created: new Map<string, DemoCreatedSharedBooking>(),
 };
+
+/** A shared booking the demo court checkout just made (no real charge). */
+export interface DemoCreatedSharedBooking {
+  readonly bookingId: string;
+  readonly courtName: string;
+  readonly startsAt: Date;
+  readonly endsAt: Date;
+  readonly shareMinor: number;
+  readonly totalMinor: number;
+  readonly capMinor: number;
+  readonly players: readonly string[];
+}
+
+/** The participant id of a share in a demo booking (key "1" is the owner). */
+export function demoShareParticipantId(bookingId: string, key: string) {
+  return id(`e${bookingId.slice(-2)}${key}`);
+}
+
+/** Remember a booking from the demo court checkout so its state can be read. */
+export function demoAddSharedBooking(created: DemoCreatedSharedBooking): void {
+  state.created.set(created.bookingId, created);
+}
 
 /** Tests reset the walk-through state. */
 export function resetDemoSharedBookings(): void {
@@ -61,6 +85,7 @@ export function resetDemoSharedBookings(): void {
   state.requested.clear();
   state.noticesRead.clear();
   state.settings = { ...SHARED_BOOKING_DEFAULTS };
+  state.created.clear();
 }
 
 const iso = (now: Date, hours: number) =>
@@ -81,10 +106,15 @@ function booking(input: {
   readonly shareMinor: number;
   readonly settlement?: "action-required" | "owed" | "charged" | "waived";
   readonly money: Money;
+  /** A booking from the demo court checkout: its own court, times and cap. */
+  readonly created?: DemoCreatedSharedBooking;
 }) {
   const { now, money } = input;
-  const startsAt = new Date(now.getTime() + input.startsInHours * HOUR);
-  const endsAt = new Date(startsAt.getTime() + 1.5 * HOUR);
+  const startsAt =
+    input.created?.startsAt ??
+    new Date(now.getTime() + input.startsInHours * HOUR);
+  const endsAt =
+    input.created?.endsAt ?? new Date(startsAt.getTime() + 1.5 * HOUR);
   const deadline = new Date(
     endsAt.getTime() + SHARE_DEADLINE_HOURS_AFTER_END * HOUR,
   );
@@ -96,8 +126,9 @@ function booking(input: {
     (share) => !share.owner && ["unpaid", "paying"].includes(share.state),
   );
   const unpaidMinor = open.length * input.shareMinor;
-  const totalMinor = shares.length * input.shareMinor;
-  const capMinor = totalMinor - input.shareMinor;
+  const totalMinor =
+    input.created?.totalMinor ?? shares.length * input.shareMinor;
+  const capMinor = input.created?.capMinor ?? totalMinor - input.shareMinor;
   const cash = (amountMinor: number) => formatMoneyMinor(amountMinor, "USD");
   const when = formatVenueDateTime(deadline, TZ);
   const viewer = shares.find((share) => share.viewer);
@@ -148,7 +179,7 @@ function booking(input: {
   return {
     bookingId: input.bookingId,
     venueName: "Beach Elite",
-    courtName: "Court 2",
+    courtName: input.created?.courtName ?? "Court 2",
     startsAt: startsAt.toISOString(),
     endsAt: endsAt.toISOString(),
     timeZone: TZ,
@@ -157,7 +188,7 @@ function booking(input: {
     viewerRole: input.viewerRole,
     currency: "USD",
     shares: shares.map((share) => ({
-      participantId: id(`e${input.bookingId.slice(-2)}${share.key}`),
+      participantId: demoShareParticipantId(input.bookingId, share.key),
       displayName: share.name,
       owner: Boolean(share.owner),
       isViewer: Boolean(share.viewer),
@@ -191,7 +222,7 @@ function booking(input: {
               timeZone: TZ,
             }),
             capMinor,
-            acceptedAt: iso(now, -26),
+            acceptedAt: input.created ? now.toISOString() : iso(now, -26),
           }
         : undefined,
     settlement:
@@ -298,6 +329,26 @@ export function demoMySharedBookings(now: Date) {
 }
 
 export function demoMySharedBooking(bookingId: string, now: Date) {
+  const created = state.created.get(bookingId);
+  if (created) {
+    return booking({
+      now,
+      bookingId,
+      viewerRole: "owner",
+      startsInHours: 0,
+      shareMinor: created.shareMinor,
+      money: FULL,
+      created,
+      shares: [
+        { key: "1", name: "You", owner: true, viewer: true, state: "paid" },
+        ...created.players.map((name, index) => ({
+          key: String(index + 2),
+          name,
+          state: "unpaid" as const,
+        })),
+      ],
+    });
+  }
   return (
     bookings(now, "player", FULL).find((row) => row.bookingId === bookingId) ??
     bookings(now, "player", FULL)[0]!

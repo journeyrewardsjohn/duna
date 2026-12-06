@@ -90,6 +90,15 @@ import {
 } from "./auth";
 import type { ApiContext } from "./context";
 import { usesDemoData } from "./services/data-source";
+import {
+  demoCourtAvailability,
+  demoCourtBookingInventory,
+  demoCourtBookingInvite,
+  demoCourtCheckoutQuote,
+  demoCourtCheckoutStatus,
+  demoStartCourtCheckout,
+  demoStartParticipantShareCheckout,
+} from "@duna/core/demo/court-booking";
 import { messagingRouter } from "./messaging-router";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
@@ -2250,6 +2259,12 @@ const publicRouter = router({
     .input(z.object({ venueId: z.string().uuid() }))
     .output(courtBookingInventorySchema)
     .query(async ({ input }) => {
+      // Demo mode: the demo club's bookable courts.
+      if (usesDemoData()) {
+        const demo = demoCourtBookingInventory(input.venueId);
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
       try {
         return await loadCourtBookingInventory(input.venueId);
       } catch (error) {
@@ -2266,6 +2281,11 @@ const publicRouter = router({
     )
     .output(courtAvailabilityOutput)
     .query(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        const demo = demoCourtAvailability(input, ctx.now);
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
       try {
         return await loadCourtAvailability({
           ...input,
@@ -2278,7 +2298,12 @@ const publicRouter = router({
   courtBookingInvite: publicProcedure
     .input(z.object({ inviteToken: z.string().uuid() }))
     .output(courtBookingInviteSummarySchema)
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        const demo = demoCourtBookingInvite(input.inviteToken, ctx.now);
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
       try {
         return await loadCourtBookingInvite(input.inviteToken);
       } catch (error) {
@@ -8033,8 +8058,20 @@ const playerRouter = router({
       }),
     )
     .output(courtCheckoutResultOutput)
-    .mutation(({ input, ctx }) =>
-      runIdempotentMutation({
+    .mutation(({ input, ctx }) => {
+      // Demo mode: the server's consent rule, then a confirmed court with
+      // no payment provider and no charge.
+      if (usesDemoData()) {
+        const demo = demoStartCourtCheckout(input);
+        if (demo.ok) return demo.result;
+        if (demo.code === "NOT_FOUND") {
+          throw new TRPCError({ code: "NOT_FOUND", message: demo.message });
+        }
+        throw sharedBookingTrpcError(
+          new SharedBookingError(demo.code, demo.message),
+        );
+      }
+      return runIdempotentMutation({
         key: input.idempotencyKey,
         procedure: "player.startCourtCheckout",
         request: input,
@@ -8070,8 +8107,8 @@ const playerRouter = router({
             return throwDomainError(error);
           }
         },
-      }),
-    ),
+      });
+    }),
   courtCheckoutQuote: adultProcedure
     .use(
       rateLimitMiddleware({
@@ -8092,6 +8129,11 @@ const playerRouter = router({
     )
     .output(courtCheckoutQuoteSchema)
     .query(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        const demo = demoCourtCheckoutQuote(input);
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
       try {
         return await quoteCourtCheckout({
           actor: ctx.actor!,
@@ -8124,6 +8166,14 @@ const playerRouter = router({
     )
     .output(courtCheckoutStatusSchema)
     .query(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        const demo = demoCourtCheckoutStatus(
+          input.checkoutSessionId ?? "",
+          ctx.now,
+        );
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
       try {
         return await getCourtCheckoutStatus({
           actor: ctx.actor!,
@@ -8232,8 +8282,17 @@ const playerRouter = router({
       }),
     )
     .output(courtCheckoutResultOutput)
-    .mutation(({ input, ctx }) =>
-      runIdempotentMutation({
+    .mutation(({ input, ctx }) => {
+      // Demo mode: the share is "paid" at once; nothing is charged.
+      if (usesDemoData()) {
+        const demo = demoStartParticipantShareCheckout(
+          input.inviteToken,
+          ctx.now,
+        );
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
+      return runIdempotentMutation({
         key: input.idempotencyKey,
         procedure: "player.startParticipantShareCheckout",
         request: input,
@@ -8259,8 +8318,8 @@ const playerRouter = router({
             return throwDomainError(error);
           }
         },
-      }),
-    ),
+      });
+    }),
   resumeCourtBookingCheckout: adultProcedure
     .use(
       rateLimitMiddleware({

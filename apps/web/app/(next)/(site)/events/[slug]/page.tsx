@@ -2,7 +2,7 @@ import "../../detail.css";
 import "../../event-detail.css";
 import "@/components/live/live.css";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { load, value } from "@/components/club/load";
 import { serializeGraph } from "@/components/club/structured-data";
@@ -30,8 +30,9 @@ import {
   loadSnapshot,
   type EventExtrasData,
 } from "@/components/live/live-data";
-import { matchSessionId } from "@/components/player/demo";
+import { demoMatchEventSlug, matchSessionId } from "@/components/player/demo";
 import { MatchPanel } from "@/components/player/shared/match-panel";
+import { matchPlaceAction } from "@/components/player/shared/shared-model";
 import { siteOgImage } from "@/components/site/og";
 import { getServerCaller, getServerContext } from "@/lib/api";
 import {
@@ -138,6 +139,9 @@ export default async function EventRoute({
   readonly params: Params;
 }) {
   const { slug } = await params;
+  // Demo mode: the demo match's own address is the demo pickup's page.
+  const demoSlug = demoMatchEventSlug(slug);
+  if (demoSlug) redirect(`/events/${demoSlug}`);
   const [{ event, proEvent }, viewer] = await Promise.all([
     loadEvent(slug),
     pageViewer(),
@@ -317,6 +321,9 @@ export default async function EventRoute({
             : undefined
         }
         extras={extras}
+        {...(matchStatus && matchPlaceAction(matchStatus, event.value)
+          ? { placeAction: matchPlaceAction(matchStatus, event.value) }
+          : {})}
         {...(matchStatus
           ? {
               matchPanel: (

@@ -1,4 +1,5 @@
 import "@/components/player/player.css";
+import "@/components/checkout/required.css";
 
 import { Button, EmptyState } from "@duna/ui/tideline";
 import type { Metadata } from "next";

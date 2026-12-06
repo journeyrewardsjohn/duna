@@ -13,6 +13,7 @@ import {
   formatVenueClock,
   formatVenueDateTime,
   JOIN_REQUEST_NOTE_MAX,
+  sharedBookingRules,
 } from "@duna/core";
 import type { GlyphName } from "@duna/ui/native";
 import type { DunaApiClient } from "../../../mobile-api";
@@ -165,6 +166,60 @@ export function removableShares(
   );
 }
 
+/**
+ * What the owner confirms before removing a player who has not paid: the
+ * share (when the server sent its amount) stays with the owner and is
+ * charged at the deadline the server gave. Pure.
+ */
+export function removeWords(
+  booking: Pick<SharedBooking, "currency" | "shareDeadlineAt" | "timeZone">,
+  share: Pick<SharedShare, "displayName" | "shareMinor">,
+): { readonly title: string; readonly body: string } {
+  const amount =
+    share.shareMinor === undefined
+      ? undefined
+      : formatMoneyMinor(share.shareMinor, booking.currency);
+  const theirs = amount ? `Their ${amount} share` : "Their share";
+  return {
+    title: `Remove ${share.displayName}?`,
+    body: booking.shareDeadlineAt
+      ? `${theirs} stays with you and is charged at ${venueTime(booking.shareDeadlineAt, booking.timeZone)} if nobody pays it.`
+      : `${theirs} stays with you if nobody pays it.`,
+  };
+}
+
+/**
+ * Whether the booking screen offers "Open this match to the public": the
+ * owner of a confirmed booking whose match is not public yet. (The server
+ * decides and refuses in words otherwise.) Pure.
+ */
+export function canOpenToPublic(booking: SharedBooking): boolean {
+  return (
+    booking.viewerRole === "owner" &&
+    booking.bookingStatus === "confirmed" &&
+    booking.match !== undefined &&
+    booking.match.visibility !== "public" &&
+    !booking.openedToPublic
+  );
+}
+
+/**
+ * One of Duna's own open-match rules, as question and answer, for a
+ * confirmation sheet: `held` (when a court is held and released) or
+ * `public` (a private court opened to the public stays booked). The words
+ * are `sharedBookingRules()`'s; none is written here. Pure.
+ */
+export function openMatchRule(
+  which: "held" | "public",
+): { readonly question: string; readonly answer: string } | undefined {
+  const questions =
+    sharedBookingRules().find((section) => section.id === "open-matches")
+      ?.questions ?? [];
+  const pattern =
+    which === "held" ? /held, and when is it released/i : /to the public/i;
+  return questions.find((entry) => pattern.test(entry.question));
+}
+
 /** The primary button's words: the server's label, with its amount. Pure. */
 export function actionLabel(booking: SharedBooking): string {
   const { label, amountMinor } = booking.nextAction;
@@ -277,6 +332,25 @@ export function courtFacts(court: MatchCourt): CourtFacts {
   };
 }
 
+/**
+ * A match nobody is in yet (made a moment ago: no players, no court held):
+ * what its screen says above "Pay your place". Nobody in means the person
+ * looking is not in either; once anyone has paid, the court card and the
+ * match's own page take over. Absent for every other match. Pure.
+ */
+export function newMatchWords(
+  court: MatchCourt | undefined,
+): string | undefined {
+  if (
+    !court ||
+    court.origin !== "open" ||
+    court.state !== "not-held" ||
+    court.confirmedPlayers !== 0
+  )
+    return undefined;
+  return `Nobody is in yet. Every player pays a place to join, you included; it takes ${court.requiredPlayers} players.`;
+}
+
 /** A join request for the person looking at it. Pure. */
 export function requestView(request: JoinRequest): {
   readonly title: string;
@@ -327,33 +401,6 @@ export function orderRequests(
       Number(b.mayDecide) - Number(a.mayDecide) ||
       new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
-}
-
-/** The "Match requests" row in Messages; absent when there are none. Pure. */
-export function requestsThread(requests: readonly JoinRequest[]):
-  | {
-      readonly preview: string;
-      readonly unread: boolean;
-      readonly count: number;
-      readonly at: string;
-    }
-  | undefined {
-  if (requests.length === 0) return undefined;
-  const ordered = orderRequests(requests);
-  const toAnswer = ordered.filter((request) => request.mayDecide);
-  const first = toAnswer[0] ?? ordered[0]!;
-  const view = requestView(first);
-  return {
-    preview:
-      toAnswer.length > 1
-        ? `${toAnswer.length} requests need your answer`
-        : toAnswer.length === 1
-          ? `${first.requester.displayName} asked to join ${first.matchTitle}`
-          : `${view.title}: ${view.status.word}`,
-    unread: toAnswer.length > 0,
-    count: toAnswer.length,
-    at: first.createdAt,
-  };
 }
 
 /**

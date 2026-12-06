@@ -271,6 +271,38 @@ export function deskPayable(share: SplitShare): boolean {
   return share.state === "unpaid";
 }
 
+/**
+ * The one share being recorded at the desk, as the server quoted it for the
+ * person collecting (`operator.sharedBookings.deskShareQuote`).
+ */
+export interface DeskShareQuote {
+  readonly participantId: string;
+  readonly displayName: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+  readonly payable: boolean;
+}
+
+/**
+ * The words of a desk payment's confirmation: "Record $20.00 from Jonah
+ * Kim" once the server has quoted the share, and the player's name alone
+ * until then. The amount is the quote's, never worked out here.
+ */
+export function deskRecordWords(input: {
+  readonly displayName: string;
+  readonly quote?: DeskShareQuote | undefined;
+  readonly format: (amountMinor: number, currency: string) => string;
+}): {
+  readonly line: string;
+  readonly amount?: string;
+} {
+  if (!input.quote) {
+    return { line: `Record ${input.displayName}’s share as paid` };
+  }
+  const amount = input.format(input.quote.amountMinor, input.quote.currency);
+  return { line: `Record ${amount} from ${input.quote.displayName}`, amount };
+}
+
 export const deskMethods = [
   { value: "cash", label: "Cash" },
   { value: "card-at-desk-external", label: "Card, on the club’s own terminal" },

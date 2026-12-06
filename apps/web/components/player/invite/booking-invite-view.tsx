@@ -47,7 +47,29 @@ export function BookingInviteView({
       invite.participant.status === "paid",
   );
   const [status, setStatus] = useState<string>();
+  // The pay button is never silently off: a press leads to what is missing.
+  const [pointed, setPointed] = useState(false);
   const policy = useRef<HTMLDivElement>(null);
+  const policyStep = useRef<HTMLElement>(null);
+  const missing = accepted
+    ? undefined
+    : read
+      ? "Accept the cancellation policy to continue"
+      : "Read the cancellation policy to the end, then accept it, to continue";
+  const pointAtPolicy = () => {
+    setPointed(true);
+    const step = policyStep.current;
+    step?.scrollIntoView({
+      block: "center",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+    const control = read
+      ? step?.querySelector<HTMLElement>('[role="checkbox"]')
+      : policy.current;
+    (control ?? step)?.focus({ preventScroll: true });
+  };
   const hostPaid = invite.participant.shareAmountMinor === 0;
   // Shared payment: the share stays payable, after the game too, until the
   // instant the server gives; after the deadline the owner is charged for it.
@@ -276,7 +298,13 @@ export function BookingInviteView({
         </Notice>
       ) : (
         <>
-          <section aria-labelledby="pp-policy" className="pp-step">
+          <section
+            aria-labelledby="pp-policy"
+            className="pp-step ck-required"
+            data-pointed={pointed && missing ? "" : undefined}
+            ref={policyStep}
+            tabIndex={-1}
+          >
             <h2 className="pp-h2" id="pp-policy">
               {invite.policy.title}
             </h2>
@@ -307,16 +335,24 @@ export function BookingInviteView({
             {!read ? (
               <p className="td-meta">Scroll to the end of the policy first.</p>
             ) : null}
+            {pointed && missing ? (
+              <p className="ck-needed" role="alert">
+                {missing}
+              </p>
+            ) : null}
           </section>
           <div className="pp-submit">
             <Button
-              disabled={!accepted}
-              onClick={accept}
+              aria-describedby="pp-pay-helper"
+              onClick={missing ? pointAtPolicy : accept}
               size="lg"
               variant="primary"
             >
               {hostPaid ? "Accept invitation" : `Pay my share: ${share}`}
             </Button>
+            <p className="td-meta" id="pp-pay-helper">
+              {missing ?? "A confirmation comes next, before anything is paid."}
+            </p>
           </div>
         </>
       )}

@@ -9,14 +9,17 @@
  * words (`serverMessage`) so the screen can show them beside a way forward.
  */
 import {
+  demoCreateOpenMatch,
   demoMarkNoticesRead,
   demoMatchStatus,
   demoJoinRequests,
   demoMySharedBooking,
   demoMySharedBookings,
   demoNudge,
+  demoOpenMatchQuote,
   demoRemovePlayer,
   demoRequestToJoin,
+  demoSharedIds,
   demoSharedNotices,
   demoVoteOnJoinRequest,
 } from "@duna/core/demo/shared-bookings";
@@ -36,6 +39,7 @@ import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
 import { useBillingAddressStep } from "../payments/BillingAddressStep";
 import { usePaymentRunner } from "../payments/use-payments";
+import { PREVIEW_MATCH_CONVERSATION_ID } from "../messages/preview-fixtures";
 import {
   serverMessage,
   type JoinRequest,
@@ -43,6 +47,22 @@ import {
   type SharedBooking,
   type SharedNotice,
 } from "./shared-booking-model";
+
+type SharedClient = NonNullable<
+  ReturnType<typeof usePlayerRuntime>["client"]
+>["player"]["sharedBookings"];
+export type OpenMatchSlot = Parameters<
+  SharedClient["quoteOpenMatch"]["query"]
+>[0];
+export type OpenMatchQuoteResult = Awaited<
+  ReturnType<SharedClient["quoteOpenMatch"]["query"]>
+>;
+export type CreateOpenMatchInput = Parameters<
+  SharedClient["createOpenMatch"]["mutate"]
+>[0];
+export type CreatedOpenMatch = Awaited<
+  ReturnType<SharedClient["createOpenMatch"]["mutate"]>
+>;
 
 export interface SharedBookingsApi {
   /** False in preview builds: fixtures, and no payments. */
@@ -67,6 +87,18 @@ export interface SharedBookingsApi {
   readonly attachCourt: (pickupSessionId: string) => Promise<unknown>;
   readonly notices: () => Promise<readonly SharedNotice[]>;
   readonly markNoticesRead: (noticeIds: readonly string[]) => Promise<unknown>;
+  /** What a place costs, and the hours the court is held and released. */
+  readonly quoteOpenMatch: (
+    slot: OpenMatchSlot,
+  ) => Promise<OpenMatchQuoteResult>;
+  /** The input carries the place price the host saw and its own key. */
+  readonly createOpenMatch: (
+    input: CreateOpenMatchInput,
+  ) => Promise<CreatedOpenMatch>;
+  /** A confirmed private booking's match, listed for anyone to join. */
+  readonly openToPublic: (
+    bookingId: string,
+  ) => Promise<{ readonly pickupSessionId: string; readonly slug: string }>;
 }
 
 // Every loader re-reads when any shared-booking write lands.
@@ -86,6 +118,19 @@ const readVersion = () => version;
 
 /** The fixtures are the server's own demo answers; their shapes match. */
 const fixture = <T>(value: unknown): Promise<T> => Promise.resolve(value as T);
+
+/** Preview only: a demo request that names no conversation gets the preview's. */
+function inPreviewConversation<
+  T extends {
+    readonly pickupSessionId: string;
+    readonly conversationId?: string;
+  },
+>(request: T): T {
+  return request.conversationId ||
+    request.pickupSessionId !== demoSharedIds.match
+    ? request
+    : { ...request, conversationId: PREVIEW_MATCH_CONVERSATION_ID };
+}
 
 export function useSharedBookingsApi(): SharedBookingsApi | undefined {
   const runtime = usePlayerRuntime();
@@ -129,6 +174,10 @@ export function useSharedBookingsApi(): SharedBookingsApi | undefined {
         notices: () => api.notices.query(),
         markNoticesRead: (noticeIds) =>
           api.markNoticesRead.mutate({ noticeIds: [...noticeIds] }),
+        quoteOpenMatch: (slot) => api.quoteOpenMatch.query(slot),
+        createOpenMatch: (input) => api.createOpenMatch.mutate(input),
+        openToPublic: (bookingId) =>
+          api.openToPublic.mutate({ bookingId, idempotencyKey: key() }),
       };
     }
     if (!preview) return undefined;
@@ -140,9 +189,17 @@ export function useSharedBookingsApi(): SharedBookingsApi | undefined {
       nudge: () => fixture(demoNudge()),
       removePlayer: (_bookingId, participantId) =>
         fixture(demoRemovePlayer(participantId)),
-      match: (pickupSessionId) =>
-        fixture(demoMatchStatus(pickupSessionId, now())),
-      joinRequests: () => fixture(demoJoinRequests(now())),
+      // The preview's match has its own conversation in Messages: its
+      // requests carry that conversation, as the server's do.
+      match: (pickupSessionId) => {
+        const status = demoMatchStatus(pickupSessionId, now());
+        return fixture({
+          ...status,
+          joinRequests: status.joinRequests.map(inPreviewConversation),
+        });
+      },
+      joinRequests: () =>
+        fixture(demoJoinRequests(now()).map(inPreviewConversation)),
       requestToJoin: (pickupSessionId) =>
         fixture(demoRequestToJoin(pickupSessionId)),
       vote: (requestId, vote) =>
@@ -150,6 +207,13 @@ export function useSharedBookingsApi(): SharedBookingsApi | undefined {
       attachCourt: () => fixture({ ok: true }),
       notices: () => fixture(demoSharedNotices(now())),
       markNoticesRead: (noticeIds) => fixture(demoMarkNoticesRead(noticeIds)),
+      quoteOpenMatch: (slot) => fixture(demoOpenMatchQuote(slot.format)),
+      createOpenMatch: (input) => fixture(demoCreateOpenMatch(input.format)),
+      openToPublic: () =>
+        fixture({
+          pickupSessionId: demoSharedIds.match,
+          slug: `pickup-${demoSharedIds.match}`,
+        }),
     };
   }, [client, preview]);
 }
@@ -256,6 +320,17 @@ export function useJoinRequests(): Loaded<readonly JoinRequest[]> {
     (api) => api.joinRequests(),
     "requests",
     "player.shared.requests_failed",
+  );
+}
+
+/** The server's quote for an open match at a slot; absent without a slot. */
+export function useOpenMatchQuote(
+  slot: OpenMatchSlot | undefined,
+): Loaded<OpenMatchQuoteResult> {
+  return useLoad(
+    slot ? (api) => api.quoteOpenMatch(slot) : undefined,
+    `open-match-quote:${slot ? JSON.stringify(slot) : ""}`,
+    "player.shared.open_match_quote_failed",
   );
 }
 
