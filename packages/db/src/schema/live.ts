@@ -55,6 +55,8 @@ export const liveNotificationTriggers = [
   // STREAMS-2: to the event's desk staff
   "stream-reported",
   "stream-hidden",
+  // LIVE-FINISH: the schedule was published to players before going live
+  "schedule-published",
 ] as const;
 export const liveNotificationStatuses = [
   "queued",
@@ -161,6 +163,20 @@ export const liveEventState = pgTable(
     communityStreams: varchar("community_streams", { length: 12 })
       .notNull()
       .default("on"),
+    /**
+     * LIVE-FINISH. Whether signed-out visitors see court numbers on the
+     * public pages. Null: the product default (`LIVE_POLICY`). Players and
+     * staff always see courts.
+     */
+    spectatorsSeeCourts: boolean("spectators_see_courts"),
+    /**
+     * LIVE-FINISH. Set by `publishSchedule`: players and the public read the
+     * final draws with their courts and times before the event goes live.
+     */
+    schedulePublishedAt: at("schedule_published_at"),
+    schedulePublishedByPersonId: uuid(
+      "schedule_published_by_person_id",
+    ).references(() => people.id),
     updatedByPersonId: uuid("updated_by_person_id").references(() => people.id),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),

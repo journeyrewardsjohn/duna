@@ -69,11 +69,21 @@ const none: EventActions = {
   finishEvent: false,
   confirmResults: false,
   reopenResults: false,
+  publishSchedule: false,
+  spectatorCourts: false,
+  unpublishEvent: false,
   addNonMember: false,
   prizeAwards: false,
   markPaid: false,
   any: false,
 };
+/** What `sessions:write` adds before the event is live, and while it is. */
+const upcoming = {
+  publishSchedule: true,
+  spectatorCourts: true,
+  unpublishEvent: true,
+};
+const live = { spectatorCourts: true };
 const unnamed = (viewer: Omit<EventViewer, "phase">) => ({
   can: viewer.can,
   scope: viewer.scope,
@@ -110,20 +120,54 @@ describe("event controls per role", () => {
       ).toEqual(none);
   });
 
-  it("offers the front desk only Add a non-member", () => {
-    for (const phase of PHASES)
-      expect(at("front_desk", phase)).toEqual({
-        ...none,
-        addNonMember: true,
-        any: true,
-      });
+  it("offers the front desk Add a non-member, and the schedule and courts controls in their phases", () => {
+    const base = { ...none, addNonMember: true, any: true };
+    expect(at("front_desk", "upcoming")).toEqual({ ...base, ...upcoming });
+    expect(at("front_desk", "live")).toEqual({ ...base, ...live });
+    for (const phase of ["finished", "confirmed", undefined] as const)
+      expect(at("front_desk", phase)).toEqual(base);
     expect(
       eventActions({
         ...SERVER.front_desk!,
         role: "front-desk",
         phase: "live",
       }),
-    ).toEqual({ ...none, addNonMember: true, any: true });
+    ).toEqual({ ...base, ...live });
+  });
+
+  it("offers Publish schedule and Unpublish only before the event is live, to people who may assign courts", () => {
+    for (const role of Object.keys(SERVER))
+      for (const phase of PHASES) {
+        const actions = at(role, phase);
+        const writes =
+          SERVER[role]!.can.assignCourts &&
+          role !== "coach" &&
+          role !== "scorekeeper";
+        expect(actions.publishSchedule).toBe(writes && phase === "upcoming");
+        expect(actions.unpublishEvent).toBe(writes && phase === "upcoming");
+        expect(actions.spectatorCourts).toBe(
+          writes && (phase === "upcoming" || phase === "live"),
+        );
+      }
+  });
+
+  it("a coach and a scorer get no Publish schedule, no courts switch and no Unpublish, even if an answer said they assign courts", () => {
+    for (const role of ["coach", "scorekeeper", "scorer"])
+      for (const phase of PHASES) {
+        const actions = eventActions({
+          can: can(true, true),
+          scope: "all",
+          phase,
+          awardsReturned: true,
+          role,
+        });
+        expect(actions.publishSchedule).toBe(false);
+        expect(actions.spectatorCourts).toBe(false);
+        expect(actions.unpublishEvent).toBe(false);
+      }
+    // As the server answers them, they may not assign courts either.
+    expect(SERVER.coach!.can.assignCourts).toBe(false);
+    expect(SERVER.scorekeeper!.can.assignCourts).toBe(false);
   });
 
   it("offers an accountant only the prize awards, read only", () => {
@@ -144,13 +188,17 @@ describe("event controls per role", () => {
       prizeAwards: true,
       any: true,
     };
-    expect(at("manager", "live")).toEqual({ ...base, finishEvent: true });
+    expect(at("manager", "live")).toEqual({
+      ...base,
+      ...live,
+      finishEvent: true,
+    });
     expect(at("manager", "finished")).toEqual({
       ...base,
       confirmResults: true,
     });
     expect(at("manager", "confirmed")).toEqual(base);
-    expect(at("manager", "upcoming")).toEqual(base);
+    expect(at("manager", "upcoming")).toEqual({ ...base, ...upcoming });
     expect(at("manager", undefined)).toEqual(base);
   });
 
@@ -164,7 +212,12 @@ describe("event controls per role", () => {
       markPaid: true,
       any: true,
     };
-    expect(at("director", "live")).toEqual({ ...base, finishEvent: true });
+    expect(at("director", "live")).toEqual({
+      ...base,
+      ...live,
+      finishEvent: true,
+    });
+    expect(at("director", "upcoming")).toEqual({ ...base, ...upcoming });
     expect(at("director", "finished")).toEqual({
       ...base,
       confirmResults: true,
@@ -182,14 +235,18 @@ describe("event controls per role", () => {
       markPaid: true,
       any: true,
     };
-    expect(at("owner", "live")).toEqual({ ...base, finishEvent: true });
+    expect(at("owner", "live")).toEqual({
+      ...base,
+      ...live,
+      finishEvent: true,
+    });
     expect(at("owner", "finished")).toEqual({
       ...base,
       confirmResults: true,
       reopenResults: true,
     });
     expect(at("owner", "confirmed")).toEqual({ ...base, reopenResults: true });
-    expect(at("owner", "upcoming")).toEqual(base);
+    expect(at("owner", "upcoming")).toEqual({ ...base, ...upcoming });
   });
 
   it("never offers Finish outside a live event or Confirm outside a finished one", () => {

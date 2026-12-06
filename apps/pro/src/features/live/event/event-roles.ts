@@ -25,6 +25,12 @@ export interface EventActions {
   readonly finishEvent: boolean;
   readonly confirmResults: boolean;
   readonly reopenResults: boolean;
+  /** LIVE-FINISH: show courts and times to players before going live. */
+  readonly publishSchedule: boolean;
+  /** LIVE-FINISH: whether signed-out visitors see court numbers. */
+  readonly spectatorCourts: boolean;
+  /** Take a published event with no entries back to a draft. */
+  readonly unpublishEvent: boolean;
   readonly addNonMember: boolean;
   readonly prizeAwards: boolean;
   readonly markPaid: boolean;
@@ -70,6 +76,9 @@ const NONE: EventActions = {
   finishEvent: false,
   confirmResults: false,
   reopenResults: false,
+  publishSchedule: false,
+  spectatorCourts: false,
+  unpublishEvent: false,
   addNonMember: false,
   prizeAwards: false,
   markPaid: false,
@@ -91,6 +100,15 @@ export function eventActions(viewer: EventViewer): EventActions {
     reopenResults:
       role === "owner" &&
       (viewer.phase === "confirmed" || viewer.phase === "finished"),
+    // The three below are `sessions:write`, which is what `assignCourts`
+    // says of this person. The schedule is published (and an event with no
+    // entries unpublished) only before it goes live; courts matter to
+    // spectators until the event is over.
+    publishSchedule: viewer.can.assignCourts && viewer.phase === "upcoming",
+    spectatorCourts:
+      viewer.can.assignCourts &&
+      (viewer.phase === "upcoming" || viewer.phase === "live"),
+    unpublishEvent: viewer.can.assignCourts && viewer.phase === "upcoming",
     addNonMember: viewer.can.assignCourts,
     prizeAwards,
     markPaid:

@@ -1,0 +1,176 @@
+# Design decisions log
+
+The owner's design decisions since Tideline 4.1.1, with the reason behind each,
+so that any person or agent, on any account, works from the same direction. The
+contract is still [`tideline-4.1.1/README.md`](tideline-4.1.1/README.md) with
+[`tideline-5.md`](tideline-5.md) on top; this file records why, and the calls
+those documents do not cover yet.
+
+Quotes are the owner's words. Lines marked **Default (unconfirmed)** are calls
+made while building that the owner has not confirmed: keep them unless the
+owner says otherwise, and do not present them as the owner's.
+
+When the owner decides something new about design, add it here in the same
+change that acts on it.
+
+## Design boards
+
+The boards are claude.ai artifacts, private to the owner's account. Another
+account can open them only if the owner shares them. The app canvases are listed
+in [`tideline-4.1.1/canvases.md`](tideline-4.1.1/canvases.md); the later boards:
+
+| Board                  | Artifact                                                                    | What it decided                                                |
+| ---------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Site board v2          | [3QAJjZazsZ1miy4mqbv3K4](https://claude.ai/artifact/3QAJjZazsZ1miy4mqbv3K4) | White pages, four mesh surfaces, glass, floating action system |
+| Duna Live              | [YJFzgovS1VtET5gRQ1z4Tn](https://claude.ai/artifact/YJFzgovS1VtET5gRQ1z4Tn) | Live tournament: courts, brackets, HQ event desk, Pro scoring  |
+| Duna Outcomes          | [EGobS5xTge6gabsDYdUrSZ](https://claude.ai/artifact/EGobS5xTge6gabsDYdUrSZ) | Win / loss / purchase moments, podium, membership, sharing     |
+| Duna Website           | [3cQ67tRUAvnFTeYPkQrv3w](https://claude.ai/artifact/3cQ67tRUAvnFTeYPkQrv3w) | Public site pages ([`website.md`](website.md))                 |
+| Duna Wallet            | [NnrLyBNsDz6Vys6J7E5XF2](https://claude.ai/artifact/NnrLyBNsDz6Vys6J7E5XF2) | Swipeable card wallet ([`wallet.md`](wallet.md))               |
+| Waypoint 2.1 (Journey) | [M3N4zuDd6Jj3q29XX5yMN8](https://claude.ai/artifact/M3N4zuDd6Jj3q29XX5yMN8) | Reference only. Never copy its brand; never modify it          |
+
+## Brand (Brand Book 2.0, 26 November)
+
+The owner's own brand book supersedes earlier taste calls wherever they differ.
+Its rules are in [`tideline-4.1.1/brand-book.md`](tideline-4.1.1/brand-book.md).
+Follow-ups the same week:
+
+- **Club identity.** Grey initials in a white-bordered square "do not elevate a
+  club's brand". Use the club's mark on a colour it picks, a full-bleed tile it
+  uploads, or a two-character Jost monogram. No white border; pending states
+  never desaturate a club's brand. "Keep Jost instead of a Serif": no serif
+  anywhere.
+- **Brand marks as glyphs stay small.** "The time for example can just be small
+  icons instead of the large Ds." 14 px in chips, 16 inline, 20 in buttons and
+  rows, 24 in navigation, never above 24 px inside a control. Every chip
+  contains its content with padding: test with "10:30 PM".
+- **No decoration that carries no meaning.** "I don't think I like the left side
+  color indicator. Doesn't mean anything to the user." No coloured left edges,
+  no unexplained dots, no text pills like "Golden hour".
+- **The "ball in sand" illustration is gone** ("get rid of this mark
+  universally"). Do not draw a replacement ball.
+- **Map pins** follow Waypoint's zoom pattern (dot, then icon, then icon and
+  label, then photo, then cluster). "Yours" is the inverted pin; Solar only on a
+  live pin. The Map / Satellite switch is one icon button.
+- **Search** is Where · When · What: places plus Duna clubs live with small club
+  avatars; a range date picker with presets; For you, Events, Tournaments,
+  Leagues, Training, Matches, Court rentals.
+
+## Surfaces, gradients and glass (Tideline 5, 29–30 November)
+
+The first site board, on flat Night Court / Salt / Dune grounds, "still feels
+lacking of polish". The second, built on white, gradients and glass, the owner
+loved ("I love it") and asked to extend "to the mobile apps, HQ and the player
+web app", with components that keep "motion, loading states, updating states".
+The rules are in [`tideline-5.md`](tideline-5.md). The ones agents most often
+miss:
+
+- White is the page; colour comes from photography and the four named mesh
+  surfaces (Golden hour, Night court, Tide, First light), one per section.
+- Glass only over a mesh or a washed photograph, never on white.
+- One dark button per view. One large light Jost headline per section, alone.
+- Real photography from `apps/web/public/media/` (provenance in
+  `brand/imagery-log.json`) before anything generated.
+- On phones, a floating action system: round button, floating booking bar,
+  notice pill.
+
+**30 November, on Player screens built before Tideline 5:** "They don't feel on
+brand or polished using our glass effects and gradients etc … I don't like the
+bright blue colors and the icons seem way different than our design system here
+we updated with Duna Live." So:
+
+- The Duna Live screens (`apps/player/src/features/event-day/**`) are the
+  visual reference for native work.
+- No saturated blue grounds: Night court, white, mesh and glass instead.
+- Icons only from the Tideline set Duna Live uses (24 grid, 1.75 stroke, square
+  ends). No stock icons, no emoji.
+- Solar orange only for something live now.
+
+## How the native apps must feel (TestFlight, 28 November)
+
+"Feels very bland and tan everywhere." "Motion and tap and haptics just isn't
+there." "I don't like using stock icons." The owner judges the apps on a real
+phone, by feel. Before calling native work done, check every screen for:
+
+1. Brand grounds (Night court, mesh, white) used as real screen backgrounds, not
+   Salt everywhere.
+2. People shown wherever a roster or identity appears: the signed-in person
+   included, with photos.
+3. Motion and haptics on every primary tap, selection, success and failure,
+   built as Duna motion, not stock.
+4. No choice asked twice (picking a time and then picking it again).
+5. A way back from every screen.
+6. Primary actions where the platform expects them (top right, bottom bar).
+7. No leftover bright blue or old icons on any tab root.
+
+Player-to-player invites open the person's own Messages or WhatsApp with the
+text and link filled in; Duna does not text invitees.
+
+## Motion and celebrations (1–2 December)
+
+The calm rule in `AGENTS.md` (Rise, Rally, Cross; nothing bounces) still governs
+everyday UI. Celebrations are the exception the owner asked for:
+
+> "Let's remove those design rules a bit. We can still have some motion and
+> animation that celebrates. Confetti isn't bouncing per se, but sure, it may be
+> overdone so what else says celebration? Maybe something that looks like the
+> color dust celebrations on color runs? But using our gradient colors and real
+> powder cloud effects that dissipates? … We also may have a 1st, 2nd, 3rd medal
+> concept and how we show places below that."
+
+> "The duna app is cool and well functioning, but I think it needs to have a bit
+> more fun on celebrating matches, outcomes, purchases, etc. in a way that feels
+> on brand … then embed sharing in all outcomes."
+
+- **Moments:** match won and lost, tournament placed (gold, silver, bronze, then
+  places below), league won, making a team, becoming a member (special in
+  its own way), booking and purchase confirmed. Design for 4v4 and
+  6v6 as well as pairs.
+- **The look:** a coloured powder burst in Duna's palette that blooms and
+  dissipates; on a win the ground warms toward Golden hour, on a loss it cools.
+  Content is readable within about 600 ms; the moment plays around it. Reduced
+  motion gets a still.
+- **In code today:** `OutcomeMoment` (web
+  `packages/ui/src/tideline/outcome/`, native `packages/ui/src/native/outcome/`)
+  with kinds `cross`, `rally`, `step-back`, `fall-back` and a sand throw;
+  haptics in `packages/ui/src/native/motion/haptics.tsx`. The powder burst,
+  podium, membership moment and share card are not built yet.
+- **Default (unconfirmed):** share leads on a win, is a quiet icon on a loss, and
+  is absent on failures and payments; confirmed results only; rating on a share
+  card is off by default; no money or health data on cards; juniors are first
+  name and initial, no photo, no rating; no sound.
+
+## Duna Live (30 November)
+
+- Picks are on for amateur events labelled competitive, and off for junior
+  matches.
+- Streams may be added by the players in the match, the club, or Duna Premium
+  members; anyone else's is labelled "Fan video" with lower priority. Fan videos
+  on junior matches only from a Duna Premium member. Allowed hosts: YouTube,
+  Cloudflare Stream, Vimeo, volleyballworld.com, avp.com, plus a super-admin
+  allow-list. Details in [`duna-live-streams.md`](duna-live-streams.md).
+- **Default (unconfirmed):** no odds or predictions on public player pages;
+  Duna proposes court changes and the director approves.
+
+## HQ
+
+- HQ stays on white. Setup must be "much simpler" and agent-ready: every setup
+  screen is a Tideline / UI SDK form that the operator or Ask Duna can fill, with
+  Ask Duna staging values and a person saving.
+- Keep the Mapbox satellite layout studio for outdoor facilities ("our layout
+  screens were even cooler"): simplify the chrome around the map, never the map.
+- In anything a club operator sees, infrastructure vendors are not named: say
+  "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
+
+## How to work
+
+- **Rewrite, don't preserve.** "Get rid of the legacy rules all together and
+  re-write them entirely for our new system." Rebuild a screen on Tideline and
+  delete its old code and styles in the same change. Add a check only when it
+  catches a real risk that CI, the persona journeys or looking at the result
+  would not.
+- **A broken ambitious feature gets rebuilt, not dropped.** When the owner says
+  something "never worked properly", rebuild it so it works and goes further;
+  manual controls are an addition, never the substitute.
+- **Look before you approve.** Correct-but-flat screens approved from
+  simulators with demo data are what the owner rejected. Look at the real
+  screen, at phone size, before calling design work done.

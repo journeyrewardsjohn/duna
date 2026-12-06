@@ -18,7 +18,9 @@ export type LiveNoticeTrigger =
   /** STREAMS-2, to the event's desk staff: a stream was reported. */
   | "stream-reported"
   /** STREAMS-2, to the event's desk staff: enough reports hid a stream. */
-  | "stream-hidden";
+  | "stream-hidden"
+  /** LIVE-FINISH: the club published the schedule before going live. */
+  | "schedule-published";
 
 /**
  * Notices to the club's own staff: they also reach the Pro app. A reported
@@ -115,6 +117,11 @@ export function liveNoticeCopy(facts: LiveNoticeFacts): {
         return {
           title: facts.eventTitle,
           body: "Pools and match times are live. Open your day for your matches.",
+        };
+      case "schedule-published":
+        return {
+          title: facts.eventTitle,
+          body: "The schedule is out. Open your day for your courts and match times.",
         };
       case "up-soon":
         return {

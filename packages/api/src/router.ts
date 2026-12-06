@@ -55,6 +55,7 @@ import { demoOrganizationStorefront } from "@duna/core/demo/storefront";
 import { demoTournamentCompetition } from "@duna/core/demo/tournament";
 import {
   COURT_SURFACE_IDS,
+  ticketSalesWindowProblem,
   withEventLifecycle,
   type EventSummary,
 } from "@duna/core";
@@ -1267,10 +1268,17 @@ const eventDraftTicketSchema = z
     approvalRequired: z.boolean(),
     availableOnline: z.boolean(),
     availableInPerson: z.boolean(),
+    /** Wall times in the event's zone ("2026-08-01T09:00"); both optional. */
+    localSalesStartsAt: z.string().min(16).max(16).optional(),
+    localSalesEndsAt: z.string().min(16).max(16).optional(),
   })
   .refine(
     (ticket) => ticket.availableOnline || ticket.availableInPerson,
     "Choose at least one ticket channel.",
+  )
+  .refine(
+    (ticket) => !ticketSalesWindowProblem(ticket),
+    "Ticket sales must end after they start.",
   );
 
 const eventDraftFeatureSchema = z.object({

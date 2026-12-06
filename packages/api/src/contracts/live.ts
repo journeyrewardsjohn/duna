@@ -291,6 +291,14 @@ export const liveEventRefSchema = z.object({
    * placings are stored (`public.live.finalResults`).
    */
   phase: z.enum(["upcoming", "live", "finished", "confirmed"]).optional(),
+  /**
+   * LIVE-FINISH. Whether this reader is shown courts. False only for a
+   * signed-out visitor when the club shows courts to players alone; the
+   * desk's copy is the club's setting for spectators.
+   */
+  courtsShown: z.boolean().optional(),
+  /** LIVE-FINISH. The schedule was published before the event went live. */
+  schedulePublishedAt: z.string().optional(),
 });
 
 const dayEntry = z.object({
@@ -671,6 +679,59 @@ export const liveAutoAssignInputSchema = z.object({
 });
 export const liveAutoAssignSchema = z.object({ autoAssignCourts: z.boolean() });
 
+/** LIVE-FINISH. Whether signed-out visitors see court numbers at this event. */
+export const liveSpectatorCourtsInputSchema = z.object({
+  sessionId: id,
+  visible: z.boolean(),
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+export const liveSpectatorCourtsSchema = z.object({
+  spectatorsSeeCourts: z.boolean(),
+});
+
+/**
+ * LIVE-FINISH. Publishing the schedule before going live: what would be
+ * shown, who is told and what still blocks it. Reading it changes nothing.
+ */
+export const livePublishSchedulePreviewInputSchema = z.object({
+  sessionId: id,
+});
+export const livePublishSchedulePreviewSchema = z.object({
+  phase: z.enum(["upcoming", "live", "finished", "confirmed"]),
+  publishedAt: z.string().optional(),
+  divisions: z.array(
+    z.object({
+      id,
+      name: z.string(),
+      matches: z.number().int().nonnegative(),
+      scheduled: z.number().int().nonnegative(),
+      withCourt: z.number().int().nonnegative(),
+    }),
+  ),
+  /** Each a short sentence naming what is missing, in the server's words. */
+  blockers: z.array(z.string()),
+  /** Entered players (and verified guardians of juniors) who would be told. */
+  peopleTold: z.number().int().nonnegative(),
+  canPublish: z.boolean(),
+  previewHash: z.string(),
+});
+export const livePublishScheduleInputSchema = z.object({
+  sessionId: id,
+  previewHash: z.string().min(8).max(128),
+  confirmed: z.literal(true),
+  idempotencyKey,
+});
+export const livePublishScheduleSchema = z.object({
+  publishedAt: z.string(),
+  alreadyPublished: z.boolean(),
+  notices: z.object({
+    sent: z.number().int().nonnegative(),
+    notConfigured: z.number().int().nonnegative(),
+    skipped: z.number().int().nonnegative(),
+  }),
+});
+
 export const liveCallInputSchema = z.object({
   matchId: id,
   confirmed: z.literal(true),
@@ -714,6 +775,11 @@ export const liveMessageEntrantsInputSchema = z.object({
   sessionId: id,
   /** One division only; omit for everyone entered in the event. */
   divisionId: id.optional(),
+  /**
+   * LIVE-FINISH. Only these teams of the event (for example the teams not
+   * checked in). The Send review then reaches their players alone.
+   */
+  teamIds: z.array(id).min(1).max(64).optional(),
   text: z.string().trim().min(1).max(4000),
   /** A court or time change is `operational`: not held by quiet hours. */
   kind: z.enum(["conversation", "operational"]).default("conversation"),

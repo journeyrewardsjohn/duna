@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   currentStage,
+  eventMoreItems,
   eventStages,
   goLiveNotifies,
   publishRestates,
+  publishScheduleWords,
+  scheduleDivisionWords,
+  schedulePublishedWords,
   STAGE_ORDER,
   stageIds,
   type StageDivision,
@@ -323,5 +327,184 @@ describe("finishing, confirming, reopening and unpublishing (H-LIVE-2)", () => {
     expect(eventStages(input({ ...nobody, canChange: false })).more).toEqual(
       [],
     );
+  });
+});
+
+describe("publishing the schedule before going live", () => {
+  const ready = {
+    status: "published",
+    registrationClosed: true,
+    divisions: [division(scheduled)],
+  };
+
+  it("is offered once the event is scheduled, and Go live stays the next action", () => {
+    const view = eventStages(input(ready));
+    expect(view.current).toBe("scheduled");
+    expect(view.action).toEqual({ kind: "go-live" });
+    expect(view.more).toEqual(["publish-schedule"]);
+    expect(view.undo.words).toContain("publish the schedule");
+    // Not before every match has a court and a time, and not once live.
+    expect(
+      eventStages(input({ ...ready, divisions: [division(seeded)] })).more,
+    ).toEqual([]);
+    expect(
+      eventStages(
+        input({
+          ...ready,
+          status: "live",
+          divisions: [division({ ...scheduled, live: true })],
+        }),
+      ).more,
+    ).toEqual([]);
+  });
+
+  it("is not offered to a role that can't change the event", () => {
+    expect(eventStages(input({ ...ready, canChange: false })).more).toEqual([]);
+  });
+
+  it("once published, the header says so and it can't be undone", () => {
+    const at = "2026-12-05T14:00:00.000Z";
+    const view = eventStages(input({ ...ready, schedulePublishedAt: at }));
+    expect(view.schedulePublishedAt).toBe(at);
+    expect(view.more).toEqual([]);
+    expect(view.action).toEqual({ kind: "go-live" });
+    expect(view.undo.possible).toBe(false);
+    expect(view.undo.words).toContain("each entered player was told once");
+    expect(
+      view.stages.find((stage) => stage.id === "scheduled")?.detail,
+    ).toContain("The schedule is published");
+  });
+
+  it("says the counts per division as the server gave them", () => {
+    const row = { id: "d1", name: "Men's Open" };
+    expect(
+      scheduleDivisionWords({
+        ...row,
+        matches: 12,
+        scheduled: 12,
+        withCourt: 12,
+      }),
+    ).toBe("12 matches · all with a time · all with a court");
+    expect(
+      scheduleDivisionWords({
+        ...row,
+        matches: 12,
+        scheduled: 9,
+        withCourt: 4,
+      }),
+    ).toBe("12 matches · 9 with a time · 4 with a court");
+    expect(
+      scheduleDivisionWords({ ...row, matches: 0, scheduled: 0, withCourt: 0 }),
+    ).toBe("No matches yet");
+  });
+
+  it("says who is told, and why it can't be published", () => {
+    const preview = {
+      phase: "upcoming" as const,
+      divisions: [],
+      blockers: [],
+      peopleTold: 96,
+      canPublish: true,
+    };
+    const words = publishScheduleWords(preview);
+    expect(words.state).toBe("ready");
+    expect(words.told).toContain("96 people are told once");
+    expect(words.sees).toContain("Spectators see court numbers");
+    expect(publishScheduleWords({ ...preview, peopleTold: 0 }).told).toBe(
+      "Nobody is entered, so nobody is told.",
+    );
+    expect(
+      publishScheduleWords({
+        ...preview,
+        canPublish: false,
+        blockers: ["Men's Open: schedule all 12 matches (9 ready)."],
+      }).state,
+    ).toBe("blocked");
+    expect(
+      publishScheduleWords({ ...preview, phase: "live", canPublish: false })
+        .state,
+    ).toBe("live");
+    expect(
+      publishScheduleWords({
+        ...preview,
+        publishedAt: "2026-12-05T14:00:00.000Z",
+        canPublish: false,
+      }).state,
+    ).toBe("published");
+  });
+
+  it("says what was sent, and what was only recorded", () => {
+    expect(
+      schedulePublishedWords({
+        alreadyPublished: false,
+        notices: { sent: 90, notConfigured: 6, skipped: 0 },
+      }),
+    ).toBe(
+      "The schedule is published. 90 notices sent. 6 recorded only: phone notifications aren't available for your club yet.",
+    );
+    expect(
+      schedulePublishedWords({
+        alreadyPublished: true,
+        notices: { sent: 0, notConfigured: 0, skipped: 0 },
+      }),
+    ).toContain("already published");
+  });
+});
+
+describe("the same steps from a menu", () => {
+  const liveNow = {
+    status: "live",
+    registrationClosed: true,
+    phase: "live" as const,
+    divisions: [division({ ...scheduled, live: true })],
+  };
+
+  it("offers what the header offers, to the roles the header offers it to", () => {
+    expect(eventMoreItems(undefined)).toEqual([]);
+    expect(
+      eventMoreItems(eventStages(input({ ...liveNow, canResults: true }))),
+    ).toEqual(["finish"]);
+    // A role that may not record results has nothing to finish.
+    expect(eventMoreItems(eventStages(input(liveNow)))).toEqual([]);
+    expect(
+      eventMoreItems(
+        eventStages(input({ ...liveNow, phase: "finished", canResults: true })),
+      ),
+    ).toEqual(["confirm"]);
+    expect(
+      eventMoreItems(
+        eventStages(
+          input({
+            ...liveNow,
+            status: "completed",
+            phase: "confirmed",
+            canReopen: true,
+          }),
+        ),
+      ),
+    ).toEqual(["reopen"]);
+    expect(
+      eventMoreItems(
+        eventStages(
+          input({
+            status: "published",
+            players: 0,
+            entries: 0,
+            divisions: [division({ confirmed: 0 })],
+          }),
+        ),
+      ),
+    ).toEqual(["unpublish"]);
+    expect(
+      eventMoreItems(
+        eventStages(
+          input({
+            status: "published",
+            registrationClosed: true,
+            divisions: [division(scheduled)],
+          }),
+        ),
+      ),
+    ).toEqual(["publish-schedule"]);
   });
 });

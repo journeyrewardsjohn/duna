@@ -5,7 +5,11 @@
  * stated that the server did not publish, and a membership is named, never
  * priced.
  */
-import { formatMoney } from "@duna/core";
+import {
+  formatMoney,
+  ticketSalesState,
+  type TicketSalesState,
+} from "@duna/core";
 import { ordinal } from "./live-model";
 import type {
   LiveDivisionPrize,
@@ -34,6 +38,46 @@ export function finishedLead(phase: LivePhase | undefined): string | undefined {
     return "The results are confirmed and final.";
   }
   return undefined;
+}
+
+/**
+ * One sentence for an event whose schedule is out before it goes live
+ * (LIVE-FINISH): courts and times can be read, and may still move.
+ */
+export function scheduleLead(
+  event:
+    | { readonly phase?: LivePhase; readonly schedulePublishedAt?: string }
+    | undefined,
+): string | undefined {
+  if (!event?.schedulePublishedAt || event.phase !== "upcoming")
+    return undefined;
+  return "The schedule is out: courts and match times are on this page. They can still change before play starts.";
+}
+
+/**
+ * A ticket's sales window in words, by the rule checkout enforces
+ * (`ticketSalesState`). Nothing for a ticket that is simply on sale.
+ */
+export function ticketSalesWords(
+  ticket: { readonly salesStartsAt?: string; readonly salesEndsAt?: string },
+  now: Date,
+  timeZone: string,
+): { readonly state: TicketSalesState; readonly words?: string } {
+  const state = ticketSalesState(ticket, now);
+  const when = (iso: string) =>
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(iso));
+  if (state === "ended") return { state, words: "Sales ended" };
+  if (state === "not-yet")
+    return { state, words: `On sale ${when(ticket.salesStartsAt!)}` };
+  return ticket.salesEndsAt
+    ? { state, words: `On sale until ${when(ticket.salesEndsAt)}` }
+    : { state };
 }
 
 function listWords(names: readonly string[]): string {

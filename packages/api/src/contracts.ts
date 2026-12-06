@@ -354,6 +354,9 @@ export const eventTicketSummarySchema = z.object({
   approvalRequired: z.boolean(),
   availableOnline: z.boolean(),
   availableInPerson: z.boolean(),
+  /** The sales window, when set: ISO instants. Absent: until the event. */
+  salesStartsAt: z.string().optional(),
+  salesEndsAt: z.string().optional(),
 });
 export const eventMediaSchema = z.object({
   id: z.string(),
@@ -521,6 +524,9 @@ export const eventDraftEditorSchema = z.object({
         approvalRequired: z.boolean(),
         availableOnline: z.boolean(),
         availableInPerson: z.boolean(),
+        /** The sales window as wall times in the event's zone, when set. */
+        localSalesStartsAt: z.string().optional(),
+        localSalesEndsAt: z.string().optional(),
         soldCount: z.number().int().nonnegative(),
         activeTicketCount: z.number().int().nonnegative(),
         hasHistory: z.boolean(),

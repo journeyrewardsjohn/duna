@@ -3,7 +3,8 @@
  * event's rule and each division's override), who may keep score, and prize
  * money per division. Pure: the draft's shape, what is still wrong with it,
  * the sentences the steps and the review show, and what each save sends to
- * `operator.live.setEntryAccess`, `setScoreAccess` and `setDivisionPrizes`.
+ * `operator.live.setEntryAccess`, `setScoreAccess`, `setDivisionPrizes` and
+ * (LIVE-FINISH) `setSpectatorCourts`.
  *
  * Money: a fixed prize is an amount the person types. The prize pool, the
  * amount per place of a percentage prize and "projected at N entries" are
@@ -50,6 +51,11 @@ export interface StudioLive {
   readonly scoreAccess: ScoreAccess;
   /** STREAMS. Absent in a draft made before streams: read as "on". */
   readonly streams?: StreamSetting;
+  /**
+   * LIVE-FINISH. Whether signed-out visitors see court numbers. Absent in a
+   * draft made before the setting: read as the server's default, shown.
+   */
+  readonly spectatorCourts?: boolean;
   readonly entry: StudioEntryRule;
   /** By the division's key in the draft. */
   readonly divisions: Readonly<Record<string, StudioLiveDivision>>;
@@ -80,6 +86,16 @@ export const liveOf = (draft: { readonly live?: StudioLive }): StudioLive =>
 /** Who may add streams, as the draft holds it (the server's default: on). */
 export const streamsOf = (live: StudioLive): StreamSetting =>
   live.streams ?? "on";
+
+/** Whether spectators see court numbers, as the draft holds it (default: yes). */
+export const spectatorCourtsOf = (live: StudioLive): boolean =>
+  live.spectatorCourts ?? true;
+
+/** What the choice does, in the one sentence every surface uses. */
+export const spectatorCourtsWords = (visible: boolean): string =>
+  visible
+    ? "Signed-out visitors will see court numbers. Players and staff always do."
+    : "Signed-out visitors won't see court numbers. Players and staff always do.";
 
 export const divisionLive = (
   live: StudioLive,
@@ -244,6 +260,7 @@ export function prizeFromServer(saved: {
 export function liveFromServer(input: {
   readonly scoreAccess: ScoreAccess;
   readonly streams?: StreamSetting;
+  readonly spectatorCourts?: boolean;
   readonly entry: {
     readonly event: Omit<StudioEntryRule, "tierIds"> & {
       readonly tierIds: readonly string[];
@@ -267,6 +284,9 @@ export function liveFromServer(input: {
   return {
     scoreAccess: input.scoreAccess,
     streams: input.streams ?? "on",
+    ...(input.spectatorCourts !== undefined
+      ? { spectatorCourts: input.spectatorCourts }
+      : {}),
     entry: rule(input.entry.event),
     divisions: Object.fromEntries(
       input.divisions.flatMap((division) => {
@@ -306,6 +326,7 @@ export const samePrize = (a: StudioPrize, b: StudioPrize) =>
 export interface LiveChanges {
   readonly scoreAccess?: ScoreAccess;
   readonly streams?: StreamSetting;
+  readonly spectatorCourts?: boolean;
   readonly entry?: StudioEntryRule;
   readonly divisions: readonly {
     readonly key: string;
@@ -343,6 +364,9 @@ export function liveChanges(input: {
     ...(streamsOf(live) !== streamsOf(saved)
       ? { streams: streamsOf(live) }
       : {}),
+    ...(spectatorCourtsOf(live) !== spectatorCourtsOf(saved)
+      ? { spectatorCourts: spectatorCourtsOf(live) }
+      : {}),
     ...(sameRule(live.entry, saved.entry) ? {} : { entry: live.entry }),
     divisions: input.divisions.flatMap((division) => {
       if (!division.id) return [];
@@ -371,6 +395,7 @@ export function liveChanges(input: {
 export const hasLiveChanges = (changes: LiveChanges) =>
   changes.scoreAccess !== undefined ||
   changes.streams !== undefined ||
+  changes.spectatorCourts !== undefined ||
   changes.entry !== undefined ||
   changes.divisions.length > 0;
 
@@ -484,6 +509,15 @@ export function liveReview(input: {
     step: "registration",
     field: "live.streams",
     words: `Streams on matches: ${streamSettingWords(streamsOf(live))}.`,
+  });
+  lines.push({
+    id: "live.spectatorCourts",
+    state: "ready",
+    step: "registration",
+    field: "live.spectatorCourts",
+    words: spectatorCourtsOf(live)
+      ? "Spectators see court numbers."
+      : "Spectators don't see court numbers: only players, guardians and staff do.",
   });
   input.divisions.forEach((division, index) => {
     const prize = prizeOf(live, division.key);

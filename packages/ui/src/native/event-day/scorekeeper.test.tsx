@@ -42,6 +42,7 @@ import { useScorekeeper, type Scorekeeper } from "./use-scorekeeper";
 type Event =
   | { id: string; type: "match-started" }
   | { id: string; type: "rally-won"; winner: ScoreSide }
+  | { id: string; type: "timeout"; team: ScoreSide }
   | { id: string; type: "undo"; targetEventId: string }
   | { id: string; type: "set-score-recorded"; final: true }
   | { id: string; type: "match-forfeited"; winner: ScoreSide };
@@ -65,9 +66,12 @@ const engine: ScoreEngine<Event, Format> = {
     const won = { A: 0, B: 0 };
     let winner: ScoreSide | undefined;
     let forfeit = false;
+    const timeouts = { A: 0, B: 0 };
     const close = (side: ScoreSide) => {
       sets.at(-1)!.winner = side;
       won[side] += 1;
+      timeouts.A = 0;
+      timeouts.B = 0;
       if (won[side] >= format.sets) winner = side;
       else sets.push({ a: 0, b: 0 });
     };
@@ -80,6 +84,8 @@ const engine: ScoreEngine<Event, Format> = {
         const lead = Math.abs(set.a - set.b);
         if (Math.max(set.a, set.b) >= format.target && lead >= 2)
           close(set.a > set.b ? "A" : "B");
+      } else if (event.type === "timeout") {
+        if (timeouts[event.team] < 1) timeouts[event.team] += 1;
       } else if (event.type === "set-score-recorded" && set.a !== set.b) {
         close(set.a > set.b ? "A" : "B");
       } else if (event.type === "match-forfeited") {
@@ -94,9 +100,12 @@ const engine: ScoreEngine<Event, Format> = {
       setsWon: won,
       serving: "A",
       ...(winner ? { winner } : {}),
+      timeouts,
     };
   },
   point: (winner, id) => ({ id, type: "rally-won", winner }),
+  timeout: (team, id) => ({ id, type: "timeout", team }),
+  timeoutsPerSet: () => 1,
   undo(events, id) {
     const undone = new Set(
       events.flatMap((event) =>
@@ -105,7 +114,11 @@ const engine: ScoreEngine<Event, Format> = {
     );
     const target = [...events]
       .reverse()
-      .find((event) => event.type === "rally-won" && !undone.has(event.id));
+      .find(
+        (event) =>
+          (event.type === "rally-won" || event.type === "timeout") &&
+          !undone.has(event.id),
+      );
     return target ? { id, type: "undo", targetEventId: target.id } : undefined;
   },
 };
@@ -524,6 +537,60 @@ describe("useScorekeeper", () => {
     view.unmount();
   });
 
+  it("a timeout goes through the queue, is counted for the set, and Undo takes it back", async () => {
+    const api = server();
+    const view = mount(api);
+    await view.settle();
+    expect(view.sheet().timeouts).toEqual({
+      allowed: 1,
+      taken: [0, 0],
+      left: [1, 1],
+    });
+    act(() => view.sheet().timeout("B"));
+    // Shown at once, before the server answers.
+    expect(view.sheet().timeouts?.taken).toEqual([0, 1]);
+    expect(view.sheet().score.points).toEqual([0, 0]);
+    await view.settle();
+    expect(api.control.log().at(-1)).toMatchObject({
+      type: "timeout",
+      team: "B",
+    });
+    // The allowance is spent: a second tap queues nothing.
+    act(() => view.sheet().timeout("B"));
+    await view.settle();
+    expect(api.control.log()).toHaveLength(2);
+    expect(view.sheet().canUndo).toBe(true);
+    act(() => view.sheet().undo());
+    await view.settle();
+    expect(view.sheet().timeouts?.taken).toEqual([0, 0]);
+    expect(api.control.log().at(-1)?.type).toBe("undo");
+    view.unmount();
+  });
+
+  it("a timeout entered without signal waits on the phone and is sent in order", async () => {
+    const api = server();
+    const view = mount(api);
+    await view.settle();
+    api.control.offline(true);
+    act(() => view.sheet().point("A"));
+    act(() => view.sheet().timeout("A"));
+    act(() => view.sheet().point("B"));
+    await view.settle();
+    expect(view.sheet().unsent).toBe(3);
+    expect(view.sheet().timeouts?.taken).toEqual([1, 0]);
+    api.control.offline(false);
+    act(() => view.sheet().sendNow());
+    await view.settle();
+    expect(view.sheet().unsent).toBe(0);
+    expect(
+      api.control
+        .log()
+        .slice(1)
+        .map((event) => event.type),
+    ).toEqual(["rally-won", "timeout", "rally-won"]);
+    view.unmount();
+  });
+
   it("keeps points without signal, says so, and sends them when it returns", async () => {
     const api = server();
     const view = mount(api);
@@ -713,6 +780,43 @@ describe("ScoreSheet", () => {
     await view.settle();
     expect(view.haptics.notification).toHaveBeenCalledWith("success");
     expect(view.node("score-final")).toBeDefined();
+    act(() => view.renderer.unmount());
+  });
+
+  it("has a Timeout control per team, said in words, that Undo takes back", async () => {
+    const api = server();
+    const view = show(api);
+    await view.settle();
+    const control = view.node("score-timeout-B")!;
+    expect(control.props.accessibilityRole).toBe("button");
+    expect(control.props.accessibilityLabel).toBe(
+      "Timeout for Stone / Reyes. None taken this set, 1 left.",
+    );
+    expect(control.props.accessibilityState).toEqual({ disabled: false });
+    act(() => control.props.onPress());
+    await view.settle();
+    expect(api.control.log().at(-1)).toMatchObject({
+      type: "timeout",
+      team: "B",
+    });
+    const spent = view.node("score-timeout-B")!;
+    expect(spent.props.accessibilityLabel).toBe(
+      "Timeout for Stone / Reyes. 1 of 1 taken this set, none left.",
+    );
+    expect(spent.props.accessibilityState).toEqual({ disabled: true });
+    // The other team's allowance is its own.
+    expect(view.node("score-timeout-A")!.props.accessibilityLabel).toBe(
+      "Timeout for Ortega / Lim. None taken this set, 1 left.",
+    );
+    // The sheet's own button: its hint becomes the control's accessibility hint.
+    expect(view.node("score-undo")!.props.hint).toBe(
+      "Takes back the last point or timeout",
+    );
+    act(() => view.node("score-undo")!.props.onPress());
+    await view.settle();
+    expect(view.node("score-timeout-B")!.props.accessibilityLabel).toBe(
+      "Timeout for Stone / Reyes. None taken this set, 1 left.",
+    );
     act(() => view.renderer.unmount());
   });
 

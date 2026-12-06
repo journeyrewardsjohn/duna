@@ -114,7 +114,8 @@ test.describe("Event-day desk", () => {
     await waitForHydration(page);
     const courts = page.getByRole("region", { name: /^Courts/ });
     await expect(courts.getByRole("button")).toHaveCount(16);
-    await expect(courts).toContainText("4 live, 2 up next, 10 open");
+    // The demo club's desk marks one up-next court as delayed (LIVE-FINISH).
+    await expect(courts).toContainText("4 live, 1 up next, 10 open, 1 delayed");
     // Money is nowhere on the desk, the header included, even for the owner.
     await expect(page.locator(".ev")).not.toContainText(/\$\d/);
     await expect(page.locator(".ev")).not.toContainText("Net");

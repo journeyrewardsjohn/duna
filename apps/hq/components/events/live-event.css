@@ -591,6 +591,94 @@
       }
     }
 
+    /* ---------- LIVE-FINISH: publishing, the More menus, scoring from the desk ---------- */
+    .ev-stage__published {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      color: var(--td-positive);
+      font: var(--td-type-meta);
+    }
+
+    .ev-row[data-menu] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .ev-row[data-menu][data-live] {
+      background: var(--td-live-wash);
+    }
+
+    .ev-row__more {
+      margin-inline-end: var(--td-space-2);
+    }
+
+    .ev-desk__finalscore {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-field);
+      min-width: 0;
+    }
+
+    .ev-desk__finalscore > .ev-desk__h {
+      margin: 0;
+    }
+
+    .ev-desk__finalscore > .td-btn {
+      justify-self: start;
+    }
+
+    /* One large target per team: the name, its points, and what a tap does. */
+    .ev-scoring__points-in .ev-scoring__point {
+      min-height: 96px;
+      padding-block: var(--td-space-3);
+    }
+
+    .ev-scoring__point .td-btn__label {
+      display: grid;
+      justify-items: center;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .ev-scoring__team {
+      font: var(--td-type-label);
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+
+    .ev-scoring__figure {
+      font: var(--td-type-heading-24);
+      font-family: var(--td-font-numeric);
+    }
+
+    .ev-scoring__hint {
+      color: var(--td-text-2);
+      font: var(--td-type-micro);
+    }
+
+    .ev-scoring__points-in .ev-scoring__timeout {
+      min-height: var(--td-size-target);
+      padding-block: var(--td-space-2);
+      border: 1px solid var(--td-line);
+    }
+
+    .ev-setup__switch {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .ev-desk__stateline {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
     /* ---------- the component gallery's specimens (development only) ---------- */
     .ev-live-specimen__grid {
       display: grid;

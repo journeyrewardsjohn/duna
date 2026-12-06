@@ -58,6 +58,12 @@ import {
   liveMatchEventSchema,
   liveMessageEntrantsInputSchema,
   liveMessageEntrantsSchema,
+  livePublishScheduleInputSchema,
+  livePublishSchedulePreviewInputSchema,
+  livePublishSchedulePreviewSchema,
+  livePublishScheduleSchema,
+  liveSpectatorCourtsInputSchema,
+  liveSpectatorCourtsSchema,
   liveOpenCallInputSchema,
   liveOpenCallSchema,
   liveOperatorPlayersInputSchema,
@@ -101,6 +107,8 @@ import {
   ownedDivision,
   previewDivisionFee,
   previewMatchResult,
+  publishSchedule,
+  publishSchedulePreview,
   queueMatchNotice,
   queueScheduleNotices,
   queueUpSoon,
@@ -108,6 +116,7 @@ import {
   searchEventPlayers,
   searchOperatorPlayers,
   setAutoAssign,
+  setSpectatorCourts,
   setHideFromEventSearch,
   settleAfterResult,
   writeContext,
@@ -510,6 +519,59 @@ export const liveOperatorRouter = router({
           }),
       );
     }),
+  /** Whether signed-out visitors see court numbers at this event. */
+  setSpectatorCourts: manage
+    .input(liveSpectatorCourtsInputSchema)
+    .output(liveSpectatorCourtsSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData()) return { spectatorsSeeCourts: input.visible };
+      return idempotent(
+        ctx,
+        "operator.live.setSpectatorCourts",
+        input.idempotencyKey,
+        input,
+        () =>
+          setSpectatorCourts({
+            ...writeContext(ctx),
+            sessionId: input.sessionId,
+            visible: input.visible,
+          }),
+      );
+    }),
+  /** What publishing the schedule would show, who is told, what blocks it. */
+  publishSchedulePreview: read
+    .input(livePublishSchedulePreviewInputSchema)
+    .output(livePublishSchedulePreviewSchema)
+    .query(({ input, ctx }) =>
+      guardedLive(async () =>
+        usesDemoData()
+          ? liveDemo.publishSchedulePreview(input)
+          : publishSchedulePreview({
+              organizationId: ctx.organizationId,
+              sessionId: input.sessionId,
+            }),
+      ),
+    ),
+  /** Show courts and times to players before going live; tells each once. */
+  publishSchedule: manage
+    .input(livePublishScheduleInputSchema)
+    .output(livePublishScheduleSchema)
+    .mutation(({ input, ctx }) => {
+      if (usesDemoData())
+        return guardedLive(async () => liveDemo.publishSchedule(input));
+      return idempotent(
+        ctx,
+        "operator.live.publishSchedule",
+        input.idempotencyKey,
+        input,
+        () =>
+          publishSchedule({
+            ...writeContext(ctx),
+            sessionId: input.sessionId,
+            previewHash: input.previewHash,
+          }),
+      );
+    }),
   /** A person calls both teams to the court; records who was called. */
   callTeamsToCourt: manage
     .input(liveCallInputSchema)
@@ -577,6 +639,7 @@ export const liveOperatorRouter = router({
                 organizationId: ctx.organizationId,
                 sessionId: input.sessionId,
                 ...(input.divisionId ? { divisionId: input.divisionId } : {}),
+                ...(input.teamIds ? { teamIds: input.teamIds } : {}),
                 text: input.text,
                 kind: input.kind,
                 requestId: ctx.requestId,

@@ -4,6 +4,8 @@ import {
   expireTeamClaim,
   promoteWaitlist,
   scanTicket,
+  ticketSalesState,
+  ticketSalesWindowProblem,
   validateTicketTypePolicy,
   type TeamClaimState,
 } from "./ticketing";
@@ -129,5 +131,79 @@ describe("events and ticketing state machines", () => {
       },
       { id: "c", position: 3, status: "waiting" },
     ]);
+  });
+});
+
+describe("a ticket's sales window", () => {
+  it("is optional at both ends", () => {
+    expect(ticketSalesWindowProblem({})).toBeUndefined();
+    expect(
+      ticketSalesWindowProblem({ localSalesStartsAt: "2026-08-01T09:00" }),
+    ).toBeUndefined();
+    expect(
+      ticketSalesWindowProblem({ localSalesEndsAt: "2026-08-01T09:00" }),
+    ).toBeUndefined();
+  });
+
+  it("must end after it starts", () => {
+    expect(
+      ticketSalesWindowProblem({
+        localSalesStartsAt: "2026-08-01T09:00",
+        localSalesEndsAt: "2026-08-02T18:00",
+      }),
+    ).toBeUndefined();
+    expect(
+      ticketSalesWindowProblem({
+        localSalesStartsAt: "2026-08-02T18:00",
+        localSalesEndsAt: "2026-08-01T09:00",
+      }),
+    ).toBe("sales-end-not-after-start");
+    expect(
+      ticketSalesWindowProblem({
+        localSalesStartsAt: "2026-08-01T09:00",
+        localSalesEndsAt: "2026-08-01T09:00",
+      }),
+    ).toBe("sales-end-not-after-start");
+  });
+
+  it("refuses anything that is not a wall time", () => {
+    expect(
+      ticketSalesWindowProblem({ localSalesStartsAt: "2026-08-01T09:00:00Z" }),
+    ).toBe("invalid-sales-start");
+    expect(ticketSalesWindowProblem({ localSalesEndsAt: "tomorrow" })).toBe(
+      "invalid-sales-end",
+    );
+  });
+
+  it("is on sale between its start and its end, as checkout enforces", () => {
+    const ticket = {
+      salesStartsAt: "2026-08-01T13:00:00.000Z",
+      salesEndsAt: "2026-08-02T22:00:00.000Z",
+    };
+    expect(ticketSalesState(ticket, new Date("2026-08-01T12:59:59Z"))).toBe(
+      "not-yet",
+    );
+    expect(ticketSalesState(ticket, new Date("2026-08-01T13:00:00Z"))).toBe(
+      "on-sale",
+    );
+    expect(ticketSalesState(ticket, new Date("2026-08-02T21:59:59Z"))).toBe(
+      "on-sale",
+    );
+    // The end itself is closed, like checkout's `salesEndsAt <= now`.
+    expect(ticketSalesState(ticket, new Date("2026-08-02T22:00:00Z"))).toBe(
+      "ended",
+    );
+  });
+
+  it("is on sale until the event when no window is set", () => {
+    expect(ticketSalesState({}, new Date("2026-08-01T00:00:00Z"))).toBe(
+      "on-sale",
+    );
+    expect(
+      ticketSalesState(
+        { salesEndsAt: "2026-08-02T22:00:00.000Z" },
+        new Date("2026-08-01T00:00:00Z"),
+      ),
+    ).toBe("on-sale");
   });
 });

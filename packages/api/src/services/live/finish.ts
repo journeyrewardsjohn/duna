@@ -267,6 +267,7 @@ export function describeFinish(blockers: Blockers) {
     canFinish: phase === "live" && blockers.inPlay.length === 0,
     canConfirm:
       phase === "finished" &&
+      blockers.inPlay.length === 0 &&
       blockers.needsDecision.length === 0 &&
       blockers.flagged.length === 0,
     previewHash: finishHash(blockers),
@@ -441,6 +442,7 @@ export function describeConfirm(blockers: Blockers) {
     flagged: cardsOf(blockers, blockers.flagged),
     canConfirm:
       phase === "finished" &&
+      blockers.inPlay.length === 0 &&
       blockers.needsDecision.length === 0 &&
       blockers.flagged.length === 0,
     previewHash: confirmHash(blockers),
@@ -479,6 +481,15 @@ export async function confirmResults(
         throw new LiveError(
           "PRECONDITION_FAILED",
           "Mark the event finished before confirming its results.",
+        );
+      }
+      // F17: a scoring claim that raced "finish" can leave a match in play
+      // inside a finished event. Its result is not known, so nothing is fixed.
+      if (blockers.inPlay.length > 0) {
+        const first = cardsOf(blockers, blockers.inPlay)[0]!;
+        throw new LiveError(
+          "PRECONDITION_FAILED",
+          `${blockers.inPlay.length === 1 ? `${first.label} is` : `${blockers.inPlay.length} matches are`} still in play. End or stop ${blockers.inPlay.length === 1 ? "it" : "them"} before confirming the results.`,
         );
       }
       if (blockers.needsDecision.length > 0 || blockers.flagged.length > 0) {

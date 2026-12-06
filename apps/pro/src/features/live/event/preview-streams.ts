@@ -1,8 +1,8 @@
 /**
  * Preview builds only: example streams for the event's desk, so the Streams
  * sheet can be seen without an API. The club's stream and an invited second
- * camera on Court 1, a Fan video on Court 4 and a reported Fan video
- * (hidden) on Court 7. The video ids are made up; a change answers as it
+ * camera on Court 1, a Fan video and a player's camera that lost its signal
+ * on Court 4, and a reported Fan video (hidden) on Court 7. The video ids are made up; a change answers as it
  * would and nothing is sent.
  */
 import type {
@@ -15,6 +15,7 @@ import type {
 
 const PERSON = (index: number) => `00000000-0000-4000-8000-00000000490${index}`;
 const VIDEO = "00000000-0000-4000-8000-000000004a01";
+const VIDEO_LOST = "00000000-0000-4000-8000-000000004a02";
 
 const link = (id: string) => ({
   mode: "embed" as const,
@@ -91,6 +92,23 @@ export function previewStreams(nowMs: number): StreamsAnswer {
     },
     nowMs,
   );
+  // A Duna camera not heard from for five minutes: "Camera lost signal".
+  const lost = stream(
+    {
+      id: "pv-stream-lost",
+      matchId: "pv-m4",
+      relation: "participant",
+      source: "duna_capture",
+      byline: "From Kai Ortega, playing in this match",
+      who: "Kai Ortega",
+      deviceLabel: "Baseline camera",
+      videoId: VIDEO_LOST,
+      status: "lost",
+      agoMinutes: 31,
+    },
+    nowMs,
+  );
+  delete (lost as { service?: string }).service;
   const reported = stream(
     {
       id: "pv-stream-reported",
@@ -120,7 +138,7 @@ export function previewStreams(nowMs: number): StreamsAnswer {
     limits: { perMatch: 8, perPerson: 2, labelMaximum: 40, reportsToHide: 3 },
     matches: [
       { matchId: "pv-m1", streams: [club, second] },
-      { matchId: "pv-m4", streams: [fan] },
+      { matchId: "pv-m4", streams: [fan, lost] },
       { matchId: "pv-m7", streams: [reported] },
     ],
     reports: [reported],

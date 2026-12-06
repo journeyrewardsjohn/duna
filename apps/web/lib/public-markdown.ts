@@ -1,3 +1,19 @@
+import {
+  isMembersOnly,
+  membersOnlyWords,
+  placeRange,
+  placingRows,
+  prizeDivisions,
+  prizeMoney,
+  prizeOf,
+  projectedWords,
+  totalPoolWords,
+} from "@/components/live/event-extras-model";
+import type {
+  LiveEntryAccess,
+  LiveFinalResults,
+  LivePrizes,
+} from "@/components/live/live-types";
 import type {
   CourtBookingInventory,
   DiscoveryMapItem,
@@ -394,7 +410,107 @@ function renderPlayerReference(player: {
   return `${path ? markdownLink(name, path) : clean(name)}${rating}`;
 }
 
-export function renderConsumerEventMarkdown(event: EventSummary): string {
+/**
+ * Duna Live facts of an event that its page shows: who may enter, the
+ * published prize money and, once confirmed, the final placings. Each is the
+ * server's answer; a part that was not read is left out, never assumed.
+ */
+export interface EventLiveMarkdownExtras {
+  readonly access?: LiveEntryAccess;
+  readonly prizes?: LivePrizes;
+  readonly results?: LiveFinalResults;
+}
+
+function renderEventLiveSections(
+  slug: string,
+  extras: EventLiveMarkdownExtras | undefined,
+): string[] {
+  if (!extras) return [];
+  const lines: string[] = [];
+  const { access, prizes, results } = extras;
+  if (access) {
+    const eventMembers = isMembersOnly(access.event);
+    const divisions = access.divisions.filter(
+      (division) => isMembersOnly(division) || eventMembers,
+    );
+    if (eventMembers || divisions.length) {
+      lines.push("", "## Entry access", "");
+      if (eventMembers) {
+        lines.push(
+          `- Members only: ${clean(membersOnlyWords(access.event, access.club))}`,
+        );
+      }
+      for (const division of access.divisions) {
+        if (division.inherited && eventMembers) continue;
+        lines.push(
+          `- **${clean(division.name)}** — ${
+            isMembersOnly(division)
+              ? `members only. ${clean(membersOnlyWords(division, access.club))}`
+              : "open to everyone"
+          }`,
+        );
+      }
+      lines.push(
+        `- Join the club: ${internal(access.club.joinPath)}`,
+        "- No membership price is published here; see the club's page.",
+      );
+    }
+  }
+  const prizeList = prizeDivisions(prizes);
+  if (prizeList.length) {
+    lines.push("", "## Prize money", "");
+    const total = totalPoolWords(prizes);
+    if (total) {
+      lines.push(
+        `- Total prize pool: ${total.amount}${total.projected ? " (projected; it moves with entries until registration closes)" : ""}`,
+      );
+    }
+    for (const division of prizeList) {
+      const projected = projectedWords(division);
+      lines.push(
+        `- **${clean(division.name)}** — pool ${prizeMoney(division.poolMinor, division.currency)}${projected ? ` (${projected.toLowerCase()})` : ""}: ${division.table
+          .map(
+            (row) =>
+              `${placeRange(row)} ${prizeMoney(row.amountMinor, division.currency)}`,
+          )
+          .join("; ")}`,
+      );
+    }
+    lines.push(
+      "- The club pays winners itself. Duna records awards and moves no prize money.",
+    );
+  }
+  if (results) {
+    if (results.phase === "confirmed" && results.divisions.length) {
+      lines.push("", "## Final results", "");
+      lines.push(
+        `- Status: results confirmed${results.confirmedAt ? ` (${date(results.confirmedAt)})` : ""}`,
+        `- Page: ${internal(`/events/${slug}/results`)}`,
+      );
+      for (const division of results.divisions) {
+        lines.push("", `### ${clean(division.name)}`, "");
+        for (const row of placingRows(division, prizeOf(prizes, division.id))) {
+          lines.push(
+            `- ${row.place}${row.shared ? " (shared)" : ""}: ${clean(row.team)}${row.prize ? ` — ${row.prize}` : ""}`,
+          );
+        }
+      }
+    } else if (results.phase === "finished") {
+      lines.push(
+        "",
+        "## Final results",
+        "",
+        "- Status: the event is finished; its results are not confirmed yet. No placing is final until the club confirms.",
+      );
+    }
+  }
+  return lines;
+}
+
+export function renderConsumerEventMarkdown(
+  event: EventSummary,
+  live?: EventLiveMarkdownExtras,
+): string {
   const canonicalPath = `/events/${event.slug}`;
   const location = event.location;
   const lines = [
@@ -444,10 +560,11 @@ export function renderConsumerEventMarkdown(event: EventSummary): string {
     lines.push("", "## Tickets", "");
     for (const ticket of event.tickets) {
       lines.push(
-        `- **${clean(ticket.name)}** — ${ticket.price.amountMinor === 0 ? "Free" : money(ticket.price.amountMinor, ticket.price.currency)}${ticket.description ? ` — ${clean(ticket.description)}` : ""}`,
+        `- **${clean(ticket.name)}** — ${ticket.price.amountMinor === 0 ? "Free" : money(ticket.price.amountMinor, ticket.price.currency)}${ticket.description ? ` — ${clean(ticket.description)}` : ""}${ticket.salesStartsAt ? ` — on sale from ${date(ticket.salesStartsAt)}` : ""}${ticket.salesEndsAt ? ` — sales end ${date(ticket.salesEndsAt)}` : ""}`,
       );
     }
   }
+  lines.push(...renderEventLiveSections(event.slug, live));
   if (event.attendees?.length) {
     lines.push("", "## Public player list", "");
     for (const attendee of event.attendees) {

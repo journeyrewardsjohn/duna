@@ -12,8 +12,10 @@
  * confirm action for the team it waits on; and the "corrected" mark with its
  * time, with what a correction changed for this person when a notice said.
  */
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { report } from "@duna/observability";
 import * as Crypto from "expo-crypto";
+import * as Network from "expo-network";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
@@ -26,6 +28,7 @@ import {
   refusalWords,
   Rise,
   StatusChip,
+  SyncStatus,
   Text,
   Title,
   UpdatingLine,
@@ -45,7 +48,8 @@ import { useReadableInset } from "../score/parts";
 import { EventMatchPicks } from "../predictions/EventMatchPicks";
 import { Button } from "../messages/parts";
 import { CourtSheet } from "./CourtSheet";
-import { clockText, courtsView } from "./day-model";
+import { loadDayCache } from "./day-cache";
+import { beforeLive, clockText, courtsView, publishedText } from "./day-model";
 import {
   activityLine,
   confirmStanding,
@@ -66,6 +70,7 @@ import {
 import {
   previewLiveDay,
   previewMatchPoints,
+  withoutCourts,
   type PreviewScenario,
 } from "./preview-event-day";
 import type { EventSnapshot, MatchPoints, ScoringStanding } from "./types";
@@ -78,13 +83,31 @@ const PREVIEWS: readonly PreviewScenario[] = [
   "guardian",
   "pending",
   "confirmed",
+  "published",
+  "delayed",
+  "states",
 ];
 const PRESSED = { opacity: 0.6 } as const;
 
 type Load =
   | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly snapshot: EventSnapshot }
+  | {
+      readonly kind: "ready";
+      readonly snapshot: EventSnapshot;
+      /** When this answer was last good (ISO). */
+      readonly goodAt: string;
+      /** The last read failed: what is shown is the last good answer. */
+      readonly stale?: "offline" | "failed";
+      readonly reference?: string;
+    }
   | { readonly kind: "error"; readonly reference: string };
+
+async function isOffline(): Promise<boolean> {
+  const state = await Network.getNetworkStateAsync().catch(() => undefined);
+  return Boolean(
+    state && (!state.isConnected || state.isInternetReachable === false),
+  );
+}
 
 /** The last points as they were called: one mark per point, a row per team. */
 function PointTrail({
@@ -229,13 +252,26 @@ export function EventMatchScreen() {
     const snapshots = (asked ? [asked, ...PREVIEWS] : PREVIEWS).map(
       (scenario) => previewLiveDay(scenario, now).snapshot,
     );
-    setLoad({
-      kind: "ready",
-      snapshot:
-        snapshots.find((snapshot) => findEventMatch(snapshot, matchId)) ??
-        snapshots[0]!,
-    });
-  }, [matchId, preview]);
+    const found =
+      snapshots.find((snapshot) => findEventMatch(snapshot, matchId)) ??
+      snapshots[0]!;
+    // "offline" and "courts-hidden" show those states on the example match.
+    setLoad(
+      entry?.prompt === "offline"
+        ? {
+            kind: "ready",
+            snapshot: found,
+            goodAt: new Date(now - 8 * 60_000).toISOString(),
+            stale: "offline",
+          }
+        : {
+            kind: "ready",
+            snapshot:
+              entry?.prompt === "courts-hidden" ? withoutCourts(found) : found,
+            goodAt: new Date(now).toISOString(),
+          },
+    );
+  }, [entry?.prompt, matchId, preview]);
 
   // The event is read again while this screen is the one showing, so a
   // score, a court move or a result arrives without leaving it.
@@ -247,18 +283,50 @@ export function EventMatchScreen() {
           { slug },
           { signal },
         );
-        if (answer.changed) setLoad({ kind: "ready", snapshot: answer });
+        if (signal.aborted) return;
+        const goodAt = new Date().toISOString();
+        setLoad((current) =>
+          answer.changed
+            ? { kind: "ready", snapshot: answer, goodAt }
+            : current.kind === "ready"
+              ? { kind: "ready", snapshot: current.snapshot, goodAt }
+              : current,
+        );
       } catch (reason) {
         if (signal.aborted) return;
+        const offline = await isOffline();
+        // Nothing on screen yet: the event as the day last saved it, marked
+        // with its time, before saying the match could not load.
+        const saved = await loadDayCache(
+          AsyncStorage,
+          slug,
+          undefined,
+          Date.now(),
+        ).catch(() => null);
+        if (signal.aborted) return;
+        const reference = offline
+          ? undefined
+          : report(reason, { event: "player.live.match.load_failed" });
+        const stale = {
+          stale: offline ? ("offline" as const) : ("failed" as const),
+          ...(reference ? { reference } : {}),
+        };
         setLoad((current) =>
           current.kind === "ready"
-            ? current
-            : {
-                kind: "error",
-                reference: report(reason, {
-                  event: "player.live.match.load_failed",
-                }),
-              },
+            ? { ...current, ...stale }
+            : saved?.snapshot && findEventMatch(saved.snapshot, matchId)
+              ? {
+                  kind: "ready",
+                  snapshot: saved.snapshot,
+                  goodAt: saved.savedAt,
+                  ...stale,
+                }
+              : {
+                  kind: "error",
+                  reference:
+                    reference ??
+                    report(reason, { event: "player.live.match.load_failed" }),
+                },
         );
         throw reason;
       }
@@ -414,12 +482,19 @@ export function EventMatchScreen() {
       ? pointTrail(points, { a: view.sides[0].name, b: view.sides[1].name })
       : null;
   const phase = phaseWords(snapshot.event.phase);
-  const canKeep = preview
-    ? playable && !match?.scorekeeper
-    : Boolean(standing?.claim.allowed || standing?.you.scorekeeper);
+  // A published schedule before the event is live: courts and times only.
+  const before = beforeLive(snapshot.event);
+  const published = publishedText(snapshot.event, match?.scheduledAt);
+  const stale = load.kind === "ready" ? load.stale : undefined;
+  const canKeep = before
+    ? false
+    : preview
+      ? playable && !match?.scorekeeper
+      : Boolean(standing?.claim.allowed || standing?.you.scorekeeper);
   const refusal =
     standing &&
     !canKeep &&
+    !before &&
     standing.claim.refusal !== "match_not_playable" &&
     standing.claim.refusal !== "event_finished"
       ? refusalWords(standing.claim, (iso) => clockText(iso, timezone))
@@ -507,8 +582,29 @@ export function EventMatchScreen() {
           {corrected ? (
             <StatusChip tone="neutral">{corrected.chip}</StatusChip>
           ) : null}
+          {view.delayed ? (
+            <StatusChip tone="warn">{view.delayed}</StatusChip>
+          ) : null}
           {phase ? <StatusChip tone="neutral">{phase}</StatusChip> : null}
+          {stale && load.kind === "ready" ? (
+            <SyncStatus
+              asOf={clockText(load.goodAt, timezone)}
+              failedText={`We couldn't refresh this match. Showing ${clockText(load.goodAt, timezone)}.`}
+              reference={load.reference}
+              state={stale}
+            />
+          ) : null}
         </View>
+        {published ? (
+          <Text testID="match-published" tone="text-2" variant="phone-meta">
+            {published}
+          </Text>
+        ) : null}
+        {snapshot.event.courtsShown === false ? (
+          <Text testID="match-courts-hidden" tone="text-2" variant="phone-meta">
+            The club shows court numbers to players in the event only.
+          </Text>
+        ) : null}
         {corrected?.line ? (
           <Text
             testID="match-corrected-after-play"

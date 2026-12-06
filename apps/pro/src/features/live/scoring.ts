@@ -34,6 +34,13 @@ export const scoreEngine: ScoreEngine<ScoreEvent, MatchFormat> = {
     occurredAt,
   }),
   undo: (events, id, occurredAt) => createUndoEvent(events, { id, occurredAt }),
+  timeout: (team, id, occurredAt) => ({
+    id,
+    type: "timeout",
+    team,
+    occurredAt,
+  }),
+  timeoutsPerSet: (format) => format.timeoutsPerTeamPerSet,
 };
 
 export const scoringStorage: ScorekeeperStorage = {

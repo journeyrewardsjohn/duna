@@ -219,12 +219,16 @@ describe("a camera code", () => {
 
 describe("the example streams answer a change as the server would", () => {
   const answer = previewStreams(NOW);
-  it("holds a link, an invited camera, a Fan video and a hidden report", () => {
+  it("holds a link, an invited camera, a Fan video, a camera that lost signal and a hidden report", () => {
     expect(all().map((stream) => stream.id)).toEqual([
       "pv-stream-club",
       "pv-stream-second",
       "pv-stream-fan",
+      "pv-stream-lost",
       "pv-stream-reported",
+    ]);
+    expect(streamChips(byId("pv-stream-lost"))).toEqual([
+      { text: "Camera lost signal", tone: "warn" },
     ]);
     expect(byId("pv-stream-second").invited).toBe(true);
     expect(byId("pv-stream-second").service).toBeUndefined();
@@ -261,7 +265,7 @@ describe("the example streams answer a change as the server would", () => {
       .map((stream) => stream.id);
     expect(next.setting).toBe("club_only");
     expect(showing).toEqual(["pv-stream-club", "pv-stream-second"]);
-    expect(next.matches.flatMap((entry) => entry.streams)).toHaveLength(4);
+    expect(next.matches.flatMap((entry) => entry.streams)).toHaveLength(5);
   });
 
   it("an added stream is the club's, first on its match", () => {

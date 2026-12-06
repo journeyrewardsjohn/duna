@@ -278,6 +278,14 @@ export function claimRefusal(input: {
 }): ScoringRefusal | undefined {
   const { context, capacity } = input;
   if (context.finished) return "event_finished";
+  // LIVE-FINISH: a published schedule shows matches before the event is
+  // live. Players and members keep score once it is; staff may start early.
+  if (
+    capacity !== "staff" &&
+    context.sessionStatus !== "live" &&
+    context.sessionStatus !== "weather-hold"
+  )
+    return "match_not_playable";
   if (
     !PLAYABLE.has(context.match.status) ||
     !context.match.teamAId ||
@@ -309,7 +317,7 @@ export const SCORING_REFUSALS: Readonly<
   match_not_playable: {
     code: "CONFLICT",
     message:
-      "This match cannot be scored now: it needs both teams and must not be decided yet.",
+      "This match cannot be scored now: the event must be live, and the match needs both teams and no result yet.",
   },
   taken: {
     code: "CONFLICT",

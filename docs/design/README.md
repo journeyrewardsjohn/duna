@@ -1,7 +1,7 @@
 # Duna design references
 
-**The Duna Design System (Tideline 4.1.1) is the design contract for every
-surface** (public web, Player web, Duna HQ and Super Admin, Duna Player, Duna
+**The Duna Design System (Tideline 4.1.1, with Tideline 5 on top) is the
+design contract for every surface** (public web, Player web, Duna HQ and Super Admin, Duna Player, Duna
 Pro, Watch, Live Activities and widgets). Start at
 [`tideline-4.1.1/README.md`](tideline-4.1.1/README.md); the programme that
 builds it is in [`../plan/README.md`](../plan/README.md).
@@ -17,6 +17,8 @@ builds it is in [`../plan/README.md`](../plan/README.md).
 | [`tideline-4.1.1/adaptive.md`](tideline-4.1.1/adaptive.md)     | Width classes, iPhone Duo and iPad                                        |
 | [`tideline-4.1.1/assets/`](tideline-4.1.1/assets/)             | Final brand SVGs                                                          |
 | [`tideline-components.md`](tideline-components.md)             | The code library `@duna/ui/tideline`: folders, adding a family, gallery   |
+| [`tideline-5.md`](tideline-5.md)                               | Tideline 5: white pages, four mesh surfaces, glass, floating layer, live  |
+| [`decisions.md`](decisions.md)                                 | The owner's design decisions since 4.1.1, dated, with the boards          |
 
 In short: Jost Medium 500 for one title per screen and marketing headlines,
 Geist and Geist Mono for everything else, no serif; Night Court, Salt, Dune,

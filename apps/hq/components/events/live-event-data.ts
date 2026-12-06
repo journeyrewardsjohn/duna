@@ -20,6 +20,8 @@ export interface LiveFacts {
   readonly phase?: EventPhase;
   readonly confirmedAt?: string;
   readonly resultsVersion?: number;
+  /** LIVE-FINISH: when the schedule was published before going live. */
+  readonly schedulePublishedAt?: string;
   /** Final placings as the last confirmation stored them. */
   readonly placings: readonly {
     readonly id: string;
@@ -85,6 +87,15 @@ export async function loadLiveFacts(
       .corrections({ sessionId })
       .catch((error: unknown) => quiet(error, "corrections")),
   ]);
+  // Whether the schedule went out before the day: asked only while the event
+  // is still to come or in play (the header says when it was published).
+  const phase = results?.changed ? results.phase : undefined;
+  const schedule =
+    phase === "upcoming" || phase === "live"
+      ? await caller.operator.live
+          .publishSchedulePreview({ sessionId })
+          .catch((error: unknown) => quiet(error, "schedule"))
+      : undefined;
   const corrected: Record<string, { at: string; afterPlay: boolean }> = {};
   for (const entry of log_?.corrections ?? []) {
     corrected[entry.matchId] = { at: entry.at, afterPlay: false };
@@ -111,6 +122,9 @@ export async function loadLiveFacts(
           })),
         }))
       : [],
+    ...(schedule?.publishedAt
+      ? { schedulePublishedAt: schedule.publishedAt }
+      : {}),
     ...(log_ ? { corrections: log_.corrections } : {}),
     corrected,
     can,

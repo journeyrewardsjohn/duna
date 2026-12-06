@@ -22,7 +22,11 @@ import type {
   DeskResult,
   DeskResultInput,
 } from "@/components/events/desk-model";
-import { demoLiveEvent } from "@/components/events/live-demo-map";
+import {
+  demoDeskStates,
+  demoLiveEvent,
+  liveDemoDay,
+} from "@/components/events/live-demo-map";
 import { getServerCaller } from "@/lib/api";
 
 /**
@@ -44,6 +48,17 @@ async function liveSession(sessionId: string): Promise<string> {
   );
 }
 
+/**
+ * The demo club's live day also shows the states its data does not have (a
+ * delayed court): see `demoDeskStates`. A real event's desk is as answered.
+ */
+async function shownDesk(sessionId: string, desk: DeskData): Promise<DeskData> {
+  return (await isDemoClub()) &&
+    demoLiveEvent(sessionId)?.sessionId === liveDemoDay.sessionId
+    ? demoDeskStates(desk)
+    : desk;
+}
+
 const reasonOf = (value: string, fallback: string) => {
   const text = value.trim();
   return text.length >= 3 ? text.slice(0, 500) : fallback;
@@ -57,9 +72,12 @@ export async function deskAction(input: {
     undefined,
     async () => {
       const caller = await getServerCaller();
-      return caller.operator.live.eventDesk({
-        sessionId: await liveSession(input.sessionId),
-      });
+      return shownDesk(
+        input.sessionId,
+        await caller.operator.live.eventDesk({
+          sessionId: await liveSession(input.sessionId),
+        }),
+      );
     },
     { read: true },
   );
@@ -115,7 +133,10 @@ export async function deskPollAction(input: {
       });
       return desk.version === input.version
         ? { changed: false as const }
-        : { changed: true as const, desk };
+        : {
+            changed: true as const,
+            desk: await shownDesk(input.sessionId, desk),
+          };
     },
     { read: true },
   );

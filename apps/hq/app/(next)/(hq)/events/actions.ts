@@ -835,6 +835,11 @@ export async function shareNoteAction(input: {
 export async function messageEntrantsAction(input: {
   readonly sessionId: string;
   readonly divisionId?: string;
+  /**
+   * LIVE-FINISH. Only these teams (the ones not checked in): the Send
+   * review then reaches their players alone.
+   */
+  readonly teamIds?: readonly string[];
   readonly body: string;
   readonly idempotencyKey: string;
 }): Promise<Result<{ conversationId: string }>> {
@@ -853,6 +858,9 @@ export async function messageEntrantsAction(input: {
     const result = await caller.operator.live.messageEntrants({
       sessionId: input.sessionId,
       ...(input.divisionId ? { divisionId: input.divisionId } : {}),
+      ...(input.teamIds?.length
+        ? { teamIds: [...new Set(input.teamIds)].slice(0, 64) }
+        : {}),
       text: input.body.trim().slice(0, 4_000),
       kind: "conversation",
     });

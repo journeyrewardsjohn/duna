@@ -23,8 +23,10 @@ import {
   messageEntrantsAction,
 } from "@/app/(next)/(hq)/events/actions";
 import { unwrap } from "../money/money-action-result";
+import { EventMoreMenu } from "./event-more";
 import type { EventCapabilities } from "./events-capabilities";
 import type { EventPermissions, EventStatus, NextStep } from "./events-model";
+import type { EventMoreItem } from "./stage-model";
 
 export const failed = (event: string) => (error: unknown) =>
   void report(error, { event });
@@ -48,13 +50,16 @@ interface HeaderView {
   readonly entries: number;
   readonly status: EventStatus;
   readonly attendees: readonly { hasPhone: boolean; hasEmail: boolean }[];
+  readonly timeZone: string;
 }
 
 /**
  * The open event's header actions: Message entrants and the public page
  * everywhere; on Overview, when the event's stage has no action of its own
  * (a finished or simple event), the place to go next. The stage's action
- * is under the header (`event-stages.tsx`).
+ * is under the header (`event-stages.tsx`); the steps beside it (Publish
+ * schedule, Finish event, Confirm results, Reopen results, Unpublish) are
+ * also in the More menu here, for the roles the stage header offers them to.
  */
 export function EventHeaderActions({
   view,
@@ -62,8 +67,11 @@ export function EventHeaderActions({
   capabilities,
   primary,
   publicUrl,
+  more = [],
 }: {
   readonly view: HeaderView;
+  /** What the stage header offers beside its next action, for this role. */
+  readonly more?: readonly EventMoreItem[];
   readonly permissions: EventPermissions;
   readonly capabilities: EventCapabilities;
   readonly primary: boolean;
@@ -91,6 +99,10 @@ export function EventHeaderActions({
         />
       ) : null}
       {primary ? <NextStepButton view={view} /> : null}
+      <EventMoreMenu
+        facts={{ id: view.id, title: view.title, timeZone: view.timeZone }}
+        items={more}
+      />
     </>
   );
 }

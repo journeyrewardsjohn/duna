@@ -6,7 +6,7 @@
  * not hold is simply "not available" to this viewer.
  */
 import type { StatusTone } from "@duna/ui/native";
-import { clockText, sideName } from "./day-model";
+import { clockText, delayText, sideName } from "./day-model";
 import type { EventSnapshot, LiveMatchCard } from "./types";
 
 export interface EventMatchSide {
@@ -29,6 +29,8 @@ export interface EventMatchView {
   readonly court?: { readonly id: string; readonly name: string };
   /** "10:40 AM", when the match has a planned time. */
   readonly time?: string;
+  /** "Delayed 15 min, now 10:55 AM", while it has not started. */
+  readonly delayed?: string;
   /** One sentence for VoiceOver. */
   readonly sentence: string;
 }
@@ -95,6 +97,7 @@ export function eventMatchView(
   const time = match.scheduledAt
     ? clockText(match.scheduledAt, timezone)
     : undefined;
+  const delayed = delayText(match, timezone);
   const line = [match.label, match.divisionName].filter(Boolean).join(", ");
   const score = sides[0].sets.length
     ? sides[0].sets
@@ -110,14 +113,17 @@ export function eventMatchView(
     sides,
     ...(match.court ? { court: match.court } : {}),
     ...(time ? { time } : {}),
+    ...(delayed ? { delayed } : {}),
     sentence: [
       `${sides[0].name} against ${sides[1].name}`,
       line,
       status.text,
+      delayed,
       score,
       won ? `${won.name} won` : null,
       match.court?.name,
-      time,
+      // A delay already says the new time.
+      delayed ? null : time,
     ]
       .filter(Boolean)
       .join(". "),
