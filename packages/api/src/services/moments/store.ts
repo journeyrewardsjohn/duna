@@ -14,6 +14,7 @@
  * Everything else exists in demo mode only until its source is wired (the
  * list is in docs/product/moments.md): nothing is invented here.
  */
+import { notifyMomentsShareRevoked } from "./revoke-hook";
 import { randomBytes } from "node:crypto";
 import {
   auditLog,
@@ -2242,6 +2243,8 @@ export async function revokeShare(
     ipAddress: input.ipAddress,
     createdAt: input.now,
   });
+  // The files drawn for the link go now, not on their next request.
+  await notifyMomentsShareRevoked(share.token);
   return { revoked: true };
 }
 

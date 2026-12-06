@@ -50,7 +50,7 @@ export async function GET(
     headers: {
       "Content-Type": "image/gif",
       "Content-Length": String(gif.byteLength),
-      "Cache-Control": "public, max-age=300, s-maxage=300",
+      "Cache-Control": "no-store",
       "X-Robots-Tag": "noindex",
     },
   });

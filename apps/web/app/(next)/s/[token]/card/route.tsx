@@ -50,8 +50,8 @@ export async function GET(
       ...SHARE_CARD_SIZE[format],
       fonts: await momentCardFonts(),
       headers: {
-        // Short: the person can revoke the link at any time.
-        "Cache-Control": "public, max-age=300, s-maxage=300",
+        // Never kept by a cache: a revoked link is gone at once.
+        "Cache-Control": "no-store",
         "X-Robots-Tag": "noindex",
       },
     },

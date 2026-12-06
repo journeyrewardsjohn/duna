@@ -69,7 +69,7 @@ export async function GET(
     "Content-Disposition": 'inline; filename="duna-moment.mp4"',
     ETag: `"${key.tag}"`,
     // Short: the person can revoke the link at any time.
-    "Cache-Control": "public, max-age=300, s-maxage=300",
+    "Cache-Control": "no-store",
     "X-Robots-Tag": "noindex",
   };
   const range = rangeOf(request.headers.get("range"), bytes.byteLength);

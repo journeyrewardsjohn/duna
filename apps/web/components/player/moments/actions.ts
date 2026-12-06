@@ -7,6 +7,7 @@
  */
 import type { MomentsShareLinkOutput } from "@duna/api";
 import { getServerCaller } from "@/lib/api";
+import "@/lib/moment-revoke";
 import type { ActionResult } from "../action-result";
 import { runAction } from "../server-action";
 
