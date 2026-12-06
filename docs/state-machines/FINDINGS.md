@@ -57,6 +57,7 @@ Ranked. Each finding was checked against the code at `72a5bcfd` by reading it; n
 ### 6. G3. A split court booking that never fills keeps the shares already paid
 
 - **Status:** Fixed (PR #467), default for the owner to confirm (no written rule): paid shares are refunded automatically by the checkout sweep, for holds ending from 5 Dec 2026. Test: `money-findings.integration.test.ts` "G3: four friends split a court…".
+- **Superseded for new bookings (owner decision, 5 Dec 2026):** a split booking made with the owner guarantee is confirmed by its owner's payment and its unpaid shares are charged to the owner two hours after the scheduled end (`docs/product/shared-bookings.md`, `money/shared-booking-settlement.md`). The refund above still applies to split bookings made before that, which are never charged to their owner.
 - **Severity:** money loss. **Source:** [`money/bookings-and-court-holds.md`](money/bookings-and-court-holds.md).
 - **Code:** `commerce.ts` `createCourtHold` marks the old booking `expired` when the next hold takes the court; no path refunds the participants who paid their share (none found).
 - **Scenario:** four friends split a court; two pay; the 115 minute window passes.

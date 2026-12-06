@@ -18,7 +18,23 @@
  *   to pay and the policy acceptance survive.
  * - A person confirms every payment: `pay` is the only way into
  *   `confirming`, and only from the pay step with the policy accepted.
+ * - Sharing the cost is a promise the booker makes: "I agree" to the
+ *   server's own words (the cap and the deadline) is required to pay a
+ *   split, and anything that changes those words (who is playing, the time,
+ *   the court, the way to pay) asks for it again. The server decides whether
+ *   the club offers sharing at all (`sharedChoice`).
+ * - A third way beside paying in full and sharing: start an open match
+ *   (`way: "open-match"`). Nobody books the court; every player, the host
+ *   included, pays a place, and the server's quote says what a place costs
+ *   and when the court is held, released and the match cancelled. Creating
+ *   it is not a payment: the host pays their own place next, in the match's
+ *   own checkout.
  */
+import {
+  formatMoneyMinor,
+  SHARED_BOOKING_DEFAULTS,
+  sharedBookingRules,
+} from "@duna/core";
 import type { BookingParticipant } from "../../courts/court-types";
 
 export type CourtFlowStep =
@@ -51,6 +67,27 @@ export interface CourtFlowFailure {
   readonly reference?: string;
 }
 
+export type MatchFormat = "2s" | "3s" | "4s" | "6s";
+
+/** What the host chooses for an open match at a club court. */
+export interface OpenMatchChoices {
+  readonly format: MatchFormat;
+  readonly matchType: "competitive" | "casual";
+  /** As typed; empty means no limit on that side. */
+  readonly ratingMinimum: string;
+  readonly ratingMaximum: string;
+}
+
+export const MATCH_FORMATS: readonly {
+  readonly value: MatchFormat;
+  readonly label: string;
+}[] = [
+  { value: "2s", label: "Doubles" },
+  { value: "3s", label: "Threes" },
+  { value: "4s", label: "Fours" },
+  { value: "6s", label: "Sixes" },
+];
+
 /** Steps of "Confirming reservation", tied to the checkout status. */
 export type ConfirmingPhase = 0 | 1 | 2 | 3;
 
@@ -62,6 +99,14 @@ export interface CourtFlowState {
   /** Everyone but the booker (the booker is always first; see roster.ts). */
   readonly guests: readonly BookingParticipant[];
   readonly paymentMode: "full" | "split";
+  /**
+   * "court": the booker books the court (in full or shared). "open-match":
+   * a public match where every player pays a place and no court is booked.
+   */
+  readonly way: "court" | "open-match";
+  readonly openMatch: OpenMatchChoices;
+  /** "I agree" to the shared-payment words shown for this exact quote. */
+  readonly guaranteeAccepted: boolean;
   readonly policyAccepted: boolean;
   /** The whole policy was scrolled to the end (when the venue requires it). */
   readonly policyRead: boolean;
@@ -91,6 +136,12 @@ export type CourtFlowEvent =
       readonly guests: readonly BookingParticipant[];
     }
   | { readonly type: "set-payment-mode"; readonly mode: "full" | "split" }
+  | { readonly type: "set-way"; readonly way: "court" | "open-match" }
+  | {
+      readonly type: "set-open-match";
+      readonly choices: Partial<OpenMatchChoices>;
+    }
+  | { readonly type: "set-guarantee"; readonly accepted: boolean }
   | { readonly type: "accept-policy"; readonly read: boolean }
   | { readonly type: "decline-policy" }
   | { readonly type: "pay" }
@@ -114,6 +165,14 @@ export function initialFlowState(input: {
     intent: input.intent ?? "private",
     guests: [],
     paymentMode: "full",
+    way: "court",
+    openMatch: {
+      format: "2s",
+      matchType: "competitive",
+      ratingMinimum: "",
+      ratingMaximum: "",
+    },
+    guaranteeAccepted: false,
     policyAccepted: false,
     policyRead: false,
     phase: 0,
@@ -127,6 +186,8 @@ export function canContinue(
   input: {
     readonly policyRequired?: boolean;
     readonly requireFullScroll?: boolean;
+    /** The split needs the booker's "I agree" (see `guaranteeRequired`). */
+    readonly guaranteeRequired?: boolean;
   } = {},
 ): boolean {
   switch (state.step) {
@@ -137,6 +198,7 @@ export function canContinue(
     case "pay":
       return (
         canContinue({ ...state, step: "players" }) &&
+        (!input.guaranteeRequired || state.guaranteeAccepted) &&
         (!input.policyRequired ||
           (state.policyAccepted &&
             (!input.requireFullScroll || state.policyRead)))
@@ -172,6 +234,7 @@ export function courtFlowReducer(
           date: event.date,
           durationMinutes: state.selection.durationMinutes,
         },
+        guaranteeAccepted: false,
         policyAccepted: false,
         policyRead: false,
       };
@@ -185,6 +248,7 @@ export function courtFlowReducer(
           date: state.selection.date,
           durationMinutes: event.durationMinutes,
         },
+        guaranteeAccepted: false,
         policyAccepted: false,
         policyRead: false,
       };
@@ -198,6 +262,10 @@ export function courtFlowReducer(
       const courtId = keepCourt ? state.selection.courtId : onlyCourt;
       return {
         ...state,
+        // A new time moves the deadline in the words agreed to.
+        guaranteeAccepted:
+          state.guaranteeAccepted &&
+          event.localStartsAt === state.selection.localStartsAt,
         selection: {
           venueId: state.selection.venueId,
           date: state.selection.date,
@@ -214,6 +282,7 @@ export function courtFlowReducer(
       return {
         ...state,
         selection: { ...state.selection, courtId: event.courtId },
+        guaranteeAccepted: false,
         policyAccepted: false,
         policyRead: false,
       };
@@ -237,11 +306,31 @@ export function courtFlowReducer(
         guests: event.guests,
         // Splitting needs someone to split with.
         paymentMode: event.guests.length === 0 ? "full" : state.paymentMode,
+        // More or fewer shares change the cap in the words agreed to.
+        guaranteeAccepted: false,
       };
     case "set-payment-mode":
       if (busy) return state;
       if (event.mode === "split" && state.guests.length === 0) return state;
-      return { ...state, paymentMode: event.mode };
+      // Choosing how to pay for the court leaves the open match behind.
+      if (event.mode === state.paymentMode)
+        return state.way === "court" ? state : { ...state, way: "court" };
+      return {
+        ...state,
+        way: "court",
+        paymentMode: event.mode,
+        guaranteeAccepted: false,
+      };
+    case "set-way":
+      if (busy || event.way === state.way) return state;
+      return { ...state, way: event.way };
+    case "set-open-match":
+      if (busy) return state;
+      return { ...state, openMatch: { ...state.openMatch, ...event.choices } };
+    case "set-guarantee":
+      // Only while choosing: never while money moves, never for a full payment.
+      if (busy || state.paymentMode !== "split") return state;
+      return { ...state, guaranteeAccepted: event.accepted };
     case "accept-policy":
       return {
         ...state,
@@ -251,8 +340,9 @@ export function courtFlowReducer(
     case "decline-policy":
       return { ...state, policyAccepted: false };
     case "pay":
-      // Single flight, and only from the pay step.
-      if (state.step !== "pay") return state;
+      // Single flight, and only from the pay step. An open match is created,
+      // not paid for here: its places are paid in the match's own checkout.
+      if (state.step !== "pay" || state.way === "open-match") return state;
       return withoutFailure({
         ...state,
         step: "confirming",
@@ -355,3 +445,207 @@ export const MONEY_WORDS: Readonly<Record<MoneyOutcome, string>> = {
   "received-unresolved":
     "Your payment went through but the court couldn't be held. Contact the club or Duna support with the reference below so it can be returned.",
 };
+
+/** The server's shared-payment offer on a quote (`quote.sharedPayment`). */
+export interface SharedPaymentOffer {
+  readonly offered: boolean;
+  readonly capMinor: number;
+  readonly shareDeadlineAt: string;
+  readonly consentText: string;
+  readonly graceHours: number;
+  readonly balanceOwedMinor: number;
+}
+
+/**
+ * What the pay step shows about sharing, from the server's offer alone:
+ * - `not-offered`: the club does not offer it; only "Pay everything".
+ * - `balance-owed`: the booker owes this club a balance from an earlier
+ *   shared booking; it is shown with a way to pay it.
+ * - `offered`: the words to agree to, the cap and the deadline.
+ * - `unknown`: the server sent no offer (the quote is still loading).
+ * Pure.
+ */
+export type SharedChoice =
+  | { readonly kind: "unknown" }
+  | { readonly kind: "not-offered"; readonly balanceOwedMinor: number }
+  | { readonly kind: "balance-owed"; readonly offer: SharedPaymentOffer }
+  | { readonly kind: "offered"; readonly offer: SharedPaymentOffer };
+
+export function sharedChoice(
+  offer: SharedPaymentOffer | undefined,
+): SharedChoice {
+  if (!offer) return { kind: "unknown" };
+  if (!offer.offered)
+    return { kind: "not-offered", balanceOwedMinor: offer.balanceOwedMinor };
+  if (offer.balanceOwedMinor > 0) return { kind: "balance-owed", offer };
+  return { kind: "offered", offer };
+}
+
+/**
+ * Whether paying needs "I agree": a split with something to pay, offered by
+ * the club. (The server requires the same and refuses in words otherwise.)
+ * Pure.
+ */
+export function guaranteeRequired(input: {
+  readonly paymentMode: "full" | "split";
+  readonly totalMinor: number | undefined;
+  readonly offer: SharedPaymentOffer | undefined;
+}): boolean {
+  return (
+    input.paymentMode === "split" &&
+    (input.totalMinor ?? 0) > 0 &&
+    Boolean(input.offer?.offered)
+  );
+}
+
+/**
+ * The cap as it is said wherever it shows: one all-in figure, "at most".
+ * Pure.
+ */
+export function capWords(capMinor: number, currency: string): string {
+  return `At most ${formatMoneyMinor(capMinor, currency)} in total, including any sales tax`;
+}
+
+/** What `startCourtCheckout` is sent as the booker's agreement. Pure. */
+export function ownerGuaranteeInput(
+  state: Pick<CourtFlowState, "paymentMode" | "guaranteeAccepted">,
+  offer: SharedPaymentOffer | undefined,
+): { readonly accepted: true; readonly capMinor: number } | undefined {
+  if (state.paymentMode !== "split" || !state.guaranteeAccepted || !offer)
+    return undefined;
+  return { accepted: true, capMinor: offer.capMinor };
+}
+
+/** The server's quote for an open match (`sharedBookings.quoteOpenMatch`). */
+export interface OpenMatchQuote {
+  readonly placePriceMinor: number;
+  readonly courtRateMinor: number;
+  readonly currency: string;
+  readonly requiredPlayers: number;
+  readonly halfHoldHours: number;
+  readonly lastSeatHoldHours: number;
+  readonly autoCancelHours: number;
+}
+
+export type RatingRange =
+  | {
+      readonly ok: true;
+      readonly minimum?: number;
+      readonly maximum?: number;
+    }
+  | {
+      readonly ok: false;
+      readonly field: "minimum" | "maximum";
+      readonly message: string;
+    };
+
+const RATING_LOW = 1;
+const RATING_HIGH = 8;
+
+/**
+ * The optional Sand Rating range as typed: empty is no limit; otherwise a
+ * number from 1 to 8, the lowest not above the highest. (The server checks
+ * the same and refuses in words.) Pure.
+ */
+export function ratingRange(
+  choices: Pick<OpenMatchChoices, "ratingMinimum" | "ratingMaximum">,
+): RatingRange {
+  const read = (text: string) => {
+    const trimmed = text.trim().replace(",", ".");
+    if (!trimmed) return undefined;
+    return /^\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+  };
+  const minimum = read(choices.ratingMinimum);
+  const maximum = read(choices.ratingMaximum);
+  const outside = (value: number | undefined) =>
+    value !== undefined &&
+    (!Number.isFinite(value) || value < RATING_LOW || value > RATING_HIGH);
+  const words = `A Sand Rating is a number from ${RATING_LOW} to ${RATING_HIGH}. Leave it empty for no limit.`;
+  if (outside(minimum)) return { ok: false, field: "minimum", message: words };
+  if (outside(maximum)) return { ok: false, field: "maximum", message: words };
+  if (minimum !== undefined && maximum !== undefined && minimum > maximum)
+    return {
+      ok: false,
+      field: "maximum",
+      message: "The highest Sand Rating can't be below the lowest.",
+    };
+  return {
+    ok: true,
+    ...(minimum !== undefined ? { minimum } : {}),
+    ...(maximum !== undefined ? { maximum } : {}),
+  };
+}
+
+/** The slot an open match is quoted and created for. Pure. */
+export function openMatchSlot(state: CourtFlowState):
+  | {
+      readonly courtId: string;
+      readonly localStartsAt: string;
+      readonly durationMinutes: number;
+      readonly format: MatchFormat;
+    }
+  | undefined {
+  const { courtId, localStartsAt, durationMinutes } = state.selection;
+  if (!courtId || !localStartsAt) return undefined;
+  return {
+    courtId,
+    localStartsAt: localStartsAt.slice(0, 16),
+    durationMinutes,
+    format: state.openMatch.format,
+  };
+}
+
+/**
+ * What `createOpenMatch` is sent: the slot, the host's choices and the place
+ * price the host saw (a different price refuses the create). Absent until
+ * there is a slot, a quote and a valid Sand Rating range. Pure.
+ */
+export function openMatchInput(
+  state: CourtFlowState,
+  quote: OpenMatchQuote | undefined,
+  idempotencyKey: string,
+) {
+  const slot = openMatchSlot(state);
+  const range = ratingRange(state.openMatch);
+  if (state.way !== "open-match" || !slot || !quote || !range.ok)
+    return undefined;
+  return {
+    ...slot,
+    matchType: state.openMatch.matchType,
+    ...(range.minimum !== undefined ? { ratingMinimum: range.minimum } : {}),
+    ...(range.maximum !== undefined ? { ratingMaximum: range.maximum } : {}),
+    expectedPlacePriceMinor: quote.placePriceMinor,
+    idempotencyKey,
+  };
+}
+
+/**
+ * An open match's terms in words: the place price and players from the
+ * quote, and Duna's own rule words (`sharedBookingRules`, section
+ * `open-matches`) with the quote's hours: when a court is held, when it is
+ * released and when the match is cancelled. No rule is written here. Pure.
+ */
+export function openMatchTerms(quote: OpenMatchQuote): {
+  readonly place: string;
+  readonly players: string;
+  readonly rules: readonly {
+    readonly question: string;
+    readonly answer: string;
+  }[];
+} {
+  const section = sharedBookingRules({
+    ...SHARED_BOOKING_DEFAULTS,
+    halfHoldHours: quote.halfHoldHours,
+    lastSeatHoldHours: quote.lastSeatHoldHours,
+    autoCancelHours: quote.autoCancelHours,
+  }).find((entry) => entry.id === "open-matches");
+  const questions = section?.questions ?? [];
+  const cancelled = questions.find((entry) =>
+    /cancelled\?$/i.test(entry.question),
+  );
+  return {
+    place: formatMoneyMinor(quote.placePriceMinor, quote.currency),
+    players: `${quote.requiredPlayers} players needed`,
+    rules: [...questions.slice(0, 2), ...(cancelled ? [cancelled] : [])],
+  };
+}

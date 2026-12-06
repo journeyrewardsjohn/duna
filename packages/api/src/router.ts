@@ -91,6 +91,15 @@ import {
 } from "./auth";
 import type { ApiContext } from "./context";
 import { usesDemoData } from "./services/data-source";
+import {
+  demoCourtAvailability,
+  demoCourtBookingInventory,
+  demoCourtBookingInvite,
+  demoCourtCheckoutQuote,
+  demoCourtCheckoutStatus,
+  demoStartCourtCheckout,
+  demoStartParticipantShareCheckout,
+} from "@duna/core/demo/court-booking";
 import { messagingRouter } from "./messaging-router";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
@@ -147,6 +156,13 @@ import {
   trainingTeamsOperatorRouter,
   trainingTeamsPlayerRouter,
 } from "./routers/training-teams";
+import {
+  sharedBookingTrpcError,
+  sharedBookingsOperatorRouter,
+  whoStillOwesProcedure,
+  sharedBookingsPlayerRouter,
+} from "./routers/shared-bookings";
+import { SharedBookingError } from "./services/shared-bookings/errors";
 import {
   momentsOperatorRouter,
   momentsPlayerRouter,
@@ -1628,6 +1644,9 @@ function throwDomainError(error: unknown): never {
             : "PRECONDITION_FAILED";
     throw new TRPCError({ code, message: error.message, cause: error });
   }
+  if (error instanceof SharedBookingError) {
+    throw sharedBookingTrpcError(error);
+  }
   if (error instanceof CourtCheckoutError) {
     const code =
       error.code === "COURT_NOT_FOUND"
@@ -2253,6 +2272,12 @@ const publicRouter = router({
     .input(z.object({ venueId: z.string().uuid() }))
     .output(courtBookingInventorySchema)
     .query(async ({ input }) => {
+      // Demo mode: the demo club's bookable courts.
+      if (usesDemoData()) {
+        const demo = demoCourtBookingInventory(input.venueId);
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
       try {
         return await loadCourtBookingInventory(input.venueId);
       } catch (error) {
@@ -2269,6 +2294,11 @@ const publicRouter = router({
     )
     .output(courtAvailabilityOutput)
     .query(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        const demo = demoCourtAvailability(input, ctx.now);
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
       try {
         return await loadCourtAvailability({
           ...input,
@@ -2281,7 +2311,12 @@ const publicRouter = router({
   courtBookingInvite: publicProcedure
     .input(z.object({ inviteToken: z.string().uuid() }))
     .output(courtBookingInviteSummarySchema)
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        const demo = demoCourtBookingInvite(input.inviteToken, ctx.now);
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
       try {
         return await loadCourtBookingInvite(input.inviteToken);
       } catch (error) {
@@ -8024,6 +8059,12 @@ const playerRouter = router({
         inviteDelivery: z.enum(["duna", "self"]).default("duna"),
         expectedPayNowMinor: z.number().int().nonnegative(),
         expectedTotalMinor: z.number().int().nonnegative(),
+        ownerGuarantee: z
+          .object({
+            accepted: z.boolean(),
+            capMinor: z.number().int().nonnegative(),
+          })
+          .optional(),
         policyAccepted: z.boolean(),
         policyFullScrollConfirmed: z.boolean(),
         successUrl: z.url(),
@@ -8032,8 +8073,20 @@ const playerRouter = router({
       }),
     )
     .output(courtCheckoutResultOutput)
-    .mutation(({ input, ctx }) =>
-      runIdempotentMutation({
+    .mutation(({ input, ctx }) => {
+      // Demo mode: the server's consent rule, then a confirmed court with
+      // no payment provider and no charge.
+      if (usesDemoData()) {
+        const demo = demoStartCourtCheckout(input);
+        if (demo.ok) return demo.result;
+        if (demo.code === "NOT_FOUND") {
+          throw new TRPCError({ code: "NOT_FOUND", message: demo.message });
+        }
+        throw sharedBookingTrpcError(
+          new SharedBookingError(demo.code, demo.message),
+        );
+      }
+      return runIdempotentMutation({
         key: input.idempotencyKey,
         procedure: "player.startCourtCheckout",
         request: input,
@@ -8053,6 +8106,8 @@ const playerRouter = router({
               inviteDelivery: input.inviteDelivery,
               expectedPayNowMinor: input.expectedPayNowMinor,
               expectedTotalMinor: input.expectedTotalMinor,
+              ownerGuarantee: input.ownerGuarantee,
+              billingAddress: input.billingAddress,
               policyAccepted: input.policyAccepted,
               policyFullScrollConfirmed: input.policyFullScrollConfirmed,
               successUrl: input.successUrl,
@@ -8067,8 +8122,8 @@ const playerRouter = router({
             return throwDomainError(error);
           }
         },
-      }),
-    ),
+      });
+    }),
   courtCheckoutQuote: adultProcedure
     .use(
       rateLimitMiddleware({
@@ -8089,6 +8144,11 @@ const playerRouter = router({
     )
     .output(courtCheckoutQuoteSchema)
     .query(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        const demo = demoCourtCheckoutQuote(input);
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
       try {
         return await quoteCourtCheckout({
           actor: ctx.actor!,
@@ -8121,6 +8181,14 @@ const playerRouter = router({
     )
     .output(courtCheckoutStatusSchema)
     .query(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        const demo = demoCourtCheckoutStatus(
+          input.checkoutSessionId ?? "",
+          ctx.now,
+        );
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
       try {
         return await getCourtCheckoutStatus({
           actor: ctx.actor!,
@@ -8219,6 +8287,8 @@ const playerRouter = router({
     .input(
       z.object({
         inviteToken: z.string().uuid(),
+        paymentSurface: z.enum(["hosted", "native"]).default("hosted"),
+        billingAddress: billingAddressSchema.optional(),
         policyAccepted: z.boolean(),
         policyFullScrollConfirmed: z.boolean(),
         successUrl: z.url(),
@@ -8227,8 +8297,17 @@ const playerRouter = router({
       }),
     )
     .output(courtCheckoutResultOutput)
-    .mutation(({ input, ctx }) =>
-      runIdempotentMutation({
+    .mutation(({ input, ctx }) => {
+      // Demo mode: the share is "paid" at once; nothing is charged.
+      if (usesDemoData()) {
+        const demo = demoStartParticipantShareCheckout(
+          input.inviteToken,
+          ctx.now,
+        );
+        if (!demo) throw new TRPCError({ code: "NOT_FOUND" });
+        return demo;
+      }
+      return runIdempotentMutation({
         key: input.idempotencyKey,
         procedure: "player.startParticipantShareCheckout",
         request: input,
@@ -8238,6 +8317,8 @@ const playerRouter = router({
             return await startParticipantShareCheckout({
               actor: ctx.actor!,
               inviteToken: input.inviteToken,
+              paymentSurface: input.paymentSurface,
+              billingAddress: input.billingAddress,
               policyAccepted: input.policyAccepted,
               policyFullScrollConfirmed: input.policyFullScrollConfirmed,
               successUrl: input.successUrl,
@@ -8252,8 +8333,8 @@ const playerRouter = router({
             return throwDomainError(error);
           }
         },
-      }),
-    ),
+      });
+    }),
   resumeCourtBookingCheckout: adultProcedure
     .use(
       rateLimitMiddleware({
@@ -8966,6 +9047,7 @@ const playerRouter = router({
   arrival: arrivalPlayerRouter,
   // TEAMS-A: tryout sign-up, results (the reveal), team page, notices.
   trainingTeams: trainingTeamsPlayerRouter,
+  sharedBookings: sharedBookingsPlayerRouter,
   // MOMENTS: celebrations shown once, the medal shelf, share links.
   moments: momentsPlayerRouter,
   // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
@@ -14609,6 +14691,9 @@ const operatorRouter = router({
   arrival: arrivalOperatorRouter,
   // TEAMS-A: tryouts, the team builder, publishing, Pro's My teams.
   trainingTeams: trainingTeamsOperatorRouter,
+  sharedBookings: sharedBookingsOperatorRouter,
+  // Flat, so Ask Duna can read it ("who still owes for tonight?").
+  whoStillOwes: whoStillOwesProcedure,
   // MOMENTS: staff moments for the club, shown once.
   moments: momentsOperatorRouter,
 });

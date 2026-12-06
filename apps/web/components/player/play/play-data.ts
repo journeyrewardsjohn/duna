@@ -8,6 +8,12 @@ import { settleServerRead, type ServerRead } from "@/lib/server-read";
 import { buildAgenda, type Agenda } from "../agenda-model";
 import type { CatalogBooking } from "../api-types";
 import { demoPlans, demoPlansScope, demoWithoutDatabase } from "../demo";
+import { inDemoMatchConversation } from "../messages/demo-match-conversation";
+import {
+  byUrgency,
+  type SharedBooking,
+  type SharedNotice,
+} from "../shared/shared-model";
 
 export interface PlayData {
   readonly session: AppSession;
@@ -15,6 +21,10 @@ export interface PlayData {
   /** Lessons and clinics could not be read: the rest still shows. */
   readonly catalogMissing?: { readonly reference: string };
   readonly viewerTimeZone: string;
+  /** Shared court bookings that still need something, most urgent first. */
+  readonly sharedBookings: readonly SharedBooking[];
+  /** The server's notices about shared bookings, requests and matches. */
+  readonly sharedNotices: readonly SharedNotice[];
 }
 
 /**
@@ -29,29 +39,51 @@ export async function loadPlay(): Promise<ServerRead<PlayData>> {
     (await headers()).get("x-vercel-ip-timezone") ?? "America/Los_Angeles";
   return settleServerRead(async () => {
     const noDatabase = demoWithoutDatabase(session.demo);
-    const [dashboard, catalog] = await Promise.all([
-      loadDashboard(),
-      noDatabase
-        ? Promise.resolve<ServerRead<readonly CatalogBooking[]>>({
-            ok: true,
-            value: [],
-          })
-        : settleServerRead(
-            async () => [
-              ...(await caller.player.catalogSessionBookings({
-                scope: "upcoming",
-                includeDependents: true,
-                limit: 100,
-              })),
-              ...(await caller.player.catalogSessionBookings({
-                scope: "past",
-                includeDependents: true,
-                limit: 20,
-              })),
-            ],
-            "web.play.catalog_failed",
-          ),
-    ]);
+    // Shared bookings are a part that can fail alone: the plans still show.
+    const acting = Boolean(session.actingFor);
+    const [dashboard, sharedBookings, sharedNotices, catalog] =
+      await Promise.all([
+        loadDashboard(),
+        acting
+          ? Promise.resolve<readonly SharedBooking[]>([])
+          : caller.player.sharedBookings
+              .mine()
+              .then(byUrgency)
+              .catch((): readonly SharedBooking[] => []),
+        acting
+          ? Promise.resolve<readonly SharedNotice[]>([])
+          : caller.player.sharedBookings
+              .notices()
+              .then((notices) =>
+                // Demo mode: the demo request sits in the sample conversation.
+                notices.map((notice) =>
+                  notice.joinRequestId
+                    ? inDemoMatchConversation(notice)
+                    : notice,
+                ),
+              )
+              .catch((): readonly SharedNotice[] => []),
+        noDatabase
+          ? Promise.resolve<ServerRead<readonly CatalogBooking[]>>({
+              ok: true,
+              value: [],
+            })
+          : settleServerRead(
+              async () => [
+                ...(await caller.player.catalogSessionBookings({
+                  scope: "upcoming",
+                  includeDependents: true,
+                  limit: 100,
+                })),
+                ...(await caller.player.catalogSessionBookings({
+                  scope: "past",
+                  includeDependents: true,
+                  limit: 20,
+                })),
+              ],
+              "web.play.catalog_failed",
+            ),
+      ]);
     const scope = await demoPlansScope();
     const sample =
       scope && noDatabase
@@ -85,6 +117,8 @@ export async function loadPlay(): Promise<ServerRead<PlayData>> {
         ? {}
         : { catalogMissing: { reference: catalog.reference } }),
       viewerTimeZone,
+      sharedBookings,
+      sharedNotices,
     };
   }, "web.play.read_failed");
 }

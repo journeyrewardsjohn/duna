@@ -6,7 +6,7 @@
  * cancellation policy; Accept through the existing flow (a confirmation, then
  * a place the host paid for is confirmed, or secure checkout for a share).
  */
-import { formatMoney } from "@duna/core";
+import { formatMoney, formatVenueDateTime } from "@duna/core";
 import { report } from "@duna/observability";
 import {
   Button,
@@ -22,14 +22,20 @@ import { startShareCheckoutAction } from "@/app/(next)/(app)/app/booking-invite/
 import { courtCheckoutStatusAction } from "@/components/discover/court-actions";
 import { unwrap } from "../action-result";
 import type { CourtInvite } from "../api-types";
+import { RulesLink } from "../shared/rules-dialog";
+import { Countdown, SharedBookingCard } from "../shared/shared-booking-card";
+import type { SharedBooking } from "../shared/shared-model";
 import { OfflineNotice } from "../states";
 
 export function BookingInviteView({
   invite,
+  shared,
   checkoutSessionId: initialSession,
   cancelled,
 }: {
   readonly invite: CourtInvite;
+  /** The shared booking's state, when its cost is shared. */
+  readonly shared?: SharedBooking;
   readonly checkoutSessionId?: string;
   readonly cancelled: boolean;
 }) {
@@ -41,8 +47,38 @@ export function BookingInviteView({
       invite.participant.status === "paid",
   );
   const [status, setStatus] = useState<string>();
+  // The pay button is never silently off: a press leads to what is missing.
+  const [pointed, setPointed] = useState(false);
   const policy = useRef<HTMLDivElement>(null);
+  const policyStep = useRef<HTMLElement>(null);
+  const missing = accepted
+    ? undefined
+    : read
+      ? "Accept the cancellation policy to continue"
+      : "Read the cancellation policy to the end, then accept it, to continue";
+  const pointAtPolicy = () => {
+    setPointed(true);
+    const step = policyStep.current;
+    step?.scrollIntoView({
+      block: "center",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+    const control = read
+      ? step?.querySelector<HTMLElement>('[role="checkbox"]')
+      : policy.current;
+    (control ?? step)?.focus({ preventScroll: true });
+  };
   const hostPaid = invite.participant.shareAmountMinor === 0;
+  // Shared payment: the share stays payable, after the game too, until the
+  // instant the server gives; after the deadline the owner is charged for it.
+  const terms = invite.sharedPayment;
+  const payBy = terms
+    ? terms.afterDeadline
+      ? terms.latePayUntil
+      : terms.shareDeadlineAt
+    : undefined;
   const share = formatMoney(
     invite.participant.shareAmountMinor,
     invite.currency,
@@ -94,7 +130,9 @@ export function BookingInviteView({
       if (answer.status.sharePaid) {
         setJoined(true);
         setStatus(
-          "Your share is paid. The court is confirmed once everyone has paid.",
+          terms
+            ? "Your share is paid. Thank you."
+            : "Your share is paid. The court is confirmed once everyone has paid.",
         );
         return;
       }
@@ -116,7 +154,9 @@ export function BookingInviteView({
           : `Pay your share of ${share}?`,
         description: hostPaid
           ? `${when} at ${invite.venueName}. ${invite.organizerName} sees that you’re in.`
-          : `${when} at ${invite.venueName}. Secure checkout opens next; your place is held while everyone pays.`,
+          : terms
+            ? `${when} at ${invite.venueName}. Secure checkout opens next.`
+            : `${when} at ${invite.venueName}. Secure checkout opens next; your place is held while everyone pays.`,
         ...(hostPaid
           ? {}
           : {
@@ -161,8 +201,9 @@ export function BookingInviteView({
       <OfflineNotice />
       {cancelled ? (
         <Notice tone="info">
-          Checkout was cancelled. Your share is still open while the court is
-          held.
+          {terms
+            ? "Checkout was cancelled. Your share is still open until the deadline below."
+            : "Checkout was cancelled. Your share is still open while the court is held."}
         </Notice>
       ) : null}
       {status ? (
@@ -203,8 +244,42 @@ export function BookingInviteView({
                 : "The venue’s terms apply"}
             </dd>
           </div>
+          {terms && payBy && !hostPaid ? (
+            <div>
+              <dt>{terms.afterDeadline ? "Pay late until" : "Pay by"}</dt>
+              <dd className="td-num">
+                {formatVenueDateTime(new Date(payBy), invite.timezone)}
+                {joined ? null : (
+                  <>
+                    {" · "}
+                    <Countdown until={payBy} />
+                  </>
+                )}
+              </dd>
+            </div>
+          ) : null}
         </dl>
+        {terms && !hostPaid && !joined ? (
+          <p className="sb-quiet" data-testid="invite-deadline">
+            {terms.afterDeadline
+              ? `The deadline has passed. You can still pay your share until the time above; it is refunded to ${invite.organizerName} if they were charged for it.`
+              : `${invite.organizerName} is charged your share after that.`}
+          </p>
+        ) : null}
+        {terms ? (
+          <RulesLink
+            label="How shared payment works"
+            section="shared-payment"
+          />
+        ) : null}
       </Card>
+      {shared ? (
+        <SharedBookingCard
+          booking={shared}
+          headingLevel={2}
+          primaryAction={false}
+        />
+      ) : null}
       {joined ? (
         <Rise>
           <Notice title="You’re in" tone="positive">
@@ -223,7 +298,13 @@ export function BookingInviteView({
         </Notice>
       ) : (
         <>
-          <section aria-labelledby="pp-policy" className="pp-step">
+          <section
+            aria-labelledby="pp-policy"
+            className="pp-step ck-required"
+            data-pointed={pointed && missing ? "" : undefined}
+            ref={policyStep}
+            tabIndex={-1}
+          >
             <h2 className="pp-h2" id="pp-policy">
               {invite.policy.title}
             </h2>
@@ -254,16 +335,24 @@ export function BookingInviteView({
             {!read ? (
               <p className="td-meta">Scroll to the end of the policy first.</p>
             ) : null}
+            {pointed && missing ? (
+              <p className="ck-needed" role="alert">
+                {missing}
+              </p>
+            ) : null}
           </section>
           <div className="pp-submit">
             <Button
-              disabled={!accepted}
-              onClick={accept}
+              aria-describedby="pp-pay-helper"
+              onClick={missing ? pointAtPolicy : accept}
               size="lg"
               variant="primary"
             >
               {hostPaid ? "Accept invitation" : `Pay my share: ${share}`}
             </Button>
+            <p className="td-meta" id="pp-pay-helper">
+              {missing ?? "A confirmation comes next, before anything is paid."}
+            </p>
           </div>
         </>
       )}

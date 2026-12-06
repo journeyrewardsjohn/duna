@@ -157,3 +157,11 @@ states, offline/reconnect, Dynamic Type, one-handed targets, bright glare,
 light/dark/match-device preference, and deep-link return. An export proves the
 bundle, not signing, installation, paired Watch behavior, TestFlight processing,
 or App Store availability.
+
+## Shared court bookings: the owner pays their share and covers unpaid shares two hours after the booking ends
+
+The rules, timers and club defaults are in `docs/product/shared-bookings.md` and, in plain language, at `/help/shared-bookings`. The Play home, the booking and the invitation show who has paid, each share, the deadline in the venue's time zone, what happens then and one next action (pay my share, nudge, pay balance, invite).
+
+## Request to join a match outside its Sand Rating range: approved by the owner or two confirmed players
+
+## Open matches: the court is held only while enough players are in and enough time remains, and the match is cancelled with full refunds if it cannot be played

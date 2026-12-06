@@ -410,6 +410,16 @@
       }
     }
 
+    /*
+     * Inside the Player shell a phone has the shell's own bar at the bottom
+     * edge: the booking bar floats above it, never behind it.
+     */
+    .aps .td-fbar.vn-fbar {
+      bottom: calc(
+        var(--aps-dock) + var(--td-space-3) + env(safe-area-inset-bottom, 0px)
+      );
+    }
+
     /* Room under the page for the bar on phones. */
     @media (max-width: 759.98px) {
       .vn-main-wrap:has(.vn-fbar:not([data-concealed])) {
@@ -659,6 +669,16 @@
 
     /* The review sheet. */
     .vn-review {
+      /*
+       * The review is taller than the sheet and scrolls inside it. The
+       * sheet's drag-gap cover is placed one sheet-height down its own
+       * scrolling content, where it would hide a band of the review (the
+       * "I agree" row among it), so this sheet goes without it.
+       */
+      &::after {
+        content: none;
+      }
+
       form {
         display: grid;
         gap: var(--td-space-5);
@@ -753,6 +773,44 @@
     .vn-review__amount {
       font: 600 26px/32px var(--td-font-numeric);
       font-variant-numeric: tabular-nums;
+    }
+
+    .vn-review__helper {
+      margin: var(--td-space-2) 0 0;
+      text-align: center;
+    }
+
+    /* What was taken, line by line, as the server said it. */
+    .vn-charge {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      list-style: none;
+
+      li {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--td-space-3);
+      }
+    }
+
+    /* An open match's optional Sand Rating range. */
+    .vn-open__range {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .vn-open__inputs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--td-space-2);
     }
 
     .vn-light .vn-h2 {

@@ -15,6 +15,7 @@ import {
   OverviewStatus,
 } from "@/components/money/overview";
 import { MoneyRowsSkeleton } from "@/components/money/money-states";
+import { BalancesOwed } from "@/components/shared-bookings/balances-owed";
 
 export const metadata: Metadata = { title: "Money" };
 
@@ -68,6 +69,13 @@ export default async function MoneyOverviewPage({
                 fallback={<MoneyRowsSkeleton label="Loading what needs you" />}
               >
                 <OverviewAttention context={context} />
+              </Suspense>
+              <Suspense
+                fallback={
+                  <MoneyRowsSkeleton label="Loading balances owed" rows={2} />
+                }
+              >
+                <BalancesOwed context={context} />
               </Suspense>
               <Suspense
                 fallback={<MoneyRowsSkeleton label="Loading recent sales" />}

@@ -20,6 +20,7 @@ import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import type { BookingSummary, MatchSummary, PersonSummary } from "@duna/core";
 import { demoPeople, demoPlayer } from "@duna/core/demo";
 import { addScoreDemo } from "@duna/core/demo/add-score";
+import { demoSharedIds } from "@duna/core/demo/shared-bookings";
 import { cookies } from "next/headers";
 import type { CatalogBooking, CourtInvite } from "./api-types";
 
@@ -36,6 +37,46 @@ export function demoSwitchesAllowed(
     env.VERCEL_ENV !== "production"
   );
 }
+
+/**
+ * The id a match's court state is asked for. A real pickup's id is a UUID;
+ * the demo fixtures' pickups ("event-pickup") are not, and stand for the
+ * demo match of `@duna/core/demo/shared-bookings` when there is no database.
+ */
+export function matchSessionId(
+  eventId: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string | undefined {
+  if (
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      eventId,
+    )
+  ) {
+    return eventId;
+  }
+  return !isWorkOSAuthKitConfigured(env) && !env.DATABASE_URL
+    ? demoSharedIds.match
+    : undefined;
+}
+
+/**
+ * The other direction: the demo match's own address (`pickup-<id>`, where a
+ * notice or a newly created open match leads) is the demo pickup's page
+ * when there is no database. Undefined everywhere else.
+ */
+export function demoMatchEventSlug(
+  slug: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string | undefined {
+  return slug === `pickup-${demoSharedIds.match}` &&
+    !isWorkOSAuthKitConfigured(env) &&
+    !env.DATABASE_URL
+    ? DEMO_MATCH_EVENT_SLUG
+    : undefined;
+}
+
+/** The demo pickup that stands for the demo match (`@duna/core/demo`). */
+const DEMO_MATCH_EVENT_SLUG = "golden-hour-fours";
 
 /** Demo mode without a database: writes cannot reach a real table. */
 export function demoWithoutDatabase(demo: boolean): boolean {

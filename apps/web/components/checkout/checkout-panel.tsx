@@ -40,6 +40,7 @@ import {
   searchTeammatesAction,
   startEventCheckoutAction,
 } from "@/app/(next)/(app)/app/checkout/[slug]/actions";
+import { RequestToJoin } from "@/components/player/shared/join-requests";
 import { OfflineNotice } from "@/components/player/states";
 import { WaiverSignaturePanel } from "@/components/waiver/waiver-signature-panel";
 
@@ -277,6 +278,8 @@ export function CheckoutPanel({
   const [teamClaimToken, setTeamClaimToken] = useState(initialTeamClaimToken);
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [error, setError] = useState<string>();
+  // A join refused for Sand Rating that the server says can be requested.
+  const [joinRefusal, setJoinRefusal] = useState<string>();
   const [processingReturn, setProcessingReturn] = useState(
     Boolean(initialCheckoutSessionId),
   );
@@ -1592,6 +1595,18 @@ export function CheckoutPanel({
             </span>
           </p>
         )}
+        {joinRefusal ? (
+          <RequestToJoin
+            matchHref={`/events/${event.slug}`}
+            pickupSessionId={event.id}
+            reason={joinRefusal}
+            {...(purchaseKind === "entry" &&
+            selectedParticipant &&
+            selectedParticipant.person.id !== player.id
+              ? { subjectPersonId: selectedParticipant.person.id }
+              : {})}
+          />
+        ) : null}
         {error && (
           <Notice role="alert" title="Checkout didn’t start" tone="danger">
             {error} Nothing was charged.
@@ -1662,7 +1677,12 @@ export function CheckoutPanel({
                 idempotencyKey: idempotencyKey.current,
               });
               if (!response.ok) {
-                setError(response.error);
+                if (response.canRequestToJoin && event.kind === "pickup") {
+                  setError(undefined);
+                  setJoinRefusal(response.error);
+                } else {
+                  setError(response.error);
+                }
                 idempotencyKey.current = crypto.randomUUID();
                 return;
               }

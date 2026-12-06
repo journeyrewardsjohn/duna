@@ -2,6 +2,11 @@
 
 **Kind today:** mixed (explicit status columns; "full", "locked" and "ended" are derived). **Area:** competition. **Modelled in TLA+:** see README
 
+## Added 5 December 2026
+
+- **Requests from outside the Sand Rating range** (`match_join_requests`, `match_join_request_votes`): requested → approved / declined (the owner alone, or two confirmed players) / expired (start, or the match filled) / cancelled (match cancelled). An approved request lets that person past the rating check and a private match's door. `services/shared-bookings/join-requests.ts`.
+- **Open-match court** (`open_match_courts`): not-held → held → released → held … → locked (final) or cancelled (final, every paid place refunded). `services/shared-bookings/open-match.ts`; modelled in `tla/OpenMatchCourt.tla` (3 checks). Rules in `docs/product/shared-bookings.md`.
+
 ## Where it lives
 
 | Thing        | Data (`packages/db/src/schema.ts`)                                                                                                                                                                                                                                               |

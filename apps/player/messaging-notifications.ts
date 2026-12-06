@@ -3,6 +3,7 @@ import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { Linking, Platform } from "react-native";
 import type { DunaApiClient } from "./mobile-api";
+import { sharedBookingPushLink } from "./src/features/shared-bookings/shared-booking-model";
 import {
   isLiveNoticeLink,
   liveNoticeLink,
@@ -117,6 +118,18 @@ function openMessagingResponse(
     teams.deepLink.startsWith("duna://teams/")
   ) {
     void Linking.openURL(teams.deepLink);
+    return;
+  }
+  // Shared bookings (a share to pay, a deadline, a join request, a court
+  // held or released) open their booking or match, and a request to join
+  // opens the match's own conversation; the shell routes the link
+  // (`duna://booking/<id>`, `duna://match/pickup-<id>`,
+  // `duna://messages/<conversationId>`).
+  const shared = sharedBookingPushLink(
+    response.notification.request.content.data,
+  );
+  if (shared) {
+    void Linking.openURL(shared);
     return;
   }
   // Duna Live notices open the event's day; a corrected result opens its

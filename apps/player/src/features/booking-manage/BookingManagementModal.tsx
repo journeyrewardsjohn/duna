@@ -33,6 +33,10 @@ import {
   useSheetInset,
 } from "../pickup/sheet";
 import { Notice } from "../score/parts";
+import { MatchCourtCard } from "../shared-bookings/MatchCourt";
+import { OpenToPublic } from "../shared-bookings/OpenToPublic";
+import { SharedBookingCard } from "../shared-bookings/SharedBookingCard";
+import { useSharedBooking } from "../shared-bookings/use-shared-bookings";
 import {
   attributionWords,
   paymentChip,
@@ -180,12 +184,15 @@ export function BookingManagementModal({
   booking,
   client,
   onClose,
+  onOpenMatch,
   onUpdated,
   visible = true,
 }: {
   readonly booking?: ManagedBooking;
   readonly client?: DunaApiClient;
   readonly onClose: () => void;
+  /** The booking's match, once it is opened to the public. */
+  readonly onOpenMatch?: (pickupSessionId: string) => void;
   readonly onUpdated: () => Promise<void>;
   /** No longer read: the sheet takes its colours from the theme. */
   readonly palette?: MobileSocialPalette;
@@ -193,6 +200,11 @@ export function BookingManagementModal({
 }) {
   const { colors } = useTheme();
   const manage = useManageBooking({ booking, client, onUpdated });
+  // A shared court booking: who has paid, the deadline and the one next
+  // action (SPLIT). Absent for every other booking.
+  const shared = useSharedBooking(
+    visible && booking?.source === "court" ? booking.id : undefined,
+  );
   if (!booking) return null;
 
   const { cancelled, message } = manage;
@@ -200,8 +212,13 @@ export function BookingManagementModal({
     if (cancelled) void onUpdated();
     onClose();
   };
+  // The shared status card carries its own Pay: never two ways to pay.
+  const sharedPays =
+    shared.data?.nextAction.kind === "pay-share" ||
+    shared.data?.nextAction.kind === "pay-balance";
   const owes =
     !cancelled &&
+    !sharedPays &&
     booking.paymentStatus === "payment-required" &&
     Boolean(booking.sessionId || booking.source === "court");
   const invited = !cancelled && booking.pickup?.invitationStatus === "invited";
@@ -267,6 +284,31 @@ export function BookingManagementModal({
                     : undefined
                 }
                 primary={primary === "payment"}
+              />
+            ) : null}
+            {!cancelled && shared.data && shared.data.rule !== "full" ? (
+              <SharedBookingCard
+                booking={shared.data}
+                testID="booking-shared-status"
+              />
+            ) : null}
+            {!cancelled && shared.data ? (
+              <OpenToPublic
+                booking={shared.data}
+                onOpenMatch={
+                  onOpenMatch
+                    ? (pickupSessionId) => {
+                        finish();
+                        onOpenMatch(pickupSessionId);
+                      }
+                    : undefined
+                }
+              />
+            ) : null}
+            {!cancelled && booking.pickup && booking.sessionId ? (
+              <MatchCourtCard
+                isHost={booking.pickup.isCreator}
+                pickupSessionId={booking.sessionId}
               />
             ) : null}
             {!cancelled ? (

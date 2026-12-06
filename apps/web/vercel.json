@@ -38,6 +38,10 @@
       "schedule": "*/5 * * * *"
     },
     {
+      "path": "/api/cron/shared-bookings",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/premium-reconcile",
       "schedule": "35 * * * *"
     }

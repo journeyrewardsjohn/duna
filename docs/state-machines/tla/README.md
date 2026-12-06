@@ -6,11 +6,11 @@ Ten modules for the machines where concurrency, money or cross-machine interacti
 
 ```
 make tools                       # once: downloads the official tla2tools.jar (TLA+ release v1.8.0) into ~/.cache/duna-tla
-JAVA=/path/to/java make check    # all 69 checks, about 25 seconds; rewrites RESULTS.md
+JAVA=/path/to/java make check    # all 77 checks, about 25 seconds; rewrites RESULTS.md
 make check MODULE=Premium        # one module
 ```
 
-A Java runtime (11 or newer) is needed; nothing is installed system-wide and the jar is not committed. The last run (5 December 2026, PR #467) used OpenJDK 17.0.20 and the jar from release tag v1.8.0: 69 of 69 as expected.
+A Java runtime (11 or newer) is needed; nothing is installed system-wide and the jar is not committed. The last run (5 December 2026, shared bookings) used OpenJDK 17 and the jar from release tag v1.8.0: 77 of 77 as expected.
 
 Since PR #467 the as-built configurations of every fixed finding (F1, F2, F3, F4, F6, F9, F10, F12, F18, F19, F20, F24, F26, F27) carry the constants the code now has, and pass. CheckoutHosted gained `FixRetakeHold` (a lapsed court hold is taken again when the court is free, rather than always refunding); CheckIn gained `FixRepairOnRetry` and `RetryRepairsLedger` (F24 is fixed by repairing on the retry, not by one transaction); the Premium web half models one row per processor subscription. How to read a result: an **as-built** row that says `violates:<Property>` is a finding still open (the trace is in the TLC log, the plain-words scenario is in `../FINDINGS.md`). A **fixed** row must say `pass`. Two rows are controls: `premium-noguard-apple` shows the Apple signed-date guard is what makes that half correct, and `streams-asbuilt-recovers` is the witness that a lost camera can become live again.
 
@@ -103,3 +103,8 @@ A first run sometimes found a trace the code does not permit, or one that is rea
 - `Scoring` has no sets, no undo and no final point; the hand-over to result confirmation is modelled only in `Bracket`.
 - `Event` has one division and one match; seeding, draws and schedules are single steps.
 - Time is a flag or a three-value clock everywhere; no real durations are checked.
+
+## SplitSettlement and OpenMatchCourt (5 December 2026)
+
+- `SplitSettlement.tla`: a shared booking under the owner guarantee. Shares are units; the processor and Duna's record are separate variables, so a crash and a late, early or repeated webhook are ordinary interleavings. Safety: within the cap, at most one automatic charge, never before the deadline, refunds only for late payers, a waiver takes nothing, a booking without terms is never charged. Liveness: the deadline settles, a taken charge is recorded, the owner's net charge ends equal to the unpaid shares. Two controls switch off the idempotency key and the cap and must fail. Bounds: three shares (two for liveness).
+- `OpenMatchCourt.tla`: doubles (four players), one court, time as five zones before the start, another booking that may take the court while it is free, and the job running at least once per zone. Safety: the match has the court exactly while held or locked, one player never holds, a partial match holds only while time remains, cancelled exactly when refunded, locked or refunded by the start, a lock is final, a private booking is never freed. Liveness: every match is decided. One control lets a lock lapse and must fail.

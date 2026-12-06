@@ -26,6 +26,7 @@ import {
   equipmentAction,
   rosterAction,
 } from "@/app/(next)/(hq)/schedule/actions";
+import { BookingSplit } from "../shared-bookings/booking-split";
 import {
   BookingCancelForm,
   DeskPaymentForm,
@@ -616,6 +617,14 @@ function PanelBody({
         </dl>
       ) : null}
 
+      {courtBooking && !item.cancelled ? (
+        <BookingSplit
+          canCollect={permissions.collect}
+          confirm={confirm}
+          item={item}
+          onChanged={onChanged}
+        />
+      ) : null}
       <div className="sch-quick" role="group" aria-label="Actions">
         {permissions.collect &&
         permissions.deskPayment &&

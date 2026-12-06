@@ -1000,6 +1000,11 @@ export async function createCourtBookingPaymentIntent(input: {
   readonly connectedAccountId: string;
   readonly idempotencyKey: string;
   readonly charge?: NativeChargeOptions;
+  /**
+   * The owner of a shared booking agreed to a later automatic charge: the
+   * method they pay with now is saved for it (no hold is placed).
+   */
+  readonly saveForOffSession?: boolean;
 }): Promise<{
   readonly id: string;
   readonly clientSecret: string;
@@ -1030,6 +1035,9 @@ export async function createCourtBookingPaymentIntent(input: {
       application_fee_amount: input.applicationFeeMinor,
       ...chargeRouting,
       ...nativeChargeParams(input.charge),
+      ...(input.saveForOffSession
+        ? { setup_future_usage: "off_session" as const }
+        : {}),
       metadata: {
         ...nativeChargeMetadata(input.charge),
         dunaOrderId: input.orderId,
@@ -1624,6 +1632,11 @@ export async function createCourtCheckoutSession(input: {
   readonly cancelUrl: string;
   readonly expiresAt: Date;
   readonly idempotencyKey: string;
+  /**
+   * The owner of a shared booking agreed to a later automatic charge: the
+   * page charges their own payment customer and saves the method.
+   */
+  readonly saveForOffSession?: { readonly customerId: string };
 }): Promise<{
   readonly id: string;
   readonly url: string | null;
@@ -1649,7 +1662,12 @@ export async function createCourtCheckoutSession(input: {
     {
       mode: "payment",
       client_reference_id: input.personId,
-      customer_email: input.customerEmail,
+      ...(input.saveForOffSession
+        ? {
+            customer: input.saveForOffSession.customerId,
+            customer_update: { address: "auto" as const },
+          }
+        : { customer_email: input.customerEmail }),
       line_items: [
         {
           quantity: 1,
@@ -1672,6 +1690,9 @@ export async function createCourtCheckoutSession(input: {
       expires_at: Math.floor(input.expiresAt.getTime() / 1_000),
       automatic_tax: marketplaceAutomaticTax(automaticTaxEnabled),
       payment_intent_data: {
+        ...(input.saveForOffSession
+          ? { setup_future_usage: "off_session" as const }
+          : {}),
         application_fee_amount: input.applicationFeeMinor,
         ...chargeRouting,
         metadata: {
@@ -3244,6 +3265,120 @@ export async function listProcessorRefunds(paymentIntentId: string): Promise<
     currency: refund.currency.toUpperCase(),
     status: refund.status,
   }));
+}
+
+/** The cards a buyer has saved on their own payment customer. */
+export async function listSavedCardIds(
+  customerId: string,
+): Promise<readonly string[]> {
+  const methods = await getStripeClient().paymentMethods.list({
+    customer: customerId,
+    type: "card",
+    limit: 10,
+  });
+  return methods.data.map((method) => method.id);
+}
+
+/** The method a payment was made with (the one saved at a shared checkout). */
+export async function paymentMethodOfIntent(
+  paymentIntentId: string,
+): Promise<string | undefined> {
+  const intent =
+    await getStripeClient().paymentIntents.retrieve(paymentIntentId);
+  const method = (intent as { payment_method?: unknown }).payment_method;
+  if (typeof method === "string") return method;
+  if (method && typeof method === "object" && "id" in method) {
+    return String((method as { id: unknown }).id);
+  }
+  return undefined;
+}
+
+export type OffSessionChargeResult =
+  | { readonly outcome: "succeeded"; readonly paymentIntentId: string }
+  | {
+      readonly outcome: "requires-action" | "declined";
+      readonly paymentIntentId?: string;
+      /** The processor's code only; never card details. */
+      readonly code: string;
+    };
+
+/**
+ * Charges a saved card with nobody present: the one automatic charge in
+ * Duna, used only for the shares a shared booking's owner agreed to cover.
+ * The idempotency key names the booking and the card, so a retry after a
+ * crash returns the same charge instead of a second one.
+ */
+export async function chargeSavedCardOffSession(input: {
+  readonly orderId: string;
+  readonly bookingId: string;
+  readonly personId: string;
+  readonly customerId: string;
+  readonly paymentMethodId: string;
+  readonly description: string;
+  readonly statementSuffix?: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+  readonly applicationFeeMinor: number;
+  readonly connectedAccountId: string;
+  readonly idempotencyKey: string;
+  readonly charge?: NativeChargeOptions;
+}): Promise<OffSessionChargeResult> {
+  if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) {
+    throw new Error("An automatic charge needs a positive integer amount");
+  }
+  const chargeRouting = await destinationChargeRouting(
+    input.connectedAccountId,
+  );
+  try {
+    const intent = await getStripeClient().paymentIntents.create(
+      {
+        amount: nativeChargeAmount(input.amountMinor, input.charge),
+        currency: input.currency.toLowerCase(),
+        customer: input.customerId,
+        payment_method: input.paymentMethodId,
+        off_session: true,
+        confirm: true,
+        description: input.description,
+        application_fee_amount: Math.min(
+          input.applicationFeeMinor,
+          input.amountMinor,
+        ),
+        ...chargeRouting,
+        metadata: {
+          ...nativeChargeMetadata(input.charge),
+          dunaOrderId: input.orderId,
+          dunaBookingId: input.bookingId,
+          dunaPersonId: input.personId,
+          dunaSharedSettlement: "owner-guarantee",
+          channel: "off-session",
+        },
+      },
+      { idempotencyKey: input.idempotencyKey },
+    );
+    if (intent.status === "succeeded") {
+      return { outcome: "succeeded", paymentIntentId: intent.id };
+    }
+    return {
+      outcome: "requires-action",
+      paymentIntentId: intent.id,
+      code: intent.status,
+    };
+  } catch (error) {
+    const code =
+      typeof (error as { code?: unknown }).code === "string"
+        ? (error as { code: string }).code
+        : undefined;
+    const type = (error as { type?: unknown }).type;
+    if (!code || type !== "StripeCardError") throw error;
+    const failedIntent = (error as { payment_intent?: { id?: string } })
+      .payment_intent;
+    return {
+      outcome:
+        code === "authentication_required" ? "requires-action" : "declined",
+      paymentIntentId: failedIntent?.id,
+      code,
+    };
+  }
 }
 
 export async function refundPayment(input: {

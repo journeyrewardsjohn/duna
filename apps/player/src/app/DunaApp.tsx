@@ -66,6 +66,10 @@ import { rememberSummary } from "../features/score/match-cache";
 import { draftFromWatch, type ScoreDraft } from "../features/score/score-draft";
 import { WatchDraftSheet } from "../features/score/WatchDraftSheet";
 import { PickupModal } from "../features/pickup/PickupModal";
+import {
+  MatchSheet,
+  SharedBookingSheet,
+} from "../features/shared-bookings/BalanceOwedSheet";
 import { IntroSheet, type IntroRequest } from "../features/intro/IntroSheet";
 import { MomentsLayer, useMoments } from "../features/moments/MomentsHost";
 import { isIntroKey } from "../features/intro/intro-content";
@@ -174,6 +178,11 @@ export function DunaApp() {
     readonly cold?: boolean;
   }>();
   const [bookingId, setBookingId] = useState<string>();
+  // Shared bookings (SPLIT): an invitation link and an open match's notice.
+  const [bookingInviteToken, setBookingInviteToken] = useState<string>();
+  const [pickupMatchId, setPickupMatchId] = useState<string>();
+  // The match whose place is being paid: closing its checkout shows it.
+  const [placeMatchId, setPlaceMatchId] = useState<string>();
   const [courtFinderOpen, setCourtFinderOpen] = useState(false);
   const [organizationSlug, setOrganizationSlug] = useState<string>();
   const [organizationIntent, setOrganizationIntent] = useState<"add-credits">();
@@ -328,6 +337,14 @@ export function DunaApp() {
         );
         return;
       }
+      if (link.kind === "pickup-match") {
+        setPickupMatchId(decodeURIComponent(link.pickupSessionId));
+        return;
+      }
+      if (link.kind === "booking-invite") {
+        setBookingInviteToken(decodeURIComponent(link.token));
+        return;
+      }
       if (link.kind === "waiver") {
         // The secure web completion surface, in an in-app browser.
         void WebBrowser.openBrowserAsync(
@@ -479,6 +496,34 @@ export function DunaApp() {
     setEventDetailIndex(null);
     setExternalEventDetail(event);
   }, []);
+  const payMatchPlace = useCallback(
+    (match: { readonly pickupSessionId: string; readonly slug: string }) => {
+      setPickupMatchId(undefined);
+      const index = events.findIndex(
+        (event) => event.id === match.pickupSessionId,
+      );
+      if (index >= 0) {
+        setPlaceMatchId(match.pickupSessionId);
+        setEventIndex(index);
+        return;
+      }
+      // A match made a moment ago is not in the app's list yet: load it.
+      const reader = runtime.publicClient ?? runtime.client;
+      if (!reader) {
+        setPickupMatchId(match.pickupSessionId);
+        return;
+      }
+      void reader.public.eventBySlug
+        .query({ slug: match.slug })
+        .then((event) => {
+          setPlaceMatchId(match.pickupSessionId);
+          setRegistrationEventOverride(event);
+        })
+        // Never a dead end: the match itself, with "Pay your place".
+        .catch(() => setPickupMatchId(match.pickupSessionId));
+    },
+    [events, runtime.client, runtime.publicClient],
+  );
   const openMatch = useCallback(
     (match: MatchSummary) => {
       rememberSummary(match);
@@ -543,6 +588,9 @@ export function DunaApp() {
           return;
         case "booking":
           setBookingId(target.bookingId);
+          return;
+        case "booking-invite":
+          setBookingInviteToken(target.token);
           return;
         case "match": {
           const match = matches.find(
@@ -650,6 +698,7 @@ export function DunaApp() {
       openEvent,
       openEventAtIndex,
       registerForEvent: setEventIndex,
+      payMatchPlace,
       openMatch,
       openMatchDetails,
       openOrganization: (slug: string, intent?: "add-credits") => {
@@ -688,6 +737,7 @@ export function DunaApp() {
       openMatch,
       openMatchDetails,
       openPath,
+      payMatchPlace,
       runAction,
       scoreDraft,
       unreadMessages,
@@ -902,8 +952,13 @@ export function DunaApp() {
                     onClose={() => {
                       setEventIndex(null);
                       setRegistrationEventOverride(undefined);
+                      // A place being paid: back on the match, where the
+                      // court's state (or "Pay your place") is.
+                      if (placeMatchId) setPickupMatchId(placeMatchId);
+                      setPlaceMatchId(undefined);
                     }}
                     onOpenEventDay={(target) => {
+                      setPlaceMatchId(undefined);
                       setEventIndex(null);
                       setRegistrationEventOverride(undefined);
                       setEventDetailIndex(null);
@@ -973,8 +1028,80 @@ export function DunaApp() {
                     booking={selectedBooking as ManagedBooking | undefined}
                     client={runtime.client}
                     onClose={() => setBookingId(undefined)}
+                    onOpenMatch={(pickupSessionId) => {
+                      setBookingId(undefined);
+                      setPickupMatchId(pickupSessionId);
+                    }}
                     onUpdated={runtime.refresh}
                     visible={Boolean(selectedBooking)}
+                  />
+                  <SharedBookingSheet
+                    // A shared booking Plans does not list (an invited
+                    // player's, or one from a notice) still opens.
+                    bookingId={
+                      bookingId &&
+                      !selectedBooking &&
+                      (runtime.dashboard || runtime.mode === "preview")
+                        ? bookingId
+                        : undefined
+                    }
+                    inviteToken={bookingInviteToken}
+                    onClose={() => {
+                      setBookingId(undefined);
+                      setBookingInviteToken(undefined);
+                    }}
+                    onFind={() => {
+                      setBookingId(undefined);
+                      setBookingInviteToken(undefined);
+                      dispatch({ type: "open", route: "discover" });
+                    }}
+                    onOpenMatch={(pickupSessionId) => {
+                      setBookingId(undefined);
+                      setBookingInviteToken(undefined);
+                      setPickupMatchId(pickupSessionId);
+                    }}
+                  />
+                  <MatchSheet
+                    onClose={() => setPickupMatchId(undefined)}
+                    onContinue={(request) => {
+                      // Approved: straight on to confirming the place.
+                      const index = events.findIndex(
+                        (event) => event.id === request.pickupSessionId,
+                      );
+                      setPickupMatchId(undefined);
+                      if (index >= 0) setEventIndex(index);
+                      else
+                        openPath(
+                          `/events/${encodeURIComponent(request.matchSlug)}`,
+                        );
+                    }}
+                    onFindGames={() => {
+                      setPickupMatchId(undefined);
+                      dispatch({
+                        type: "open",
+                        route: "discover",
+                        intent: "find-match",
+                      });
+                    }}
+                    onOpenDetails={
+                      events.some((event) => event.id === pickupMatchId)
+                        ? () => {
+                            const index = events.findIndex(
+                              (event) => event.id === pickupMatchId,
+                            );
+                            setPickupMatchId(undefined);
+                            openEventAtIndex(index);
+                          }
+                        : undefined
+                    }
+                    onPayPlace={() => {
+                      if (pickupMatchId)
+                        payMatchPlace({
+                          pickupSessionId: pickupMatchId,
+                          slug: `pickup-${pickupMatchId}`,
+                        });
+                    }}
+                    pickupSessionId={pickupMatchId}
                   />
                   <VenueFinderModal
                     onClose={() => setCourtFinderOpen(false)}

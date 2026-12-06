@@ -5,7 +5,9 @@
  * list, then a thread with Back and the edge swipe); the list and the thread
  * side by side on the open Duo and iPad. A push notification's deep link
  * (`duna://messages/<id>`) opens its thread; Back returns to the list and
- * Close returns to where the player was.
+ * Close returns to where the player was. A request to join a match is
+ * answered inside the match's own conversation (see `ThreadView`); there is
+ * no separate requests thread.
  */
 import { StyleSheet, View } from "react-native";
 import { AdaptiveScaffold, Icon, Text, useTheme } from "@duna/ui/native";

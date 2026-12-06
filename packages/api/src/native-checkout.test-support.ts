@@ -86,6 +86,14 @@ export function createFakeStripe() {
     /** What a refund request answers with. */
     refundStatus: "succeeded" as string,
     refunds: [] as Json[],
+    /**
+     * Cards saved on a customer and how an off-session charge of each
+     * answers: "ok", "declined" or "requires_action".
+     */
+    savedCards: new Map<
+      string,
+      { id: string; outcome: "ok" | "declined" | "requires_action" }[]
+    >(),
   };
   const record = (method: string, params: unknown) =>
     state.calls.push({ method, params: (params ?? {}) as Json });
@@ -150,6 +158,39 @@ export function createFakeStripe() {
       latest_charge: null,
     };
     state.intents.set(id, intent);
+    if (params.setup_future_usage) {
+      intent.metadata = {
+        ...intent.metadata,
+        fakeSetupFutureUsage: String(params.setup_future_usage),
+      };
+    }
+    if (params.confirm && params.off_session) {
+      // A charge of a saved card with nobody present.
+      const card = (state.savedCards.get(String(params.customer)) ?? []).find(
+        (candidate) => candidate.id === params.payment_method,
+      );
+      (intent as FakeIntent & { payment_method?: string }).payment_method =
+        String(params.payment_method);
+      if (!card || card.outcome === "declined") {
+        intent.last_payment_error = { code: "card_declined" };
+        throw Object.assign(new Error("Your card was declined."), {
+          code: "card_declined",
+          type: "StripeCardError",
+          payment_intent: { id: intent.id, status: intent.status },
+        });
+      }
+      if (card.outcome === "requires_action") {
+        intent.status = "requires_action";
+        throw Object.assign(new Error("Authentication is required."), {
+          code: "authentication_required",
+          type: "StripeCardError",
+          payment_intent: { id: intent.id, status: intent.status },
+        });
+      }
+      intent.status = "succeeded";
+      intent.amount_received = intent.amount;
+      intent.latest_charge = `ch_${intent.id}`;
+    }
     return intent;
   };
   const chargeFor = (intent: FakeIntent) => ({
@@ -348,6 +389,13 @@ export function createFakeStripe() {
         record("paymentIntents.capture", { id });
         return intent;
       },
+    },
+    paymentMethods: {
+      list: async (params: Json) => ({
+        data: (state.savedCards.get(String(params.customer)) ?? []).map(
+          (card) => ({ id: card.id, type: "card" }),
+        ),
+      }),
     },
     refunds: {
       list: async (params: Json) => ({

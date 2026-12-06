@@ -1,0 +1,481 @@
+/*
+ * Shared court bookings, join requests and open-match courts (`sb-*`) on the
+ * player web app: the status card, the rules dialog, the court line, request
+ * cards and the Updates list. Tokens only (`--td-*`), in the `app` layer;
+ * motion is the kit's (Rise) and respects reduced motion there. A state is a
+ * small icon with a word, never an edge stripe.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .sb-stack {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-3);
+    }
+
+    .sb-list {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .sb-h2 {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-18);
+    }
+
+    /* ---------- Links that open the rules ---------- */
+
+    .sb-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      min-height: 48px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--td-text);
+      font: var(--td-type-label);
+      text-decoration: underline;
+      text-decoration-color: var(--td-line-strong);
+      text-underline-offset: 3px;
+      cursor: pointer;
+
+      &:hover {
+        text-decoration-color: currentColor;
+      }
+
+      &:focus-visible {
+        border-radius: var(--td-radius-xs);
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    .sb-rules {
+      display: grid;
+      gap: var(--td-space-4);
+      margin: 0;
+
+      & dt {
+        color: var(--td-text);
+        font: var(--td-type-label);
+      }
+
+      & dd {
+        margin: var(--td-space-1) 0 0;
+        color: var(--td-text-2);
+        font: var(--td-type-body);
+      }
+    }
+
+    .sb-rules__more {
+      margin: 0;
+    }
+
+    /* ---------- The status card ---------- */
+
+    .sb-card {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-3);
+      scroll-margin-top: 96px;
+    }
+
+    .sb-card__top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
+    .sb-card__kind {
+      margin-inline-start: auto;
+      color: var(--td-text-3);
+      font: var(--td-type-meta);
+    }
+
+    .sb-card__title {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-18);
+      overflow-wrap: anywhere;
+    }
+
+    .sb-card__when {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      font-family: var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* A state: a small icon and a word. */
+    .sb-state {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      color: var(--td-text-2);
+      font: var(--td-type-label);
+      white-space: nowrap;
+
+      &[data-tone="positive"] {
+        color: var(--td-positive);
+      }
+
+      &[data-tone="attention"] {
+        color: var(--td-attention);
+      }
+    }
+
+    .sb-shares {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      border-block-start: 1px solid var(--td-line);
+      list-style: none;
+    }
+
+    .sb-share {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: var(--td-space-2) var(--td-space-3);
+      min-height: 48px;
+      padding-block: var(--td-space-2);
+      border-block-end: 1px solid var(--td-line);
+
+      @media (max-width: 479px) {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+    }
+
+    .sb-share__who {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--td-space-1) var(--td-space-2);
+      min-width: 0;
+      color: var(--td-text);
+      font: var(--td-type-body);
+      overflow-wrap: anywhere;
+    }
+
+    .sb-share__role {
+      color: var(--td-text-3);
+      font: var(--td-type-meta);
+    }
+
+    .sb-share__amount {
+      color: var(--td-text);
+      font: var(--td-type-body);
+      font-family: var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      text-align: end;
+    }
+
+    .sb-share__end {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--td-space-2);
+
+      @media (max-width: 479px) {
+        grid-column: 1 / -1;
+        justify-content: space-between;
+      }
+    }
+
+    .sb-deadline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--td-space-1) var(--td-space-3);
+      margin: 0;
+    }
+
+    .sb-deadline__label {
+      color: var(--td-text-3);
+      font: var(--td-type-meta);
+    }
+
+    .sb-deadline__left {
+      color: var(--td-text);
+      font: var(--td-type-heading-18);
+      font-family: var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .sb-deadline__at {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      font-family: var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sb-next {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-body);
+    }
+
+    .sb-quiet {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .sb-error {
+      margin: 0;
+      color: var(--td-danger);
+      font: var(--td-type-meta);
+    }
+
+    .sb-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2) var(--td-space-4);
+
+      & .td-button {
+        min-height: 48px;
+      }
+    }
+
+    /* ---------- Checkout: the owner's agreement ---------- */
+
+    .sb-consent {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface-subtle);
+    }
+
+    .sb-consent__text {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-body);
+    }
+
+    .sb-consent__facts {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+
+      & div {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--td-space-1) var(--td-space-3);
+      }
+
+      & dt {
+        color: var(--td-text-3);
+        font: var(--td-type-meta);
+      }
+
+      & dd {
+        margin: 0;
+        color: var(--td-text);
+        font: var(--td-type-meta);
+        font-family: var(--td-font-numeric);
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+    }
+
+    /* ---------- A match's court ---------- */
+
+    .sb-court {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-3);
+    }
+
+    .sb-court__line {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-18);
+      overflow-wrap: anywhere;
+    }
+
+    .sb-court__facts {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding-block-start: var(--td-space-2);
+      border-block-start: 1px solid var(--td-line);
+
+      & div {
+        display: grid;
+        grid-template-columns: 9rem minmax(0, 1fr);
+        gap: var(--td-space-2);
+      }
+
+      & dt {
+        color: var(--td-text-3);
+        font: var(--td-type-meta);
+      }
+
+      & dd {
+        margin: 0;
+        color: var(--td-text);
+        font: var(--td-type-meta);
+        font-family: var(--td-font-numeric);
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    /* On the public match page the panel sits in the page's own column. */
+    .live-match-panel {
+      max-width: 48rem;
+      padding-block: var(--td-space-4);
+    }
+
+    /* ---------- Join requests ---------- */
+
+    .sb-request {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-3);
+    }
+
+    .sb-request__head {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .sb-request__who {
+      display: grid;
+      min-width: 0;
+      flex: 1 1 auto;
+      gap: 2px;
+
+      & b {
+        color: var(--td-text);
+        font: var(--td-type-label);
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .sb-request__note {
+      margin: 0;
+      padding: var(--td-space-3);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-sunken);
+      color: var(--td-text);
+      font: var(--td-type-body);
+      overflow-wrap: anywhere;
+    }
+
+    .sb-request__tally {
+      color: var(--td-text);
+      font: var(--td-type-label);
+      font-family: var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sb-request__foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2) var(--td-space-4);
+    }
+
+    /* The approved moment: the mark builds once on a Night court surface. */
+    .sb-approved {
+      display: grid;
+      justify-items: start;
+      gap: var(--td-space-3);
+      padding: var(--td-space-5);
+      color: var(--td-on-sf);
+    }
+
+    .sb-approved__title {
+      margin: 0;
+      color: var(--td-on-sf);
+      font: var(--td-type-heading-18);
+    }
+
+    .sb-approved__text {
+      margin: 0;
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-body);
+    }
+
+    /* ---------- Updates ---------- */
+
+    .sb-updates {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      border-block-start: 1px solid var(--td-line);
+      list-style: none;
+    }
+
+    .sb-update {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      gap: var(--td-space-1) var(--td-space-3);
+      min-height: 48px;
+      padding-block: var(--td-space-3);
+      border-block-end: 1px solid var(--td-line);
+      color: inherit;
+      text-decoration: none;
+
+      &:hover .sb-update__title {
+        text-decoration: underline;
+      }
+
+      &:focus-visible {
+        border-radius: var(--td-radius-xs);
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    .sb-update__text {
+      display: grid;
+      min-width: 0;
+      gap: 2px;
+    }
+
+    .sb-update__title {
+      color: var(--td-text);
+      font: var(--td-type-label);
+      overflow-wrap: anywhere;
+    }
+
+    .sb-update[data-read] .sb-update__title {
+      color: var(--td-text-2);
+      font-weight: 400;
+    }
+
+    .sb-update__body {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      overflow-wrap: anywhere;
+    }
+
+    .sb-update__when {
+      color: var(--td-text-3);
+      font: var(--td-type-meta);
+      font-family: var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+  }
+}

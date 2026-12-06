@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   canContinue,
+  capWords,
   checkoutSettled,
   confirmingPhase,
   courtFlowReducer,
+  guaranteeRequired,
   initialFlowState,
   moneyOutcome,
+  openMatchInput,
+  openMatchSlot,
+  openMatchTerms,
+  ownerGuaranteeInput,
+  ratingRange,
+  sharedChoice,
   type CourtFlowEvent,
   type CourtFlowState,
 } from "./court-flow";
@@ -262,6 +270,256 @@ describe("confirming steps follow the checkout status", () => {
       "not-charged",
     );
     expect(moneyOutcome(undefined)).toBe("received-pending");
+  });
+});
+
+describe("court booking flow: sharing the cost needs the booker's agreement", () => {
+  const offer = {
+    offered: true,
+    capMinor: 4000,
+    shareDeadlineAt: "2026-11-28T21:00:00.000Z",
+    consentText: "I agree to pay any share still unpaid, up to $40.00.",
+    graceHours: 24,
+    balanceOwedMinor: 0,
+  };
+  const split = run(
+    initialFlowState({ selection: chosen }),
+    { type: "set-guests", guests: [guest] },
+    { type: "set-payment-mode", mode: "split" },
+    { type: "continue" },
+  );
+
+  it("a split with something to pay cannot be paid until I agree is on", () => {
+    const required = guaranteeRequired({
+      paymentMode: split.paymentMode,
+      totalMinor: 6000,
+      offer,
+    });
+    expect(required).toBe(true);
+    expect(canContinue(split, { guaranteeRequired: required })).toBe(false);
+    const agreed = run(split, { type: "set-guarantee", accepted: true });
+    expect(canContinue(agreed, { guaranteeRequired: required })).toBe(true);
+    expect(ownerGuaranteeInput(agreed, offer)).toEqual({
+      accepted: true,
+      capMinor: 4000,
+    });
+    expect(ownerGuaranteeInput(split, offer)).toBeUndefined();
+  });
+  it("paying everything, a free court or a club that does not offer sharing asks for nothing", () => {
+    expect(
+      guaranteeRequired({ paymentMode: "full", totalMinor: 6000, offer }),
+    ).toBe(false);
+    expect(
+      guaranteeRequired({ paymentMode: "split", totalMinor: 0, offer }),
+    ).toBe(false);
+    expect(
+      guaranteeRequired({
+        paymentMode: "split",
+        totalMinor: 6000,
+        offer: { ...offer, offered: false },
+      }),
+    ).toBe(false);
+    const full = run(split, { type: "set-payment-mode", mode: "full" });
+    expect(run(full, { type: "set-guarantee", accepted: true })).toBe(full);
+    expect(ownerGuaranteeInput(full, offer)).toBeUndefined();
+  });
+  it("anything that changes the words agreed to asks again", () => {
+    const agreed = run(split, { type: "set-guarantee", accepted: true });
+    expect(agreed.guaranteeAccepted).toBe(true);
+    for (const event of [
+      { type: "set-guests", guests: [guest, { name: "Kerri" }] },
+      { type: "set-payment-mode", mode: "full" },
+      { type: "choose-court", courtId: "court-9" },
+      { type: "set-date", date: "2026-11-29" },
+      { type: "set-duration", durationMinutes: 60 },
+      {
+        type: "choose-time",
+        localStartsAt: "2026-11-28T13:00",
+        openCourtIds: ["court-2"],
+      },
+    ] as const satisfies readonly CourtFlowEvent[])
+      expect(run(agreed, event).guaranteeAccepted).toBe(false);
+    // Looking at the roster and coming back keeps it.
+    expect(
+      run(agreed, { type: "back" }, { type: "continue" }).guaranteeAccepted,
+    ).toBe(true);
+  });
+  it("reads what to show from the server's offer alone", () => {
+    expect(sharedChoice(undefined)).toEqual({ kind: "unknown" });
+    expect(sharedChoice({ ...offer, offered: false })).toEqual({
+      kind: "not-offered",
+      balanceOwedMinor: 0,
+    });
+    expect(sharedChoice({ ...offer, balanceOwedMinor: 1500 }).kind).toBe(
+      "balance-owed",
+    );
+    expect(sharedChoice(offer)).toEqual({ kind: "offered", offer });
+  });
+  it("the owner's payment confirms the court while other shares are open", () => {
+    const status = {
+      bookingStatus: "confirmed",
+      complete: false,
+      sharePaid: true,
+      awaitingParticipants: false,
+    };
+    expect(confirmingPhase(status, "private")).toBe(3);
+    expect(checkoutSettled(status, "private")).toBe(true);
+  });
+});
+
+describe("court booking flow: the cap is one all-in figure", () => {
+  it("says at most, in total, including any sales tax", () => {
+    expect(capWords(2000, "USD")).toBe(
+      "At most $20.00 in total, including any sales tax",
+    );
+  });
+});
+
+describe("court booking flow: start an open match", () => {
+  const quote = {
+    placePriceMinor: 1800,
+    courtRateMinor: 7200,
+    currency: "USD",
+    requiredPlayers: 4,
+    halfHoldHours: 10,
+    lastSeatHoldHours: 3,
+    autoCancelHours: 2,
+  };
+  const key = "00000000-0000-4000-8000-000000000001";
+  const atPay = () =>
+    run(
+      initialFlowState({ selection: chosen }),
+      { type: "continue" },
+      { type: "set-way", way: "open-match" },
+    );
+
+  it("is a third way beside paying in full and sharing, and choosing a way to pay leaves it", () => {
+    const initial = initialFlowState({ selection: chosen });
+    expect(initial.way).toBe("court");
+    const open = atPay();
+    expect(open.step).toBe("pay");
+    expect(open.way).toBe("open-match");
+    expect(run(open, { type: "set-payment-mode", mode: "full" }).way).toBe(
+      "court",
+    );
+    const shared = run(
+      open,
+      { type: "set-guests", guests: [guest] },
+      { type: "set-payment-mode", mode: "split" },
+    );
+    expect(shared.way).toBe("court");
+    expect(shared.paymentMode).toBe("split");
+  });
+
+  it("is created, never paid for here: pay does nothing while it is chosen", () => {
+    const open = atPay();
+    expect(run(open, { type: "pay" })).toBe(open);
+    expect(
+      run(open, { type: "set-way", way: "court" }, { type: "pay" }).step,
+    ).toBe("confirming");
+  });
+
+  it("keeps the host's choices across back and forth", () => {
+    const open = run(atPay(), {
+      type: "set-open-match",
+      choices: { format: "4s", matchType: "casual", ratingMinimum: "3" },
+    });
+    const again = run(open, { type: "back" }, { type: "continue" });
+    expect(again.openMatch).toEqual({
+      format: "4s",
+      matchType: "casual",
+      ratingMinimum: "3",
+      ratingMaximum: "",
+    });
+    expect(again.way).toBe("open-match");
+  });
+
+  it("quotes the chosen court, time, length and format", () => {
+    expect(openMatchSlot(atPay())).toEqual({
+      courtId: "court-2",
+      localStartsAt: "2026-11-28T11:30",
+      durationMinutes: 90,
+      format: "2s",
+    });
+    expect(
+      openMatchSlot(
+        initialFlowState({
+          selection: { venueId: "v", date: "2026-11-28", durationMinutes: 60 },
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("reads an optional Sand Rating range and says what is wrong with one", () => {
+    expect(ratingRange({ ratingMinimum: "", ratingMaximum: "" })).toEqual({
+      ok: true,
+    });
+    expect(ratingRange({ ratingMinimum: "3", ratingMaximum: " 4,5 " })).toEqual(
+      { ok: true, minimum: 3, maximum: 4.5 },
+    );
+    expect(ratingRange({ ratingMinimum: "", ratingMaximum: "5" })).toEqual({
+      ok: true,
+      maximum: 5,
+    });
+    expect(
+      ratingRange({ ratingMinimum: "0.5", ratingMaximum: "" }),
+    ).toMatchObject({ ok: false, field: "minimum" });
+    expect(
+      ratingRange({ ratingMinimum: "", ratingMaximum: "nine" }),
+    ).toMatchObject({ ok: false, field: "maximum" });
+    const upsideDown = ratingRange({ ratingMinimum: "5", ratingMaximum: "4" });
+    expect(upsideDown).toMatchObject({ ok: false, field: "maximum" });
+    expect(upsideDown.ok ? "" : upsideDown.message).toContain("Sand Rating");
+  });
+
+  it("sends the place price the host saw, the choices and its own key", () => {
+    const open = run(atPay(), {
+      type: "set-open-match",
+      choices: { ratingMinimum: "3", ratingMaximum: "4" },
+    });
+    expect(openMatchInput(open, quote, key)).toEqual({
+      courtId: "court-2",
+      localStartsAt: "2026-11-28T11:30",
+      durationMinutes: 90,
+      format: "2s",
+      matchType: "competitive",
+      ratingMinimum: 3,
+      ratingMaximum: 4,
+      expectedPlacePriceMinor: 1800,
+      idempotencyKey: key,
+    });
+    const noRange = openMatchInput(atPay(), quote, key);
+    expect(noRange).not.toHaveProperty("ratingMinimum");
+    expect(noRange).not.toHaveProperty("ratingMaximum");
+  });
+
+  it("sends nothing without a quote, with a bad range, or for a court booking", () => {
+    expect(openMatchInput(atPay(), undefined, key)).toBeUndefined();
+    const bad = run(atPay(), {
+      type: "set-open-match",
+      choices: { ratingMinimum: "9" },
+    });
+    expect(openMatchInput(bad, quote, key)).toBeUndefined();
+    expect(
+      openMatchInput(
+        run(atPay(), { type: "set-way", way: "court" }),
+        quote,
+        key,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("says the place price, the players and Duna's own rules with the quote's hours", () => {
+    const terms = openMatchTerms(quote);
+    expect(terms.place).toBe("$18.00");
+    expect(terms.players).toBe("4 players needed");
+    expect(terms.rules).toHaveLength(3);
+    const [reserved, held, cancelled] = terms.rules;
+    expect(reserved!.answer).toContain("no court is held");
+    expect(held!.answer).toContain("10 hours before the start");
+    expect(held!.answer).toContain("3 hours before");
+    expect(cancelled!.question).toMatch(/cancelled/);
+    expect(cancelled!.answer).toContain("2 hours before the start");
   });
 });
 

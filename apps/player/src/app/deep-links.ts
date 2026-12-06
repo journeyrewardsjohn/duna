@@ -34,6 +34,13 @@ export type PlayerDeepLink =
   | { readonly kind: "ai" }
   | { readonly kind: "messages"; readonly conversationId?: string }
   | { readonly kind: "booking"; readonly bookingId: string }
+  /**
+   * Shared bookings (SPLIT): an open match from a notice
+   * (`duna://match/pickup-<pickupSessionId>`) and where an invited player
+   * lands (`duna://booking-invite/<token>`, `…/app/booking-invite/<token>`).
+   */
+  | { readonly kind: "pickup-match"; readonly pickupSessionId: string }
+  | { readonly kind: "booking-invite"; readonly token: string }
   | { readonly kind: "session"; readonly sessionId: string }
   | { readonly kind: "court"; readonly venueId: string }
   | { readonly kind: "find" }
@@ -116,6 +123,13 @@ export function parsePlayerDeepLink(
   if (bookingMatch?.[1]) {
     return { kind: "booking", bookingId: bookingMatch[1] };
   }
+  const pickupMatch = url?.match(/^duna:\/\/match\/pickup-([^/?#]+)/)?.[1];
+  if (pickupMatch)
+    return { kind: "pickup-match", pickupSessionId: pickupMatch };
+  const bookingInvite =
+    url?.match(/^duna:\/\/booking-invite\/([^/?#]+)/)?.[1] ??
+    url?.match(/^https?:\/\/[^/]+\/app\/booking-invite\/([^/?#]+)/)?.[1];
+  if (bookingInvite) return { kind: "booking-invite", token: bookingInvite };
   const sessionId = url?.match(/^duna:\/\/sessions\/([^/?#]+)/)?.[1];
   if (sessionId) return { kind: "session", sessionId };
   const courtVenueId = url?.match(/^duna:\/\/courts\/([^/?#]+)/)?.[1];
@@ -262,6 +276,10 @@ export function deepLinkNavigation(link: PlayerDeepLink): ShellAction | null {
       if (link.tab === "video") return { type: "open", route: "video" };
       if (link.tab === "home") return { type: "select-tab", tab: "play" };
       return { type: "open", route: "discover" };
+    case "pickup-match":
+    case "booking-invite":
+      // Sheets over where the person is (`DunaApp`).
+      return null;
     case "vision-remote":
     case "match":
     case "match-claim":
@@ -284,6 +302,7 @@ export type InternalPathTarget =
   | { readonly kind: "venue"; readonly venueId: string }
   | { readonly kind: "club"; readonly slug: string }
   | { readonly kind: "booking"; readonly bookingId: string }
+  | { readonly kind: "booking-invite"; readonly token: string }
   | {
       readonly kind: "match";
       readonly matchId: string;
@@ -346,6 +365,8 @@ export function internalPathTarget(href: string): InternalPathTarget {
   if (venue) return { kind: "venue", venueId: safeDecode(venue) };
   const club = path.match(/^\/clubs\/([^/?#]+)/)?.[1];
   if (club) return { kind: "club", slug: safeDecode(club) };
+  const invite = path.match(/^\/app\/booking-invite\/([^/?#]+)/)?.[1];
+  if (invite) return { kind: "booking-invite", token: safeDecode(invite) };
   const booking = path.match(/^\/(?:app\/)?bookings?\/([^/?#]+)/)?.[1];
   if (booking) return { kind: "booking", bookingId: safeDecode(booking) };
   const match = path.match(/^\/(?:app\/)?matches\/([^/?#]+)/)?.[1];

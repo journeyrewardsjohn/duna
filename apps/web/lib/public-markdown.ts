@@ -39,6 +39,12 @@ import {
   playerPlanCards,
   processingTerms,
 } from "../components/site/pricing/pricing-data";
+import {
+  SHARED_BOOKING_RULES_DESCRIPTION,
+  SHARED_BOOKING_RULES_PATH,
+  SHARED_BOOKING_RULES_TITLE,
+  sharedBookingRules,
+} from "@duna/core";
 import { clubFeatures } from "./club-features";
 import { absolutePublicUrl } from "./pro-seo";
 
@@ -239,6 +245,16 @@ export const staticPublicPages = [
       ...(feature.statusNote ? [feature.statusNote] : []),
     ],
   })),
+  {
+    path: SHARED_BOOKING_RULES_PATH,
+    title: SHARED_BOOKING_RULES_TITLE,
+    description: SHARED_BOOKING_RULES_DESCRIPTION,
+    sections: sharedBookingRules().flatMap((section) =>
+      section.questions.map(
+        (item) => `${section.title}. ${item.question} ${item.answer}`,
+      ),
+    ),
+  },
   {
     path: "/safety",
     title: "Duna safety",
@@ -1493,6 +1509,10 @@ Professional team pages use \`/pro/teams/{team-number}\`. They expose the connec
 ### Geography and event location
 
 Event Markdown pages expose the verified venue name, formatted address, event timezone, coordinates, and map URL when available. Use the event timezone for schedule interpretation. Do not infer geography from a tournament title if the location fields are missing.
+
+### Shared court bookings, join requests, and open matches
+
+Duna's rules are at ${internal(`${SHARED_BOOKING_RULES_PATH}.md`)}: the booking owner pays their own share and is charged any share still unpaid two hours after the booking's scheduled end (up to the amount they agreed to); a player outside a match's Sand Rating range can request to join, approved by the owner or two confirmed players; an open match's court is held only while enough players are in and enough time remains, and the match is cancelled with full refunds if it cannot be played. Times marked as defaults can be changed by a club. A specific booking's deadline, shares and court state are live state: send the user to the booking or match in Duna.
 
 ### Clinics, open play, leagues, lessons, rentals, and registration
 

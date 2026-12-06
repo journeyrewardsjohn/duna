@@ -142,6 +142,75 @@ export function Segmented<T extends string>({
   );
 }
 
+/**
+ * One way to book among a few, each with a line about what it means. A way
+ * that cannot be chosen yet stays readable and says why in its line.
+ */
+export function WayChoice({
+  title,
+  detail,
+  selected,
+  disabled = false,
+  onPress,
+  testID,
+}: {
+  readonly title: string;
+  readonly detail: string;
+  readonly selected: boolean;
+  readonly disabled?: boolean;
+  readonly onPress: () => void;
+  readonly testID?: string;
+}) {
+  const { colors, tokens } = useTheme();
+  const haptics = useHaptics();
+  return (
+    <Pressable
+      accessibilityLabel={`${title}. ${detail}`}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected, disabled }}
+      disabled={disabled}
+      onPress={() => {
+        if (selected) return;
+        haptics.selection();
+        onPress();
+      }}
+      style={({ pressed }) => [
+        styles.row,
+        {
+          minHeight: 56,
+          gap: tokens.space["3"],
+          padding: tokens.space["3"],
+          borderRadius: tokens.radius.lg,
+          backgroundColor: selected ? colors["action-soft"] : colors.surface,
+          borderColor: selected ? colors.action : colors.line,
+          borderWidth: selected ? 1.5 : StyleSheet.hairlineWidth,
+          opacity: disabled ? 0.55 : pressed ? 0.75 : 1,
+        },
+      ]}
+      testID={testID}
+    >
+      <View style={[styles.fill, { gap: 2 }]}>
+        <Text
+          tone={selected ? "on-action-soft" : "text"}
+          variant="phone-body"
+          weight={600}
+        >
+          {title}
+        </Text>
+        <Text
+          tone={selected ? "on-action-soft" : "text-2"}
+          variant="phone-meta"
+        >
+          {detail}
+        </Text>
+      </View>
+      {selected ? (
+        <Icon color={colors["on-action-soft"]} name="check" size="control" />
+      ) : null}
+    </Pressable>
+  );
+}
+
 /** A full-width row that opens something: icon, words, chevron. */
 export function ActionRow({
   icon,

@@ -1,0 +1,249 @@
+/*
+ * Shared bookings in HQ (`sbk-*`): the settings section, a booking's split
+ * in the schedule panel and the balances-owed list. Tokens only, in the `hq`
+ * layer (after the library). A state is a small icon with a word; nothing
+ * here wears the live colour or an edge stripe.
+ */
+@layer hq {
+  .td {
+    .sbk-h3 {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .sbk-settings__group {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+      padding-block-end: var(--td-space-4);
+      border-block-end: 1px solid var(--td-line);
+    }
+
+    .sbk-settings__grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      align-items: start;
+      gap: var(--td-space-4);
+    }
+
+    .sbk-fixed,
+    .sbk-facts {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+
+      & div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--td-space-1) var(--td-space-4);
+      }
+
+      & dt {
+        color: var(--td-text-2);
+        font: var(--td-type-meta);
+      }
+
+      & dd {
+        margin: 0;
+        color: var(--td-text);
+        font: var(--td-type-meta);
+        font-family: var(--td-font-numeric);
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+    }
+
+    .sbk-preview {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface-subtle);
+    }
+
+    .sbk-link {
+      justify-self: start;
+      color: var(--td-text);
+      font: var(--td-type-label);
+      text-decoration: underline;
+      text-decoration-color: var(--td-line-strong);
+      text-underline-offset: 3px;
+
+      &:hover {
+        text-decoration-color: currentColor;
+      }
+
+      &:focus-visible {
+        border-radius: var(--td-radius-xs);
+        box-shadow: var(--td-focus-ring);
+        outline: none;
+      }
+    }
+
+    .sbk-preview__state {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-body);
+    }
+
+    .sbk-preview__rules {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+
+      & dt {
+        color: var(--td-text);
+        font: var(--td-type-label);
+      }
+
+      & dd {
+        max-width: 72ch;
+        margin: var(--td-space-1) 0 0;
+        color: var(--td-text-2);
+        font: var(--td-type-body);
+      }
+    }
+
+    /* ---------- A booking's split ---------- */
+
+    .sbk-split {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .sbk-state {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      white-space: nowrap;
+
+      &[data-tone="positive"] {
+        color: var(--td-positive);
+      }
+
+      &[data-tone="attention"] {
+        color: var(--td-attention);
+      }
+    }
+
+    .sbk-shares {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      border-block-start: 1px solid var(--td-line);
+      list-style: none;
+    }
+
+    .sbk-share {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2) var(--td-space-3);
+      min-height: 48px;
+      padding-block: var(--td-space-2);
+      border-block-end: 1px solid var(--td-line);
+    }
+
+    .sbk-share__who {
+      display: grid;
+      min-width: 0;
+      flex: 1 1 9rem;
+      color: var(--td-text);
+      font: var(--td-type-body);
+      overflow-wrap: anywhere;
+
+      & small {
+        color: var(--td-text-3);
+        font: var(--td-type-meta);
+      }
+    }
+
+    .sbk-share__end {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--td-space-2) var(--td-space-3);
+    }
+
+    .sbk-amount {
+      color: var(--td-text);
+      font: var(--td-type-body);
+      font-family: var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .sbk-next {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-body);
+    }
+
+    .sbk-quiet {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    /* The one amount the server quotes for a share recorded at the desk. */
+    .sbk-desk {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--td-space-1) var(--td-space-3);
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .sbk-form {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-subtle);
+    }
+
+    .sbk-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--td-space-2);
+    }
+
+    /* ---------- Balances owed ---------- */
+
+    .sbk-balance__trailing {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--td-space-2);
+    }
+
+    .sbk-waive {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+/* The waive form takes the row's full width once it is open. */
+@layer hq {
+  .td {
+    .money-row__trailing:has(.sbk-waive) {
+      grid-column: 1 / -1;
+    }
+  }
+}

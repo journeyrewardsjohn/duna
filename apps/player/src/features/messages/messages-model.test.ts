@@ -11,6 +11,8 @@ import {
   attachmentKind,
   audienceSentence,
   buildThreadItems,
+  matchOfConversation,
+  placeJoinRequests,
   calendarDaysBetween,
   dayLabel,
   deliveryLabel,
@@ -27,8 +29,13 @@ import {
   threadKind,
   threadPreview,
   type ChosenAttachment,
+  type ThreadItem,
 } from "./messages-model";
-import { previewConversation, previewInbox } from "./preview-fixtures";
+import {
+  PREVIEW_MATCH_CONVERSATION_ID,
+  previewConversation,
+  previewInbox,
+} from "./preview-fixtures";
 
 const me: MessagingPrincipal = {
   type: "user",
@@ -571,7 +578,120 @@ describe("Duna Support", () => {
   });
 });
 
+describe("requests to join sit in the match's own conversation", () => {
+  const when = new Date("2026-12-05T18:00:00.000Z");
+  const day = { type: "day" as const, key: "day:1", label: "Today" };
+  const row = (id: string) =>
+    ({
+      type: "message" as const,
+      key: id,
+      message: { id } as ConversationMessage,
+      mine: false,
+      firstInRun: true,
+      lastInRun: true,
+    }) satisfies ThreadItem;
+  const request = (
+    id: string,
+    fields: Partial<{
+      conversationId: string;
+      messageId: string;
+      status: string;
+      viewerIsRequester: boolean;
+      createdAt: string;
+    }> = {},
+  ) => ({
+    id,
+    conversationId: "c-1",
+    status: "requested",
+    viewerIsRequester: false,
+    createdAt: when.toISOString(),
+    ...fields,
+  });
+  const keys = (items: readonly { readonly key: string }[]) =>
+    items.map((item) => item.key);
+
+  it("reads the match from a match conversation's context, and from nothing else", () => {
+    expect(
+      matchOfConversation({ context: { type: "match", id: "pickup-ps-1" } }),
+    ).toBe("ps-1");
+    expect(
+      matchOfConversation({ context: { type: "match", id: "ps-1" } }),
+    ).toBeUndefined();
+    expect(
+      matchOfConversation({ context: { type: "lesson", id: "pickup-ps-1" } }),
+    ).toBeUndefined();
+    expect(matchOfConversation({})).toBeUndefined();
+  });
+
+  it("anchors a card after the system message that announced it", () => {
+    const items = [day, row("m-1"), row("m-2"), row("m-3")];
+    expect(
+      keys(
+        placeJoinRequests(items, [request("r-1", { messageId: "m-2" })], "c-1"),
+      ),
+    ).toEqual(["day:1", "m-1", "m-2", "join-request:r-1", "m-3"]);
+  });
+
+  it("puts a card at the end when its message is absent or not loaded", () => {
+    const items = [day, row("m-1"), row("m-2")];
+    expect(
+      keys(
+        placeJoinRequests(
+          items,
+          [
+            request("r-2", { messageId: "m-older" }),
+            request("r-1", { createdAt: "2026-12-05T17:00:00.000Z" }),
+          ],
+          "c-1",
+        ),
+      ),
+    ).toEqual(["day:1", "m-1", "m-2", "join-request:r-1", "join-request:r-2"]);
+  });
+
+  it("leaves out other conversations' requests and requests with no conversation", () => {
+    const items = [day, row("m-1")];
+    expect(
+      placeJoinRequests(
+        items,
+        [
+          request("other", { conversationId: "c-2" }),
+          { ...request("none"), conversationId: undefined },
+        ],
+        "c-1",
+      ),
+    ).toEqual(items);
+  });
+
+  it("shows only what still needs something, and keeps a card answered this visit", () => {
+    const items = [day, row("m-1")];
+    const decided = [
+      request("approved", { status: "approved" }),
+      request("declined", { status: "declined" }),
+      request("mine", { status: "approved", viewerIsRequester: true }),
+    ];
+    expect(keys(placeJoinRequests(items, decided, "c-1"))).toEqual([
+      "day:1",
+      "m-1",
+      "join-request:mine",
+    ]);
+    expect(
+      keys(placeJoinRequests(items, decided, "c-1", new Set(["approved"]))),
+    ).toEqual(["day:1", "m-1", "join-request:approved", "join-request:mine"]);
+  });
+});
+
 describe("preview fixtures", () => {
+  it("has an open match's conversation whose context is the match", () => {
+    const inbox = previewInbox(me);
+    const thread = inbox.conversations.find(
+      (conversation) => conversation.id === PREVIEW_MATCH_CONVERSATION_ID,
+    );
+    expect(thread?.context?.type).toBe("match");
+    expect(matchOfConversation(thread!)).toBeTruthy();
+    const detail = previewConversation(PREVIEW_MATCH_CONVERSATION_ID, me);
+    expect(detail.messages.at(-1)?.kind).toBe("system");
+  });
+
   it("has a thread of every kind, a youth-safe one and a card in each", () => {
     const inbox = previewInbox(me);
     const kinds = new Set(inbox.conversations.map((item) => threadKind(item)));

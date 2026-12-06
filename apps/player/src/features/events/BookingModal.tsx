@@ -68,7 +68,10 @@ import {
 } from "./registration-participants";
 import { colors } from "../../shared/palette";
 import { displayError } from "../../shared/display-error";
-import { selectionHaptic } from "../../shared/haptics";
+import { RequestToJoinSheet } from "../shared-bookings/MatchCourt";
+import { SharedAction } from "../shared-bookings/parts";
+import { canRequestToJoin } from "../shared-bookings/shared-booking-model";
+import { selectionHaptic, successHaptic } from "../../shared/haptics";
 import { Pill } from "../../shared/Pill";
 import {
   type MobilePolicyReviewDocument,
@@ -109,6 +112,10 @@ export function BookingModal({
   const billing = useBillingAddressStep();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // A join refused for Sand Rating that the server says may be asked for:
+  // "Request to join" stands where the error would (SPLIT).
+  const [joinRefusal, setJoinRefusal] = useState<string>();
+  const [requestOpen, setRequestOpen] = useState(false);
   const [complete, setComplete] = useState<{
     readonly title: string;
     readonly body: string;
@@ -116,6 +123,11 @@ export function BookingModal({
     readonly admissionReady: boolean;
     readonly admissionKind: "player-registration" | "fan-ticket";
   }>();
+  // A place confirmed is an outcome: it lands with a haptic.
+  const completeLabel = complete?.label;
+  useEffect(() => {
+    if (completeLabel === "Confirmed") successHaptic();
+  }, [completeLabel]);
   const [purchaseKind, setPurchaseKind] = useState<"entry" | "ticket">("entry");
   const [divisionId, setDivisionId] = useState<string>();
   const [ticketTypeId, setTicketTypeId] = useState<string>();
@@ -172,6 +184,8 @@ export function BookingModal({
     setTeammateQuery("");
     setTeammateResults([]);
     setError(undefined);
+    setJoinRefusal(undefined);
+    setRequestOpen(false);
   }, [defaultDivisionId, defaultTicketTypeId, eventId]);
 
   useEffect(() => {
@@ -658,7 +672,10 @@ export function BookingModal({
       }
       await refresh();
     } catch (reason) {
-      setError(displayError(reason));
+      if (selectedEvent.kind === "pickup" && canRequestToJoin(reason)) {
+        setJoinRefusal(displayError(reason));
+        setRequestOpen(true);
+      } else setError(displayError(reason));
     } finally {
       setBusy(false);
     }
@@ -922,11 +939,30 @@ export function BookingModal({
                       </View>
                     </View>
 
-                    {error && (
+                    {joinRefusal ? (
+                      <View style={{ gap: 8 }} testID="pickup-request-to-join">
+                        <Text style={styles.hostedTotalMeta}>
+                          {`${joinRefusal} You can still ask the host and players.`}
+                        </Text>
+                        <SharedAction
+                          icon="send"
+                          label="Request to join"
+                          onPress={() => setRequestOpen(true)}
+                          testID="pickup-request-open"
+                        />
+                      </View>
+                    ) : error ? (
                       <View style={styles.errorBanner}>
                         <Text style={styles.errorText}>{error}</Text>
                       </View>
-                    )}
+                    ) : null}
+                    <RequestToJoinSheet
+                      matchTitle={selectedEvent.title}
+                      onClose={() => setRequestOpen(false)}
+                      pickupSessionId={selectedEvent.id}
+                      reason={joinRefusal}
+                      visible={requestOpen}
+                    />
                   </ScrollView>
                   <View style={styles.hostedReviewFooter}>
                     <Pressable
@@ -943,7 +979,9 @@ export function BookingModal({
                           : busy
                             ? "Securing places…"
                             : listedPrice.amountMinor
-                              ? "Continue payment"
+                              ? partner
+                                ? "Pay both places"
+                                : "Pay your place"
                               : partner
                                 ? "Confirm both places"
                                 : "Confirm place"}

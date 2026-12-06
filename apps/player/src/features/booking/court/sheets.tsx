@@ -1,6 +1,6 @@
 /**
- * The court booking flow's sheets (M-P3; owner feedback image 38, Playtomic
- * image 50): every one closes (a Close button, the scrim, the system back).
+ * The court booking flow's sheets (M-P3; owner feedback image 38): every
+ * one closes (a Close button, the scrim, the system back).
  *
  * - `DunaPlayersSheet`: "Choose Duna players". Suggestions first (frequent
  *   partners, then connections and nearby players), each with their photo,

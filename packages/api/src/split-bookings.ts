@@ -50,6 +50,10 @@ export async function refundUnfilledSplitBookings(input: {
       and(
         eq(courtBookings.paymentMode, "split"),
         inArray(courtBookings.status, ["held", "expired"]),
+        // A booking under the owner guarantee (shared_booking_terms) is
+        // confirmed by its owner's payment and settled at its deadline; it
+        // is never refunded here.
+        sql`not exists (select 1 from shared_booking_terms t where t.booking_id = ${courtBookings.id})`,
         lt(courtBookings.holdExpiresAt, before),
         gte(courtBookings.holdExpiresAt, AUTOMATIC_SPLIT_REFUNDS_FROM),
         sql`${courtBookings.fundedAmountMinor} < ${courtBookings.totalAmountMinor}`,
