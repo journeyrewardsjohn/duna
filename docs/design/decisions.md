@@ -129,11 +129,14 @@ everyday UI. Celebrations are the exception the owner asked for:
   dissipates; on a win the ground warms toward Golden hour, on a loss it cools.
   Content is readable within about 600 ms; the moment plays around it. Reduced
   motion gets a still.
-- **In code today:** `OutcomeMoment` (web
-  `packages/ui/src/tideline/outcome/`, native `packages/ui/src/native/outcome/`)
-  with kinds `cross`, `rally`, `step-back`, `fall-back` and a sand throw;
-  haptics in `packages/ui/src/native/motion/haptics.tsx`. The powder burst,
-  podium, membership moment and share card are not built yet.
+- **In code:** `OutcomeMoment`, `PowderBurst`, `Podium` and `PlaceMedal`,
+  `MembershipMoment`, `ShareCardArt` and `ShareSheet` (web
+  `packages/ui/src/tideline/outcome/`, native `packages/ui/src/native/outcome/`),
+  the share image route `apps/web/app/api/og/share/`, and haptics in
+  `packages/ui/src/native/motion/haptics.tsx`. Component rules are in
+  [`celebrations.md`](celebrations.md); a playable preview is the claude.ai
+  artifact [JKSjEQCHkFkFRWgCb2NJEh](https://claude.ai/artifact/JKSjEQCHkFkFRWgCb2NJEh)
+  (private to the owner's account).
 - **Default (unconfirmed):** share leads on a win, is a quiet icon on a loss, and
   is absent on failures and payments; confirmed results only; rating on a share
   card is off by default; no money or health data on cards; juniors are first
