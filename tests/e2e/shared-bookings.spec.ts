@@ -359,7 +359,6 @@ test.describe("HQ", () => {
     await expect(target).toContainText(CURRENCY);
     await expect(target).toContainText("since");
     await expect(target).toContainText(/Owed|Asked to pay/);
-    const before = await rows.count();
 
     await target
       .getByRole("button", { name: `Waive the balance ${owner} owes` })
@@ -378,7 +377,9 @@ test.describe("HQ", () => {
     await shot(page, "hq-waive-confirm-desktop-light");
     await dialog.getByRole("button", { name: /^Waive \$/ }).click();
     await expect(page.getByText(/waived for/)).toBeVisible();
-    await expect(rows).toHaveCount(before - 1);
+    // Other journeys on this server can add a balance while this one runs,
+    // so the check is that this person's row has gone, not the list length.
+    await expect(target).toHaveCount(0);
     await expectNoOverflow(page);
   });
 
