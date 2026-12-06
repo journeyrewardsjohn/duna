@@ -49,7 +49,10 @@ import {
 } from "@duna/db";
 import { demoOrganization } from "@duna/core/demo";
 import { report } from "@duna/observability";
-import type { KobCompetitionConfig } from "@duna/core";
+import {
+  ticketSalesWindowProblem,
+  type KobCompetitionConfig,
+} from "@duna/core";
 import { and, asc, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 import {
   legacyAvailabilityView,
@@ -161,6 +164,27 @@ export interface EventDraftTicketInput {
   readonly approvalRequired: boolean;
   readonly availableOnline: boolean;
   readonly availableInPerson: boolean;
+  /** The sales window, as wall times in the event's zone. Both optional. */
+  readonly localSalesStartsAt?: string;
+  readonly localSalesEndsAt?: string;
+}
+
+/** A ticket's sales window as stored: instants, or null for "no limit". */
+function ticketSalesWindow(
+  ticket: Pick<
+    EventDraftTicketInput,
+    "localSalesStartsAt" | "localSalesEndsAt"
+  >,
+  eventTimezone: string,
+): { salesStartsAt: Date | null; salesEndsAt: Date | null } {
+  return {
+    salesStartsAt: ticket.localSalesStartsAt
+      ? venueWallTimeToUtc(ticket.localSalesStartsAt, eventTimezone)
+      : null,
+    salesEndsAt: ticket.localSalesEndsAt
+      ? venueWallTimeToUtc(ticket.localSalesEndsAt, eventTimezone)
+      : null,
+  };
 }
 
 export interface CreateEventDraftInput {
@@ -2915,6 +2939,12 @@ export async function loadEventDraft(
       approvalRequired: ticket.approvalRequired,
       availableOnline: ticket.availableOnline,
       availableInPerson: ticket.availableInPerson,
+      localSalesStartsAt: ticket.salesStartsAt
+        ? venueLocalDateTime(ticket.salesStartsAt, row.timezone)
+        : undefined,
+      localSalesEndsAt: ticket.salesEndsAt
+        ? venueLocalDateTime(ticket.salesEndsAt, row.timezone)
+        : undefined,
       soldCount: soldTicketsByType.get(ticket.id) ?? 0,
       activeTicketCount: activeTicketsByType.get(ticket.id) ?? 0,
       hasHistory: ticketTypesWithHistory.has(ticket.id),
@@ -6285,6 +6315,15 @@ async function prepareEventDraftWrite(
         `${ticket.name}: choose online, in-person, or both.`,
       );
     }
+    const windowProblem = ticketSalesWindowProblem(ticket);
+    if (windowProblem) {
+      throw new OperatorServiceError(
+        "INVALID_CONFIGURATION",
+        windowProblem === "sales-end-not-after-start"
+          ? `${ticket.name}: ticket sales must end after they start.`
+          : `${ticket.name}: enter the ticket sales times as a date and a time.`,
+      );
+    }
   }
   const organizationId = requireOrganization(input.actor);
   const database = getDatabase();
@@ -6545,6 +6584,7 @@ export async function createEventDraft(
         availableInPerson: ticket.availableInPerson,
         waitlistEnabled: ticket.waitlistEnabled,
         approvalRequired: ticket.approvalRequired,
+        ...ticketSalesWindow(ticket, eventTimezone),
       }),
     ),
     database.insert(auditLog).values({
@@ -7068,6 +7108,7 @@ export async function updateEventDraft(
               availableInPerson: ticket.availableInPerson,
               waitlistEnabled: ticket.waitlistEnabled,
               approvalRequired: ticket.approvalRequired,
+              ...ticketSalesWindow(ticket, eventTimezone),
               updatedAt: input.now,
             })
             .where(eq(ticketTypes.id, ticket.id))
@@ -7083,6 +7124,7 @@ export async function updateEventDraft(
             availableInPerson: ticket.availableInPerson,
             waitlistEnabled: ticket.waitlistEnabled,
             approvalRequired: ticket.approvalRequired,
+            ...ticketSalesWindow(ticket, eventTimezone),
           }),
     ),
     database.insert(auditLog).values({

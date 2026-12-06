@@ -40,7 +40,7 @@ import {
   type LiveSnapshot,
 } from "./live-model";
 import { useLivePoll, useTeamFollow } from "./live-provider";
-import { FollowControl, LiveSyncNote } from "./live-views";
+import { FollowControl, LiveSyncNote, MatchLink } from "./live-views";
 
 function teamIdsOf(day: LiveDay): string[] {
   return day.entries.flatMap((entry) => (entry.team ? [entry.team.id] : []));
@@ -351,8 +351,9 @@ export function SubjectDay({
               <BracketMatch
                 as="li"
                 key={match.id}
+                linkAs={MatchLink}
                 match={{
-                  ...matchData(match, timeZone, subjectTeams),
+                  ...matchData(match, timeZone, subjectTeams, slug),
                   meta: [match.label, match.court?.name]
                     .filter(Boolean)
                     .join(", "),

@@ -13,7 +13,7 @@ are decided.
 | The share link (web)  | `apps/web/app/(next)/s/[token]` (page, card, GIF, video)       |
 | Database              | `packages/api/src/services/moments/store.ts`                   |
 | Procedures and shapes | `routers/moments.ts`, `contracts/moments.ts`                   |
-| Tables                | `packages/db/src/schema/moments.ts` (migration `0142_moments`) |
+| Tables                | `packages/db/src/schema/moments.ts` (migration `0143_moments`) |
 | Demo                  | `packages/core/src/demo/moments.ts` (one moment of every kind) |
 
 ## What a moment is

@@ -311,8 +311,13 @@ export function cardContext(
     courtById: new Map(event.courts.map((court) => [court.id, court])),
     callOf: new Map(event.calls.map((call) => [call.matchId, call])),
     changesOf,
-    showCourts: audience !== "public" || LIVE_POLICY.spectatorsSeeCourts,
+    showCourts: audience !== "public" || spectatorsSeeCourts(event),
   };
+}
+
+/** Whether signed-out visitors see courts: the club's choice, else the default. */
+export function spectatorsSeeCourts(event: LiveEvent): boolean {
+  return event.spectatorsSeeCourts ?? LIVE_POLICY.spectatorsSeeCourts;
 }
 
 function cardState(
@@ -1056,6 +1061,10 @@ export function buildDesk(
     status: event.session.status,
     timezone: event.session.timezone,
     phase: eventPhase(event),
+    courtsShown: spectatorsSeeCourts(event),
+    ...(event.schedulePublishedAt
+      ? { schedulePublishedAt: event.schedulePublishedAt }
+      : {}),
   };
   const countable = index.matches.filter(
     (match) => index.cardOf.get(match.id)!.state !== "walkover",
@@ -1194,6 +1203,12 @@ export function buildSnapshot(
       status: event.session.status,
       timezone: event.session.timezone,
       phase: eventPhase(event),
+      // False only for a signed-out visitor at an event whose club shows
+      // courts to players alone: the page says so instead of an empty map.
+      courtsShown: context.showCourts,
+      ...(event.schedulePublishedAt
+        ? { schedulePublishedAt: event.schedulePublishedAt }
+        : {}),
       // The venue's public layout orders the court map; only when
       // spectators see courts at all.
       ...(context.showCourts && event.session.venueId

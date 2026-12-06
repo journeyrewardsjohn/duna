@@ -18,13 +18,16 @@ import {
   refundRecords,
   registrations,
   teamEntries,
+  teamMembers,
   teams,
 } from "@duna/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { stableHash } from "../../canonical";
 import type { ApiActor } from "../../context";
 import { operatorEventPaymentTreatment } from "../../event-entry-payment";
+import { createMessagingConversation } from "../../messaging-service";
 import { createConciergeDraftFromHandoff } from "../concierge/handoff";
+import { draftConciergeSend } from "../concierge/proposals";
 import {
   audit,
   ownedDivision,
@@ -38,17 +41,22 @@ export async function messageEntrants(input: {
   readonly organizationId: string;
   readonly sessionId: string;
   readonly divisionId?: string;
+  /** Only these teams of the event (the teams not checked in, say). */
+  readonly teamIds?: readonly string[];
   readonly text: string;
   readonly kind: "conversation" | "operational";
   readonly requestId: string;
   readonly now: Date;
 }) {
-  await ownedEvent(input.organizationId, input.sessionId);
+  const session = await ownedEvent(input.organizationId, input.sessionId);
   if (input.divisionId) {
     const owned = await ownedDivision(input.organizationId, input.divisionId);
     if (owned.session.id !== input.sessionId) {
       throw new LiveError("NOT_FOUND", "This division was not found.");
     }
+  }
+  if (input.teamIds?.length) {
+    return messageTeams({ ...input, teamIds: input.teamIds }, session.title);
   }
   const handoff = await createConciergeDraftFromHandoff({
     actor: input.actor,
@@ -66,6 +74,95 @@ export async function messageEntrants(input: {
     sent: false as const,
     conversationId: handoff.conversationId,
     ...(handoff.proposal ? { review: handoff.proposal } : {}),
+  };
+}
+
+/**
+ * A Send review for some teams of the event only. The thread holds exactly
+ * those teams' players; Concierge adds the verified guardian of each junior
+ * and applies consent, quiet hours and blocks when a person confirms it.
+ * A team of another event, or of another division than the one named,
+ * answers "not found".
+ */
+async function messageTeams(
+  input: {
+    readonly actor: ApiActor;
+    readonly organizationId: string;
+    readonly sessionId: string;
+    readonly divisionId?: string;
+    readonly teamIds: readonly string[];
+    readonly text: string;
+    readonly kind: "conversation" | "operational";
+    readonly requestId: string;
+    readonly now: Date;
+  },
+  eventTitle: string,
+) {
+  const wanted = [...new Set(input.teamIds)];
+  const rows = await getDatabase()
+    .select({
+      teamId: teams.id,
+      teamName: teams.name,
+      divisionId: divisions.id,
+      personId: teamMembers.personId,
+    })
+    .from(teams)
+    .innerJoin(divisions, eq(divisions.id, teams.divisionId))
+    .leftJoin(teamMembers, eq(teamMembers.teamId, teams.id))
+    .where(
+      and(
+        inArray(teams.id, wanted),
+        eq(divisions.sessionId, input.sessionId),
+        ...(input.divisionId ? [eq(divisions.id, input.divisionId)] : []),
+      ),
+    );
+  const found = new Set(rows.map((row) => row.teamId));
+  if (found.size !== wanted.length) {
+    throw new LiveError("NOT_FOUND", "One of these teams was not found.");
+  }
+  const personIds = [
+    ...new Set(rows.flatMap((row) => (row.personId ? [row.personId] : []))),
+  ];
+  if (personIds.length === 0) {
+    throw new LiveError(
+      "PRECONDITION_FAILED",
+      "These teams have no players to message yet.",
+    );
+  }
+  const names = [...new Set(rows.map((row) => row.teamName))];
+  const title =
+    `${eventTitle}: ${names.length === 1 ? names[0] : `${names.length} teams`}`.slice(
+      0,
+      120,
+    );
+  const created = await createMessagingConversation({
+    actor: { ...input.actor, organizationId: input.organizationId },
+    asPrincipal: "organization",
+    requestId: input.requestId,
+    now: input.now,
+    conversation: {
+      type: "group",
+      title,
+      recipientPersonIds: personIds,
+      announcementOnly: false,
+      followerBroadcast: false,
+    },
+  });
+  const proposal = await draftConciergeSend({
+    actor: input.actor,
+    organizationId: input.organizationId,
+    conversationId: created.id!,
+    body: input.text.slice(0, 4000),
+    draftedBy: "person",
+    kind: input.kind,
+    source: "live.messageEntrants.teams",
+    requestId: input.requestId,
+    now: input.now,
+  });
+  return {
+    sent: false as const,
+    conversationId: created.id!,
+    review: proposal,
   };
 }
 

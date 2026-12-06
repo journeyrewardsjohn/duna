@@ -64,6 +64,7 @@ import {
 } from "./desk-streams";
 import { failed, Lines } from "./event-actions";
 import { DeskResults } from "./event-correction";
+import { SpectatorCourtsSwitch } from "./event-publish";
 import { PHASE_WORDS, scorekeeperView } from "./live-words";
 import {
   callAffected,
@@ -693,6 +694,15 @@ export function EventDesk({
                   onCheckedChange={(checked) => setAuto(Boolean(checked))}
                 />
               ) : null}
+              {controls.assign &&
+              typeof desk.event.courtsShown === "boolean" ? (
+                <SpectatorCourtsSwitch
+                  eventId={eventId}
+                  onDone={done}
+                  title={title}
+                  visible={desk.event.courtsShown}
+                />
+              ) : null}
             </section>
           ) : null}
 
@@ -874,6 +884,8 @@ function CourtPanel({
   );
   const [index, setIndex] = useState(() => Math.max(0, sets.length - 1));
   const [checking, setChecking] = useState(false);
+  // This browser keeps the score point by point: the sheet is the way in.
+  const [keeping, setKeeping] = useState(false);
   const current = sets[index] ?? ([0, 0] as const);
   const onCourt = match
     ? court.look === "live" || match.state !== "ready"
@@ -908,7 +920,7 @@ function CourtPanel({
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = panel.current;
-    if (!node || !match || !canResult) return;
+    if (!node || !match || !canResult || keeping) return;
     const onKey = (event: KeyboardEvent) => {
       if (mod(event) && event.key === "Enter" && canEnd(match, sets)) {
         event.preventDefault();
@@ -971,8 +983,30 @@ function CourtPanel({
             <p className="ev-desk__quiet">Called to court.</p>
           ) : null}
 
-          {scorable && canResult ? (
-            <>
+          <CourtScoring
+            canAssign={canAssign}
+            canScore={canResult}
+            eventId={eventId}
+            match={match}
+            nowMs={nowMs}
+            onDone={onDone}
+            onKeeping={setKeeping}
+            timeZone={timeZone}
+          />
+
+          {scorable && canResult && !keeping ? (
+            <section
+              aria-label="Enter final score"
+              className="ev-desk__finalscore"
+            >
+              <h3 className="ev-desk__h">
+                <span>Enter final score</span>
+              </h3>
+              <p className="ev-desk__quiet">
+                For a match nobody keeps point by point: enter each set, then
+                end the match. You see what advances and are asked once; both
+                teams are then told their next court.
+              </p>
               {sets.length > 1 ? (
                 <div aria-label="Set" className="ev-desk__sets" role="group">
                   {sets.map((set, i) => (
@@ -1020,8 +1054,16 @@ function CourtPanel({
                   Add set {sets.length + 1}
                 </Button>
               ) : null}
-            </>
-          ) : scorable ? (
+              <Button
+                aria-keyshortcuts="Meta+Enter Control+Enter"
+                disabled={!canEnd(match, sets) || checking}
+                onClick={() => void end()}
+                variant="secondary"
+              >
+                {checking ? "Checking what advances" : "End match"}
+              </Button>
+            </section>
+          ) : scorable && !keeping ? (
             <dl className="ev-desk__read">
               <div>
                 <dt>{sideWords(match.sideA)}</dt>
@@ -1032,19 +1074,9 @@ function CourtPanel({
                 <dd className="ev-num">{current[1]}</dd>
               </div>
             </dl>
-          ) : (
+          ) : keeping ? null : (
             <p>{versusWords(match)}</p>
           )}
-
-          <CourtScoring
-            canAssign={canAssign}
-            canScore={canResult}
-            eventId={eventId}
-            match={match}
-            nowMs={nowMs}
-            onDone={onDone}
-            timeZone={timeZone}
-          />
 
           {!canResult ? (
             <p className="ev-desk__quiet">
@@ -1098,23 +1130,6 @@ function CourtPanel({
             onDone={onDone}
             state={streams}
           />
-
-          {canResult && scorable ? (
-            <>
-              <p className="ev-desk__quiet">
-                Ending the match shows what advances and asks once, then tells
-                both teams their next court.
-              </p>
-              <Button
-                aria-keyshortcuts="Meta+Enter Control+Enter"
-                disabled={!canEnd(match, sets) || checking}
-                onClick={() => void end()}
-                variant="secondary"
-              >
-                {checking ? "Checking what advances" : "End match"}
-              </Button>
-            </>
-          ) : null}
         </>
       )}
     </div>

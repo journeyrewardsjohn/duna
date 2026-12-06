@@ -265,6 +265,13 @@ export interface LiveEvent {
   readonly finishedAt?: string;
   readonly resultsConfirmedAt?: string;
   readonly resultsVersion: number;
+  /**
+   * LIVE-FINISH. The club's choice for signed-out visitors; absent means
+   * the product default (`LIVE_POLICY.spectatorsSeeCourts`).
+   */
+  readonly spectatorsSeeCourts?: boolean;
+  /** LIVE-FINISH. The schedule was published to players before going live. */
+  readonly schedulePublishedAt?: string;
   readonly courts: readonly { readonly id: string; readonly name: string }[];
   readonly divisions: readonly LiveDivision[];
   readonly people: Readonly<Record<string, LivePerson>>;

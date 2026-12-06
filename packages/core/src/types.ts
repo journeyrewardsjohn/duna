@@ -295,6 +295,13 @@ export interface EventTicketSummary {
   readonly approvalRequired: boolean;
   readonly availableOnline: boolean;
   readonly availableInPerson: boolean;
+  /**
+   * The ticket's sales window, when the club set one (ISO instants).
+   * Checkout refuses before `salesStartsAt` and from `salesEndsAt` on;
+   * `ticketSalesState` says which. Absent: on sale until the event.
+   */
+  readonly salesStartsAt?: string;
+  readonly salesEndsAt?: string;
 }
 
 export type WeatherIcon =

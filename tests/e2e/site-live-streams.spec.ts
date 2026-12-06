@@ -100,7 +100,7 @@ test.describe("watching", () => {
     );
     await page.goto(`${OPEN}/courts`, { waitUntil: "domcontentloaded" });
     const courts = page.getByRole("list", { name: "Courts" });
-    await expect(courts.locator("[data-watch]")).toHaveCount(2);
+    await expect(courts.locator("[data-watch]")).toHaveCount(3);
     await courts.locator("[data-watch]").first().click();
     await expect(page).toHaveURL(/\/matches\/[0-9a-f-]+#watch$/);
     await expect(watch(page)).toBeVisible();

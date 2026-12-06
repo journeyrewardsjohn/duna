@@ -219,6 +219,8 @@ interface Plan {
   };
   /** The result was corrected this many minutes from the anchor. */
   readonly correctedAt?: number;
+  /** LIVE-FINISH: this team did not play; the other advanced by forfeit. */
+  readonly forfeitBy?: "A" | "B";
 }
 
 function liveMatch(
@@ -293,6 +295,23 @@ function liveMatch(
             },
           }
         : {}),
+    };
+  }
+  if (plan.forfeitBy) {
+    const winnerTeamId = plan.forfeitBy === "A" ? teamBId : teamAId;
+    return {
+      ...base,
+      status: "forfeit",
+      winnerTeamId,
+      completedAt: time(at + 12),
+      official: {
+        revision: 1,
+        kind: "forfeit",
+        winnerTeamId,
+        sets: [],
+        forfeitTeamId: plan.forfeitBy === "A" ? teamAId : teamBId,
+        recordedAt: time(at + 12),
+      },
     };
   }
   const wonA =
@@ -580,7 +599,9 @@ export function liveDemoDay(now: number = Date.now()): LiveEvent {
         teams: women.teams,
         anchor,
         plans: {
-          "1.1": { play: decided([21, 15], [21, 18]), court: 4, at: -60 },
+          // LIVE-FINISH: the first quarter-final was a forfeit, so every
+          // surface has one to show ("Won by forfeit").
+          "1.1": { play: decided(), court: 4, at: -60, forfeitBy: "B" },
           // LIVE-API-2: a scorekeeper on two courts. Court 4 is scored by
           // club staff from Pro; Court 7 by a player in the match.
           "1.2": {
@@ -599,7 +620,8 @@ export function liveDemoDay(now: number = Date.now()): LiveEvent {
             at: -30,
             keeper: { capacity: "entrant", surface: "player" },
           },
-          "1.4": { play: later, court: 7, at: 10 },
+          // LIVE-FINISH: delayed ten minutes by the desk (see `changes`).
+          "1.4": { play: later, court: 7, at: 20 },
           "2.1": { play: later, court: 4, at: 90 },
           "2.2": { play: later, court: 7, at: 90 },
           "3.1": { play: later, court: 1, at: 250 },
@@ -640,7 +662,18 @@ export function liveDemoDay(now: number = Date.now()): LiveEvent {
         hidden: false,
       },
     },
-    changes: [],
+    changes: [
+      {
+        id: id(1901),
+        matchId: liveDemoDayIds.match(1, 4),
+        kind: "delay",
+        fromScheduledAt: new Date(anchor + 10 * 60_000).toISOString(),
+        toScheduledAt: new Date(anchor + 20 * 60_000).toISOString(),
+        delayMinutes: 10,
+        reason: "Court 7 is running long.",
+        at: new Date(anchor - 5 * 60_000).toISOString(),
+      },
+    ],
     calls: [],
   };
 }

@@ -161,4 +161,13 @@ describe("a Duna camera that lost its signal", () => {
     expect(streamOpen(lost).kind).toBe("lost");
     expect(streamOpen(camera).kind).toBe("duna");
   });
+
+  it("is in the preview streams, so the state can be seen", () => {
+    const shown = previewMatchStreams("m").items.find(
+      (stream) => stream.status === "lost",
+    )!;
+    expect(shown.id).toBe("pv-stream-lost");
+    expect(streamStatusWords(shown.status)).toBe("Camera lost signal");
+    expect(streamOpen(shown).kind).toBe("lost");
+  });
 });

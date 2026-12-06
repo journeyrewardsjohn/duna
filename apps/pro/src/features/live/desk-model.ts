@@ -116,9 +116,12 @@ function courtRow(desk: LiveDesk, entry: DeskCourt, nowMs: number): CourtRow {
     later: entry.later,
   };
   const tz = desk.event.timezone;
+  // Minutes a director delayed it by in total, as the server counts them.
   const delayed = (match: LiveMatchCard) =>
-    desk.delays.some((delay) => delay.match.id === match.id) ||
-    Boolean(match.delayedMinutes);
+    match.delayedMinutes ??
+    desk.delays
+      .filter((delay) => delay.match.id === match.id)
+      .reduce((total, delay) => total + delay.minutes, 0);
   const now = entry.now;
   if (now && (now.state === "live" || now.state === "stopped")) {
     const stopped = now.state === "stopped";
@@ -158,16 +161,20 @@ function courtRow(desk: LiveDesk, entry: DeskCourt, nowMs: number): CourtRow {
       title: versus(next),
       detail:
         called ??
-        [waitingTeams ? "Waiting on an earlier result" : "Up next", time]
+        [
+          waitingTeams ? "Waiting on an earlier result" : "Up next",
+          // A delayed match's time is its new one: say so.
+          time ? (late ? `now ${time}` : time) : undefined,
+        ]
           .filter(Boolean)
           .join(", "),
       ...(late
-        ? { chip: { tone: "warn" as const, text: "Delayed" } }
+        ? { chip: { tone: "warn" as const, text: `Delayed ${late} min` } }
         : next.state === "called"
           ? { chip: { tone: "ok" as const, text: "Called" } }
           : {}),
       needsMe:
-        (late && can.delay) ||
+        (late > 0 && can.delay) ||
         (canCall && due(next, nowMs)) ||
         (next.state === "called" && can.score),
       ...(canCall

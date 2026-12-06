@@ -106,28 +106,27 @@ function Answer({
           ? answer.headline
           : view.live
             ? "Live now"
-            : "Event day";
+            : view.before
+              ? "Schedule"
+              : "Event day";
   const sentence =
     answer.kind === "court" || answer.kind === "no-court"
       ? [answer.time, `against ${answer.opponent}`].filter(Boolean).join(", ")
       : answer.kind === "done"
         ? answer.line
-        : "Courts in play, pools and the bracket. Find anyone in the event.";
-  const label =
-    answer.kind === "court"
-      ? answer.state === "live"
-        ? "On court now"
-        : answer.state === "called"
-          ? "Called to court"
-          : "Next match"
-      : answer.kind === "no-court"
-        ? "Next match"
-        : null;
+        : view.before
+          ? "Courts, times, pools and the bracket. Find anyone in the event."
+          : "Courts in play, pools and the bracket. Find anyone in the event.";
+  const label = view.label;
+  const delayed =
+    answer.kind === "court" || answer.kind === "no-court"
+      ? answer.delayed
+      : undefined;
   return (
     <View
       accessibilityLabel={`${label ? `${label}. ` : ""}${
         answer.kind === "court" ? answer.courtName : title
-      }. ${sentence}. ${view.up ?? ""}`}
+      }. ${sentence}. ${delayed ? `${delayed}. ` : ""}${view.up ?? view.published ?? ""}`}
       accessible
       style={{ gap: tokens.space["3"], flex: wide ? 1 : undefined }}
       testID="event-answer"
@@ -206,6 +205,28 @@ function Answer({
           {sentence}
         </Text>
       </View>
+      {delayed ? (
+        <View style={styles.labelRow} testID="event-delayed">
+          <StatusChip size="sm" tone="warn">
+            {delayed}
+          </StatusChip>
+        </View>
+      ) : null}
+      {view.published ? (
+        <Glass variant="compact">
+          <View style={[styles.upRow, { gap: tokens.space["2"] }]}>
+            <Icon color={colors["on-sf"]} name="calendar" size="inline" />
+            <Text
+              style={[styles.flex, { color: colors["on-sf"] }]}
+              testID="event-published"
+              variant="phone-meta"
+              weight={600}
+            >
+              {view.published}
+            </Text>
+          </View>
+        </Glass>
+      ) : null}
       {view.up ? (
         <Glass variant="compact">
           <View style={[styles.upRow, { gap: tokens.space["2"] }]}>
@@ -275,10 +296,13 @@ function AnswerSkeleton() {
 function EntrySections({
   entry,
   many,
+  before,
   onOpenMatch,
 }: {
   readonly entry: EntryView;
   readonly many: boolean;
+  /** The event has not gone live: nothing is in play. */
+  readonly before: boolean;
   readonly onOpenMatch: (matchId: string) => void;
 }) {
   const { tokens } = useTheme();
@@ -324,26 +348,26 @@ function EntrySections({
       {entry.bracket?.path.length ? (
         <Section testID="event-path" title={`${prefix}Your path`}>
           <View style={{ gap: tokens.space["2"] }}>
-            {entry.bracket.path.map((match) =>
-              match.status === "tbd" ? (
-                <BracketMatch key={match.id} match={match} />
-              ) : (
-                <MatchLink
-                  key={match.id}
-                  label={bracketMatchLabel(match)}
-                  onOpen={() => onOpenMatch(match.id)}
-                  testID={`path-match-${match.id}`}
-                >
-                  <BracketMatch match={match} />
-                </MatchLink>
-              ),
-            )}
+            {entry.bracket.path.map((match) => (
+              <MatchLink
+                key={match.id}
+                label={bracketMatchLabel(match)}
+                onOpen={() => onOpenMatch(match.id)}
+                testID={`path-match-${match.id}`}
+              >
+                <BracketMatch match={match} />
+              </MatchLink>
+            ))}
           </View>
         </Section>
       ) : null}
       {entry.bracket?.rounds.length ? (
         <Section
-          note="One round at a time. The match in play carries the live ring."
+          note={
+            before
+              ? "One round at a time."
+              : "One round at a time. The match in play carries the live ring."
+          }
           testID="event-bracket"
           title={`${prefix}Bracket`}
         >
@@ -665,6 +689,19 @@ export function EventDayScreen() {
                 startLabel={`${view.courts.courts.length} courts`}
               />
             </View>
+          ) : view.courtsHidden ? (
+            <View
+              style={[styles.upRow, { gap: tokens.space["2"] }]}
+              testID="event-courts-hidden"
+            >
+              <Icon color={colors["on-sf-muted"]} name="court" size="inline" />
+              <Text
+                style={[styles.flex, { color: colors["on-sf-muted"] }]}
+                variant="phone-meta"
+              >
+                The club shows court numbers to players in the event only.
+              </Text>
+            </View>
           ) : null}
         </View>
       ) : data.phase === "failed" ? (
@@ -726,7 +763,7 @@ export function EventDayScreen() {
           </MatchLink>
         ))}
       </View>
-      {self && data.day && !ended ? (
+      {self && data.day && !ended && !view.before ? (
         <View style={[styles.scoreRow, { gap: tokens.space["2"] }]}>
           {/* Keeping score of an event match is the event's own score
               sheet (M-LIVE-2); the server says there whether this person
@@ -767,6 +804,7 @@ export function EventDayScreen() {
         <EntrySections
           entry={item}
           key={item.id}
+          before={view.before}
           many={view.entries.length > 1}
           onOpenMatch={openMatch}
         />
@@ -835,8 +873,9 @@ export function EventDayScreen() {
             >
               {view.answer.kind === "watching" ? (
                 <Text tone="text-2" variant="phone-body">
-                  You are not entered in this event. Follow a team from Find a
-                  player to keep it on your day.
+                  {view.published
+                    ? `You are not entered in this event. ${view.published}`
+                    : "You are not entered in this event. Follow a team from Find a player to keep it on your day."}
                 </Text>
               ) : null}
               {wide ? (

@@ -27,10 +27,13 @@ describe("streams in the demo day", () => {
     expect(fan.items).toMatchObject([
       { fan: true, byline: "Fan video from Rosa I.", status: "live" },
     ]);
-    // Reported by three viewers: hidden, waiting on the desk.
+    // Reported by three viewers: hidden, waiting on the desk. What shows on
+    // Court 7 is the club's camera that lost signal (LIVE-FINISH).
     expect(
       (await liveStreamsDemo.matchStreams(liveDemoStreamIds.court7Match)).items,
-    ).toEqual([]);
+    ).toMatchObject([
+      { id: liveDemoStreamIds.lostCamera, status: "lost", fan: false },
+    ]);
     const desk = await liveStreamsDemo.operatorStreams({
       sessionId: liveDemoDayIds.session,
     });
@@ -91,7 +94,11 @@ describe("streams in the demo day", () => {
         .map((match) => match.id)
         .sort(),
     ).toEqual(
-      [liveDemoStreamIds.court4Match, liveDemoStreamIds.court6Match].sort(),
+      [
+        liveDemoStreamIds.court4Match,
+        liveDemoStreamIds.court6Match,
+        liveDemoStreamIds.court7Match,
+      ].sort(),
     );
   });
 

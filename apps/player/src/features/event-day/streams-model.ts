@@ -220,7 +220,10 @@ export function selectedStream(
   return streams.find((stream) => stream.id === chosenId) ?? streams[0];
 }
 
-/** Preview mode: the club's stream and a Fan video, on made-up video ids. */
+/**
+ * Preview mode: the club's stream, a Fan video, an invited second camera and
+ * a camera that lost its signal, on made-up video ids.
+ */
 export function previewMatchStreams(matchId: string): MatchStreams {
   const at = new Date(Date.now() - 12 * 60_000).toISOString();
   const link = (id: string) => ({
@@ -272,6 +275,23 @@ export function previewMatchStreams(matchId: string): MatchStreams {
         play: {
           mode: "duna_capture",
           videoId: "00000000-0000-4000-8000-0000000000c1",
+        },
+      },
+      {
+        // Not heard from for five minutes: "Camera lost signal", nothing to play.
+        id: "pv-stream-lost",
+        matchId,
+        source: "duna_capture",
+        relation: "participant",
+        fan: false,
+        invited: false,
+        byline: "From Kai O., playing in this match",
+        label: "Baseline camera",
+        status: "lost",
+        addedAt: at,
+        play: {
+          mode: "duna_capture",
+          videoId: "00000000-0000-4000-8000-0000000000c2",
         },
       },
     ],

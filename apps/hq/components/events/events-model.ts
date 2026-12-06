@@ -874,6 +874,7 @@ export function eventView(input: {
     readonly phase?: StagePhase;
     readonly canResults: boolean;
     readonly canReopen: boolean;
+    readonly schedulePublishedAt?: string;
   };
 }): EventView {
   const { detail, permissions, nowMs } = input;
@@ -1010,6 +1011,9 @@ export function eventView(input: {
             ...(input.live?.phase ? { phase: input.live.phase } : {}),
             canResults: input.live?.canResults ?? false,
             canReopen: input.live?.canReopen ?? false,
+            ...(input.live?.schedulePublishedAt
+              ? { schedulePublishedAt: input.live.schedulePublishedAt }
+              : {}),
           }),
         }),
     next: nextStep({

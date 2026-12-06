@@ -25,6 +25,7 @@ import { LiveSyncNote } from "./live-views";
 import { PointTrail } from "./points";
 import {
   addPoint,
+  addTimeout,
   addUndo,
   advanceWords,
   deviceId as readDeviceId,
@@ -35,6 +36,7 @@ import {
   scoreWords,
   sheetEvents,
   sheetMode,
+  timeoutWords,
   sheetScore,
   waitingWords,
   writeLocal,
@@ -386,6 +388,20 @@ export function ScoreSheet({
     });
   };
 
+  const timeout = (team: Side) => {
+    if (!scoring || complete || score.status !== "live") return;
+    if (score.timeouts[team] >= format.timeoutsPerTeamPerSet) return;
+    setLocal(
+      addTimeout(sheet, localRef.current, {
+        id: crypto.randomUUID(),
+        team,
+        occurredAt: new Date().toISOString(),
+      }),
+    );
+    haptic();
+    void flushRef.current();
+  };
+
   const undo = () => {
     if (!scoring) return;
     const next = addUndo(sheet, localRef.current, {
@@ -635,6 +651,40 @@ export function ScoreSheet({
             </button>
           ))}
         </div>
+        {scoring &&
+        !complete &&
+        score.status === "live" &&
+        format.timeoutsPerTeamPerSet > 0 ? (
+          <div className="live-sheet__timeouts">
+            {(["A", "B"] as const).map((side, index) => {
+              const words = timeoutWords(
+                score.timeouts[side],
+                format.timeoutsPerTeamPerSet,
+              );
+              return (
+                <Button
+                  aria-label={`Timeout for ${names[index]}. ${words}.`}
+                  data-timeout={side}
+                  disabled={
+                    busy !== undefined ||
+                    score.timeouts[side] >= format.timeoutsPerTeamPerSet
+                  }
+                  key={side}
+                  onClick={() => timeout(side)}
+                  variant="secondary"
+                >
+                  <Icon name="clock" />
+                  <span>
+                    Timeout
+                    <span className="live-sheet__timeout-count td-num">
+                      {words}
+                    </span>
+                  </span>
+                </Button>
+              );
+            })}
+          </div>
+        ) : null}
         <PointTrail
           className="live-sheet__trail"
           data={{ points: trail, set }}
@@ -665,7 +715,12 @@ export function ScoreSheet({
       {scoring ? (
         <section aria-label="Scoring actions" className="live-sheet__actions">
           <Button
-            disabled={trail.length === 0 || complete || busy !== undefined}
+            disabled={
+              (trail.length === 0 &&
+                score.timeouts.A + score.timeouts.B === 0) ||
+              complete ||
+              busy !== undefined
+            }
             onClick={undo}
             size="lg"
             variant="secondary"

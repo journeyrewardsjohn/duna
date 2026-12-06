@@ -285,7 +285,7 @@ export function LiveNowPanel({
 }
 
 /** A bracket match's link: a client navigation, fetched on the press. */
-function MatchLink(props: ComponentProps<typeof Link>) {
+export function MatchLink(props: ComponentProps<typeof Link>) {
   return <Link {...props} prefetch={false} />;
 }
 
@@ -467,8 +467,9 @@ export function LiveCourts({
               <BracketMatch
                 as="li"
                 key={match.id}
+                linkAs={MatchLink}
                 match={{
-                  ...matchData(match, timeZone, follow.followed),
+                  ...matchData(match, timeZone, follow.followed, slug),
                   meta: `${match.divisionName}, ${match.label}`,
                 }}
                 roundName={match.label}
@@ -503,14 +504,19 @@ export function LiveCourts({
   );
   return (
     <div className="live-courts">
-      {layoutOrder?.length ? (
+      {courts.length > 1 ? (
         <Surface className="live-courts__map" variant="night-court">
           <Glass>
             <CourtMap
               caption={
-                mine
-                  ? `${follow.own.size ? "Your" : "Your team's"} court is lit.`
-                  : "Courts with a dot are in play."
+                // Without a published venue layout the courts are drawn in
+                // number order, and the page says so rather than implying
+                // where each court stands.
+                `${
+                  mine
+                    ? `${follow.own.size ? "Your" : "Your team's"} court is lit.`
+                    : "Courts with a dot are in play."
+                }${layoutOrder?.length ? "" : " Shown in number order, not as the venue is laid out."}`
               }
               columns={Math.min(8, Math.max(1, courts.length))}
               courts={courts.map((entry) => courtLabel(entry.court.name))}

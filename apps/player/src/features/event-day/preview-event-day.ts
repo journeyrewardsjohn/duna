@@ -58,7 +58,19 @@ export type PreviewScenario =
   /** The club marked the event finished; results are not confirmed yet. */
   | "finished"
   /** Results confirmed: final placings and prize money. */
-  | "confirmed";
+  | "confirmed"
+  /**
+   * LIVE-FINISH: the club published the schedule and has not gone live.
+   * Every match has its court and time; nothing is in play.
+   */
+  | "published"
+  /** My next match was delayed by a director. */
+  | "delayed"
+  /**
+   * One day with a forfeit, a bye, a result corrected after play and a
+   * delayed match, so every row state can be seen at once.
+   */
+  | "states";
 
 /** The finished example event (the server's second demo event). */
 export const previewClassic = {
@@ -67,6 +79,16 @@ export const previewClassic = {
   title: "Golden Hour Classic",
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 };
+
+/** A copy of `value` without the named fields. */
+function without<T extends object, K extends keyof T>(
+  value: T,
+  keys: readonly K[],
+): Omit<T, K> {
+  const copy = { ...value };
+  for (const key of keys) delete copy[key];
+  return copy;
+}
 
 function match(
   id: string,
@@ -97,6 +119,9 @@ export function previewLiveDay(
   const over = scenario === "finished" || scenario === "confirmed";
   const playoffs = scenario === "bracket" || over;
   const pending = scenario === "pending";
+  const published = scenario === "published";
+  const states = scenario === "states";
+  const delayed = scenario === "delayed" || states;
 
   const poolB = [
     match("pv-b1", {
@@ -108,7 +133,9 @@ export function previewLiveDay(
       court: court(5),
       scheduledAt: at(-100),
       completedAt: at(-70),
-      score: { sets: [[21, 17]], winnerTeamId: mine.id },
+      score: states
+        ? { sets: [], winnerTeamId: mine.id, forfeit: true }
+        : { sets: [[21, 17]], winnerTeamId: mine.id },
     }),
     match("pv-b2", {
       label: "Pool B, match 2",
@@ -135,7 +162,7 @@ export function previewLiveDay(
       score: { sets: [[21, 19]], winnerTeamId: stone.id },
       // The club corrected this result: the mark and its time are public,
       // the reason is not.
-      corrected: { at: at(-14), afterPlay: false },
+      corrected: { at: at(-14), afterPlay: states },
       activity: { kind: "result-corrected", at: at(-14) },
     }),
     match("pv-b4", {
@@ -185,7 +212,8 @@ export function previewLiveDay(
       sideA: { team: mine },
       sideB: { team: haas },
       court: myCourt,
-      scheduledAt: at(pending ? -30 : 10),
+      scheduledAt: at(pending ? -30 : delayed ? 25 : 10),
+      ...(delayed ? { delayedMinutes: 15 } : {}),
       ...(pending
         ? {
             // Kept by a player of the match: it waits for the other team.
@@ -362,7 +390,7 @@ export function previewLiveDay(
     pointsAgainst: record[3],
     standing,
   });
-  const pools = [
+  const playedPools = [
     {
       key: "A",
       complete: playoffs,
@@ -398,7 +426,65 @@ export function previewLiveDay(
     },
   ];
 
-  const everyMatch = [...poolA, ...poolB, semiOne, semiTwo, final];
+  // Before a point is played a pool is its teams in seed order.
+  const pools = published
+    ? playedPools.map((pool) => ({
+        ...pool,
+        complete: false,
+        played: 0,
+        rows: [...pool.rows]
+          .sort((a, b) => a.team.seed - b.team.seed)
+          .map((entry, index) =>
+            row([entry.team], index, [0, 0, 0, 0], "open"),
+          ),
+      }))
+    : playedPools;
+
+  // A bye: one team and nobody across the net; it goes through unplayed.
+  const bye = match("pv-w1", {
+    label: "Play-in",
+    bracket: "winners",
+    round: 0,
+    position: 1,
+    state: "walkover",
+    sideA: { team: mine },
+    sideB: {},
+    scheduledAt: at(-130),
+    score: { sets: [], winnerTeamId: mine.id },
+  });
+
+  const played = [...poolA, ...poolB, semiOne, semiTwo, final];
+  // Published, not live: every match as it stands before a point is played,
+  // the whole day moved to start an hour from now.
+  const everyMatch = published
+    ? played.map((entry) => {
+        const card = without(entry, [
+          "score",
+          "points",
+          "scorekeeper",
+          "activity",
+          "corrected",
+          "completedAt",
+          "startedAt",
+          "calledAt",
+        ]);
+        return {
+          ...card,
+          state:
+            card.sideA.team && card.sideB.team
+              ? ("ready" as const)
+              : ("waiting" as const),
+          ...(card.scheduledAt
+            ? {
+                scheduledAt: new Date(
+                  Date.parse(card.scheduledAt) + 160 * 60_000,
+                ).toISOString(),
+              }
+            : {}),
+        };
+      })
+    : played;
+  const card = (id: string) => everyMatch.find((item) => item.id === id)!;
   const courts = COURTS.map((entry) => {
     const here = everyMatch.filter((item) => item.court?.id === entry.id);
     const now = here.find((item) => item.state === "live");
@@ -420,7 +506,15 @@ export function previewLiveDay(
             ? ("confirmed" as const)
             : ("finished" as const),
       }
-    : { ...previewEvent, phase: "live" as const };
+    : published
+      ? {
+          ...previewEvent,
+          status: "published",
+          phase: "upcoming" as const,
+          courtsShown: true,
+          schedulePublishedAt: at(-45),
+        }
+      : { ...previewEvent, phase: "live" as const, courtsShown: true };
   const snapshot: EventSnapshot = {
     changed: true,
     version: `preview.${scenario}.${moved ? 2 : 1}`,
@@ -440,8 +534,18 @@ export function previewLiveDay(
 
   const myMatches = playoffs
     ? [poolB[0]!, poolB[2]!, poolB[4]!, semiTwo]
-    : [poolB[0]!, poolB[2]!, poolB[4]!];
-  const next = over ? undefined : playoffs ? semiTwo : poolB[4]!;
+    : published
+      ? [card("pv-b1"), card("pv-b3"), card("pv-b5")]
+      : states
+        ? [bye, poolB[0]!, poolB[2]!, poolB[4]!]
+        : [poolB[0]!, poolB[2]!, poolB[4]!];
+  const next = over
+    ? undefined
+    : playoffs
+      ? semiTwo
+      : published
+        ? card("pv-b1")
+        : poolB[4]!;
   const target = (item: LiveMatchCard, opponent: string) => ({
     id: item.id,
     label: item.label,
@@ -548,7 +652,35 @@ export function previewLiveDay(
       : {}),
     followedTeamIds: [],
   };
+  // What the format fixes next starts with the first result.
+  if (published)
+    return {
+      day: {
+        ...day,
+        entries: day.entries.map((entry) => without(entry, ["path"])),
+      },
+      snapshot,
+    };
   return { day, snapshot };
+}
+
+/**
+ * The event as a reader the club does not show courts to gets it
+ * (`event.courtsShown: false`): no court on any match and no court list.
+ */
+export function withoutCourts(snapshot: EventSnapshot): EventSnapshot {
+  const bare = (card: LiveMatchCard): LiveMatchCard =>
+    without(card, ["court", "courtChange"]);
+  return {
+    ...snapshot,
+    version: `${snapshot.version}.no-courts`,
+    event: { ...snapshot.event, courtsShown: false },
+    courts: [],
+    divisions: snapshot.divisions.map((division) => ({
+      ...division,
+      matches: division.matches.map(bare),
+    })),
+  };
 }
 
 /** Preview search: the event's teams and players by the start of a name. */

@@ -63,6 +63,8 @@ export interface FoldedScore {
   readonly setsWon: { readonly A: number; readonly B: number };
   readonly serving: ScoreSide;
   readonly winner?: ScoreSide;
+  /** Timeouts each team has taken in the set in play, when the engine counts them. */
+  readonly timeouts?: { readonly A: number; readonly B: number };
 }
 
 /** The app's scoring engine (`@duna/league-engine`), passed in. */
@@ -75,6 +77,15 @@ export interface ScoreEngine<E extends LogEvent, F> {
     id: string,
     occurredAt: string,
   ) => E | undefined;
+  /**
+   * A team's timeout as a log entry. It travels in the same queue as a point
+   * (kept on the phone without signal, sent in order) and `undo` takes it
+   * back. An engine without timeouts leaves both of these out, and the sheet
+   * then shows no Timeout control.
+   */
+  readonly timeout?: (side: ScoreSide, id: string, occurredAt: string) => E;
+  /** How many timeouts a team has in one set under this format. */
+  readonly timeoutsPerSet?: (format: F) => number;
 }
 
 export interface PendingEntry<E extends LogEvent> {
@@ -551,6 +562,65 @@ export function pointOutcome<E extends LogEvent, F>(
   );
   if (after.status === "complete") return "match";
   return after.setIndex > before.setIndex ? "set" : "point";
+}
+
+export interface SheetTimeouts {
+  /** Timeouts a team has in one set. */
+  readonly allowed: number;
+  /** Taken in the set in play, team A then team B. */
+  readonly taken: readonly [number, number];
+  readonly left: readonly [number, number];
+}
+
+/**
+ * Timeouts in the set in play, or null when the format has none or the
+ * engine does not count them (the sheet then shows no Timeout control).
+ */
+export function sheetTimeouts(
+  score: FoldedScore,
+  allowed: number | undefined,
+): SheetTimeouts | null {
+  if (!allowed || allowed < 1 || !score.timeouts) return null;
+  const taken = [
+    Math.min(score.timeouts.A, allowed),
+    Math.min(score.timeouts.B, allowed),
+  ] as const;
+  return {
+    allowed,
+    taken,
+    left: [allowed - taken[0], allowed - taken[1]],
+  };
+}
+
+/** "1 of 1 taken": under a team's Timeout control. */
+export function timeoutCount(taken: number, allowed: number): string {
+  return `${taken} of ${allowed} taken`;
+}
+
+/**
+ * VoiceOver's label for a team's Timeout control, in whole words:
+ * "Timeout for Ortega / Lim. None taken this set, 1 left."
+ */
+export function timeoutLabel(
+  team: string,
+  taken: number,
+  allowed: number,
+): string {
+  const left = Math.max(allowed - taken, 0);
+  const took =
+    taken === 0
+      ? "None taken this set"
+      : `${taken} of ${allowed} taken this set`;
+  return `Timeout for ${team}. ${took}, ${left === 0 ? "none left" : `${left} left`}.`;
+}
+
+/** Said once when a timeout is entered: "Timeout, Ortega / Lim. 1 of 1 this set." */
+export function timeoutAnnouncement(
+  team: string,
+  taken: number,
+  allowed: number,
+): string {
+  return `Timeout, ${team}. ${taken} of ${allowed} this set.`;
 }
 
 /** VoiceOver's label for a team's target: "Point to Ortega / Lim, now 18". */

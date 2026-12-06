@@ -10,6 +10,8 @@ import {
   DialogContent,
   Field,
   Notice,
+  RadioGroup,
+  RadioOption,
   ReferenceLine,
   ScoreStepper,
   SearchField,
@@ -22,6 +24,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { deskPlayersAction } from "@/app/(next)/(hq)/events/live-actions";
 import {
   assignOfficiatingAction,
+  claimScoringAction,
+  endMatchAction,
+  endMatchPreviewAction,
   lockScoringAction,
   matchPointsAction,
   overrideScoreAction,
@@ -31,6 +36,7 @@ import {
   scorePointAction,
   scoreSheetAction,
   takeOverScoringAction,
+  type HqScoreEntry,
   type HqScoreSheet,
 } from "@/app/(next)/(hq)/events/live-event-actions";
 import { unwrap } from "../money/money-action-result";
@@ -41,16 +47,21 @@ import {
   type DeskMatch,
   type DeskPlayer,
 } from "./desk-model";
-import { failed } from "./event-actions";
+import { failed, Lines } from "./event-actions";
 import {
   activityWords,
   correctedWords,
+  endMatchWords,
+  entrySaid,
   lockConfirm,
   overrideConfirm,
   pointLines,
   removeConfirm,
   scorekeeperView,
   takeOverConfirm,
+  timeoutWords,
+  type EndMatchHow,
+  type EndMatchPreview,
   type MatchPoints,
 } from "./live-words";
 
@@ -101,6 +112,11 @@ export function CorrectedMark({
  * the scorekeeper, lock the match to staff, override the score. Each is
  * confirmed in words that say what the other person will see. A role that
  * may not record results reads the line and has no actions.
+ *
+ * LIVE-FINISH: when nobody keeps score, "Keep score here" claims the match
+ * for this browser as club staff, with no takeover; the score sheet below
+ * then takes points, timeouts, undo, the end of a set and the end of the
+ * match. While someone else keeps score, Take over stays the way in.
  */
 export function CourtScoring({
   match,
@@ -110,11 +126,14 @@ export function CourtScoring({
   canScore,
   canAssign,
   onDone,
+  onKeeping,
 }: {
   readonly match: DeskMatch;
   readonly eventId: string;
   readonly timeZone: string;
   readonly nowMs: number | null;
+  /** Told when this browser starts or stops keeping the score point by point. */
+  readonly onKeeping?: (keeping: boolean) => void;
   /** May take over, remove, lock and override (records results). */
   readonly canScore: boolean;
   /** May assign the officiating team (changes the event). */
@@ -122,6 +141,14 @@ export function CourtScoring({
   readonly onDone: (words: string) => Promise<void>;
 }) {
   const [sheet, setSheet] = useState<ScoringSheet | null>(null);
+  // This browser claimed or took over the match on this page. The desk's
+  // next answer says so too; the demo club's desk never changes.
+  const [claimedHere, setClaimedHere] = useState(false);
+  const [claiming, setClaiming] = useState(false);
+  const [refused, setRefused] = useState<{
+    readonly message: string;
+    readonly reference?: string;
+  }>();
   const keeper = match.scorekeeper
     ? scorekeeperView(match.scorekeeper, timeZone, nowMs ?? undefined)
     : undefined;
@@ -133,6 +160,33 @@ export function CourtScoring({
   const hq =
     match.scorekeeper?.surface === "hq" &&
     match.scorekeeper.capacity === "staff";
+  const keepHere = async () => {
+    if (claiming) return;
+    setClaiming(true);
+    setRefused(undefined);
+    try {
+      const answer = await claimScoringAction({
+        sessionId: eventId,
+        matchId: match.id,
+        deviceId: scoringDeviceId(),
+        idempotencyKey: crypto.randomUUID(),
+      });
+      if (answer.ok) {
+        setClaimedHere(true);
+        await onDone(
+          `You are keeping score of ${match.label} from this browser.`,
+        );
+      } else
+        setRefused({ message: answer.message, reference: answer.reference });
+    } catch {
+      setRefused({
+        message:
+          "We couldn't reach Duna, so nobody was made scorekeeper. Check your connection and try again.",
+      });
+    } finally {
+      setClaiming(false);
+    }
+  };
 
   return (
     <section aria-label="Scoring" className="ev-scoring">
@@ -152,7 +206,7 @@ export function CourtScoring({
             ) : null}
           </span>
         </p>
-      ) : (
+      ) : claimedHere ? null : (
         <p className="ev-desk__quiet">
           {inPlay
             ? "Nobody is keeping score right now."
@@ -189,19 +243,46 @@ export function CourtScoring({
 
       {inPlay ? <PointLog match={match} timeZone={timeZone} /> : null}
 
-      {hq && canScore ? (
-        <HqScoreSheetPanel eventId={eventId} match={match} onDone={onDone} />
+      {(hq || claimedHere) && canScore ? (
+        <HqScoreSheetPanel
+          claimedHere={claimedHere}
+          eventId={eventId}
+          match={match}
+          onDone={onDone}
+          onEnded={() => setClaimedHere(false)}
+          onKeeping={onKeeping}
+        />
+      ) : null}
+
+      {refused ? (
+        <Notice role="alert" tone="attention">
+          {refused.message}
+          {refused.reference ? (
+            <ReferenceLine reference={refused.reference} />
+          ) : null}
+        </Notice>
       ) : null}
 
       {canScore && playable ? (
         <div className="ev-desk__row ev-scoring__acts">
-          <Button
-            onClick={() => setSheet({ kind: "take-over" })}
-            size="sm"
-            variant="secondary"
-          >
-            Take over scoring
-          </Button>
+          {claimedHere ? null : keeper ? (
+            <Button
+              onClick={() => setSheet({ kind: "take-over" })}
+              size="sm"
+              variant="secondary"
+            >
+              Take over scoring
+            </Button>
+          ) : (
+            <Button
+              disabled={claiming}
+              onClick={() => void keepHere()}
+              size="sm"
+              variant="secondary"
+            >
+              {claiming ? "Claiming the match" : "Keep score here"}
+            </Button>
+          )}
           {keeper ? (
             <Button
               onClick={() => setSheet({ kind: "remove" })}
@@ -234,11 +315,19 @@ export function CourtScoring({
         </div>
       ) : null}
 
+      {canScore && playable && !keeper && !claimedHere ? (
+        <p className="ev-desk__quiet">
+          Keep score here: you enter each point from this browser as club staff,
+          and the final score stands at once. Nobody is sent a message.
+        </p>
+      ) : null}
+
       <ScoringDialog
         eventId={eventId}
         match={match}
         onClose={() => setSheet(null)}
         onDone={onDone}
+        onTookOver={() => setClaimedHere(true)}
         sheet={sheet}
         timeZone={timeZone}
       />
@@ -336,25 +425,56 @@ function PointLog({
   );
 }
 
+/** How a match kept point by point is being ended, and what the server said. */
+type EndReview =
+  | { readonly step: "choose" }
+  | {
+      readonly step: "review";
+      readonly how: EndMatchHow;
+      readonly preview: EndMatchPreview;
+      /** The point that ends it, recorded once reviewed. */
+      readonly point?: Extract<HqScoreEntry, { kind: "point" }>;
+    };
+
 /**
- * Keeping score from HQ after a takeover: a point for either team, take the
- * last entry back, or stop keeping score. Shown only while this browser is
- * the match's scoring device. Every tap is one entry in the point log.
+ * Keeping score from HQ, point by point (after "Keep score here" or a
+ * takeover): one large button per team, a timeout per team, undo, the end
+ * of the set, the end of the match and stopping. Shown only while this
+ * browser is the match's scoring device. Every tap is one entry in the
+ * point log, and the score shown is always the server's answer.
+ *
+ * A point that would end the match, and End match, first show the server's
+ * preview (the final score and who advances) and ask once. While the sheet
+ * is open it says "still here" every 30 seconds; leaving the court gives
+ * the match back, so someone the event allows can claim it.
  */
 function HqScoreSheetPanel({
   match,
   eventId,
+  claimedHere,
   onDone,
+  onEnded,
+  onKeeping,
 }: {
   readonly match: DeskMatch;
   readonly eventId: string;
+  readonly onKeeping?: (keeping: boolean) => void;
+  /** Claimed or taken over on this page, before the desk's answer says so. */
+  readonly claimedHere: boolean;
   readonly onDone: (words: string) => Promise<void>;
+  /** This browser's turn is over. */
+  readonly onEnded: () => void;
 }) {
   const [sheet, setSheet] = useState<HqScoreSheet>();
   const [said, setSaid] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState<EndReview | null>(null);
+  const [how, setHow] = useState<"set" | "A" | "B">("set");
   const device = useRef<string>("");
   const confirm = useConfirm();
+  const inline = useConfirm({ presentation: "inline" });
+  const nameA = sideWords(match.sideA);
+  const nameB = sideWords(match.sideB);
 
   const load = useCallback(async () => {
     device.current ||= scoringDeviceId();
@@ -365,19 +485,28 @@ function HqScoreSheetPanel({
       });
       if (answer.ok) {
         setSheet(answer.data);
-        if (answer.data.ended) setSaid(answer.data.ended);
+        if (answer.data.ended) {
+          setSaid(answer.data.ended);
+          onEnded();
+        }
       } else setSaid(answer.message);
     } catch {
       // Offline: the sheet keeps what it had; the desk says it is offline.
     }
+    // `onEnded` only clears this page's own claim.
   }, [match.id]);
 
   useEffect(() => {
     void load();
   }, [load, match.points?.entries]);
 
+  // This browser holds the turn: the server says so, or it was claimed on
+  // this page and the server has not said the turn ended.
+  const mine = Boolean(
+    sheet && !sheet.matchEnded && (sheet.scorekeeper || claimedHere),
+  );
+
   // The heartbeat: a scorekeeper silent for three minutes can be replaced.
-  const mine = Boolean(sheet?.scorekeeper && !sheet.matchEnded);
   useEffect(() => {
     if (!mine) return;
     const timer = window.setInterval(() => {
@@ -388,6 +517,7 @@ function HqScoreSheetPanel({
         .then((beat) => {
           if (beat.ok && !beat.data.scorekeeper) {
             setSaid(beat.data.ended ?? "Your turn ended.");
+            onEnded();
             void load();
           }
         })
@@ -396,7 +526,29 @@ function HqScoreSheetPanel({
     return () => window.clearInterval(timer);
   }, [mine, match.id, load]);
 
-  if (!sheet?.scorekeeper) {
+  useEffect(() => {
+    onKeeping?.(mine);
+    return () => onKeeping?.(false);
+    // The court's panel only shows or hides its final-score entry.
+  }, [mine]);
+
+  // Leaving the court gives the match back. Asked once, as the panel goes.
+  const holding = useRef(false);
+  holding.current = mine;
+  useEffect(
+    () => () => {
+      if (!holding.current) return;
+      holding.current = false;
+      void releaseScoringAction({
+        sessionId: eventId,
+        matchId: match.id,
+        idempotencyKey: crypto.randomUUID(),
+      }).catch(() => undefined);
+    },
+    [eventId, match.id],
+  );
+
+  if (!sheet || !mine) {
     return said ? (
       <Notice role="status" tone="info">
         {said} Anything not sent from this browser can only be put aside.
@@ -404,65 +556,202 @@ function HqScoreSheetPanel({
     ) : null;
   }
 
+  const index = Math.max(0, sheet.sets.length - 1);
+  const set = sheet.sets[index] ?? ([0, 0] as const);
+  const allowed = sheet.timeoutsAllowed;
+
+  /** Sends one entry; a point that would end the match opens the review. */
   const enter = async (
-    entry: { kind: "point"; winner: "A" | "B" } | { kind: "undo" },
+    entry:
+      | { kind: "point"; winner: "A" | "B"; endsMatchReviewed?: boolean }
+      | { kind: "timeout"; team: "A" | "B" }
+      | { kind: "undo" }
+      | { kind: "end-set" },
   ) => {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true);
     try {
+      const numbers = {
+        sequence: sheet.nextSequence,
+        monotonicCounter: sheet.nextMonotonicCounter,
+      };
+      const sent: HqScoreEntry =
+        entry.kind === "point" || entry.kind === "timeout"
+          ? { ...entry, ...numbers }
+          : entry;
       const answer = await scorePointAction({
         sessionId: eventId,
         matchId: match.id,
         deviceId: device.current,
-        entry:
-          entry.kind === "point"
-            ? {
-                kind: "point",
-                winner: entry.winner,
-                sequence: sheet.nextSequence,
-                monotonicCounter: sheet.nextMonotonicCounter,
-              }
-            : entry,
+        entry: sent,
         idempotencyKey: crypto.randomUUID(),
       });
-      if (answer.ok) {
-        setSheet({ ...sheet, ...answer.data });
-        setSaid(undefined);
-        if (answer.data.matchEnded)
-          await onDone("That point ended the match. The bracket moved.");
-      } else {
+      if (!answer.ok) {
         setSaid(answer.message);
         await load();
+        return false;
       }
+      if (answer.data.kind === "ends-match") {
+        if (sent.kind === "point")
+          setReview({
+            step: "review",
+            how: { kind: "point", winner: sent.winner },
+            preview: answer.data.preview,
+            point: sent,
+          });
+        return false;
+      }
+      const write = {
+        sets: answer.data.sets,
+        timeoutsTaken: answer.data.timeoutsTaken,
+        nextSequence: answer.data.nextSequence,
+        nextMonotonicCounter: answer.data.nextMonotonicCounter,
+        matchEnded: answer.data.matchEnded,
+      };
+      setSheet({ ...sheet, ...write });
+      setSaid(
+        entrySaid(
+          entry.kind === "point"
+            ? { kind: "point", team: entry.winner === "A" ? nameA : nameB }
+            : entry.kind === "timeout"
+              ? { kind: "timeout", team: entry.team === "A" ? nameA : nameB }
+              : entry,
+          write.sets,
+        ),
+      );
+      if (write.matchEnded)
+        await onDone(`${match.label} has ended. The bracket moved.`);
+      return true;
     } catch {
       setSaid(
         "That entry didn't reach Duna, so it was not recorded. Check your connection and enter it again.",
       );
+      return false;
     } finally {
       setBusy(false);
     }
   };
-  const set = sheet.sets.at(-1) ?? ([0, 0] as const);
+
+  /** Asks the server what ending the match this way would do. */
+  const preview = async (next: EndMatchHow) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const answer = await endMatchPreviewAction({
+        matchId: match.id,
+        how: next,
+      });
+      if (answer.ok)
+        setReview({ step: "review", how: next, preview: answer.data });
+      else {
+        setReview(null);
+        setSaid(answer.message);
+      }
+    } catch {
+      setSaid("We couldn't reach Duna. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const endSet = () =>
+    void confirm
+      .run({
+        tier: "confirm",
+        title: `Close set ${index + 1} at ${set[0]}–${set[1]}?`,
+        description: `${nameA} ${set[0]}, ${nameB} ${set[1]}. The set ends at this score for the team ahead, as at a time cap. If that decides the match, you see who advances before anything is recorded.`,
+        affected:
+          "It goes in the point log in your name. Nobody is sent a message; the public score shows the set as finished.",
+        verb: "Close the set",
+        cancelLabel: "Keep playing",
+        agentConfirm: `Closes set ${index + 1} of ${match.label} at ${set[0]}–${set[1]}`,
+        perform: async () => {
+          const ends = await endMatchPreviewAction({
+            matchId: match.id,
+            how: { kind: "set" },
+          });
+          if (ends.ok && ends.data.endsMatch) return ends.data;
+          const done = await enter({ kind: "end-set" });
+          if (!done) throw new Error("The set was not closed.");
+          return undefined;
+        },
+        report: failed("hq.events.desk_end_set_failed"),
+      })
+      .then((outcome) => {
+        if (outcome.status === "done" && outcome.result)
+          setReview({
+            step: "review",
+            how: { kind: "set" },
+            preview: outcome.result,
+          });
+      });
+
+  const reviewed = review?.step === "review" ? review : undefined;
+  const words = reviewed ? endMatchWords(reviewed.preview, match) : undefined;
+  const howWords = (value: EndMatchHow) =>
+    value.kind === "set"
+      ? "the set in play closed at its score"
+      : value.kind === "retirement"
+        ? `${value.side === "A" ? nameA : nameB} stopping`
+        : `a point for ${value.winner === "A" ? nameA : nameB}`;
 
   return (
-    <div className="ev-scoring__sheet">
+    <div className="ev-scoring__sheet" data-testid="hq-score-sheet">
       <p className="ev-scoring__who">
         <Icon name="check" size="inline" />
-        <strong>You are keeping score from this browser.</strong>
+        <span>
+          <strong>You are keeping score from this browser.</strong>
+          <span className="ev-desk__quiet">
+            {" "}
+            Set {index + 1}. Leaving this court gives the match back.
+          </span>
+        </span>
       </p>
       <div className="ev-scoring__points-in">
         {(["A", "B"] as const).map((side) => (
           <Button
+            aria-label={`Point for ${side === "A" ? nameA : nameB}, now ${set[side === "A" ? 0 : 1]}`}
+            className="ev-scoring__point"
             disabled={busy || sheet.matchEnded}
             key={side}
             onClick={() => void enter({ kind: "point", winner: side })}
             variant="secondary"
           >
-            Point for {sideWords(side === "A" ? match.sideA : match.sideB)}
-            <span className="ev-num"> {set[side === "A" ? 0 : 1]}</span>
+            <span className="ev-scoring__team">
+              {side === "A" ? nameA : nameB}
+            </span>
+            <span className="ev-num ev-scoring__figure">
+              {set[side === "A" ? 0 : 1]}
+            </span>
+            <span className="ev-scoring__hint">Point</span>
           </Button>
         ))}
       </div>
+      {allowed > 0 ? (
+        <div className="ev-scoring__points-in ev-scoring__timeouts">
+          {(["A", "B"] as const).map((side) => {
+            const taken = sheet.timeoutsTaken[side === "A" ? 0 : 1];
+            return (
+              <Button
+                aria-label={`Timeout for ${side === "A" ? nameA : nameB}, ${timeoutWords(taken, allowed)}`}
+                className="ev-scoring__point ev-scoring__timeout"
+                disabled={busy || sheet.matchEnded || taken >= allowed}
+                key={side}
+                onClick={() => void enter({ kind: "timeout", team: side })}
+                size="sm"
+                variant="ghost"
+              >
+                <span className="ev-scoring__team">
+                  Timeout {side === "A" ? nameA : nameB}
+                </span>
+                <span className="ev-scoring__hint">
+                  {timeoutWords(taken, allowed)}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      ) : null}
       <div className="ev-desk__row">
         <Button
           disabled={busy}
@@ -470,7 +759,31 @@ function HqScoreSheetPanel({
           size="sm"
           variant="ghost"
         >
-          Take back the last entry
+          Undo the last entry
+        </Button>
+        <Button
+          disabled={busy || sheet.matchEnded || set[0] === set[1]}
+          onClick={endSet}
+          size="sm"
+          title={
+            set[0] === set[1]
+              ? "A level set has no team ahead to close it for"
+              : undefined
+          }
+          variant="ghost"
+        >
+          End set
+        </Button>
+        <Button
+          disabled={busy || sheet.matchEnded}
+          onClick={() => {
+            setHow("set");
+            setReview({ step: "choose" });
+          }}
+          size="sm"
+          variant="ghost"
+        >
+          End match
         </Button>
         <Button
           onClick={() =>
@@ -497,8 +810,10 @@ function HqScoreSheetPanel({
                 report: failed("hq.events.desk_release_failed"),
               })
               .then((outcome) => {
-                if (outcome.status === "done")
-                  void onDone("You stopped keeping score of this match.");
+                if (outcome.status !== "done") return;
+                holding.current = false;
+                onEnded();
+                void onDone("You stopped keeping score of this match.");
               })
           }
           size="sm"
@@ -513,6 +828,181 @@ function HqScoreSheetPanel({
         </p>
       ) : null}
       {confirm.dialog}
+
+      <Dialog
+        {...inline.hostProps}
+        onOpenChange={(open) => {
+          if (!open) setReview(null);
+        }}
+        open={review !== null}
+      >
+        {review?.step === "choose" ? (
+          <DialogContent
+            description={`${matchTitle(match)}: ${versusWords(match)}. You see the final score and who advances before anything is recorded.`}
+            title="End match"
+          >
+            <div className="ev-form">
+              <RadioGroup
+                aria-label="How the match ends"
+                onValueChange={(value) => setHow(value as "set" | "A" | "B")}
+                value={how}
+              >
+                <RadioOption
+                  description={`Set ${index + 1} ends at ${set[0]}–${set[1]} for the team ahead, as at a time cap.`}
+                  label="Close the set in play at its score"
+                  value="set"
+                />
+                <RadioOption
+                  description={`${nameB} win.`}
+                  label={`${nameA} stop playing`}
+                  value="A"
+                />
+                <RadioOption
+                  description={`${nameA} win.`}
+                  label={`${nameB} stop playing`}
+                  value="B"
+                />
+              </RadioGroup>
+            </div>
+            <DialogActions>
+              <DialogClose>Keep playing</DialogClose>
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  void preview(
+                    how === "set"
+                      ? { kind: "set" }
+                      : { kind: "retirement", side: how },
+                  )
+                }
+                variant="primary"
+              >
+                {busy ? "Checking what advances" : "See what advances"}
+              </Button>
+            </DialogActions>
+          </DialogContent>
+        ) : reviewed && words ? (
+          <DialogContent
+            description={`${matchTitle(match)}: ${versusWords(match)}. Ended by ${howWords(reviewed.how)}.`}
+            title="End this match"
+          >
+            <ConfirmSlot confirm={inline}>
+              <div className="ev-form ev-desk__preview">
+                <p className="ev-desk__final">
+                  {words.score ? (
+                    <span className="ev-num">{words.score}</span>
+                  ) : null}
+                  <strong>{words.headline}</strong>
+                </p>
+                {reviewed.preview.endsMatch ? (
+                  <>
+                    <div>
+                      <h3 className="ev-desk__h">What advances</h3>
+                      {words.advances.length ? (
+                        <ul className="ev-desk__lines">
+                          {words.advances.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="ev-desk__quiet">
+                          No later match changes.
+                        </p>
+                      )}
+                    </div>
+                    {words.blocked.length ? (
+                      <Notice
+                        title="A later match has already moved on"
+                        tone="warning"
+                      >
+                        <ul className="ev-desk__lines">
+                          {words.blocked.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      </Notice>
+                    ) : null}
+                    <p className="ev-desk__quiet">{words.stands}</p>
+                  </>
+                ) : (
+                  <p className="ev-desk__quiet">
+                    At this score the match is not decided, so nothing would
+                    advance. Use End set to close the set and play on, or choose
+                    the team that stops playing.
+                  </p>
+                )}
+              </div>
+              <DialogActions>
+                <DialogClose>
+                  {reviewed.preview.endsMatch ? "Keep playing" : "Close"}
+                </DialogClose>
+                {reviewed.preview.endsMatch ? (
+                  <Button
+                    onClick={() =>
+                      void inline
+                        .run({
+                          tier: "confirm",
+                          title: `End ${match.label}${words.score ? ` at ${words.score}` : ""}?`,
+                          description: (
+                            <>
+                              {words.headline}
+                              <Lines items={words.advances} />
+                            </>
+                          ),
+                          affected: reviewed.preview.standsAtOnce
+                            ? "Both teams are told the result and their next match, final place or wait. The public bracket updates."
+                            : "The other team is asked to confirm the score; the bracket moves once they do or the desk records it.",
+                          verb: "End match",
+                          cancelLabel: "Go back",
+                          agentConfirm: `Ends ${match.label} and advances the bracket`,
+                          perform: async ({ idempotencyKey }) => {
+                            if (reviewed.point) {
+                              const done = await enter({
+                                kind: "point",
+                                winner: reviewed.point.winner,
+                                endsMatchReviewed: true,
+                              });
+                              if (!done)
+                                throw new Error(
+                                  "The point was not recorded. Nothing was changed.",
+                                );
+                              return true;
+                            }
+                            if (reviewed.how.kind === "point") return false;
+                            const saved = unwrap(
+                              await endMatchAction({
+                                sessionId: eventId,
+                                matchId: match.id,
+                                deviceId: device.current,
+                                how: reviewed.how,
+                                idempotencyKey,
+                              }),
+                            );
+                            setSheet({ ...sheet, ...saved });
+                            return true;
+                          },
+                          success: `${match.label} has ended`,
+                          report: failed("hq.events.desk_end_match_failed"),
+                        })
+                        .then((outcome) => {
+                          if (outcome.status !== "done") return;
+                          setReview(null);
+                          if (!reviewed.point)
+                            void onDone(
+                              `${match.label} has ended. The bracket moved.`,
+                            );
+                        })
+                    }
+                    variant="primary"
+                  >
+                    Review and end
+                  </Button>
+                ) : null}
+              </DialogActions>
+            </ConfirmSlot>
+          </DialogContent>
+        ) : null}
+      </Dialog>
     </div>
   );
 }
@@ -524,6 +1014,7 @@ function ScoringDialog({
   timeZone,
   onClose,
   onDone,
+  onTookOver,
 }: {
   readonly sheet: ScoringSheet | null;
   readonly match: DeskMatch;
@@ -531,6 +1022,8 @@ function ScoringDialog({
   readonly timeZone: string;
   readonly onClose: () => void;
   readonly onDone: (words: string) => Promise<void>;
+  /** The takeover went through: this browser keeps the score now. */
+  readonly onTookOver: () => void;
 }) {
   const inline = useConfirm({ presentation: "inline" });
   const [reason, setReason] = useState("");
@@ -597,11 +1090,12 @@ function ScoringDialog({
                     success: "You are keeping score",
                     report: failed("hq.events.desk_take_over_failed"),
                   })
-                  .then(
+                  .then((outcome) => {
+                    if (outcome.status === "done") onTookOver();
                     finish(
                       `You are keeping score of ${match.label} from this browser.`,
-                    ),
-                  )
+                    )(outcome);
+                  })
               }
               variant="primary"
             >

@@ -137,6 +137,8 @@ export type DayAnswer =
       readonly opponent: string;
       readonly state: "next" | "called" | "live";
       readonly round: string;
+      /** "Delayed 15 min, now 10:55 AM": a director moved it back. */
+      readonly delayed?: string;
     }
   | {
       readonly kind: "no-court";
@@ -144,9 +146,27 @@ export type DayAnswer =
       readonly time?: string;
       readonly opponent: string;
       readonly round: string;
+      readonly delayed?: string;
     }
   | { readonly kind: "done"; readonly headline: string; readonly line: string }
   | { readonly kind: "watching" };
+
+/**
+ * "Delayed 15 min, now 10:55 AM": a match a director moved back that has not
+ * started. The minutes and the new time are the server's; nothing is added up
+ * here. Null once it is called, in play or over.
+ */
+export function delayText(
+  match: Pick<LiveMatchCard, "state" | "delayedMinutes" | "scheduledAt">,
+  timezone: string,
+): string | null {
+  if (!match.delayedMinutes) return null;
+  if (match.state !== "ready" && match.state !== "waiting") return null;
+  const now = match.scheduledAt
+    ? `, now ${clockText(match.scheduledAt, timezone)}`
+    : "";
+  return `Delayed ${match.delayedMinutes} min${now}`;
+}
 
 function roundLine(match: LiveMatchCard): string {
   return match.pool ? `Pool ${match.pool}` : match.label;
@@ -198,6 +218,7 @@ export function dayAnswer(
   const time = next.scheduledAt
     ? clockText(next.scheduledAt, day.event.timezone)
     : undefined;
+  const delayed = delayText(next, day.event.timezone);
   if (!next.court)
     return {
       kind: "no-court",
@@ -205,6 +226,7 @@ export function dayAnswer(
       opponent,
       round: roundLine(next),
       ...(time ? { time } : {}),
+      ...(delayed ? { delayed } : {}),
     };
   return {
     kind: "court",
@@ -220,7 +242,71 @@ export function dayAnswer(
           : "next",
     round: roundLine(next),
     ...(time ? { time } : {}),
+    ...(delayed ? { delayed } : {}),
   };
+}
+
+/* ---------- Before the event is live ---------- */
+
+type EventRef = PlayerEventDay["event"];
+
+/**
+ * The club published the schedule and has not gone live yet: courts and
+ * times are shown, nothing is in play and nobody keeps score.
+ */
+export function beforeLive(event: Pick<EventRef, "phase"> | undefined) {
+  return event?.phase === "upcoming";
+}
+
+const dayKey = (iso: string, timezone: string) =>
+  new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: timezone,
+  }).format(new Date(iso));
+
+/**
+ * "Schedule published 4:10 PM. Courts can still change." The weekday is
+ * added when it was published on another day than the first match, so the
+ * time is never read as today's.
+ */
+export function publishedText(
+  event: Pick<EventRef, "phase" | "schedulePublishedAt" | "timezone">,
+  firstMatchAt?: string,
+): string | null {
+  if (!event.schedulePublishedAt || !beforeLive(event)) return null;
+  const at = event.schedulePublishedAt;
+  const otherDay =
+    firstMatchAt !== undefined &&
+    dayKey(at, event.timezone) !== dayKey(firstMatchAt, event.timezone);
+  const day = otherDay
+    ? `${new Intl.DateTimeFormat("en-US", {
+        weekday: "short",
+        timeZone: event.timezone,
+      }).format(new Date(at))} `
+    : "";
+  return `Schedule published ${day}${clockText(at, event.timezone)}. Courts can still change.`;
+}
+
+/**
+ * The words over the answer: "Next match", "Called to court", "On court
+ * now", or before the event is live "Your first match".
+ */
+export function answerLabel(
+  answer: DayAnswer,
+  voice: DayVoice,
+  before: boolean,
+): string | null {
+  if (answer.kind !== "court" && answer.kind !== "no-court") return null;
+  if (before)
+    return voice.self ? "Your first match" : `${voice.name}'s first match`;
+  if (answer.kind === "no-court") return "Next match";
+  return answer.state === "live"
+    ? "On court now"
+    : answer.state === "called"
+      ? "Called to court"
+      : "Next match";
 }
 
 /** The team a match belongs to, from the day's entries. */
@@ -319,6 +405,7 @@ function rowStatus(
   match: LiveMatchCard,
   teamId: string | undefined,
   isNext: boolean,
+  before: boolean,
 ): DayRow["status"] {
   switch (match.state) {
     case "live":
@@ -344,11 +431,17 @@ function rowStatus(
         : { tone: "neutral", text: "Final" };
     }
     default:
-      return { tone: "neutral", text: isNext ? "Up next" : "Later" };
+      if (match.delayedMinutes)
+        return { tone: "warn", text: `Delayed ${match.delayedMinutes} min` };
+      return {
+        tone: "neutral",
+        text: isNext ? (before ? "First match" : "Up next") : "Later",
+      };
   }
 }
 
 export function dayRows(day: PlayerEventDay): DayRow[] {
+  const before = beforeLive(day.event);
   const seen = new Set<string>();
   const rows: { row: DayRow; at: number; order: number }[] = [];
   let order = 0;
@@ -357,9 +450,12 @@ export function dayRows(day: PlayerEventDay): DayRow[] {
       if (seen.has(match.id)) continue;
       seen.add(match.id);
       const isNext = day.next?.id === match.id;
-      const where = [match.court?.name, roundLine(match)]
+      const place = [match.court?.name, roundLine(match)]
         .filter(Boolean)
         .join(", ");
+      // A delay is said with its new time; the chip carries the minutes.
+      const late = delayText(match, day.event.timezone);
+      const where = late ? `${place} · ${late}` : place;
       rows.push({
         at: match.scheduledAt
           ? Date.parse(match.scheduledAt)
@@ -389,7 +485,7 @@ export function dayRows(day: PlayerEventDay): DayRow[] {
                 corrected: `Corrected ${clockText(match.corrected.at, day.event.timezone)}`,
               }
             : {}),
-          status: rowStatus(match, entry.team?.id, isNext),
+          status: rowStatus(match, entry.team?.id, isNext, before),
           state: FINISHED.has(match.state)
             ? "done"
             : isNext
@@ -817,6 +913,14 @@ export interface EventDayView {
   /** "Golden Hour Open, Pool B". */
   readonly line: string;
   readonly live: boolean;
+  /** The schedule is out and the event has not gone live: no live chrome. */
+  readonly before: boolean;
+  /** "Schedule published 4:10 PM. Courts can still change." */
+  readonly published: string | null;
+  /** The club shows courts to players only, and this reader is not one. */
+  readonly courtsHidden: boolean;
+  /** "Your first match", "Next match", "On court now". */
+  readonly label: string | null;
   readonly answer: DayAnswer;
   readonly up: string | null;
   readonly courts: CourtsView | null;
@@ -874,12 +978,21 @@ export function eventDayView(input: {
       }));
   const round =
     answer.kind === "court" || answer.kind === "no-court" ? answer.round : "";
+  const before = beforeLive(event);
   return {
     title: event.title,
     line: [event.title, round].filter(Boolean).join(", "),
-    live: event.status === "live",
+    live: event.status === "live" && !before,
+    before,
+    published: publishedText(event, next?.scheduledAt),
+    courtsHidden: event.courtsShown === false,
+    label: answerLabel(answer, voice, before),
     answer,
-    up: next ? upText(next, matchesAhead(snapshot, next), voice) : null,
+    // Before the event is live nothing is in play: no "up in 2 matches".
+    up:
+      next && !before
+        ? upText(next, matchesAhead(snapshot, next), voice)
+        : null,
     courts: courtsView(snapshot, next?.court?.name),
     rows: day ? dayRows(day) : [],
     entries,

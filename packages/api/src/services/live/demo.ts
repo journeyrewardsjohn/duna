@@ -16,6 +16,7 @@ import { previewResultOf } from "./advance";
 import { liveDemoClassic } from "./demo-classic";
 import { liveDemoDay } from "./demo-day";
 import {
+  eventPhase,
   buildDesk,
   buildSnapshot,
   cardContext,
@@ -314,6 +315,45 @@ export const liveDemo = {
       called: 4,
       // The demo club never sends: recorded as not configured.
       notices: { sent: 0, notConfigured: 4, skipped: 0 },
+    };
+  },
+  /**
+   * LIVE-FINISH. The demo day is already live, so its schedule is public;
+   * the classic is finished. Both answer what a real event would.
+   */
+  publishSchedulePreview(input: { sessionId: string }) {
+    const event = requireEvent(input);
+    const phase = eventPhase(event);
+    return {
+      phase,
+      ...(phase === "upcoming" ? {} : { publishedAt: event.session.startsAt }),
+      divisions: event.divisions.map((division) => ({
+        id: division.id,
+        name: division.name,
+        matches: division.matches.length,
+        scheduled: division.matches.filter((match) => match.scheduledAt).length,
+        withCourt: division.matches.filter((match) => match.courtId).length,
+      })),
+      blockers: [],
+      peopleTold: Object.keys(event.people).length,
+      canPublish: phase === "upcoming",
+      previewHash: `demo-schedule-${event.session.id}`,
+    };
+  },
+  publishSchedule(input: { sessionId: string }) {
+    const event = requireEvent(input);
+    return {
+      publishedAt: event.session.startsAt,
+      alreadyPublished: eventPhase(event) !== "upcoming",
+      // The demo club never sends: recorded as not configured.
+      notices: {
+        sent: 0,
+        notConfigured:
+          eventPhase(event) === "upcoming"
+            ? Object.keys(event.people).length
+            : 0,
+        skipped: 0,
+      },
     };
   },
   messageEntrants(input: { sessionId: string }) {

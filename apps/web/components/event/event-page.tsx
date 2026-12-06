@@ -32,6 +32,8 @@ import {
 import {
   divisionRule,
   finishedLead,
+  scheduleLead,
+  ticketSalesWords,
   isMembersOnly,
   prizeDivisions,
   prizeMoney,
@@ -142,7 +144,8 @@ export function EventPage({
   const totalPool = totalPoolWords(extras.prizes);
   const livePhase = live?.snapshot.event.phase;
   const over = livePhase === "finished" || livePhase === "confirmed";
-  const overLead = finishedLead(livePhase);
+  const overLead =
+    finishedLead(livePhase) ?? scheduleLead(live?.snapshot.event);
   const entries = entryDivisions(event);
   const guests = (event.features ?? []).filter(
     (feature) => feature.kind === "guest",
@@ -647,6 +650,11 @@ export function EventPage({
                 kind: "ticket",
               });
               const soldOut = ticket.remaining === 0;
+              const sales = ticketSalesWords(
+                ticket,
+                new Date(),
+                event.timezone,
+              );
               return (
                 <article className="club-card club-offering" key={ticket.id}>
                   <span className="club-offering__top">
@@ -654,6 +662,14 @@ export function EventPage({
                     {soldOut ? (
                       <Chip kind="status" tone="warning">
                         Sold out
+                      </Chip>
+                    ) : sales.words ? (
+                      <Chip
+                        data-ticket-sales={sales.state}
+                        kind="status"
+                        tone={sales.state === "ended" ? "warning" : "neutral"}
+                      >
+                        {sales.words}
                       </Chip>
                     ) : null}
                   </span>
@@ -664,7 +680,9 @@ export function EventPage({
                     <span className="club-card__price club-num">
                       {priceWords(price)}
                     </span>
-                    {!soldOut && (phase === "open" || phase === "waitlist") ? (
+                    {!soldOut &&
+                    sales.state === "on-sale" &&
+                    (phase === "open" || phase === "waitlist") ? (
                       <ArrowLink
                         href={`/checkout/${event.slug}?ticket=${ticket.id}&quantity=1`}
                       >

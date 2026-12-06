@@ -29,6 +29,7 @@ import {
   ReopenResults,
   UnpublishEvent,
 } from "./event-finish";
+import { PublishSchedule, SchedulePublished } from "./event-publish";
 import {
   goLiveNotifies,
   publishRestates,
@@ -58,7 +59,9 @@ export interface StageFacts {
  * person's confirmed step that says what becomes public and who is told.
  * On the day it gains Finish event; once finished, Confirm results, and for
  * the owner Reopen results; a published event nobody entered can be
- * unpublished (`event-finish.tsx`).
+ * unpublished (`event-finish.tsx`). A scheduled event can publish its
+ * schedule before going live, and the header then says when it was
+ * published (`event-publish.tsx`).
  */
 export function EventStages({
   stages,
@@ -140,6 +143,12 @@ export function EventStages({
                   ? ` ${stages.action.why}`
                   : ""}
               </span>
+              {stages.schedulePublishedAt ? (
+                <SchedulePublished
+                  at={stages.schedulePublishedAt}
+                  timeZone={facts.timeZone}
+                />
+              ) : null}
             </p>
             <div className="ev-stage__acts">
               {stages.undo.possible &&
@@ -154,6 +163,9 @@ export function EventStages({
               ) : null}
               {stages.more.includes("finish") ? (
                 <FinishEvent facts={facts} />
+              ) : null}
+              {stages.more.includes("publish-schedule") ? (
+                <PublishSchedule facts={facts} />
               ) : null}
               <StageActionButton
                 facts={facts}

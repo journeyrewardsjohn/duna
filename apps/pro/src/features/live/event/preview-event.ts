@@ -16,6 +16,7 @@ import type {
   LiveMatchCard,
   LiveResultInput,
   PrizesAnswer,
+  PublishPreview,
   SnapshotDivision,
 } from "./event-types";
 import type { PersonChoice } from "./event-model";
@@ -330,6 +331,38 @@ export function previewCorrections(event: PreviewEvent): CorrectionLog {
         at: at("15:32"),
       },
     ],
+  };
+}
+
+/** The schedule as it would be published; `blocked` shows the server's blockers. */
+export function previewPublishPreview(
+  phase: EventPhase,
+  blocked = false,
+): PublishPreview {
+  return {
+    phase,
+    divisions: [
+      {
+        id: OPEN.id,
+        name: OPEN.name,
+        matches: 15,
+        scheduled: blocked ? 13 : 15,
+        withCourt: 12,
+      },
+      {
+        id: JUNIORS.id,
+        name: JUNIORS.name,
+        matches: 6,
+        scheduled: 6,
+        withCourt: 6,
+      },
+    ],
+    blockers: blocked
+      ? ["Open has 2 matches without a time. Give each one a time first."]
+      : [],
+    peopleTold: 38,
+    canPublish: !blocked,
+    previewHash: `preview.publish.${phase}.${blocked ? "blocked" : "ready"}`,
   };
 }
 
