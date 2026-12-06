@@ -172,6 +172,8 @@ test.describe("player web", () => {
       "The removed player's share stays with the owner",
     );
     await question.getByRole("button", { name: "Keep them" }).click();
+    // Let the confirmation finish closing before opening the next sheet.
+    await expect(question).toHaveCount(0);
 
     // The rules open from the card, in Duna's own words.
     await ownedAgain
