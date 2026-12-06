@@ -644,6 +644,193 @@
       gap: var(--td-space-4);
     }
 
+    /* The summary: state, what, when, where, who. */
+    .sch-sum {
+      display: grid;
+      gap: var(--td-space-2);
+      padding: var(--td-space-4);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface-sunken);
+    }
+
+    .sch-sum__chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .sch-sum__pulse {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-inline-end: var(--td-space-1);
+      border-radius: 50%;
+      background: currentColor;
+      animation: sch-pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes sch-pulse {
+      50% {
+        opacity: 0.35;
+      }
+    }
+
+    .sch-sum__when {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-18);
+    }
+
+    .sch-sum__facts {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      color: var(--td-text-2);
+      font: var(--td-type-body);
+
+      & li {
+        display: flex;
+        align-items: center;
+        gap: var(--td-space-2);
+      }
+    }
+
+    .sch-sum__link {
+      color: var(--td-link);
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    /* Booked, checked in, payment: three numbers at a glance. */
+    .sch-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: var(--td-space-2);
+      margin: 0;
+    }
+
+    .sch-stat {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-1);
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface);
+
+      & dt {
+        color: var(--td-text-3);
+        font: var(--td-type-micro);
+      }
+
+      & dd {
+        display: grid;
+        justify-items: start;
+        gap: var(--td-space-1);
+        margin: 0;
+        font: var(--td-type-heading-18);
+      }
+
+      & small {
+        color: var(--td-text-3);
+        font: var(--td-type-micro);
+      }
+    }
+
+    .sch-stat__bar {
+      display: block;
+      width: 100%;
+      height: 4px;
+      overflow: hidden;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-line);
+
+      & > span {
+        display: block;
+        height: 100%;
+        background: var(--td-action);
+        transform-origin: left;
+        transition: transform var(--td-duration-rise, 240ms) ease;
+      }
+    }
+
+    .sch-quick {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .sch-people {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .sch-people__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+    }
+
+    .sch-people__find {
+      max-width: 200px;
+    }
+
+    .sch-roster__open {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      gap: var(--td-space-2);
+      min-width: 0;
+      margin-inline: calc(var(--td-space-2) * -1);
+      padding: var(--td-space-1) var(--td-space-2);
+      border-radius: var(--td-radius-md);
+      color: inherit;
+      text-decoration: none;
+
+      & > .td-avatar {
+        flex: none;
+      }
+
+      & > svg:last-child {
+        flex: none;
+        color: var(--td-text-3);
+        opacity: 0;
+        transition: opacity 120ms ease;
+      }
+    }
+
+    a.sch-roster__open:hover {
+      background: var(--td-hq-nav-selected-wash, var(--td-surface-sunken));
+
+      & > svg:last-child {
+        opacity: 1;
+      }
+    }
+
+    a.sch-roster__open:focus-visible > svg:last-child {
+      opacity: 1;
+    }
+
+    .sch-roster__here {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      color: var(--td-positive, var(--td-text-2));
+      font: var(--td-type-micro);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sch-sum__pulse {
+        animation: none;
+      }
+    }
+
     .sch-panel__facts {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);

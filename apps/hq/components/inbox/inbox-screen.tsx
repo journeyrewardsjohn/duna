@@ -484,6 +484,9 @@ async function ComposePane({
     options.data.people.some((person) => person.personId === state.recipient)
       ? state.recipient
       : undefined;
+  const knownMany = (state.recipients ?? []).filter((id) =>
+    options.data.people.some((person) => person.personId === id),
+  );
   return (
     <div className="inbox-thread">
       <header className="inbox-thread__head">
@@ -504,9 +507,17 @@ async function ComposePane({
         canStartThread={context.capabilities.startThread}
         channels={channels}
         initialRecipient={known}
-        key={known ?? "new"}
+        initialRecipients={knownMany}
+        initialTitle={state.subject}
+        key={known ?? (knownMany.join(",") || "new")}
         options={options.data}
-        recipientUnavailable={Boolean(state.recipient && !known)}
+        recipientIsYou={Boolean(
+          state.recipient && state.recipient === context.personId,
+        )}
+        recipientUnavailable={Boolean(
+          (state.recipient && !known) ||
+          (state.recipients?.length ?? 0) > knownMany.length,
+        )}
       />
     </div>
   );
