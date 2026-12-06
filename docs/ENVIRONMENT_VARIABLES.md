@@ -71,10 +71,6 @@ membership/guardian state, payments, inventory/capacity, registration,
 waitlists, live scoring, messaging cursors, migrations, transactions, and any
 read-after-write flow stay on `DATABASE_URL` because replica data can lag.
 
-GitHub's scheduled Sand workflow stores the bearer under the repository secret
-name `DUNA_CRON_SECRET` and exposes it to the request process as `CRON_SECRET`.
-Do not add the GitHub secret name to application code.
-
 ## WorkOS identity
 
 | Name                              | Class                | Consumer/purpose                                                      |
