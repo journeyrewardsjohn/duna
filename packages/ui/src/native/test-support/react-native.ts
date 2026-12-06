@@ -192,3 +192,14 @@ export const AppState = {
     ...listener: [event: string, handler: (state: string) => void]
   ) => ({ remove: () => void listener }),
 };
+
+/** The system share sheet: records what it was given; reports a share. */
+export const testShares: unknown[] = [];
+export const Share = {
+  sharedAction: "sharedAction" as const,
+  dismissedAction: "dismissedAction" as const,
+  share: async (content: unknown) => {
+    testShares.push(content);
+    return { action: "sharedAction" as const };
+  },
+};

@@ -32,6 +32,8 @@ import { verbTiming } from "../motion/timing";
 import { runWithWatchdog, settleValues } from "../motion/watchdog";
 import { isGlassGround, Surface, type SurfaceVariant } from "../site/Surface";
 import { useTheme } from "../theme/ThemeProvider";
+import type { PowderTone } from "../../tideline/outcome/celebration-core";
+import { PowderBurst } from "./PowderBurst";
 import { sandThrow } from "./sand";
 
 /**
@@ -49,6 +51,12 @@ export interface OutcomeMomentProps {
   readonly rings?: boolean;
   /** One throw of sand off the mark. Default: `won`. */
   readonly sand?: boolean;
+  /**
+   * A powder burst behind the mark on the rally's beat (`true` is Golden
+   * hour). Celebrations only: a win, a medal, a team made, a membership.
+   * Default none.
+   */
+  readonly powder?: boolean | PowderTone;
   /** The surface the moment starts on. Default Night court. */
   readonly ground?: SurfaceVariant;
   /** A second ground the surface cross-fades to (a colour from the tokens). */
@@ -122,6 +130,7 @@ export function OutcomeMoment({
   size = "hero",
   rings = kind === "won",
   sand = kind === "won",
+  powder = false,
   ground = "night-court",
   crossTo,
   play = true,
@@ -309,6 +318,16 @@ export function OutcomeMoment({
             style={[styles.markWrap, { height, width: height * MARK_RATIO }]}
             testID={testID ? `${testID}-mark` : undefined}
           >
+            {powder ? (
+              <PowderBurst
+                delay={OUTCOME_TIMING.ringsAt}
+                play={play}
+                size={Math.round(height * 4)}
+                testID={testID ? `${testID}-powder` : undefined}
+                tone={powder === true ? "golden" : powder}
+                trigger={trigger}
+              />
+            ) : null}
             {rings && moving
               ? values.rings.map((value, index) => (
                   <Animated.View

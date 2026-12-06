@@ -37,6 +37,12 @@ These rules are the difference.
 9. **Motion explains a change and never gates content.** A digit rolls, a row
    warms, a line grows; the content is readable and reachable throughout.
    Reduced motion turns movement into a fade or a resting state.
+10. **Celebrations may bloom.** The celebration moments
+    (`docs/design/celebrations.md`) are the one exception to calm motion: a
+    powder cloud in Duna's gradients blooms and dissipates, medals land, a
+    membership card rises and its number counts up. Once each, never looped,
+    never Solar, never gating the words; reduced motion gets a still frame
+    (the cloud at its fullest, softened). Everyday UI keeps rule 9.
 
 ### Where the boards and the contract differ
 
