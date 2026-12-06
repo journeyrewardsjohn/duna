@@ -19,6 +19,7 @@ builds it is in [`../plan/README.md`](../plan/README.md).
 | [`tideline-components.md`](tideline-components.md)             | The code library `@duna/ui/tideline`: folders, adding a family, gallery   |
 | [`tideline-5.md`](tideline-5.md)                               | Tideline 5: white pages, four mesh surfaces, glass, floating layer, live  |
 | [`decisions.md`](decisions.md)                                 | The owner's design decisions since 4.1.1, dated, with the boards          |
+| [`celebrations.md`](celebrations.md)                           | Celebration moments: powder burst, podium, membership, share cards        |
 
 In short: Jost Medium 500 for one title per screen and marketing headlines,
 Geist and Geist Mono for everything else, no serif; Night Court, Salt, Dune,
