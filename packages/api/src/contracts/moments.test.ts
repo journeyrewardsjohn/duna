@@ -117,6 +117,18 @@ describe("moments in demo mode", () => {
     });
   });
 
+  it("names both partners on a doubles division win", async () => {
+    const link = await api().player.moments.share.create({
+      key: `division-won:${momentsDemo.ids.openDivision}`,
+    });
+    expect(link.card.headline).toBe("Mara Lewis / Theo Park won");
+    expect(link.card.partners).toEqual(["Theo Park"]);
+    expect(link.card.accessibilityLabel).toContain(
+      "Mara Lewis / Theo Park won",
+    );
+    expect(link.card.medal?.label).toBe("1st");
+  });
+
   it("makes a share link whose public page is the card alone", async () => {
     const caller = api();
     const link = await caller.player.moments.share.create({ key: wonKey });
