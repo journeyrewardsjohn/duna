@@ -599,6 +599,16 @@ test.describe(BOTH_WIDTHS, () => {
     await expect(page.getByText("$18.00").first()).toBeVisible();
     await shotAll(page, "web2-status-owner");
     await expectNoOverflow(page);
+
+    // Leaving the confirmation lands on the bookings, and Back from there
+    // never returns to the court times the booking started from.
+    await page
+      .getByTestId("court-confirmed")
+      .getByRole("link", { name: "Your bookings" })
+      .click();
+    await expect(page).toHaveURL(/\/app\/play$/);
+    await page.goBack().catch(() => null);
+    await expect(page).not.toHaveURL(/\/app\/venues\//);
   });
 
   test("the invited player's pay screen: by when, what happens after, and a share paid without a provider in demo", async ({
@@ -633,6 +643,12 @@ test.describe(BOTH_WIDTHS, () => {
       page.locator(".td-notice__title", { hasText: "You’re in" }),
     ).toBeVisible();
     await expectNoOverflow(page);
+
+    // Leaving "You're in" lands on the plans; Back never returns to paying.
+    await page.getByRole("link", { name: "Your plans" }).click();
+    await expect(page).toHaveURL(/\/app\/play$/);
+    await page.goBack().catch(() => null);
+    await expect(page).not.toHaveURL(/\/app\/booking-invite\//);
   });
 
   test("an open match: the place price, the players needed and the court rules, then created and straight to the match", async ({

@@ -151,8 +151,9 @@ export function BookingSheet({
   whenText,
   dependents,
   bookingId,
-  onClose,
+  onClose: onCloseSheet,
   onDone,
+  onFinished,
   onInvite,
   startAtReview = false,
 }: {
@@ -168,6 +169,11 @@ export function BookingSheet({
   /** The person's booking, for cancelling. */
   readonly bookingId?: string;
   readonly onClose: () => void;
+  /**
+   * The confirmation of a place (booked, reserved or on the waitlist) is
+   * being left: Done, the close control, a swipe down or Back.
+   */
+  readonly onFinished: () => void;
   /** Something changed: refresh the quote and the person's plans. */
   readonly onDone: () => void;
   readonly onInvite?: () => void;
@@ -187,6 +193,8 @@ export function BookingSheet({
     { participant: me, method: firstMethod },
     initialBookingState,
   );
+  // Once a place is theirs, every way out of the sheet finishes the flow.
+  const onClose = state.step.kind === "success" ? onFinished : onCloseSheet;
   const idempotency = useRef<{ attempt: number; key: string } | null>(null);
   const [slow, setSlow] = useState(false);
   const [creditsReturned, setCreditsReturned] = useState<number>();

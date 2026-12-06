@@ -197,6 +197,7 @@ function HostSteps({ host }: { readonly host: PickupHost }) {
 export function PickupModal(props: {
   readonly visible: boolean;
   readonly onClose: () => void;
+  readonly onFinished?: (pickupSessionId: string) => void;
   readonly onCreated?: (title: string) => void;
   readonly initialCourtBooking?: HostedMatchSeed;
   readonly onReserveCourtVenue?: (request: CourtBookingRequest) => void;

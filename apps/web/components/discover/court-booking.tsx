@@ -1,5 +1,6 @@
 "use client";
 
+import { FinishFlow } from "@/components/player/flow/finish-flow-links";
 import type {
   CourtAvailability,
   CourtBookingInventory,
@@ -1215,36 +1216,38 @@ export function CourtBooking({
           <SharedBookingCard booking={sharedBooking} headingLevel={3} />
         ) : null}
         {confirmed && !reviewOpen ? (
-          <div className="vn-book__actions" data-testid="court-confirmed">
-            {confirmed.startsAt && confirmed.endsAt ? (
-              <a
-                className={buttonClassName({ variant: "primary" })}
-                download="court.ics"
-                href={calendarHref({
-                  uid: confirmed.bookingId ?? confirmed.startsAt,
-                  title: `Court at ${venue.name}`,
-                  startsAt: confirmed.startsAt,
-                  endsAt: confirmed.endsAt,
-                  location: venue.name,
-                })}
-              >
-                <span className="td-btn__label">Add to calendar</span>
-              </a>
-            ) : null}
-            {directionsHref(venue) ? (
-              <Button
-                href={directionsHref(venue)}
-                rel="noopener noreferrer"
-                target="_blank"
-                variant="secondary"
-              >
-                Directions
+          <FinishFlow>
+            <div className="vn-book__actions" data-testid="court-confirmed">
+              {confirmed.startsAt && confirmed.endsAt ? (
+                <a
+                  className={buttonClassName({ variant: "primary" })}
+                  download="court.ics"
+                  href={calendarHref({
+                    uid: confirmed.bookingId ?? confirmed.startsAt,
+                    title: `Court at ${venue.name}`,
+                    startsAt: confirmed.startsAt,
+                    endsAt: confirmed.endsAt,
+                    location: venue.name,
+                  })}
+                >
+                  <span className="td-btn__label">Add to calendar</span>
+                </a>
+              ) : null}
+              {directionsHref(venue) ? (
+                <Button
+                  href={directionsHref(venue)}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                  variant="secondary"
+                >
+                  Directions
+                </Button>
+              ) : null}
+              <Button href="/app/play" variant="secondary">
+                Your bookings
               </Button>
-            ) : null}
-            <Button href="/app/play" variant="secondary">
-              Your bookings
-            </Button>
-          </div>
+            </div>
+          </FinishFlow>
         ) : null}
         {selectedSlots.length > 0 ? (
           <div className="vn-book__actions">

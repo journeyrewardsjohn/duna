@@ -6,6 +6,7 @@ import type { VideoTransferStatus } from "../../video-studio";
 import type { WatchScoreDraft } from "../../watch-scoring";
 import type { ScoreDraft } from "../features/score/score-draft";
 import type { IntroRequest } from "../features/intro/IntroSheet";
+import type { FlowDestination } from "./finish-flow";
 import type { RouteKey, TabKey } from "./router";
 import type { RouteEntry, ShellAction } from "./shell-state";
 
@@ -22,6 +23,13 @@ export interface ShellNavigation {
   ) => void;
   /** Back in a tab (the tab showing when none is given). */
   readonly back: (tab?: TabKey) => void;
+  /**
+   * A booking is confirmed or a purchase is made and the person is leaving
+   * its confirmation: show what they got (or Home), with the flow's screens
+   * and sheets gone, so Back never returns into the checkout
+   * (`finish-flow.ts`). Never for a failed or cancelled payment.
+   */
+  readonly finishFlowTo: (destination: FlowDestination) => void;
   /** Leaves the whole-window route (Messages, Ask Duna, the scorekeeper). */
   readonly closeWindow: () => void;
   /** A match of an event: its detail (route `eventMatch`). */

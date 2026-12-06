@@ -274,6 +274,14 @@ function CourtTimes({ venueId }: { readonly venueId: string }) {
       {largeText ? null : footer}
       <CourtBookingFlow
         onClose={() => setFlow(undefined)}
+        onFinished={(booking, to) => {
+          setFlow(undefined);
+          shell.finishFlowTo(
+            to === "match" && booking.match
+              ? { kind: "match", pickupSessionId: booking.match.id }
+              : { kind: "booking", bookingId: booking.bookingId },
+          );
+        }}
         onOpenMatch={openMatch}
         onPayPlace={(pickupSessionId, slug) => {
           // The flow closes; the match's own checkout opens for the place.
@@ -282,7 +290,7 @@ function CourtTimes({ venueId }: { readonly venueId: string }) {
         }}
         onViewBooking={(bookingId) => {
           setFlow(undefined);
-          setTimeout(() => shell.openBooking(bookingId), 280);
+          shell.finishFlowTo({ kind: "booking", bookingId });
         }}
         preview={preview}
         request={flow}

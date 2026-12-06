@@ -7,6 +7,7 @@
  * credit balance that changed rolls from the old number to the server's new
  * one. There is always one primary action; it is never "Done".
  */
+import { FinishFlow } from "@/components/player/flow/finish-flow-links";
 import {
   buttonClassName,
   Icon,
@@ -114,28 +115,30 @@ export function PurchaseConfirmation({
         </ul>
       ) : null}
       {children}
-      <div className="ck-confirm__actions">
-        <a
-          className={buttonClassName({ size: "lg", variant: "light" })}
-          data-testid="confirmation-next"
-          download={nextDownload}
-          href={nextHref}
-        >
-          <span className="td-btn__label">{confirmation.next.label}</span>
-        </a>
-        {secondary.map((link) => (
+      <FinishFlow>
+        <div className="ck-confirm__actions">
           <a
-            className="ck-confirm__link"
-            href={link.href}
-            key={link.href}
-            {...(link.external
-              ? { target: "_blank", rel: "noopener noreferrer" }
-              : {})}
+            className={buttonClassName({ size: "lg", variant: "light" })}
+            data-testid="confirmation-next"
+            download={nextDownload}
+            href={nextHref}
           >
-            {link.label}
+            <span className="td-btn__label">{confirmation.next.label}</span>
           </a>
-        ))}
-      </div>
+          {secondary.map((link) => (
+            <a
+              className="ck-confirm__link"
+              href={link.href}
+              key={link.href}
+              {...(link.external
+                ? { target: "_blank", rel: "noopener noreferrer" }
+                : {})}
+            >
+              {link.label}
+            </a>
+          ))}
+        </div>
+      </FinishFlow>
     </Surface>
   );
 }

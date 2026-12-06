@@ -115,9 +115,15 @@ export function LessonTimes({
   orderId,
   storefront,
   onBack,
+  onBooked,
   onClose,
 }: {
   readonly orderId: string;
+  /** The lesson has its time: closing the page now shows the booking. */
+  readonly onBooked: (lesson: {
+    readonly title: string;
+    readonly startsAt: string;
+  }) => void;
   readonly storefront: Storefront;
   /** Back to the club page. */
   readonly onBack: () => void;
@@ -337,6 +343,7 @@ export function LessonTimes({
       });
       haptics.confirmed(1);
       setBooked(booking);
+      onBooked({ title: lesson.title, startsAt: booking.startsAt });
     } catch (reason) {
       haptics.refused();
       const message = reason instanceof Error ? reason.message : "";
