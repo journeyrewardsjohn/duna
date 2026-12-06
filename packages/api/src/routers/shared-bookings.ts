@@ -20,6 +20,7 @@ import {
   LATE_SHARE_WINDOW_DAYS,
   SHARED_BOOKING_DEFAULTS,
   SHARE_DEADLINE_HOURS_AFTER_END,
+  type SharedBookingSettings,
 } from "@duna/core";
 import {
   demoBalancesOwed,
@@ -424,6 +425,17 @@ export const sharedBookingsPlayerRouter = router({
     ),
 });
 
+function settingsOf(
+  input: z.infer<typeof setSharedBookingSettingsInputSchema>,
+): Partial<SharedBookingSettings> {
+  // Only what was sent: an absent value keeps the club's current one.
+  const { idempotencyKey, ...settings } = input;
+  void idempotencyKey;
+  return Object.fromEntries(
+    Object.entries(settings).filter(([, value]) => value !== undefined),
+  );
+}
+
 async function settingsOutput(organizationId: string) {
   return {
     ...(await loadSharedBookingSettings(organizationId)),
@@ -567,15 +579,14 @@ export const sharedBookingsOperatorRouter = router({
     .output(sharedBookingSettingsOutputSchema)
     .mutation(({ ctx, input }) =>
       usesDemoData()
-        ? (({ idempotencyKey: _key, ...settings }) =>
-            demoSetSharedBookingSettings(settings))(input)
+        ? demoSetSharedBookingSettings(settingsOf(input))
         : idempotent({
             ctx,
             procedure: "setSettings",
             key: input.idempotencyKey,
             request: input,
             execute: async () => {
-              const { idempotencyKey: _key, ...settings } = input;
+              const settings = settingsOf(input);
               await saveSharedBookingSettings({
                 organizationId: ctx.organizationId,
                 actorPersonId: ctx.actor!.personId,
