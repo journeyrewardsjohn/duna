@@ -2,6 +2,10 @@
 
 **Kind today:** mixed (explicit `booking_status` and participant status; "hold is live" is implicit: `status='held'` and `hold_expires_at > now`, expired lazily). **Area:** money. **Modelled in TLA+:** see README
 
+## Shared bookings from 5 December 2026
+
+A split booking made with the owner guarantee (a `shared_booking_terms` row) follows [`shared-booking-settlement.md`](shared-booking-settlement.md) and `docs/product/shared-bookings.md`: the owner's own payment confirms the court at once (`held → confirmed`), invited shares are paid against the confirmed booking until the late window closes, and the deadline settles what is unpaid to the owner. The rest of this page still describes bookings paid in full and split bookings made before that date (no terms row), which keep their rule: confirmed when every share is paid, paid shares refunded when the hold runs out (G3).
+
 ## Where it lives
 
 - `court_bookings.status` (`booking_status`: `held`, `confirmed`, `cancelled`, `expired`, `refunded`), `hold_expires_at`, `payment_mode` (`full`, `split`), `total_amount_minor`, `funded_amount_minor`, `participant_target`, `order_id`, `policy_snapshot`, `idempotency_key` (unique).

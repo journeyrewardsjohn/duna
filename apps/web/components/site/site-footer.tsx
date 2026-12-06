@@ -29,6 +29,7 @@ const columns = [
       { label: "Duna for Apple Watch", href: siteLinks.appleWatch },
       { label: "About", href: siteLinks.about },
       { label: "Safety", href: siteLinks.safety },
+      { label: "Shared bookings: the rules", href: "/help/shared-bookings" },
       { label: "Sign in", href: siteLinks.signIn },
     ],
   },

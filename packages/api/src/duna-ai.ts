@@ -1,4 +1,9 @@
 import {
+  SHARED_BOOKING_RULES_PATH,
+  SHARED_BOOKING_RULES_TITLE,
+  sharedBookingRulesKnowledge,
+} from "@duna/core";
+import {
   Agent,
   OpenAIProvider,
   Runner,
@@ -943,6 +948,19 @@ function searchDunaFeatureKnowledge(query: string) {
     modules,
     apiCapabilities,
     surfaceGuides,
+    // Duna's own rules, from the same source as /help/shared-bookings, when
+    // the question is about sharing a court, join requests or open matches.
+    productRules:
+      /shar|split|owe|unpaid|deadline|join|request|open match|court|hold|sand rating|refund|cancel/i.test(
+        query,
+      )
+        ? {
+            title: SHARED_BOOKING_RULES_TITLE,
+            url: SHARED_BOOKING_RULES_PATH,
+            rules: sharedBookingRulesKnowledge(),
+            note: "Club-configurable values are defaults; a specific booking shows the exact ones. For who has paid, read operator.whoStillOwes.",
+          }
+        : undefined,
   };
 }
 

@@ -205,3 +205,7 @@ verify migration success, exact deployment commit, WorkOS organization scope,
 authenticated browser behavior, light/dark/glare/responsive states, and any
 provider action. A root-page `200` does not prove the authenticated module or
 its data is healthy.
+
+## Shared bookings and open matches: club settings, split state on the schedule, balances owed with waive, and "who still owes for tonight?" for Ask Duna
+
+Settings (shared payment on or off, the grace period, the open-match hold and cancel times) are under Settings, Business details. Amounts appear only for roles that may see money (`docs/product/shared-bookings.md`, "Who sees what").

@@ -3,7 +3,7 @@
 An inventory of every lifecycle in Duna (explicit and implicit), the formal models of the risky ones, and the ranked list of what is wrong. Written 1 December 2026 against `origin/main` at `72a5bcfd`. Documentation only: no product code changed.
 
 - **Inventory:** one file per machine, in `money/`, `competition/` and `identity/` (41 files).
-- **Formal models:** `tla/` holds ten TLA+ modules, 69 TLC checks, a script that reruns them and `tla/RESULTS.md` with the result of every check.
+- **Formal models:** `tla/` holds twelve TLA+ modules, 77 TLC checks, a script that reruns them and `tla/RESULTS.md` with the result of every check.
 - **Findings:** [`FINDINGS.md`](FINDINGS.md), ranked, each one checked against the code.
 
 ## How to read a machine file
@@ -29,6 +29,7 @@ Every file has the same sections: where it lives, states, events, transitions (f
 | [Duna Premium entitlement](money/duna-premium-entitlement.md)                     | mixed    | `Premium`                                                                   |
 | [Organisation billing](money/organization-billing.md)                             | implicit | no                                                                          |
 | [Duna Pay set-up and payouts](money/duna-pay-onboarding.md)                       | mixed    | no                                                                          |
+| [Shared booking settlement](money/shared-booking-settlement.md)                   | explicit | `SplitSettlement`                                                           |
 | [Bookings and court holds](money/bookings-and-court-holds.md)                     | mixed    | `CheckoutHosted` (hold lapse only)                                          |
 | [Native purchase flow (client)](money/native-purchase-flow-client.md)             | mixed    | no                                                                          |
 
@@ -42,7 +43,7 @@ Money visibility (`packages/api/src/money-visibility.ts`) is a server-side redac
 | [Sessions and offerings](competition/sessions-and-offerings.md)                                        | mixed    | `Session`                              |
 | [Waitlist and promotion](competition/waitlist-and-promotion.md)                                        | mixed    | `Session` (catalog waitlist only)      |
 | [Registrations, teams and invitations](competition/registrations-teams-invitations.md)                 | mixed    | `Event` (entries only)                 |
-| [Pickups](competition/pickups.md)                                                                      | mixed    | no                                     |
+| [Pickups](competition/pickups.md)                                                                      | mixed    | `OpenMatchCourt` (court hold only)     |
 | [Matches](competition/matches.md)                                                                      | mixed    | `Scoring`, `Bracket`                   |
 | [Scorekeeper turn](competition/scorekeeper-turn.md)                                                    | explicit | `Scoring`                              |
 | [Result confirmation and corrections](competition/result-confirmation-and-corrections.md)              | implicit | `Bracket`                              |
@@ -96,7 +97,7 @@ Each machine file lists its own interactions with the function where they meet a
 
 ## What was model-checked
 
-See [`tla/README.md`](tla/README.md) for each model's variables, actors, properties and bounds, and [`tla/RESULTS.md`](tla/RESULTS.md) for the 69 results. In short: each module models the code **as built** and has switches for the smallest fixes. The as-built configurations that fail are the findings; the "fixed" configurations switch the fixes on and pass. Rerun with `make -C docs/state-machines/tla check`.
+See [`tla/README.md`](tla/README.md) for each model's variables, actors, properties and bounds, and [`tla/RESULTS.md`](tla/RESULTS.md) for the 77 results. In short: each module models the code **as built** and has switches for the smallest fixes. The as-built configurations that fail are the findings; the "fixed" configurations switch the fixes on and pass. Rerun with `make -C docs/state-machines/tla check`.
 
 ## Honest coverage
 

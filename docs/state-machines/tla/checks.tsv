@@ -68,3 +68,11 @@ CheckIn	checkin-fixed	pass	-	Fixed: all safety
 Arrival	arrival-asbuilt-switches	pass	F27	As built (F27 fixed: a change writes only its own switch): two switch changes at once both stick
 Arrival	arrival-asbuilt-eta	violates:OffMeansDeleted	F28	ETA as built: sharing off leaves nothing shared
 Arrival	arrival-fixed	pass	-	Fixed: all safety
+SplitSettlement	split-asbuilt-safe	pass	-	As built: never above the cap, at most one automatic charge, never before the deadline, refunds only for late payers, a waiver takes nothing
+SplitSettlement	split-asbuilt-liveness	pass	-	As built: the deadline always settles, a charge the processor took is always recorded (crash, late or repeated webhook), the owner's net charge ends equal to the unpaid shares
+SplitSettlement	split-legacy-never-charged	pass	-	A split booking made before the rule (no terms) is never settled or charged
+SplitSettlement	split-control-no-key	violates:AtMostOneCharge	-	Control: without the idempotency key a retry charges twice
+SplitSettlement	split-control-no-cap	violates:WithinCap	-	Control: without the cap an inflated share is charged
+OpenMatchCourt	openmatch-asbuilt-safe	pass	-	As built (doubles): a court only while held or locked, one player never holds, held only while time remains, cancelled exactly when refunded, locked or refunded by the start, a lock is final, every match is decided
+OpenMatchCourt	openmatch-private-never-freed	pass	-	A private booking opened to the public keeps its court and is never cancelled
+OpenMatchCourt	openmatch-control-lock-not-final	violates:LockedStays	-	Control: without the final lock a full match that loses a player releases its court
