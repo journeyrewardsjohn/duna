@@ -50,7 +50,7 @@ describe("shared bookings (demo mode)", () => {
       expect(owned.whatHappensNext).toMatch(
         /you are charged \$40\.00 for them, unless they are paid first/,
       );
-      expect(owned.ownerGuarantee!.consentText).toContain("up to $60.00");
+      expect(owned.ownerGuarantee!.consentText).toContain("at most $60.00");
     });
 
     it("nudges once, and pays a balance from the notice", async () => {
@@ -184,6 +184,49 @@ describe("shared bookings (demo mode)", () => {
         2, 1, 2,
       ]);
       expect(desk.balancesOwed).toBeUndefined();
+    });
+
+    it("gives whoever collects at the desk the one share's amount, and nothing more", async () => {
+      for (const role of ["front-desk", "coach", "owner"] as const) {
+        const share = (await view("owner")).shares[2]!;
+        expect(
+          await staff(role).deskShareQuote({
+            bookingId: ownerBooking,
+            participantId: share.participantId,
+          }),
+        ).toMatchObject({ amountMinor: 2000, currency: "USD", payable: true });
+      }
+      // The collector's view of the booking itself still carries no amounts.
+      expect(JSON.stringify(await view("front-desk"))).not.toMatch(/Minor":\d/);
+      expect(JSON.stringify(await view("coach"))).not.toMatch(/Minor":\d/);
+      await expect(
+        staff("scorekeeper").deskShareQuote({
+          bookingId: ownerBooking,
+          participantId: (await view("owner")).shares[2]!.participantId,
+        }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    });
+
+    it("quotes and creates an open match where every player pays a place", async () => {
+      const slot = {
+        courtId: crypto.randomUUID(),
+        localStartsAt: "2026-12-12T18:00",
+        durationMinutes: 90,
+        format: "2s" as const,
+      };
+      const player = caller("player").player.sharedBookings;
+      const quote = await player.quoteOpenMatch(slot);
+      expect(quote).toMatchObject({
+        placePriceMinor: 1800,
+        requiredPlayers: 4,
+      });
+      expect(
+        await player.createOpenMatch({
+          ...slot,
+          expectedPlacePriceMinor: quote.placePriceMinor,
+          idempotencyKey: key(),
+        }),
+      ).toMatchObject({ placePriceMinor: 1800, slug: `pickup-${match}` });
     });
 
     it("lets a role that may move money change the club's rules and waive with a reason; nobody else", async () => {

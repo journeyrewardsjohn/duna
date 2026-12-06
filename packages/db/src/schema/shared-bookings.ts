@@ -287,9 +287,13 @@ export const sharedBookingNotices = pgTable(
       () => pickupSessions.id,
       { onDelete: "cascade" },
     ),
-    recipientPersonId: uuid("recipient_person_id")
-      .notNull()
-      .references(() => people.id, { onDelete: "cascade" }),
+    /**
+     * Null for an invited player without a Duna account: the notice goes to
+     * the e-mail the owner supplied for that participant.
+     */
+    recipientPersonId: uuid("recipient_person_id").references(() => people.id, {
+      onDelete: "cascade",
+    }),
     /** The court booking participant a share reminder is about. */
     participantId: uuid("participant_id"),
     joinRequestId: uuid("join_request_id"),
@@ -364,7 +368,8 @@ export const matchJoinRequests = pgTable(
     decidedAt: at("decided_at"),
     /** The match's start: a request nobody decided expires then. */
     expiresAt: at("expires_at").notNull(),
-    /** The message in the match's conversation that carries this request. */
+    /** The match's conversation and the message there that carries this request. */
+    conversationId: uuid("conversation_id"),
     messageId: uuid("message_id"),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),

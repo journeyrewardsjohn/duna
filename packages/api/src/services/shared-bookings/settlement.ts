@@ -35,6 +35,7 @@ import {
   orders,
   organizations,
   people,
+  pickupParticipants,
   refundRecords,
   sharedBookingSettlements,
   sharedBookingTerms,
@@ -44,6 +45,7 @@ import {
 import {
   formatMoneyMinor,
   ownerRefundDueMinor,
+  withinOwnerCap,
   settlementAmount,
   shareReminderSchedule,
 } from "@duna/core";
@@ -158,8 +160,11 @@ export async function scheduleShareReminders(input: {
   if (!context || !terms) return 0;
   const notices: QueuedNotice[] = [];
   for (const participant of participants) {
-    if (!isUnpaidShare(participant) || !participant.personId) continue;
+    if (!isUnpaidShare(participant)) continue;
     if (participant.status === "declined") continue;
+    // Without a Duna account there is no app or push: the invitation and
+    // the final reminder go to the e-mail the owner supplied.
+    if (!participant.personId && !participant.invitedEmail) continue;
     const data = {
       ownerName: context.ownerFirstName,
       where: context.where,
@@ -175,10 +180,17 @@ export async function scheduleShareReminders(input: {
       endsAt: context.endsAt,
       timeZone: context.timeZone,
     })) {
+      if (
+        !participant.personId &&
+        reminder.kind !== "invited" &&
+        reminder.kind !== "final"
+      ) {
+        continue;
+      }
       notices.push({
         organizationId: context.organizationId,
         bookingId: input.bookingId,
-        recipientPersonId: participant.personId,
+        recipientPersonId: participant.personId ?? null,
         participantId: participant.id,
         kind: `share-${reminder.kind}` as const,
         dedupeKey: `share:${participant.id}:${reminder.kind}`,
@@ -837,6 +849,18 @@ async function attemptCharge(input: {
       methods.length = 0;
       failureCode = "tax-location-required";
     }
+    if (
+      !withinOwnerCap({
+        amountMinor: settlement.amountMinor,
+        taxMinor: tax?.taxMinor ?? 0,
+        capMinor: settlement.capMinor,
+      })
+    ) {
+      // Tax would take the charge past the one figure the owner agreed to:
+      // nothing is charged automatically. They are asked to pay instead.
+      methods.length = 0;
+      failureCode = "above-cap";
+    }
     for (const method of methods.slice(0, 4)) {
       attempts += 1;
       const result = await chargeSavedCardOffSession({
@@ -1442,6 +1466,18 @@ export async function afterSharedBookingPayment(input: {
       bookingId: settlement.bookingId,
       now: input.now,
     });
+    return;
+  }
+  // A place in an open match was paid: the court may now be held or locked.
+  const place = await database.query.pickupParticipants.findFirst({
+    where: eq(pickupParticipants.orderId, input.orderId),
+  });
+  if (place) {
+    const { evaluateOpenMatch } = await import("./open-match");
+    await evaluateOpenMatch({
+      pickupSessionId: place.pickupSessionId,
+      now: input.now,
+    });
   }
 }
 
@@ -1924,6 +1960,72 @@ export async function recordDeskSharePayment(input: {
      where id = ${input.bookingId}::uuid`);
   await reconcileSettlement({ bookingId: input.bookingId, now: input.now });
   return result;
+}
+
+/**
+ * The one figure the desk needs at the moment it records a share: that
+ * share's amount and whose it is. Nothing else about the booking's money.
+ */
+export async function deskShareQuote(input: {
+  readonly organizationId: string;
+  readonly bookingId: string;
+  readonly participantId: string;
+  readonly now: Date;
+}): Promise<{
+  readonly participantId: string;
+  readonly displayName: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+  readonly payable: boolean;
+}> {
+  const database = getDatabase();
+  const [row] = await database
+    .select({
+      id: courtBookingParticipants.id,
+      role: courtBookingParticipants.role,
+      status: courtBookingParticipants.status,
+      shareMinor: courtBookingParticipants.shareAmountMinor,
+      invitedName: courtBookingParticipants.invitedName,
+      displayName: people.displayName,
+      currency: courtBookings.currency,
+      bookingStatus: courtBookings.status,
+      organizationId: courtBookings.organizationId,
+      latePayUntil: sharedBookingTerms.latePayUntil,
+    })
+    .from(courtBookingParticipants)
+    .innerJoin(
+      courtBookings,
+      eq(courtBookings.id, courtBookingParticipants.bookingId),
+    )
+    .innerJoin(
+      sharedBookingTerms,
+      eq(sharedBookingTerms.bookingId, courtBookings.id),
+    )
+    .leftJoin(people, eq(people.id, courtBookingParticipants.personId))
+    .where(
+      and(
+        eq(courtBookingParticipants.id, input.participantId),
+        eq(courtBookingParticipants.bookingId, input.bookingId),
+      ),
+    );
+  if (
+    !row ||
+    row.organizationId !== input.organizationId ||
+    row.role === "organizer" ||
+    row.shareMinor <= 0
+  ) {
+    throw new SharedBookingError("NOT_FOUND", "That share was not found.");
+  }
+  return {
+    participantId: row.id,
+    displayName: row.displayName ?? row.invitedName ?? "Invited player",
+    amountMinor: row.shareMinor,
+    currency: row.currency,
+    payable:
+      row.status !== "paid" &&
+      row.bookingStatus === "confirmed" &&
+      input.now <= row.latePayUntil,
+  };
 }
 
 /** What money words may say about a settlement. */

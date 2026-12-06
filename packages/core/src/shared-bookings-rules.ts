@@ -92,7 +92,7 @@ export function sharedBookingRules(
         },
         {
           question: "What is the booking owner responsible for?",
-          answer: `The whole court. At checkout the owner agrees, in plain words and with the largest possible amount stated, that any share still unpaid at the deadline is charged to their saved payment method. Nothing is held on the card in the meantime, and the charge can never be more than the amount agreed (plus any sales tax that applies to it). Without that agreement a booking cannot be shared; you can pay in full instead.`,
+          answer: `The whole court. At checkout the owner agrees, in plain words and with the largest possible amount stated, that any share still unpaid at the deadline is charged to their saved payment method. Nothing is held on the card in the meantime, and the charge can never be more than the one figure agreed ("at most $X", which already includes any sales tax). If tax would push it past that figure, nothing is charged automatically and the owner is asked to pay instead. Without that agreement a booking cannot be shared; you can pay in full instead.`,
         },
         {
           question: "What happens at the deadline?",

@@ -109,14 +109,30 @@ export function lateShareWindowEnd(deadline: Date): Date {
 }
 
 /**
- * The most the owner can ever be charged automatically: every share that is
- * not their own. Stored with the booking when they agree.
+ * The most the owner can ever be charged automatically, all in: every share
+ * that is not their own plus the sales tax estimated on them at booking.
+ * Stored with the booking when they agree. If the tax later turns out higher
+ * than estimated, nothing is charged automatically: the owner is asked to
+ * pay instead.
  */
 export function ownerGuaranteeCapMinor(input: {
   readonly totalMinor: number;
   readonly ownerShareMinor: number;
+  readonly estimatedTaxMinor?: number;
 }): number {
-  return Math.max(0, input.totalMinor - input.ownerShareMinor);
+  return (
+    Math.max(0, input.totalMinor - input.ownerShareMinor) +
+    Math.max(0, input.estimatedTaxMinor ?? 0)
+  );
+}
+
+/** Whether an automatic charge of this size is inside what the owner agreed to. */
+export function withinOwnerCap(input: {
+  readonly amountMinor: number;
+  readonly taxMinor: number;
+  readonly capMinor: number;
+}): boolean {
+  return input.amountMinor + Math.max(0, input.taxMinor) <= input.capMinor;
 }
 
 export interface ShareToSettle {
@@ -302,7 +318,7 @@ export function ownerGuaranteeConsentText(input: {
 }): string {
   const cap = formatMoneyMinor(input.capMinor, input.currency);
   const when = formatVenueDateTime(input.deadline, input.timeZone);
-  return `I am paying my own share now. The players I invite each have until ${when} (two hours after the booking ends) to pay theirs. Any share still unpaid then will be charged to my saved payment method automatically, up to ${cap} in total plus any sales tax that applies. If a player pays late, that share is refunded to me.`;
+  return `I am paying my own share now. The players I invite each have until ${when} (two hours after the booking ends) to pay theirs. Any share still unpaid then will be charged to my saved payment method automatically, at most ${cap} in total, including any sales tax. If a player pays late, that share is refunded to me.`;
 }
 
 // ---------------------------------------------------------------------------

@@ -39,6 +39,16 @@ import { assertSubjectAuthority } from "../../commerce";
 import type { ApiActor } from "../../context";
 import { SharedBookingError } from "./errors";
 import { queueSharedNotices } from "./notices";
+import {
+  auditLog as auditLogTable,
+  conversationMessages,
+  getTransactionalDatabase,
+  messagingConversationParticipants,
+  messagingConversations,
+  workflowJobs,
+} from "@duna/db";
+import { sql } from "drizzle-orm";
+import { report } from "@duna/observability";
 
 type Pickup = typeof pickupSessions.$inferSelect;
 type JoinRequest = typeof matchJoinRequests.$inferSelect;
@@ -192,6 +202,26 @@ export async function requestToJoinMatch(input: {
     ipAddress: input.ipAddress,
     createdAt: input.now,
   });
+  // The request sits in the match's own conversation, for everyone who may
+  // decide. If that conversation cannot be made (for example the owner is
+  // alone in the match), the notices and the match screen still carry it.
+  const posted = await postToMatchConversation({
+    pickup,
+    confirmed: state.confirmed,
+    clientMessageId: created.id,
+    body: `${requesterName} asked to join. Sand Rating ${display.toFixed(1)} is outside this match's ${rangeLabel(pickup)} range.${note ? ` "${note}"` : ""} The owner, or two players, can approve or decline here.`,
+    traceId: input.traceId,
+    now: input.now,
+  });
+  if (posted) {
+    await database
+      .update(matchJoinRequests)
+      .set({
+        conversationId: posted.conversationId,
+        messageId: posted.messageId,
+      })
+      .where(eq(matchJoinRequests.id, created.id));
+  }
   await queueSharedNotices(
     state.confirmed.map((personId) => ({
       organizationId: pickup.organizationId,
@@ -201,6 +231,7 @@ export async function requestToJoinMatch(input: {
       kind: "join-requested" as const,
       dedupeKey: `join-requested:${created.id}:${personId}`,
       data: {
+        conversationId: posted?.conversationId ?? null,
         requesterName,
         rating: display.toFixed(1),
         range: rangeLabel(pickup),
@@ -357,6 +388,26 @@ export async function voteOnJoinRequest(input: {
         ),
         input.now,
       );
+      if (request.conversationId) {
+        const [requester] = await database
+          .select({ displayName: people.displayName, isMinor: people.isMinor })
+          .from(people)
+          .where(eq(people.id, request.personId));
+        const name = requester?.isMinor
+          ? juniorDisplayName(requester.displayName)
+          : (requester?.displayName ?? "The player");
+        await postToMatchConversation({
+          pickup,
+          confirmed: state.confirmed,
+          clientMessageId: crypto.randomUUID(),
+          body:
+            decision.outcome === "approved"
+              ? `${name}'s request was approved by ${decision.decidedBy === "owner" ? "the owner" : "two players"}. They can now confirm their place.`
+              : `${name}'s request was declined by ${decision.decidedBy === "owner" ? "the owner" : "two players"}.`,
+          traceId: input.traceId,
+          now: input.now,
+        });
+      }
       log.info("shared-bookings.join_request.decided", {
         requestId: request.id,
         outcome: decision.outcome,
@@ -497,6 +548,9 @@ async function joinRequestView(input: {
   return {
     id: request.id,
     pickupSessionId: pickup.id,
+    /** The match's conversation in Messages, where this request sits. */
+    conversationId: request.conversationId ?? undefined,
+    messageId: request.messageId ?? undefined,
     matchTitle: pickup.title,
     matchSlug: `pickup-${pickup.id}`,
     startsAt: pickup.startsAt.toISOString(),
@@ -602,4 +656,199 @@ export async function listJoinRequests(input: {
     );
   }
   return views;
+}
+
+/**
+ * Posts a line from Duna into the match's own group conversation, creating
+ * that conversation (the owner and the confirmed players) the first time.
+ * Uses the messaging service's own creation path, so its guardian, block and
+ * safety rules apply; a conversation with a junior is screened as usual.
+ * Never throws: Messages is one of three places a request shows.
+ */
+async function postToMatchConversation(input: {
+  readonly pickup: Pickup;
+  readonly confirmed: readonly string[];
+  readonly clientMessageId: string;
+  readonly body: string;
+  readonly traceId: string;
+  readonly now: Date;
+}): Promise<
+  { readonly conversationId: string; readonly messageId: string } | undefined
+> {
+  const { pickup } = input;
+  const contextId = `pickup-${pickup.id}`;
+  try {
+    const database = getDatabase();
+    const find = async () =>
+      (
+        await database
+          .select({ id: messagingConversations.id })
+          .from(messagingConversations)
+          .where(
+            and(
+              eq(messagingConversations.contextType, "match"),
+              eq(messagingConversations.contextId, contextId),
+              eq(messagingConversations.status, "open"),
+            ),
+          )
+          .limit(1)
+      )[0];
+    let conversation = await find();
+    if (!conversation) {
+      const others = input.confirmed.filter(
+        (personId) => personId !== pickup.hostPersonId,
+      );
+      if (others.length === 0) return undefined;
+      // The match's own group: its owner and confirmed players, people who
+      // already chose to play together. It is made only among adults; a
+      // match with a junior keeps the request to the notices and the match
+      // screen, so the guardian rules of Messages are never bypassed.
+      const members = [pickup.hostPersonId, ...others];
+      const minors = await database
+        .select({ id: people.id })
+        .from(people)
+        .where(and(inArray(people.id, members), eq(people.isMinor, true)));
+      if (minors.length > 0) return undefined;
+      const createdId = crypto.randomUUID();
+      await getTransactionalDatabase().transaction(async (tx) => {
+        await tx.insert(messagingConversations).values({
+          id: createdId,
+          organizationId: null,
+          type: "group",
+          title: pickup.title,
+          contextType: "match",
+          contextId,
+          contextLabel: pickup.title,
+          createdByPrincipalType: "user",
+          createdByPrincipalId: pickup.hostPersonId,
+          minorPresent: false,
+          guardianCoverageComplete: true,
+          safetyScreeningRequired: false,
+          createdAt: input.now,
+          updatedAt: input.now,
+        });
+        await tx.insert(messagingConversationParticipants).values(
+          members.map((personId) => ({
+            conversationId: createdId,
+            principalType: "user" as const,
+            principalId: personId,
+            personId,
+            role:
+              personId === pickup.hostPersonId
+                ? ("moderator" as const)
+                : ("member" as const),
+            joinedAt: input.now,
+          })),
+        );
+      });
+      conversation = { id: createdId };
+    }
+    const conversationId = conversation.id;
+    // Players who joined the match since (adults only) are in its thread.
+    const current = await database
+      .select({ id: people.id })
+      .from(people)
+      .where(
+        and(
+          inArray(people.id, [...input.confirmed]),
+          eq(people.isMinor, false),
+        ),
+      );
+    if (current.length > 0) {
+      await database
+        .insert(messagingConversationParticipants)
+        .values(
+          current.map((person) => ({
+            conversationId,
+            principalType: "user" as const,
+            principalId: person.id,
+            personId: person.id,
+            joinedAt: input.now,
+          })),
+        )
+        .onConflictDoNothing();
+    }
+    const message = await getTransactionalDatabase().transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ id: conversationMessages.id })
+        .from(conversationMessages)
+        .where(
+          and(
+            eq(conversationMessages.conversationId, conversationId),
+            eq(conversationMessages.clientMessageId, input.clientMessageId),
+          ),
+        )
+        .limit(1);
+      if (existing) return existing;
+      const [row] = await tx
+        .select({ minorPresent: messagingConversations.minorPresent })
+        .from(messagingConversations)
+        .where(eq(messagingConversations.id, conversationId));
+      // A conversation with a junior is screened before delivery, as every
+      // message there is.
+      const screening = Boolean(row?.minorPresent);
+      const [sequence] = await tx
+        .update(messagingConversations)
+        .set({
+          lastMessageSequence: sql`${messagingConversations.lastMessageSequence} + 1`,
+          lastMessageAt: input.now,
+          updatedAt: input.now,
+        })
+        .where(eq(messagingConversations.id, conversationId))
+        .returning({ sequence: messagingConversations.lastMessageSequence });
+      const [inserted] = await tx
+        .insert(conversationMessages)
+        .values({
+          conversationId,
+          sequence: sequence!.sequence,
+          clientMessageId: input.clientMessageId,
+          senderPrincipalType: "agent",
+          senderPrincipalId: "duna-ai-support",
+          kind: "system",
+          body: input.body,
+          widgets: [],
+          status: screening ? "screening" : "published",
+          moderationState: screening ? "screening" : "not-required",
+          publishedAt: screening ? undefined : input.now,
+          createdAt: input.now,
+          updatedAt: input.now,
+        })
+        .returning({ id: conversationMessages.id });
+      await tx
+        .insert(workflowJobs)
+        .values({
+          kind: screening
+            ? "messaging.safesport-screen"
+            : "messaging.push-message",
+          idempotencyKey: screening ? `message:${inserted!.id}` : inserted!.id,
+          organizationId: pickup.organizationId,
+          payload: {
+            messageId: inserted!.id,
+            ...(screening ? { conversationId } : {}),
+          },
+          maximumAttempts: screening ? 4 : 6,
+          traceId: input.traceId,
+          createdAt: input.now,
+          updatedAt: input.now,
+        })
+        .onConflictDoNothing();
+      await tx.insert(auditLogTable).values({
+        organizationId: pickup.organizationId,
+        actorType: "system",
+        action: "match.conversation_notice",
+        entityType: "conversation_message",
+        entityId: inserted!.id,
+        reason:
+          "Duna posted a join-request update in the match's conversation.",
+        traceId: input.traceId,
+        conversationId,
+        createdAt: input.now,
+      });
+      return inserted!;
+    });
+    return { conversationId, messageId: message.id };
+  } catch (error) {
+    report(error, { event: "shared-bookings.match_conversation_failed" });
+    return undefined;
+  }
 }

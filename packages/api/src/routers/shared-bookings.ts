@@ -24,6 +24,8 @@ import {
 } from "@duna/core";
 import {
   demoBalancesOwed,
+  demoCreateOpenMatch,
+  demoOpenMatchQuote,
   demoJoinRequests,
   demoMarkNoticesRead,
   demoMatchStatus,
@@ -53,6 +55,12 @@ import {
 import type { ApiActor, ApiContext } from "../context";
 import {
   attachOpenMatchInputSchema,
+  createOpenMatchInputSchema,
+  createdOpenMatchSchema,
+  deskShareQuoteInputSchema,
+  deskShareQuoteSchema,
+  openMatchQuoteSchema,
+  quoteOpenMatchInputSchema,
   balanceOwedListSchema,
   balancesInputSchema,
   bookingInputSchema,
@@ -88,6 +96,9 @@ import { usesDemoData } from "../services/data-source";
 import {
   SharedBookingError,
   attachOpenMatchCourt,
+  createOpenMatch,
+  deskShareQuote,
+  quoteOpenMatch,
   listBalancesOwed,
   listJoinRequests,
   listMySharedBookings,
@@ -394,6 +405,61 @@ export const sharedBookingsPlayerRouter = router({
               }),
           }),
     ),
+  /** What a place in a new open match at this court and time would cost. */
+  quoteOpenMatch: adultProcedure
+    .input(quoteOpenMatchInputSchema)
+    .output(openMatchQuoteSchema)
+    .query(({ ctx, input }) =>
+      usesDemoData()
+        ? demoOpenMatchQuote(input.format)
+        : guarded(() => quoteOpenMatch({ actor: ctx.actor!, ...input })),
+    ),
+  /**
+   * A public match at a club's bookable court. Every player, the host
+   * included, pays a place when they join (the existing match checkout).
+   */
+  createOpenMatch: adultProcedure
+    .use(writes)
+    .input(createOpenMatchInputSchema)
+    .output(createdOpenMatchSchema)
+    .mutation(({ ctx, input }) =>
+      usesDemoData()
+        ? demoCreateOpenMatch(input.format)
+        : idempotent({
+            ctx,
+            procedure: "createOpenMatch",
+            key: input.idempotencyKey,
+            request: input,
+            execute: async () => {
+              const quote = await quoteOpenMatch({
+                actor: ctx.actor!,
+                ...input,
+              });
+              if (quote.placePriceMinor !== input.expectedPlacePriceMinor) {
+                throw new SharedBookingError(
+                  "NOT_AVAILABLE",
+                  "The price of a place changed. Nothing was created. Review the new price and confirm again.",
+                );
+              }
+              return createOpenMatch({
+                actor: ctx.actor!,
+                courtId: input.courtId,
+                localStartsAt: input.localStartsAt,
+                durationMinutes: input.durationMinutes,
+                format: input.format,
+                title: input.title,
+                matchType: input.matchType,
+                genderPreference: input.genderPreference,
+                ratingMinimum: input.ratingMinimum,
+                ratingMaximum: input.ratingMaximum,
+                note: input.note,
+                traceId: ctx.requestId,
+                ipAddress: ctx.ipAddress,
+                now: ctx.now,
+              });
+            },
+          }),
+    ),
   attachOpenMatchCourt: adultProcedure
     .use(writes)
     .input(attachOpenMatchInputSchema)
@@ -639,6 +705,32 @@ export const sharedBookingsOperatorRouter = router({
                 now: ctx.now,
               }),
           }),
+    ),
+  /**
+   * The amount of the one share being recorded at the desk, for the person
+   * collecting it (`payments:collect`): that single figure and nothing else
+   * of the booking's or the club's money.
+   */
+  deskShareQuote: collect
+    .input(deskShareQuoteInputSchema)
+    .output(deskShareQuoteSchema)
+    .query(({ ctx, input }) =>
+      usesDemoData()
+        ? {
+            participantId: input.participantId,
+            displayName: "Jonah Kim",
+            amountMinor: 2000,
+            currency: "USD",
+            payable: true,
+          }
+        : guarded(() =>
+            deskShareQuote({
+              organizationId: ctx.organizationId,
+              bookingId: input.bookingId,
+              participantId: input.participantId,
+              now: ctx.now,
+            }),
+          ),
     ),
   recordDeskShare: collect
     .input(deskShareInputSchema)

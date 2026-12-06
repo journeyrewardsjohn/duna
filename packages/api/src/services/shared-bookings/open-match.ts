@@ -841,3 +841,197 @@ export async function openMatchCourtView(input: {
         : openMatchCourtLine({ decision, timeZone }),
   };
 }
+
+/**
+ * A new open match at a club's bookable court (rule C's main case). The
+ * match is public and listed at once; no court is held for one player.
+ * Every player, the host included, pays a place when they join, through
+ * the existing match checkout (native sheet or web). A place costs the
+ * court's rate for the time divided by the players the format needs,
+ * rounded up to the cent, so the places always cover the court.
+ */
+export async function createOpenMatch(input: {
+  readonly actor: ApiActor;
+  readonly courtId: string;
+  readonly localStartsAt: string;
+  readonly durationMinutes: number;
+  readonly format: "2s" | "3s" | "4s" | "6s";
+  readonly title?: string;
+  readonly matchType?: "competitive" | "casual";
+  readonly genderPreference?: "open" | "mens" | "womens" | "mixed";
+  readonly ratingMinimum?: number;
+  readonly ratingMaximum?: number;
+  readonly note?: string;
+  readonly traceId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<{
+  readonly pickupSessionId: string;
+  readonly slug: string;
+  readonly placePriceMinor: number;
+  readonly currency: string;
+  readonly requiredPlayers: number;
+}> {
+  if (input.actor.ageBand !== "adult") {
+    throw new SharedBookingError(
+      "FORBIDDEN",
+      "A verified adult must host a match at a club court.",
+    );
+  }
+  if (
+    (input.ratingMinimum === undefined) !==
+      (input.ratingMaximum === undefined) ||
+    (input.ratingMinimum !== undefined &&
+      input.ratingMaximum !== undefined &&
+      input.ratingMaximum < input.ratingMinimum)
+  ) {
+    throw new SharedBookingError(
+      "INVALID",
+      "Give both ends of the Sand Rating range, lowest first.",
+    );
+  }
+  const { assertNoBalanceOwed: assertNoBalance } = await import("./terms");
+  const {
+    checkoutResource,
+    loadCourtAvailability,
+    priceCourtRate,
+    venueWallTimeToUtc,
+  } = await import("../../court-checkout");
+  const resource = await checkoutResource(input.courtId);
+  if (!resource.durationOptionsMinutes.includes(input.durationMinutes)) {
+    throw new SharedBookingError(
+      "INVALID",
+      "Choose one of the rental lengths this venue offers.",
+    );
+  }
+  await assertNoBalance({
+    personId: input.actor.personId,
+    organizationId: resource.organizationId,
+  });
+  const startsAt = venueWallTimeToUtc(input.localStartsAt, resource.timezone);
+  const endsAt = new Date(startsAt.getTime() + input.durationMinutes * 60_000);
+  const availability = await loadCourtAvailability({
+    venueId: resource.venueId,
+    date: input.localStartsAt.slice(0, 10),
+    durationMinutes: input.durationMinutes,
+    now: input.now,
+  });
+  if (
+    !availability.slots.some(
+      (slot) =>
+        slot.courtId === input.courtId &&
+        slot.localStartsAt === input.localStartsAt,
+    )
+  ) {
+    throw new SharedBookingError(
+      "NOT_AVAILABLE",
+      "That court time is no longer free. Choose another time.",
+    );
+  }
+  const rate = await priceCourtRate({
+    courtId: resource.courtId,
+    organizationId: resource.organizationId,
+    subjectPersonId: input.actor.personId,
+    localDate: input.localStartsAt.slice(0, 10),
+    durationMinutes: input.durationMinutes,
+  });
+  const requiredPlayers = requiredPlayersForFormat(input.format);
+  const placePriceMinor = Math.ceil(rate.amountMinor / requiredPlayers);
+  const database = getDatabase();
+  const pickupSessionId = crypto.randomUUID();
+  const day = new Intl.DateTimeFormat("en-US", {
+    timeZone: resource.timezone,
+    weekday: "long",
+  }).format(startsAt);
+  await database.batch([
+    database.insert(pickupSessions).values({
+      id: pickupSessionId,
+      hostPersonId: input.actor.personId,
+      organizationId: resource.organizationId,
+      venueId: resource.venueId,
+      venueLabel: resource.venueName,
+      title:
+        input.title?.trim() ||
+        `${day} ${input.format === "2s" ? "doubles" : input.format} at ${resource.venueName}`,
+      matchType: input.matchType ?? "competitive",
+      genderPreference: input.genderPreference ?? "open",
+      format: input.format,
+      note: input.note?.trim() || null,
+      startsAt,
+      endsAt,
+      capacity: requiredPlayers,
+      ratingMinimum: input.ratingMinimum ?? null,
+      ratingMaximum: input.ratingMaximum ?? null,
+      visibility: "public",
+      status: "active",
+      locationConfidence: "confirmed",
+      costMinor: placePriceMinor,
+      currency: rate.currency,
+      createdAt: input.now,
+      updatedAt: input.now,
+    }),
+    database.insert(openMatchCourts).values({
+      pickupSessionId,
+      organizationId: resource.organizationId,
+      venueId: resource.venueId,
+      preferredCourtId: resource.courtId,
+      origin: "open",
+      requiredPlayers,
+      state: "not-held",
+      evaluatedAt: input.now,
+      createdAt: input.now,
+      updatedAt: input.now,
+    }),
+    database.insert(auditLog).values({
+      organizationId: resource.organizationId,
+      actorPersonId: input.actor.personId,
+      actorType: "person",
+      action: "match.open_match_created",
+      entityType: "pickup-session",
+      entityId: pickupSessionId,
+      reason:
+        "An open match was created at a club court; every player pays a place and the court is held by the open-match rule.",
+      traceId: input.traceId,
+      ipAddress: input.ipAddress,
+      createdAt: input.now,
+    }),
+  ]);
+  return {
+    pickupSessionId,
+    slug: `pickup-${pickupSessionId}`,
+    placePriceMinor,
+    currency: rate.currency,
+    requiredPlayers,
+  };
+}
+
+/** What a place would cost, before the host commits to anything. */
+export async function quoteOpenMatch(input: {
+  readonly actor: ApiActor;
+  readonly courtId: string;
+  readonly localStartsAt: string;
+  readonly durationMinutes: number;
+  readonly format: "2s" | "3s" | "4s" | "6s";
+}) {
+  const { checkoutResource, priceCourtRate } =
+    await import("../../court-checkout");
+  const resource = await checkoutResource(input.courtId);
+  const rate = await priceCourtRate({
+    courtId: resource.courtId,
+    organizationId: resource.organizationId,
+    subjectPersonId: input.actor.personId,
+    localDate: input.localStartsAt.slice(0, 10),
+    durationMinutes: input.durationMinutes,
+  });
+  const requiredPlayers = requiredPlayersForFormat(input.format);
+  const settings = await loadSharedBookingSettings(resource.organizationId);
+  return {
+    placePriceMinor: Math.ceil(rate.amountMinor / requiredPlayers),
+    courtRateMinor: rate.amountMinor,
+    currency: rate.currency as string,
+    requiredPlayers,
+    halfHoldHours: settings.halfHoldHours,
+    lastSeatHoldHours: settings.lastSeatHoldHours,
+    autoCancelHours: settings.autoCancelHours,
+  };
+}

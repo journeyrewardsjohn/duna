@@ -31,6 +31,7 @@ import {
   type ExpoPushMessage,
 } from "../../messaging-notifications";
 import { providerStatus } from "../../provider-readiness";
+import { canonicalPublicWebUrl } from "../../public-web-url";
 import { sendTransactionalEmail } from "../../resend";
 
 export type SharedNoticeKind =
@@ -42,7 +43,8 @@ export interface QueuedNotice {
   readonly organizationId?: string | null;
   readonly bookingId?: string | null;
   readonly pickupSessionId?: string | null;
-  readonly recipientPersonId: string;
+  /** Null: an invited player without an account, reached by e-mail. */
+  readonly recipientPersonId: string | null;
   readonly participantId?: string | null;
   readonly joinRequestId?: string | null;
   readonly kind: SharedNoticeKind;
@@ -240,6 +242,13 @@ const SHARE_REMINDERS: ReadonlySet<string> = new Set([
 ]);
 
 function deepLink(row: typeof sharedBookingNotices.$inferSelect): string {
+  // A join request opens in the match's conversation, where it is decided.
+  if (
+    row.kind === "join-requested" &&
+    typeof row.data.conversationId === "string"
+  ) {
+    return `duna://messages/${row.data.conversationId}`;
+  }
   if (row.pickupSessionId) return `duna://match/pickup-${row.pickupSessionId}`;
   if (row.bookingId) return `duna://booking/${row.bookingId}`;
   return "duna://play";
@@ -334,12 +343,62 @@ export async function deliverDueSharedNotices(input: {
     .filter((row) => !stillDue.has(row.participantId!))
     .map((row) => row.id);
   await settle(dropped, "skipped");
-  const live = claimed.filter((row) => !dropped.includes(row.id));
+  // Invited players without a Duna account: by e-mail to the address the
+  // owner supplied, with the pay link (the existing invitation channel).
+  const guests = claimed.filter(
+    (row) => !row.recipientPersonId && !dropped.includes(row.id),
+  );
+  if (guests.length > 0) {
+    const contacts = await database
+      .select({
+        id: courtBookingParticipants.id,
+        email: courtBookingParticipants.invitedEmail,
+        token: courtBookingParticipants.inviteToken,
+      })
+      .from(courtBookingParticipants)
+      .where(
+        inArray(
+          courtBookingParticipants.id,
+          guests.flatMap((row) =>
+            row.participantId ? [row.participantId] : [],
+          ),
+        ),
+      );
+    const contactOf = new Map(contacts.map((row) => [row.id, row]));
+    for (const row of guests) {
+      const contact = row.participantId
+        ? contactOf.get(row.participantId)
+        : undefined;
+      if (!contact?.email) {
+        await settle([row.id], "skipped");
+        continue;
+      }
+      const copy = sharedNoticeCopy({
+        kind: row.kind as SharedNoticeKind,
+        data: row.data,
+      });
+      try {
+        await sendTransactionalEmail({
+          to: contact.email,
+          subject: copy.title,
+          text: `${copy.body}\n\nPay your share here: ${canonicalPublicWebUrl(`/app/booking-invite/${contact.token}`)}`,
+          idempotencyKey: `shared-notice:${row.id}`,
+        });
+        await settle([row.id], "sent", input.now);
+      } catch {
+        await settle([row.id], "failed");
+        log.warn("shared-bookings.guest_notice_failed", { kind: row.kind });
+      }
+    }
+  }
+  const live = claimed.filter(
+    (row) => row.recipientPersonId && !dropped.includes(row.id),
+  );
   if (live.length === 0) {
     return { sent: 0, inApp: 0, skipped: dropped.length, failed: 0 };
   }
 
-  const recipients = [...new Set(live.map((row) => row.recipientPersonId))];
+  const recipients = [...new Set(live.map((row) => row.recipientPersonId!))];
   const [devices, contacts] = await Promise.all([
     database
       .select({
@@ -362,7 +421,7 @@ export async function deliverDueSharedNotices(input: {
   ]);
   const emailOf = new Map(contacts.map((row) => [row.id, row.email]));
   for (const row of live.filter((candidate) => EMAILED.has(candidate.kind))) {
-    const email = emailOf.get(row.recipientPersonId);
+    const email = emailOf.get(row.recipientPersonId!);
     if (!email) continue;
     const copy = sharedNoticeCopy({
       kind: row.kind as SharedNoticeKind,
@@ -401,7 +460,7 @@ export async function deliverDueSharedNotices(input: {
   const outgoing: { rowId: string; message: ExpoPushMessage }[] = [];
   const noDevice: string[] = [];
   for (const row of live) {
-    const tokens = tokensOf.get(row.recipientPersonId) ?? [];
+    const tokens = tokensOf.get(row.recipientPersonId!) ?? [];
     if (tokens.length === 0) {
       noDevice.push(row.id);
       continue;
@@ -510,6 +569,10 @@ export async function listMySharedNotices(input: {
     bookingId: row.bookingId ?? undefined,
     pickupSessionId: row.pickupSessionId ?? undefined,
     joinRequestId: row.joinRequestId ?? undefined,
+    conversationId:
+      typeof row.data.conversationId === "string"
+        ? row.data.conversationId
+        : undefined,
     deepLink: deepLink(row),
   }));
 }

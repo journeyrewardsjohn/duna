@@ -96,7 +96,7 @@ export async function loadSharedBookingTerms(bookingId: string) {
 export interface SharedPaymentOffer {
   /** False when the club has switched shared payment off. */
   readonly offered: boolean;
-  /** The most the owner can be charged automatically (before sales tax). */
+  /** The most the owner can be charged automatically, all in (with tax). */
   readonly capMinor: number;
   readonly shareDeadlineAt: string;
   /** The words to show and agree to; stored exactly as shown. */
@@ -114,6 +114,8 @@ export async function sharedPaymentOffer(input: {
   readonly currency: string;
   readonly endsAt: Date;
   readonly timeZone: string;
+  /** Sales tax estimated on the other shares, when it can be known now. */
+  readonly estimatedTaxMinor?: number;
 }): Promise<SharedPaymentOffer> {
   const [settings, owed] = await Promise.all([
     loadSharedBookingSettings(input.organizationId),
@@ -157,6 +159,7 @@ export function sharedBookingTermsRow(input: {
   readonly currency: string;
   readonly endsAt: Date;
   readonly timeZone: string;
+  readonly estimatedTaxMinor?: number;
   readonly ipAddress?: string;
   readonly now: Date;
 }): Omit<typeof sharedBookingTerms.$inferInsert, "bookingId"> {

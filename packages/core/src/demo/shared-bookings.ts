@@ -588,3 +588,30 @@ export function demoSharedPaymentOffer(input: {
     balanceOwedMinor: 0,
   };
 }
+
+const demoPlayers = { "2s": 4, "3s": 6, "4s": 8, "6s": 12 } as const;
+
+/** A place in a new open match at the demo club: $72.00 court, split evenly. */
+export function demoOpenMatchQuote(format: keyof typeof demoPlayers) {
+  const requiredPlayers = demoPlayers[format];
+  return {
+    placePriceMinor: Math.ceil(7200 / requiredPlayers),
+    courtRateMinor: 7200,
+    currency: "USD",
+    requiredPlayers,
+    halfHoldHours: state.settings.halfHoldHours,
+    lastSeatHoldHours: state.settings.lastSeatHoldHours,
+    autoCancelHours: state.settings.autoCancelHours,
+  };
+}
+
+export function demoCreateOpenMatch(format: keyof typeof demoPlayers) {
+  const quote = demoOpenMatchQuote(format);
+  return {
+    pickupSessionId: demoSharedIds.match,
+    slug: `pickup-${demoSharedIds.match}`,
+    placePriceMinor: quote.placePriceMinor,
+    currency: "USD",
+    requiredPlayers: quote.requiredPlayers,
+  };
+}

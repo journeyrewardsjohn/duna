@@ -58,6 +58,7 @@ import { processWorkflowJobById } from "../../workflows";
 import { SharedBookingError } from "./errors";
 import { deliverDueSharedNotices, listMySharedNotices } from "./notices";
 import {
+  deskShareQuote,
   nudgeUnpaidPlayers,
   queueOwnerSummaries,
   recordDeskSharePayment,
@@ -343,7 +344,7 @@ describe("A: the owner's agreement", () => {
     expect(terms.capMinor).toBe(6000);
     expect(terms.shareDeadlineAt).toEqual(new Date("2026-12-12T05:30:00.000Z"));
     expect(terms.latePayUntil).toEqual(new Date("2026-12-19T05:30:00.000Z"));
-    expect(terms.consentText).toContain("up to $60.00");
+    expect(terms.consentText).toContain("at most $60.00 in total");
     expect(terms.consentText).toContain("9:30 PM");
     expect(terms.graceHours).toBe(48);
   });
@@ -725,6 +726,140 @@ describe("A: settlement at the deadline", () => {
       await refundUnfilledSplitBookings({ now: hours(deadline, 30) }),
     ).toEqual({ bookings: 0, refundedShares: 0 });
     expect(fake.callsTo("refunds.create")).toHaveLength(0);
+  });
+});
+
+describe("A: the cap is one all-in figure", () => {
+  it("includes the tax estimated at booking, and charges inside it", async () => {
+    await pg.query(
+      "update organizations set stripe_tax_enabled = true where id = $1",
+      [org],
+    );
+    fake.state.customers.set("cus_owner", {
+      id: "cus_owner",
+      address: { country: "US", postal_code: "78701" },
+    });
+    const shared = await sharedBooking();
+    // 8.25% on the three other shares ($60.00) is $4.95: agreed "at most $64.95".
+    await pg.query(
+      "update shared_booking_terms set cap_minor = 6495 where booking_id = $1",
+      [shared.bookingId],
+    );
+    await settleDueSharedBookings({ now: deadline });
+    const charges = offSessionCharges();
+    expect(charges).toHaveLength(1);
+    expect(charges[0]!.params.amount).toBe(6495);
+    expect(await settlementOf(shared.bookingId)).toMatchObject({
+      status: "charged",
+      charged_minor: 6000,
+    });
+    await pg.query(
+      "update organizations set stripe_tax_enabled = false where id = $1",
+      [org],
+    );
+  });
+
+  it("charges nothing automatically when tax would pass the agreed figure, and asks the owner to pay", async () => {
+    await pg.query(
+      "update organizations set stripe_tax_enabled = true where id = $1",
+      [org],
+    );
+    fake.state.customers.set("cus_owner", {
+      id: "cus_owner",
+      address: { country: "US", postal_code: "78701" },
+    });
+    // Agreed without a tax estimate: at most $60.00, all in.
+    const shared = await sharedBooking();
+    await settleDueSharedBookings({ now: deadline });
+    expect(offSessionCharges()).toHaveLength(0);
+    expect(await settlementOf(shared.bookingId)).toMatchObject({
+      status: "action-required",
+      amount_minor: 6000,
+    });
+    expect(
+      await one(
+        "select last_failure_code from shared_booking_settlements where booking_id = $1",
+        [shared.bookingId],
+      ),
+    ).toEqual({ last_failure_code: "above-cap" });
+    expect(await noticeKinds(owner, shared.bookingId)).toContain(
+      "owner-action-required",
+    );
+    await pg.query(
+      "update organizations set stripe_tax_enabled = false where id = $1",
+      [org],
+    );
+  });
+});
+
+describe("A: the desk and invited players without an account", () => {
+  it("gives the desk the one share's amount at the moment it records it", async () => {
+    const shared = await sharedBooking();
+    expect(
+      await deskShareQuote({
+        organizationId: org,
+        bookingId: shared.bookingId,
+        participantId: shared.participants[2]!,
+        now: endsAt,
+      }),
+    ).toMatchObject({ amountMinor: 2000, currency: "USD", payable: true });
+    await expect(
+      deskShareQuote({
+        organizationId: "10000000-0000-4000-8000-0000000000ff",
+        bookingId: shared.bookingId,
+        participantId: shared.participants[2]!,
+        now: endsAt,
+      }),
+    ).rejects.toThrow(/not found/);
+    await expect(
+      deskShareQuote({
+        organizationId: org,
+        bookingId: shared.bookingId,
+        participantId: shared.participants[0]!,
+        now: endsAt,
+      }),
+    ).rejects.toThrow(/not found/);
+  });
+
+  it("queues the invitation and the final reminder for a guest with only an e-mail address", async () => {
+    const shared = await sharedBooking({ ownerPays: false });
+    await pg.query(
+      "update court_booking_participants set person_id = null, invited_email = 'guest@example.test', invited_name = 'Guest' where id = $1",
+      [shared.participants[3]],
+    );
+    await deliver(
+      "payment_intent.succeeded",
+      fake.confirmInSheet(shared.ownerIntentId),
+      minutes(booked, 2),
+    );
+    const guest = await rows<{ kind: string; recipient_person_id: null }>(
+      "select kind, recipient_person_id from shared_booking_notices where participant_id = $1 order by scheduled_for",
+      [shared.participants[3]],
+    );
+    expect(guest).toEqual([
+      { kind: "share-invited", recipient_person_id: null },
+      { kind: "share-final", recipient_person_id: null },
+    ]);
+    // Delivery resolves them (by e-mail when a mail provider is configured)
+    // and never leaves them queued; a paid guest gets no final reminder.
+    await deliverDueSharedNotices({ now: minutes(booked, 3) });
+    await pg.query(
+      "update court_booking_participants set status = 'paid' where id = $1",
+      [shared.participants[3]],
+    );
+    await deliverDueSharedNotices({ now: deadline });
+    expect(
+      await rows<{ kind: string; push_status: string }>(
+        "select kind, push_status from shared_booking_notices where participant_id = $1 and push_status in ('scheduled', 'sending')",
+        [shared.participants[3]],
+      ),
+    ).toEqual([]);
+    expect(
+      await one(
+        "select push_status from shared_booking_notices where participant_id = $1 and kind = 'share-final'",
+        [shared.participants[3]],
+      ),
+    ).toEqual({ push_status: "skipped" });
   });
 });
 

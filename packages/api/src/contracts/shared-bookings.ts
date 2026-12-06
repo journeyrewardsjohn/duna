@@ -133,6 +133,7 @@ export const sharedNoticeSchema = z.object({
   bookingId: id.optional(),
   pickupSessionId: id.optional(),
   joinRequestId: id.optional(),
+  conversationId: id.optional(),
   deepLink: z.string(),
 });
 export const sharedNoticeListSchema = z.array(sharedNoticeSchema).readonly();
@@ -140,6 +141,8 @@ export const sharedNoticeListSchema = z.array(sharedNoticeSchema).readonly();
 export const joinRequestSchema = z.object({
   id,
   pickupSessionId: id,
+  conversationId: id.optional(),
+  messageId: id.optional(),
   matchTitle: z.string(),
   matchSlug: z.string(),
   startsAt: when,
@@ -239,6 +242,54 @@ export const balanceOwedRowSchema = z.object({
   resolvedAt: when.optional(),
 });
 export const balanceOwedListSchema = z.array(balanceOwedRowSchema).readonly();
+
+const openMatchSlotSchema = z.object({
+  courtId: id,
+  localStartsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+  durationMinutes: z.number().int().min(15).max(480),
+  format: z.enum(["2s", "3s", "4s", "6s"]),
+});
+export const quoteOpenMatchInputSchema = openMatchSlotSchema;
+export const openMatchQuoteSchema = z.object({
+  /** What each player, the host included, pays to join. */
+  placePriceMinor: minor,
+  courtRateMinor: minor,
+  currency: z.string().length(3),
+  requiredPlayers: z.number().int(),
+  halfHoldHours: z.number().int(),
+  lastSeatHoldHours: z.number().int(),
+  autoCancelHours: z.number().int(),
+});
+export const createOpenMatchInputSchema = openMatchSlotSchema.extend({
+  title: z.string().trim().max(80).optional(),
+  matchType: z.enum(["competitive", "casual"]).optional(),
+  genderPreference: z.enum(["open", "mens", "womens", "mixed"]).optional(),
+  ratingMinimum: z.number().min(1).max(8).optional(),
+  ratingMaximum: z.number().min(1).max(8).optional(),
+  note: z.string().trim().max(500).optional(),
+  /** The place price the host saw; a different price refuses the create. */
+  expectedPlacePriceMinor: minor,
+  idempotencyKey,
+});
+export const createdOpenMatchSchema = z.object({
+  pickupSessionId: id,
+  /** The match page, where the host pays their own place first. */
+  slug: z.string(),
+  placePriceMinor: minor,
+  currency: z.string().length(3),
+  requiredPlayers: z.number().int(),
+});
+export const deskShareQuoteInputSchema = z.object({
+  bookingId: id,
+  participantId: id,
+});
+export const deskShareQuoteSchema = z.object({
+  participantId: id,
+  displayName: z.string(),
+  amountMinor: minor,
+  currency: z.string().length(3),
+  payable: z.boolean(),
+});
 
 export const bookingInputSchema = z.object({ bookingId: id });
 export const matchInputSchema = z.object({ pickupSessionId: id });

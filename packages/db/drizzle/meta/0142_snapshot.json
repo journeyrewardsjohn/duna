@@ -1,5 +1,5 @@
 {
-  "id": "a8ba0556-c6ab-4969-864b-63bd02e995c3",
+  "id": "5fed7e29-70ef-42d1-ae95-35cfff70f429",
   "prevId": "7904fdab-6551-4abd-b854-1d2358b24508",
   "version": "7",
   "dialect": "postgresql",
@@ -69182,6 +69182,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "message_id": {
           "name": "message_id",
           "type": "uuid",
@@ -69515,7 +69521,7 @@
           "name": "recipient_person_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "participant_id": {
           "name": "participant_id",

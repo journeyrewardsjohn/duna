@@ -11,6 +11,7 @@ import {
   outsideRatingRange,
   ownerGuaranteeCapMinor,
   ownerGuaranteeConsentText,
+  withinOwnerCap,
   ownerRefundDueMinor,
   requiredPlayersForFormat,
   settlementAmount,
@@ -35,6 +36,20 @@ describe("shared payment", () => {
     expect(
       ownerGuaranteeCapMinor({ totalMinor: 8001, ownerShareMinor: 2001 }),
     ).toBe(6000);
+    // With tax estimated at booking, the one figure is all in.
+    expect(
+      ownerGuaranteeCapMinor({
+        totalMinor: 8000,
+        ownerShareMinor: 2000,
+        estimatedTaxMinor: 495,
+      }),
+    ).toBe(6495);
+    expect(
+      withinOwnerCap({ amountMinor: 6000, taxMinor: 495, capMinor: 6495 }),
+    ).toBe(true);
+    expect(
+      withinOwnerCap({ amountMinor: 6000, taxMinor: 496, capMinor: 6495 }),
+    ).toBe(false);
   });
 
   it("charges only unpaid shares and never more than the cap", () => {
@@ -156,7 +171,7 @@ describe("shared payment", () => {
       deadline: at("2026-12-12T05:00:00Z"),
       timeZone: zone,
     });
-    expect(text).toContain("$60.00");
+    expect(text).toContain("at most $60.00 in total, including any sales tax");
     expect(text).toContain("9:00 PM");
     expect(text).toContain("charged to my saved payment method");
   });

@@ -1206,6 +1206,48 @@ async function hasOrganizationMembership(
  * displayed share and a charged share can never be computed from different
  * participant counts.
  */
+/**
+ * Sales tax on the shares the owner might have to cover, worked out at
+ * booking from the tax location already on their payment customer, so the
+ * cap they agree to is one all-in figure. Zero when tax is off or cannot be
+ * known yet (then an automatic charge that tax would push past the cap is
+ * not made; the owner is asked to pay instead).
+ */
+async function estimateSharedCapTax(input: {
+  readonly resource: Awaited<ReturnType<typeof checkoutResource>>;
+  readonly buyerPersonId: string;
+  readonly otherSharesMinor: number;
+  readonly currency: CurrencyCode;
+}): Promise<number> {
+  if (
+    input.otherSharesMinor <= 0 ||
+    !isStripeConfigured() ||
+    !automaticTaxEnabledInCurrentStripeMode(input.resource.stripeTaxEnabled)
+  ) {
+    return 0;
+  }
+  const buyer = await getDatabase().query.people.findFirst({
+    where: eq(people.id, input.buyerPersonId),
+  });
+  if (!buyer?.stripeCustomerId) return 0;
+  try {
+    const tax = await calculateNativePaymentTax({
+      customerId: buyer.stripeCustomerId,
+      currency: input.currency,
+      lines: [
+        {
+          reference: "shared-cap",
+          amountMinor: input.otherSharesMinor,
+          stripeTaxCode: STRIPE_TAX_CODES.singleUseFacilityAccess,
+        },
+      ],
+    });
+    return Math.max(0, tax.taxMinor);
+  } catch {
+    return 0;
+  }
+}
+
 export function dedupeCourtBookingInvites(input: {
   readonly participants: readonly CourtBookingInviteInput[];
   readonly actorPersonId: string;
@@ -1481,6 +1523,15 @@ export async function quoteCourtCheckout(input: {
         quotedStartsAt.getTime() + input.durationMinutes * 60_000,
       ),
       timeZone: resource.timezone,
+      estimatedTaxMinor:
+        input.paymentMode === "split"
+          ? await estimateSharedCapTax({
+              resource,
+              buyerPersonId: input.actor.personId,
+              otherSharesMinor: quote.totalMinor - quote.organizerShareMinor,
+              currency: quote.currency,
+            })
+          : 0,
     }),
   };
 }
@@ -1501,6 +1552,8 @@ async function sendBookingInviteSms(input: {
   readonly timeZone: string;
   readonly currency: string;
   readonly applicationOrigin: string;
+  /** Shared payment: the deadline the invitation states. */
+  readonly shareDeadlineAt?: Date;
 }): Promise<void> {
   const startsAt = new Intl.DateTimeFormat("en-US", {
     timeZone: input.timeZone,
@@ -1528,10 +1581,24 @@ async function sendBookingInviteSms(input: {
               venue_name: input.venueName,
               court_name: input.courtName,
               starts_at: startsAt,
-              share_amount: new Intl.NumberFormat("en-US", {
+              // The same template and channel as before; under shared
+              // payment the amount also carries the deadline and what
+              // happens then.
+              share_amount: `${new Intl.NumberFormat("en-US", {
                 style: "currency",
                 currency: input.currency,
-              }).format(participant.shareAmountMinor / 100),
+              }).format(participant.shareAmountMinor / 100)}${
+                input.shareDeadlineAt && participant.shareAmountMinor > 0
+                  ? ` (pay by ${new Intl.DateTimeFormat("en-US", {
+                      timeZone: input.timeZone,
+                      weekday: "short",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    }).format(
+                      input.shareDeadlineAt,
+                    )}; after that ${input.organizerName} is charged your share)`
+                  : ""
+              }`,
               invite_url: canonicalPublicWebUrl(
                 `/app/booking-invite/${participant.inviteToken}`,
                 input.applicationOrigin,
@@ -1714,6 +1781,12 @@ export async function startCourtCheckout(input: {
   const shared =
     input.paymentMode === "split" && quote.totalMinor > 0
       ? sharedBookingTermsRow({
+          estimatedTaxMinor: await estimateSharedCapTax({
+            resource,
+            buyerPersonId: input.actor.personId,
+            otherSharesMinor: quote.totalMinor - quote.organizerShareMinor,
+            currency: quote.currency,
+          }),
           settings: sharedSettings,
           ownerGuarantee: input.ownerGuarantee,
           ownerPersonId: input.actor.personId,
@@ -1935,6 +2008,7 @@ export async function startCourtCheckout(input: {
         timeZone: resource.timezone,
         currency: priced.currency,
         applicationOrigin: new URL(input.successUrl).origin,
+        shareDeadlineAt: shared?.shareDeadlineAt,
       });
     const match = await ensureCourtBookingMatch({
       bookingId: hold.bookingId,
@@ -2241,6 +2315,7 @@ export async function startCourtCheckout(input: {
           timeZone: resource.timezone,
           currency: priced.currency,
           applicationOrigin: new URL(input.successUrl).origin,
+          shareDeadlineAt: shared?.shareDeadlineAt,
         });
       return {
         mode: "stripe",
@@ -2347,6 +2422,7 @@ export async function startCourtCheckout(input: {
         timeZone: resource.timezone,
         currency: priced.currency,
         applicationOrigin: new URL(input.successUrl).origin,
+        shareDeadlineAt: shared?.shareDeadlineAt,
       });
     return {
       mode: "stripe",

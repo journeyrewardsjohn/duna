@@ -267,6 +267,65 @@ describe("B: requests to join outside the Sand Rating range", () => {
       mayDecide: true,
       viewerIsOwner: false,
     });
+    // It sits in the match's own conversation in Messages, posted by Duna,
+    // and the notice opens that conversation.
+    expect(view!.conversationId).toBeTruthy();
+    const thread = await rows<{ body: string; kind: string; id: string }>(
+      "select id, body, kind from conversation_messages where conversation_id = $1 order by sequence",
+      [view!.conversationId],
+    );
+    expect(thread).toHaveLength(1);
+    expect(thread[0]).toMatchObject({ kind: "system", id: view!.messageId });
+    expect(thread[0]!.body).toContain("asked to join. Sand Rating 2.4");
+    expect(
+      (
+        await rows<{ principal_id: string }>(
+          "select principal_id from messaging_conversation_participants where conversation_id = $1 order by principal_id",
+          [view!.conversationId],
+        )
+      ).map((row) => row.principal_id),
+    ).toEqual([host, p1, p2].sort());
+    const [hostNotice] = await listMySharedNotices({
+      personId: host,
+      now: before(48),
+    });
+    expect(hostNotice!.deepLink).toBe(
+      `duna://messages/${view!.conversationId}`,
+    );
+    // The decision is posted there too.
+    await voteOnJoinRequest({
+      actor: testActor(host),
+      requestId: created.id,
+      vote: "approve",
+      traceId: "vote",
+      now: before(47),
+    });
+    expect(
+      (
+        await rows<{ body: string }>(
+          "select body from conversation_messages where conversation_id = $1 order by sequence",
+          [view!.conversationId],
+        )
+      )[1]!.body,
+    ).toMatch(/request was approved by the owner/);
+    // A player in the match reads it in Messages like any conversation.
+    const { loadConversation } = await import("../../messaging-service");
+    const opened = await loadConversation({
+      actor: testActor(p1),
+      conversationId: view!.conversationId!,
+      asPrincipal: "user",
+    });
+    expect(opened.messages.map((message) => message.kind)).toEqual([
+      "system",
+      "system",
+    ]);
+    await expect(
+      loadConversation({
+        actor: testActor(stranger),
+        conversationId: view!.conversationId!,
+        asPrincipal: "user",
+      }),
+    ).rejects.toThrow();
     // Someone who is not in the match sees nothing.
     expect(
       await listJoinRequests({
