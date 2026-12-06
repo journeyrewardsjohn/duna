@@ -1,7 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
-import { finishFlowTarget, finishFlowTo } from "./finish-flow";
+import { finishFlowTarget } from "./finish-flow";
 
 /**
  * Wraps the actions of a confirmation. A link inside it that leaves the
@@ -10,6 +11,7 @@ import { finishFlowTarget, finishFlowTo } from "./finish-flow";
  * Adds no box of its own.
  */
 export function FinishFlow({ children }: { readonly children: ReactNode }) {
+  const router = useRouter();
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     if (
       event.defaultPrevented ||
@@ -32,7 +34,10 @@ export function FinishFlow({ children }: { readonly children: ReactNode }) {
     );
     if (!to) return;
     event.preventDefault();
-    finishFlowTo(to);
+    // In-app navigation, not a document load: it is quicker, and a document
+    // load could be left waiting behind the confirmation's own refresh.
+    const url = new URL(to);
+    router.replace(url.pathname + url.search + url.hash);
   };
   return (
     <div

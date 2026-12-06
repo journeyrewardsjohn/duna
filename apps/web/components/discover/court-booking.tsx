@@ -43,6 +43,7 @@ import {
 import Link from "@/components/site/site-link";
 import {
   type FormEvent,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -204,6 +205,16 @@ export function CourtBooking({
   const [players, setPlayers] = useState<readonly InvitedPlayer[]>([]);
   const [inviteValue, setInviteValue] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
+  // The review sheet takes about half a second to slide away, and until it
+  // has gone a press on the page beneath counts as a press on its scrim and
+  // does nothing. So what follows the review (the confirmation and its
+  // links) is shown once the sheet has left, never while it is leaving.
+  const [reviewMounted, setReviewMounted] = useState(false);
+  const reviewRef = useCallback(
+    (node: HTMLElement | null) => setReviewMounted(node !== null),
+    [],
+  );
+  const reviewGone = !reviewOpen && !reviewMounted;
   // The third way to book: an open match where every player pays a place.
   const [openWay, setOpenWay] = useState(false);
   const [format, setFormat] = useState<OpenMatchFormat>("2s");
@@ -1192,12 +1203,12 @@ export function CourtBooking({
               : "This court isn’t on sale yet: the venue hasn’t published a price."}
           </p>
         ) : null}
-        {notice && !reviewOpen ? (
+        {notice && reviewGone ? (
           <p aria-live="polite" className="vn-book__notice" role="status">
             {notice}
           </p>
         ) : null}
-        {chargeLines.length > 0 && !reviewOpen ? (
+        {chargeLines.length > 0 && reviewGone ? (
           <ul className="vn-charge" data-testid="court-charge">
             {chargeLines.map((line) => (
               <li key={line.label}>
@@ -1212,10 +1223,10 @@ export function CourtBooking({
             ))}
           </ul>
         ) : null}
-        {sharedBooking && !reviewOpen ? (
+        {sharedBooking && reviewGone ? (
           <SharedBookingCard booking={sharedBooking} headingLevel={3} />
         ) : null}
-        {confirmed && !reviewOpen ? (
+        {confirmed && reviewGone ? (
           <FinishFlow>
             <div className="vn-book__actions" data-testid="court-confirmed">
               {confirmed.startsAt && confirmed.endsAt ? (
@@ -1288,6 +1299,7 @@ export function CourtBooking({
         <SheetContent
           className="vn-review"
           closeLabel="Close review"
+          ref={reviewRef}
           title={openWay ? "Start an open match" : "Your court"}
         >
           {selectedCourt && selectedSlot && estimate ? (
