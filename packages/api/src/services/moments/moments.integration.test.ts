@@ -474,7 +474,7 @@ describe("final placings, through Duna Live", () => {
     const link = await player(mara).share.create({ key: won!.key });
     expect(JSON.stringify(link.card)).not.toMatch(/\$|400|prize|minor/i);
     expect(link.card.accessibilityLabel).toBe(
-      `${playerName("open", 1, 0).display} won. Golden Hour Open, Open, 1st place`,
+      `${playerName("open", 1, 0).display} / ${playerName("open", 1, 1).display} won. Golden Hour Open, Open, 1st place`,
     );
   });
 });
@@ -498,7 +498,8 @@ describe("share links", () => {
     expect(link.path).toBe(`/s/${link.token}`);
     expect(link.card).toMatchObject({
       kind: "match-won",
-      headline: `${playerName("open", 1, 0).display} won`,
+      headline: `${playerName("open", 1, 0).display} / ${playerName("open", 1, 1).display} won`,
+      partners: [playerName("open", 1, 1).display],
       event: "Golden Hour Open",
       division: "Open",
       club: { name: "Golden Hour Beach Club", monogram: "GH" },
@@ -663,14 +664,19 @@ describe("a junior's moments", () => {
       showRating: true,
     });
     const name = playerName("juniors", 1, 0);
-    expect(link.card.headline).toBe(`${name.given} ${name.family[0]}. won`);
+    const mate = playerName("juniors", 1, 1);
+    const pair = `${name.given} ${name.family[0]}. / ${mate.given} ${mate.family[0]}.`;
+    expect(link.card.headline).toBe(`${pair} won`);
+    expect(link.card.partners).toEqual([`${mate.given} ${mate.family[0]}.`]);
     expect(link.card.accessibilityLabel).toBe(
-      `${name.given} ${name.family[0]}. won. Golden Hour Open, Juniors, 1st place`,
+      `${pair} won. Golden Hour Open, Juniors, 1st place`,
     );
     const text = JSON.stringify(link.card);
     expect(text).not.toContain(name.family);
     expect(text).not.toMatch(/rating|3\.04|images\.example|avatar/);
-    expect(link.card.team).toBeUndefined();
+    // The saved team name spells both juniors out: the card's is the short one.
+    expect(link.card.team).toBe(pair);
+    expect(text).not.toContain(mate.family);
 
     expect(
       (await guardian.share.list({ personId: junior })).shares,
@@ -883,5 +889,405 @@ describe("staff moments", () => {
     await expect(operator(personActor(mara)).pending()).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+  });
+});
+
+describe("pool play and rounds, from Duna Live's own standings", () => {
+  interface PoolRow {
+    id: string;
+    team_a_id: string;
+    team_b_id: string;
+  }
+  /** Mara's pool, played out: the better seed wins every match. */
+  async function playMarasPool(leave = 0) {
+    const mine = live.team("open", 1);
+    const all = (
+      await pg.query<PoolRow>(
+        `select id, team_a_id, team_b_id from matches
+          where bracket_id = $1 and format->>'bracket' = 'pool'`,
+        [live.openBracket],
+      )
+    ).rows;
+    const pool = new Set([mine]);
+    for (const row of all) {
+      if (row.team_a_id === mine) pool.add(row.team_b_id);
+      if (row.team_b_id === mine) pool.add(row.team_a_id);
+    }
+    const matches = all
+      .filter((row) => pool.has(row.team_a_id) && pool.has(row.team_b_id))
+      // Mara's own matches first, so `leave` holds back someone else's.
+      .sort(
+        (a, b) =>
+          Number([b.team_a_id, b.team_b_id].includes(mine)) -
+          Number([a.team_a_id, a.team_b_id].includes(mine)),
+      );
+    const teams = [...pool].sort();
+    for (const [index, row] of matches
+      .slice(0, matches.length - leave)
+      .entries()) {
+      const aWins = row.team_a_id < row.team_b_id;
+      const sets: Sets = aWins
+        ? [
+            [21, 15],
+            [21, 17],
+          ]
+        : [
+            [15, 21],
+            [17, 21],
+          ];
+      const result = { kind: "score" as const, sets };
+      const at = later(10 + index);
+      const preview = await director(at).recordMatchResultPreview({
+        matchId: row.id,
+        result,
+      });
+      await director(at).recordMatchResult({
+        matchId: row.id,
+        result,
+        previewHash: preview.previewHash,
+        reason: "Score sheet from the court",
+        confirmed: true,
+        idempotencyKey: key(),
+      });
+    }
+    const people = async (teamId: string) =>
+      (
+        await pg.query<{ person_id: string }>(
+          `select person_id from team_members where team_id = $1`,
+          [teamId],
+        )
+      ).rows.map((row) => row.person_id);
+    return { teams, people };
+  }
+
+  it("says nothing while the pool is open, then tells the teams that are through, and only them", async () => {
+    await playMarasPool(1);
+    expect(kinds(await pending(mara))).not.toContain("advanced");
+
+    await seedTournament(pg, db);
+    const { teams, people } = await playMarasPool();
+    const through = (await pending(mara)).find(
+      (moment) => moment.kind === "advanced",
+    );
+    expect(through).toMatchObject({
+      key: `advanced:${live.open}:bracket`,
+      size: "burst",
+      share: "quiet",
+      title: "Through to the bracket",
+      detail: "Golden Hour Open, Open",
+      subject: { type: "division", id: live.open },
+      next: { href: `/events/${live.slug}` },
+    });
+    // Second in the pool is through too; third and fourth are not.
+    const second = (await people(teams[1]!))[0]!;
+    const last = (await people(teams[3]!))[0]!;
+    expect(kinds(await pending(second))).toContain("advanced");
+    expect(kinds(await pending(last))).not.toContain("advanced");
+
+    // It can be shared, with the partner named by the published event.
+    const link = await player(mara).share.create({ key: through!.key });
+    expect(link.card).toMatchObject({
+      kind: "advanced",
+      headline: `${playerName("open", 1, 0).display} / ${playerName("open", 1, 1).display} advanced`,
+    });
+  });
+
+  it("stops saying it once results are confirmed, and marks the pool's winner beside the place", async () => {
+    const { teams } = await playMarasPool();
+    await finishAndConfirm();
+    expect(kinds(await pending(mara))).not.toContain("advanced");
+
+    // The place Duna Live confirmed for a team that won its pool, and one
+    // that came second in it.
+    const [state] = await db
+      .select({ version: schema.liveEventState.resultsVersion })
+      .from(schema.liveEventState)
+      .where(eq(schema.liveEventState.sessionId, live.session));
+    await pg.query(
+      `delete from live_final_results where division_id = $1 and team_id = any($2)`,
+      [live.open, [teams[0], teams[1]]],
+    );
+    await db.insert(schema.liveFinalResults).values(
+      [teams[0]!, teams[1]!].map((teamId, index) => ({
+        organizationId: live.org,
+        sessionId: live.session,
+        divisionId: live.open,
+        teamId,
+        version: state!.version,
+        place: 5 + index * 4,
+        tied: true,
+      })),
+    );
+    const winner = (await pending(mara)).find(
+      (moment) => moment.kind === "placed",
+    );
+    expect(winner?.medal).toMatchObject({
+      metal: null,
+      marks: ["Pool winner"],
+    });
+    const second = (
+      await pg.query<{ person_id: string }>(
+        `select person_id from team_members where team_id = $1`,
+        [teams[1]],
+      )
+    ).rows[0]!.person_id;
+    const runnerUp = (await pending(second)).find(
+      (moment) => moment.kind === "placed",
+    );
+    expect(runnerUp?.medal?.marks).not.toContain("Pool winner");
+  });
+});
+
+describe("teams and picks", () => {
+  const program = uid(90);
+  const set = uid(91);
+  const team = uid(92);
+
+  async function publishedTeam(openedAt: Date | null) {
+    await db.insert(schema.trainingPrograms).values({
+      id: program,
+      organizationId: live.org,
+      slug: "winter-travel",
+      title: "Winter Travel Program",
+      purpose: "Travel season",
+      targetAudience: "Adults",
+      approach: "Two practices a week",
+      startDate: "2026-12-01",
+      endDate: "2027-03-01",
+      timezone: "America/Los_Angeles",
+    });
+    await db.insert(schema.trainingTeamSets).values({
+      id: set,
+      organizationId: live.org,
+      programId: program,
+      status: "published",
+      publishedAt: later(20),
+    });
+    await db.insert(schema.trainingTeams).values({
+      id: team,
+      setId: set,
+      organizationId: live.org,
+      name: "Golden Hour Black",
+      colourKey: "night",
+      status: "active",
+    });
+    await db.insert(schema.trainingTeamPlayers).values(
+      [mara, partner, rival].map((personId) => ({
+        teamId: team,
+        setId: set,
+        personId,
+      })),
+    );
+    await db.insert(schema.trainingTeamCoaches).values({
+      teamId: team,
+      personId: live.coach,
+      role: "head",
+    });
+    await db.insert(schema.trainingTeamResults).values({
+      setId: set,
+      organizationId: live.org,
+      personId: mara,
+      outcome: "made",
+      teamId: team,
+      openedAt,
+    });
+  }
+
+  it("tells a made team only after the reveal was opened, and never a withdrawn place", async () => {
+    await publishedTeam(null);
+    expect(kinds(await pending(mara))).not.toContain("team-made");
+
+    await db
+      .update(schema.trainingTeamResults)
+      .set({ openedAt: later(30) })
+      .where(eq(schema.trainingTeamResults.personId, mara));
+    const made = (await pending(mara)).find(
+      (moment) => moment.kind === "team-made",
+    );
+    expect(made).toMatchObject({
+      key: `team-made:${team}`,
+      size: "burst",
+      share: "quiet",
+      title: "You made Golden Hour Black",
+      detail: "Winter Travel Program",
+      organization: { name: "Golden Hour Beach Club" },
+    });
+    const link = await player(mara).share.create({ key: made!.key });
+    expect(link.card).toMatchObject({
+      kind: "team-made",
+      team: "Golden Hour Black",
+      headline: `${playerName("open", 1, 0).display} made the team`,
+    });
+
+    await db
+      .update(schema.trainingTeamResults)
+      .set({ withdrawnAt: later(40) })
+      .where(eq(schema.trainingTeamResults.personId, mara));
+    expect(kinds(await pending(mara))).not.toContain("team-made");
+  });
+
+  it("notes a whole number crossed by an adult the coach has on a team, to that coach only", async () => {
+    await publishedTeam(later(30));
+    await played({ id: uid(93), at: later(60) });
+    await db.insert(schema.ratingEvents).values([
+      {
+        personId: mara,
+        matchId: uid(93),
+        discipline: "beach-2s",
+        sequence: 1,
+        before: { display: 3.97 },
+        after: { display: 4.02 },
+        explanation: {},
+        verificationWeightBps: 10_000,
+        createdAt: later(61),
+      },
+      {
+        // Up, but no whole number crossed.
+        personId: partner,
+        matchId: uid(93),
+        discipline: "beach-2s",
+        sequence: 1,
+        before: { display: 3.4 },
+        after: { display: 3.47 },
+        explanation: {},
+        verificationWeightBps: 10_000,
+        createdAt: later(61),
+      },
+    ]);
+    const operator = (actor: ApiActor) => api(actor).operator.moments;
+    const notes = (await operator(staffActor(live.coach, "coach")).pending())
+      .moments;
+    const note = notes.find(
+      (moment) => moment.kind === "player-rating-milestone",
+    );
+    expect(note).toMatchObject({
+      key: `player-rating-milestone:${mara}:4`,
+      size: "none",
+      share: "none",
+      title: `${playerName("open", 1, 0).display} reached 4.0`,
+      subject: { type: "person", id: mara },
+    });
+    expect(
+      notes.filter((moment) => moment.kind === "player-rating-milestone"),
+    ).toHaveLength(1);
+    // The owner does not coach that team: it is not their note.
+    expect(
+      kinds(
+        (await operator(staffActor(live.owner, "owner")).pending()).moments,
+      ),
+    ).not.toContain("player-rating-milestone");
+  });
+
+  it("tells both partners when a team entry became complete, never a solo entry, and says nothing of money", async () => {
+    // Mara's own registration for the event, from the seed.
+    const [registration] = await db
+      .select({ id: schema.registrations.id })
+      .from(schema.registrations)
+      .where(eq(schema.registrations.personId, mara));
+    const entry = {
+      registrationId: registration!.id,
+      payingPersonId: mara,
+      partnerPersonId: partner,
+      expectedTeamSize: 2,
+      roster: [{ personId: partner, status: "claimed" as const }],
+      status: "assembling",
+      claimToken: "moments-team-complete",
+      claimExpiresAt: later(600),
+    };
+    const [created] = await db
+      .insert(schema.teamEntries)
+      .values(entry)
+      .returning({ id: schema.teamEntries.id });
+    expect(kinds(await pending(mara))).not.toContain("team-complete");
+
+    await db
+      .update(schema.teamEntries)
+      .set({ status: "ready", claimedAt: later(50) })
+      .where(eq(schema.teamEntries.id, created!.id));
+    for (const personId of [mara, partner]) {
+      const complete = (await pending(personId)).find(
+        (moment) => moment.kind === "team-complete",
+      );
+      expect(complete).toMatchObject({
+        key: `team-complete:${created!.id}`,
+        size: "puff",
+        share: "none",
+        title: "Your team is complete",
+        detail: "You and your partner are in for Golden Hour Open.",
+      });
+      expect(JSON.stringify(complete)).not.toMatch(/\$|paid|pay/i);
+    }
+    expect(kinds(await pending(rival))).not.toContain("team-complete");
+
+    await db
+      .update(schema.teamEntries)
+      .set({ expectedTeamSize: 1 })
+      .where(eq(schema.teamEntries.id, created!.id));
+    expect(kinds(await pending(mara))).not.toContain("team-complete");
+  });
+
+  it("tells a pick that came in, with the market's title and no credits", async () => {
+    const market = uid(95);
+    const accounts = await db
+      .insert(schema.predictionCreditAccounts)
+      .values([{ personId: mara }, { personId: rival }])
+      .returning({
+        id: schema.predictionCreditAccounts.id,
+        personId: schema.predictionCreditAccounts.personId,
+      });
+    const accountOf = (personId: string) =>
+      accounts.find((row) => row.personId === personId)!.id;
+    await db.insert(schema.predictionMarkets).values({
+      id: market,
+      subjectType: "match",
+      subjectId: uid(96),
+      title: "Golden Hour Open final",
+      yesLabel: "Seed 1",
+      noLabel: "Seed 2",
+      status: "open",
+    });
+    await db.insert(schema.predictionPositions).values([
+      {
+        marketId: market,
+        accountId: accountOf(mara),
+        personId: mara,
+        side: "yes",
+        sharesMicros: 5_000_000,
+        costMicros: 2_500_000,
+      },
+      {
+        marketId: market,
+        accountId: accountOf(rival),
+        personId: rival,
+        side: "no",
+        sharesMicros: 5_000_000,
+        costMicros: 2_500_000,
+      },
+    ]);
+    expect(kinds(await pending(mara))).not.toContain("pick-won");
+
+    await db
+      .update(schema.predictionMarkets)
+      .set({ status: "settled", resolvedSide: "yes", settledAt: later(70) })
+      .where(eq(schema.predictionMarkets.id, market));
+    await pg.query(
+      `update prediction_positions
+          set status = case when side = 'yes' then 'won' else 'lost' end,
+              payout_micros = case when side = 'yes' then 5000000 else 0 end
+        where market_id = $1`,
+      [market],
+    );
+    const won = (await pending(mara)).find(
+      (moment) => moment.kind === "pick-won",
+    );
+    expect(won).toMatchObject({
+      key: `pick-won:${market}`,
+      size: "puff",
+      share: "none",
+      title: "Your pick won",
+      detail: "Golden Hour Open final",
+    });
+    expect(JSON.stringify(won)).not.toMatch(/micros|credit|5000000|\$/i);
+    expect(kinds(await pending(rival))).not.toContain("pick-won");
   });
 });

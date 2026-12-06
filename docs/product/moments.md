@@ -10,6 +10,7 @@ are decided.
 | --------------------- | -------------------------------------------------------------- |
 | Rules (pure)          | `packages/api/src/services/moments/rules.ts`                   |
 | The share card        | `packages/api/src/services/moments/card.ts`                    |
+| The share link (web)  | `apps/web/app/(next)/s/[token]` (page, card, GIF, video)       |
 | Database              | `packages/api/src/services/moments/store.ts`                   |
 | Procedures and shapes | `routers/moments.ts`, `contracts/moments.ts`                   |
 | Tables                | `packages/db/src/schema/moments.ts` (migration `0142_moments`) |
@@ -112,8 +113,17 @@ The card is built and cleaned on the server and stored as a snapshot.
 `public.moments.share({ token })` returns that snapshot and nothing else.
 
 What a card can show: the kind, a headline in the third person ("Noa W. won"),
-the club (name, colour, mark), the event, division, date, the two sides with
-set scores, a medal, a member number, and where to see it on Duna.
+the club (name, colour, monogram, and its square logo for a dark ground when
+it has saved one: `club.logoUrl`, always an `https` address), the event,
+division, date, the two sides with set scores, a medal, a member number, and
+where to see it on Duna.
+
+**Partners.** A doubles match, place or advance belongs to the pair. The
+owner's partners who are already named in public are on the card
+(`partners`), the headline names them ("Mara Lewis / Jo Park won") and `team`
+carries the same words for the large type. A partner who is not named in
+public, or hid themselves from event search, is left out and the card reads
+"Mara Lewis won". On fours and sixes the team's name leads instead.
 
 What it never shows:
 
@@ -145,13 +155,35 @@ Worked out from existing tables today:
   knockout gives (Finalist, Semi-finalist, Quarter-finalist, Personal best
   finish), rating milestones, a club membership starting, a finished training
   program;
+- `advanced` and the "Pool winner" mark, from Duna Live's own resolution of
+  the published draw (the same standings and tie-breaks the event shows).
+  `advanced` is told while the team is still in the event and results are
+  not confirmed: out of a finished pool into a bracket that exists
+  (`advanced:<division>:bracket`), or after a knockout win into a
+  quarter-final, semi-final or final. Only the furthest step is told. "Pool
+  winner" is first place in a finished pool; a single round-robin table is
+  not a pool;
+- `team-made`: a training team's published result, once the person has
+  opened their reveal (the moment never gives the result away first), and
+  not after the place is withdrawn;
+- `team-complete`: a team entry of two or more that became ready (every
+  place claimed and settled), at the time the entry recorded. Told to the
+  captain and to everyone who claimed a place;
+- `pick-won`: a settled prediction market the person held the winning side
+  of. The market's title is all it says; never credits. Not for juniors;
 - staff: a session that filled, the club's first paid booking, a published
-  event, confirmed results.
+  event, confirmed results, and `player-rating-milestone`: a whole number
+  crossed (by the player's own once-per-number rule) by an adult on a
+  published training team this person coaches. A junior's rating is never
+  sent to anyone.
 
-In demo mode only, until their sources are wired (nothing is invented for
-them): `advanced`, `league-won`, `season-over`, `team-made`, the six everyday
-kinds, `player-rating-milestone`, the "Pool winner" mark, and a club member
-number (clubs have no member number of their own yet).
+In demo mode only (nothing is invented for them):
+
+- `league-won`, `season-over`: there is no league, season or standings table
+  yet; "league" exists only as a kind of event offering;
+- `checked-in`, `booking-confirmed`, `credits-added`, `first-film`: shown by
+  the screen where they happen, not derived by `pending`;
+- a club member number (clubs have no member number of their own yet).
 
 ## The share link on the web
 
@@ -164,34 +196,64 @@ A share link is `/s/<token>` on the public site (`apps/web/app/(next)/s/[token]`
   URL: `/s/<token>/card?f=link` (1200 x 630), `f=square` (1080 x 1080) and
   `f=story` (1080 x 1920). A win is drawn over a still of the powder cloud; a
   loss, a finished season and a place from 4th down have no cloud.
-  The card leads with the club (its monogram on its colour; the snapshot
-  carries no logo yet), says the place in words ("1st place", "3rd place,
-  shared"), sets the team in large type (both partners when the snapshot
-  names them, the team's name on fours and sixes), draws the medal, and
-  signs with the Duna mark and wordmark. The link card stays under 600 KB.
+  The card leads with the club: its logo when the snapshot has one, fetched
+  by the server from Duna Hosting's file storage only and drawn inline (a
+  slow, missing or odd file falls back to the monogram on the club's colour
+  and never breaks the card). It says the place in words ("1st place",
+  "3rd place, shared"), sets the team in large type (both partners when the
+  snapshot names them, the team's name on fours and sixes), draws the medal,
+  and signs with the Duna mark and wordmark. The link card stays under
+  600 KB.
 - `/s/<token>/card.gif` is the moment animated: the cloud blooms and thins to
   nothing once, then rests on the card (600 x 315, under 1 MB). Quiet moments
   have none (404).
+- `/s/<token>/video.mp4` is the same bloom as a short silent video for link
+  previews: H.264 Main, `yuv420p`, 1200 x 630, 30 frames a second, 3.6
+  seconds (2.4 of bloom, 1.2 at rest), no sound track, the index at the
+  front of the file. About 70 to 90 KB. It is drawn from the same frames as
+  the GIF (24 of them, blended up to 30 a second) and encoded by `ffmpeg`
+  (`ffmpeg-static`, shipped only with this route). It is made once per
+  snapshot and kept: in Duna Hosting's file storage when that is set up
+  (under a name keyed with the storage's secret, so the link does not give
+  the file's address away, and the address never leaves the server), in the
+  server's memory otherwise (local work, the demo). The route serves the
+  bytes itself with `Accept-Ranges` and answers byte-range requests (206;
+  416 past the end). Quiet moments have none (404). A link that was turned
+  off answers 410 at once, and its stored files are deleted the next time
+  anything asks for that link; a changed snapshot replaces the file. The web
+  share sheet asks for the video as soon as the link exists, so it is made
+  before the link is pasted anywhere.
 - Tags: Open Graph (title, description, url, site name, two images with size
-  and alt text) and X's `summary_large_image`.
+  and alt text, the still card first) and X's `summary_large_image`. A moment
+  with a cloud adds `og:video`, `og:video:secure_url`, `og:video:type`
+  (`video/mp4`), `og:video:width` and `og:video:height`, and its `og:type` is
+  `video.other` (Discord plays `og:video` only on a `video.*` page); a quiet
+  moment stays `website` with no video. X's `twitter:player:stream` is not
+  set: it needs a player card with an embeddable player page of its own.
 
-### What animates where (checked 5 December 2026)
+### What animates where (5 December 2026)
 
-| Client              | Link preview                                                                                       | A GIF sent as a file     |
-| ------------------- | -------------------------------------------------------------------------------------------------- | ------------------------ |
-| Messages (iMessage) | Still image. Apple documents autoplay only for a direct MP4 in `og:video` (TN3156); not built yet. | Plays                    |
-| WhatsApp            | Still image only (image under 600 KB, per Meta's link preview page).                               | Plays when sent as media |
-| Slack               | Still image from us. Slack publishes no rule; an animated first image is reported to play.         | Plays                    |
-| Discord             | Still image. Discord documents an inline player for a direct MP4 in `og:video`; not built yet.     | Plays                    |
-| X                   | Still image; X uses the first frame of a GIF.                                                      | n/a                      |
-| Facebook, LinkedIn  | Still image.                                                                                       | n/a                      |
+"Documented" is what the client's own vendor publishes. Nothing here has been
+tried in the real apps yet: the tags and the file are checked by
+`tests/e2e/moment-share.spec.ts` and `ffprobe`, the players are not.
 
-So the link always unfurls with the still card, and motion travels as a file:
-the share sheet's "Send the animation" hands the GIF to the system share
-sheet. The one documented way to animate the preview itself (Messages and
-Discord) is a short muted H.264 MP4 in `og:video`. Drawing that on the server
-needs a video encoder, which is a new dependency; it is the next step, not in
-this build.
+| Client              | Link preview                                                                                                                               | A GIF sent as a file     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
+| Messages (iMessage) | Documented to autoplay, muted and looping, a direct MP4 in `og:video` (Apple TN3156). Built to that note; not yet tried in Messages.       | Plays                    |
+| WhatsApp            | Still image only (image under 600 KB, per Meta's link preview page).                                                                       | Plays when sent as media |
+| Slack               | Still image from us. Slack publishes no rule for `og:video`.                                                                               | Plays                    |
+| Discord             | Documented to show an inline player for a direct MP4 in `og:video` on a `video.*` page, the image as poster. Built to that; not yet tried. | Plays                    |
+| X                   | Still image; X uses the first frame of a GIF.                                                                                              | n/a                      |
+| Facebook, LinkedIn  | Still image. Neither documents playing a direct `og:video` file from another site.                                                         | n/a                      |
+
+Apple's limits (TN3156) and where the page stands: page HTML under 1 MB (about
+25 KB), icons, images and video under 10 MB together (the card is under
+600 KB, the video under 100 KB), tags readable without JavaScript and with no
+redirect. A client that ignores video reads the same title, description and
+image as before.
+
+Motion also still travels as a file: the share sheet's "Send the animation"
+hands the GIF to the system share sheet.
 
 ## Where a moment shows
 

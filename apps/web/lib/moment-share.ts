@@ -73,9 +73,11 @@ export function momentShareCard(card: MomentsCard): ShareCard {
 
 /**
  * Who the moment belongs to, as the snapshot names them: the team's name on
- * fours and sixes, otherwise the owner's own side ("Mara Lewis / Jo Park").
- * A partner the snapshot leaves out (not named in public) stays out, and a
- * junior is already first name and initial.
+ * fours and sixes, or the owner with the partners the server named
+ * ("Mara Lewis / Jo Park", `team` on the snapshot). An older snapshot has
+ * only its sides: the owner's own side is read then. A partner the snapshot
+ * leaves out (not named in public) stays out, and a junior is already first
+ * name and initial.
  */
 export function momentCardTeam(card: MomentsCard): string | undefined {
   if (card.team) return card.team;
@@ -116,14 +118,20 @@ export function momentCardKicker(card: MomentsCard): string | undefined {
 
 /**
  * How the card is dressed, from the snapshot alone: the club's colour and
- * monogram, the team in large type, the place in words. The snapshot carries
- * no club logo yet, so the tile is the monogram on the club's colour.
+ * monogram, the team in large type, the place in words. `clubLogo` is the
+ * club's own logo once the server has fetched it (`club.logoUrl` on the
+ * snapshot, see the card routes); without it the tile is the monogram on the
+ * club's colour.
  */
-export function momentCardLook(card: MomentsCard): ShareCardLook {
+export function momentCardLook(
+  card: MomentsCard,
+  clubLogo?: string,
+): ShareCardLook {
   const team = momentCardTeam(card);
   return {
     ...(card.club?.colour ? { clubColour: card.club.colour } : {}),
     ...(card.club?.monogram ? { clubMonogram: card.club.monogram } : {}),
+    ...(clubLogo ? { clubLogo } : {}),
     ...(team ? { team } : {}),
     ...(momentCardKicker(card) ? { kicker: momentCardKicker(card) } : {}),
     ...(card.medal?.shared ? { shared: true } : {}),
@@ -157,4 +165,18 @@ export const MOMENT_ANIMATION = {
   height: 315,
   frames: 18,
   frameMs: 110,
+} as const;
+
+/**
+ * The link preview's video (`og:video`): the same bloom, drawn at the link
+ * card's own size, then resting on the card. `frames` are drawn `sourceFps`
+ * apart and blended up to `fps`; `restSeconds` holds the finished card.
+ */
+export const MOMENT_VIDEO = {
+  width: 1200,
+  height: 630,
+  frames: 24,
+  sourceFps: 10,
+  fps: 30,
+  restSeconds: 1.2,
 } as const;

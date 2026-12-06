@@ -4,7 +4,12 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { cache } from "react";
 import { SiteBrand } from "@/components/site/brand";
-import { momentCardTeam, momentShareCard } from "@/lib/moment-share";
+import {
+  MOMENT_VIDEO,
+  momentCardTeam,
+  momentPowder,
+  momentShareCard,
+} from "@/lib/moment-share";
 import { absolutePublicUrl } from "@/lib/pro-seo";
 import { createPublicCaller } from "@/lib/public-api";
 
@@ -13,8 +18,11 @@ import { createPublicCaller } from "@/lib/public-api";
  * link the person made and can revoke. It shows the card and the same facts
  * in words, nothing else, and a way in to Duna. It is never indexed, and its
  * tags are complete so the link unfurls in Messages, WhatsApp, Slack, X,
- * Facebook and LinkedIn. Junior and hidden-player rules were applied by the
- * server when the link was made; this page reads only that snapshot.
+ * Facebook and LinkedIn. A moment with a powder cloud also offers a short
+ * silent video (`og:video`), which Messages and Discord document playing in
+ * the preview; every other client keeps the still card, which stays the
+ * first image. Junior and hidden-player rules were applied by the server
+ * when the link was made; this page reads only that snapshot.
  */
 const loadShare = cache(async (token: string) => {
   const requestHeaders = await headers();
@@ -48,13 +56,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = [card.club?.name, drawn.detail]
     .filter(Boolean)
     .join(" · ");
+  // A quiet moment (a loss, a place from 4th down) has no cloud to animate.
+  const video = momentPowder(card) !== undefined;
   return {
     title: card.headline,
     description,
     robots: NO_INDEX,
     alternates: { canonical: url },
     openGraph: {
-      type: "website",
+      // Discord plays `og:video` only on a `video.*` page; the others read
+      // the title, description and image the same either way.
+      type: video ? "video.other" : "website",
       siteName: "Duna",
       title: card.headline,
       description,
@@ -75,6 +87,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
           type: "image/png",
         },
       ],
+      ...(video
+        ? {
+            videos: [
+              {
+                url: `${url}/video.mp4`,
+                secureUrl: `${url}/video.mp4`,
+                type: "video/mp4",
+                width: MOMENT_VIDEO.width,
+                height: MOMENT_VIDEO.height,
+              },
+            ],
+          }
+        : {}),
     },
     twitter: {
       card: "summary_large_image",
@@ -154,7 +179,7 @@ export default async function SharedMomentPage({ params }: Props) {
           >
             {card.headline}
           </h1>
-          {team && !card.sides?.length ? (
+          {team && !card.sides?.length && !card.headline.includes(team) ? (
             <p className="td-shared-moment__detail">{team}</p>
           ) : null}
           {facts.length ? (

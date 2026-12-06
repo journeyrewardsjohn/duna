@@ -15,6 +15,13 @@ const nextConfig = {
     "@duna/league-engine",
     "@duna/scheduling",
   ],
+  // The video encoder for a shared moment's link preview is a program, not
+  // a module: it is left outside the bundle and shipped with the one route
+  // that runs it (app/(next)/s/[token]/video.mp4), never with the others.
+  serverExternalPackages: ["ffmpeg-static"],
+  outputFileTracingIncludes: {
+    "/s/\\[token\\]/video.mp4": ["./node_modules/ffmpeg-static/ffmpeg"],
+  },
   experimental: {
     optimizePackageImports: ["lucide-react"],
     // The web app's root layout lives in a route group, app/(next)

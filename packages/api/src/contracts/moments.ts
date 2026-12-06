@@ -225,12 +225,20 @@ export const momentsCardSchema = z
         name: z.string(),
         colour: hex.optional(),
         monogram: z.string().max(4).optional(),
+        /** The club's square logo for a dark ground, when it has one. */
+        logoUrl: z.url({ protocol: /^https$/ }).optional(),
       })
       .strict()
       .optional(),
     event: z.string().optional(),
     division: z.string().optional(),
+    /**
+     * Who the moment belongs to, in large type: the team's name on fours and
+     * sixes, or the owner and their named partners ("Mara Lewis / Jo Park").
+     */
     team: z.string().optional(),
+    /** The owner's partners who are named in public (a junior: short name). */
+    partners: z.array(z.string()).max(5).optional(),
     dateLabel: z.string(),
     /** The calendar day, `YYYY-MM-DD`. */
     occurredOn: z.iso.date(),

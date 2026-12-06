@@ -121,7 +121,8 @@ describe("moments in demo mode", () => {
     const caller = api();
     const link = await caller.player.moments.share.create({ key: wonKey });
     expect(link.path).toBe(`/s/${link.token}`);
-    expect(link.card.headline).toBe("Mara Lewis won");
+    expect(link.card.headline).toBe("Mara Lewis / Theo Park won");
+    expect(link.card.partners).toEqual(["Theo Park"]);
     expect(link.card.rating).toBeUndefined();
     await expect(
       caller.player.moments.share.create({ key: wonKey }),

@@ -476,7 +476,16 @@ function MomentShare({
     if (!link) return;
     let current = true;
     void fetch(`${link.path}/card.gif`, { method: "HEAD" })
-      .then((response) => current && setAnimated(response.ok))
+      .then((response) => {
+        if (current) setAnimated(response.ok);
+        // Have the link preview's video made before the link is pasted
+        // anywhere: a preview does not wait long for it.
+        if (response.ok) {
+          void fetch(`${link.path}/video.mp4`, { method: "HEAD" }).catch(
+            () => undefined,
+          );
+        }
+      })
       .catch(() => undefined);
     return () => {
       current = false;

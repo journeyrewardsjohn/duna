@@ -46,6 +46,13 @@ export interface MomentsCardFacts {
   readonly event?: string;
   readonly division?: string;
   readonly team?: string;
+  /**
+   * The owner's partners, for a moment with no `sides` (a final place). With
+   * `sides`, the partners are the rest of the owner's side.
+   */
+  readonly partners?: readonly MomentsCardPerson[];
+  /** The club's square logo for a dark ground: an absolute https address. */
+  readonly clubLogoUrl?: string;
   /** The owner's side first. */
   readonly sides?: readonly [MomentsCardSideFacts, MomentsCardSideFacts];
   readonly rating?: { readonly value: number; readonly delta?: number };
@@ -102,13 +109,24 @@ function dateLabel(occurredAt: string): string {
   }).format(new Date(occurredAt));
 }
 
+/** The kinds a pair earns together: the headline names both. */
+const TOGETHER: ReadonlySet<MomentsMoment["kind"]> = new Set([
+  "match-won",
+  "match-lost",
+  "division-won",
+  "placed",
+  "advanced",
+  "league-won",
+]);
+
 function headline(
   moment: MomentsMoment,
   facts: MomentsCardFacts,
   who: string,
 ): string {
-  const teamLeads = (facts.teamSize ?? 2) > 2 && facts.team;
-  const subject = teamLeads ? facts.team! : who;
+  // `facts.team` here is what the card shows: the team's name on fours and
+  // sixes, or the owner with their named partners.
+  const subject = facts.team ?? who;
   switch (moment.kind) {
     case "match-won":
       return `${subject} won`;
@@ -166,7 +184,24 @@ export function momentsBuildCard(
   const ownSideJunior =
     junior ||
     (facts.sides?.[0].people.some((person) => person.isMinor) ?? false);
-  const team = teamFormat && !ownSideJunior ? facts.team : undefined;
+  const teamName = teamFormat && !ownSideJunior ? facts.team : undefined;
+  // Partners: the rest of the owner's side, only those already named in
+  // public (a junior as first name and initial). On fours and sixes the
+  // team's name stands for everyone.
+  const partners =
+    teamFormat || !TOGETHER.has(moment.kind)
+      ? []
+      : (
+          facts.sides?.[0].people.filter((person) => person !== facts.owner) ??
+          facts.partners ??
+          []
+        )
+          .filter((person) => person !== facts.owner && person.publiclyNamed)
+          .map(momentsCardName)
+          .filter(Boolean);
+  const team =
+    teamName ??
+    (partners.length > 0 ? [who, ...partners].join(" / ") : undefined);
 
   const sides = facts.sides?.map((side, index) => {
     const own = index === 0;
@@ -184,6 +219,11 @@ export function momentsBuildCard(
       };
     }
     const anyJunior = side.people.some((person) => person.isMinor);
+    // The owner leads their own side.
+    if (own)
+      named.sort(
+        (a, b) => Number(b === facts.owner) - Number(a === facts.owner),
+      );
     return {
       // A team with a junior on it is named from the short names.
       ...(side.teamName && !anyJunior ? { name: side.teamName } : {}),
@@ -227,12 +267,16 @@ export function momentsBuildCard(
             ...(moment.organization.monogram
               ? { monogram: moment.organization.monogram }
               : {}),
+            ...(facts.clubLogoUrl?.startsWith("https://")
+              ? { logoUrl: facts.clubLogoUrl }
+              : {}),
           },
         }
       : {}),
     ...(facts.event ? { event: facts.event } : {}),
     ...(facts.division ? { division: facts.division } : {}),
     ...(team ? { team } : {}),
+    ...(partners.length > 0 ? { partners } : {}),
     dateLabel: dateLabel(moment.occurredAt),
     occurredOn: moment.occurredAt.slice(0, 10),
     ...(sides ? { sides } : {}),

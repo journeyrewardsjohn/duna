@@ -109,10 +109,12 @@ describe("moments share card: a match", () => {
     const card = momentsBuildCard(won, matchFacts(), off);
     expect(card).toEqual({
       kind: "match-won",
-      headline: "Mara Lewis won",
+      headline: "Mara Lewis / Theo Park won",
       club: { name: "Sunset Beach Club", colour: "#1F6F78", monogram: "SB" },
       event: "Sunset Open",
       division: "Women's Open",
+      team: "Mara Lewis / Theo Park",
+      partners: ["Theo Park"],
       dateLabel: "Dec 5, 2026",
       occurredOn: "2026-12-05",
       sides: [
@@ -128,7 +130,8 @@ describe("moments share card: a match", () => {
         },
       ],
       seePath: "/events/sunset-open",
-      accessibilityLabel: "Mara Lewis won. Sunset Open, Women's Open",
+      accessibilityLabel:
+        "Mara Lewis / Theo Park won. Sunset Open, Women's Open",
     });
     expect(momentsCardSchema.parse(card)).toEqual(card);
   });
@@ -186,6 +189,8 @@ describe("moments share card: a match", () => {
       off,
     );
     expect(card.sides![0]!.people).toEqual([{ name: "Mara Lewis" }]);
+    expect(card.headline).toBe("Mara Lewis won");
+    expect(card.team).toBeUndefined();
     expect(text(card)).not.toContain("Theo");
   });
 
@@ -223,9 +228,9 @@ describe("moments share card: a junior", () => {
 
   it("is first name and last initial, with no rating even when asked", () => {
     const card = momentsBuildCard(won, facts, { ...off, showRating: true });
-    expect(card.headline).toBe("Mia L. won");
+    expect(card.headline).toBe("Mia L. / Zoe P. won");
     expect(card.accessibilityLabel).toBe(
-      "Mia L. won. Sunset Open, Women's Open",
+      "Mia L. / Zoe P. won. Sunset Open, Women's Open",
     );
     expect(card.sides![0]!.people).toEqual([
       { name: "Mia L." },
@@ -237,7 +242,8 @@ describe("moments share card: a junior", () => {
     ]);
     expect(card.rating).toBeUndefined();
     expect(text(card)).not.toMatch(/Lewisson|Parkson|Limson|Brookson|4\.62/);
-    expect(card.team).toBeUndefined();
+    expect(card.team).toBe("Mia L. / Zoe P.");
+    expect(card.partners).toEqual(["Zoe P."]);
   });
 
   it("has no photo, avatar or image field at all", () => {
@@ -369,8 +375,61 @@ describe("moments share card: places, rating, membership", () => {
       marks: ["Semi-finalist"],
     });
     expect(text(card)).not.toMatch(/\$|400|prize/i);
-    // A doubles "team" is two people's names: it is not repeated on the card.
+    // With no partner named, a doubles place is the owner's alone.
     expect(card.team).toBeUndefined();
+    expect(card.partners).toBeUndefined();
+  });
+
+  it('names a public partner beside the owner: "Noa Williams / Sam Rivera won"', () => {
+    const card = momentsBuildCard(
+      placed(1),
+      { ...facts, partners: [adult("Sam Rivera")] },
+      off,
+    );
+    expect(card.headline).toBe("Noa Williams / Sam Rivera won");
+    expect(card.team).toBe("Noa Williams / Sam Rivera");
+    expect(card.partners).toEqual(["Sam Rivera"]);
+    expect(card.accessibilityLabel).toBe(
+      "Noa Williams / Sam Rivera won. Sunset Open, Women's Open, 1st place",
+    );
+    const third = momentsBuildCard(
+      placed(3, true),
+      { ...facts, partners: [junior("Sam", "Riverason")] },
+      off,
+    );
+    expect(third.headline).toBe("Noa Williams / Sam R. finished 3rd, shared");
+    expect(text(third)).not.toContain("Riverason");
+  });
+
+  it("leaves a hidden or unnamed partner off a place", () => {
+    const card = momentsBuildCard(
+      placed(1),
+      { ...facts, partners: [adult("Sam Rivera", false)] },
+      off,
+    );
+    expect(card.headline).toBe("Noa Williams won");
+    expect(card.partners).toBeUndefined();
+    expect(text(card)).not.toContain("Sam");
+  });
+
+  it("carries the club's logo only as an https address", () => {
+    const logo = "https://files.duna.test/brand/logo-square-dark.png";
+    expect(
+      momentsBuildCard(placed(1), { ...facts, clubLogoUrl: logo }, off).club,
+    ).toEqual({ ...club, id: undefined, logoUrl: logo });
+    expect(
+      momentsBuildCard(
+        placed(1),
+        { ...facts, clubLogoUrl: "data:image/png;base64,AAAA" },
+        off,
+      ).club?.logoUrl,
+    ).toBeUndefined();
+    expect(() =>
+      momentsCardSchema.parse({
+        ...momentsBuildCard(placed(1), facts, off),
+        club: { name: "Sunset Beach Club", logoUrl: "http://x.test/a.png" },
+      }),
+    ).toThrow();
   });
 
   it("never carries money, credits or health, whatever the moment says", () => {

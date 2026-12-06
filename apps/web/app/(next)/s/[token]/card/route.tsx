@@ -8,6 +8,7 @@ import {
   momentTone,
 } from "@/lib/moment-share";
 import { createPublicCallerFromRequest } from "@/lib/public-api";
+import { momentClubLogo } from "../club-logo";
 import { momentCardFonts } from "../fonts";
 
 export const runtime = "nodejs";
@@ -38,7 +39,10 @@ export async function GET(
     <ShareCardArt
       card={momentShareCard(share.card)}
       format={format}
-      look={momentCardLook(share.card)}
+      look={momentCardLook(
+        share.card,
+        await momentClubLogo(share.card.club?.logoUrl),
+      )}
       powder={momentPowder(share.card)}
       tone={momentTone(share.card)}
     />,

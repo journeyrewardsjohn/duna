@@ -1,15 +1,7 @@
-import { ShareCardArt } from "@duna/ui/tideline/share-card";
-import { ImageResponse } from "next/og";
 import sharp from "sharp";
-import {
-  MOMENT_ANIMATION,
-  momentCardLook,
-  momentPowder,
-  momentShareCard,
-  momentTone,
-} from "@/lib/moment-share";
+import { MOMENT_ANIMATION, momentPowder } from "@/lib/moment-share";
 import { createPublicCallerFromRequest } from "@/lib/public-api";
-import { momentCardFonts } from "../fonts";
+import { momentFrames } from "../frames";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -41,26 +33,7 @@ export async function GET(
   if (momentPowder(share.card) === undefined) return none(404);
 
   const { width, height, frames, frameMs } = MOMENT_ANIMATION;
-  const card = momentShareCard(share.card);
-  const tone = momentTone(share.card);
-  const look = momentCardLook(share.card);
-  const fonts = await momentCardFonts();
-  const raw: Buffer[] = [];
-  // One at a time: the frames share the renderer and the route stays light.
-  for (let frame = 0; frame < frames; frame += 1) {
-    const png = await new ImageResponse(
-      <ShareCardArt
-        card={card}
-        format="link"
-        look={look}
-        powder={frame / (frames - 1)}
-        scale={width / 1200}
-        tone={tone}
-      />,
-      { width, height, fonts },
-    ).arrayBuffer();
-    raw.push(await sharp(Buffer.from(png)).ensureAlpha().raw().toBuffer());
-  }
+  const raw = await momentFrames(share.card, MOMENT_ANIMATION);
   const gif = await sharp(Buffer.concat(raw), {
     raw: { width, height: height * frames, channels: 4, pageHeight: height },
   })

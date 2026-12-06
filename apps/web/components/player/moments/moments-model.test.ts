@@ -239,6 +239,31 @@ describe("the shared card", () => {
     expect(look).not.toMatch(/rating|\$|logo/i);
   });
 
+  it("sets a place's partners in large type, as the server named them", () => {
+    const place = {
+      ...card,
+      sides: undefined,
+      team: "Mara Lewis / Theo Park",
+      partners: ["Theo Park"],
+    };
+    expect(momentCardLook(place)).toMatchObject({
+      team: "Mara Lewis / Theo Park",
+      kicker: "1st place",
+    });
+  });
+
+  it("draws the club's logo only once the server has fetched it", () => {
+    const withLogo = {
+      ...card,
+      club: { ...card.club, logoUrl: "https://files.duna.test/logo.png" },
+    };
+    // The snapshot's address is never handed to the renderer as it is.
+    expect(momentCardLook(withLogo).clubLogo).toBeUndefined();
+    expect(
+      momentCardLook(withLogo, "data:image/png;base64,AAAA").clubLogo,
+    ).toBe("data:image/png;base64,AAAA");
+  });
+
   it("has a cloud for a win and none for a quiet moment or a plain place", () => {
     expect(momentPowder(card)).toBeGreaterThan(0);
     expect(momentPowder({ ...card, kind: "match-lost" })).toBeUndefined();

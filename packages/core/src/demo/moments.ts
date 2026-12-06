@@ -70,6 +70,8 @@ export interface DemoMomentFacts {
   readonly event?: string;
   readonly division?: string;
   readonly team?: string;
+  /** The owner's partners, for a final place (no `sides`). */
+  readonly partners?: readonly DemoCardPerson[];
   readonly sides?: readonly [DemoCardSide, DemoCardSide];
   readonly rating?: { readonly value: number; readonly delta?: number };
   readonly memberNumber?: string;
@@ -168,6 +170,7 @@ const PLAYER: readonly Entry[] = [
       event: EVENT,
       division: "Mixed Open",
       team: "Mara Lewis / Theo Park",
+      partners: [theo],
       seePath: `${EVENT_PATH}/results`,
     },
   },
@@ -257,6 +260,7 @@ const PLAYER: readonly Entry[] = [
       event: "Pier Classic",
       division: "Mixed A",
       team: "Mara Lewis / Theo Park",
+      partners: [theo],
       seePath: "/events/pier-classic/results",
     },
   },

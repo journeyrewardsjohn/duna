@@ -789,6 +789,8 @@ const STAFF_SUBJECT = {
 export function momentsForStaff(input: {
   readonly kind: keyof typeof STAFF_SUBJECT;
   readonly id: string;
+  /** Tells apart moments about the same thing: the whole number reached. */
+  readonly step?: string;
   readonly title: string;
   readonly detail?: string;
   readonly occurredAt: string;
@@ -797,7 +799,7 @@ export function momentsForStaff(input: {
 }): MomentsMoment[] {
   return [
     moment({
-      key: `${input.kind}:${input.id}`,
+      key: `${input.kind}:${input.id}${input.step ? `:${input.step}` : ""}`,
       kind: input.kind,
       title: input.title,
       detail: input.detail ?? "",

@@ -4,9 +4,13 @@
  * once-only ledger, the medal shelf and share links.
  *
  * Derived from real data here: confirmed matches (won / lost, first match,
- * weekly streaks), final placings, rating history, a club membership
- * starting and a finished training program; for staff a filled session, the
- * club's first paid booking, a published event and confirmed results.
+ * weekly streaks), final placings (with the "Pool winner" mark from Duna
+ * Live's own standings), getting out of pool play or into a named round,
+ * rating history, a club membership starting, a finished training program,
+ * a training team made (once its reveal was opened), a team entry becoming
+ * complete and a settled pick that came in; for staff a filled session, the
+ * club's first paid booking, a published event, confirmed results and a
+ * whole number crossed by an adult the coach has on a published team.
  * Everything else exists in demo mode only until its source is wired (the
  * list is in docs/product/moments.md): nothing is invented here.
  */
@@ -34,15 +38,23 @@ import {
   organizations,
   outcomeShares,
   people,
+  predictionMarkets,
+  predictionPositions,
   programs,
   rallyEvents,
   ratingEvents,
   registrations,
   sessions,
+  teamEntries,
   teamMembers,
   teams,
   trainingProgramParticipants,
   trainingPrograms,
+  trainingTeamCoaches,
+  trainingTeamPlayers,
+  trainingTeamResults,
+  trainingTeams,
+  trainingTeamSets,
   venues,
 } from "@duna/db";
 import {
@@ -51,6 +63,7 @@ import {
   type MatchFormat,
   type ScoreEvent,
 } from "@duna/league-engine";
+import { clubLogoSet, resolveClubLogo } from "@duna/tideline-core";
 import {
   and,
   asc,
@@ -75,6 +88,9 @@ import {
   type MomentsSurface,
 } from "../../contracts/moments";
 import { moneyVisibilityFor } from "../../money-visibility";
+import { loadLiveEvent } from "../live/load";
+import { matchLabel, resolveDivision, standingResult } from "../live/model";
+import type { LiveEvent } from "../live/types";
 import {
   momentsBuildCard,
   momentsShareOptions,
@@ -87,6 +103,8 @@ import {
   MOMENTS_WINDOW_DAYS,
   momentsActiveWeeks,
   momentsDedupe,
+  momentsForAdvance,
+  momentsForEveryday,
   momentsForFirstMatch,
   momentsForMatch,
   momentsForMembershipJoined,
@@ -95,6 +113,7 @@ import {
   momentsForRatingHistory,
   momentsForStaff,
   momentsForStreak,
+  momentsForTeamMade,
   momentsMetalFor,
   momentsMonogram,
   momentsPlaceLabel,
@@ -211,6 +230,101 @@ async function loadOrganizations(
       ];
     }),
   );
+}
+
+/**
+ * The club's square logo for a dark ground, for a share card. Only an
+ * absolute https address is ever put on a card.
+ */
+async function loadClubLogoUrl(
+  organizationId: string | undefined,
+): Promise<string | undefined> {
+  if (!organizationId) return undefined;
+  const [theme] = await getDatabase()
+    .select({
+      logos: organizationThemes.logoSet,
+      logoUrl: organizationThemes.logoUrl,
+      markUrl: organizationThemes.markUrl,
+      logoLightUrl: organizationThemes.logoLightUrl,
+      logoDarkUrl: organizationThemes.logoDarkUrl,
+    })
+    .from(organizationThemes)
+    .where(eq(organizationThemes.organizationId, organizationId))
+    .limit(1);
+  const url = resolveClubLogo(clubLogoSet(theme), {
+    shape: "square",
+    ground: "dark",
+  })?.entry.url;
+  return url?.startsWith("https://") ? url : undefined;
+}
+
+/** People who asked to be hidden from event search. */
+async function hiddenPeople(
+  personIds: readonly string[],
+): Promise<Set<string>> {
+  if (personIds.length === 0) return new Set();
+  const rows = await getDatabase()
+    .select({ personId: livePersonSettings.personId })
+    .from(livePersonSettings)
+    .where(
+      and(
+        inArray(livePersonSettings.personId, [...personIds]),
+        eq(livePersonSettings.hideFromEventSearch, true),
+      ),
+    );
+  return new Set(rows.map((row) => row.personId));
+}
+
+/**
+ * Already named in public: an active adult with a public profile, or anyone
+ * a published event's own pages name, unless they hid themselves from event
+ * search.
+ */
+function publiclyNamed(
+  person: PersonRow,
+  now: Date,
+  context: {
+    readonly hidden: ReadonlySet<string>;
+    readonly publicEvent: boolean;
+  },
+): boolean {
+  return (
+    person.status === "active" &&
+    !context.hidden.has(person.id) &&
+    ((!isJunior(person, now) && person.profileVisibility === "public") ||
+      context.publicEvent)
+  );
+}
+
+/** The other people on these teams, by team: a share card's partners. */
+async function partnersOf(input: {
+  readonly ownerId: string;
+  readonly teamIds: readonly string[];
+}): Promise<{
+  readonly byTeam: ReadonlyMap<string, readonly PersonRow[]>;
+  readonly hidden: ReadonlySet<string>;
+}> {
+  const teamIds = [...new Set(input.teamIds)];
+  if (teamIds.length === 0) return { byTeam: new Map(), hidden: new Set() };
+  const memberRows = await getDatabase()
+    .select({ teamId: teamMembers.teamId, personId: teamMembers.personId })
+    .from(teamMembers)
+    .where(inArray(teamMembers.teamId, teamIds))
+    .orderBy(asc(teamMembers.joinedAt));
+  const others = memberRows.filter((row) => row.personId !== input.ownerId);
+  const personIds = [...new Set(others.map((row) => row.personId))];
+  const [rows, hidden] = await Promise.all([
+    loadPeopleRows(personIds),
+    hiddenPeople(personIds),
+  ]);
+  const personById = new Map(rows.map((row) => [row.id, row]));
+  const byTeam = new Map<string, PersonRow[]>();
+  for (const row of others) {
+    const person = personById.get(row.personId);
+    if (person)
+      byTeam.set(row.teamId, [...(byTeam.get(row.teamId) ?? []), person]);
+  }
+  return { byTeam, hidden };
 }
 
 async function teamIdsOf(personId: string): Promise<string[]> {
@@ -351,17 +465,9 @@ async function deriveMatches(input: {
         : Promise.resolve([]),
     ]);
   const personIds = [...new Set(memberRows.map((row) => row.personId))];
-  const [peopleRows, hiddenRows, organizationById] = await Promise.all([
+  const [peopleRows, hidden, organizationById] = await Promise.all([
     loadPeopleRows(personIds),
-    database
-      .select({ personId: livePersonSettings.personId })
-      .from(livePersonSettings)
-      .where(
-        and(
-          inArray(livePersonSettings.personId, personIds),
-          eq(livePersonSettings.hideFromEventSearch, true),
-        ),
-      ),
+    hiddenPeople(personIds),
     loadOrganizations(
       contextRows.flatMap((row) =>
         row.organizationId ? [row.organizationId] : [],
@@ -369,7 +475,6 @@ async function deriveMatches(input: {
     ),
   ]);
   const personById = new Map(peopleRows.map((row) => [row.id, row]));
-  const hidden = new Set(hiddenRows.map((row) => row.personId));
   const teamById = new Map(teamRows.map((row) => [row.id, row]));
   const contextByDivision = new Map(
     contextRows.map((row) => [row.divisionId, row]),
@@ -434,12 +539,7 @@ async function deriveMatches(input: {
       context?.divisionTeamSize ??
       Math.max(ownPeople.length, 1);
     const named = (person: PersonRow) =>
-      person.status === "active" &&
-      !hidden.has(person.id) &&
-      ((!isJunior(person, input.now) &&
-        person.profileVisibility === "public") ||
-        // Named on the published event's own public draw and results.
-        publicEvent);
+      publiclyNamed(person, input.now, { hidden, publicEvent });
     const ratingBefore = (person: PersonRow) =>
       numberOf(
         ratingRows.find(
@@ -674,7 +774,7 @@ async function derivePlacings(input: {
   if (wanted.length === 0) return [];
   const database = getDatabase();
   const divisionIds = [...new Set(wanted.map((row) => row.divisionId))];
-  const [fieldRows, bracketRows, awardRows, organizationById] =
+  const [fieldRows, bracketRows, awardRows, organizationById, events, mates] =
     await Promise.all([
       database
         .select({
@@ -721,6 +821,11 @@ async function derivePlacings(input: {
           row.organizationId ? [row.organizationId] : [],
         ),
       ),
+      loadLiveEvents(wanted.map((row) => row.sessionId)),
+      partnersOf({
+        ownerId: input.owner.id,
+        teamIds: wanted.map((row) => row.teamId),
+      }),
     ]);
   const formatOf = new Map<string, string>();
   for (const row of bracketRows) {
@@ -753,6 +858,11 @@ async function derivePlacings(input: {
       team: row.team,
       ...(fieldSize ? { fieldSize } : {}),
       reached: reachedRound(formatOf.get(row.divisionId), row.place),
+      poolWinner: wonPool(
+        events.get(row.sessionId),
+        row.divisionId,
+        row.teamId,
+      ),
       personalBest:
         earlier.length > 0 && earlier.every((other) => other.place > row.place),
       ...(award && award.amountMinor > 0
@@ -775,7 +885,252 @@ async function derivePlacings(input: {
       event: row.event,
       division: row.division,
       team: row.team,
+      partners: (mates.byTeam.get(row.teamId) ?? []).map((person) =>
+        cardPerson(
+          person,
+          input.now,
+          publiclyNamed(person, input.now, {
+            hidden: mates.hidden,
+            publicEvent,
+          }),
+        ),
+      ),
       seePath: publicEvent ? `/events/${row.slug}/results` : "/",
+    };
+    return moments.map((moment) => ({ moment, facts }));
+  });
+}
+
+// --- Duna Live: pools and rounds ------------------------------------------------------
+
+/** At most this many events are resolved for one person at a time. */
+const LIVE_EVENT_LIMIT = 3;
+
+/** The published draw of each event, as Duna Live itself resolves it. */
+async function loadLiveEvents(
+  sessionIds: readonly string[],
+): Promise<Map<string, LiveEvent>> {
+  const unique = [...new Set(sessionIds)].slice(0, LIVE_EVENT_LIMIT);
+  const events = await Promise.all(
+    unique.map((sessionId) => loadLiveEvent({ sessionId }, "published")),
+  );
+  return new Map(
+    events.flatMap((event) => (event ? [[event.session.id, event]] : [])),
+  );
+}
+
+/**
+ * First in a finished pool, by the same standings and tie-breaks the event
+ * shows. A single round-robin table is not a pool: its winner won the
+ * division.
+ */
+function wonPool(
+  event: LiveEvent | undefined,
+  divisionId: string,
+  teamId: string,
+): boolean {
+  const division = event?.divisions.find((item) => item.id === divisionId);
+  if (!division || Object.keys(division.pools).length === 0) return false;
+  const pool = resolveDivision(division).resolved.pools.find((item) =>
+    item.teamIds.includes(teamId),
+  );
+  return Boolean(
+    pool &&
+    pool.key !== "all" &&
+    pool.complete &&
+    pool.standings.find((row) => row.rank === 1)?.teamId === teamId,
+  );
+}
+
+const NAMED_ROUNDS = [
+  { label: /^Final\b/, stage: "final", to: "the final" },
+  { label: /^Semi-final\b/, stage: "semi-final", to: "the semi-finals" },
+  {
+    label: /^Quarter-final\b/,
+    stage: "quarter-final",
+    to: "the quarter-finals",
+  },
+] as const;
+
+/**
+ * Out of pool play, or into a named round, while the team is still in the
+ * event: the furthest step only. Read from Duna Live's own resolution of the
+ * published draw, so a corrected result corrects it. Once results are
+ * confirmed the place speaks instead.
+ */
+async function deriveAdvances(input: {
+  readonly owner: PersonRow;
+  readonly teamIds: readonly string[];
+  readonly now: Date;
+  readonly since: Date;
+  readonly onlyDivisionId?: string;
+}): Promise<MomentsDerived[]> {
+  if (input.teamIds.length === 0) return [];
+  const database = getDatabase();
+  const teamIds = [...input.teamIds];
+  const rows = await database
+    .selectDistinct({
+      sessionId: divisions.sessionId,
+      startsAt: sessions.startsAt,
+    })
+    .from(matches)
+    .innerJoin(divisions, eq(divisions.id, matches.divisionId))
+    .innerJoin(sessions, eq(sessions.id, divisions.sessionId))
+    .innerJoin(liveEventState, eq(liveEventState.sessionId, sessions.id))
+    .where(
+      and(
+        or(
+          inArray(matches.teamAId, teamIds),
+          inArray(matches.teamBId, teamIds),
+        ),
+        isNotNull(matches.bracketId),
+        isNull(liveEventState.resultsConfirmedAt),
+        input.onlyDivisionId
+          ? eq(divisions.id, input.onlyDivisionId)
+          : gte(matches.completedAt, input.since),
+      ),
+    )
+    .orderBy(desc(sessions.startsAt))
+    .limit(LIVE_EVENT_LIMIT);
+  if (rows.length === 0) return [];
+  const events = await loadLiveEvents(rows.map((row) => row.sessionId));
+  const own = new Set(teamIds);
+  const found: {
+    event: LiveEvent;
+    divisionId: string;
+    division: string;
+    teamId: string;
+    team: string;
+    teamSize: number;
+    stage: string;
+    to: string;
+    at: string;
+  }[] = [];
+  for (const event of events.values()) {
+    if (event.resultsConfirmedAt) continue;
+    for (const division of event.divisions) {
+      if (input.onlyDivisionId && division.id !== input.onlyDivisionId)
+        continue;
+      const team = division.teams.find((item) => own.has(item.id));
+      if (!team) continue;
+      const rd = resolveDivision(division);
+      const path = rd.resolved.paths[team.id];
+      // Still in it: a team that is out, or has finished, has its place.
+      if (!path || (path.status !== "playing" && path.status !== "waiting")) {
+        continue;
+      }
+      const knockout = division.matches.filter(
+        (match) => match.bracket === "winners" || match.bracket === "final",
+      );
+      const next = path.upcomingMatchIds
+        .map((logicalId) => rd.byLogical.get(logicalId))
+        .find((match) => match && match.bracket !== "pool");
+      const lastWin = knockout
+        .filter(
+          (match) =>
+            match.completedAt &&
+            standingResult(match)?.winnerTeamId === team.id,
+        )
+        .sort(
+          (a, b) => Date.parse(b.completedAt!) - Date.parse(a.completedAt!),
+        )[0];
+      const round =
+        next && lastWin
+          ? NAMED_ROUNDS.find((item) => item.label.test(matchLabel(rd, next)))
+          : undefined;
+      const common = {
+        event,
+        divisionId: division.id,
+        division: division.name,
+        teamId: team.id,
+        team: team.name,
+        teamSize: team.memberIds.length,
+      };
+      if (round && lastWin?.completedAt) {
+        found.push({ ...common, ...round, at: lastWin.completedAt });
+        continue;
+      }
+      const pool = rd.resolved.pools.find((item) =>
+        item.teamIds.includes(team.id),
+      );
+      if (
+        !pool ||
+        !pool.complete ||
+        pool.outlook[team.id]?.standing !== "advances" ||
+        knockout.length === 0 ||
+        lastWin
+      ) {
+        continue;
+      }
+      const poolTeams = new Set(pool.teamIds);
+      const finished = division.matches
+        .flatMap((match) =>
+          match.bracket === "pool" &&
+          match.completedAt &&
+          match.teamAId &&
+          poolTeams.has(match.teamAId)
+            ? [Date.parse(match.completedAt)]
+            : [],
+        )
+        .sort((a, b) => b - a)[0];
+      if (finished === undefined) continue;
+      found.push({
+        ...common,
+        stage: "bracket",
+        to: "the bracket",
+        at: new Date(finished).toISOString(),
+      });
+    }
+  }
+  if (found.length === 0) return [];
+  const [organizationById, mates] = await Promise.all([
+    loadOrganizations(
+      found.flatMap((item) =>
+        item.event.session.organizationId
+          ? [item.event.session.organizationId]
+          : [],
+      ),
+    ),
+    partnersOf({
+      ownerId: input.owner.id,
+      teamIds: found.map((item) => item.teamId),
+    }),
+  ]);
+  return found.flatMap((item): MomentsDerived[] => {
+    const { session } = item.event;
+    const publicEvent = PUBLIC_SESSION.has(session.status);
+    const moments = momentsForAdvance({
+      divisionId: item.divisionId,
+      to: item.to,
+      stage: item.stage,
+      occurredAt: item.at,
+      event: session.title,
+      division: item.division,
+      organization: session.organizationId
+        ? organizationById.get(session.organizationId)
+        : undefined,
+      ...(publicEvent
+        ? { next: { label: "See the draw", href: `/events/${session.slug}` } }
+        : {}),
+    });
+    const facts: MomentsCardFacts = {
+      owner: cardPerson(input.owner, input.now, publicEvent),
+      confirmed: true,
+      teamSize: item.teamSize,
+      event: session.title,
+      division: item.division,
+      team: item.team,
+      partners: (mates.byTeam.get(item.teamId) ?? []).map((person) =>
+        cardPerson(
+          person,
+          input.now,
+          publiclyNamed(person, input.now, {
+            hidden: mates.hidden,
+            publicEvent,
+          }),
+        ),
+      ),
+      seePath: publicEvent ? `/events/${session.slug}` : "/",
     };
     return moments.map((moment) => ({ moment, facts }));
   });
@@ -935,6 +1290,213 @@ async function derivePrograms(input: {
   );
 }
 
+// --- Teams and picks ----------------------------------------------------------------------
+
+/**
+ * A training team made: told once the person has opened their reveal, so the
+ * moment never gives the result away before it. A withdrawn place is not one.
+ */
+async function deriveTeamsMade(input: {
+  readonly owner: PersonRow;
+  readonly now: Date;
+  readonly since: Date;
+  readonly onlyTeamId?: string;
+}): Promise<MomentsDerived[]> {
+  const database = getDatabase();
+  const rows = await database
+    .select({
+      teamId: trainingTeams.id,
+      team: trainingTeams.name,
+      program: trainingPrograms.title,
+      organizationId: trainingTeamResults.organizationId,
+      openedAt: trainingTeamResults.openedAt,
+    })
+    .from(trainingTeamResults)
+    .innerJoin(trainingTeams, eq(trainingTeams.id, trainingTeamResults.teamId))
+    .innerJoin(
+      trainingTeamSets,
+      eq(trainingTeamSets.id, trainingTeamResults.setId),
+    )
+    .innerJoin(
+      trainingPrograms,
+      eq(trainingPrograms.id, trainingTeamSets.programId),
+    )
+    .where(
+      and(
+        eq(trainingTeamResults.personId, input.owner.id),
+        eq(trainingTeamResults.outcome, "made"),
+        eq(trainingTeamResults.visible, true),
+        isNull(trainingTeamResults.withdrawnAt),
+        isNotNull(trainingTeamResults.openedAt),
+        eq(trainingTeamSets.status, "published"),
+        input.onlyTeamId
+          ? eq(trainingTeams.id, input.onlyTeamId)
+          : gte(trainingTeamResults.openedAt, input.since),
+      ),
+    );
+  if (rows.length === 0) return [];
+  const [organizationById, sizeRows] = await Promise.all([
+    loadOrganizations(rows.map((row) => row.organizationId)),
+    database
+      .select({
+        teamId: trainingTeamPlayers.teamId,
+        players: sql<number>`count(*)::int`,
+      })
+      .from(trainingTeamPlayers)
+      .where(
+        inArray(
+          trainingTeamPlayers.teamId,
+          rows.map((row) => row.teamId),
+        ),
+      )
+      .groupBy(trainingTeamPlayers.teamId),
+  ]);
+  return rows.flatMap((row) =>
+    !row.openedAt
+      ? []
+      : momentsForTeamMade({
+          teamId: row.teamId,
+          team: row.team,
+          program: row.program,
+          occurredAt: iso(row.openedAt),
+          organization: organizationById.get(row.organizationId),
+        }).map((moment) => ({
+          moment,
+          facts: {
+            owner: cardPerson(input.owner, input.now, false),
+            confirmed: true,
+            teamSize:
+              sizeRows.find((size) => size.teamId === row.teamId)?.players ?? 1,
+            team: row.team,
+            seePath: "/",
+          },
+        })),
+  );
+}
+
+/**
+ * A team entry that became complete: every place claimed and settled, at the
+ * time the entry itself recorded. Never for a solo entry. Nothing about what
+ * anyone paid is read or said.
+ */
+async function deriveTeamsComplete(input: {
+  readonly owner: PersonRow;
+  readonly now: Date;
+  readonly since: Date;
+}): Promise<MomentsDerived[]> {
+  const rows = await getDatabase()
+    .select({
+      id: teamEntries.id,
+      size: teamEntries.expectedTeamSize,
+      completedAt: teamEntries.claimedAt,
+      team: teams.name,
+      event: sessions.title,
+      slug: sessions.slug,
+      sessionStatus: sessions.status,
+      organizationId: organizationOfSession,
+    })
+    .from(teamEntries)
+    .innerJoin(registrations, eq(registrations.id, teamEntries.registrationId))
+    .innerJoin(sessions, eq(sessions.id, registrations.sessionId))
+    .leftJoin(teams, eq(teams.id, teamEntries.teamId))
+    .leftJoin(programs, eq(sessions.programId, programs.id))
+    .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
+    .leftJoin(venues, eq(sessions.venueId, venues.id))
+    .where(
+      and(
+        inArray(teamEntries.status, ["ready", "confirmed"]),
+        sql`${teamEntries.expectedTeamSize} >= 2`,
+        gte(teamEntries.claimedAt, input.since),
+        or(
+          eq(teamEntries.payingPersonId, input.owner.id),
+          eq(teamEntries.partnerPersonId, input.owner.id),
+          sql`${teamEntries.roster} @> ${JSON.stringify([{ personId: input.owner.id, status: "claimed" }])}::jsonb`,
+        ),
+      ),
+    );
+  if (rows.length === 0) return [];
+  const organizationById = await loadOrganizations(
+    rows.flatMap((row) => (row.organizationId ? [row.organizationId] : [])),
+  );
+  return rows.flatMap((row) =>
+    !row.completedAt
+      ? []
+      : momentsForEveryday({
+          kind: "team-complete",
+          id: row.id,
+          title: "Your team is complete",
+          detail:
+            row.size === 2
+              ? `You and your partner are in for ${row.event}.`
+              : `${row.team ?? "Your team"} has all ${row.size} players for ${row.event}.`,
+          occurredAt: iso(row.completedAt),
+          organization: row.organizationId
+            ? organizationById.get(row.organizationId)
+            : undefined,
+          ...(PUBLIC_SESSION.has(row.sessionStatus)
+            ? { next: { label: "See the event", href: `/events/${row.slug}` } }
+            : {}),
+        }).map((moment) => ({
+          moment,
+          facts: {
+            owner: cardPerson(input.owner, input.now, false),
+            confirmed: true,
+            seePath: "/",
+          },
+        })),
+  );
+}
+
+/**
+ * A pick that came in: a settled market the person held the winning side
+ * of. The market's own title is the only thing said; never credits won.
+ */
+async function derivePicksWon(input: {
+  readonly owner: PersonRow;
+  readonly now: Date;
+  readonly since: Date;
+}): Promise<MomentsDerived[]> {
+  if (isJunior(input.owner, input.now)) return [];
+  const rows = await getDatabase()
+    .selectDistinct({
+      marketId: predictionMarkets.id,
+      title: predictionMarkets.title,
+      settledAt: predictionMarkets.settledAt,
+    })
+    .from(predictionPositions)
+    .innerJoin(
+      predictionMarkets,
+      eq(predictionMarkets.id, predictionPositions.marketId),
+    )
+    .where(
+      and(
+        eq(predictionPositions.personId, input.owner.id),
+        eq(predictionPositions.status, "won"),
+        eq(predictionMarkets.status, "settled"),
+        sql`${predictionPositions.side} = ${predictionMarkets.resolvedSide}`,
+        gte(predictionMarkets.settledAt, input.since),
+      ),
+    );
+  return rows.flatMap((row) =>
+    !row.settledAt
+      ? []
+      : momentsForEveryday({
+          kind: "pick-won",
+          id: row.marketId,
+          title: "Your pick won",
+          detail: row.title,
+          occurredAt: iso(row.settledAt),
+        }).map((moment) => ({
+          moment,
+          facts: {
+            owner: cardPerson(input.owner, input.now, false),
+            confirmed: true,
+            seePath: "/",
+          },
+        })),
+  );
+}
+
 // --- A person's moments -------------------------------------------------------------------
 
 async function requirePerson(personId: string): Promise<PersonRow> {
@@ -964,6 +1526,10 @@ export async function derivePlayerMoments(input: {
     deriveMemberships(base),
     derivePrograms(base),
     deriveStreak({ owner, teamIds, now: input.now }),
+    deriveAdvances({ ...base, teamIds }),
+    deriveTeamsMade(base),
+    deriveTeamsComplete(base),
+    derivePicksWon(base),
   ]);
   const derived = groups.flat();
   const kept = new Set(
@@ -1011,6 +1577,16 @@ export async function derivePlayerMoment(input: {
   } else if (kind === "program-finished") {
     if (!uuid) return undefined;
     derived = await derivePrograms({ ...base, onlyProgramId: uuid });
+  } else if (kind === "advanced") {
+    if (!uuid) return undefined;
+    derived = await deriveAdvances({
+      ...base,
+      teamIds: await teamIdsOf(owner.id),
+      onlyDivisionId: uuid,
+    });
+  } else if (kind === "team-made") {
+    if (!uuid) return undefined;
+    derived = await deriveTeamsMade({ ...base, onlyTeamId: uuid });
   } else if (kind === "streak") {
     derived = await deriveStreak({
       owner,
@@ -1100,6 +1676,97 @@ export function momentsStaffViewer(actor: Pick<ApiActor, "scopes">) {
 }
 
 /**
+ * A whole number crossed by an adult on a published training team this
+ * person coaches: a note, by the same rule the player's own milestone uses
+ * (once per number, ever). A junior's rating is never sent to anyone.
+ */
+async function coachedMilestones(input: {
+  readonly coachId: string;
+  readonly organizationId: string;
+  readonly now: Date;
+  readonly since: Date;
+  readonly organization?: MomentsOrganization;
+}): Promise<MomentsMoment[]> {
+  const database = getDatabase();
+  const display = (
+    column: typeof ratingEvents.after | typeof ratingEvents.before,
+  ) => sql`floor((${column}->>'display')::numeric)`;
+  const crossed = await database
+    .selectDistinct({ personId: ratingEvents.personId })
+    .from(trainingTeamCoaches)
+    .innerJoin(trainingTeams, eq(trainingTeams.id, trainingTeamCoaches.teamId))
+    .innerJoin(trainingTeamSets, eq(trainingTeamSets.id, trainingTeams.setId))
+    .innerJoin(
+      trainingTeamPlayers,
+      eq(trainingTeamPlayers.teamId, trainingTeams.id),
+    )
+    .innerJoin(
+      ratingEvents,
+      eq(ratingEvents.personId, trainingTeamPlayers.personId),
+    )
+    .where(
+      and(
+        eq(trainingTeamCoaches.personId, input.coachId),
+        eq(trainingTeams.organizationId, input.organizationId),
+        eq(trainingTeamSets.status, "published"),
+        eq(ratingEvents.discipline, "beach-2s"),
+        gte(ratingEvents.createdAt, input.since),
+        sql`${display(ratingEvents.after)} > ${display(ratingEvents.before)}`,
+      ),
+    )
+    .limit(20);
+  if (crossed.length === 0) return [];
+  const personIds = crossed.map((row) => row.personId);
+  const [peopleRows, historyRows] = await Promise.all([
+    loadPeopleRows(personIds),
+    database
+      .select({
+        personId: ratingEvents.personId,
+        createdAt: ratingEvents.createdAt,
+        before: ratingEvents.before,
+        after: ratingEvents.after,
+      })
+      .from(ratingEvents)
+      .where(
+        and(
+          inArray(ratingEvents.personId, personIds),
+          eq(ratingEvents.discipline, "beach-2s"),
+        ),
+      )
+      .orderBy(asc(ratingEvents.sequence)),
+  ]);
+  return peopleRows.flatMap((person) => {
+    if (person.status !== "active" || isJunior(person, input.now)) return [];
+    const events = historyRows.flatMap((row) => {
+      const before = numberOf(row.before.display);
+      const after = numberOf(row.after.display);
+      return row.personId !== person.id ||
+        before === undefined ||
+        after === undefined
+        ? []
+        : [{ at: iso(row.createdAt), before, after }];
+    });
+    return momentsForRatingHistory(events, {
+      personId: person.id,
+      isJunior: false,
+    }).flatMap((milestone) => {
+      const whole = /^rating-milestone:whole:(\d+)$/.exec(milestone.key)?.[1];
+      return whole && Date.parse(milestone.occurredAt) >= input.since.getTime()
+        ? momentsForStaff({
+            kind: "player-rating-milestone",
+            id: person.id,
+            step: whole,
+            title: `${person.displayName} reached ${whole}.0`,
+            detail: "A player you coach crossed a whole number.",
+            occurredAt: milestone.occurredAt,
+            organization: input.organization,
+          })
+        : [];
+    });
+  });
+}
+
+/**
  * Staff moments for one club. A person who manages sessions
  * (`sessions:write`) sees the club's; anyone else (a coach) only the
  * sessions and events they run or created. No amount is ever returned; the
@@ -1119,99 +1786,111 @@ export async function loadStaffPending(input: {
         eq(sessions.createdByPersonId, input.actor.personId),
       );
   const inClub = sql`${organizationOfSession} = ${input.organizationId}`;
-  const [organizationById, filledRows, publishedRows, finishedRows, firstPaid] =
-    await Promise.all([
-      loadOrganizations([input.organizationId]),
-      database
-        .select({
-          id: sessions.id,
-          title: sessions.title,
-          capacity: sessions.capacity,
-          booked: sql<number>`count(${registrations.id})::int`,
-          filledAt: sql<string>`max(${registrations.createdAt})`,
-        })
-        .from(sessions)
-        .leftJoin(programs, eq(programs.id, sessions.programId))
-        .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
-        .leftJoin(venues, eq(sessions.venueId, venues.id))
-        .innerJoin(
-          registrations,
-          and(
-            eq(registrations.sessionId, sessions.id),
-            inArray(registrations.status, ["confirmed", "checked-in"]),
-          ),
-        )
-        .where(
-          and(
-            inClub,
-            mineOnly,
-            gte(sessions.endsAt, since),
-            inArray(sessions.status, [
-              "published",
-              "registration-open",
-              "live",
-              "completed",
-            ]),
-          ),
-        )
-        .groupBy(sessions.id, sessions.title, sessions.capacity)
-        .having(sql`count(${registrations.id}) >= ${sessions.capacity}`),
-      database
-        .select({
-          id: sessions.id,
-          title: sessions.title,
-          slug: sessions.slug,
-          publishedAt: sessions.publishedAt,
-        })
-        .from(sessions)
-        .leftJoin(programs, eq(programs.id, sessions.programId))
-        .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
-        .leftJoin(venues, eq(sessions.venueId, venues.id))
-        .where(
-          and(
-            inClub,
-            mineOnly,
-            // A competition: an event with at least one division.
-            sql`EXISTS (SELECT 1 FROM ${divisions} WHERE ${divisions.sessionId} = ${sessions.id})`,
-            gte(sessions.publishedAt, since),
-            inArray(sessions.status, [
-              "published",
-              "registration-open",
-              "live",
-              "completed",
-            ]),
-          ),
+  const [
+    organizationById,
+    filledRows,
+    publishedRows,
+    finishedRows,
+    firstPaid,
+    milestones,
+  ] = await Promise.all([
+    loadOrganizations([input.organizationId]),
+    database
+      .select({
+        id: sessions.id,
+        title: sessions.title,
+        capacity: sessions.capacity,
+        booked: sql<number>`count(${registrations.id})::int`,
+        filledAt: sql<string>`max(${registrations.createdAt})`,
+      })
+      .from(sessions)
+      .leftJoin(programs, eq(programs.id, sessions.programId))
+      .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
+      .leftJoin(venues, eq(sessions.venueId, venues.id))
+      .innerJoin(
+        registrations,
+        and(
+          eq(registrations.sessionId, sessions.id),
+          inArray(registrations.status, ["confirmed", "checked-in"]),
         ),
-      database
-        .select({
-          id: sessions.id,
-          title: sessions.title,
-          confirmedAt: liveEventState.resultsConfirmedAt,
-        })
-        .from(liveEventState)
-        .innerJoin(sessions, eq(sessions.id, liveEventState.sessionId))
-        .leftJoin(programs, eq(programs.id, sessions.programId))
-        .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
-        .leftJoin(venues, eq(sessions.venueId, venues.id))
-        .where(
-          and(inClub, mineOnly, gte(liveEventState.resultsConfirmedAt, since)),
+      )
+      .where(
+        and(
+          inClub,
+          mineOnly,
+          gte(sessions.endsAt, since),
+          inArray(sessions.status, [
+            "published",
+            "registration-open",
+            "live",
+            "completed",
+          ]),
         ),
-      momentsStaffViewer(input.actor).paidState
-        ? database
-            .select({ id: orders.id, createdAt: orders.createdAt })
-            .from(orders)
-            .where(
-              and(
-                eq(orders.organizationId, input.organizationId),
-                inArray(orders.status, ["paid", "partially-refunded"]),
-                sql`${orders.totalMinor} > 0`,
-                sql`EXISTS (SELECT 1 FROM ${orderItems} WHERE ${orderItems.orderId} = ${orders.id} AND ${orderItems.kind} = 'booking')`,
-              ),
-            )
-            .orderBy(asc(orders.createdAt))
-            .limit(1)
-        : Promise.resolve([]),
-    ]);
+      )
+      .groupBy(sessions.id, sessions.title, sessions.capacity)
+      .having(sql`count(${registrations.id}) >= ${sessions.capacity}`),
+    database
+      .select({
+        id: sessions.id,
+        title: sessions.title,
+        slug: sessions.slug,
+        publishedAt: sessions.publishedAt,
+      })
+      .from(sessions)
+      .leftJoin(programs, eq(programs.id, sessions.programId))
+      .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
+      .leftJoin(venues, eq(sessions.venueId, venues.id))
+      .where(
+        and(
+          inClub,
+          mineOnly,
+          // A competition: an event with at least one division.
+          sql`EXISTS (SELECT 1 FROM ${divisions} WHERE ${divisions.sessionId} = ${sessions.id})`,
+          gte(sessions.publishedAt, since),
+          inArray(sessions.status, [
+            "published",
+            "registration-open",
+            "live",
+            "completed",
+          ]),
+        ),
+      ),
+    database
+      .select({
+        id: sessions.id,
+        title: sessions.title,
+        confirmedAt: liveEventState.resultsConfirmedAt,
+      })
+      .from(liveEventState)
+      .innerJoin(sessions, eq(sessions.id, liveEventState.sessionId))
+      .leftJoin(programs, eq(programs.id, sessions.programId))
+      .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
+      .leftJoin(venues, eq(sessions.venueId, venues.id))
+      .where(
+        and(inClub, mineOnly, gte(liveEventState.resultsConfirmedAt, since)),
+      ),
+    momentsStaffViewer(input.actor).paidState
+      ? database
+          .select({ id: orders.id, createdAt: orders.createdAt })
+          .from(orders)
+          .where(
+            and(
+              eq(orders.organizationId, input.organizationId),
+              inArray(orders.status, ["paid", "partially-refunded"]),
+              sql`${orders.totalMinor} > 0`,
+              sql`EXISTS (SELECT 1 FROM ${orderItems} WHERE ${orderItems.orderId} = ${orders.id} AND ${orderItems.kind} = 'booking')`,
+            ),
+          )
+          .orderBy(asc(orders.createdAt))
+          .limit(1)
+      : Promise.resolve([]),
+    coachedMilestones({
+      coachId: input.actor.personId,
+      organizationId: input.organizationId,
+      now: input.now,
+      since,
+    }),
+  ]);
   const organization = organizationById.get(input.organizationId);
   const moments = [
     ...filledRows.flatMap((row) => {
@@ -1262,6 +1941,9 @@ export async function loadStaffPending(input: {
         occurredAt: iso(row.createdAt),
         organization,
       }),
+    ),
+    ...milestones.map((item) =>
+      organization ? { ...item, organization } : item,
     ),
   ];
   const seen = await seenKeys(
@@ -1450,7 +2132,12 @@ export async function createShare(
   });
   if (refusal) throw new MomentsError("FORBIDDEN", REFUSAL_COPY[refusal]);
   const options = momentsShareOptions(input);
-  const card = momentsBuildCard(derived.moment, derived.facts, options);
+  const clubLogoUrl = await loadClubLogoUrl(derived.moment.organization?.id);
+  const card = momentsBuildCard(
+    derived.moment,
+    { ...derived.facts, ...(clubLogoUrl ? { clubLogoUrl } : {}) },
+    options,
+  );
   const database = getDatabase();
   const existing = await activeShare(ownerId, input.key);
   if (existing) {
