@@ -86,7 +86,7 @@ test("a press outside the actions skips it; a press on Share does not", async ({
   const sheet = page.getByRole("dialog", { name: "Share" });
   await expect(sheet).toBeVisible();
   await expect(
-    sheet.getByRole("img", { name: /Mara Lewis won/ }),
+    sheet.getByRole("img", { name: /Mara Lewis \/ Theo Park won/ }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
