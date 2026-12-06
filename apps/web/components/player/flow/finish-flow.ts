@@ -36,8 +36,3 @@ export function finishFlowTarget(
   if (to.pathname === from.pathname && to.search === from.search) return;
   return to.href;
 }
-
-/** Leave a finished flow for `href`: it takes this page's place in history. */
-export function finishFlowTo(href: string) {
-  window.location.replace(href);
-}
