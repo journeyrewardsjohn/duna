@@ -22,6 +22,13 @@ describe("HQ public routes", () => {
     expect(isPublicHqRoute("/api/cron/workflows/other")).toBe(false);
   });
 
+  it("lets the bearer-protected Duna Pay crons reach their route handlers", () => {
+    expect(isPublicHqRoute("/api/cron/money-payouts")).toBe(true);
+    expect(isPublicHqRoute("/api/cron/money-payouts/other")).toBe(false);
+    expect(isPublicHqRoute("/api/cron/money-reconciliation")).toBe(true);
+    expect(isPublicHqRoute("/api/cron/money-reconciliation/other")).toBe(false);
+  });
+
   it("keeps unrelated API routes behind WorkOS", () => {
     expect(isPublicHqRoute("/api/media/upload")).toBe(false);
     expect(isPublicHqRoute("/api/places/details")).toBe(false);
