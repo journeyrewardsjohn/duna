@@ -595,6 +595,8 @@ export async function executeWaiver(input: {
         acknowledgedSections: [...new Set(input.acknowledgedSectionIds)],
       });
       await sendTransactionalEmail({
+        organizationId: organization.id,
+        personId: signer.id,
         to: signer.email,
         subject: `Your signed copy: ${version.title}`,
         text: `Attached is your signed waiver receipt for ${subject.displayName}. Duna recorded the exact version, typed-name signature, acknowledgement time, and validity period. Keep this copy for your records.`,

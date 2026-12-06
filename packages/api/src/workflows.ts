@@ -687,11 +687,14 @@ async function sendMembershipRenewalReminder(
     currency: row.tier.currency,
   }).format(row.tier.priceMinor / 100);
   const result = await sendTransactionalEmail({
+    organizationId: row.organization.id,
+    personId: row.person.id,
     to: row.person.email,
     subject: `${row.organization.name} membership renewal reminder`,
     text: `${row.tier.name} is scheduled to renew on ${formatted} for ${amount}. You can review the accepted policy or cancel online in Duna before renewal.`,
     idempotencyKey: `membership-renewal:${membershipId}:${targetAt}`,
   });
+  if (result.skipped) return;
   if (!result.sent) {
     throw new Error(
       result.reason ?? "Membership renewal reminder could not be delivered.",
@@ -739,11 +742,14 @@ async function sendMembershipPolicyAcknowledgment(
   )[0];
   if (!row?.email) return;
   const result = await sendTransactionalEmail({
+    organizationId: row.acceptance.organizationId,
+    personId: row.acceptance.personId,
     to: row.email,
     subject: `${row.organizationName} membership confirmation`,
     text: `${row.itemTitle}\n\nTerms you accepted:\n${row.acceptance.disclosureText}\n\nManage or cancel online: https://duna.coach/app/wallet#memberships\n\nPolicy version: ${row.acceptance.policyVersion}\nAccepted: ${row.acceptance.acceptedAt.toISOString()}`,
     idempotencyKey: `membership-policy-acknowledgment:${acceptanceId}`,
   });
+  if (result.skipped) return;
   if (!result.sent) {
     throw new Error(
       result.reason ?? "Membership confirmation could not be delivered.",

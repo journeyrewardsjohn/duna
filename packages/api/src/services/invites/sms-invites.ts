@@ -30,6 +30,7 @@ import {
 } from "@duna/db";
 import { log } from "@duna/observability";
 import { and, desc, eq, gt, inArray, notInArray, sql } from "drizzle-orm";
+import { DEMO_SKIP_REASON, isDemoOrganization } from "../../demo-workspaces";
 import { invitesDemo } from "@duna/core/demo/invites";
 import { currentAgeBand } from "../../age-band";
 import { canonicalJson } from "../../canonical";
@@ -570,6 +571,19 @@ export async function sendInviteSms(input: {
         state: "skipped",
         ...(recipient.block ? { reason: recipient.block } : {}),
       });
+      continue;
+    }
+    if (await isDemoOrganization(subject.organizationId)) {
+      const [updated] = await database
+        .update(inviteSmsMessages)
+        .set({
+          status: "blocked",
+          blockReason: DEMO_SKIP_REASON,
+          updatedAt: input.now,
+        })
+        .where(eq(inviteSmsMessages.id, row.id))
+        .returning();
+      results.push(statusOf(updated ?? row));
       continue;
     }
     const [senderLimit, destinationLimit] = await Promise.all([

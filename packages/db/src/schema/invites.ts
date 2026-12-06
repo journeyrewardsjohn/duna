@@ -64,6 +64,8 @@ export const inviteSmsBlockReasons = [
   "already-invited",
   "own-number",
   "not-on-invitation",
+  // The invitation belongs to a demo club, which never sends.
+  "demo",
 ] as const;
 
 export const smsSuppressionSources = [

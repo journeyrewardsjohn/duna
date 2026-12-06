@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shell/page-header";
 export const metadata = { title: "Feature flags" };
 
 /**
- * Feature flags and the demo dataset. Platform administrators read them;
+ * Feature flags. Platform administrators read them;
  * the API lets only a Super Admin change one (`canManage`), and checks
  * again on every call. The role is decided on the server before anything
  * is read.
@@ -17,12 +17,11 @@ export default async function FeatureFlagsPage() {
   const gate = adminGate(access, "platform");
   if (gate) return gate;
   const loaded = await adminRead("featureFlags", async (caller) => {
-    const [collection, organizations, demoData] = await Promise.all([
+    const [collection, organizations] = await Promise.all([
       caller.admin.featureFlags(),
       caller.admin.organizations(),
-      caller.admin.demoData(),
     ]);
-    return { collection, organizations, demoData };
+    return { collection, organizations };
   });
   const header = (
     <PageHeader
@@ -43,7 +42,7 @@ export default async function FeatureFlagsPage() {
       </>
     );
   }
-  const { collection, organizations, demoData } = loaded.data;
+  const { collection, organizations } = loaded.data;
   return (
     <>
       {header}
@@ -64,11 +63,7 @@ export default async function FeatureFlagsPage() {
           },
         ]}
       />
-      <FeatureFlags
-        collection={collection}
-        demoData={demoData}
-        organizations={organizations}
-      />
+      <FeatureFlags collection={collection} organizations={organizations} />
     </>
   );
 }

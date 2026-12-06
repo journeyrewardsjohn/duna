@@ -30,6 +30,7 @@ import {
 } from "@duna/core";
 import { log } from "@duna/observability";
 import { and, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { sessionNotInDemoClub } from "../../demo-workspaces";
 import { refundOrganizationOrder } from "../../catalog-service";
 import {
   ParticipationError,
@@ -542,6 +543,7 @@ export async function processDueSubjectParticipation(input: {
           eq(sessions.status, "registration-open"),
         ),
         undecided("session", sql`${sessions.id}`),
+        sessionNotInDemoClub(sessions.id),
       ),
     )
     .limit(limit);
@@ -555,6 +557,7 @@ export async function processDueSubjectParticipation(input: {
         gte(sessions.startsAt, from),
         lte(sessions.startsAt, to),
         undecided("division", sql`${divisions.id}`),
+        sessionNotInDemoClub(sessions.id),
       ),
     )
     .limit(limit);

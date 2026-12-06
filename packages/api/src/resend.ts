@@ -1,3 +1,5 @@
+import { DEMO_SKIP_REASON, isSuppressedRecipient } from "./demo-workspaces";
+
 const RESEND_API_BASE = "https://api.resend.com";
 
 function apiKey(): string | undefined {
@@ -17,6 +19,8 @@ export interface TransactionalEmailResult {
   readonly sent: boolean;
   readonly messageId?: string;
   readonly reason?: string;
+  /** Set when nothing was sent on purpose: a demo club or demo person. */
+  readonly skipped?: typeof DEMO_SKIP_REASON;
 }
 
 export async function sendTransactionalEmail(input: {
@@ -25,12 +29,30 @@ export async function sendTransactionalEmail(input: {
   readonly text: string;
   readonly idempotencyKey: string;
   readonly replyTo?: string;
+  /** The club the email is sent for; a demo club never sends. */
+  readonly organizationId?: string | null;
+  /** The recipient, when known; a demo person is never emailed. */
+  readonly personId?: string | null;
   readonly attachments?: readonly {
     readonly filename: string;
     /** Base64 content, as required by Resend's email attachment API. */
     readonly content: string;
   }[];
 }): Promise<TransactionalEmailResult> {
+  if (
+    await isSuppressedRecipient({
+      organizationId: input.organizationId,
+      personId: input.personId,
+      email: input.to,
+    })
+  ) {
+    return {
+      configured: isResendConfigured(),
+      sent: false,
+      skipped: DEMO_SKIP_REASON,
+      reason: "Demo clubs never send email.",
+    };
+  }
   const key = apiKey();
   const from = fromAddress();
   if (!key || !from) {

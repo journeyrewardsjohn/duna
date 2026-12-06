@@ -83,6 +83,12 @@ import {
   sql,
 } from "drizzle-orm";
 import {
+  DEMO_PAYMENT_SIMULATED_MESSAGE,
+  isDemoOrganization,
+  isSimulatedDemoOrder,
+  publicTenantCondition,
+} from "./demo-workspaces";
+import {
   recordPendingRefund,
   requestRecordedRefund,
 } from "./automatic-refunds";
@@ -2180,6 +2186,7 @@ export async function loadPublicOrganizationStorefront(
     paymentsReady: Boolean(
       organization.stripeAccountId && organization.stripeChargesEnabled,
     ),
+    ...(organization.demoKind ? { demo: true } : {}),
     theme,
     catalog: itemRows.map((item) => {
       const deliveryConfiguration = parseSessionDeliveryConfiguration(
@@ -2520,7 +2527,7 @@ export async function loadPublicCatalogRecommendations(input: {
         isNull(organizations.systemKey),
         or(
           eq(organizations.id, organization.id),
-          eq(catalogItems.type, input.type),
+          and(eq(catalogItems.type, input.type), publicTenantCondition()),
         ),
       ),
     );
@@ -2874,9 +2881,11 @@ export async function loadPublicCoaches(
     .where(
       and(
         eq(organizationStaffProfiles.active, true),
+        // A club's own page lists its coaches; every other list is
+        // discovery and leaves out system and demo clubs.
         input.organizationSlug
           ? eq(organizations.slug, input.organizationSlug)
-          : undefined,
+          : publicTenantCondition(),
         input.handle ? eq(people.handle, input.handle) : undefined,
       ),
     )
@@ -5138,6 +5147,8 @@ async function ensureCatalogStripeResources(input: {
     (price) => price.paymentKind === "card" && price.active,
   );
   if (cardPrices.length === 0) return;
+  // A demo club's card prices stay in Duna: checkout simulates the payment.
+  if (await isDemoOrganization(input.organizationId)) return;
   if (!isStripeConfigured()) {
     throw new Error(
       "Card payments are not configured in this environment, so card pricing cannot be published.",
@@ -8397,6 +8408,52 @@ export async function refundOrganizationOrder(input: {
           journalId: grant.sourceJournalId,
         }),
         reason: input.reason,
+        traceId: input.requestId,
+        ipAddress: input.ipAddress,
+        createdAt: input.now,
+      }),
+    ]);
+    return { id: refundId, entity: "refund", status: "succeeded" };
+  }
+  if (await isSimulatedDemoOrder(order.id)) {
+    // A demo club's refund is simulated too: recorded, never sent to Stripe.
+    await database.batch([
+      database.insert(refundRecords).values({
+        id: refundId,
+        organizationId,
+        orderId: order.id,
+        disposition: "original-payment",
+        amountMinor: input.amountMinor,
+        currency: order.currency,
+        reason: input.reason,
+        status: "succeeded",
+        initiatedByPersonId: input.actor.personId,
+      }),
+      database
+        .update(orders)
+        .set({ status: nextOrderStatus, updatedAt: input.now })
+        .where(eq(orders.id, order.id)),
+      nextOrderStatus === "refunded" && fulfillment
+        ? database
+            .update(catalogFulfillments)
+            .set({ status: "refunded", updatedAt: input.now })
+            .where(eq(catalogFulfillments.id, fulfillment.id))
+        : database
+            .update(catalogFulfillments)
+            .set({ updatedAt: input.now })
+            .where(sql`false`),
+      database.insert(auditLog).values({
+        organizationId,
+        actorPersonId: input.actor.personId,
+        actorType: "person",
+        action: "order.refund_simulated",
+        entityType: "refund",
+        entityId: refundId,
+        afterHash: stableHash({
+          orderId: order.id,
+          amountMinor: input.amountMinor,
+        }),
+        reason: `${DEMO_PAYMENT_SIMULATED_MESSAGE}. ${input.reason}`,
         traceId: input.requestId,
         ipAddress: input.ipAddress,
         createdAt: input.now,

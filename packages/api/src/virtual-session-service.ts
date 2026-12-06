@@ -12,6 +12,7 @@ import {
 } from "@duna/db";
 import { SignJWT, importPKCS8 } from "jose";
 import { and, asc, eq, inArray, lt, or } from "drizzle-orm";
+import { notDemoOrganization } from "./demo-workspaces";
 import { z } from "zod";
 import { stableHash } from "./canonical";
 import { parseSessionDeliveryConfiguration } from "./session-delivery";
@@ -930,13 +931,17 @@ export async function processVirtualSessionDeliveries(
     .select()
     .from(virtualSessionMeetings)
     .where(
-      or(
-        eq(virtualSessionMeetings.status, "provisioning"),
-        eq(virtualSessionMeetings.status, "in-progress"),
-        eq(virtualSessionMeetings.status, "awaiting-artifacts"),
-        and(
-          eq(virtualSessionMeetings.status, "scheduled"),
-          lt(virtualSessionMeetings.endsAt, now),
+      and(
+        // A demo club never provisions a meeting (it would invite people).
+        notDemoOrganization(virtualSessionMeetings.organizationId),
+        or(
+          eq(virtualSessionMeetings.status, "provisioning"),
+          eq(virtualSessionMeetings.status, "in-progress"),
+          eq(virtualSessionMeetings.status, "awaiting-artifacts"),
+          and(
+            eq(virtualSessionMeetings.status, "scheduled"),
+            lt(virtualSessionMeetings.endsAt, now),
+          ),
         ),
       ),
     )

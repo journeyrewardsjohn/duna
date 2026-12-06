@@ -1016,6 +1016,7 @@ export async function pushArrivalActivity(input: {
       set: values,
     });
   const published = await publishLiveActivity({
+    organizationId: input.organizationId,
     kind: "coach",
     subjectId: input.target.id,
     contentState: {

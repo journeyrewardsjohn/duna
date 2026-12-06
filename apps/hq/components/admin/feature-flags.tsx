@@ -1,10 +1,6 @@
 "use client";
 
-import type {
-  DemoDataControl,
-  FeatureFlagCollection,
-  FeatureFlagSummary,
-} from "@duna/api";
+import type { FeatureFlagCollection, FeatureFlagSummary } from "@duna/api";
 import type { OrganizationSummary } from "@duna/core";
 import { featureFlagKeys, featureFlagRegistry } from "@duna/core/flags";
 import { report } from "@duna/observability";
@@ -31,12 +27,11 @@ import { PageSection } from "@/components/shell/page-header";
 import { unwrap } from "../setup/setup-result";
 import {
   createFeatureFlagAction,
-  setDemoDataAction,
   updateFeatureFlagAction,
 } from "./admin-actions";
 
 /**
- * Feature flags and the demo dataset (H-LAST-2). Every platform
+ * Feature flags (H-LAST-2). Every platform
  * administrator reads them; only a Super Admin changes them, with a reason
  * that is written to the audit log and a question before anything changes.
  */
@@ -380,129 +375,14 @@ function NewFlag({
   );
 }
 
-// ── The demo dataset ─────────────────────────────────────────────────────────
-
-function DemoData({
-  control,
-  onDone,
-}: {
-  readonly control: DemoDataControl;
-  readonly onDone: () => void;
-}) {
-  const inline = useConfirm({ presentation: "inline" });
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("");
-  const [tried, setTried] = useState(false);
-  if (!control.target) {
-    return (
-      <PageSection id="demo-data" title="Demo data">
-        <EmptyState
-          description="This control appears when the Beach Elite Academy (Demo) organization exists in Duna Database."
-          title="Beach Elite Academy is not connected"
-        />
-      </PageSection>
-    );
-  }
-  const next = !control.enabled;
-  const review = () => {
-    setTried(true);
-    if (reason.trim().length < 10) return;
-    void inline
-      .run({
-        tier: "strong",
-        destructive: !next,
-        title: next
-          ? "Put the demo data into Beach Elite Academy?"
-          : `Remove the demo data (${control.recordCount} rows)?`,
-        description: next
-          ? "Tournaments, divisions, waitlists, league stages, teams, brackets and matches, each labelled Demo, are added to the real QA account."
-          : `Only the ${control.recordCount} rows tagged as this demo dataset are removed. Beach Elite Academy's own records are not touched.`,
-        scope: "Beach Elite Academy (Demo) only",
-        affected: "Nobody is sent a message.",
-        consequence: `${next ? "" : "The removed rows cannot be brought back, only seeded again. "}Your name, the time and this reason go to the audit log: “${reason.trim()}”`,
-        verb: next ? "Put the demo data in" : "Remove the demo data",
-        cancelLabel: "Go back",
-        agentConfirm: `${next ? "Seeds" : "Removes"} the demo dataset in Beach Elite Academy`,
-        perform: async ({ idempotencyKey }) =>
-          unwrap(
-            await setDemoDataAction({ enabled: next, reason, idempotencyKey }),
-          ),
-        success: next ? "The demo data is in" : "The demo data was removed",
-        report: failed("hq.admin.demo_data_failed"),
-      })
-      .then((outcome) => {
-        if (outcome.status !== "done") return;
-        setOpen(false);
-        setReason("");
-        setTried(false);
-        onDone();
-      });
-  };
-  return (
-    <PageSection
-      aside={
-        <Chip tone={control.enabled ? "positive" : "neutral"}>
-          {control.enabled ? "In the account" : "Not in the account"}
-        </Chip>
-      }
-      id="demo-data"
-      title="Demo data"
-    >
-      <p className="adm-quiet">
-        Beach Elite Academy only. Clearly labelled demo tournaments, divisions,
-        waitlists, league stages, teams, brackets and matches in the real QA
-        account: {control.recordCount} rows today.
-      </p>
-      {control.canManage ? (
-        <div className="adm-actions">
-          <Button onClick={() => setOpen(true)} variant="secondary">
-            {control.enabled ? "Remove the demo data" : "Put the demo data in"}
-          </Button>
-        </div>
-      ) : null}
-      <Dialog {...inline.hostProps} onOpenChange={setOpen} open={open}>
-        <DialogContent
-          description="Beach Elite Academy (Demo) only."
-          title={
-            control.enabled ? "Remove the demo data" : "Put the demo data in"
-          }
-        >
-          <ConfirmSlot confirm={inline}>
-            <div className="adm-form">
-              <ReasonFields
-                onReason={setReason}
-                reason={reason}
-                reasonHint={
-                  control.enabled
-                    ? "Why the demo data should be removed. Written to the audit log."
-                    : "Why the demo data should be in the account. Written to the audit log."
-                }
-                tried={tried}
-              />
-              <DialogActions>
-                <DialogClose>Close</DialogClose>
-                <Button onClick={review} variant="primary">
-                  Review
-                </Button>
-              </DialogActions>
-            </div>
-          </ConfirmSlot>
-        </DialogContent>
-      </Dialog>
-    </PageSection>
-  );
-}
-
 // ── The page ─────────────────────────────────────────────────────────────────
 
 export function FeatureFlags({
   collection,
   organizations,
-  demoData,
 }: {
   readonly collection: FeatureFlagCollection;
   readonly organizations: readonly OrganizationSummary[];
-  readonly demoData: DemoDataControl;
 }) {
   const router = useRouter();
   const refresh = () => router.refresh();
@@ -514,7 +394,6 @@ export function FeatureFlags({
           administrator changes one.
         </Notice>
       )}
-      <DemoData control={demoData} onDone={refresh} />
       <PageSection
         aside={
           collection.canManage ? (

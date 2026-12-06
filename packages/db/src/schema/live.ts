@@ -74,6 +74,8 @@ export const liveNotificationSkipReasons = [
   "no-guardian",
   "switched-off",
   "expired",
+  // The event belongs to a demo club, which never sends.
+  "demo",
 ] as const;
 
 export const liveScoreAccessLevels = [

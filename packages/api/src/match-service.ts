@@ -55,6 +55,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { isDemoPerson, sessionNotInDemoClub } from "./demo-workspaces";
 import { report } from "@duna/observability";
 import { stableHash } from "./canonical";
 import type { ApiActor } from "./context";
@@ -2745,6 +2746,10 @@ async function applyVerifiedRatings(input: {
     ...input.participation.teamAIds,
     ...input.participation.teamBIds,
   ];
+  // A match with a demo club's sample player never moves a Sand Rating, so a
+  // real person playing in their demo club keeps their real rating.
+  const demoFlags = await Promise.all(allPersonIds.map(isDemoPerson));
+  if (demoFlags.some(Boolean)) return;
   if (
     input.participation.teamAIds.length !== 2 ||
     input.participation.teamBIds.length !== 2
@@ -3917,6 +3922,7 @@ export async function autoAcceptReportedResults(input: {
     .where(
       and(
         stillReported,
+        sessionNotInDemoClub(sessions.id),
         isNotNull(matches.bracketId),
         lte(matches.completedAt, reportedBefore),
         sql`not exists (

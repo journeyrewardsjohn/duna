@@ -66,6 +66,7 @@ import {
   notExists,
   sql,
 } from "drizzle-orm";
+import { notDemoOrganization } from "../../demo-workspaces";
 import {
   recordPendingRefund,
   requestRecordedRefund,
@@ -225,6 +226,7 @@ export async function queueOwnerSummaries(input: {
         lte(courtBookings.endsAt, input.now),
         gt(sharedBookingTerms.shareDeadlineAt, input.now),
         sql`not exists (select 1 from shared_booking_notices n where n.dedupe_key = 'owner-summary:' || ${sharedBookingTerms.bookingId}::text)`,
+        notDemoOrganization(courtBookings.organizationId),
       ),
     )
     .limit(input.limit ?? 100);
@@ -1366,6 +1368,8 @@ export async function settleDueSharedBookings(input: {
       and(
         eq(courtBookings.status, "confirmed"),
         lte(sharedBookingTerms.shareDeadlineAt, input.now),
+        // Demo clubs never charge or chase a share.
+        notDemoOrganization(courtBookings.organizationId),
         notExists(
           database
             .select({ id: sharedBookingSettlements.id })

@@ -7,6 +7,7 @@ import {
   people,
 } from "@duna/db";
 import { and, eq, inArray, isNull, lt } from "drizzle-orm";
+import { DEMO_SKIP_REASON, isSuppressedRecipient } from "./demo-workspaces";
 import { z } from "zod";
 import type { ApiActor } from "./context";
 import { loadConversation, MessagingError } from "./messaging-service";
@@ -222,6 +223,22 @@ export async function dispatchPhoneReply(id: string) {
     )
     .returning();
   if (!job) return "already-claimed";
+  if (
+    await isSuppressedRecipient({
+      organizationId: job.organizationId,
+      personId: job.recipientPersonId,
+    })
+  ) {
+    await database
+      .update(messagingChannelOutbox)
+      .set({
+        status: "skipped",
+        error: `${DEMO_SKIP_REASON}: demo clubs never send texts.`,
+        updatedAt: new Date(),
+      })
+      .where(eq(messagingChannelOutbox.id, id));
+    return "skipped";
+  }
   try {
     const actor = await currentOperator(job.actorPersonId, job.organizationId);
     const { bindings } = await eligibleBinding(

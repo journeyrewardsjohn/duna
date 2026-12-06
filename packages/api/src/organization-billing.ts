@@ -7,6 +7,10 @@ import {
 } from "@duna/core";
 import { auditLog, getDatabase, organizations, people } from "@duna/db";
 import { eq } from "drizzle-orm";
+import {
+  DEMO_STRIPE_BLOCKED_MESSAGE,
+  isDemoOrganizationRow,
+} from "./demo-workspaces";
 import { stableHash } from "./canonical";
 import type { ApiActor } from "./context";
 import {
@@ -559,6 +563,9 @@ export async function startOrganizationPlanCheckout(input: {
     where: eq(organizations.id, input.actor.organizationId),
   });
   if (!organization) throw new Error("Organization was not found.");
+  if (isDemoOrganizationRow(organization)) {
+    throw new Error(DEMO_STRIPE_BLOCKED_MESSAGE);
+  }
   if (
     organization.stripeSubscriptionId &&
     !["canceled", "cancelled", "incomplete_expired"].includes(

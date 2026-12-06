@@ -53,6 +53,10 @@ import {
   type OrderItemKind,
 } from "@duna/pricing";
 import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import {
+  isDemoOrganizationRow,
+  recordSimulatedDemoPayment,
+} from "./demo-workspaces";
 import { stableHash } from "./canonical";
 import { recordCheckoutFeeQuote } from "./services/fees/quote";
 import { evaluateCatalogSessionParticipation } from "./catalog-participation";
@@ -308,6 +312,11 @@ export interface CatalogCheckoutResult {
   readonly amountMinor: number;
   readonly creditsApplied: number;
   readonly currency: CurrencyCode;
+  /**
+   * A demo club's paid checkout: paid with a simulated payment (method
+   * `demo`), nothing charged. The UI shows "Demo: payment simulated".
+   */
+  readonly demoPaymentSimulated?: true;
 }
 
 export interface CatalogCheckoutStatus {
@@ -1330,7 +1339,9 @@ export async function startCatalogCheckout(input: {
       input.quantity;
   if (
     input.paymentMethod === "card" &&
-    (!row.item.allowCard || !price.stripePriceId)
+    (!row.item.allowCard ||
+      // A demo club's prices are never published to Stripe.
+      (!price.stripePriceId && !isDemoOrganizationRow(row.organization)))
   ) {
     throw new CatalogCheckoutError(
       "PRICE_UNAVAILABLE",
@@ -2019,6 +2030,40 @@ export async function startCatalogCheckout(input: {
       amountMinor: 0,
       creditsApplied: 0,
       currency: orderCurrency,
+    };
+  }
+  if (isDemoOrganizationRow(row.organization) && !heldForMembership) {
+    // A demo club never reaches Stripe: the order is paid by a simulated
+    // payment and fulfilled exactly as a paid one.
+    await recordSimulatedDemoPayment({
+      organizationId: row.organization.id,
+      buyerPersonId: input.actor.personId,
+      currency: orderCurrency,
+      subtotalMinor: priced.subtotalMinor,
+      totalMinor: priced.totalMinor,
+      idempotencyKey: `demo:${orderId}`,
+      existingOrderId: orderId,
+      now: input.now,
+    });
+    await redeemPromoCodeForOrder(orderId, input.now);
+    await fulfillPaidCatalogOrder(orderId, input.now);
+    if (occurrence) {
+      await afterCatalogBookingConfirmed({
+        occurrenceId: occurrence.id,
+        fulfillmentId,
+        now: input.now,
+      });
+    }
+    return {
+      mode: "free",
+      orderId,
+      orderStatus: "paid",
+      paymentMethod: "card",
+      quantity: input.quantity,
+      amountMinor,
+      creditsApplied: 0,
+      currency: orderCurrency,
+      demoPaymentSimulated: true,
     };
   }
   if (

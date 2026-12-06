@@ -129,7 +129,10 @@ export async function generateMetadata({
       images: [{ url: image, alt: title }],
     },
     twitter: { card: "summary_large_image", title, description },
-    robots: { index: true, follow: true },
+    // A demo club's event opens by direct link but is never indexed.
+    robots: event?.demo
+      ? { index: false, follow: false }
+      : { index: true, follow: true },
   };
 }
 

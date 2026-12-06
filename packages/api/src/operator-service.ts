@@ -54,6 +54,7 @@ import {
   type KobCompetitionConfig,
 } from "@duna/core";
 import { and, asc, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { DEMO_STRIPE_BLOCKED_MESSAGE } from "./demo-workspaces";
 import {
   legacyAvailabilityView,
   openCoverageForUnavailability,
@@ -3095,6 +3096,7 @@ export async function createPlayerInvitation(input: {
 
   if (targetPhone) {
     const delivery = await sendTemplateSms({
+      organizationId,
       to: targetPhone,
       templateName:
         process.env.SENT_DM_PLAYER_INVITE_TEMPLATE_NAME ??
@@ -3272,6 +3274,7 @@ export async function createStaffInvitation(input: {
         }
       : deliveryChannel === "email" && invitedEmail
         ? await sendTransactionalEmail({
+            organizationId,
             to: invitedEmail,
             subject: `Join ${organization.name} on Duna`,
             text: [
@@ -3295,6 +3298,7 @@ export async function createStaffInvitation(input: {
           }))
         : invitedPhoneE164
           ? await sendTemplateSms({
+              organizationId,
               to: invitedPhoneE164,
               templateName:
                 process.env.SENT_DM_STAFF_INVITE_TEMPLATE_NAME ??
@@ -7799,6 +7803,12 @@ export async function startStripeOnboarding(input: {
   requireDatabase();
   const organizationId = requireOrganization(input.actor);
   const organization = await organizationRow(organizationId);
+  if (organization.demoKind) {
+    throw new OperatorServiceError(
+      "INVALID_CONFIGURATION",
+      DEMO_STRIPE_BLOCKED_MESSAGE,
+    );
+  }
   const operator = await getDatabase().query.people.findFirst({
     where: eq(people.id, input.actor.personId),
   });

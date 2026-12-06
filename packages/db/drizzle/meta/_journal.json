@@ -1016,6 +1016,13 @@
       "when": 1796523830095,
       "tag": "0144_shared_bookings",
       "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796600676204,
+      "tag": "0145_demo_workspaces",
+      "breakpoints": true
     }
   ]
 }

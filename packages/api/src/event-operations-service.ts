@@ -47,6 +47,7 @@ import {
   type KobCompetitionConfig,
 } from "@duna/league-engine";
 import { and, asc, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { sessionNotInDemoClub } from "./demo-workspaces";
 import { stableHash } from "./canonical";
 import {
   cancelCalendarSession,
@@ -2754,6 +2755,8 @@ export async function reconcileScheduledDivisionSelections(input: {
           "live",
           "weather-hold",
         ]),
+        // The cron never advances a demo club's events.
+        sessionNotInDemoClub(sessions.id),
         sql`(
           (
             ${divisions.settings}->>'seeding' LIKE 'sand-rating%'
@@ -4302,6 +4305,8 @@ export async function publishTournamentLive(
     let delivery: { readonly sent: boolean; readonly messageId?: string };
     if (guest.phoneE164) {
       delivery = await sendTemplateSms({
+        organizationId,
+        personId: guest.personId,
         to: guest.phoneE164,
         templateName:
           process.env.SENT_DM_TOURNAMENT_LIVE_TEMPLATE_NAME ??
@@ -4320,6 +4325,8 @@ export async function publishTournamentLive(
       }));
     } else {
       delivery = await sendTransactionalEmail({
+        organizationId,
+        personId: guest.personId,
         to: guest.email!,
         subject: `${session.title} pools and schedule are live`,
         text: `Hi ${guest.name},\n\n${notificationBody}`,
@@ -4333,6 +4340,8 @@ export async function publishTournamentLive(
     if (!delivery.sent && guest.email && channel === "sms") {
       channel = "email";
       delivery = await sendTransactionalEmail({
+        organizationId,
+        personId: guest.personId,
         to: guest.email,
         subject: `${session.title} pools and schedule are live`,
         text: `Hi ${guest.name},\n\n${notificationBody}`,
@@ -4875,6 +4884,8 @@ export async function addEventPlayerEntry(
     }[] = [];
     if (normalizedPhone) {
       const smsDelivery = await sendTemplateSms({
+        organizationId,
+        personId: person.id,
         to: normalizedPhone,
         templateName:
           process.env.SENT_DM_EVENT_PLAYER_INVITE_TEMPLATE_NAME ??
@@ -4893,6 +4904,8 @@ export async function addEventPlayerEntry(
     }
     if (!deliveryAttempts.some((attempt) => attempt.sent) && normalizedEmail) {
       const emailDelivery = await sendTransactionalEmail({
+        organizationId,
+        personId: person.id,
         to: normalizedEmail,
         subject: `You are registered for ${record.session.title}`,
         text: `Hi ${input.identity.kind === "guest" ? input.identity.givenName.trim() : person.displayName},\n\n${message}`,

@@ -21,6 +21,7 @@ import {
 } from "@duna/db";
 import { log } from "@duna/observability";
 import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { publicTenantCondition } from "../../demo-workspaces";
 import { stableHash } from "../../canonical";
 import type { ApiActor } from "../../context";
 import {
@@ -321,7 +322,7 @@ export async function resolveConnectClient(input: {
   const organization = await database.query.organizations.findFirst({
     where: and(
       eq(organizations.slug, input.organizationSlug),
-      isNull(organizations.systemKey),
+      publicTenantCondition(),
     ),
     columns: { id: true, slug: true, name: true },
   });

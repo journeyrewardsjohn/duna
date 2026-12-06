@@ -33,6 +33,10 @@ import {
   type OrderItemKind,
 } from "@duna/pricing";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
+import {
+  isDemoOrganization,
+  recordSimulatedDemoPayment,
+} from "./demo-workspaces";
 import { stableHash } from "./canonical";
 import { canonicalPublicWebUrl } from "./public-web-url";
 import {
@@ -105,6 +109,12 @@ export interface EventCheckoutResult {
     readonly customerSessionClientSecret: string;
   };
   readonly expiresAt?: string;
+  /**
+   * A demo club's paid checkout: confirmed with a simulated payment (an order
+   * paid with method `demo`), nothing charged. The UI shows "Demo: payment
+   * simulated".
+   */
+  readonly demoPaymentSimulated?: true;
   readonly pricing: {
     readonly subtotalMinor: number;
     readonly feeTotalMinor: number;
@@ -1268,6 +1278,8 @@ async function deliverTeamInvitations(input: {
       try {
         if (email) {
           const result = await sendTransactionalEmail({
+            organizationId: input.organizationId,
+            personId: person?.id,
             to: email,
             subject: `${input.captain.displayName} invited you to ${input.eventTitle}`,
             text: `Hi ${displayName},\n\n${body}\n\nYour team is not complete until every required player has claimed their spot and completed payment.`,
@@ -1280,6 +1292,8 @@ async function deliverTeamInvitations(input: {
           };
         } else if (phone) {
           const result = await sendTemplateSms({
+            organizationId: input.organizationId,
+            personId: person?.id,
             to: phone,
             templateName:
               process.env.SENT_DM_TEAM_INVITE_TEMPLATE_NAME ??
@@ -1569,7 +1583,38 @@ export async function startEventCheckout(input: {
     currency: priced.currency,
   };
 
-  if (priced.totalMinor === 0) {
+  // A demo club never reaches Stripe: a paid checkout completes like a free
+  // one and records a simulated payment.
+  const demoClub =
+    priced.totalMinor > 0 && (await isDemoOrganization(event.organization?.id));
+  const demoPayment = async (orderInput: {
+    readonly existingOrderId?: string;
+    readonly referenceId?: string;
+  }) =>
+    demoClub && event.organization?.id
+      ? recordSimulatedDemoPayment({
+          organizationId: event.organization.id,
+          buyerPersonId: input.actor.personId,
+          currency: priced.currency,
+          subtotalMinor: priced.subtotalMinor,
+          feeTotalMinor,
+          totalMinor: priced.totalMinor,
+          idempotencyKey: input.idempotencyKey,
+          existingOrderId: orderInput.existingOrderId,
+          items: [
+            {
+              kind: itemKind,
+              referenceId: orderInput.referenceId,
+              description: event.title,
+              quantity: itemQuantity,
+              unitAmountMinor,
+            },
+          ],
+          now: input.now,
+        })
+      : undefined;
+  const demoResult = demoClub ? { demoPaymentSimulated: true as const } : {};
+  if (priced.totalMinor === 0 || demoClub) {
     if (event.ticketTypeId) {
       const existingOrder = await database.query.orders.findFirst({
         where: eq(orders.idempotencyKey, input.idempotencyKey),
@@ -1593,6 +1638,7 @@ export async function startEventCheckout(input: {
           fulfillmentStatus: event.approvalRequired
             ? "pending-approval"
             : "confirmed",
+          ...demoResult,
           pricing,
         };
       }
@@ -1604,10 +1650,10 @@ export async function startEventCheckout(input: {
           buyerPersonId: input.actor.personId,
           status: "pending",
           currency: priced.currency,
-          subtotalMinor: 0,
-          feeTotalMinor: 0,
+          subtotalMinor: demoClub ? priced.subtotalMinor : 0,
+          feeTotalMinor: demoClub ? feeTotalMinor : 0,
           taxTotalMinor: 0,
-          totalMinor: 0,
+          totalMinor: demoClub ? priced.totalMinor : 0,
           idempotencyKey: input.idempotencyKey,
           checkoutIpAddress: input.ipAddress,
           checkoutUserAgent: input.userAgent,
@@ -1619,8 +1665,8 @@ export async function startEventCheckout(input: {
           referenceId: event.ticketTypeId,
           description: event.title,
           quantity: itemQuantity,
-          unitAmountMinor: 0,
-          totalAmountMinor: 0,
+          unitAmountMinor: demoClub ? unitAmountMinor : 0,
+          totalAmountMinor: demoClub ? unitAmountMinor * itemQuantity : 0,
         }),
       ]);
       try {
@@ -1654,6 +1700,7 @@ export async function startEventCheckout(input: {
           .where(eq(orders.id, orderId));
         throw error;
       }
+      await demoPayment({ existingOrderId: orderId });
       await recordPolicyAcceptances({
         policies: acceptedPolicies,
         readPolicyIds: input.readPolicyIds ?? [],
@@ -1672,6 +1719,7 @@ export async function startEventCheckout(input: {
         fulfillmentStatus: event.approvalRequired
           ? "pending-approval"
           : "confirmed",
+        ...demoResult,
         pricing,
       };
     }
@@ -1696,11 +1744,22 @@ export async function startEventCheckout(input: {
             requestId: input.requestId,
             ipAddress: input.ipAddress,
             now: input.now,
+            demoPaymentSimulated: demoClub,
           });
     const registrationId =
       "registrationId" in registration
         ? registration.registrationId
         : registration.participantId;
+    const simulated =
+      registration.status === "waitlisted"
+        ? undefined
+        : await demoPayment({ referenceId: registrationId });
+    if (simulated && event.source === "session") {
+      await database
+        .update(registrations)
+        .set({ orderId: simulated.orderId, updatedAt: input.now })
+        .where(eq(registrations.id, registrationId));
+    }
     const savedTeamEntry =
       event.source === "session" &&
       !joiningTeam &&
@@ -1796,6 +1855,9 @@ export async function startEventCheckout(input: {
       registrationId,
       registrationStatus: registration.status,
       teamClaimToken,
+      ...(simulated
+        ? { orderId: simulated.orderId, demoPaymentSimulated: true as const }
+        : {}),
       pricing,
     };
   }

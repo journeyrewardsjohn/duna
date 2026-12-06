@@ -1,0 +1,16 @@
+ALTER TABLE "invite_sms_messages" DROP CONSTRAINT "invite_sms_block_reason_valid";--> statement-breakpoint
+ALTER TABLE "live_notifications" DROP CONSTRAINT "live_notification_skip_reason_valid";--> statement-breakpoint
+ALTER TABLE "organizations" ADD COLUMN "demo_kind" varchar(16);--> statement-breakpoint
+ALTER TABLE "organizations" ADD COLUMN "demo_owner_person_id" uuid;--> statement-breakpoint
+ALTER TABLE "organizations" ADD COLUMN "demo_expires_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "people" ADD COLUMN "demo_organization_id" uuid;--> statement-breakpoint
+ALTER TABLE "organizations" ADD CONSTRAINT "organizations_demo_owner_person_id_people_id_fk" FOREIGN KEY ("demo_owner_person_id") REFERENCES "public"."people"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "people" ADD CONSTRAINT "people_demo_organization_id_organizations_id_fk" FOREIGN KEY ("demo_organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "organization_demo_owner_unique" ON "organizations" USING btree ("demo_owner_person_id") WHERE "organizations"."demo_kind" = 'instance';--> statement-breakpoint
+CREATE INDEX "organization_demo_expires_idx" ON "organizations" USING btree ("demo_expires_at") WHERE "organizations"."demo_kind" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "people_demo_organization_idx" ON "people" USING btree ("demo_organization_id") WHERE "people"."demo_organization_id" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "organizations" ADD CONSTRAINT "organization_demo_kind_valid" CHECK ("organizations"."demo_kind" IS NULL OR "organizations"."demo_kind" = 'instance');--> statement-breakpoint
+ALTER TABLE "organizations" ADD CONSTRAINT "organization_demo_no_stripe" CHECK ("organizations"."demo_kind" IS NULL OR ("organizations"."stripe_account_id" IS NULL AND "organizations"."stripe_billing_customer_id" IS NULL AND "organizations"."stripe_subscription_id" IS NULL AND "organizations"."stripe_charges_enabled" = false));--> statement-breakpoint
+ALTER TABLE "people" ADD CONSTRAINT "people_demo_offline" CHECK ("people"."demo_organization_id" IS NULL OR ("people"."stripe_customer_id" IS NULL AND "people"."phone_e164" IS NULL AND ("people"."email" IS NULL OR lower("people"."email") LIKE '%.invalid') AND "people"."profile_visibility" <> 'public'));--> statement-breakpoint
+ALTER TABLE "invite_sms_messages" ADD CONSTRAINT "invite_sms_block_reason_valid" CHECK ("invite_sms_messages"."block_reason" IS NULL OR "invite_sms_messages"."block_reason" IN ('invalid-number', 'opted-out', 'junior', 'rate-limited', 'already-invited', 'own-number', 'not-on-invitation', 'demo'));--> statement-breakpoint
+ALTER TABLE "live_notifications" ADD CONSTRAINT "live_notification_skip_reason_valid" CHECK ("live_notifications"."skip_reason" IS NULL OR "live_notifications"."skip_reason" IN ('no-account', 'no-device', 'blocked', 'muted', 'quiet-hours', 'no-guardian', 'switched-off', 'expired', 'demo'));

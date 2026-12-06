@@ -210,6 +210,8 @@ export async function refundUnappliedPayment(input: {
   if (payer?.email && status !== "failed") {
     try {
       await sendTransactionalEmail({
+        organizationId: order.organizationId,
+        personId: payer.id,
         to: payer.email,
         subject: "We have refunded your payment",
         text: `${BUYER_WORDS[input.why]}\n\nWe have refunded the full amount to the card you paid with. Refunds usually show within 5 to 10 days. Nothing else is needed from you.`,

@@ -26,6 +26,7 @@ import {
 import { formatMoneyMinor, formatVenueClock } from "@duna/core";
 import { log, report } from "@duna/observability";
 import { and, desc, eq, inArray, isNull, lt, lte, ne, sql } from "drizzle-orm";
+import { isDemoOrganization } from "../../demo-workspaces";
 import {
   sendExpoPushMessages,
   type ExpoPushMessage,
@@ -280,7 +281,7 @@ export async function deliverDueSharedNotices(input: {
         ),
       ),
     );
-  const claimed = await database
+  const claimedRows = await database
     .update(sharedBookingNotices)
     .set({ pushStatus: "sending", updatedAt: input.now })
     .where(
@@ -295,7 +296,8 @@ export async function deliverDueSharedNotices(input: {
       ),
     )
     .returning();
-  if (claimed.length === 0) return { sent: 0, inApp: 0, skipped: 0, failed: 0 };
+  if (claimedRows.length === 0)
+    return { sent: 0, inApp: 0, skipped: 0, failed: 0 };
   const settle = async (
     ids: readonly string[],
     pushStatus: string,
@@ -312,6 +314,19 @@ export async function deliverDueSharedNotices(input: {
         ),
       );
   };
+
+  // A demo club never sends: its notices settle as skipped.
+  const demoNotices = new Set(
+    (
+      await Promise.all(
+        claimedRows.map(async (row) =>
+          (await isDemoOrganization(row.organizationId)) ? row.id : undefined,
+        ),
+      )
+    ).filter((id): id is string => Boolean(id)),
+  );
+  await settle([...demoNotices], "skipped");
+  const claimed = claimedRows.filter((row) => !demoNotices.has(row.id));
 
   // Share reminders are dropped for a player who paid or a booking that ended.
   const reminderRows = claimed.filter(
