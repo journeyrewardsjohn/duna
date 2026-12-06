@@ -15,6 +15,12 @@ import {
   internalPathTarget,
   parsePlayerDeepLink,
 } from "./deep-links";
+import {
+  bookedSessionId,
+  clubPurchaseDestination,
+  flowLanding,
+  registrationDestination,
+} from "./finish-flow";
 import { createRouteMemory } from "./route-memory";
 import { COLD_PARENTS, coldParentProblems, coldPath } from "./route-parents";
 import { ROUTES, type RouteKey } from "./router";
@@ -395,5 +401,103 @@ describe("a match of an event", () => {
       if (match.score?.winnerTeamId)
         expect(view.sides.filter((side) => side.won)).toHaveLength(1);
     }
+  });
+});
+
+describe("a finished flow (finish-flow.ts)", () => {
+  const event = (kind: string) =>
+    ({ id: "e1", slug: "sunset-open", kind }) as unknown as Parameters<
+      typeof registrationDestination
+    >[0];
+
+  it("takes court times off the stack: the booking opens over Home", () => {
+    const landing = flowLanding({ kind: "booking", bookingId: "b1" });
+    const state = run(
+      { type: "open", route: "discover", intent: "book-court" },
+      { type: "open", route: "court", targetId: "v1" },
+      landing.action,
+    );
+    expect(landing.sheet).toEqual({ kind: "booking", bookingId: "b1" });
+    expect(state.tab).toBe("play");
+    expect(keys(state, "find")).toEqual([]);
+    expect(keys(state, "play")).toEqual([]);
+  });
+
+  it("keeps a booked session showing, with Back going Home", () => {
+    const before = run(
+      { type: "open", route: "discover" },
+      { type: "open", route: "session", targetId: "s1" },
+    );
+    const state = shellReducer(
+      before,
+      flowLanding({ kind: "session", occurrenceId: "s1" }).action,
+    );
+    expect(keys(state, "find")).toEqual(["session"]);
+    // The same screen, not a second copy of it.
+    expect(state.stacks.find?.nonce).toBe(before.stacks.find?.nonce);
+    const back = shellReducer(state, { type: "back" });
+    expect(back.tab).toBe("play");
+    expect(keys(back, "find")).toEqual([]);
+  });
+
+  it("lands credits and memberships on the club's wallet card", () => {
+    const state = run(
+      { type: "open", route: "wallet" },
+      { type: "open", route: "messages" },
+      flowLanding({ kind: "wallet", organizationId: "org1" }).action,
+    );
+    expect(state.window).toBeNull();
+    expect(keys(state, "connect")).toEqual(["wallet"]);
+    expect(state.stacks.connect?.targetId).toBe("org1");
+    expect(shellReducer(state, { type: "back" }).tab).toBe("play");
+  });
+
+  it("goes Home when what was bought has no page", () => {
+    const state = run(
+      { type: "open", route: "coaches" },
+      flowLanding(
+        clubPurchaseDestination({
+          item: { type: "service", subtype: "private-lesson", title: "Lesson" },
+          organizationId: "org1",
+        }),
+      ).action,
+    );
+    expect(state.tab).toBe("play");
+    expect(keys(state, "find")).toEqual([]);
+  });
+
+  it("names where each purchase and sign-up ends", () => {
+    expect(
+      clubPurchaseDestination({
+        item: { type: "plan", subtype: "credit-pack", title: "10 credits" },
+        organizationId: "org1",
+      }),
+    ).toEqual({ kind: "wallet", organizationId: "org1" });
+    expect(
+      clubPurchaseDestination({
+        item: { type: "service", subtype: "group-lesson", title: "Clinic" },
+        organizationId: "org1",
+        occurrence: { startsAt: "2026-12-10T18:00:00.000Z" },
+      }),
+    ).toEqual({
+      kind: "booked-session",
+      title: "Clinic",
+      startsAt: "2026-12-10T18:00:00.000Z",
+    });
+    expect(registrationDestination(event("pickup"), { entered: true })).toEqual(
+      { kind: "match", pickupSessionId: "e1" },
+    );
+    expect(
+      registrationDestination(event("tournament"), { entered: true }),
+    ).toEqual({ kind: "event-day", target: "sunset-open" });
+    expect(
+      registrationDestination(event("tournament"), { entered: false }).kind,
+    ).toBe("event");
+    expect(
+      bookedSessionId(
+        [{ id: "b9", title: "Clinic", startsAt: "2026-12-10T18:00:00Z" }],
+        { title: "Clinic", startsAt: "2026-12-10T18:00:00.000Z" },
+      ),
+    ).toBe("b9");
   });
 });

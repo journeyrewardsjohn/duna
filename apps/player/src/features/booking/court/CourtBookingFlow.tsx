@@ -233,6 +233,7 @@ const STEP_TITLES = {
 export function CourtBookingFlow({
   request,
   onClose,
+  onFinished,
   onOpenMatch,
   onPayPlace,
   onViewBooking,
@@ -240,6 +241,14 @@ export function CourtBookingFlow({
 }: {
   readonly request?: CourtFlowRequest;
   readonly onClose: () => void;
+  /**
+   * The confirmation is being left (Done, a swipe down, Back): the booking
+   * is made, so the caller shows it instead of the court times underneath.
+   */
+  readonly onFinished?: (
+    booking: ConfirmedBooking,
+    to: "booking" | "match",
+  ) => void;
   readonly onOpenMatch?: (matchId: string, matchSlug: string) => void;
   /** A new open match: on to the match's own checkout to pay a place. */
   readonly onPayPlace?: (pickupSessionId: string, matchSlug: string) => void;
@@ -255,6 +264,7 @@ export function CourtBookingFlow({
     <Flow
       key={key}
       onClose={onClose}
+      onFinished={onFinished}
       onOpenMatch={onOpenMatch}
       onPayPlace={onPayPlace}
       onViewBooking={onViewBooking}
@@ -266,7 +276,8 @@ export function CourtBookingFlow({
 
 function Flow({
   request,
-  onClose,
+  onClose: onCloseFlow,
+  onFinished,
   onOpenMatch,
   onPayPlace,
   onViewBooking,
@@ -274,6 +285,10 @@ function Flow({
 }: {
   readonly request: CourtFlowRequest;
   readonly onClose: () => void;
+  readonly onFinished?: (
+    booking: ConfirmedBooking,
+    to: "booking" | "match",
+  ) => void;
   readonly onOpenMatch?: (matchId: string, matchSlug: string) => void;
   readonly onPayPlace?: (pickupSessionId: string, matchSlug: string) => void;
   readonly onViewBooking?: (bookingId: string) => void;
@@ -316,6 +331,12 @@ function Flow({
     preview?.confirmed,
   );
   const [slow, setSlow] = useState(false);
+  // Once the booking is made, every way out of the sheet finishes the flow.
+  const onClose = () => {
+    if (state.step === "confirmed" && confirmed && onFinished)
+      onFinished(confirmed, "booking");
+    else onCloseFlow();
+  };
   const [pendingBookingId, setPendingBookingId] = useState<string>();
   const [playersOpen, setPlayersOpen] = useState(
     preview?.sheet === "duna-players",
@@ -733,7 +754,9 @@ function Flow({
         guests={state.guests}
         intent={state.intent}
         onDone={onClose}
-        onOpenMatch={onOpenMatch}
+        onOpenMatch={
+          onFinished ? () => onFinished(confirmed, "match") : onOpenMatch
+        }
         onViewBooking={onViewBooking}
         venue={venue}
       />

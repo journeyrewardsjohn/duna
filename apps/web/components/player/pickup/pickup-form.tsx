@@ -7,6 +7,7 @@
  * players will see before it is published. Core details lock at the start
  * time; until then only the host can publish edits.
  */
+import { FinishFlow } from "@/components/player/flow/finish-flow-links";
 import {
   participationRuleSentence,
   type ParticipationRuleWords,
@@ -340,22 +341,26 @@ export function PickupForm(props: PickupFormProps) {
               : "Share the link yourself, in your own words. Duna doesn’t send it for you."}
           </p>
           <Input aria-label="Link to the pickup" readOnly value={link} />
-          <div className="pp-row-actions">
-            <Button
-              onClick={() =>
-                void navigator.clipboard?.writeText(link).catch(() => undefined)
-              }
-              variant="primary"
-            >
-              Copy link
-            </Button>
-            <Button href={`/events/${published.slug}`} variant="secondary">
-              Open the pickup
-            </Button>
-            <Button href="/app/play" variant="ghost">
-              Your plans
-            </Button>
-          </div>
+          <FinishFlow>
+            <div className="pp-row-actions">
+              <Button
+                onClick={() =>
+                  void navigator.clipboard
+                    ?.writeText(link)
+                    .catch(() => undefined)
+                }
+                variant="primary"
+              >
+                Copy link
+              </Button>
+              <Button href={`/events/${published.slug}`} variant="secondary">
+                Open the pickup
+              </Button>
+              <Button href="/app/play" variant="ghost">
+                Your plans
+              </Button>
+            </div>
+          </FinishFlow>
         </Card>
       </Rise>
     );

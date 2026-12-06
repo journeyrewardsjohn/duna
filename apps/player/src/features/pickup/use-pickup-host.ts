@@ -50,12 +50,15 @@ export interface PublishedPickup {
 export function usePickupHost({
   visible,
   onClose,
+  onFinished,
   onCreated,
   initialCourtBooking,
   onReserveCourtVenue,
 }: {
   readonly visible: boolean;
   readonly onClose: () => void;
+  /** The made match's receipt is being left: the shell shows the match. */
+  readonly onFinished?: (pickupSessionId: string) => void;
   readonly onCreated?: (title: string) => void;
   readonly initialCourtBooking?: HostedMatchSeed;
   readonly onReserveCourtVenue?: (request: CourtBookingRequest) => void;
@@ -241,6 +244,10 @@ export function usePickupHost({
       setGuestPlayers([]);
       setCourtBookingId(undefined);
       setVenueId(undefined);
+      if (onFinished) {
+        onFinished(published.pickupSessionId);
+        return;
+      }
     }
     onClose();
   }

@@ -6,6 +6,7 @@
  * cancellation policy; Accept through the existing flow (a confirmation, then
  * a place the host paid for is confirmed, or secure checkout for a share).
  */
+import { FinishFlow } from "@/components/player/flow/finish-flow-links";
 import { formatMoney, formatVenueDateTime } from "@duna/core";
 import { report } from "@duna/observability";
 import {
@@ -284,11 +285,13 @@ export function BookingInviteView({
         <Rise>
           <Notice title="You’re in" tone="positive">
             It’s in your plans with everything you need on the day.
-            <div className="pp-row-actions">
-              <Button href="/app/play" size="sm" variant="primary">
-                Your plans
-              </Button>
-            </div>
+            <FinishFlow>
+              <div className="pp-row-actions">
+                <Button href="/app/play" size="sm" variant="primary">
+                  Your plans
+                </Button>
+              </div>
+            </FinishFlow>
           </Notice>
         </Rise>
       ) : ended || !invite.available ? (

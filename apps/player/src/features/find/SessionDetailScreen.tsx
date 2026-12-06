@@ -33,7 +33,7 @@ import { ClubMark } from "@duna/ui/native/search";
 import { useCallback, useContext, useEffect, useState } from "react";
 import * as Crypto from "expo-crypto";
 import { usePlayerRuntime } from "../../../runtime";
-import { RouteEntryContext } from "../../app/ShellContext";
+import { RouteEntryContext, useShell } from "../../app/ShellContext";
 import { usePaneEdges } from "../../app/ui";
 import { BookingSheet, type BookingSheetMode } from "../booking/BookingSheet";
 import { primaryAction } from "../booking/booking-machine";
@@ -80,6 +80,7 @@ export function SessionDetailScreen() {
   const entry = useContext(RouteEntryContext);
   const find = useFind();
   const runtime = usePlayerRuntime();
+  const shell = useShell();
   const haptics = useHaptics();
   const edges = usePaneEdges();
   const { colors, tokens } = useTheme();
@@ -466,6 +467,10 @@ export function SessionDetailScreen() {
         dependents={dependents}
         mode={sheet ?? "book"}
         onClose={() => setSheet(null)}
+        onFinished={() => {
+          setSheet(null);
+          shell.finishFlowTo({ kind: "session", occurrenceId: session.id });
+        }}
         onDone={() => {
           setReload((count) => count + 1);
           void runtime.refresh().catch(() => undefined);

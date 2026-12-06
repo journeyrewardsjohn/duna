@@ -154,6 +154,20 @@ everyday UI. Celebrations are the exception the owner asked for:
 - **Default (unconfirmed):** no odds or predictions on public player pages;
   Duna proposes court changes and the director approves.
 
+## After a confirmation (6 December)
+
+- "Once someone confirms a booking or finishes on a screen ... not take them
+  back to the pre-booking screen (which may be below it) ... take them to the
+  details of that event or back to their home screen."
+- Leaving a confirmation (Done, the close control, a swipe down, Back) shows
+  what the person just got when it has a page (a booking, an open match, an
+  event or its event day, a booked session, a club's card in the wallet), and
+  Home otherwise. The flow's screens leave the stack, so Back from there goes
+  Home. A failed or cancelled payment stays in the flow. One helper per app:
+  `finishFlowTo` in `apps/player/src/app/finish-flow.ts`; on the web,
+  `FinishFlow` in `apps/web/components/player/flow/` replaces the checkout in
+  the browser's history.
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup

@@ -82,6 +82,12 @@ import {
   parsePlayerDeepLink,
 } from "./deep-links";
 import { ReturningAccountGate } from "./AccountGate";
+import {
+  bookedSessionId,
+  flowLanding,
+  registrationDestination,
+  type FlowDestination,
+} from "./finish-flow";
 import { NewSheet } from "./NewSheet";
 import { NEW_ACTION, TABS, type TabKey } from "./router";
 import { SCREENS } from "./screens";
@@ -244,6 +250,50 @@ export function DunaApp() {
 
   const events = runtime.dashboard?.events ?? demoEvents;
   const matches = runtime.dashboard?.recentMatches ?? demoMatches;
+
+  // A finished flow (`finish-flow.ts`): every sheet the shell owns closes,
+  // the flow's screens leave the stacks, and what the person got opens once
+  // the sheet they were in has gone (iOS presents one sheet at a time).
+  const bookingsRef = useRef(runtime.dashboard?.bookings ?? []);
+  bookingsRef.current = runtime.dashboard?.bookings ?? [];
+  const landingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  useEffect(() => () => clearTimeout(landingTimer.current), []);
+  const finishFlowTo = useCallback(
+    (destination: FlowDestination) => {
+      const landing = flowLanding(destination);
+      organizationTransition.cancel();
+      setNewSheetOpen(false);
+      setEventIndex(null);
+      setRegistrationEventOverride(undefined);
+      setEventDetailIndex(null);
+      setExternalEventDetail(undefined);
+      setSelectedMatch(undefined);
+      setSelectedMatchShareToken(undefined);
+      setBookingId(undefined);
+      setBookingInviteToken(undefined);
+      setPickupMatchId(undefined);
+      setPlaceMatchId(undefined);
+      setCourtFinderOpen(false);
+      setOrganizationIntent(undefined);
+      setOrganizationSlug(undefined);
+      setOrganizationCoach(undefined);
+      setCreateMatchOpen(false);
+      dispatch(landing.action);
+      clearTimeout(landingTimer.current);
+      const sheet = landing.sheet;
+      if (!sheet) return;
+      landingTimer.current = setTimeout(() => {
+        if (sheet.kind === "booking") setBookingId(sheet.bookingId);
+        else if (sheet.kind === "match")
+          setPickupMatchId(sheet.pickupSessionId);
+        else if (sheet.kind === "event") setExternalEventDetail(sheet.event);
+        else setBookingId(bookedSessionId(bookingsRef.current, sheet));
+      }, 420);
+    },
+    [dispatch, organizationTransition],
+  );
 
   // A finished or processing upload clears itself.
   useEffect(() => {
@@ -665,6 +715,7 @@ export function DunaApp() {
       open: (route, options) => dispatch({ type: "open", route, ...options }),
       back: (tab?: TabKey) =>
         dispatch({ type: "back", ...(tab ? { tab } : {}) }),
+      finishFlowTo,
       closeWindow: () => dispatch({ type: "close-window" }),
       openEventMatch: (eventSlug: string, matchId: string) =>
         dispatch({
@@ -730,6 +781,7 @@ export function DunaApp() {
     }),
     [
       dispatch,
+      finishFlowTo,
       showIntro,
       openCourt,
       openEvent,
@@ -957,6 +1009,9 @@ export function DunaApp() {
                       if (placeMatchId) setPickupMatchId(placeMatchId);
                       setPlaceMatchId(undefined);
                     }}
+                    onFinished={(event, outcome) =>
+                      finishFlowTo(registrationDestination(event, outcome))
+                    }
                     onOpenEventDay={(target) => {
                       setPlaceMatchId(undefined);
                       setEventIndex(null);
@@ -1141,10 +1196,14 @@ export function DunaApp() {
                       setOrganizationSlug(undefined);
                     }}
                     intent={organizationIntent}
+                    onFinished={finishFlowTo}
                     slug={organizationSlug}
                   />
                   <PickupModal
                     onClose={() => setCreateMatchOpen(false)}
+                    onFinished={(pickupSessionId) =>
+                      finishFlowTo({ kind: "match", pickupSessionId })
+                    }
                     onReserveCourtVenue={(request) => {
                       setCreateMatchOpen(false);
                       openCourt(request);

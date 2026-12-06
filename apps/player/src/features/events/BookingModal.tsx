@@ -97,11 +97,20 @@ export function BookingModal({
   eventIndex,
   eventOverride,
   onClose,
+  onFinished,
   onOpenEventDay,
 }: {
   readonly eventIndex: number | null;
   readonly eventOverride?: EventSummary;
   readonly onClose: () => void;
+  /**
+   * The confirmation is being left (Done, a swipe down, Back): the shell
+   * shows what the person is now in, never the sign-up underneath.
+   */
+  readonly onFinished: (
+    event: EventSummary,
+    outcome: { readonly entered: boolean },
+  ) => void;
   /** An entered player's tournament opens on its event day (M-LIVE). */
   readonly onOpenEventDay: (target: string) => void;
 }) {
@@ -436,7 +445,13 @@ export function BookingModal({
     setReviewingPolicyId(undefined);
     setSelectedParticipantId(undefined);
     setBusy(false);
-    onClose();
+    if (complete)
+      onFinished(selectedEvent, {
+        entered:
+          complete.label === "Confirmed" &&
+          complete.admissionKind === "player-registration",
+      });
+    else onClose();
   }
 
   async function checkout() {

@@ -14,6 +14,10 @@ import {
   useTheme,
 } from "@duna/ui/native";
 import { SheetColumn, SheetScroll } from "../../pickup/sheet";
+import {
+  clubPurchaseDestination,
+  type FlowDestination,
+} from "../../../app/finish-flow";
 import { addToCalendar } from "../../booking/court/calendar-and-places";
 import type { NextStep } from "./club-checkout";
 import { ClubHome, clubDisplayName } from "./ClubHome";
@@ -27,6 +31,7 @@ import { WaiverSheet } from "./WaiverSheet";
 export function OrganizationExperienceModal({
   onClose,
   onDismiss,
+  onFinished,
   onOpenCoach,
   onOpenEvent,
   onOpenVenue,
@@ -35,6 +40,11 @@ export function OrganizationExperienceModal({
 }: {
   readonly onClose: () => void;
   readonly onDismiss?: () => void;
+  /**
+   * The page is closed with a purchase confirmed on it: the shell shows
+   * what was bought, never the club page or the product underneath.
+   */
+  readonly onFinished: (destination: FlowDestination) => void;
   readonly onOpenCoach: (coach: Coach) => void;
   readonly onOpenEvent: (eventId: string, eventSlug: string) => void;
   readonly onOpenVenue: (venueId: string) => void;
@@ -78,12 +88,39 @@ export function OrganizationExperienceModal({
       setLessonOrderId(step.orderId);
     }
   };
+  // A lesson given its time on this page (a paid lesson's "Pick a time").
+  const [lessonBooked, setLessonBooked] = useState<{
+    readonly title: string;
+    readonly startsAt: string;
+  }>();
+  useEffect(() => setLessonBooked(undefined), [slug]);
+  const done =
+    page.checkout.state.phase === "done" ? page.checkout.state : undefined;
+  const finished: FlowDestination | undefined = lessonBooked
+    ? { kind: "booked-session", ...lessonBooked }
+    : done && storefront
+      ? clubPurchaseDestination({
+          item: done.attempt.item,
+          organizationId: storefront.organizationId,
+          occurrence:
+            done.confirmation.next.kind === "booking"
+              ? done.confirmation.next
+              : undefined,
+        })
+      : undefined;
+  const close = finished
+    ? () => {
+        // The confirmation has been left: the page opens clean next time.
+        page.checkout.next({ kind: "club", label: "" });
+        onFinished(finished);
+      }
+    : onClose;
   const ready = !page.loading && !page.error && storefront;
   return (
     <Modal
       animationType="slide"
       onDismiss={onDismiss}
-      onRequestClose={item ? page.product.close : onClose}
+      onRequestClose={item && !finished ? page.product.close : close}
       presentationStyle="pageSheet"
       statusBarTranslucent={false}
       visible={Boolean(slug)}
@@ -124,21 +161,22 @@ export function OrganizationExperienceModal({
                 page.product.close();
                 void page.lessons.load();
               }}
-              onClose={onClose}
+              onBooked={setLessonBooked}
+              onClose={close}
               orderId={lessonOrderId}
               storefront={storefront}
             />
           ) : item ? (
             <ProductDetail
               item={item}
-              onClose={onClose}
+              onClose={close}
               onNext={onNext}
               page={page}
               storefront={storefront}
             />
           ) : (
             <ClubHome
-              onClose={onClose}
+              onClose={close}
               onNext={onNext}
               onOpenLesson={setLessonOrderId}
               onOpenCoach={onOpenCoach}

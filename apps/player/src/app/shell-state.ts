@@ -103,6 +103,19 @@ export type ShellAction =
       readonly origin?: OpenOrigin;
       readonly nonce?: number;
     }
+  /**
+   * A flow has finished (a booking confirmed, a purchase made): what it
+   * started from is taken off the stacks, so Back from where it lands never
+   * returns into the checkout. With a `route`, that route shows over Home;
+   * without one, Home shows. Use `finishFlowTo` (`finish-flow.ts`).
+   */
+  | {
+      readonly type: "finish";
+      readonly route?: RouteKey;
+      readonly targetId?: string;
+      readonly personId?: string;
+      readonly subject?: string;
+    }
   /** Back in a tab (the tab showing when none is given). */
   | { readonly type: "back"; readonly tab?: TabKey }
   | { readonly type: "close-window" }
@@ -244,6 +257,48 @@ export function shellReducer(
             ...entry,
             ...(under ? { parent: under } : {}),
             ...(returnTo ? { returnTo } : {}),
+          },
+        },
+      };
+    }
+    case "finish": {
+      // The flow's own screens: what the tab under it shows, and Home's tab.
+      const here = state.window?.from ?? state.tab;
+      const cleared = { ...state.stacks, [here]: null, [INITIAL_TAB]: null };
+      const definition = action.route ? ROUTES[action.route] : undefined;
+      if (!action.route || !definition || definition.presentation !== "pane")
+        return {
+          ...state,
+          tab: INITIAL_TAB,
+          window: null,
+          sheet: null,
+          stacks: cleared,
+        };
+      const entry: RouteEntry = {
+        key: action.route,
+        ...(action.targetId ? { targetId: action.targetId } : {}),
+        ...(action.personId ? { personId: action.personId } : {}),
+        ...(action.subject ? { subject: action.subject } : {}),
+        nonce: nextNonce(),
+      };
+      // The same screen stays as it is (a session that now says "booked").
+      const shown = state.stacks[definition.tab];
+      const nonce =
+        shown && sameDestination(shown, entry) ? shown.nonce : entry.nonce;
+      return {
+        ...state,
+        tab: definition.tab,
+        window: null,
+        sheet: null,
+        stacks: {
+          ...cleared,
+          [definition.tab]: {
+            ...entry,
+            nonce,
+            // Back goes Home, whichever tab the destination lives in.
+            ...(definition.tab === INITIAL_TAB
+              ? {}
+              : { returnTo: { tab: INITIAL_TAB } }),
           },
         },
       };

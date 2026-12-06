@@ -8,6 +8,7 @@
  * server starts the payment and decides the result. A person presses the
  * button for every payment.
  */
+import { FinishFlow } from "@/components/player/flow/finish-flow-links";
 import type { TeammateSearchResult, WaiverRequirement } from "@duna/api";
 import type {
   EventDivisionSummary,
@@ -677,29 +678,31 @@ export function CheckoutPanel({
                 requirements={postPurchaseWaiverRequirements}
               />
             )}
-          <div className="ck-actions">
-            {/* End where the purchase is used: an entry on the player's
+          <FinishFlow>
+            <div className="ck-actions">
+              {/* End where the purchase is used: an entry on the player's
                 own page for this event, tickets and waits in their plans. */}
-            <Button
-              data-testid="event-confirmation-next"
-              href={
-                !ticketPurchase && !waiting
-                  ? `/app/events/${event.slug}`
-                  : "/app/play"
-              }
-              iconEnd={<Icon name="chevron-right" />}
-              variant="primary"
-            >
-              {ticketPurchase
-                ? "See your tickets"
-                : waiting
-                  ? "View your plans"
-                  : "See your entry"}
-            </Button>
-            <Button href={`/events/${event.slug}`} variant="secondary">
-              Back to the event
-            </Button>
-          </div>
+              <Button
+                data-testid="event-confirmation-next"
+                href={
+                  !ticketPurchase && !waiting
+                    ? `/app/events/${event.slug}`
+                    : "/app/play"
+                }
+                iconEnd={<Icon name="chevron-right" />}
+                variant="primary"
+              >
+                {ticketPurchase
+                  ? "See your tickets"
+                  : waiting
+                    ? "View your plans"
+                    : "See your entry"}
+              </Button>
+              <Button href={`/events/${event.slug}`} variant="secondary">
+                Back to the event
+              </Button>
+            </div>
+          </FinishFlow>
         </section>
       </Rise>
     );
