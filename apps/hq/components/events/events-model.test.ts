@@ -146,10 +146,10 @@ describe("which list an event is in", () => {
       "Harbor Doubles Classic",
     ]);
     expect(rowsFor(rows, "drafts").map((row) => row.title)).toEqual([
-      "Thursday night league",
+      "Thursday Night Doubles",
     ]);
     expect(rowsFor(rows, "past", { kind: "tournament" })).toHaveLength(1);
-    expect(rowsFor(rows, "past", { kind: "league" })).toHaveLength(0);
+    expect(rowsFor(rows, "past", { kind: "clinic" })).toHaveLength(0);
     expect(rowsFor(rows, "drafts", { query: "THURSDAY" })).toHaveLength(1);
     expect(rowsFor(rows, "drafts", { query: "harbor" })).toHaveLength(0);
   });
@@ -215,25 +215,25 @@ describe("the open event", () => {
   });
 
   it("asks to publish a draft, and only someone who may change it", () => {
-    expect(view(demoEventIds.draftLeague).stages?.action).toEqual({
+    expect(view(demoEventIds.draftDoubles).stages?.action).toEqual({
       kind: "publish",
     });
-    expect(view(demoEventIds.draftLeague, coach).stages?.action.kind).toBe(
+    expect(view(demoEventIds.draftDoubles, coach).stages?.action.kind).toBe(
       "none",
     );
   });
 
   it("walks the stages: publish, close registration, then each division", () => {
-    const published = view(demoEventIds.draftLeague, owner, {
+    const published = view(demoEventIds.draftDoubles, owner, {
       ...emptyDemoEvents,
-      published: [demoEventIds.draftLeague],
+      published: [demoEventIds.draftDoubles],
     });
     expect(published.stages?.current).toBe("published");
     expect(published.stages?.action).toEqual({ kind: "close-registration" });
-    const closed = view(demoEventIds.draftLeague, owner, {
+    const closed = view(demoEventIds.draftDoubles, owner, {
       ...emptyDemoEvents,
-      published: [demoEventIds.draftLeague],
-      closed: [demoEventIds.draftLeague],
+      published: [demoEventIds.draftDoubles],
+      closed: [demoEventIds.draftDoubles],
     });
     expect(closed.stages?.current).toBe("registration-closed");
     expect(closed.stages?.undo).toMatchObject({

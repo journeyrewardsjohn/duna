@@ -291,8 +291,8 @@ export function EventLiveSpecimens({ show }: { readonly show: string }) {
             />
             <UnpublishEvent
               facts={{
-                id: demoEventIds.draftLeague,
-                title: "Thursday night league",
+                id: demoEventIds.draftDoubles,
+                title: "Thursday Night Doubles",
               }}
             />
           </div>

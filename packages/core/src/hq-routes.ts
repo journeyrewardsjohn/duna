@@ -103,6 +103,10 @@ export const hqRoutes = {
   eventMatch: "/events/matches/[activityId]",
   /** Old type pages: redirect to the Events list's `?type=` filter. */
   eventType: "/events/types/[eventType]",
+  /** League seasons (docs/product/leagues.md): a season's lifecycle, schedule, results. */
+  leagues: "/events/leagues",
+  leagueCreate: "/events/leagues/create",
+  league: "/events/leagues/[seasonId]",
   /** Offerings (H-OFFER): every offering as an object, filtered in-page by kind. */
   offerings: "/offerings",
   offeringCreate: "/offerings/create",
@@ -221,8 +225,8 @@ export const hqRoutes = {
   adminVision: "/admin/vision",
 } as const;
 
-/** Leagues are an event type: the Events list filtered to leagues. */
-export const hqLeaguesPath = "/events?type=league";
+/** League seasons live under Events. */
+export const hqLeaguesPath = "/events/leagues";
 
 export type HqRouteName = keyof typeof hqRoutes;
 export type HqRouteTemplate = (typeof hqRoutes)[HqRouteName];

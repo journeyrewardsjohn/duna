@@ -124,6 +124,7 @@ import {
   STRIPE_TAX_CODES,
   resolveCatalogTaxCode,
 } from "./tax-policy";
+import { confirmPaidLeagueRegistration } from "./services/leagues/paid";
 
 /**
  * The coaches who may deliver an offer, each with what decides whether they
@@ -893,6 +894,11 @@ export async function startCatalogCheckout(input: {
   readonly awaitingMembershipOrderId?: string;
   /** Internal: the order id to create (a bundle links its two orders). */
   readonly presetOrderId?: string;
+  /**
+   * Internal: the league registration this order pays for. A season's
+   * hidden offer is bought only through the league join flow.
+   */
+  readonly leagueRegistrationId?: string;
   readonly requestId: string;
   readonly ipAddress?: string;
   readonly userAgent?: string;
@@ -946,6 +952,15 @@ export async function startCatalogCheckout(input: {
     throw new CatalogCheckoutError(
       "CATALOG_ITEM_UNAVAILABLE",
       "This product is not available for checkout.",
+    );
+  }
+  if (
+    typeof row.item.configuration.leagueSeasonId === "string" &&
+    !input.leagueRegistrationId
+  ) {
+    throw new CatalogCheckoutError(
+      "CATALOG_ITEM_UNAVAILABLE",
+      "Join this league from its season page.",
     );
   }
   if (row.item.type === "good" && row.item.subtype === "digital-content") {
@@ -1555,6 +1570,8 @@ export async function startCatalogCheckout(input: {
           quantity: input.quantity,
           // Held until the required membership bought with it is paid.
           awaitingMembershipOrderId: input.awaitingMembershipOrderId,
+          // Present only for a league season registration (league join flow).
+          leagueRegistrationId: input.leagueRegistrationId,
           // Present only when someone books for a dependent.
           bookedByPersonId: bookingForDependent
             ? input.actor.personId
@@ -3316,6 +3333,16 @@ export async function fulfillPaidCatalogOrder(
     await database
       .update(catalogFulfillments)
       .set({ status: "pending", updatedAt: now })
+      .where(eq(catalogFulfillments.id, fulfillment.id));
+  } else if (typeof fulfillment.details.leagueRegistrationId === "string") {
+    await confirmPaidLeagueRegistration({
+      registrationId: fulfillment.details.leagueRegistrationId,
+      orderId: order.id,
+      now,
+    });
+    await database
+      .update(catalogFulfillments)
+      .set({ status: "fulfilled", fulfilledAt: now, updatedAt: now })
       .where(eq(catalogFulfillments.id, fulfillment.id));
   } else {
     await database

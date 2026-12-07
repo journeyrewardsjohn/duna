@@ -1,4 +1,6 @@
+import { hqLeaguesPath } from "@duna/core/hq-routes";
 import { ErrorState } from "@duna/ui/tideline";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccessDeniedState } from "@/lib/access-state";
 import { loadEventList } from "@/components/events/events-data";
@@ -8,10 +10,17 @@ import { ShellPage } from "@/components/shell/shell-context";
 
 /**
  * Events (H-EVENTS): what is live now, what is coming, what has finished
- * and the drafts. Tournaments, leagues, clinics and open play are in-page
- * filters (`?type=`); Leagues is `/events?type=league`.
+ * and the drafts. Tournaments, clinics and open play are in-page filters
+ * (`?type=`); league seasons have their own list (`/events/leagues`), where
+ * the old `?type=league` address goes.
  */
-export default async function EventsPage() {
+export default async function EventsPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { type } = await searchParams;
+  if (type === "league" || type === "leagues") redirect(hqLeaguesPath);
   const session = await getHqSession();
   if (session.access !== "operator") return null; // the shell says why
   const ask = (

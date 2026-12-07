@@ -20,7 +20,7 @@ export type DrawFormat = (typeof DRAW_FORMATS)[number];
 
 export const DRAW_WORDS: Readonly<Record<DrawFormat, string>> = {
   "pool-play": "Pools, then a bracket",
-  "round-robin": "Round robin (league)",
+  "round-robin": "Round robin",
   "single-elimination": "Single elimination",
   "double-elimination-true-reset": "True double elimination",
   "double-elimination-modified": "Modified double elimination",
@@ -43,13 +43,11 @@ export function drawFormatsFor(
   }
   const preferred: DrawFormat = detail.division.poolPlay?.enabled
     ? "pool-play"
-    : detail.session.kind === "league"
-      ? "round-robin"
-      : detail.division.tournamentFormat === "double-elimination-true"
-        ? "double-elimination-true-reset"
-        : detail.division.tournamentFormat === "double-elimination-crossover"
-          ? "double-elimination-crossover"
-          : "single-elimination";
+    : detail.division.tournamentFormat === "double-elimination-true"
+      ? "double-elimination-true-reset"
+      : detail.division.tournamentFormat === "double-elimination-crossover"
+        ? "double-elimination-crossover"
+        : "single-elimination";
   return [
     preferred,
     ...(

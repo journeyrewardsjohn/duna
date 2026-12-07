@@ -192,12 +192,6 @@ function worded(
         : {}),
     };
   }
-  if (problem.field.startsWith("recurrence.")) {
-    return {
-      words: `A league night ends before it starts: fix its hours. (${problem.message})`,
-      fix: go("Fix the hours"),
-    };
-  }
   const plain: Readonly<Record<string, readonly [string, string]>> = {
     title: ["The event has no name: give it one.", "Name the event"],
     shortSummary: [
@@ -230,10 +224,6 @@ function worded(
     registrationClosesAt: [
       "Entries close after the event starts: close them earlier, or leave it empty to close at the start.",
       "Fix when entries close",
-    ],
-    recurrence: [
-      "The league has no night: choose at least one day of the week.",
-      "Choose a day",
     ],
   };
   if (problem.field === "endsAt" && /^Choose/.test(problem.message)) {

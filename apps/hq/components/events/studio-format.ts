@@ -21,7 +21,6 @@ import {
   type CompetitionFormat,
   type Gender,
   type StudioDivision,
-  type StudioKind,
 } from "./studio-model";
 
 export type FormatChoice = "pools" | "single" | "double" | "kob";
@@ -555,11 +554,10 @@ export const DIVISION_TEMPLATES: readonly DivisionTemplate[] = [
  * (so the format chosen in step 1 carries over). Its fee stays unset.
  */
 export function divisionFromTemplate(
-  kind: StudioKind,
   template: DivisionTemplate,
   model?: StudioDivision,
 ): StudioDivision {
-  const fresh = newDivision(kind, template.name);
+  const fresh = newDivision(template.name);
   const shaped = model
     ? {
         ...withFormatOf(

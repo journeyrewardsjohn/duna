@@ -175,16 +175,13 @@ describe("the schedule preview", () => {
     expect(preview.state === "ok" && preview.finish).toMatch(/^Sun /);
   });
 
-  it("needs courts and hours, and leaves leagues to their nights", () => {
+  it("needs courts and hours, and hours", () => {
     expect(schedulePreview({ draft: draft({}, 0), venues }).state).toBe(
       "no-courts",
     );
     expect(
       schedulePreview({ draft: draft({ endsAt: "" }), venues }).state,
     ).toBe("no-hours");
-    expect(
-      schedulePreview({ draft: draft({ kind: "league" }), venues }).state,
-    ).toBe("league");
     expect(
       schedulePreview({ draft: draft({ divisions: [] }), venues }).state,
     ).toBe("no-matches");

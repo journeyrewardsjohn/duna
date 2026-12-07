@@ -30,6 +30,8 @@ export const hq: SurfaceContract = {
     "apps/hq/components/training/",
     "apps/hq/app/(next)/(hq)/events/",
     "apps/hq/components/events/",
+    // League seasons (docs/product/leagues.md), under Events.
+    "apps/hq/components/leagues/",
     "apps/hq/app/(next)/(hq)/inbox/",
     "apps/hq/components/inbox/",
     "apps/hq/app/(next)/(hq)/reports/",
@@ -103,6 +105,7 @@ export const hq: SurfaceContract = {
       "apps/hq/components/setup",
       "apps/hq/components/schedule",
       "apps/hq/components/events",
+      "apps/hq/components/leagues",
       "apps/hq/components/reports",
       "apps/hq/components/website",
       "apps/hq/components/settings",

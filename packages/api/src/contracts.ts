@@ -413,29 +413,6 @@ export const eventDraftSmartRulesSchema = z.object({
   minimumAttendance: z.number().int().min(1).max(10_000),
   approvalRequired: z.boolean(),
 });
-export const leagueRecurrenceSchema = z.object({
-  interval: z.enum(["weekly", "biweekly"]),
-  days: z
-    .array(
-      z.object({
-        day: z.enum([
-          "monday",
-          "tuesday",
-          "wednesday",
-          "thursday",
-          "friday",
-          "saturday",
-          "sunday",
-        ]),
-        startsAt: z.string(),
-        endsAt: z.string(),
-      }),
-    )
-    .readonly(),
-  substitutesAllowed: z.boolean(),
-  substituteApprovalRequired: z.boolean(),
-  teamAssignment: z.enum(["signup", "rating-balanced", "manual"]),
-});
 export const eventDraftEditorSchema = z.object({
   id: z.string().uuid(),
   slug: z.string(),
@@ -449,7 +426,7 @@ export const eventDraftEditorSchema = z.object({
   title: z.string(),
   shortSummary: z.string().optional(),
   description: z.string().optional(),
-  kind: z.enum(["tournament", "league"]),
+  kind: z.literal("tournament"),
   media: z.array(eventMediaSchema).readonly(),
   location: eventLocationSchema.extend({
     venueId: z.string().uuid().optional(),
@@ -536,7 +513,6 @@ export const eventDraftEditorSchema = z.object({
   features: z.array(eventFeatureSchema).readonly(),
   policies: z.array(eventPolicySchema).readonly(),
   smartRules: eventDraftSmartRulesSchema,
-  recurrence: leagueRecurrenceSchema.optional(),
   pricingProtection: z.object({
     activeRegistrationCount: z.number().int().nonnegative(),
     paidRegistrationCount: z.number().int().nonnegative(),
@@ -573,7 +549,6 @@ export const eventSummarySchema = z.object({
   location: eventLocationSchema.optional(),
   features: z.array(eventFeatureSchema).readonly().optional(),
   policies: z.array(eventPolicySchema).readonly().optional(),
-  recurrence: leagueRecurrenceSchema.optional(),
   attendees: z
     .array(
       z.object({

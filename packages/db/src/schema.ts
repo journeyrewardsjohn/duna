@@ -13448,3 +13448,5 @@ export * from "./schema/training-teams";
 export * from "./schema/shared-bookings";
 // MOMENTS: the once-only ledger for celebrations, and share links.
 export * from "./schema/moments";
+// League seasons (docs/product/leagues.md).
+export * from "./schema/leagues";

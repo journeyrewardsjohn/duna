@@ -98,12 +98,6 @@ describe("division controls", () => {
         },
       }),
     ).toEqual(["kob-team-progressive"]);
-    expect(
-      drawFormatsFor({
-        ...base,
-        session: { ...base.session, kind: "league" },
-      })[0],
-    ).toBe("round-robin");
   });
 
   it("reads the pools with team ids, naming a team not drawn yet", () => {

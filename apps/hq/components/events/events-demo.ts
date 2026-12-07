@@ -8,7 +8,7 @@ import type {
 
 /**
  * The demo club's events (no Duna Database): a tournament that is live right
- * now, a league still in draft and a tournament that finished, in the same
+ * now, a doubles night still in draft and a tournament that finished, in the same
  * shapes the API answers, so the workspace is exercised end to end. Changes
  * a person makes in the demo are kept in a cookie in their own browser
  * (`DemoEventsStore`) and applied here; nothing leaves the browser.
@@ -124,7 +124,7 @@ const id = (n: number) =>
 
 export const demoEventIds = {
   live: id(1),
-  draftLeague: id(2),
+  draftDoubles: id(2),
   finished: id(3),
 } as const;
 
@@ -257,16 +257,16 @@ export function demoSessions(
     },
     {
       ...common,
-      id: demoEventIds.draftLeague,
-      title: "Thursday night league",
-      slug: "thursday-night-league",
-      kind: "league",
-      status: sessionStatus(demoEventIds.draftLeague, "draft", store),
+      id: demoEventIds.draftDoubles,
+      title: "Thursday Night Doubles",
+      slug: "thursday-night-doubles",
+      kind: "tournament",
+      status: sessionStatus(demoEventIds.draftDoubles, "draft", store),
       startsAt: new Date(top + 10 * DAY).toISOString(),
       endsAt: new Date(top + 10 * DAY + 3 * HOUR).toISOString(),
       capacity: 24,
-      registrationClosesAt: closes(demoEventIds.draftLeague, top + 8 * DAY),
-      shortSummary: "Six weeks of doubles under the lights.",
+      registrationClosesAt: closes(demoEventIds.draftDoubles, top + 8 * DAY),
+      shortSummary: "Doubles under the lights, pool play into a final.",
       priceMinor: 6_000,
     },
     {
@@ -421,7 +421,7 @@ function divisionsOf(
       },
     ].map(withStore);
   }
-  if (sessionId === demoEventIds.draftLeague) {
+  if (sessionId === demoEventIds.draftDoubles) {
     return [
       {
         id: id(111),

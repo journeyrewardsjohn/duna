@@ -175,14 +175,34 @@ describe("the demo club", () => {
       "Sunset Shootout": "completed",
       "Harbor Sands King of the Beach": "completed",
       "Storm Watch Doubles": "cancelled",
-      "Tuesday Night Coed League": "live",
-      "Thursday Winter League": "registration-open",
     });
     expect(byTitle["Holiday Doubles"]!.waitlisted).toBe(2);
     expect(byTitle["Storm Watch Doubles"]!.refunded).toBe(3);
     expect(byTitle["Pier Open"]!.complete).toBe(2);
     expect(byTitle["Harbor Sands King of the Beach"]!.paid_prizes).toBe(2);
-    expect(byTitle["Tuesday Night Coed League"]!.complete).toBe(8);
+    // A league season in each state, built through the real transitions.
+    const seasons = await pg.query<{
+      name: string;
+      status: string;
+      current_week: number;
+      finals: number;
+    }>(`SELECT s.name, s.status, s.current_week,
+        (SELECT count(*)::int FROM league_fixtures f WHERE f.season_id = s.id AND f.status = 'final') AS finals
+      FROM league_seasons s WHERE s.organization_id = '${organizationId}'`);
+    expect(
+      Object.fromEntries(seasons.rows.map((row) => [row.name, row.status])),
+    ).toEqual({
+      "Thursday Winter League": "registration-open",
+      "Tuesday Night Coed League": "in-season",
+      "Fall Doubles League": "playoffs",
+      "Summer Sand League": "completed",
+    });
+    const running = seasons.rows.find(
+      (row) => row.name === "Tuesday Night Coed League",
+    )!;
+    expect(running.current_week).toBe(4);
+    // Eight teams, four matches a week, weeks 1–3 played.
+    expect(running.finals).toBe(12);
     // Opening again reuses it.
     expect(await demo().open()).toEqual({
       club: expect.objectContaining({ organizationId, state: "ready" }),
