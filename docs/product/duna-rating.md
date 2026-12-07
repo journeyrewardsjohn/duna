@@ -79,6 +79,11 @@ Each imported result carries the level of its event
 
 A qualifying round drops elite to pro and pro to semi-pro.
 
+A player enters the pool at the level of the first verified event they
+played; a world-ranked player (latest top 200 per gender) enters at elite.
+Because the professional pool mostly plays itself, this is what puts it at
+6–8; the spread inside it comes from results.
+
 ## Professional main draws
 
 Reaching the main draw of a professional event is evidence of level
@@ -98,16 +103,16 @@ or pro and:
   Only earlier days count, because the order of matches within a day is not
   recorded.
 
+When the same match was imported twice and one copy was set aside as a
+duplicate, the kept copy takes its draw from the set-aside one if only that
+copy names the round (bvbinfo labels rounds; the legacy archive, whose exact
+dates win, does not). A qualifier label wins over a main-draw one.
+
 One event is one key across sources: the host city or event name without
 tour and gender words, and the year (`proEventKeyFor`: "BPT Elite16 Gstaad -
 Men's" and bvbinfo's "Gstaad" in 2025 are the same). The step is applied in
 the replay before the match is rated and recorded on that match's rating
 event as `mainDrawStep`.
-
-A player enters the pool at the level of the first verified event they
-played; a world-ranked player (latest top 200 per gender) enters at elite.
-Because the professional pool mostly plays itself, this is what puts it at
-6–8; the spread inside it comes from results.
 
 ## How a match moves a rating
 
@@ -221,7 +226,7 @@ Brier / log loss; lower is better.
 | Before (0.8 win / 0.2 points against a win probability, × up to 1.35) | 0.2234     | 0.6379     |
 | Same-unit closeness only                                              | 0.2234     | 0.6379     |
 | Main draws only (0.05 per event, 0.3 cap)                             | 0.2189     | 0.6284     |
-| **Adopted: same-unit closeness + main draws**                         | **0.2176** | **0.6255** |
+| **Adopted: same-unit closeness + main draws**                         | **0.2176** | **0.6256** |
 
 - **The point-share slope.** Regressing the point share on the pre-match
   gap gives 0.064 per display point over all results and 0.086 between

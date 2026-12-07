@@ -407,6 +407,8 @@ export async function importedMatchLevels(): Promise<
         title: importedMatches.title,
         roundLabel: importedMatches.roundLabel,
         category: professionalEvents.category,
+        importState: importedMatches.importState,
+        duplicateOf: importedMatches.possibleDuplicateOfId,
       })
       .from(importedMatches)
       .innerJoin(importSources, eq(importSources.id, importedMatches.sourceId))
@@ -431,6 +433,22 @@ export async function importedMatchLevels(): Promise<
     byImport.set(row.id, row);
     if (row.matchId && !byMatch.has(row.matchId)) byMatch.set(row.matchId, row);
   }
+  // A copy of the same match set aside as a duplicate may name the round
+  // where the kept copy does not (bvbinfo labels rounds, the legacy archive
+  // does not): the kept match takes its draw from that copy. A qualifier
+  // label wins over a main-draw one.
+  const drawFromDuplicates = new Map<string, ProEventResult["round"]>();
+  for (const row of importRows) {
+    if (row.importState !== "duplicate" || !row.duplicateOf) continue;
+    const keptMatch = importRows.find(
+      (candidate) => candidate.id === row.duplicateOf,
+    )?.matchId;
+    const round = drawRoundOf(row.roundLabel);
+    if (!keptMatch || round === "unlabelled") continue;
+    if (drawFromDuplicates.get(keptMatch) !== "qualifier") {
+      drawFromDuplicates.set(keptMatch, round);
+    }
+  }
   const levels = new Map<
     string,
     { readonly level?: CompetitionLevel; readonly event?: ImportedEvent }
@@ -447,9 +465,14 @@ export async function importedMatchLevels(): Promise<
     const eventLevel = row
       ? levelOf({ ...row, roundLabel: null }, match.verification, proEvents)
       : undefined;
+    const ownRound = row ? drawRoundOf(row.roundLabel) : "unlabelled";
+    const round =
+      ownRound === "unlabelled"
+        ? (drawFromDuplicates.get(match.id) ?? ownRound)
+        : ownRound;
     const event =
       row && (eventLevel === "elite" || eventLevel === "pro")
-        ? { title: row.title, eventLevel, round: drawRoundOf(row.roundLabel) }
+        ? { title: row.title, eventLevel, round }
         : undefined;
     if (level || event) {
       levels.set(match.id, {
