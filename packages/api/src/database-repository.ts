@@ -64,7 +64,6 @@ import {
   withEventLifecycle,
   type EventPoolPlay,
   type EventSeedingMethod,
-  type LeagueRecurrence,
   type TournamentFormat,
   type MatchSummary,
   type KobCompetitionConfig,
@@ -1181,7 +1180,6 @@ async function loadEvents(input?: {
         location: eventBlueprints.location,
         features: eventBlueprints.features,
         policies: eventBlueprints.policies,
-        recurrence: eventBlueprints.recurrence,
       })
       .from(eventBlueprints),
     database
@@ -1550,9 +1548,6 @@ async function loadEvents(input?: {
           blueprint && blueprint.policies.length > 0
             ? (blueprint.policies as unknown as readonly EventPolicy[])
             : undefined,
-        recurrence: blueprint?.recurrence
-          ? (blueprint.recurrence as unknown as LeagueRecurrence)
-          : undefined,
         attendees: registrationAttendeeRows
           .filter((attendee) => attendee.sessionId === row.id)
           .map((attendee) => publicAttendee(attendee.personId))

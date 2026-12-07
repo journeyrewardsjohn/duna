@@ -198,25 +198,6 @@ export interface EventPolicy {
   readonly waiverContentHash?: string;
 }
 
-export interface LeagueRecurrence {
-  readonly interval: "weekly" | "biweekly";
-  readonly days: readonly {
-    readonly day:
-      | "monday"
-      | "tuesday"
-      | "wednesday"
-      | "thursday"
-      | "friday"
-      | "saturday"
-      | "sunday";
-    readonly startsAt: string;
-    readonly endsAt: string;
-  }[];
-  readonly substitutesAllowed: boolean;
-  readonly substituteApprovalRequired: boolean;
-  readonly teamAssignment: "signup" | "rating-balanced" | "manual";
-}
-
 export interface EventPoolPlay {
   readonly enabled: boolean;
   readonly teamsPerPool: number;
@@ -384,7 +365,6 @@ export interface EventSummary {
   readonly location?: EventLocation;
   readonly features?: readonly EventFeature[];
   readonly policies?: readonly EventPolicy[];
-  readonly recurrence?: LeagueRecurrence;
   readonly attendees?: readonly EventAttendeeSummary[];
   readonly registrationTeams?: readonly EventRegistrationTeamSummary[];
   readonly host?: EventHostSummary;
