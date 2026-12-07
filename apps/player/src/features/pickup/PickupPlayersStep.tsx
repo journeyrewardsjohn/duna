@@ -128,6 +128,7 @@ export function PlayersStep({ host }: { readonly host: PickupHost }) {
                     name={candidate.person.displayName}
                     note={candidate.note ?? undefined}
                     photoUrl={candidate.person.avatarUrl}
+                    rating={candidate.person.rating.display}
                     trailing={
                       <RowAction
                         accessibilityLabel={
@@ -165,6 +166,7 @@ export function PlayersStep({ host }: { readonly host: PickupHost }) {
               }
               name={player.displayName}
               photoUrl={player.avatarUrl}
+              rating={player.rating.display}
               trailing={
                 index > 0 ? (
                   <RowAction

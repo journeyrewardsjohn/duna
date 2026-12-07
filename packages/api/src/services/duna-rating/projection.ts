@@ -44,9 +44,9 @@ import {
   type ProfilePrior,
   type RatingState,
 } from "@duna/rating";
+import { proTourStartingInputs } from "@duna/core";
 import { and, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { stableHash } from "../../canonical";
-import { tourTierOf } from "./tours";
 
 const DISCIPLINE = "beach-2s" as const;
 const WEEK_MS = 7 * 24 * 60 * 60_000;
@@ -367,14 +367,10 @@ export function profilePriorOf(row: {
       ? row.experience
       : "not-set";
   if (level === "not-set" && row.yearsPlaying === null) return undefined;
-  const beachTours = row.proTours.filter((tour) => tour.discipline === "beach");
-  const tours = beachTours.length > 0 ? beachTours : row.proTours;
   return profilePrior({
     level,
     yearsPlaying: row.yearsPlaying,
-    tourTier: tourTierOf(tours.map((tour) => tour.tourId)),
-    discipline:
-      row.proTours.length > 0 && beachTours.length === 0 ? "indoor" : "beach",
+    ...proTourStartingInputs(row.proTours),
   });
 }
 

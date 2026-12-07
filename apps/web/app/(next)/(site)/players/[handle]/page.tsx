@@ -188,7 +188,7 @@ export default async function PublicPlayerPage({
     redirect(route.canonicalPath);
   }
   const { player } = route;
-  const [performance, intelligence, videos] = await Promise.all([
+  const [performance, intelligence, videos, competition] = await Promise.all([
     caller.public
       .playerPerformance({ handle: player.handle })
       .catch(() => undefined),
@@ -196,6 +196,9 @@ export default async function PublicPlayerPage({
       .playerIntelligence({ handle: player.handle })
       .catch(() => undefined),
     caller.public.videos({ ownerHandle: player.handle }).catch(() => []),
+    caller.public.ratingOnboarding
+      .competition({ handle: player.handle })
+      .catch(() => null),
   ]);
   const followState = await caller.player
     .playerFollowState({ playerPersonId: player.id })
@@ -368,6 +371,7 @@ export default async function PublicPlayerPage({
       />
       <PlayerProfile
         canonicalPath={route.canonicalPath}
+        competition={competition}
         editorial={editorial}
         facts={facts}
         followState={followState}

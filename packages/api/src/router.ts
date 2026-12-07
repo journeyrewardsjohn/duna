@@ -194,6 +194,10 @@ import {
 } from "./routers/conditions";
 import { feesOperatorRouter, feesPlayerRouter } from "./routers/fees";
 import { householdsPlayerRouter } from "./routers/households";
+import {
+  ratingOnboardingPlayerRouter,
+  ratingOnboardingPublicRouter,
+} from "./routers/rating-onboarding";
 import { demoViewAsRouter } from "./routers/demo-view-as";
 import {
   legalOperatorRouter,
@@ -824,7 +828,6 @@ import {
   createGuardianInvitation,
   loadGuardianInvitation,
   ProfileOnboardingError,
-  synthesizePlayingExperienceNarrative,
   updatePlayingProfile,
 } from "./profile-onboarding";
 import {
@@ -2981,6 +2984,8 @@ const publicRouter = router({
   // MOMENTS: a share link's stored card, by its token.
   moments: momentsPublicRouter,
   leagues: leaguesPublicRouter,
+  // RATING-ONBOARDING: competition background on a public profile.
+  ratingOnboarding: ratingOnboardingPublicRouter,
 });
 
 const playerRouter = router({
@@ -6716,31 +6721,6 @@ const playerRouter = router({
         },
       }),
     ),
-  inferPlayingExperience: protectedProcedure
-    .input(
-      z.object({
-        narrative: z.string().trim().min(12).max(1_500),
-      }),
-    )
-    .output(
-      z.object({
-        playingExperience: z
-          .enum(["pickup", "local-tournaments", "collegiate", "professional"])
-          .optional(),
-        playedIndoorPrior: z.boolean().optional(),
-        yearsPlaying: z.number().int().min(0).max(100).optional(),
-        heightMillimeters: z.number().int().min(600).max(2600).optional(),
-        collegeName: z.string().max(120).optional(),
-        summary: z.string(),
-        confidence: z.enum(["low", "medium", "high"]),
-        learnedFacts: z.array(z.string()).readonly(),
-        missingFields: z.array(z.string()).readonly(),
-        modelUsed: z.enum(["openai", "guided-fallback"]),
-      }),
-    )
-    .mutation(({ input, ctx }) =>
-      synthesizePlayingExperienceNarrative(input.narrative, ctx.now),
-    ),
   updatePlayingProfile: protectedProcedure
     .use(requireScope("profile:write"))
     .use(
@@ -6763,26 +6743,11 @@ const playerRouter = router({
           .max(2600)
           .nullable()
           .optional(),
-        playingExperience: z.enum([
-          "pickup",
-          "local-tournaments",
-          "collegiate",
-          "professional",
-        ]),
-        playedIndoorPrior: z.boolean(),
-        yearsPlaying: z.number().int().min(0).max(100),
-        collegeName: z.string().trim().max(120).nullable().optional(),
         experienceSummary: z.string().trim().max(1_500).nullable().optional(),
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(
-      z.object({
-        personId: z.string().uuid(),
-        status: z.enum(["complete", "guardian-required"]),
-        guardianRequired: z.boolean(),
-      }),
-    )
+    .output(z.object({ personId: z.string().uuid() }))
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -9045,6 +9010,8 @@ const playerRouter = router({
   // website may read about its member (./routers/connect.ts).
   connect: connectPlayerRouter,
   siteProfile: siteProfileProcedure,
+  // RATING-ONBOARDING: the answers that set a starting Duna Rating.
+  ratingOnboarding: ratingOnboardingPlayerRouter,
 });
 
 const operatorRouter = router({

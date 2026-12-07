@@ -959,3 +959,12 @@
     overflow-wrap: anywhere;
   }
 }
+
+@layer app {
+  .td .pp-title--badged {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--td-space-3);
+  }
+}

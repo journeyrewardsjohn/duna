@@ -4,10 +4,12 @@ import type {
   PublicWorldRankingPlayer,
   VideoSummary,
 } from "@duna/api";
-import type { PersonSummary } from "@duna/core";
+import type { PublicCompetition } from "@duna/api";
+import { competitionLevelLabel, type PersonSummary } from "@duna/core";
 import {
   Chip,
   Icon,
+  ProBadge,
   RatingRing,
   SectionHeadline,
   StatusChip,
@@ -84,6 +86,7 @@ export function PlayerProfile({
   videos,
   editorial,
   followState,
+  competition,
 }: {
   readonly player: PersonSummary;
   readonly canonicalPath: string;
@@ -93,8 +96,20 @@ export function PlayerProfile({
   readonly videos: readonly VideoSummary[];
   readonly editorial?: string;
   readonly followState?: Parameters<typeof FollowButton>[0]["initialState"];
+  /** Competition background and Instagram (adults with a public profile). */
+  readonly competition?: PublicCompetition | null;
 }) {
   const enrichment = intelligence?.profile;
+  const background = competition
+    ? [
+        competitionLevelLabel(competition.level),
+        competition.proTours.map((tour) => tour.shortName).join(", ") || null,
+        competition.collegeName,
+        typeof competition.yearsPlaying === "number"
+          ? `${competition.yearsPlaying} ${competition.yearsPlaying === 1 ? "year" : "years"} playing`
+          : null,
+      ].filter((part): part is string => Boolean(part))
+    : [];
   const worldRanking = performance?.worldRanking;
   const statistics = performance?.professionalStatistics;
   const countryCode = enrichment?.countryCode ?? worldRanking?.countryCode;
@@ -181,10 +196,26 @@ export function PlayerProfile({
               <LaterAvatar decorative name={player.displayName} size="lg" />
             )}
             <span>{line}</span>
+            <ProBadge rating={player.rating.display} size="lg" />
           </p>
           <SectionHeadline id="player-title" level={1}>
             {player.displayName}
           </SectionHeadline>
+          {background.length || competition?.instagramHandle ? (
+            <p className="site-meta pub-background">
+              {background.join(" · ")}
+              {background.length && competition?.instagramHandle ? " · " : null}
+              {competition?.instagramHandle ? (
+                <a
+                  href={`https://instagram.com/${competition.instagramHandle}`}
+                  rel="noopener noreferrer me"
+                  target="_blank"
+                >
+                  @{competition.instagramHandle}
+                </a>
+              ) : null}
+            </p>
+          ) : null}
           {enrichment?.shortBio ? (
             <p className="site-lead">{enrichment.shortBio}</p>
           ) : null}
@@ -460,7 +491,9 @@ export function PlayerProfile({
                     src={partner.avatarUrl}
                   />
                   <span className="pub-row__main">
-                    <b>{partner.name}</b>
+                    <b>
+                      {partner.name} <ProBadge rating={partner.sandRating} />
+                    </b>
                     <span className="site-meta td-num">
                       {partner.matches}{" "}
                       {partner.matches === 1 ? "match" : "matches"} together,{" "}

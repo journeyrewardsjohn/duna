@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage() {
   const session = await getAppSession();
   const caller = await getServerCaller();
-  const [settings, matches, wallets, shelf] = await Promise.all([
+  const [settings, matches, wallets, shelf, answers] = await Promise.all([
     loadSettingsPage(),
     loadMatches(),
     settleServerRead(
@@ -30,6 +30,10 @@ export default async function ProfilePage() {
     settleServerRead(
       () => caller.player.moments.shelf(),
       "web.profile.medal_shelf_failed",
+    ),
+    settleServerRead(
+      () => caller.player.ratingOnboarding.state(),
+      "web.profile.rating_answers_failed",
     ),
   ]);
   if (!settings.ok || !matches.ok) {
@@ -54,6 +58,11 @@ export default async function ProfilePage() {
       <ProfileView
         matches={matches.value.matches}
         me={matches.value.me}
+        ratingAnswers={
+          answers.ok
+            ? (answers.value.subjects.find((subject) => subject.self) ?? null)
+            : null
+        }
         session={session}
         settings={settings.value.settings}
         shelf={shelf.ok ? shelf.value : null}

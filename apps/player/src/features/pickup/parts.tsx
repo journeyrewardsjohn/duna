@@ -20,6 +20,8 @@ import {
   useTheme,
   type GlyphName,
 } from "@duna/ui/native";
+import { isDunaRatingPro } from "@duna/core";
+import { ProBadge } from "@duna/ui/native/identity";
 import { PersonAvatar } from "../../shared/PersonAvatar";
 import { useLargeText } from "../messages/parts";
 import { DunaTextInput } from "../score/duna-text";
@@ -267,9 +269,12 @@ export function PersonRow({
   meta,
   note,
   badge,
+  rating,
   trailing,
 }: {
   readonly name: string;
+  /** Their Duna Rating: the Pro badge shows beside the name from 6.0. */
+  readonly rating?: number | null;
   readonly photoUrl?: string;
   readonly meta?: string;
   readonly note?: string;
@@ -289,7 +294,14 @@ export function PersonRow({
       ]}
     >
       <View
-        accessibilityLabel={[name, meta, note].filter(Boolean).join(". ")}
+        accessibilityLabel={[
+          name,
+          isDunaRatingPro(rating) ? "Pro" : null,
+          meta,
+          note,
+        ]
+          .filter(Boolean)
+          .join(". ")}
         accessible
         style={[
           styles.person,
@@ -299,9 +311,17 @@ export function PersonRow({
       >
         <PersonAvatar badge={badge} name={name} photoUrl={photoUrl} size={44} />
         <View style={[styles.fill, { gap: 2 }]}>
-          <Text numberOfLines={2} variant="phone-body" weight={600}>
-            {name}
-          </Text>
+          <View style={[styles.nameLine, { gap: tokens.space["1"] }]}>
+            <Text
+              numberOfLines={2}
+              style={styles.shrink}
+              variant="phone-body"
+              weight={600}
+            >
+              {name}
+            </Text>
+            <ProBadge rating={rating} />
+          </View>
           {meta ? (
             <Text tone="text-2" variant="phone-meta">
               {meta}
@@ -428,6 +448,8 @@ export function Hairline() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
+  shrink: { flexShrink: 1 },
+  nameLine: { flexDirection: "row", alignItems: "center" },
   choice: { flexDirection: "row", alignItems: "center", minHeight: 56 },
   wrap: { flexDirection: "row", flexWrap: "wrap" },
   chip: {

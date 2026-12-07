@@ -135,6 +135,8 @@ export interface HomeData {
   readonly wallets: Loaded<readonly HomeClubWallet[]>;
   readonly onboarding:
     "not-started" | "in-progress" | "guardian-required" | "complete";
+  /** Duna Rating onboarding has never been opened: Home sends them there. */
+  readonly onboardingDue: boolean;
   readonly firstDayDemo: boolean;
 }
 
@@ -207,6 +209,12 @@ export async function loadHome(): Promise<HomeData> {
       : settings.state === "ok"
         ? settings.data.profile.onboardingStatus
         : "complete",
+    // A new player who has not seen Duna Rating onboarding yet goes there
+    // first (skipping it moves the status on, so this happens once).
+    onboardingDue:
+      !empty &&
+      settings.state === "ok" &&
+      settings.data.profile.onboardingStatus === "not-started",
     firstDayDemo: firstDay,
   };
 }
