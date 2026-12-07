@@ -1,17 +1,19 @@
 "use client";
 
 /**
- * Settings → Find my playing history: the onboarding's history cards on
- * their own page, on the same Night Court surface as the onboarding.
+ * Settings → Find my playing history: the onboarding's history step on the
+ * same full-bleed Night Court stage, for a player who skipped it or wants
+ * to look again.
  */
 import type {
   PlayingHistoryCandidate,
   RatingOnboardingSubject,
 } from "@duna/api";
-import { Icon, Surface } from "@duna/ui/tideline";
+import { Button } from "@duna/ui/tideline";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AppLink } from "@/components/app-shell/navigation";
-import { PlayingHistoryCards } from "./playing-history";
+import { Pane, Stage } from "./onboarding-flow";
+import { PlayingHistoryStep } from "./playing-history";
 
 export function FindPlayingHistory({
   candidates,
@@ -20,40 +22,31 @@ export function FindPlayingHistory({
   readonly candidates: readonly PlayingHistoryCandidate[];
   readonly subject: RatingOnboardingSubject;
 }) {
+  const router = useRouter();
   const [sent, setSent] = useState<readonly string[]>([]);
+  const done = () => router.push("/app/settings");
   return (
-    <Surface
-      aria-labelledby="ro-question"
-      as="section"
-      className="ro-stage"
-      variant="night-court"
-    >
-      <div className="ro-pane ro-pane--wide">
-        <h1 className="ro-question" id="ro-question">
-          {candidates.length > 0
-            ? "Is this your playing history?"
-            : "Find my playing history"}
-        </h1>
-        <p className="ro-lead">
-          {candidates.length > 0
-            ? "We found results that may be yours. If they are, they’ll count toward your Duna Rating once we’ve confirmed it’s you."
-            : "We haven’t found results under your name yet. As more events come into Duna, check back here."}
-        </p>
-        {candidates.length > 0 ? (
-          <PlayingHistoryCards
-            candidates={candidates}
-            onSent={(handles) => setSent((current) => [...current, ...handles])}
-            sent={sent}
-            subject={subject}
-          />
-        ) : null}
-        <div className="ro-actions">
-          <AppLink className="td-btn td-btn--ghost" href="/app/settings">
-            <Icon name="chevron-left" size="control" />
-            Back to Settings
-          </AppLink>
-        </div>
-      </div>
-    </Surface>
+    <Stage direction="forward" onBack={done} transitionKey="history">
+      {candidates.length > 0 ? (
+        <PlayingHistoryStep
+          candidates={candidates}
+          finishLabel="Back to Settings"
+          onFinish={done}
+          onSent={(handles) => setSent((current) => [...current, ...handles])}
+          sent={sent}
+          subject={subject}
+        />
+      ) : (
+        <Pane
+          actions={
+            <Button onClick={done} size="lg" variant="light">
+              Back to Settings
+            </Button>
+          }
+          lead="Nothing under your name yet. Check back as events come in."
+          question="Find my playing history"
+        />
+      )}
+    </Stage>
   );
 }
