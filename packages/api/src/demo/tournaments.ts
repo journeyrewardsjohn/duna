@@ -53,13 +53,7 @@ export interface TournamentPlan {
   readonly priceMinor: number;
   /** Pairs of roster keys entered by the club. */
   readonly teams: readonly (readonly [string, string])[];
-  /** A league: its weekly schedule. */
-  readonly recurrence?: {
-    readonly day: "monday" | "tuesday" | "wednesday" | "thursday";
-    readonly startsAt: string;
-    readonly endsAt: string;
-  };
-  /** Pools of this size play each other (league pools, tournament pools). */
+  /** Pools of this size play each other. */
   readonly poolSize?: number;
 }
 
@@ -78,7 +72,7 @@ export async function createTournament(
   const created = await api(context, createdAt).operator.createEventDraft({
     title: plan.title,
     shortSummary: plan.summary,
-    kind: plan.recurrence ? "league" : "tournament",
+    kind: "tournament",
     media: [],
     location: {
       mode: "venue",
@@ -126,17 +120,6 @@ export async function createTournament(
       minimumAttendance: 2,
       approvalRequired: false,
     },
-    ...(plan.recurrence
-      ? {
-          recurrence: {
-            interval: "weekly" as const,
-            days: [plan.recurrence],
-            substitutesAllowed: true,
-            substituteApprovalRequired: false,
-            teamAssignment: "signup" as const,
-          },
-        }
-      : {}),
     confirmedPrice: true,
     idempotencyKey: key(),
   });
@@ -226,7 +209,7 @@ export async function closeAndDraw(
   at: Date,
   draw: {
     readonly poolCount?: number;
-    /** Minutes between rounds (a league plays a round a week). */
+    /** Minutes between rounds. */
     readonly roundMinutes?: number;
   } = {},
 ) {
