@@ -27,7 +27,7 @@ import {
 } from "../../catalog-booking.test-support";
 import { stubPush } from "../live/live-event.test-support";
 import { celebrateLevelUps } from "./level-ups";
-import { rebuildDunaRatingProjection } from "./projection";
+import { currentDunaRatings, rebuildDunaRatingProjection } from "./projection";
 import { editMatchResult, previewMatchResultEdit } from "./result-edits";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 180_000 });
@@ -154,6 +154,23 @@ describe("Duna Rating corrections and level-ups", () => {
     expect(await db.select().from(schema.matchResultCorrections)).toHaveLength(
       1,
     );
+  });
+
+  it("keeps each rating as of its last result and ages it only when read", async () => {
+    const [row] = await db
+      .select()
+      .from(schema.ratings)
+      .where(eq(schema.ratings.personId, players[0]));
+    expect(row!.lastResultAt?.toISOString()).toBe("2026-11-30T17:00:00.000Z");
+    expect(row!.verifiedFloor).toBeNull();
+    const fiveYearsOn = new Date("2031-11-30T17:00:00.000Z");
+    const [now5] = (
+      await currentDunaRatings([players[0]], fiveYearsOn)
+    ).values();
+    // Two years past the three-year mark: 0.1 a year off.
+    expect(now5).toBeCloseTo(row!.display - 0.2, 2);
+    const [today] = (await currentDunaRatings([players[0]], now)).values();
+    expect(today).toBe(row!.display);
   });
 
   it("pushes a level-up once, never again for the same level, never on a drop", async () => {

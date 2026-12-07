@@ -6,10 +6,16 @@ import {
   EmptyState,
   Notice,
   RatingRing,
+  StatusChip,
   type TidelineTone,
 } from "@duna/ui/tideline";
 import { AppLink } from "@/components/app-shell/navigation";
-import { ratingSureness, ringProps, WHAT_COUNTS } from "../result-copy";
+import {
+  ratingLastPlayed,
+  ratingSureness,
+  ringProps,
+  WHAT_COUNTS,
+} from "../result-copy";
 import type { HistoryModel, HistoryRow } from "./history-model";
 
 const CHIP_TONE: Readonly<
@@ -21,6 +27,26 @@ const CHIP_TONE: Readonly<
   expired: "warning",
   history: "neutral",
 };
+
+function LastPlayed({
+  rating,
+}: {
+  readonly rating: Parameters<typeof ratingLastPlayed>[0];
+}) {
+  const last = ratingLastPlayed(rating);
+  if (!last) return null;
+  return (
+    <p className="td-meta td-num">
+      {last.text}
+      {last.inactive ? (
+        <>
+          {" "}
+          <StatusChip>Inactive</StatusChip>
+        </>
+      ) : null}
+    </p>
+  );
+}
 
 function Row({ row }: { readonly row: HistoryRow }) {
   const label = `${row.won === null ? "" : row.won ? "Won" : "Lost"} against ${row.opponents || "the other side"}, ${row.day}`;
@@ -97,6 +123,7 @@ export function MatchesView({
             {ratingSureness(me.rating) ? (
               <p className="td-meta td-num">{ratingSureness(me.rating)}</p>
             ) : null}
+            <LastPlayed rating={me.rating} />
             {WHAT_COUNTS.map((sentence) => (
               <p className="td-meta" key={sentence}>
                 {sentence}

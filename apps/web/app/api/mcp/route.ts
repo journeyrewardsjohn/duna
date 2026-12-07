@@ -212,7 +212,7 @@ const publicTools: readonly ToolDefinition[] = [
     name: "get_rating_methodology",
     title: "Get Duna Rating methodology and evidence",
     description:
-      "Explain how the Duna Rating works (level priors, verified floors, uncertainty, corrections) and return the walk-forward backtest: matches processed, model comparison metrics, calibration, and learning curves.",
+      "Explain how the Duna Rating works (starting levels, uncertainty, time away, inactivity, corrections) and return the walk-forward backtest: matches processed, model comparison metrics, calibration, and learning curves.",
     inputSchema: objectSchema({}),
     annotations: { readOnlyHint: true, destructiveHint: false },
   },

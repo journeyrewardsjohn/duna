@@ -27,6 +27,7 @@ import { report } from "@duna/observability";
 import * as WebBrowser from "expo-web-browser";
 import { useState, type ReactNode } from "react";
 import { dunaWebUrl } from "../../../mobile-api";
+import { ratingLastPlayed } from "../rating/rating-model";
 import { usePlayerRuntime } from "../../../runtime";
 import { ProfileVideoSection } from "../../../video-studio";
 import { BrandBand } from "../../app/BrandBand";
@@ -155,6 +156,7 @@ export function ProfileScreen() {
     wallet,
   } = runtime;
   const player = dashboard?.player ?? demoPlayer;
+  const lastPlayed = ratingLastPlayed(player.rating);
   const preview = mode === "preview";
   const [sheet, setSheet] = useState<
     "notifications" | "data" | "subscriptions" | null
@@ -257,6 +259,13 @@ export function ProfileScreen() {
               >
                 Sand Rating
               </Text>
+              {lastPlayed ? (
+                <Text style={{ color: tokens.brand.dune }} variant="phone-meta">
+                  {lastPlayed.inactive
+                    ? `${lastPlayed.text} · Inactive`
+                    : lastPlayed.text}
+                </Text>
+              ) : null}
             </Pressable>
             <View
               style={[

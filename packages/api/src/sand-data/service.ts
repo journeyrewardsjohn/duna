@@ -42,13 +42,18 @@ import {
   worldRankingSignal,
   type RatingBacktestMatch,
 } from "@duna/rating";
-import { playerIdFromPublicIdentifier, publicPlayerPath } from "@duna/core";
+import {
+  DUNA_RATING_INACTIVE_MONTHS,
+  playerIdFromPublicIdentifier,
+  publicPlayerPath,
+} from "@duna/core";
 import {
   and,
   asc,
   count,
   desc,
   eq,
+  gte,
   inArray,
   isNotNull,
   lte,
@@ -6060,6 +6065,12 @@ export async function loadPublicWorldRankings() {
         eq(people.profileVisibility, "public"),
         eq(people.isMinor, false),
         inArray(people.genderCategory, genders),
+        // Duna rankings list only players with a confirmed result in the
+        // last 24 months; inactive players keep their profile and rating.
+        gte(
+          ratings.lastResultAt,
+          sql`now() - make_interval(months => ${DUNA_RATING_INACTIVE_MONTHS})`,
+        ),
       ),
     )
     .orderBy(desc(ratings.display), desc(ratings.ratedMatches), asc(people.id));

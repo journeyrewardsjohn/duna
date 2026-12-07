@@ -6,7 +6,12 @@
  * ring shows the em dash alone). Reliability is the engine's confidence:
  * Provisional 1, Developing 2, Reliable and Locked 3.
  */
-import type { MatchSummary, PersonSummary } from "@duna/core";
+import {
+  dunaRatingLastPlayed,
+  isDunaRatingInactive,
+  type MatchSummary,
+  type PersonSummary,
+} from "@duna/core";
 import type { RatingRingProps } from "@duna/ui/native/score";
 
 type Rating = PersonSummary["rating"];
@@ -91,6 +96,19 @@ export function ratingSureness(
   return count === undefined
     ? rating.confidence
     : `${rating.confidence} · ${count} confirmed ${count === 1 ? "result" : "results"}`;
+}
+
+/**
+ * "Last played Mar 2023" and whether the profile is inactive (24 months with
+ * no confirmed result). Null without a last result: show nothing.
+ */
+export function ratingLastPlayed(
+  rating: { readonly lastResultAt?: string } | undefined,
+  now: Date = new Date(),
+): { readonly text: string; readonly inactive: boolean } | null {
+  const text = dunaRatingLastPlayed(rating?.lastResultAt);
+  if (!text) return null;
+  return { text, inactive: isDunaRatingInactive(rating?.lastResultAt, now) };
 }
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;

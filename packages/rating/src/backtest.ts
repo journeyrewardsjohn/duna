@@ -5,14 +5,14 @@ import {
   type RatingState,
   type SetScore,
 } from "./index";
+import { ageRating } from "./ageing";
 import {
   ratingForUnknownEntry,
   ratingForVerifiedLevel,
-  verifiedFloorForLevel,
   type CompetitionLevel,
 } from "./levels";
 
-export const ratingBacktestMethodologyVersion = "walk-forward-2.0";
+export const ratingBacktestMethodologyVersion = "walk-forward-2.1";
 
 export const ratingBacktestModelIds = [
   "even-prior",
@@ -260,7 +260,6 @@ function dunaPrediction(input: {
   readonly previousPairMeetingsInWindow: number;
 }) {
   const level = input.match.competitionLevel;
-  const floor = verifiedFloorForLevel(level);
   const result = rateDoublesPerformance({
     teamA: input.match.teamA.map((playerId) => ({
       state: getDunaState(input.states, playerId, level),
@@ -279,7 +278,6 @@ function dunaPrediction(input: {
     marginMultiplier: input.marginMultiplier,
     verificationWeight: clamp(input.match.verificationWeight ?? 1, 0, 1),
     previousPairMeetingsInWindow: input.previousPairMeetingsInWindow,
-    ...(floor === undefined ? {} : { verifiedFloorDisplay: floor }),
   });
   for (const update of result.updates) {
     input.states.set(update.playerId, update.after);
@@ -478,6 +476,7 @@ export function runRatingBacktest(
   const weakLinkElo = new Map<string, number>();
   const scoreAwareDuna = new Map<string, RatingState>();
   const winOnlyDuna = new Map<string, RatingState>();
+  const lastPlayed = new Map<string, Date>();
   const scoreAwareWeeks = new Map<string, string>();
   const winOnlyWeeks = new Map<string, string>();
   const matchupHistory = new Map<string, number[]>();
@@ -508,6 +507,20 @@ export function runRatingBacktest(
       playerIds: allPlayers,
       week,
     });
+    // Time away since a player's last result ages their rating first.
+    for (const playerId of allPlayers) {
+      const last = lastPlayed.get(playerId);
+      if (!last) continue;
+      for (const states of [scoreAwareDuna, winOnlyDuna]) {
+        const state = states.get(playerId);
+        if (state) {
+          states.set(
+            playerId,
+            ageRating(state, { lastResultAt: last, at: date }),
+          );
+        }
+      }
+    }
 
     const averageProbability = probabilityFromDifference(
       teamAverage(averageElo, match.teamA) -
@@ -586,6 +599,7 @@ export function runRatingBacktest(
       dunaPreMatchRatings,
     });
 
+    for (const playerId of allPlayers) lastPlayed.set(playerId, date);
     updateElo({
       ratings: averageElo,
       teamA: match.teamA,

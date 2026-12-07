@@ -6,7 +6,10 @@
  *   played (imported results carry their event's level), or at their
  *   onboarding prior, or at the unknown-player prior. A world-ranked player
  *   enters at the elite level.
- * - Every verified event raises its players' floor to that level's floor.
+ * - A level is a starting point only; results decide from there.
+ * - Time away ages a rating (`ageRating`): before a returning player's next
+ *   result, and when a rating is read. Each row keeps the state as of the
+ *   last result and when that was, so ageing never compounds.
  * - The replay is a function of the evidence alone, so running it twice ends
  *   where running it once does. `replayDunaRating` is pure; the loader and
  *   the writer around it touch the database.
@@ -33,7 +36,8 @@ import {
   rateDoublesPerformance,
   ratingForUnknownEntry,
   ratingForVerifiedLevel,
-  verifiedFloorForLevel,
+  ageRating,
+  agedDisplay,
   applyProfilePrior,
   type CompetitionLevel,
   type MatchRatingResult,
@@ -78,6 +82,8 @@ export interface ReplayInput {
 export interface ReplayState {
   readonly state: RatingState;
   readonly windowStart: Date;
+  /** When the last confirmed result was played; absent before the first. */
+  readonly lastResultAt?: Date;
   readonly peak: number;
   readonly sequence: number;
 }
@@ -141,16 +147,23 @@ export function replayDunaRating(input: ReplayInput): ReplayResult {
     if (!existing) {
       return seed(personId, entryState(personId, level, input), occurredAt);
     }
-    if (occurredAt.getTime() - existing.windowStart.getTime() >= WEEK_MS) {
-      const reset = {
-        ...existing,
-        state: { ...existing.state, weeklyPositiveDisplayGain: 0 },
-        windowStart: occurredAt,
-      };
-      states.set(personId, reset);
-      return reset;
-    }
-    return existing;
+    // Time away since the last result ages the rating before this one.
+    const aged = existing.lastResultAt
+      ? ageRating(existing.state, {
+          lastResultAt: existing.lastResultAt,
+          at: occurredAt,
+        })
+      : existing.state;
+    const windowOver =
+      occurredAt.getTime() - existing.windowStart.getTime() >= WEEK_MS;
+    if (aged === existing.state && !windowOver) return existing;
+    const next = {
+      ...existing,
+      state: windowOver ? { ...aged, weeklyPositiveDisplayGain: 0 } : aged,
+      windowStart: windowOver ? occurredAt : existing.windowStart,
+    };
+    states.set(personId, next);
+    return next;
   };
   for (const match of input.matches) {
     if (!match.eligible) continue;
@@ -164,9 +177,6 @@ export function replayDunaRating(input: ReplayInput): ReplayResult {
     const teamA = [{ state: a1.state }, { state: a2.state }] as const;
     const teamB = [{ state: b1.state }, { state: b2.state }] as const;
     const verificationWeight = match.verificationWeightBps / 10_000;
-    const floor = verifiedFloorForLevel(match.level);
-    const floorInput =
-      floor === undefined ? {} : { verifiedFloorDisplay: floor };
     const result =
       match.evidence.setScores.length > 0
         ? rateDoublesMatch({
@@ -177,7 +187,6 @@ export function replayDunaRating(input: ReplayInput): ReplayResult {
             previousPairMeetingsInWindow: meetingsFromWeight(
               match.evidence.repeatOpponentWeight,
             ),
-            ...floorInput,
           })
         : rateDoublesPerformance({
             teamA,
@@ -189,7 +198,6 @@ export function replayDunaRating(input: ReplayInput): ReplayResult {
             ...(match.evidence.repeatOpponentWeight === undefined
               ? {}
               : { repeatOpponentWeight: match.evidence.repeatOpponentWeight }),
-            ...floorInput,
           });
     for (const update of result.updates) {
       const current = states.get(update.playerId)!;
@@ -199,6 +207,7 @@ export function replayDunaRating(input: ReplayInput): ReplayResult {
         state: update.after,
         peak: Math.max(current.peak, update.after.display),
         sequence,
+        lastResultAt: at,
       });
       events.push({
         personId: update.playerId,
@@ -609,7 +618,7 @@ export async function rebuildDunaRatingProjection(input: {
     ratedMatches: entry.state.ratedMatches,
     weeklyPositiveDisplayGain: entry.state.weeklyPositiveDisplayGain,
     weeklyGainWindowStart: entry.windowStart,
-    verifiedFloor: entry.state.floorDisplay ?? null,
+    lastResultAt: entry.lastResultAt ?? null,
     updatedAt: input.now,
   }));
   const eventRows = result.events.map((event) => ({
@@ -715,7 +724,11 @@ export async function previewDunaRatingProjection(input: {
     const entry = result.states.get(personId);
     if (entry) {
       out.set(personId, {
-        display: entry.state.display,
+        display: agedDisplay(
+          entry.state.display,
+          entry.lastResultAt,
+          input.now,
+        ),
         ratedMatches: entry.state.ratedMatches,
       });
     }
@@ -723,13 +736,18 @@ export async function previewDunaRatingProjection(input: {
   return out;
 }
 
-/** The current stored Duna Rating of each person. */
+/** Each person's Duna Rating as it reads now, with time away applied. */
 export async function currentDunaRatings(
   personIds: readonly string[],
+  now: Date = new Date(),
 ): Promise<Map<string, number>> {
   if (personIds.length === 0) return new Map();
   const rows = await getDatabase()
-    .select({ personId: ratings.personId, display: ratings.display })
+    .select({
+      personId: ratings.personId,
+      display: ratings.display,
+      lastResultAt: ratings.lastResultAt,
+    })
     .from(ratings)
     .where(
       and(
@@ -737,5 +755,10 @@ export async function currentDunaRatings(
         eq(ratings.discipline, DISCIPLINE),
       ),
     );
-  return new Map(rows.map((row) => [row.personId, row.display]));
+  return new Map(
+    rows.map((row) => [
+      row.personId,
+      agedDisplay(row.display, row.lastResultAt, now),
+    ]),
+  );
 }

@@ -11,7 +11,11 @@
  * `@duna/tideline-core` (or `@duna/core`) removes the copies.
  */
 import type { AddScorePreview } from "@duna/api";
-import type { MatchSummary } from "@duna/core";
+import {
+  dunaRatingLastPlayed,
+  isDunaRatingInactive,
+  type MatchSummary,
+} from "@duna/core";
 import {
   netScoreState,
   parseNetScoreStatus,
@@ -479,6 +483,19 @@ export function ratingSureness(
   return count === undefined
     ? rating.confidence
     : `${rating.confidence} · ${count} confirmed ${count === 1 ? "result" : "results"}`;
+}
+
+/**
+ * "Last played Mar 2023" and whether the profile is inactive (24 months with
+ * no confirmed result). Null without a last result: show nothing.
+ */
+export function ratingLastPlayed(
+  rating: { readonly lastResultAt?: string } | undefined,
+  now: Date = new Date(),
+): { readonly text: string; readonly inactive: boolean } | null {
+  const text = dunaRatingLastPlayed(rating?.lastResultAt);
+  if (!text) return null;
+  return { text, inactive: isDunaRatingInactive(rating?.lastResultAt, now) };
 }
 
 /** The two sentences on what counts (the app's `WHAT_COUNTS`). */

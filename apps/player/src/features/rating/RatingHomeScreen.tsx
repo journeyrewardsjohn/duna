@@ -26,12 +26,13 @@ import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
 import { BrandBand } from "../../app/BrandBand";
 import { useShell } from "../../app/ShellContext";
-import { Card, Row, SectionHead, usePaneEdges } from "../../app/ui";
+import { Card, Row, SectionHead, StatusChip, usePaneEdges } from "../../app/ui";
 import { rememberSummary } from "../score/match-cache";
 import { useReadableInset } from "../score/parts";
 import {
   isProvisional,
   movements,
+  ratingLastPlayed,
   ratingRingProps,
   ratingSureness,
   trendPoints,
@@ -58,6 +59,7 @@ export function RatingHomeScreen() {
   const points = trendPoints(list);
   const summary = trendSummary(points);
   const provisional = isProvisional(player?.rating);
+  const lastPlayed = ratingLastPlayed(player?.rating);
 
   return (
     <ScrollView
@@ -104,6 +106,14 @@ export function RatingHomeScreen() {
               ? "Your Sand Rating shows as a dash until a few confirmed matches give it enough to go on."
               : `${ratingSureness(player?.rating) ?? ""} · beach doubles`}
         </Text>
+        {lastPlayed ? (
+          <View style={styles.lastPlayed}>
+            <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
+              {lastPlayed.text}
+            </Text>
+            {lastPlayed.inactive ? <StatusChip label="Inactive" /> : null}
+          </View>
+        ) : null}
       </BrandBand>
 
       <View style={{ gap: tokens.space["2"] }}>
@@ -231,6 +241,12 @@ export function RatingHomeScreen() {
 
 const styles = StyleSheet.create({
   hero: { alignItems: "center" },
+  lastPlayed: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
   center: { textAlign: "center", paddingHorizontal: 24 },
   flex: { flex: 1, gap: 2 },
   movement: { flexDirection: "row", alignItems: "center", gap: 12 },

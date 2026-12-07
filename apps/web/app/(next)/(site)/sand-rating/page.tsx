@@ -102,6 +102,10 @@ const MOVES = [
     body: "Every Duna Rating carries how sure it is. Early matches move it most; it settles as confirmed results add up. Playing the same pair again and again counts for less.",
   },
   {
+    title: "Time away",
+    body: "For a year after your last confirmed result nothing changes. From one to three years your number stays but grows less certain, so your first matches back count for more. After three years it eases down slowly, at most 0.6 in all. After two years without a result you show as inactive and leave the rankings; your profile and rating stay.",
+  },
+  {
     title: "A cap on quick gains",
     body: "Once a rating has settled, gains in a week are capped; losses are not. A new rating is free to find its level first.",
   },
@@ -112,22 +116,22 @@ const LEVELS = [
   {
     name: "Elite professional",
     value: dunaRatingLevelPriors.elite.display,
-    body: "Elite16, world championships, Olympics, an AVP main draw. Floor 6.0 once verified.",
+    body: "Elite16, world championships, Olympics, an AVP main draw.",
   },
   {
     name: "Professional tour",
     value: dunaRatingLevelPriors.pro.display,
-    body: "Challenge events, qualifiers, other world tour stops. Floor 5.5 once verified.",
+    body: "Challenge events, qualifiers, other world tour stops.",
   },
   {
     name: "Semi-pro or national tour",
     value: dunaRatingLevelPriors["semi-pro"].display,
-    body: "Futures, AVP Next. Floor 5.0 once verified.",
+    body: "Futures, AVP Next.",
   },
   {
     name: "Collegiate",
     value: dunaRatingLevelPriors.collegiate.display,
-    body: "Between 4 and 6 by years played. Floor 4.0 once verified.",
+    body: "Between 4 and 6 by years played.",
   },
   {
     name: "Local tournaments",
@@ -294,7 +298,7 @@ export default async function SandRatingPage() {
         <SectionHead
           id="levels-title"
           row
-          lead="Before any result, a Duna Rating starts from the level you compete at, with wide uncertainty. Verified tournament results then spread everyone out, so the best players in the world reach 7 to 8 through their results. What you tell us sets only where you start; verified competition sets a floor you cannot fall below."
+          lead="Before any result, a Duna Rating starts from the level you compete at, with wide uncertainty. Verified tournament results then spread everyone out, so the best players in the world reach 7 to 8 through their results. A level is only where you start: results alone decide where you end up."
           title="Where everyone starts."
         />
         <Reveal as="ol" className="sr-moves" rally>

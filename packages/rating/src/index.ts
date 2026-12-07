@@ -10,11 +10,6 @@ export interface RatingState {
   readonly confidence: RatingConfidence;
   readonly ratedMatches: number;
   readonly weeklyPositiveDisplayGain: number;
-  /**
-   * The lowest display verified competition allows (for example 6.0 after a
-   * main draw on a professional tour). Self-reported answers never set it.
-   */
-  readonly floorDisplay?: number;
 }
 
 export interface SetScore {
@@ -42,7 +37,6 @@ export interface RatingExplanation {
   readonly cappedByWeeklyGain: boolean;
   /** How far the player's own uncertainty scaled this match's movement. */
   readonly uncertaintyWeight: number;
-  readonly heldByVerifiedFloor: boolean;
 }
 
 export interface RatingUpdate {
@@ -158,13 +152,8 @@ export function createInitialRating(input: {
   readonly mu?: number;
   readonly phi?: number;
   readonly sigma?: number;
-  readonly floorDisplay?: number;
 }): RatingState {
-  const floorMu =
-    input.floorDisplay === undefined
-      ? undefined
-      : muFromDisplay(input.floorDisplay);
-  const mu = Math.max(input.mu ?? RECREATIONAL_ANCHOR_MU, floorMu ?? -Infinity);
+  const mu = input.mu ?? RECREATIONAL_ANCHOR_MU;
   const phi = input.phi ?? 350;
   return {
     playerId: input.playerId,
@@ -175,25 +164,6 @@ export function createInitialRating(input: {
     confidence: confidenceFromPhi(phi),
     ratedMatches: 0,
     weeklyPositiveDisplayGain: 0,
-    ...(input.floorDisplay === undefined
-      ? {}
-      : { floorDisplay: input.floorDisplay }),
-  };
-}
-
-/** Raises (never lowers) a player's verified floor and lifts them onto it. */
-export function withVerifiedFloor(
-  state: RatingState,
-  floorDisplay: number | undefined,
-): RatingState {
-  if (floorDisplay === undefined) return state;
-  const floor = Math.max(state.floorDisplay ?? DISPLAY_MIN, floorDisplay);
-  const mu = Math.max(state.mu, muFromDisplay(floor));
-  return {
-    ...state,
-    mu,
-    display: displayFromMu(mu),
-    floorDisplay: floor,
   };
 }
 
@@ -365,12 +335,7 @@ function applyPlayerUpdate(input: {
     rawDisplayDelta > 0
       ? Math.min(rawDisplayDelta, remainingPositiveGain)
       : rawDisplayDelta;
-  const unflooredMu = before.mu + appliedDisplayDelta * MU_PER_DISPLAY_POINT;
-  const floorMu =
-    before.floorDisplay === undefined
-      ? -Infinity
-      : muFromDisplay(before.floorDisplay);
-  const mu = round(Math.max(unflooredMu, floorMu), 5);
+  const mu = round(before.mu + appliedDisplayDelta * MU_PER_DISPLAY_POINT, 5);
   const appliedMuDelta = mu - before.mu;
   const phi =
     input.verificationWeight * input.repeatOpponentWeight > 0
@@ -415,7 +380,6 @@ function applyPlayerUpdate(input: {
       cappedByWeeklyGain:
         rawDisplayDelta > 0 && appliedDisplayDelta < rawDisplayDelta,
       uncertaintyWeight: round(uncertaintyWeight, 5),
-      heldByVerifiedFloor: unflooredMu < floorMu,
     },
   };
 }
@@ -429,11 +393,6 @@ export function rateDoublesPerformance(input: {
   readonly verificationWeight: number;
   readonly previousPairMeetingsInWindow?: number;
   readonly repeatOpponentWeight?: number;
-  /**
-   * The verified floor of the competition the match was played at (from
-   * `competitionLevelPriors`). Every participant's floor rises to it.
-   */
-  readonly verifiedFloorDisplay?: number;
   readonly config?: Partial<RatingConfig>;
 }): MatchRatingResult {
   if (input.verificationWeight < 0 || input.verificationWeight > 1) {
@@ -449,23 +408,7 @@ export function rateDoublesPerformance(input: {
     throw new Error("Match performance values are outside their valid range");
   }
   const config = { ...defaultRatingConfig, ...input.config };
-  const floored = (
-    team: readonly [RatingPlayerInput, RatingPlayerInput],
-  ): readonly [RatingPlayerInput, RatingPlayerInput] =>
-    input.verifiedFloorDisplay === undefined
-      ? team
-      : [
-          {
-            ...team[0],
-            state: withVerifiedFloor(team[0].state, input.verifiedFloorDisplay),
-          },
-          {
-            ...team[1],
-            state: withVerifiedFloor(team[1].state, input.verifiedFloorDisplay),
-          },
-        ];
-  const teamA = floored(input.teamA);
-  const teamB = floored(input.teamB);
+  const { teamA, teamB } = input;
   const strengthA = teamStrength(teamA, config.weakLinkAlpha);
   const strengthB = teamStrength(teamB, config.weakLinkAlpha);
   const expectedA = expectedScore(strengthA.mu, strengthB.mu, strengthB.phi);
@@ -538,7 +481,6 @@ export function rateDoublesMatch(input: {
   readonly setScores: readonly SetScore[];
   readonly verificationWeight: number;
   readonly previousPairMeetingsInWindow?: number;
-  readonly verifiedFloorDisplay?: number;
   readonly config?: Partial<RatingConfig>;
 }): MatchRatingResult {
   const result = deriveResult(input.setScores);
@@ -550,9 +492,6 @@ export function rateDoublesMatch(input: {
     marginMultiplier: result.marginMultiplier,
     verificationWeight: input.verificationWeight,
     previousPairMeetingsInWindow: input.previousPairMeetingsInWindow,
-    ...(input.verifiedFloorDisplay === undefined
-      ? {}
-      : { verifiedFloorDisplay: input.verifiedFloorDisplay }),
     config: input.config,
   });
 }
@@ -703,3 +642,4 @@ export function evaluatePredictions(
 }
 
 export * from "./backtest";
+export * from "./ageing";

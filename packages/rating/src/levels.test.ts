@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ageRating,
   applyProfilePrior,
   competitionLevelForEvent,
   createInitialRating,
@@ -8,7 +9,6 @@ import {
   ratingForUnknownEntry,
   ratingForVerifiedLevel,
   runRatingBacktest,
-  verifiedFloorForLevel,
   wholeLevelsCrossedUpward,
   type CompetitionLevel,
   type RatingBacktestMatch,
@@ -100,29 +100,19 @@ function player(state: RatingState) {
 }
 
 describe("Duna Rating levels", () => {
-  it("starts verified players at their level with its floor", () => {
+  it("starts verified players at their level, with no floor", () => {
     const elite = ratingForVerifiedLevel({ playerId: "e", level: "elite" });
     expect(elite.display).toBe(7);
-    expect(elite.floorDisplay).toBe(6);
     expect(elite.confidence).toBe("Developing");
-    const local = ratingForVerifiedLevel({
-      playerId: "l",
-      level: "local-tournament",
-    });
-    expect(local.display).toBe(3.5);
-    expect(local.floorDisplay).toBeUndefined();
+    expect(
+      ratingForVerifiedLevel({ playerId: "l", level: "local-tournament" })
+        .display,
+    ).toBe(3.5);
     expect(ratingForUnknownEntry("u").display).toBe(2);
-  });
-
-  it("never lets a verified pro fall below the floor, however they lose", () => {
-    let state = createInitialRating({
-      playerId: "pro",
-      mu: 2300,
-      phi: 200,
-      floorDisplay: 6,
-    });
-    const strong = createInitialRating({ playerId: "s", mu: 2300, phi: 60 });
-    for (let index = 0; index < 40; index += 1) {
+    // Results alone decide: a pro who keeps losing keeps falling.
+    let state = ratingForVerifiedLevel({ playerId: "pro", level: "elite" });
+    const strong = createInitialRating({ playerId: "s", mu: 3000, phi: 60 });
+    for (let index = 0; index < 30; index += 1) {
       state = rateDoublesMatch({
         teamA: [player(state), player({ ...state, playerId: "partner" })],
         teamB: [player(strong), player({ ...strong, playerId: "s2" })],
@@ -133,24 +123,30 @@ describe("Duna Rating levels", () => {
         verificationWeight: 1,
       }).updates[0]!.after;
     }
-    expect(state.display).toBe(6);
-    expect(state.floorDisplay).toBe(6);
+    expect(state.display).toBeLessThan(6);
   });
 
-  it("raises a floor through verified competition and lifts the rating onto it", () => {
-    const local = createInitialRating({ playerId: "l", mu: 1700, phi: 200 });
-    const result = rateDoublesMatch({
-      teamA: [player(local), player({ ...local, playerId: "l2" })],
-      teamB: [
-        player(createInitialRating({ playerId: "x", mu: 1700 })),
-        player(createInitialRating({ playerId: "y", mu: 1700 })),
-      ],
-      setScores: [{ a: 21, b: 19 }],
-      verificationWeight: 1,
-      verifiedFloorDisplay: verifiedFloorForLevel("collegiate"),
-    });
-    expect(result.updates[0]!.before.display).toBe(4);
-    expect(result.updates[0]!.after.floorDisplay).toBe(4);
+  it("ages a rating only after a year away, and eases it down only after three", () => {
+    const settled = createInitialRating({ playerId: "a", mu: 2700, phi: 45 });
+    const last = new Date("2020-01-01T00:00:00Z");
+    const after = (days: number) =>
+      ageRating(settled, {
+        lastResultAt: last,
+        at: new Date(last.getTime() + days * 86_400_000),
+      });
+    expect(after(300)).toBe(settled);
+    const twoYears = after(2 * 365);
+    expect(twoYears.display).toBe(settled.display);
+    expect(twoYears.phi).toBeGreaterThan(settled.phi);
+    expect(twoYears.confidence).not.toBe("Locked");
+    const fourYears = after(4 * 365);
+    expect(fourYears.display).toBeCloseTo(settled.display - 0.1, 2);
+    // Uncertain again, but never so uncertain the number is hidden.
+    expect(fourYears.confidence).toBe("Developing");
+    expect(fourYears.phi).toBeGreaterThan(200);
+    // The decay is capped, and the same inputs always give the same answer.
+    expect(after(30 * 365).display).toBeCloseTo(settled.display - 0.6, 2);
+    expect(after(4 * 365)).toEqual(fourYears);
   });
 
   it("moves an uncertain rating more than a settled one, and settles it", () => {
@@ -271,7 +267,7 @@ describe("Duna Rating levels", () => {
     expect(competitionLevelForEvent({})).toBeUndefined();
   });
 
-  it("turns onboarding answers into a prior that never sets a floor", () => {
+  it("turns onboarding answers into a starting prior", () => {
     expect(
       profilePrior({ level: "professional", tourTier: "elite" }),
     ).toMatchObject({
@@ -290,7 +286,6 @@ describe("Duna Rating levels", () => {
       prior,
     });
     expect(fresh.display).toBe(6.5);
-    expect(fresh.floorDisplay).toBeUndefined();
     // A few results already in: the prior pulls only part of the way.
     const sparse = applyProfilePrior({
       state: { ...ratingForUnknownEntry("q"), ratedMatches: 6 },
