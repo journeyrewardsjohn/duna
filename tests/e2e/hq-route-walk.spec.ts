@@ -76,6 +76,8 @@ const offering = "d0130000-0000-4000-8000-000000000102";
 /** Concrete paths for every dynamic template (static ones walk as written). */
 const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.ask]: ["/ask", "/ask/history"],
+  // League seasons: the demo season (in memory, week 4 of 8).
+  [hqRoutes.league]: ["/events/leagues/7f000000-0000-4000-8000-000000000001"],
   // Marketing (H-MARKETING): a missing campaign, a campaign started from an
   // audience, the demo audiences (one on payment facts), a new promo code.
   [hqRoutes.marketingCampaign]: [`/marketing/campaigns/${missing}`],

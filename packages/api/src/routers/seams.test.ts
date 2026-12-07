@@ -142,4 +142,16 @@ describe("R3 domain seams", () => {
     const readiness = await superAdmin.admin.readiness.providers();
     expect(readiness.providers.length).toBeGreaterThan(10);
   });
+
+  it("shows HQ one in-memory league season and refuses league writes", async () => {
+    const leagues = demo().operator.leagues;
+    const { seasons } = await leagues.list();
+    expect(seasons).toHaveLength(1);
+    const season = await leagues.season({ seasonId: seasons[0]!.id });
+    expect(season).toMatchObject({ status: "in-season", currentWeek: 4 });
+    expect(season.standings[0]!.rows.every((row) => row.played > 0)).toBe(true);
+    await expect(
+      leagues.transition({ seasonId: season.id, action: "advance-week" }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+  });
 });

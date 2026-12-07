@@ -12,8 +12,8 @@
  *   public.leagues    publicProcedure: a club's seasons and a season page
  *                     (team names only, never people).
  *
- * Demo mode (no database) lists no seasons and refuses writes: a season is
- * real data and has no fixture.
+ * Demo mode (no database) shows one in-memory season to HQ
+ * (./services/leagues/demo-fixture.ts) and refuses every write.
  */
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -59,6 +59,11 @@ import {
 } from "../contracts/leagues";
 import { usesDemoData } from "../services/data-source";
 import * as service from "../services/leagues";
+import {
+  DEMO_LEAGUE_SEASON_ID,
+  demoLeagueSeason,
+  demoLeagueSeasons,
+} from "../services/leagues/demo-fixture";
 
 const read = organizationProcedure("sessions:read");
 const write = organizationProcedure("sessions:write");
@@ -95,7 +100,7 @@ const teamResult = z.object({ teamId: z.uuid(), status: z.string() });
 
 export const leaguesOperatorRouter = router({
   list: read.output(leagueSeasonListSchema).query(async ({ ctx }) => {
-    if (usesDemoData()) return { seasons: [] };
+    if (usesDemoData()) return demoLeagueSeasons(ctx.now);
     return service.listSeasons(context(ctx));
   }),
 
@@ -103,7 +108,12 @@ export const leaguesOperatorRouter = router({
     .input(leagueSeasonIdInputSchema)
     .output(leagueSeasonDetailSchema)
     .query(async ({ ctx, input }) => {
-      if (usesDemoData()) throw new TRPCError({ code: "NOT_FOUND" });
+      if (usesDemoData()) {
+        if (input.seasonId !== DEMO_LEAGUE_SEASON_ID) {
+          throw new TRPCError({ code: "NOT_FOUND" });
+        }
+        return demoLeagueSeason(ctx.now);
+      }
       return service.seasonDetail(context(ctx), input.seasonId);
     }),
 

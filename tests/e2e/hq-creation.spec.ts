@@ -174,22 +174,17 @@ test("/setup/places/create offers describing it and the form by hand, with keybo
   }
 });
 
-test("an event starter from the public site skips the words box and fills the studio", async ({
+test("a league starter from the public site opens the season form, filled in", async ({
   page,
 }) => {
   await page.goto(
     `${base}/events/create?title=QA%20junior%20league&type=league`,
   );
+  await expect(page).toHaveURL(/\/events\/leagues\/create\?title=/);
   await expect(
-    page.getByRole("heading", { name: "Create league", level: 1 }),
+    page.getByRole("heading", { name: "Create league season", level: 1 }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("textbox", { name: "What would you like to create?" }),
-  ).toHaveCount(0);
-  await expect(page.getByLabel("Event name", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
     "QA junior league",
   );
-  await expect(
-    page.getByRole("radio", { name: "League", exact: true }),
-  ).toBeChecked();
 });

@@ -8,7 +8,15 @@ import { getHqSession, hasScope } from "@/components/shell/hq-session";
 export const metadata: Metadata = { title: "Create league season" };
 
 /** Create a league season: the shape of the season, saved as a draft. */
-export default async function CreateLeaguePage() {
+export default async function CreateLeaguePage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<{
+    readonly title?: string;
+    readonly summary?: string;
+  }>;
+}) {
+  const query = await searchParams;
   const session = await getHqSession();
   if (session.access !== "operator") return null;
   if (!hasScope(session, "sessions:write")) {
@@ -22,6 +30,8 @@ export default async function CreateLeaguePage() {
         title="Create league season"
       />
       <SeasonForm
+        initialName={query.title?.slice(0, 120)}
+        initialSummary={query.summary?.slice(0, 600)}
         mode="create"
         timeZone={session.organization?.timezone ?? "America/Los_Angeles"}
       />

@@ -70,12 +70,15 @@ function nextWeekday(weekday: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-function initialState(season?: LeagueSeasonDetail): FormState {
+function initialState(
+  season?: LeagueSeasonDetail,
+  starter?: { readonly name?: string; readonly summary?: string },
+): FormState {
   const settings = season?.settings;
   const night = settings?.nights[0];
   return {
-    name: settings?.name ?? "",
-    summary: settings?.summary ?? "",
+    name: settings?.name ?? starter?.name ?? "",
+    summary: settings?.summary ?? starter?.summary ?? "",
     format: settings?.format ?? "fixed-teams",
     teamSize: String(settings?.teamSize ?? 2),
     weeks: String(settings?.weeks ?? 8),
@@ -151,14 +154,21 @@ export function SeasonForm({
   timeZone,
   season,
   onSaved,
+  initialName,
+  initialSummary,
 }: {
+  /** From the public site's event starter. */
+  readonly initialName?: string;
+  readonly initialSummary?: string;
   readonly mode: "create" | "edit";
   readonly timeZone: string;
   readonly season?: LeagueSeasonDetail;
   readonly onSaved?: () => void;
 }) {
   const router = useRouter();
-  const [state, setState] = useState<FormState>(() => initialState(season));
+  const [state, setState] = useState<FormState>(() =>
+    initialState(season, { name: initialName, summary: initialSummary }),
+  );
   const set = <Key extends keyof FormState>(key: Key, value: FormState[Key]) =>
     setState((current) => ({ ...current, [key]: value }));
   const scheduleLocked = Boolean(

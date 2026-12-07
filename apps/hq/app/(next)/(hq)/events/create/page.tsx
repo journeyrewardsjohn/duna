@@ -41,7 +41,14 @@ export default async function EventStudioPage({
   }>;
 }) {
   const query = await searchParams;
-  if (query.type === "league") redirect("/events/leagues/create");
+  if (query.type === "league") {
+    // Leagues are seasons now: the starter's name and summary carry over.
+    const carry = new URLSearchParams();
+    if (query.title) carry.set("title", query.title.slice(0, 120));
+    if (query.summary) carry.set("summary", query.summary.slice(0, 600));
+    const search = carry.toString();
+    redirect(`/events/leagues/create${search ? `?${search}` : ""}`);
+  }
   const session = await getHqSession();
   if (session.access !== "operator") return null; // the shell says why
   const draftId = isUuid(query.draft) ? query.draft : undefined;
