@@ -6222,9 +6222,15 @@ export const ratings = pgTable(
     })
       .notNull()
       .defaultNow(),
-    // The Duna Rating verified competition guarantees (6.0 after a
-    // professional main draw). Self-reported answers never set it.
+    // Deprecated: verified floors were removed (results alone decide). No
+    // code reads or writes it; a later migration drops the column.
     verifiedFloor: doublePrecision("verified_floor"),
+    // When the last confirmed result was played. Ratings are stored as of
+    // that result; time away is applied when they are read (ageRating).
+    lastResultAt: timestamp("last_result_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     updatedAt,
   },
   (table) => [

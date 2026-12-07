@@ -7,7 +7,7 @@
  *   results are re-rated from the new starting point. Exact and idempotent.
  * - Plenty of results: nothing changes; results speak for themselves.
  *
- * A self-reported answer never sets a floor; only verified competition does.
+ * The answer is a starting point only; results decide from there.
  */
 import { auditLog, getDatabase, ratings } from "@duna/db";
 import { applyProfilePrior, ratingForUnknownEntry } from "@duna/rating";
@@ -43,10 +43,7 @@ export async function applyDunaRatingProfilePrior(input: {
     return { outcome: "replayed" };
   }
   const state = applyProfilePrior({
-    state: {
-      ...ratingForUnknownEntry(input.personId),
-      ...(row?.verifiedFloor ? { floorDisplay: row.verifiedFloor } : {}),
-    },
+    state: ratingForUnknownEntry(input.personId),
     prior,
   });
   const values = {
@@ -83,7 +80,7 @@ export async function applyDunaRatingProfilePrior(input: {
       entityId: input.personId,
       afterHash: stableHash({ level: prior.level, display: prior.display }),
       reason:
-        "The player's onboarding answers set their starting Duna Rating (a prior, never a floor).",
+        "The player's onboarding answers set their starting Duna Rating (a starting point; results decide from there).",
       traceId: input.requestId,
       createdAt: input.now,
     }),

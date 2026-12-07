@@ -7,6 +7,7 @@ import {
   isProvisional,
   movements,
   ratingFigure,
+  ratingLastPlayed,
   ratingRingProps,
   reliabilityOf,
   trendPoints,
@@ -207,5 +208,23 @@ describe("ratingFigure (M-P8: the Improve hub and the Sand Rating agree)", () =>
       expect(ring === null ? null : ring!.toFixed(2)).toBe(figure);
       expect(home === null ? null : home.toFixed(2)).toBe(figure);
     }
+  });
+});
+
+describe("ratingLastPlayed", () => {
+  const now = new Date("2026-12-07T00:00:00Z");
+  it("shows nothing without a last result", () => {
+    expect(ratingLastPlayed(undefined, now)).toBeNull();
+  });
+  it("marks 24 months as inactive", () => {
+    expect(
+      ratingLastPlayed({ lastResultAt: "2025-03-15T12:00:00Z" }, now)?.inactive,
+    ).toBe(false);
+    expect(
+      ratingLastPlayed({ lastResultAt: "2024-12-07T00:00:00Z" }, now),
+    ).toEqual({
+      text: "Last played Dec 2024",
+      inactive: true,
+    });
   });
 });

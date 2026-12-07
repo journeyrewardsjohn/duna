@@ -9,6 +9,47 @@
 /** A Duna Rating at or above this is professional level. */
 export const DUNA_RATING_PRO_THRESHOLD = 6;
 
+/**
+ * A player with no confirmed result for this long is shown as inactive and
+ * marked inactive. They keep their profile, their rating and their place in
+ * the Duna rankings (ranked at their rating as it reads today).
+ */
+export const DUNA_RATING_INACTIVE_MONTHS = 24;
+
+function monthsBetween(from: Date, to: Date): number {
+  return (
+    (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +
+    (to.getUTCMonth() - from.getUTCMonth()) -
+    (to.getUTCDate() < from.getUTCDate() ? 1 : 0)
+  );
+}
+
+/** True once the last confirmed result is 24 months or more ago. */
+export function isDunaRatingInactive(
+  lastResultAt: string | Date | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!lastResultAt) return false;
+  const last = new Date(lastResultAt);
+  if (!Number.isFinite(last.getTime())) return false;
+  return monthsBetween(last, now) >= DUNA_RATING_INACTIVE_MONTHS;
+}
+
+/** "Last played Mar 2023", or undefined without a confirmed result. */
+export function dunaRatingLastPlayed(
+  lastResultAt: string | Date | null | undefined,
+): string | undefined {
+  if (!lastResultAt) return undefined;
+  const last = new Date(lastResultAt);
+  if (!Number.isFinite(last.getTime())) return undefined;
+  const month = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(last);
+  return `Last played ${month}`;
+}
+
 export function isDunaRatingPro(display: number | null | undefined): boolean {
   return (
     typeof display === "number" &&
@@ -38,12 +79,6 @@ export interface DunaRatingLevelPrior {
    * scale). Wide on purpose: the first results move a rating quickly.
    */
   readonly phi: number;
-  /**
-   * The lowest Duna Rating verified competition at this level allows.
-   * Only verified evidence (imported results, world rankings) sets it; a
-   * self-reported answer never does.
-   */
-  readonly verifiedFloor?: number;
 }
 
 export const dunaRatingLevelPriors: Readonly<
@@ -53,25 +88,21 @@ export const dunaRatingLevelPriors: Readonly<
     label: "Elite professional",
     display: 7,
     phi: 200,
-    verifiedFloor: 6,
   },
   pro: {
     label: "Professional tour",
     display: 6.5,
     phi: 210,
-    verifiedFloor: 5.5,
   },
   "semi-pro": {
     label: "Semi-pro or national tour",
     display: 6,
     phi: 220,
-    verifiedFloor: 5,
   },
   collegiate: {
     label: "Collegiate",
     display: 5,
     phi: 240,
-    verifiedFloor: 4,
   },
   "local-tournament": { label: "Local tournaments", display: 3.5, phi: 280 },
   pickup: { label: "Pickup", display: 2.5, phi: 320 },
@@ -122,8 +153,8 @@ function cappedYears(
 }
 
 /**
- * The starting Duna Rating an onboarding profile implies. It is a prior
- * only: it never sets a floor, and results replace it as they arrive.
+ * The starting Duna Rating an onboarding profile implies. It is a starting
+ * point only: results replace it as they arrive.
  */
 export function dunaRatingStartingPrior(
   answers: DunaRatingStartingAnswers,
@@ -202,7 +233,7 @@ export function dunaRatingStartingRange(answers: DunaRatingStartingAnswers): {
  * `get_rating_methodology` tool and summarised on the public rating page.
  */
 export const dunaRatingMethodology = {
-  version: "duna-rating-2.0",
+  version: "duna-rating-2.1",
   scale:
     "One number from 1 to 8 for beach doubles. About 1–2 is new to the game, 2–3 pickup, 3–4 local tournaments, 4–6 collegiate, and 6 and above professional. The best players in the world sit near 7–8.",
   sections: [
@@ -212,11 +243,7 @@ export const dunaRatingMethodology = {
     },
     {
       heading: "Verified results set the level",
-      body: "Imported tournament results carry the level of the event they were played at (for example an Elite16 or AVP main draw is elite, a qualifier one step lower). Players first enter at that level, and the ratings then spread out by results, so the top of the world is earned from matches, not assigned.",
-    },
-    {
-      heading: "A floor for verified competition",
-      body: "Someone who has played verified competition at a level cannot fall below that level's floor: 6.0 after a professional main draw, 5.5 after professional qualifiers, 5.0 at semi-pro, 4.0 at college. What a player says about themselves sets only the starting point, never a floor, until a linked professional profile verifies it.",
+      body: "Imported tournament results carry the level of the event they were played at (for example an Elite16 or AVP main draw is elite, a qualifier one step lower). Players first enter at that level, and the ratings then spread out by results, so the top of the world is earned from matches, not assigned. A level is only a starting point: results alone decide where anyone ends up.",
     },
     {
       heading: "Every match is evidence",
@@ -225,6 +252,10 @@ export const dunaRatingMethodology = {
     {
       heading: "How sure we are",
       body: "Every rating carries its uncertainty. Early matches move a rating a lot; it settles as confirmed results grow, shown as Provisional, Developing, Reliable or Locked with the number of confirmed results. A settled rating can gain at most 0.35 in a week; a provisional one is free to find its level.",
+    },
+    {
+      heading: "Time away",
+      body: "A year or two without results barely changes how well someone plays; three to five years does. For the first 12 months after a player's last confirmed result nothing changes. From 12 to 36 months the number stays the same but the rating becomes less certain, so its confidence steps down and the first matches back move it more. From 36 months the rating also eases down by 0.1 a year, at most 0.6 in all. Ageing alone never hides a rating. A player with no confirmed result in 24 months is marked inactive. Everyone with a Duna Rating stays in the Duna rankings, ranked by their rating as it reads today, so time away shows in the order.",
     },
     {
       heading: "Corrections",

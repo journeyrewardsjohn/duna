@@ -39,7 +39,7 @@ import {
   ratingForUnknownEntry,
   ratingForVerifiedLevel,
   applyProfilePrior,
-  verifiedFloorForLevel,
+  ageRating,
   type CompetitionLevel,
   type RatingState,
 } from "@duna/rating";
@@ -2741,10 +2741,12 @@ function ratingStateFor(
   row: typeof ratings.$inferSelect | undefined,
   now: Date,
   entry: () => RatingState,
+  playedAt: Date,
 ): {
   readonly state: RatingState;
   readonly windowStart: Date;
   readonly currentPeak: number;
+  readonly lastResultAt?: Date;
 } {
   if (!row) {
     const initial = entry();
@@ -2756,24 +2758,24 @@ function ratingStateFor(
   }
   const windowExpired =
     now.getTime() - row.weeklyGainWindowStart.getTime() >= 7 * 24 * 60 * 60_000;
+  const stored: RatingState = {
+    playerId: personId,
+    mu: row.mu,
+    phi: row.phi,
+    sigma: row.sigma,
+    display: row.display,
+    confidence: row.confidence,
+    ratedMatches: row.ratedMatches,
+    weeklyPositiveDisplayGain: windowExpired
+      ? 0
+      : row.weeklyPositiveDisplayGain,
+  };
   return {
-    state: {
-      playerId: personId,
-      mu: row.mu,
-      phi: row.phi,
-      sigma: row.sigma,
-      display: row.display,
-      confidence: row.confidence,
-      ratedMatches: row.ratedMatches,
-      weeklyPositiveDisplayGain: windowExpired
-        ? 0
-        : row.weeklyPositiveDisplayGain,
-      ...(row.verifiedFloor === null
-        ? {}
-        : { floorDisplay: row.verifiedFloor }),
-    },
+    // Time away since the last result ages the rating before this one.
+    state: ageRating(stored, { lastResultAt: row.lastResultAt, at: playedAt }),
     windowStart: windowExpired ? now : row.weeklyGainWindowStart,
     currentPeak: row.current52WeekPeak,
+    ...(row.lastResultAt ? { lastResultAt: row.lastResultAt } : {}),
   };
 }
 
@@ -2856,6 +2858,7 @@ async function applyVerifiedRatings(input: {
     const unknown = ratingForUnknownEntry(personId);
     return prior ? applyProfilePrior({ state: unknown, prior }) : unknown;
   };
+  const playedAt = input.participation.match.completedAt ?? input.now;
   const stateByPerson = new Map(
     allPersonIds.map((personId) => [
       personId,
@@ -2864,6 +2867,7 @@ async function applyVerifiedRatings(input: {
         ratingByPerson.get(personId),
         input.now,
         entry(personId),
+        playedAt,
       ),
     ]),
   );
@@ -2897,10 +2901,11 @@ async function applyVerifiedRatings(input: {
     })) as [{ state: RatingState }, { state: RatingState }],
     setScores,
     verificationWeight: (input.verificationWeightBps ?? 10_000) / 10_000,
-    ...(verifiedFloorForLevel(input.level) === undefined
-      ? {}
-      : { verifiedFloorDisplay: verifiedFloorForLevel(input.level) }),
   });
+  const lastResultAtFor = (personId: string) => {
+    const previous = stateByPerson.get(personId)?.lastResultAt;
+    return previous && previous > playedAt ? previous : playedAt;
+  };
   const teamAPerformance = result.updates.find((update) =>
     input.participation.teamAIds.includes(update.playerId),
   )!.explanation;
@@ -2951,7 +2956,7 @@ async function applyVerifiedRatings(input: {
             ratedMatches: update.after.ratedMatches,
             weeklyPositiveDisplayGain: update.after.weeklyPositiveDisplayGain,
             weeklyGainWindowStart: context.windowStart,
-            verifiedFloor: update.after.floorDisplay ?? null,
+            lastResultAt: lastResultAtFor(update.playerId),
             updatedAt: input.now,
           })
           .onConflictDoUpdate({
@@ -2969,7 +2974,7 @@ async function applyVerifiedRatings(input: {
               ratedMatches: update.after.ratedMatches,
               weeklyPositiveDisplayGain: update.after.weeklyPositiveDisplayGain,
               weeklyGainWindowStart: context.windowStart,
-              verifiedFloor: update.after.floorDisplay ?? null,
+              lastResultAt: lastResultAtFor(update.playerId),
               updatedAt: input.now,
             },
           });

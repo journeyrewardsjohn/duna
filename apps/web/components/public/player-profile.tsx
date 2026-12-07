@@ -15,7 +15,7 @@ import {
   StatusChip,
   Surface,
 } from "@duna/ui/tideline";
-import { ringProps } from "@/components/player/result-copy";
+import { ratingLastPlayed, ringProps } from "@/components/player/result-copy";
 import { LaterAvatar } from "@/components/site/kit/later";
 import { ArrowLink } from "@/components/site/link-button";
 import Link from "@/components/site/site-link";
@@ -118,6 +118,7 @@ export function PlayerProfile({
   const firstName = player.displayName.split(" ")[0] ?? player.displayName;
   const { history, recent } = facts;
   const ring = ringProps({ rating: player.rating });
+  const lastPlayed = ratingLastPlayed(player.rating);
   const line = player.isProfessional
     ? [
         "Professional beach player",
@@ -257,6 +258,17 @@ export function PlayerProfile({
               How it works
             </Link>
           </p>
+          {lastPlayed ? (
+            <p className="site-meta pub-hero__note td-num">
+              {lastPlayed.text}
+              {lastPlayed.inactive ? (
+                <>
+                  {" "}
+                  <StatusChip>Inactive</StatusChip>
+                </>
+              ) : null}
+            </p>
+          ) : null}
         </div>
       </section>
 

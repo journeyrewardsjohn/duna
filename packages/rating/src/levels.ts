@@ -1,7 +1,6 @@
 /**
  * Duna Rating levels in the engine: where a player starts before results
- * speak, the floor verified competition guarantees, and how an event maps to
- * a level. The numbers live in `@duna/core` (`dunaRatingLevelPriors`), the
+ * speak, and how an event maps to a level. The numbers live in `@duna/core` (`dunaRatingLevelPriors`), the
  * one table the onboarding summary also reads.
  *
  * A level prior is a starting point with a wide uncertainty, never a result:
@@ -49,15 +48,9 @@ export function higherCompetitionLevel(
   return levelRank[left] >= levelRank[right] ? left : right;
 }
 
-export function verifiedFloorForLevel(
-  level: CompetitionLevel | undefined,
-): number | undefined {
-  return level ? competitionLevelPriors[level].verifiedFloor : undefined;
-}
-
 /**
  * A player's first rating when they enter the pool through verified
- * competition at `level`: that level's prior, held at its floor.
+ * competition at `level`: that level's prior. Results decide from there.
  */
 export function ratingForVerifiedLevel(input: {
   readonly playerId: string;
@@ -68,9 +61,6 @@ export function ratingForVerifiedLevel(input: {
     playerId: input.playerId,
     mu: muFromDisplay(prior.display),
     phi: prior.phi,
-    ...(prior.verifiedFloor === undefined
-      ? {}
-      : { floorDisplay: prior.verifiedFloor }),
   });
 }
 
@@ -163,8 +153,7 @@ export const profilePrior = dunaRatingStartingPrior;
 /**
  * Applies an onboarding prior. With no confirmed results the prior becomes
  * the rating; with a few results it pulls the rating part of the way, less
- * with every result; once results are plentiful it changes nothing. A
- * verified floor always holds.
+ * with every result; once results are plentiful it changes nothing.
  */
 export function applyProfilePrior(input: {
   readonly state: RatingState;
@@ -174,12 +163,8 @@ export function applyProfilePrior(input: {
   const threshold = Math.max(1, input.sparseThreshold ?? 12);
   const { state, prior } = input;
   const priorMu = muFromDisplay(prior.display);
-  const floorMu =
-    state.floorDisplay === undefined
-      ? -Infinity
-      : muFromDisplay(state.floorDisplay);
   if (state.ratedMatches === 0) {
-    const mu = Math.max(priorMu, floorMu);
+    const mu = priorMu;
     return {
       ...state,
       mu,
@@ -190,7 +175,7 @@ export function applyProfilePrior(input: {
   }
   const weight = 0.5 * Math.max(0, 1 - state.ratedMatches / threshold);
   if (weight <= 0) return state;
-  const mu = Math.max(state.mu * (1 - weight) + priorMu * weight, floorMu);
+  const mu = state.mu * (1 - weight) + priorMu * weight;
   return { ...state, mu, display: displayFromMu(mu) };
 }
 

@@ -223,7 +223,7 @@ export async function previewMatchResultEdit(input: {
   const doubles =
     context.teamAIds.length === 2 && context.teamBIds.length === 2;
   const [current, projected] = await Promise.all([
-    currentDunaRatings(personIds),
+    currentDunaRatings(personIds, input.now),
     doubles
       ? previewDunaRatingProjection({
           now: input.now,
@@ -378,6 +378,7 @@ async function finishCorrection(input: {
   const participants = participantsOf(input.context);
   const ratingsAfter = await currentDunaRatings(
     participants.map((row) => row.personId),
+    input.common.now,
   );
   const ratingEffect = participants.map((row) => ({
     personId: row.personId,
@@ -471,6 +472,7 @@ async function editLiveMatch(input: {
   const participants = participantsOf(context);
   const ratingsBefore = await currentDunaRatings(
     participants.map((row) => row.personId),
+    common.now,
   );
   const correctionId = crypto.randomUUID();
   const before = { sets: context.sets, status: context.match.status };
@@ -561,6 +563,7 @@ export async function editMatchResult(
   const participants = participantsOf(context);
   const ratingsBefore = await currentDunaRatings(
     participants.map((row) => row.personId),
+    input.now,
   );
   const match = context.match;
   const winnerTeamId =
@@ -698,6 +701,7 @@ export async function voidMatchResult(
   const participants = participantsOf(context);
   const ratingsBefore = await currentDunaRatings(
     participants.map((row) => row.personId),
+    input.now,
   );
   const before = {
     sets: context.sets,

@@ -35,6 +35,7 @@ import {
   workflowJobs,
 } from "@duna/db";
 import {
+  ageRating,
   defaultRatingConfig,
   evaluatePredictions,
   performanceEvidenceFromSetScores,
@@ -42,7 +43,11 @@ import {
   worldRankingSignal,
   type RatingBacktestMatch,
 } from "@duna/rating";
-import { playerIdFromPublicIdentifier, publicPlayerPath } from "@duna/core";
+import {
+  isDunaRatingInactive,
+  playerIdFromPublicIdentifier,
+  publicPlayerPath,
+} from "@duna/core";
 import {
   and,
   asc,
@@ -6048,8 +6053,12 @@ export async function loadPublicWorldRankings() {
       avatarUrl: people.avatarUrl,
       genderCategory: people.genderCategory,
       sandRating: ratings.display,
+      mu: ratings.mu,
+      phi: ratings.phi,
+      sigma: ratings.sigma,
       confidence: ratings.confidence,
       ratedMatches: ratings.ratedMatches,
+      lastResultAt: ratings.lastResultAt,
     })
     .from(ratings)
     .innerJoin(people, eq(ratings.personId, people.id))
@@ -6061,10 +6070,42 @@ export async function loadPublicWorldRankings() {
         eq(people.isMinor, false),
         inArray(people.genderCategory, genders),
       ),
-    )
-    .orderBy(desc(ratings.display), desc(ratings.ratedMatches), asc(people.id));
+    );
+  // Everyone with a Duna Rating is ranked, at the rating as it reads today:
+  // time away since the last result applies (ageRating), so the order
+  // reflects it. Inactive players stay in the list, marked as such.
+  const rankedAt = new Date();
+  const agedDunaRows = dunaRows
+    .map((row) => {
+      const aged = ageRating(
+        {
+          playerId: row.personId,
+          mu: row.mu,
+          phi: row.phi,
+          sigma: row.sigma,
+          display: row.sandRating,
+          confidence: row.confidence,
+          ratedMatches: row.ratedMatches,
+          weeklyPositiveDisplayGain: 0,
+        },
+        { lastResultAt: row.lastResultAt, at: rankedAt },
+      );
+      return {
+        ...row,
+        sandRating: aged.display,
+        confidence: aged.confidence,
+        lastResultAt: row.lastResultAt?.toISOString(),
+        inactive: isDunaRatingInactive(row.lastResultAt, rankedAt),
+      };
+    })
+    .sort(
+      (left, right) =>
+        right.sandRating - left.sandRating ||
+        right.ratedMatches - left.ratedMatches ||
+        left.personId.localeCompare(right.personId),
+    );
   const dunaFor = (genderCategory: (typeof genders)[number]) =>
-    dunaRows
+    agedDunaRows
       .filter((row) => row.genderCategory === genderCategory)
       .slice(0, 200)
       .map((row, index) => {
@@ -6091,6 +6132,8 @@ export async function loadPublicWorldRankings() {
           sandRating: row.sandRating,
           confidence: row.confidence,
           ratedMatches: row.ratedMatches,
+          ...(row.lastResultAt ? { lastResultAt: row.lastResultAt } : {}),
+          inactive: row.inactive,
           worldRanking,
         };
       });

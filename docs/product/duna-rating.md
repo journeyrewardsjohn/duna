@@ -25,15 +25,20 @@ players in the world sit near 7–8.
 
 `dunaRatingLevelPriors`, each with a wide starting uncertainty (phi):
 
-| Level                     | Start | phi | Verified floor |
-| ------------------------- | ----- | --- | -------------- |
-| Elite professional        | 7.0   | 200 | 6.0            |
-| Professional tour         | 6.5   | 210 | 5.5            |
-| Semi-pro or national tour | 6.0   | 220 | 5.0            |
-| Collegiate                | 5.0   | 240 | 4.0            |
-| Local tournaments         | 3.5   | 280 | —              |
-| Pickup                    | 2.5   | 320 | —              |
-| New to the game           | 1.5   | 350 | —              |
+| Level                     | Start | phi |
+| ------------------------- | ----- | --- |
+| Elite professional        | 7.0   | 200 |
+| Professional tour         | 6.5   | 210 |
+| Semi-pro or national tour | 6.0   | 220 |
+| Collegiate                | 5.0   | 240 |
+| Local tournaments         | 3.5   | 280 |
+| Pickup                    | 2.5   | 320 |
+| New to the game           | 1.5   | 350 |
+
+A level is a starting point only. There are no floors: results alone decide
+where anyone ends up. (Verified floors existed briefly in December 2026 and
+were removed; the `ratings.verified_floor` column is no longer read or
+written and is dropped by a later migration.)
 
 Nothing known at all: 2.0, phi 350.
 
@@ -43,7 +48,7 @@ college level on sand); collegiate 4.8–5.2 by years; local tournaments
 3.4–4.2; pickup 2.2–2.8 (no years yet: 1.5). Missing years widen the
 uncertainty. The onboarding summary shows `dunaRatingStartingRange`: the centre
 is exactly what is applied, the range one standard deviation either side.
-A self-reported answer sets the start only, never a floor.
+A self-reported answer sets the start only.
 
 The `rating.profile-prior` job applies it: no confirmed results, the prior
 becomes the rating; fewer than 12, the projection is replayed from the new
@@ -63,9 +68,8 @@ elite to pro and pro to semi-pro.
 
 A player enters the pool at the level of the first verified event they
 played; a world-ranked player (latest top 200 per gender) enters at elite.
-Every verified event raises its players' floor to that level's floor. Because
-the professional pool mostly plays itself, this is what puts it at 6–8; the
-spread inside it comes from results.
+Because the professional pool mostly plays itself, this is what puts it at
+6–8; the spread inside it comes from results.
 
 ## How a match moves a rating
 
@@ -80,9 +84,40 @@ spread inside it comes from results.
   Reliable above 65, Locked below.
 - Repeat opponents within 30 days count for 1/√n.
 - The weekly gain cap (0.35) applies only once phi has settled to 130 or less.
-- A verified floor holds the rating up; it never pulls it down.
 
 Players see the confidence label with the number of confirmed results.
+
+## Time away
+
+A year or two without results barely changes ability; three to five years
+does. `ageRating` (`packages/rating/src/ageing.ts`) is a pure function of the
+state at the last confirmed result and the time since:
+
+- 0–12 months: nothing changes.
+- 12–36 months: the number stays; phi grows the way Glicko's does
+  (phi² + 150² per year past the first), so confidence steps down and the
+  first matches back move the rating more.
+- From 36 months: the rating also eases down 0.1 a year, at most 0.6.
+- Ageing alone never takes phi above 215, so it never makes a rating
+  Provisional (which would hide the number).
+
+Each `ratings` row stores the state as of the last result and
+`last_result_at`. Ageing is applied before a returning player's next result
+(in the replay and in the incremental update) and whenever a rating is read
+(the person summary, Super Admin previews), so there is no nightly job and it
+never compounds.
+
+The numbers were tuned on the walk-forward backtest over the production
+replica, on matches where a player returned after 12+ months (227 matches)
+and 36+ months (61). With ageing: all matches Brier 0.2217 (0.2222 without),
+returners after 36+ months 0.1714 (0.1746). Faster decay (0.15 or 0.25 a year)
+predicted returners worse.
+
+**Inactive.** No confirmed result in 24 months
+(`DUNA_RATING_INACTIVE_MONTHS`): profiles and ranking rows show "Inactive"
+with "Last played {Mon YYYY}". Everyone with a Duna Rating stays in the Duna
+rankings, ranked by their aged rating (`ageRating` applied when the rankings
+are read), so the order reflects time away. Profiles and ratings stay.
 
 ## Replays and corrections
 

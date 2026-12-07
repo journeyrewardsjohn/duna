@@ -1,3 +1,4 @@
+import { ageRating } from "@duna/rating";
 import {
   activityAttendance,
   auditLog,
@@ -349,15 +350,34 @@ export async function loadPeople(
           person.profileClaimStatus as PersonSummary["profileClaimStatus"],
         isProfessional: person.isProfessional,
         rating: rating
-          ? {
-              display: rating.display,
-              mu: rating.mu,
-              phi: rating.phi,
-              sigma: rating.sigma,
-              confidence: rating.confidence,
-              discipline: rating.discipline,
-              ratedMatches: rating.ratedMatches,
-            }
+          ? (() => {
+              // Stored as of the last result; time away applies on read.
+              const aged = ageRating(
+                {
+                  playerId: person.id,
+                  mu: rating.mu,
+                  phi: rating.phi,
+                  sigma: rating.sigma,
+                  display: rating.display,
+                  confidence: rating.confidence,
+                  ratedMatches: rating.ratedMatches,
+                  weeklyPositiveDisplayGain: rating.weeklyPositiveDisplayGain,
+                },
+                { lastResultAt: rating.lastResultAt, at: new Date() },
+              );
+              return {
+                display: aged.display,
+                mu: aged.mu,
+                phi: aged.phi,
+                sigma: aged.sigma,
+                confidence: aged.confidence,
+                discipline: rating.discipline,
+                ratedMatches: rating.ratedMatches,
+                ...(rating.lastResultAt
+                  ? { lastResultAt: rating.lastResultAt.toISOString() }
+                  : {}),
+              };
+            })()
           : {
               display: 3,
               mu: 1_500,

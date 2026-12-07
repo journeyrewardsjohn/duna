@@ -34,6 +34,8 @@ export interface SandRating {
   readonly percentile?: number;
   /** Confirmed results behind the rating (the "how sure" count). */
   readonly ratedMatches?: number;
+  /** When the last confirmed result was played (ISO 8601). */
+  readonly lastResultAt?: string;
 }
 
 export interface PersonSummary {

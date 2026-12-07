@@ -40,6 +40,8 @@ export const ratingSchema = z.object({
   delta: z.number().optional(),
   percentile: z.number().optional(),
   ratedMatches: z.number().int().nonnegative().optional(),
+  /** When the last confirmed result was played (ISO). */
+  lastResultAt: z.string().optional(),
 });
 export const personSummarySchema = z.object({
   id: z.string(),
