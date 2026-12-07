@@ -480,12 +480,6 @@ function recordValue(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : undefined;
-}
-
 function matchFormat(value: unknown): MatchFormat {
   const stored =
     typeof value === "object" && value !== null

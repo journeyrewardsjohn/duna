@@ -23,6 +23,7 @@ export const adminAreas = [
   { slug: "player-intelligence", label: "Player profiles", group: "Integrity" },
   { slug: "player-mapping", label: "Player mapping", group: "Integrity" },
   { slug: "ratings-lab", label: "Ratings lab", group: "Integrity" },
+  { slug: "match-results", label: "Match results", group: "Integrity" },
   { slug: "predictions", label: "Predictions", group: "Integrity" },
   { slug: "ask-duna", label: "Ask Duna", group: "Platform" },
   { slug: "payments", label: "Payments", group: "Platform" },

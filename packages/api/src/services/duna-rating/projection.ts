@@ -14,6 +14,7 @@
 import {
   auditLog,
   getDatabase,
+  getTransactionalDatabase,
   importSources,
   importedMatches,
   matches,
@@ -594,7 +595,6 @@ export async function rebuildDunaRatingProjection(input: {
   readonly ipAddress?: string;
   readonly now: Date;
 }) {
-  const database = getDatabase();
   const loaded = await loadReplayInput(input.now);
   const result = replayDunaRating(loaded.input);
   const projected = [...result.states.values()].map((entry) => ({
@@ -638,25 +638,29 @@ export async function rebuildDunaRatingProjection(input: {
       })),
   );
   const ratedMatches = new Set(result.events.map((event) => event.matchId));
-  await database.batch([
-    database
+  // One transaction over the pooled connection: the replay writes several
+  // megabytes of events, more than one HTTP request should carry.
+  await getTransactionalDatabase().transaction(async (tx) => {
+    await tx
       .delete(ratingEvents)
-      .where(eq(ratingEvents.discipline, DISCIPLINE)),
-    database.delete(ratings).where(eq(ratings.discipline, DISCIPLINE)),
-    ...loaded.evidenceBackfills.map((backfill) =>
-      database
+      .where(eq(ratingEvents.discipline, DISCIPLINE));
+    await tx.delete(ratings).where(eq(ratings.discipline, DISCIPLINE));
+    for (const backfill of loaded.evidenceBackfills) {
+      await tx
         .update(matches)
         .set({ ratingEvidence: backfill.evidence })
-        .where(eq(matches.id, backfill.matchId)),
-    ),
-    ...chunks(projected).map((rows) => database.insert(ratings).values(rows)),
-    ...chunks(eventRows).map((rows) =>
-      database.insert(ratingEvents).values(rows),
-    ),
-    ...chunks(reached).map((rows) =>
-      database.insert(ratingLevelUps).values(rows).onConflictDoNothing(),
-    ),
-    database.insert(auditLog).values({
+        .where(eq(matches.id, backfill.matchId));
+    }
+    for (const rows of chunks(projected)) {
+      await tx.insert(ratings).values(rows);
+    }
+    for (const rows of chunks(eventRows)) {
+      await tx.insert(ratingEvents).values(rows);
+    }
+    for (const rows of chunks(reached)) {
+      await tx.insert(ratingLevelUps).values(rows).onConflictDoNothing();
+    }
+    await tx.insert(auditLog).values({
       actorPersonId: input.actorPersonId ?? null,
       actorType: input.actorPersonId ? "person" : "system",
       action: "rating.projection.rebuilt",
@@ -674,8 +678,8 @@ export async function rebuildDunaRatingProjection(input: {
       traceId: input.requestId,
       ipAddress: input.ipAddress,
       createdAt: input.now,
-    }),
-  ]);
+    });
+  });
   return {
     matches: ratedMatches.size,
     players: projected.length,

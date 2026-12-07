@@ -9,7 +9,7 @@ import {
   type TidelineTone,
 } from "@duna/ui/tideline";
 import { AppLink } from "@/components/app-shell/navigation";
-import { ringProps, WHAT_COUNTS } from "../result-copy";
+import { ratingSureness, ringProps, WHAT_COUNTS } from "../result-copy";
 import type { HistoryModel, HistoryRow } from "./history-model";
 
 const CHIP_TONE: Readonly<
@@ -47,7 +47,9 @@ function Row({ row }: { readonly row: HistoryRow }) {
             {row.chip}
           </Chip>
           {row.change ? (
-            <span className="pp-result__change td-num">{row.change}</span>
+            <span className="pp-result__change td-num">
+              {row.detail ?? row.change}
+            </span>
           ) : row.note && row.note !== row.chip ? (
             <span className="td-meta">{row.note}</span>
           ) : null}
@@ -92,6 +94,9 @@ export function MatchesView({
             <h2 className="pp-h2" id="pp-rating">
               Your Sand Rating
             </h2>
+            {ratingSureness(me.rating) ? (
+              <p className="td-meta td-num">{ratingSureness(me.rating)}</p>
+            ) : null}
             {WHAT_COUNTS.map((sentence) => (
               <p className="td-meta" key={sentence}>
                 {sentence}

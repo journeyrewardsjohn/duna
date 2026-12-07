@@ -69,6 +69,8 @@ export interface Movement {
   readonly won: boolean;
   /** "+0.08", "−0.04", or null when it did not move the rating. */
   readonly change: string | null;
+  /** "+0.12 · 4.31 → 4.43", or null when it did not move the rating. */
+  readonly detail: string | null;
   readonly before?: number;
   readonly after?: number;
   /** Why it did not move: awaiting, disputed, friendly, other formats. */
@@ -78,6 +80,17 @@ export interface Movement {
 function signed(value: number): string {
   const fixed = Math.abs(value).toFixed(2);
   return value >= 0 ? `+${fixed}` : `−${fixed}`;
+}
+
+/** "Reliable · 34 confirmed results": how sure the Duna Rating is. */
+export function ratingSureness(
+  rating: PersonSummary["rating"] | undefined,
+): string | null {
+  if (!rating) return null;
+  const count = rating.ratedMatches;
+  return count === undefined
+    ? rating.confidence
+    : `${rating.confidence} · ${count} confirmed ${count === 1 ? "result" : "results"}`;
 }
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -115,6 +128,8 @@ export function movements(
                   ? "Friendly: history only"
                   : "History only"
                 : null;
+      const change =
+        rated && match.ratingDelta !== 0 ? signed(match.ratingDelta) : null;
       return {
         matchId: match.id,
         playedAt: match.playedAt,
@@ -122,8 +137,13 @@ export function movements(
           .map((person) => first(person.displayName))
           .join(" / "),
         won: match.winner === mine,
-        change:
-          rated && match.ratingDelta !== 0 ? signed(match.ratingDelta) : null,
+        change,
+        detail:
+          change !== null &&
+          match.ratingBefore !== undefined &&
+          match.ratingAfter !== undefined
+            ? `${change} · ${match.ratingBefore.toFixed(2)} → ${match.ratingAfter.toFixed(2)}`
+            : change,
         ...(match.ratingBefore !== undefined
           ? { before: match.ratingBefore }
           : {}),

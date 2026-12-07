@@ -162,8 +162,10 @@ describe("recent matches and the trend", () => {
     expect(list[2]).toMatchObject({
       won: true,
       change: "+0.08",
+      detail: "+0.08 · 3.34 → 3.42",
       opponents: "Theo / Jamie",
     });
+    expect(list[1]!.detail).toBeNull();
   });
 
   it("draws no trend until there are two rated matches", () => {

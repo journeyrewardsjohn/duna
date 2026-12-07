@@ -399,9 +399,18 @@ describe("moments: rating milestones", () => {
       kind: "rating-milestone",
       size: "bloom",
       share: "lead",
-      title: "You reached 4.0",
+      title: "Level 4 reached",
     });
     expect(moment!.detail).toContain("4.03");
+  });
+
+  it("names crossing 6 as becoming a Pro", () => {
+    const [moment] = run([5.9, 6.04]);
+    expect(moment).toMatchObject({
+      key: "rating-milestone:whole:6",
+      title: "You're a Pro",
+    });
+    expect(moment!.detail).toContain("professional level");
   });
 
   it("never fires on a drop, and only once per whole number", () => {

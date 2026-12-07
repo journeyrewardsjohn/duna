@@ -32,6 +32,8 @@ export interface SandRating {
   readonly discipline: Discipline;
   readonly delta?: number;
   readonly percentile?: number;
+  /** Confirmed results behind the rating (the "how sure" count). */
+  readonly ratedMatches?: number;
 }
 
 export interface PersonSummary {

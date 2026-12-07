@@ -461,6 +461,26 @@ export function movementChange(match: MatchSummary): string | null {
   return rated && match.ratingDelta !== 0 ? signed(match.ratingDelta) : null;
 }
 
+/** "+0.12 · 4.31 → 4.43": the change with before and after, when known. */
+export function movementDetail(match: MatchSummary): string | null {
+  const change = movementChange(match);
+  if (change === null) return null;
+  return match.ratingBefore !== undefined && match.ratingAfter !== undefined
+    ? `${change} · ${match.ratingBefore.toFixed(2)} → ${match.ratingAfter.toFixed(2)}`
+    : change;
+}
+
+/** "Reliable · 34 confirmed results": how sure the Duna Rating is. */
+export function ratingSureness(
+  rating: MatchSummary["teamA"][number]["rating"] | undefined,
+): string | null {
+  if (!rating) return null;
+  const count = rating.ratedMatches;
+  return count === undefined
+    ? rating.confidence
+    : `${rating.confidence} · ${count} confirmed ${count === 1 ? "result" : "results"}`;
+}
+
 /** The two sentences on what counts (the app's `WHAT_COUNTS`). */
 export const WHAT_COUNTS = [
   "Competitive two-on-two matches move your Sand Rating once someone on the other side confirms them and everyone in the match has a Duna profile.",

@@ -11,6 +11,14 @@ const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@duna/db", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getDatabase: () => state.db,
+  getTransactionalDatabase: () =>
+    new Proxy(state.db as object, {
+      get(target, property, receiver) {
+        if (property === "transaction")
+          return (callback: (tx: unknown) => unknown) => callback(state.db);
+        return Reflect.get(target, property, receiver);
+      },
+    }),
 }));
 
 import {
