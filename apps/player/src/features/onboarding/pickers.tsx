@@ -3,6 +3,7 @@
  * picker, "Is this you?" among Duna's pro profiles (which starts the
  * reviewed claim and never links anything), and the Instagram lookup card.
  */
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import { PRO_TOURS, proTourById, type ProTourDiscipline } from "@duna/core";
 import type {
@@ -16,7 +17,6 @@ import { Icon, Numerals, Text, useHaptics, useTheme } from "@duna/ui/native";
 import { ProBadge } from "@duna/ui/native/identity";
 import * as Crypto from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
 import type { DunaApiClient } from "../../../mobile-api";
 import { displayError } from "../../shared/display-error";
 import { PersonAvatar } from "../../shared/PersonAvatar";

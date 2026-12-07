@@ -7,7 +7,6 @@
 import {
   Pressable,
   StyleSheet,
-  TextInput,
   View,
   type StyleProp,
   type TextInputProps,
@@ -22,6 +21,7 @@ import {
   type GlyphName,
 } from "@duna/ui/native";
 import { useLayout } from "@duna/ui/native/layout";
+import { DunaTextInput } from "../score/duna-text";
 import type { ReactNode } from "react";
 
 const PRESSED: ViewStyle = { opacity: 0.86, transform: [{ scale: 0.98 }] };
@@ -363,7 +363,7 @@ export function GlassField({
         {leading ? (
           <Icon color={colors["on-sf-muted"]} name={leading} size="control" />
         ) : null}
-        <TextInput
+        <DunaTextInput
           accessibilityLabel={label}
           keyboardAppearance="dark"
           multiline={multiline}

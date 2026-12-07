@@ -21,6 +21,15 @@
  * with reduced motion).
  */
 import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+} from "react-native";
+import {
   COMPETITION_LEVELS,
   dunaRatingStartingRange,
   isDunaRatingPro,
@@ -48,15 +57,6 @@ import { ProBadge } from "@duna/ui/native/identity";
 import * as Crypto from "expo-crypto";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  Share,
-  StyleSheet,
-  View,
-} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { dunaWebUrl, type DunaApiClient } from "../../../mobile-api";
 import { GlassIconButton } from "../../app/BrandBand";
