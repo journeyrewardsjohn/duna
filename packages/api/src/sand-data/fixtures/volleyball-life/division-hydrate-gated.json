@@ -1,0 +1,10 @@
+{
+  "id": 9002,
+  "hydrated": true,
+  "complete": true,
+  "numOfPlayers": 2,
+  "gender": { "id": 3, "name": "Mens" },
+  "division": { "id": 20, "name": "Open" },
+  "days": [],
+  "teams": []
+}

@@ -552,135 +552,321 @@ function upsertVolleyballLifePlayer(
   return next;
 }
 
-export function parseVolleyballLifeMatchFeed(
-  playerId: number,
-  feedValue: unknown,
-  seedPlayer: ExternalPlayerRecord,
-): {
-  readonly eventCount: number;
-  readonly players: readonly ExternalPlayerRecord[];
-  readonly matches: readonly ExternalMatchRecord[];
-} {
-  const targetId = String(playerId);
-  const players = new Map<string, ExternalPlayerRecord>([
-    [targetId, seedPlayer],
-  ]);
-  const matches = new Map<string, ExternalMatchRecord>();
-  const results = records(record(feedValue).results);
+/**
+ * VolleyballLife (VBL) public API.
+ *
+ * Match history comes from public GETs only (the old POST feeds now require a
+ * login): profile -> tournaments[] -> GET /division/{tdId}/hydrate, where
+ * `tdId` is the profile entry's tournament-division id. The hydrate document
+ * carries `teams[]` plus `days[].flights[].pools[].matches[]` and
+ * `days[].brackets[].matches[]` with per-game scores.
+ *
+ * VBL only hydrates match detail for live and recent divisions. For older
+ * completed events the same call returns empty `days` and `teams` (the site
+ * says "only hydrated for logged-in users"), so those events contribute
+ * placements through the profile but no match rows.
+ *
+ * External match ids stay `{tournamentId}:{tournamentDivisionId}:{matchId}`,
+ * the same shape the retired feed produced, so existing `imported_matches`
+ * rows continue to match on upsert.
+ */
 
-  for (const result of results) {
-    const resultPlayerId = stringValue(result.playerId);
-    if (resultPlayerId && resultPlayerId !== targetId) continue;
-    const tournamentId = stringValue(result.tournamentId);
-    const divisionId = stringValue(result.tournamentDivisionId);
-    const divisionName = stringValue(result.division);
-    const title = stringValue(result.tournament) || "VolleyballLife tournament";
-    const target = upsertVolleyballLifePlayer(players, {
-      id: targetId,
-      name: stringValue(result.playerName) || seedPlayer.displayName,
-    });
-    if (!target || !tournamentId) continue;
+/** A real browser identity: VBL's API answers 404 to non-browser User-Agents. */
+export const volleyballLifeBrowserUserAgent =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-    for (const match of records(result.matches)) {
-      const partners = (
-        records(match.partners).length > 0
-          ? records(match.partners)
-          : records(result.partners)
-      ).flatMap((partner) => {
-        const player = upsertVolleyballLifePlayer(players, partner);
-        return player ? [player] : [];
-      });
-      const opponents = records(match.opponents).flatMap((opponent) => {
-        const player = upsertVolleyballLifePlayer(players, opponent);
-        return player ? [player] : [];
-      });
-      // Sand Rating's canonical competition surface is beach doubles.
-      // Multi-player formats remain represented by the finish record but are
-      // not emitted as 2v2 matches.
-      if (partners.length !== 1 || opponents.length !== 2) continue;
-      const sets = records(match.sets)
-        .map((set) => ({
-          a: numberValue(set.teamScore) ?? 0,
-          b: numberValue(set.opponentScore) ?? 0,
-        }))
-        .filter((set) => set.a > 0 || set.b > 0);
-      const matchId =
-        stringValue(match.matchId) ||
-        [
-          stringValue(match.type),
-          stringValue(match.roundNumber),
-          stringValue(match.matchNumber),
-          stringValue(match.date),
-        ]
-          .filter(Boolean)
-          .join(":");
-      if (!matchId) continue;
-      const externalMatchId = `${tournamentId}:${divisionId || "division"}:${matchId}`;
-      const winsA = sets.filter((set) => set.a > set.b).length;
-      const winsB = sets.filter((set) => set.b > set.a).length;
-      const didWin =
-        typeof match.didWin === "boolean"
-          ? match.didWin
-          : winsA === winsB
-            ? undefined
-            : winsA > winsB;
-      matches.set(externalMatchId, {
-        externalMatchId,
-        externalEventId: tournamentId,
-        sourceUrl: `https://volleyballlife.com/event/${tournamentId}`,
-        title,
-        roundLabel:
-          stringValue(match.roundName) ||
-          stringValue(match.phase) ||
-          stringValue(match.type),
-        genderCategory: volleyballLifeGender(divisionName),
-        playedAt: stringValue(match.date) || undefined,
-        participants: [
-          {
-            externalPersonId: target.externalPersonId,
-            name: target.displayName,
-            side: "A",
-          },
-          {
-            externalPersonId: partners[0]!.externalPersonId,
-            name: partners[0]!.displayName,
-            side: "A",
-          },
-          ...opponents.map((opponent) => ({
-            externalPersonId: opponent.externalPersonId,
-            name: opponent.displayName,
-            side: "B" as const,
-          })),
-        ],
-        sets,
-        winnerSide:
-          didWin === undefined ? undefined : didWin ? ("A" as const) : "B",
-        raw: {
-          tournamentId,
-          divisionId,
-          divisionName,
-          teamId: stringValue(result.teamId),
-          match,
-        },
-      });
-    }
-  }
-
+export function volleyballLifeHeaders(
+  playerId?: number,
+): Readonly<Record<string, string>> {
   return {
-    eventCount: results.length,
-    players: [...players.values()],
-    matches: [...matches.values()],
+    Accept: "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    Origin: "https://volleyballlife.com",
+    Referer: playerId
+      ? `https://volleyballlife.com/player/${playerId}`
+      : "https://volleyballlife.com/",
+    "User-Agent": volleyballLifeBrowserUserAgent,
   };
 }
 
-function volleyballLifeHeaders(
-  playerId: number,
-): Readonly<Record<string, string>> {
+const volleyballLifeMaxFutureMs = 366 * 24 * 60 * 60 * 1_000;
+const volleyballLifeMinDate = Date.UTC(1990, 0, 1);
+
+/**
+ * Returns the date string when it is a plausible match date, otherwise
+ * undefined. Dates more than about a year ahead (VBL has one stored in 2046)
+ * are rejected and flagged so the caller can count and log them.
+ */
+export function volleyballLifePlayedAt(
+  value: unknown,
+  now: Date,
+): { readonly value?: string; readonly rejected: boolean } {
+  const text = stringValue(value);
+  if (!text) return { rejected: false };
+  const time = Date.parse(text);
+  if (!Number.isFinite(time)) return { rejected: true };
+  if (
+    time > now.getTime() + volleyballLifeMaxFutureMs ||
+    time < volleyballLifeMinDate
+  ) {
+    return { rejected: true };
+  }
+  return { value: text, rejected: false };
+}
+
+export interface VolleyballLifeDivisionParse {
+  readonly players: readonly ExternalPlayerRecord[];
+  readonly matches: readonly ExternalMatchRecord[];
+  readonly rejectedDates: number;
+  /** The division document had no teams or days (login-gated or not started). */
+  readonly hasCompetitionData: boolean;
+}
+
+function volleyballLifeTeamPlayers(
+  team: Record<string, unknown> | undefined,
+): readonly Record<string, unknown>[] {
+  return team
+    ? records(team.players).filter(
+        (player) => stringValue(player.playerProfileId) !== "",
+      )
+    : [];
+}
+
+function volleyballLifeSideTeamId(
+  match: Record<string, unknown>,
+  side: "home" | "away",
+) {
+  const direct = stringValue(record(match[`${side}Team`]).teamId);
+  if (direct) return direct;
+  const ids = Array.isArray(match[`${side}TeamIds`])
+    ? (match[`${side}TeamIds`] as unknown[])
+    : [];
+  // Multi-team sides belong to 4-player formats, which are not beach doubles.
+  return ids.length === 1 ? stringValue(ids[0]) : "";
+}
+
+function volleyballLifeDivisionMatchRows(
+  division: Record<string, unknown>,
+): readonly {
+  readonly match: Record<string, unknown>;
+  readonly day: Record<string, unknown>;
+  readonly roundLabel: string;
+}[] {
+  const rows: {
+    match: Record<string, unknown>;
+    day: Record<string, unknown>;
+    roundLabel: string;
+  }[] = [];
+  for (const day of records(division.days)) {
+    const dayName = stringValue(day.name);
+    for (const flight of records(day.flights)) {
+      for (const pool of records(flight.pools)) {
+        const poolName = stringValue(pool.name);
+        for (const match of records(pool.matches)) {
+          rows.push({
+            match,
+            day,
+            roundLabel: poolName
+              ? `${dayName || "Pool"} ${poolName}`.trim()
+              : dayName,
+          });
+        }
+      }
+    }
+    for (const bracket of records(day.brackets)) {
+      const bracketName = stringValue(bracket.name);
+      for (const match of [
+        ...records(bracket.matches),
+        ...records(bracket.placeMatches),
+      ]) {
+        const round = stringValue(match.round);
+        const side = match.isWinners === false ? "Losers" : "Winners";
+        rows.push({
+          match,
+          day,
+          roundLabel: [
+            bracketName || dayName || "Bracket",
+            round && round !== "0" ? `${side} round ${round}` : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        });
+      }
+    }
+  }
+  return rows;
+}
+
+/** Parses one hydrated division into the target player's doubles matches. */
+export function parseVolleyballLifeDivisionMatches(input: {
+  readonly playerId: number;
+  readonly entry: Record<string, unknown>;
+  readonly division: Record<string, unknown>;
+  readonly seedPlayer: ExternalPlayerRecord;
+  readonly now: Date;
+}): VolleyballLifeDivisionParse {
+  const targetId = String(input.playerId);
+  const tournamentId = stringValue(input.entry.id);
+  const divisionId =
+    stringValue(input.entry.tdId) || stringValue(input.division.id);
+  const teams = new Map(
+    records(input.division.teams).map((team) => [stringValue(team.id), team]),
+  );
+  const hasCompetitionData =
+    teams.size > 0 || records(input.division.days).length > 0;
+  const players = new Map<string, ExternalPlayerRecord>([
+    [targetId, input.seedPlayer],
+  ]);
+  const matches = new Map<string, ExternalMatchRecord>();
+  let rejectedDates = 0;
+  if (!tournamentId || !hasCompetitionData) {
+    return {
+      players: [...players.values()],
+      matches: [],
+      rejectedDates,
+      hasCompetitionData,
+    };
+  }
+
+  const targetTeam =
+    teams.get(stringValue(input.entry.teamId)) ??
+    [...teams.values()].find((team) =>
+      volleyballLifeTeamPlayers(team).some(
+        (player) => stringValue(player.playerProfileId) === targetId,
+      ),
+    );
+  const targetTeamId = stringValue(targetTeam?.id);
+  const targetTeamPlayers = volleyballLifeTeamPlayers(targetTeam);
+  const partner = targetTeamPlayers.find(
+    (player) => stringValue(player.playerProfileId) !== targetId,
+  );
+  // Sand Rating's canonical competition surface is beach doubles.
+  if (!targetTeamId || targetTeamPlayers.length !== 2 || !partner) {
+    return {
+      players: [...players.values()],
+      matches: [],
+      rejectedDates,
+      hasCompetitionData,
+    };
+  }
+
+  const title =
+    stringValue(input.entry.tournament) || "VolleyballLife tournament";
+  const divisionName =
+    stringValue(input.entry.division) ||
+    [
+      stringValue(record(input.division.gender).name),
+      stringValue(record(input.division.division).name),
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+  for (const { match, day, roundLabel } of volleyballLifeDivisionMatchRows(
+    input.division,
+  )) {
+    const matchId = stringValue(match.id);
+    // Byes and unfilled bracket slots carry id 0 and no opponents.
+    if (!matchId || matchId === "0") continue;
+    const homeId = volleyballLifeSideTeamId(match, "home");
+    const awayId = volleyballLifeSideTeamId(match, "away");
+    if (homeId !== targetTeamId && awayId !== targetTeamId) continue;
+    const targetIsHome = homeId === targetTeamId;
+    const opponentTeam = teams.get(targetIsHome ? awayId : homeId);
+    const opponentPlayers = volleyballLifeTeamPlayers(opponentTeam);
+    if (opponentPlayers.length !== 2) continue;
+    const sets = records(match.games)
+      .map((game) => {
+        const home = numberValue(game.home) ?? 0;
+        const away = numberValue(game.away) ?? 0;
+        return targetIsHome ? { a: home, b: away } : { a: away, b: home };
+      })
+      .filter((set) => set.a > 0 || set.b > 0);
+    // An unscored pairing is a schedule slot, not a played match.
+    if (sets.length === 0) continue;
+    const winsA = sets.filter((set) => set.a > set.b).length;
+    const winsB = sets.filter((set) => set.b > set.a).length;
+
+    const record2 = (value: Record<string, unknown>) =>
+      upsertVolleyballLifePlayer(players, value);
+    const target = record2({
+      playerProfileId: targetId,
+      name: input.seedPlayer.displayName,
+    });
+    const mate = record2(partner);
+    const opponents = opponentPlayers.flatMap((player) => {
+      const next = record2(player);
+      return next ? [next] : [];
+    });
+    if (!target || !mate || opponents.length !== 2) continue;
+
+    let playedAt = volleyballLifePlayedAt(match.startTime, input.now);
+    if (playedAt.rejected) rejectedDates += 1;
+    if (!playedAt.value) {
+      const dayDate = volleyballLifePlayedAt(day.date, input.now);
+      if (dayDate.rejected) rejectedDates += 1;
+      playedAt = dayDate;
+    }
+    if (!playedAt.value) {
+      const entryDate = volleyballLifePlayedAt(input.entry.date, input.now);
+      if (entryDate.rejected) rejectedDates += 1;
+      playedAt = entryDate;
+    }
+
+    const externalMatchId = `${tournamentId}:${divisionId || "division"}:${matchId}`;
+    matches.set(externalMatchId, {
+      externalMatchId,
+      externalEventId: tournamentId,
+      sourceUrl: `https://volleyballlife.com/event/${tournamentId}`,
+      title,
+      roundLabel,
+      genderCategory: volleyballLifeGender(divisionName),
+      playedAt: playedAt.value,
+      participants: [
+        {
+          externalPersonId: target.externalPersonId,
+          name: target.displayName,
+          side: "A",
+        },
+        {
+          externalPersonId: mate.externalPersonId,
+          name: mate.displayName,
+          side: "A",
+        },
+        ...opponents.map((opponent) => ({
+          externalPersonId: opponent.externalPersonId,
+          name: opponent.displayName,
+          side: "B" as const,
+        })),
+      ],
+      sets,
+      winnerSide:
+        winsA === winsB ? undefined : winsA > winsB ? ("A" as const) : "B",
+      raw: {
+        tournamentId,
+        divisionId,
+        divisionName,
+        teamId: targetTeamId,
+        match: {
+          id: match.id,
+          number: match.number,
+          round: match.round,
+          isWinners: match.isWinners,
+          poolId: match.poolId,
+          bracketId: match.bracketId,
+          court: match.court,
+          startTime: match.startTime,
+          forfeit: match.forfeit,
+          games: match.games,
+        },
+      },
+    });
+  }
+
   return {
-    Origin: "https://volleyballlife.com",
-    Referer: `https://volleyballlife.com/player/${playerId}`,
-    "User-Agent":
-      "Mozilla/5.0 (compatible; DunaSandData/1.0; +https://duna.coach)",
+    players: [...players.values()],
+    matches: [...matches.values()],
+    rejectedDates,
+    hasCompetitionData,
   };
 }
 
@@ -696,7 +882,12 @@ function volleyballLifeFinishProfile(
   );
 }
 
-function distinctVolleyballLifeTournaments(
+/**
+ * Merges tournament references from the profile and the finishes document.
+ * Later sources win field by field, so pass the profile last: only it carries
+ * `tdId`, the tournament-division id the hydrate endpoint needs.
+ */
+export function distinctVolleyballLifeTournaments(
   ...values: readonly unknown[]
 ): readonly Record<string, unknown>[] {
   const tournaments = new Map<string, Record<string, unknown>>();
@@ -709,77 +900,55 @@ function distinctVolleyballLifeTournaments(
         stringValue(tournament.teamId),
         stringValue(tournament.division),
       ].join(":");
-      tournaments.set(key, tournament);
+      tournaments.set(key, { ...tournaments.get(key), ...tournament });
     }
   }
   return [...tournaments.values()];
 }
 
-async function volleyballLifeMatchFeed(
-  playerId: number,
-  tournamentIds: readonly number[],
+/** Newest first. The profile list is not guaranteed to be ordered. */
+export function sortVolleyballLifeTournamentsNewestFirst(
+  tournaments: readonly Record<string, unknown>[],
+): readonly Record<string, unknown>[] {
+  const time = (tournament: Record<string, unknown>) => {
+    const parsed = Date.parse(stringValue(tournament.date));
+    return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+  };
+  return [...tournaments].sort(
+    (a, b) =>
+      time(b) - time(a) || (numberValue(b.id) ?? 0) - (numberValue(a.id) ?? 0),
+  );
+}
+
+interface VolleyballLifeRequestLog {
+  requests: number;
+  readonly failures: { readonly url: string; readonly message: string }[];
+}
+
+async function volleyballLifeGet(
+  url: string,
   headers: Readonly<Record<string, string>>,
-  onProgress?: SourceImportProgressHandler,
-): Promise<{
-  readonly value: { readonly results: readonly Record<string, unknown>[] };
-  readonly failedTournamentIds: readonly number[];
-  readonly splitRetries: number;
-}> {
-  const results: Record<string, unknown>[] = [];
-  const failedTournamentIds: number[] = [];
-  let splitRetries = 0;
-
-  const fetchChunk = async (ids: readonly number[]): Promise<void> => {
-    if (ids.length === 0) return;
-    try {
-      const value = await scrapeJson<unknown>(
-        "volleyball-life",
-        `${volleyballLifeApi}/playerprofile/feed/matches`,
-        {
-          method: "POST",
-          body: { playerIds: [playerId], tournamentIds: ids },
-          headers,
-          timeoutMs: 75_000,
-        },
-      );
-      results.push(...records(record(value).results));
-    } catch {
-      if (ids.length === 1) {
-        failedTournamentIds.push(ids[0]!);
-        return;
-      }
-      splitRetries += 1;
-      const middle = Math.ceil(ids.length / 2);
-      await fetchChunk(ids.slice(0, middle));
-      await fetchChunk(ids.slice(middle));
-    }
-  };
-
-  for (let offset = 0; offset < tournamentIds.length; offset += 25) {
-    await fetchChunk(tournamentIds.slice(offset, offset + 25));
-    await onProgress?.({
-      phase: "fetching-match-history",
-      current: Math.min(offset + 25, tournamentIds.length),
-      total: tournamentIds.length,
-      matchesFound: results.reduce(
-        (total, result) => total + records(result.matches).length,
-        0,
-      ),
-      profilesFound: 1,
-    });
+  log: VolleyballLifeRequestLog,
+): Promise<unknown | undefined> {
+  log.requests += 1;
+  try {
+    // scrapeJson tries a direct browser-header GET first and then Firecrawl;
+    // data obtained either way counts as a successful pull.
+    return await scrapeJson<unknown>("volleyball-life", url, { headers });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    log.failures.push({ url, message: message.slice(0, 500) });
+    console.warn(
+      `[sand-data] VolleyballLife request failed: ${url}: ${message}`,
+    );
+    return undefined;
   }
-
-  return {
-    value: { results },
-    failedTournamentIds,
-    splitRetries,
-  };
 }
 
 export async function importVolleyballLifePlayer(
   playerId: string,
   onProgress?: SourceImportProgressHandler,
-  options: { readonly incremental?: boolean } = {},
+  options: { readonly incremental?: boolean; readonly now?: Date } = {},
 ): Promise<SourceImportResult> {
   const numericId = Number.parseInt(playerId, 10);
   if (!Number.isInteger(numericId) || numericId < 1) {
@@ -789,11 +958,12 @@ export async function importVolleyballLifePlayer(
       "VolleyballLife player ID must be a positive integer.",
     );
   }
+  const now = options.now ?? new Date();
   const apiProfileUrl = `${volleyballLifeApi}/playerprofile/${numericId}`;
   const requestedUrl = `https://volleyballlife.com/player/${numericId}`;
   const headers = volleyballLifeHeaders(numericId);
+  const log: VolleyballLifeRequestLog = { requests: 0, failures: [] };
   const endpointFallbacks: string[] = [];
-  let profile: Record<string, unknown> = {};
   await onProgress?.({
     phase: "fetching-profile",
     current: 0,
@@ -801,14 +971,7 @@ export async function importVolleyballLifePlayer(
     matchesFound: 0,
     profilesFound: 0,
   });
-  try {
-    profile = record(
-      await scrapeJson<unknown>("volleyball-life", apiProfileUrl, { headers }),
-    );
-  } catch {
-    endpointFallbacks.push("profile-from-feed-finishes");
-  }
-  let finishesValue: unknown;
+  let profile = record(await volleyballLifeGet(apiProfileUrl, headers, log));
   await onProgress?.({
     phase: "fetching-finishes",
     current: 1,
@@ -816,25 +979,25 @@ export async function importVolleyballLifePlayer(
     matchesFound: 0,
     profilesFound: Object.keys(profile).length > 0 ? 1 : 0,
   });
-  try {
-    finishesValue = await scrapeJson<unknown>(
+  const finishesRaw = await volleyballLifeGet(
+    `${apiProfileUrl}/finishes`,
+    headers,
+    log,
+  );
+  if (Object.keys(profile).length === 0) {
+    endpointFallbacks.push("profile-from-finishes");
+  }
+  if (finishesRaw === undefined) endpointFallbacks.push("finishes-unavailable");
+  if (Object.keys(profile).length === 0 && finishesRaw === undefined) {
+    throw new SandDataUpstreamError(
       "volleyball-life",
-      `${volleyballLifeApi}/playerprofile/feed/finishes`,
-      {
-        method: "POST",
-        body: { playerIds: [numericId] },
-        headers,
-      },
-    );
-  } catch {
-    endpointFallbacks.push("feed-finishes-to-player-finishes");
-    finishesValue = await scrapeJson<unknown>(
-      "volleyball-life",
-      `${apiProfileUrl}/finishes`,
-      { headers },
+      "unavailable",
+      `VolleyballLife profile and finishes were unavailable: ${log.failures
+        .map((failure) => failure.message)
+        .join("; ")}`,
     );
   }
-  const finishes = volleyballLifeFinishProfile(finishesValue, numericId);
+  const finishes = volleyballLifeFinishProfile(finishesRaw, numericId);
   if (Object.keys(profile).length === 0) profile = finishes;
   const displayName =
     [stringValue(profile.firstName), stringValue(profile.lastName)]
@@ -848,7 +1011,6 @@ export async function importVolleyballLifePlayer(
       .filter(Boolean)
       .join(", ") || stringValue(finishes.cityState);
 
-  let truVolley: Record<string, unknown> = {};
   await onProgress?.({
     phase: "checking-rating",
     current: 2,
@@ -856,17 +1018,14 @@ export async function importVolleyballLifePlayer(
     matchesFound: 0,
     profilesFound: 1,
   });
-  try {
-    truVolley = record(
-      await scrapeJson<unknown>(
-        "volleyball-life",
-        `${apiProfileUrl}/truvolley`,
-        { headers },
-      ),
-    );
-  } catch {
+  const truVolleyRaw = await volleyballLifeGet(
+    `${apiProfileUrl}/truvolley`,
+    headers,
+    log,
+  );
+  const truVolley = record(truVolleyRaw);
+  if (truVolleyRaw === undefined)
     endpointFallbacks.push("truvolley-unavailable");
-  }
   const truVolleyInner =
     record(truVolley.truVolley).rating !== undefined
       ? record(truVolley.truVolley)
@@ -910,77 +1069,130 @@ export async function importVolleyballLifePlayer(
     },
   };
 
-  const tournamentFinishes = distinctVolleyballLifeTournaments(
-    profile,
-    finishes,
+  const tournamentFinishes = sortVolleyballLifeTournamentsNewestFirst(
+    distinctVolleyballLifeTournaments(finishes, profile),
   );
-  const allTournamentIds = [
-    ...new Set(
-      tournamentFinishes.flatMap((finish) => {
-        const tournamentId = numberValue(finish.id);
-        return tournamentId === undefined ? [] : [tournamentId];
-      }),
-    ),
-  ];
-  // Routine profile refreshes inspect the newest tournament references only.
-  // A full connection import still preserves the complete historical pull.
-  const tournamentIds = options.incremental
-    ? allTournamentIds.slice(0, 12)
-    : allTournamentIds;
+  // Routine profile refreshes inspect the newest tournaments only. A full
+  // connection import still preserves the complete historical pull.
+  const inspected = options.incremental
+    ? tournamentFinishes.slice(0, 12)
+    : tournamentFinishes;
   await onProgress?.({
     phase: "profile-found",
     current: 0,
-    total: tournamentIds.length,
+    total: inspected.length,
     matchesFound: 0,
     profilesFound: 1,
   });
-  const feed = await volleyballLifeMatchFeed(
-    numericId,
-    tournamentIds,
-    headers,
-    onProgress,
-  );
-  const parsedFeed = parseVolleyballLifeMatchFeed(
-    numericId,
-    feed.value,
-    seedPlayer,
-  );
-  const returnedTournamentIds = new Set(
-    records(feed.value.results).flatMap((result) => {
-      const tournamentId = numberValue(result.tournamentId);
-      return tournamentId === undefined ? [] : [tournamentId];
-    }),
-  );
-  const matchBearingTournaments = new Set(
-    parsedFeed.matches.flatMap((match) =>
-      match.externalEventId ? [match.externalEventId] : [],
-    ),
-  );
-  const finishCoverageBps =
-    tournamentIds.length === 0
-      ? 10_000
-      : Math.round(
-          (returnedTournamentIds.size / tournamentIds.length) * 10_000,
+
+  const players = new Map<string, ExternalPlayerRecord>([
+    [String(numericId), seedPlayer],
+  ]);
+  const matches = new Map<string, ExternalMatchRecord>();
+  const failedTournamentIds: number[] = [];
+  const gatedTournamentIds: number[] = [];
+  const matchBearingTournaments = new Set<string>();
+  let hydratedTournaments = 0;
+  let rejectedDates = 0;
+  let skippedWithoutDivision = 0;
+
+  for (const [index, entry] of inspected.entries()) {
+    const tournamentId = numberValue(entry.id);
+    let divisionId = numberValue(entry.tdId);
+    if (tournamentId === undefined) continue;
+    let embeddedDivision: Record<string, unknown> | undefined;
+    if (divisionId === undefined) {
+      // The finishes document has no tournament-division id. Resolve it from
+      // the public event by team membership, then by division name.
+      const tournament = record(
+        await volleyballLifeGet(
+          `${volleyballLifeApi}/tournament/${tournamentId}`,
+          headers,
+          log,
+        ),
+      );
+      const divisions = records(tournament.divisions);
+      embeddedDivision =
+        divisions.find((division) =>
+          records(division.teams).some(
+            (team) => stringValue(team.id) === stringValue(entry.teamId),
+          ),
+        ) ??
+        divisions.find(
+          (division) =>
+            `${stringValue(record(division.gender).name)} ${stringValue(record(division.division).name)}`.trim() ===
+            stringValue(entry.division),
         );
-  const matchCoverageBps =
-    externalMatchCount && externalMatchCount > 0
-      ? Math.min(
-          10_000,
-          Math.round((parsedFeed.matches.length / externalMatchCount) * 10_000),
-        )
-      : undefined;
-  const objectiveStatus = options.incremental
-    ? feed.failedTournamentIds.length > 0
+      divisionId = numberValue(embeddedDivision?.id);
+      if (divisionId === undefined) {
+        skippedWithoutDivision += 1;
+        if (Object.keys(tournament).length === 0) {
+          failedTournamentIds.push(tournamentId);
+        }
+        continue;
+      }
+    }
+    const hydrated = await volleyballLifeGet(
+      `${volleyballLifeApi}/division/${divisionId}/hydrate`,
+      headers,
+      log,
+    );
+    if (hydrated === undefined) {
+      failedTournamentIds.push(tournamentId);
+    } else {
+      hydratedTournaments += 1;
+      const parsed = parseVolleyballLifeDivisionMatches({
+        playerId: numericId,
+        entry: { ...entry, tdId: divisionId },
+        division: selectVolleyballLifeDivisionData(hydrated, embeddedDivision),
+        seedPlayer,
+        now,
+      });
+      rejectedDates += parsed.rejectedDates;
+      if (!parsed.hasCompetitionData) gatedTournamentIds.push(tournamentId);
+      for (const player of parsed.players) {
+        const existing = players.get(player.externalPersonId);
+        players.set(player.externalPersonId, {
+          ...existing,
+          ...player,
+          raw: { ...player.raw, ...(existing?.raw ?? {}) },
+        });
+      }
+      for (const match of parsed.matches) {
+        matches.set(match.externalMatchId, match);
+        if (match.externalEventId) {
+          matchBearingTournaments.add(match.externalEventId);
+        }
+      }
+    }
+    await onProgress?.({
+      phase: "fetching-match-history",
+      current: index + 1,
+      total: inspected.length,
+      matchesFound: matches.size,
+      profilesFound: players.size,
+    });
+  }
+  if (rejectedDates > 0) {
+    console.warn(
+      `[sand-data] VolleyballLife player ${numericId}: ${rejectedDates} match dates were more than a year ahead or invalid and were replaced by the event day or dropped.`,
+    );
+  }
+
+  const allFailed =
+    inspected.length > 0 &&
+    hydratedTournaments === 0 &&
+    failedTournamentIds.length > 0;
+  // "partial" is reserved for requests that actually failed. Events whose
+  // match detail VBL no longer publishes are counted separately in
+  // gatedTournaments and do not downgrade the run.
+  const objectiveStatus = allFailed
+    ? "degraded"
+    : log.failures.length > 0
       ? "partial"
-      : "met"
-    : feed.failedTournamentIds.length > 0 || finishCoverageBps < 9_500
-      ? parsedFeed.matches.length > 0
-        ? "partial"
-        : "degraded"
-      : matchCoverageBps !== undefined && matchCoverageBps < 7_500
-        ? "partial"
-        : "met";
-  const players = parsedFeed.players.map((player) =>
+      : "met";
+  const matchList = [...matches.values()];
+  const playerList = [...players.values()].map((player) =>
     player.externalPersonId === String(numericId)
       ? {
           ...player,
@@ -993,15 +1205,15 @@ export async function importVolleyballLifePlayer(
                 ? "current-player-history"
                 : "complete-player-history",
               status: objectiveStatus,
-              tournamentFinishes: allTournamentIds.length,
-              requestedTournamentFinishes: tournamentIds.length,
-              feedEvents: returnedTournamentIds.size,
+              tournamentFinishes: tournamentFinishes.length,
+              requestedTournamentFinishes: inspected.length,
+              hydratedTournaments,
+              gatedTournaments: gatedTournamentIds.length,
               matchBearingTournaments: matchBearingTournaments.size,
-              parsedMatches: parsedFeed.matches.length,
+              parsedMatches: matchList.length,
               expectedMatches: externalMatchCount,
-              finishCoverageBps,
-              matchCoverageBps,
-              failedTournamentIds: feed.failedTournamentIds,
+              failedTournamentIds,
+              failedRequests: log.failures.length,
             },
           },
         }
@@ -1009,31 +1221,34 @@ export async function importVolleyballLifePlayer(
   );
   await onProgress?.({
     phase: "reading-match-history",
-    current: returnedTournamentIds.size,
-    total: tournamentIds.length,
-    matchesFound: parsedFeed.matches.length,
-    profilesFound: players.length,
+    current: inspected.length,
+    total: inspected.length,
+    matchesFound: matchList.length,
+    profilesFound: playerList.length,
   });
   return {
     source: "volleyball-life",
     requestedUrl,
-    players,
-    matches: parsedFeed.matches,
+    players: playerList,
+    matches: matchList,
     checkpoint: {
       objective: options.incremental
         ? "current-player-history"
         : "complete-player-history",
       objectiveStatus,
-      tournaments: tournamentIds.length,
-      matchFeedEvents: returnedTournamentIds.size,
+      tournaments: inspected.length,
+      hydratedTournaments,
+      gatedTournaments: gatedTournamentIds.length,
       matchBearingTournaments: matchBearingTournaments.size,
-      matches: parsedFeed.matches.length,
+      matches: matchList.length,
       expectedMatches: externalMatchCount,
-      finishCoverageBps,
-      matchCoverageBps,
       endpointFallbacks,
-      failedTournamentIds: feed.failedTournamentIds,
-      splitRetries: feed.splitRetries,
+      failedTournamentIds,
+      skippedWithoutDivision,
+      requests: log.requests,
+      failedRequests: log.failures.length,
+      failureSamples: log.failures.slice(0, 5),
+      rejectedDates,
       truVolley: Object.keys(truVolley).length > 0,
     },
   };
