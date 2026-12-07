@@ -233,7 +233,7 @@ export function dunaRatingStartingRange(answers: DunaRatingStartingAnswers): {
  * `get_rating_methodology` tool and summarised on the public rating page.
  */
 export const dunaRatingMethodology = {
-  version: "duna-rating-2.1",
+  version: "duna-rating-2.2",
   scale:
     "One number from 1 to 8 for beach doubles. About 1–2 is new to the game, 2–3 pickup, 3–4 local tournaments, 4–6 collegiate, and 6 and above professional. The best players in the world sit near 7–8.",
   sections: [
@@ -246,8 +246,12 @@ export const dunaRatingMethodology = {
       body: "Imported tournament results carry the level of the event they were played at (for example an Elite16 or AVP main draw is elite, a qualifier one step lower). Players first enter at that level, and the ratings then spread out by results, so the top of the world is earned from matches, not assigned. A level is only a starting point: results alone decide where anyone ends up.",
     },
     {
+      heading: "Professional main draws",
+      body: "Reaching the main draw of a professional event (past its qualifier) is evidence of level: each new main-draw event adds 0.05 to a rating, once per event and 0.3 at most. Playing in qualifiers adds nothing beyond the results themselves. It is a one-time step, not a floor: results move the rating from there in either direction.",
+    },
+    {
       heading: "Every match is evidence",
-      body: "Each confirmed match compares the result with what the ratings expected, using the score as well as the win, the weaker partner's share of the team, and how many times the same teams met recently. Each match counts once, even when it was imported from more than one source, and partners who are rated the same share a result equally.",
+      body: "Each confirmed match compares the result with what the ratings expected, in the same units: half of the result is the win, compared with the chance of winning; half is the share of points won, compared with the share teams that far apart usually take (about 59 to 41 for a full level's gap). So taking more points than expected counts for a team even in a loss, a win with fewer points than expected counts for less, and a lopsided score moves a rating more than a close one. The weaker partner carries more of the team's share, and the same teams meeting again soon count for less. Each match counts once, even when it was imported from more than one source, and partners who are rated the same share a result equally.",
     },
     {
       heading: "How sure we are",

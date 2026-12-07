@@ -7,12 +7,17 @@ import {
 } from "./index";
 import { ageRating } from "./ageing";
 import {
+  applyMainDrawAppearance,
+  createMainDrawTracker,
+  type ProEventResult,
+} from "./pro-experience";
+import {
   ratingForUnknownEntry,
   ratingForVerifiedLevel,
   type CompetitionLevel,
 } from "./levels";
 
-export const ratingBacktestMethodologyVersion = "walk-forward-2.1";
+export const ratingBacktestMethodologyVersion = "walk-forward-2.2";
 
 export const ratingBacktestModelIds = [
   "even-prior",
@@ -34,6 +39,8 @@ export interface RatingBacktestMatch {
   readonly verificationWeight?: number;
   /** The verified level of the event, when the result was imported. */
   readonly competitionLevel?: CompetitionLevel;
+  /** The professional event and draw it was played in, when known. */
+  readonly proEvent?: ProEventResult;
 }
 
 export interface BacktestCalibrationBucket {
@@ -219,6 +226,30 @@ function resetDunaWeekIfNeeded(input: {
       );
     }
     input.weekByPlayer.set(playerId, input.week);
+  }
+}
+
+/** Each player's first main-draw appearance at an event steps them up once. */
+function applyMainDraw(input: {
+  readonly states: Map<string, RatingState>;
+  readonly awarded: Map<string, { total: number; events: Set<string> }>;
+  readonly match: RatingBacktestMatch;
+}) {
+  const eventKey = input.match.proEvent!.eventKey;
+  for (const playerId of [...input.match.teamA, ...input.match.teamB]) {
+    const record = input.awarded.get(playerId) ?? {
+      total: 0,
+      events: new Set<string>(),
+    };
+    input.awarded.set(playerId, record);
+    if (record.events.has(eventKey)) continue;
+    record.events.add(eventKey);
+    const next = applyMainDrawAppearance({
+      state: getDunaState(input.states, playerId, input.match.competitionLevel),
+      awarded: record.total,
+    });
+    input.states.set(playerId, next.state);
+    record.total = next.awarded;
   }
 }
 
@@ -480,6 +511,15 @@ export function runRatingBacktest(
   const scoreAwareWeeks = new Map<string, string>();
   const winOnlyWeeks = new Map<string, string>();
   const matchupHistory = new Map<string, number[]>();
+  const mainDraw = createMainDrawTracker();
+  const scoreAwareAwards = new Map<
+    string,
+    { total: number; events: Set<string> }
+  >();
+  const winOnlyAwards = new Map<
+    string,
+    { total: number; events: Set<string> }
+  >();
   const logWeights = new Map<
     Exclude<RatingBacktestModelId, "adaptive-ensemble">,
     number
@@ -520,6 +560,22 @@ export function runRatingBacktest(
           );
         }
       }
+    }
+    // Reaching a professional main draw is known before the match is played.
+    if (
+      mainDraw.isMainDraw({
+        event: match.proEvent,
+        occurredAt: date,
+        teamA: match.teamA,
+        teamB: match.teamB,
+      })
+    ) {
+      applyMainDraw({
+        states: scoreAwareDuna,
+        awarded: scoreAwareAwards,
+        match,
+      });
+      applyMainDraw({ states: winOnlyDuna, awarded: winOnlyAwards, match });
     }
 
     const averageProbability = probabilityFromDifference(

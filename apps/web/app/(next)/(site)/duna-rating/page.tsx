@@ -91,7 +91,11 @@ const MOVES = [
   },
   {
     title: "The score, not only the win",
-    body: "Points won count, so a close loss is not the same as a heavy one.",
+    body: "Half of a result is the win, half the share of points you took. Both are compared with what was expected: teams a level apart usually split the points about 59 to 41, so taking more points than that counts for you even in a loss, and a lopsided score moves a rating more than a close one.",
+  },
+  {
+    title: "Professional main draws",
+    body: "Reaching the main draw of a professional event is evidence too: each new main draw adds 0.05, once per event, 0.3 at most. Qualifiers add nothing beyond their results. It is a step, not a floor: results move you from there either way.",
   },
   {
     title: "Your partner",

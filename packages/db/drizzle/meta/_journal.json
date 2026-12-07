@@ -1079,6 +1079,13 @@
       "when": 1796667673831,
       "tag": "0153_duna_rating_duplicate_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796671273831,
+      "tag": "0154_duna_rating_pro_signals",
+      "breakpoints": true
     }
   ]
 }

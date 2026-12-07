@@ -6,6 +6,7 @@ One number from 1 to 8 for beach doubles, with how sure it is.
 | --------------------------- | --------------------------------------------------------- |
 | Starting levels (one table) | `packages/core/src/volleyball/duna-rating.ts`             |
 | Engine (pure)               | `packages/rating/src/index.ts`, `levels.ts`               |
+| Main-draw experience        | `packages/rating/src/pro-experience.ts`                   |
 | Backtest                    | `packages/rating/src/backtest.ts`                         |
 | Replay, writer, preview     | `packages/api/src/services/duna-rating/projection.ts`     |
 | Super Admin result edits    | `services/duna-rating/result-edits.ts`, `admin.matches.*` |
@@ -78,6 +79,31 @@ Each imported result carries the level of its event
 
 A qualifying round drops elite to pro and pro to semi-pro.
 
+## Professional main draws
+
+Reaching the main draw of a professional event is evidence of level
+(`applyMainDrawAppearance`): each distinct main-draw event a player appears
+in adds **0.05**, once per event, **0.3** at most. It is a one-time step, not a
+floor: results move the rating from there in either direction. Qualifiers
+(most are open) add nothing; their matches still count as results.
+
+A result is in a main draw (`createMainDrawTracker`) when its event is elite
+or pro and:
+
+- the source labels the round and it is not a qualifier round (bvbinfo's W1,
+  C2, pools, semis, finals; AVP and FIVB "Main Draw"); Q1, CQ, LL and
+  "Qualification" are the qualifier; or
+- the source does not label rounds (the legacy archive) and the team is
+  playing its third day at the event: a qualifier is over within two days.
+  Only earlier days count, because the order of matches within a day is not
+  recorded.
+
+One event is one key across sources: the host city or event name without
+tour and gender words, and the year (`proEventKeyFor`: "BPT Elite16 Gstaad -
+Men's" and bvbinfo's "Gstaad" in 2025 are the same). The step is applied in
+the replay before the match is rated and recorded on that match's rating
+event as `mainDrawStep`.
+
 A player enters the pool at the level of the first verified event they
 played; a world-ranked player (latest top 200 per gender) enters at elite.
 Because the professional pool mostly plays itself, this is what puts it at
@@ -85,9 +111,15 @@ Because the professional pool mostly plays itself, this is what puts it at
 
 ## How a match moves a rating
 
-- Expected result from weak-link team strength (the weaker partner counts
-  0.62), compared with the actual result, which blends the win (0.8) with the
-  point share (0.2); a margin multiplier up to 1.35.
+- The result and the expectation are in the same units. The result is half
+  the win and half the share of points won; the expectation is half the win
+  probability (from weak-link team strength: the weaker partner counts 0.62)
+  and half the point share teams that far apart usually take, 0.5 + 0.09 per
+  display point of gap (`expectedResult`). So a team that takes more points
+  than expected gains on that half even in a loss, a favourite that wins with
+  fewer points than expected gains less, and a blowout loss to a weaker team
+  costs more. A lopsided score multiplies the movement by 1 + 1.5 × the point
+  margin (60% of the points: × 1.3).
 - Movement per player: `baseK` 56 × the player's responsibility × their own
   uncertainty weight, `(phi / 100)²` clamped to 0.5–3. Early matches move a
   rating up to three times as much; a settled one half as much.
@@ -177,6 +209,45 @@ Crossing 3, 4, 5, 6 or 7 upward is recorded once per level in
 6 reads "You're a Pro". The celebration is the `rating-milestone` moment
 (`docs/product/moments.md`). Quiet hours hold the push back; demo clubs and
 reserved addresses get nothing; juniors' moments are not shareable.
+
+## Tuning closeness and main draws (December 2026)
+
+Walk-forward over the anonymised production replica (2,920 deduplicated
+results; the replica reproduces every stored production rating exactly).
+Brier / log loss; lower is better.
+
+| Model                                                                 | Brier      | Log loss   |
+| --------------------------------------------------------------------- | ---------- | ---------- |
+| Before (0.8 win / 0.2 points against a win probability, × up to 1.35) | 0.2234     | 0.6379     |
+| Same-unit closeness only                                              | 0.2234     | 0.6379     |
+| Main draws only (0.05 per event, 0.3 cap)                             | 0.2189     | 0.6284     |
+| **Adopted: same-unit closeness + main draws**                         | **0.2176** | **0.6255** |
+
+- **The point-share slope.** Regressing the point share on the pre-match
+  gap gives 0.064 per display point over all results and 0.086 between
+  players with 30+ results each (noisy ratings flatten the fit). 0.09 is
+  used (0.064: 0.2177; 0.15: 0.2174).
+- **Win weight and multiplier.** Half the win and half the points beat 0.65
+  (0.2179) and 0.8 (0.2187); the margin multiplier still helps once the
+  units agree (without it 0.2194). Closeness on its own neither helps nor
+  hurts; it helps once qualifier players are no longer rated like main-draw
+  players.
+- **Sets.** Adding sets won to closeness did not help once expectation and
+  result share units (sets follow points); a three-set loss already counts
+  through its points.
+- **Main-draw options** (on the adopted closeness): a step per distinct
+  main-draw event predicted best (0.2176 at 0.05 / 0.3 cap; 0.2164 at a 0.5
+  cap, which pins 15 players at the 8.0 ceiling, so the owner's 0.3 was
+  kept); an entry prior shift for players entering through a main draw
+  0.2225; qualifying through as a won match against the qualifier field
+  0.2232. Only labelled rounds (no third-day rule): 0.2228.
+- **bvbinfo.** bvbinfo publishes no rating. Per player it shows best finish
+  and winnings, and per season and tour (AVP, FIVB, NVL, CEV and others) the
+  events played, finishes, prize money, tour points and the season's points
+  rank. Using the best earlier season rank as an entry prior improved Brier
+  by 0.0013 at best, overlapping main draws; production holds those figures
+  for 2 of 645 bvbinfo profiles (only directly imported players' pages are
+  fetched), so it is not used yet.
 
 ## The backtest guard
 

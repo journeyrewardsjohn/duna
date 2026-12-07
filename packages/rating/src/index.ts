@@ -24,6 +24,11 @@ export interface RatingPlayerInput {
 
 export interface RatingExplanation {
   readonly expectedWinProbability: number;
+  /**
+   * What the ratings expected, in the same units as `actualResult`: the
+   * win probability and the expected closeness, weighted like the result.
+   */
+  readonly expectedResult: number;
   readonly actualResult: number;
   readonly pointShare: number;
   readonly marginMultiplier: number;
@@ -66,6 +71,19 @@ export interface RatingConfig {
   readonly settledPhi: number;
   readonly minimumPhi: number;
   readonly repeatOpponentWindowDays: number;
+  /** Share of the result that is the win itself; the rest is the point share. */
+  readonly winWeight: number;
+  /**
+   * How much a lopsided score adds to a match's movement: the multiplier is
+   * 1 + this × the point margin (twice the point share's distance from half).
+   */
+  readonly marginWeight: number;
+  /**
+   * Expected point share above one half per display point of rating gap
+   * between the teams, so a result is compared with an expectation in its
+   * own units.
+   */
+  readonly expectedPointShareSlope: number;
 }
 
 export interface RatingPrediction {
@@ -105,6 +123,14 @@ export const defaultRatingConfig: RatingConfig = {
   settledPhi: 130,
   minimumPhi: 45,
   repeatOpponentWindowDays: 30,
+  // Half the result is the win, half the share of points won, compared
+  // with an expectation in the same units: the win probability and the
+  // point share teams this far apart usually take (fitted on settled
+  // professional results: about 0.09 per display point of gap). Tuned on
+  // the walk-forward backtest (docs/product/duna-rating.md).
+  winWeight: 0.5,
+  marginWeight: 1.5,
+  expectedPointShareSlope: 0.09,
 };
 
 const DISPLAY_MIN = 1;
@@ -232,7 +258,13 @@ function expectedScore(
   return 1 / (1 + 10 ** ((-g(opponentPhi) * (teamMu - opponentMu)) / 400));
 }
 
-function deriveResult(setScores: readonly SetScore[]): {
+function deriveResult(
+  setScores: readonly SetScore[],
+  config: Pick<
+    RatingConfig,
+    "winWeight" | "marginWeight"
+  > = defaultRatingConfig,
+): {
   readonly winnerA: boolean;
   readonly actualA: number;
   readonly pointShareA: number;
@@ -268,8 +300,12 @@ function deriveResult(setScores: readonly SetScore[]): {
   const winnerA = setsA > setsB;
   const binary = winnerA ? 1 : 0;
   const marginSignal = clamp((pointShareA - 0.5) * 2, -1, 1);
-  const actualA = clamp(binary * 0.8 + (0.5 + marginSignal / 2) * 0.2, 0, 1);
-  const marginMultiplier = 1 + Math.min(0.35, Math.abs(marginSignal) * 0.35);
+  const actualA = clamp(
+    binary * config.winWeight + pointShareA * (1 - config.winWeight),
+    0,
+    1,
+  );
+  const marginMultiplier = 1 + Math.abs(marginSignal) * config.marginWeight;
   return {
     winnerA,
     actualA: round(actualA),
@@ -278,14 +314,38 @@ function deriveResult(setScores: readonly SetScore[]): {
   };
 }
 
+/**
+ * The expected result in the units of the actual one: the win weighted by
+ * the win probability, and the point share teams this far apart usually
+ * take (half when even, more for the stronger team the wider the gap).
+ */
+export function expectedResult(input: {
+  readonly winProbability: number;
+  /** Team strength minus opponent strength, in display points. */
+  readonly ratingGap: number;
+  readonly config?: Partial<RatingConfig>;
+}): number {
+  const config = { ...defaultRatingConfig, ...input.config };
+  const pointShare = clamp(
+    0.5 + config.expectedPointShareSlope * input.ratingGap,
+    0.05,
+    0.95,
+  );
+  return (
+    input.winProbability * config.winWeight +
+    pointShare * (1 - config.winWeight)
+  );
+}
+
 export function performanceEvidenceFromSetScores(
   setScores: readonly SetScore[],
+  config?: Partial<RatingConfig>,
 ): {
   readonly actualTeamA: number;
   readonly pointShareTeamA: number;
   readonly marginMultiplier: number;
 } {
-  const result = deriveResult(setScores);
+  const result = deriveResult(setScores, { ...defaultRatingConfig, ...config });
   return {
     actualTeamA: result.actualA,
     pointShareTeamA: result.pointShareA,
@@ -321,6 +381,7 @@ function applyPlayerUpdate(input: {
   readonly responsibilityWeight: number;
   readonly teamDeltaMu: number;
   readonly expectedWinProbability: number;
+  readonly expectedResult: number;
   readonly actualResult: number;
   readonly pointShare: number;
   readonly marginMultiplier: number;
@@ -384,6 +445,7 @@ function applyPlayerUpdate(input: {
     after,
     explanation: {
       expectedWinProbability: round(input.expectedWinProbability, 5),
+      expectedResult: round(input.expectedResult, 5),
       actualResult: round(input.actualResult, 5),
       pointShare: round(input.pointShare, 5),
       marginMultiplier: round(input.marginMultiplier, 5),
@@ -432,15 +494,21 @@ export function rateDoublesPerformance(input: {
   const meetingNumber = (input.previousPairMeetingsInWindow ?? 0) + 1;
   const repeatOpponentWeight =
     input.repeatOpponentWeight ?? 1 / Math.sqrt(meetingNumber);
+  const expectedResultA = expectedResult({
+    winProbability: expectedA,
+    ratingGap: (strengthA.mu - strengthB.mu) / MU_PER_DISPLAY_POINT,
+    config,
+  });
   const teamDeltaMu =
     config.baseK *
-    (input.actualTeamA - expectedA) *
+    (input.actualTeamA - expectedResultA) *
     input.marginMultiplier *
     input.verificationWeight *
     repeatOpponentWeight;
 
   const commonA = {
     expectedWinProbability: expectedA,
+    expectedResult: expectedResultA,
     actualResult: input.actualTeamA,
     pointShare: input.pointShareTeamA,
     marginMultiplier: input.marginMultiplier,
@@ -451,6 +519,7 @@ export function rateDoublesPerformance(input: {
   };
   const commonB = {
     expectedWinProbability: 1 - expectedA,
+    expectedResult: 1 - expectedResultA,
     actualResult: 1 - input.actualTeamA,
     pointShare: 1 - input.pointShareTeamA,
     marginMultiplier: input.marginMultiplier,
@@ -500,7 +569,10 @@ export function rateDoublesMatch(input: {
   readonly previousPairMeetingsInWindow?: number;
   readonly config?: Partial<RatingConfig>;
 }): MatchRatingResult {
-  const result = deriveResult(input.setScores);
+  const result = deriveResult(input.setScores, {
+    ...defaultRatingConfig,
+    ...input.config,
+  });
   return rateDoublesPerformance({
     teamA: input.teamA,
     teamB: input.teamB,
@@ -660,3 +732,4 @@ export function evaluatePredictions(
 
 export * from "./backtest";
 export * from "./ageing";
+export * from "./pro-experience";
