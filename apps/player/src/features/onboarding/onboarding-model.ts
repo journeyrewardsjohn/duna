@@ -23,9 +23,6 @@ export type OnboardingStep =
 export const WHY =
   "Your Duna Rating may affect which matches you can join, and it helps keep you improving: it moves with every confirmed match you play.";
 
-export const YEAR_CHIPS = [1, 3, 5, 10, 15] as const;
-export const MAX_YEARS = 80;
-
 /**
  * The questions in order. The background question (college, pro tours) is
  * asked only for collegiate and professional players; "Is this your

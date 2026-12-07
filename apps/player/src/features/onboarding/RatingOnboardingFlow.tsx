@@ -5,8 +5,8 @@
  * the Night court ground.
  *
  *   intro (who it is for, when a guardian answers for juniors)
- *   → level (four big glass choices; choosing moves on)
- *   → years (a big number with − and +, and quick answers)
+ *   → level (four illustrated tiles in a 2 × 2 grid; choosing moves on)
+ *   → years (a big numeral over a ruler that snaps to each year)
  *   → background (collegiate: the college, and optionally pro tours;
  *     professional: Beach / Indoor tours)
  *   → "Is this your playing history?" (any level, the player themself;
@@ -33,7 +33,6 @@ import {
   View,
 } from "react-native";
 import {
-  COMPETITION_LEVELS,
   dunaRatingStartingRange,
   isDunaRatingPro,
   proTourStartingInputs,
@@ -69,9 +68,6 @@ import { dunaWebUrl, type DunaApiClient } from "../../../mobile-api";
 import { GlassIconButton } from "../../app/BrandBand";
 import { displayError } from "../../shared/display-error";
 import {
-  MAX_YEARS,
-  WHY,
-  YEAR_CHIPS,
   firstName,
   hasBackgroundQuestion,
   onboardingSteps,
@@ -85,18 +81,20 @@ import {
   Chip,
   GlassField,
   Note,
-  ProgressDots,
-  RoundButton,
+  ProgressBar,
   useFlowArrangement,
 } from "./parts";
 import { CollegePicker, InstagramLookup, TourPicker } from "./pickers";
-import { HISTORY_SENT_COPY, PlayingHistoryCards } from "./playing-history";
+import { LevelTiles, RangeGauge, YearsWheel } from "./onboarding-art";
+import { HISTORY_SENT_COPY, usePlayingHistoryStep } from "./playing-history";
 import type { RatingOnboardingController } from "./rating-onboarding-context";
 
 type Step = OnboardingStep | "done";
 
 /** A choice shows its tick before the next question crosses in. */
 const ADVANCE_MS = 220;
+/** The years wheel runs to 40, read as "40 or more". */
+const YEARS_WHEEL_MAX = 40;
 
 export function RatingOnboardingFlow({
   controller,
@@ -274,6 +272,15 @@ function FlowBody({
     };
   }, [client, historyKey, searching]);
 
+  const historyStep = usePlayingHistoryStep({
+    client,
+    candidates: history,
+    subject,
+    sent: historySent,
+    onSent: (handles) => setHistorySent((current) => [...current, ...handles]),
+    onFinish: next,
+  });
+
   // Android's back: a step back, or the skip question from the first one.
   useEffect(() => {
     requestClose.current = () => {
@@ -367,14 +374,6 @@ function FlowBody({
       testID="rating-onboarding-next"
     />
   );
-  const historyNav = () => (
-    <ActionButton
-      kind="quiet"
-      label="None of these are me"
-      onPress={next}
-      testID="rating-onboarding-next"
-    />
-  );
   const lead = (words: string) => (
     <Text style={{ color: colors["on-sf-muted"] }} variant="phone-body">
       {words}
@@ -396,9 +395,7 @@ function FlowBody({
       stage: (
         <>
           {question("Skip setting your Duna Rating?")}
-          {lead(
-            `${WHY} Without these answers it starts wide and takes longer to settle. You can come back to this from your profile.`,
-          )}
+          {lead("Without answers it starts wide and settles more slowly.")}
         </>
       ),
       controls: error ? (
@@ -431,7 +428,7 @@ function FlowBody({
               ? `Let’s set ${who}’s starting Duna Rating`
               : "Let’s set your starting Duna Rating",
           )}
-          {lead(`A few quick questions, about a minute. ${WHY}`)}
+          {lead("Four quick questions, about a minute.")}
         </>
       ),
       controls: (
@@ -494,37 +491,23 @@ function FlowBody({
           {question(
             who
               ? `At what level does ${who} compete?`
-              : "At what level do you compete?",
+              : "What level do you play?",
           )}
           {lead("Pick the highest level you play now.")}
         </>
       ),
       controls: (
-        <View
-          accessibilityLabel="Competition level"
-          accessibilityRole="radiogroup"
-          style={{ gap: tokens.space["3"] }}
-        >
-          <Rally>
-            {COMPETITION_LEVELS.map((option) => (
-              <ChoiceCard
-                key={option.value}
-                onPress={() => {
-                  setLevel(option.value);
-                  clearTimeout(advance.current);
-                  advance.current = setTimeout(() => {
-                    setDirection("forward");
-                    setStep("years");
-                  }, ADVANCE_MS);
-                }}
-                selected={level === option.value}
-                testID={`rating-level-${option.value}`}
-                text={option.description}
-                title={option.label}
-              />
-            ))}
-          </Rally>
-        </View>
+        <LevelTiles
+          onChoose={(value) => {
+            setLevel(value);
+            clearTimeout(advance.current);
+            advance.current = setTimeout(() => {
+              setDirection("forward");
+              setStep("years");
+            }, ADVANCE_MS);
+          }}
+          value={level}
+        />
       ),
       footer: nav(level !== null),
     };
@@ -535,67 +518,13 @@ function FlowBody({
           {question(
             who
               ? `How many years has ${who} played?`
-              : "How many years have you played?",
+              : "How long have you played?",
           )}
           {lead("Beach or indoor, all of it counts.")}
-          <View style={[styles.years, { gap: tokens.space["4"] }]}>
-            <RoundButton
-              disabled={(years ?? 0) <= 0}
-              icon="minus"
-              label="One year fewer"
-              onPress={() => setYears(Math.max(0, (years ?? 1) - 1))}
-            />
-            <View
-              accessibilityLabel={
-                years === null
-                  ? "Not answered yet"
-                  : `${years} ${years === 1 ? "year" : "years"}`
-              }
-              accessibilityLiveRegion="polite"
-              accessible
-              style={styles.yearsValue}
-            >
-              <Rise appear={false} trigger={years}>
-                <Numerals
-                  family="ui"
-                  style={{ color: colors["on-sf"] }}
-                  variant="figure-xl"
-                  weight={600}
-                >
-                  {years === null ? "–" : String(years)}
-                </Numerals>
-              </Rise>
-              <Text
-                style={{ color: colors["on-sf-muted"] }}
-                variant="phone-meta"
-                weight={600}
-              >
-                {years === 1 ? "year" : "years"}
-              </Text>
-            </View>
-            <RoundButton
-              disabled={(years ?? 0) >= MAX_YEARS}
-              icon="plus"
-              label="One year more"
-              onPress={() => setYears(Math.min(MAX_YEARS, (years ?? 0) + 1))}
-            />
-          </View>
         </>
       ),
       controls: (
-        <View style={[styles.wrap, styles.center, { gap: tokens.space["2"] }]}>
-          {YEAR_CHIPS.map((value) => (
-            <Chip
-              accessibilityLabel={
-                value === 15 ? "15 years or more" : `${value} years`
-              }
-              key={value}
-              label={value === 15 ? "15+" : String(value)}
-              onPress={() => setYears(value)}
-              selected={years === value}
-            />
-          ))}
-        </View>
+        <YearsWheel max={YEARS_WHEEL_MAX} onChange={setYears} value={years} />
       ),
       footer: nav(years !== null),
     };
@@ -608,7 +537,7 @@ function FlowBody({
               ? `Where did ${who} play in college?`
               : "Where did you play in college?",
           )}
-          {lead("Search every university. US schools come first.")}
+          {lead("US schools come first.")}
         </>
       ),
       controls: (
@@ -669,33 +598,19 @@ function FlowBody({
     view = {
       stage: (
         <>
-          {question("Is this your playing history?")}
-          {lead(
-            "We found results that may be yours. If they are, they’ll count toward your Duna Rating once we’ve confirmed it’s you.",
-          )}
+          {question(historyStep.title)}
+          {lead(historyStep.lead)}
         </>
       ),
-      controls: (
-        <PlayingHistoryCards
-          candidates={history}
-          client={client}
-          onSent={(handles) =>
-            setHistorySent((current) => [...current, ...handles])
-          }
-          sent={historySent}
-          subject={subject}
-        />
-      ),
-      footer: historySent.length > 0 ? nav(true) : historyNav(),
+      controls: historyStep.body,
+      footer: historyStep.footer,
     };
   } else if (step === "instagram") {
     view = {
       stage: (
         <>
           {question("What’s your Instagram?")}
-          {lead(
-            "It shows on your profile, linked, so partners and clubs can find you. Your profile’s privacy setting still applies.",
-          )}
+          {lead("It shows on your profile so partners can find you.")}
         </>
       ),
       controls: (
@@ -715,17 +630,16 @@ function FlowBody({
           {question("Your starting Duna Rating")}
           <RangeCard
             accuracy={`${rangeWords(level, range.low, range.high)} · ${rangeAccuracy(range.low, range.high)}`}
+            centre={range.centre}
             high={range.high}
             low={range.low}
-            pro={level === "professional" && isDunaRatingPro(range.centre)}
+            pro={isDunaRatingPro(range.high)}
           />
         </>
       ),
       controls: (
         <>
-          {lead(
-            "This is where your rating starts. It may affect which matches you can join. It settles as you play confirmed matches: after about ten, your results decide it, and it keeps you improving from there.",
-          )}
+          {lead("It settles as you play confirmed matches.")}
           <ChoiceCard
             compact
             onPress={() => setStoryOpen((current) => !current)}
@@ -764,17 +678,21 @@ function FlowBody({
       stage: (
         <>
           {question(who ? `${who} is set` : "You’re set")}
-          {lead(
-            "Duna is setting the starting Duna Rating from these answers now. Play confirmed matches and it settles to how you really play.",
-          )}
-          <RangeCard compact high={range.high} low={range.low} />
+          {lead("It settles as you play confirmed matches.")}
+          <RangeCard
+            accuracy="Your starting range"
+            centre={range.centre}
+            high={range.high}
+            low={range.low}
+            pro={isDunaRatingPro(range.high)}
+          />
         </>
       ),
       controls: (
         <>
           {historySent.length > 0 ? (
             <Note icon="verified" tone="strong">
-              {`Your playing history is with Duna for review. ${HISTORY_SENT_COPY}`}
+              {`Playing history sent. ${HISTORY_SENT_COPY}`}
             </Note>
           ) : null}
           {savedStatus === "guardian-required" ? (
@@ -827,7 +745,7 @@ function FlowBody({
           ) : null}
         </View>
         {index > 0 && !askingSkip ? (
-          <ProgressDots count={questions} current={index - 1} />
+          <ProgressBar count={questions} current={index - 1} />
         ) : (
           <View />
         )}
@@ -1040,67 +958,54 @@ function AskedLine({
 function RangeCard({
   low,
   high,
+  centre,
   accuracy,
   pro = false,
-  compact = false,
 }: {
   readonly low: number;
   readonly high: number;
+  readonly centre: number;
   readonly accuracy?: string;
   readonly pro?: boolean;
-  readonly compact?: boolean;
 }) {
   const { colors, tokens } = useTheme();
   const words = `${low.toFixed(1)} to ${high.toFixed(1)}`;
   return (
     <Rise>
-      <Glass variant={compact ? "compact" : "pane"}>
-        <View style={{ gap: tokens.space["2"] }}>
-          {compact ? (
-            <Text
-              style={{ color: colors["on-sf-muted"] }}
-              variant="phone-meta"
-              weight={600}
-            >
-              Starting range
-            </Text>
-          ) : null}
-          <Numerals
-            accessibilityLabel={`Starting range ${words}`}
-            family="ui"
-            style={{ color: colors["on-sf"] }}
-            variant={compact ? "figure" : "figure-xl"}
+      <View style={[styles.center, { gap: tokens.space["1"] }]}>
+        <RangeGauge centre={centre} high={high} low={low} />
+        <Numerals
+          accessibilityLabel={`Starting range ${words}`}
+          family="ui"
+          style={{ color: colors["on-sf"], marginTop: -tokens.space["6"] }}
+          variant="figure-xl"
+          weight={600}
+        >
+          {`${low.toFixed(1)}–${high.toFixed(1)}`}
+        </Numerals>
+        {accuracy ? (
+          <Text
+            style={{ color: colors["on-sf-muted"] }}
+            variant="phone-meta"
             weight={600}
           >
-            {`${low.toFixed(1)}–${high.toFixed(1)}`}
-          </Numerals>
-          {accuracy ? (
-            <Text
-              style={{ color: tokens.brand.dune }}
-              variant="phone-meta"
-              weight={600}
-            >
-              {accuracy}
+            {accuracy}
+          </Text>
+        ) : null}
+        {pro ? (
+          <View
+            style={[
+              styles.row,
+              { gap: tokens.space["2"], marginTop: tokens.space["2"] },
+            ]}
+          >
+            <ProBadge force size="md" />
+            <Text style={{ color: colors["on-sf"] }} variant="phone-meta">
+              The Pro badge shows from 6.0
             </Text>
-          ) : null}
-          {pro ? (
-            <View
-              style={[
-                styles.row,
-                { gap: tokens.space["3"], marginTop: tokens.space["2"] },
-              ]}
-            >
-              <ProBadge force size="lg" />
-              <Text
-                style={[styles.fill, { color: colors["on-sf"] }]}
-                variant="phone-meta"
-              >
-                From 6.0, the Pro badge shows beside your name.
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      </Glass>
+          </View>
+        ) : null}
+      </View>
     </Rise>
   );
 }
@@ -1203,13 +1108,6 @@ const styles = StyleSheet.create({
   headerSpacer: { height: 16 },
   headerSide: { flex: 1, minWidth: 48, flexDirection: "row" },
   headerEnd: { justifyContent: "flex-end" },
-  years: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 8,
-  },
-  yearsValue: { alignItems: "center", minWidth: 120 },
   askedIcon: {
     width: 40,
     height: 40,

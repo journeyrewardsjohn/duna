@@ -7,20 +7,13 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { PRO_TOURS, proTourById, type ProTourDiscipline } from "@duna/core";
 import type { InstagramLookupResult, UniversityResult } from "@duna/api";
 import { report } from "@duna/observability";
-import { Icon, Numerals, Text, useHaptics, useTheme } from "@duna/ui/native";
+import { Icon, Text, useHaptics, useTheme } from "@duna/ui/native";
 import { useEffect, useRef, useState } from "react";
 import type { DunaApiClient } from "../../../mobile-api";
 import { displayError } from "../../shared/display-error";
 import { PersonAvatar } from "../../shared/PersonAvatar";
 import { cleanHandle, compactCount } from "./onboarding-model";
-import {
-  ActionButton,
-  ChoiceCard,
-  Chip,
-  GlassField,
-  GlassPanel,
-  Note,
-} from "./parts";
+import { ActionButton, Chip, GlassField, GlassPanel, Note } from "./parts";
 
 const SEARCH_DEBOUNCE_MS = 220;
 
@@ -178,26 +171,23 @@ export function TourPicker({
           />
         ))}
       </View>
-      <View style={[styles.grid, { gap: tokens.space["2"] }]}>
+      <View style={[styles.wrap, { gap: tokens.space["2"] }]}>
         {tours.map((tour) => {
           const on = selected.includes(tour.id);
           return (
-            <View key={tour.id} style={styles.gridCell}>
-              <ChoiceCard
-                compact
-                meta={`${tour.country === "INT" ? "International" : tour.country}${tour.status === "paused" ? " · paused" : ""}`}
-                onPress={() =>
-                  onChange(
-                    on
-                      ? selected.filter((id) => id !== tour.id)
-                      : [...selected, tour.id],
-                  )
-                }
-                role="checkbox"
-                selected={on}
-                title={tour.shortName}
-              />
-            </View>
+            <Chip
+              accessibilityLabel={tour.name}
+              key={tour.id}
+              label={tour.shortName}
+              onPress={() =>
+                onChange(
+                  on
+                    ? selected.filter((id) => id !== tour.id)
+                    : [...selected, tour.id],
+                )
+              }
+              selected={on}
+            />
           );
         })}
       </View>
@@ -289,67 +279,43 @@ export function InstagramLookup({
         </Note>
       ) : null}
       {profile ? (
-        <GlassPanel>
+        <GlassPanel compact>
           <View
             accessibilityLiveRegion="polite"
-            style={{ gap: tokens.space["4"] }}
+            style={{ gap: tokens.space["3"] }}
           >
             <View style={[styles.row, { gap: tokens.space["3"] }]}>
               <PersonAvatar
                 name={profile.name ?? profile.handle}
                 photoUrl={profile.avatarUrl ?? undefined}
-                size={64}
+                size={48}
               />
-              <View style={[styles.fill, { gap: 2 }]}>
+              <View
+                accessibilityLabel={`@${profile.handle}, ${compactCount(profile.followers)} followers, ${compactCount(profile.following)} following`}
+                accessible
+                style={[styles.fill, { gap: 2 }]}
+              >
                 <Text
+                  numberOfLines={1}
                   style={{ color: colors["on-sf"] }}
-                  variant="phone-heading"
+                  variant="phone-body"
                   weight={600}
-                >
-                  {profile.name ?? `@${profile.handle}`}
-                </Text>
-                <Text
-                  style={{ color: colors["on-sf-muted"] }}
-                  variant="phone-meta"
                 >
                   {`@${profile.handle}`}
                 </Text>
-              </View>
-            </View>
-            <View style={[styles.row, { gap: tokens.space["6"] }]}>
-              {(
-                [
-                  ["Followers", profile.followers],
-                  ["Following", profile.following],
-                ] as const
-              ).map(([label, count]) => (
-                <View
-                  accessibilityLabel={`${label} ${compactCount(count)}`}
-                  accessible
-                  key={label}
+                <Text
+                  numberOfLines={1}
+                  style={{ color: colors["on-sf-muted"] }}
+                  variant="phone-meta"
                 >
-                  <Numerals
-                    family="ui"
-                    style={{ color: colors["on-sf"] }}
-                    variant="figure-sm"
-                    weight={600}
-                  >
-                    {compactCount(count)}
-                  </Numerals>
-                  <Text
-                    style={{ color: colors["on-sf-muted"] }}
-                    variant="micro"
-                  >
-                    {label}
-                  </Text>
-                </View>
-              ))}
+                  {`${compactCount(profile.followers)} followers · ${compactCount(profile.following)} following`}
+                </Text>
+              </View>
+              {confirmed ? (
+                <Icon color={tokens.brand.dune} name="success" size="control" />
+              ) : null}
             </View>
-            {confirmed ? (
-              <Note icon="check" live tone="strong">
-                Confirmed. It’s saved with your answers.
-              </Note>
-            ) : (
+            {confirmed ? null : (
               <View style={[styles.wrap, { gap: tokens.space["2"] }]}>
                 <ActionButton
                   kind="quiet"
@@ -363,6 +329,7 @@ export function InstagramLookup({
                   kind="text"
                   label="Not me"
                   onPress={() => {
+                    haptics.selection();
                     setResult(undefined);
                     setValue("");
                     onChange("", false);
@@ -384,8 +351,6 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   row: { flexDirection: "row", alignItems: "center" },
   wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
-  grid: { flexDirection: "row", flexWrap: "wrap" },
-  gridCell: { flexGrow: 1, flexBasis: "46%" },
   result: {
     minHeight: 56,
     justifyContent: "center",
