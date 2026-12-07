@@ -38,6 +38,8 @@ export const hq: SurfaceContract = {
     "apps/hq/components/website/",
     "apps/hq/app/(next)/(hq)/settings/",
     "apps/hq/app/(next)/(hq)/account/",
+    "apps/hq/app/(next)/(hq)/demo/",
+    "apps/hq/components/demo/",
     "apps/hq/components/settings/",
     // Shared bookings (SPLIT): settings form, a booking's split with the
     // desk share, balances owed and the waive form.

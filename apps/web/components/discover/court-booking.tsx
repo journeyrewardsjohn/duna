@@ -71,6 +71,7 @@ import {
   type BookingInviteSeat,
 } from "../player/invite/booking-invites";
 import { RulesLink } from "../player/shared/rules-dialog";
+import { DemoPaymentNote } from "../checkout/demo-payment-note";
 import { SharedBookingCard } from "../player/shared/shared-booking-card";
 import type { SharedBooking } from "../player/shared/shared-model";
 
@@ -238,6 +239,7 @@ export function CourtBooking({
     readonly bookingId?: string;
     readonly startsAt?: string;
     readonly endsAt?: string;
+    readonly demoPaymentSimulated?: boolean;
   }>();
   const [policyScrolled, setPolicyScrolled] = useState(false);
   const [notice, setNotice] = useState(initialNotice ?? "");
@@ -882,6 +884,7 @@ export function CourtBooking({
           : {}),
         startsAt: response.result.startsAt,
         endsAt: response.result.endsAt,
+        demoPaymentSimulated: response.result.demoPaymentSimulated === true,
       });
       setReviewOpen(false);
     });
@@ -1225,6 +1228,9 @@ export function CourtBooking({
         ) : null}
         {sharedBooking && reviewGone ? (
           <SharedBookingCard booking={sharedBooking} headingLevel={3} />
+        ) : null}
+        {confirmed?.demoPaymentSimulated && reviewGone ? (
+          <DemoPaymentNote />
         ) : null}
         {confirmed && reviewGone ? (
           <FinishFlow>

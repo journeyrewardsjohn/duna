@@ -110,6 +110,11 @@ export async function HqShell({ children }: { readonly children: ReactNode }) {
   return (
     <ShellFrame
       counts={unread ? { inbox: unread } : undefined}
+      // A built demo club docks the phone preview of duna.coach (view as a
+      // sample person); the server checks ownership again when it opens.
+      phonePreview={
+        session.access === "operator" && demoClub?.state === "ready"
+      }
       peopleCommands={{
         import: canChangePeople && switched.import,
         merge: canChangePeople && switched.merge,

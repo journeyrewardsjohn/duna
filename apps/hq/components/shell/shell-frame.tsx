@@ -45,6 +45,12 @@ import { Sidebar, type NavCounts } from "./sidebar";
 import { applyThemePreference } from "./theme";
 import { askHandoff, askRequestFromLocation } from "./ask-link";
 import { useSearchShortcut } from "./search-shortcut";
+import {
+  DemoPreviewProvider,
+  PhonePreviewDock,
+  PhonePreviewToggle,
+  usePhonePreviewOpen,
+} from "../demo/phone-preview";
 
 /** The width from which the sidebar is expanded unless the person chose. */
 const WIDE_QUERY = "(min-width: 1200px)";
@@ -59,14 +65,21 @@ function rememberSidebar(mode: SidebarMode) {
  * palette and the Ask Duna button, the page, and the docked Ask Duna panel.
  * Phone: a bottom bar with four areas and "More" (everything else).
  */
-export function ShellFrame({
-  session,
-  sidebar: initialSidebar,
-  counts,
-  peopleCommands,
-  children,
-}: {
+export function ShellFrame(props: ShellFrameProps) {
+  // A demo club's HQ has the phone preview of duna.coach beside its pages.
+  return props.phonePreview ? (
+    <DemoPreviewProvider>
+      <ShellFrameInner {...props} />
+    </DemoPreviewProvider>
+  ) : (
+    <ShellFrameInner {...props} />
+  );
+}
+
+interface ShellFrameProps {
   readonly session: ShellSession;
+  /** The person's own demo club is on screen: the phone preview. */
+  readonly phonePreview?: boolean;
   /** People's switched palette commands that are on for this person. */
   readonly peopleCommands?: {
     readonly import: boolean;
@@ -76,7 +89,17 @@ export function ShellFrame({
   readonly sidebar?: SidebarMode;
   readonly counts?: NavCounts;
   readonly children: ReactNode;
-}) {
+}
+
+function ShellFrameInner({
+  session,
+  sidebar: initialSidebar,
+  counts,
+  peopleCommands,
+  phonePreview,
+  children,
+}: ShellFrameProps) {
+  const previewOpen = usePhonePreviewOpen();
   const pathname = usePathname() || "/";
   const router = useRouter();
   const active = activeModuleForPath(pathname);
@@ -192,6 +215,7 @@ export function ShellFrame({
       <div
         className="hqs"
         data-ask={askOpen || undefined}
+        data-demo-preview={previewOpen || undefined}
         data-sidebar={sidebar ?? "auto"}
       >
         <nav aria-label="Duna HQ" className="hqs-side" id="hqs-side">
@@ -241,6 +265,7 @@ export function ShellFrame({
               </ol>
             </nav>
             <div className="hqs-top__actions">
+              {phonePreview ? <PhonePreviewToggle /> : null}
               <CommandPalette
                 className="hqs-search"
                 onOpenChange={setSearchOpen}
@@ -298,6 +323,7 @@ export function ShellFrame({
               }
               timeZone={session.organization?.timezone ?? "UTC"}
             />
+            {phonePreview ? <PhonePreviewDock /> : null}
             <AskDunaDock
               onClose={closeAsk}
               onRequestHandled={handled}

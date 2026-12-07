@@ -1,4 +1,4 @@
-import { getServerCaller } from "@/lib/api";
+import { getServerCaller, getServerContext } from "@/lib/api";
 import { RoomAgentDispatch, RoomConfiguration } from "@livekit/protocol";
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { AccessToken } from "livekit-server-sdk";
@@ -34,6 +34,13 @@ export async function POST(request: Request) {
     );
   }
 
+  // Voice onboarding speaks as the signed-in person; never as a demo member.
+  if ((await getServerContext()).actor?.viewAs) {
+    return NextResponse.json(
+      { error: "Not available while viewing as a demo member." },
+      { status: 403 },
+    );
+  }
   try {
     const session = await withAuth();
     if (!session.user) {

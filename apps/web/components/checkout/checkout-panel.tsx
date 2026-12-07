@@ -44,6 +44,7 @@ import {
 import { RequestToJoin } from "@/components/player/shared/join-requests";
 import { OfflineNotice } from "@/components/player/states";
 import { WaiverSignaturePanel } from "@/components/waiver/waiver-signature-panel";
+import { DemoPaymentNote } from "./demo-payment-note";
 
 type PurchaseKind = "entry" | "ticket";
 type CompletionState =
@@ -276,6 +277,7 @@ export function CheckoutPanel({
   );
   const [readPolicyIds, setReadPolicyIds] = useState<readonly string[]>([]);
   const [completion, setCompletion] = useState<CompletionState>();
+  const [demoPaymentSimulated, setDemoPaymentSimulated] = useState(false);
   const [teamClaimToken, setTeamClaimToken] = useState(initialTeamClaimToken);
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [error, setError] = useState<string>();
@@ -630,6 +632,7 @@ export function CheckoutPanel({
                       ? "Your team entry has started."
                       : "You’re in."}
           </h2>
+          {demoPaymentSimulated ? <DemoPaymentNote /> : null}
           <p className="ck-copy">
             {completion === "waitlisted"
               ? `${event.title} is full. Your position is saved and Duna will surface a promotion when capacity opens.`
@@ -1697,6 +1700,7 @@ export function CheckoutPanel({
                 window.location.assign(result.checkoutUrl);
                 return;
               }
+              setDemoPaymentSimulated(result.demoPaymentSimulated === true);
               setCompletion(
                 result.fulfillmentStatus === "pending-approval"
                   ? "pending-approval"

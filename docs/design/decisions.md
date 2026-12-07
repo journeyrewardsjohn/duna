@@ -223,6 +223,31 @@ everyday UI. Celebrations are the exception the owner asked for:
 - A demo club's purchase held for a required membership, and refunds when its
   event is cancelled, are simulated like its other payments. Split court
   shares and shared-booking terms are not simulated yet.
+- **View as a demo member.** HQ › Demo members (`/demo/view-as`) lists the
+  demo club's sample people: "Open as …" opens duna.coach as one of them in a
+  new tab, "Preview" shows them in a phone frame docked beside HQ (the top
+  bar's "Phone preview", demo clubs only). Only the club's owner can start
+  it, only for that club's sample people, never a real member. Each start is
+  an audit row (`demo.view_as.start`) that is also the grant: the token is the
+  row id plus a secret whose hash the row keeps, because HQ and duna.coach
+  share the database but not a signing secret. It lasts two hours and ends
+  early if the club is reset or changes hands. On duna.coach it is an
+  HttpOnly, Secure, `SameSite=None; Partitioned` cookie; a Night Court band
+  says "Viewing as Sam (demo)" with Exit, and Exit replaces Sign out.
+- **Held to the demo club on the server** (`auth.ts`, rules in
+  `packages/api/src/services/demo-view-as/gate.ts`): staff procedures and
+  every mutation outside a short list of player flows are refused (account,
+  identity, sign-in, devices and push, messaging and sends, follows,
+  sharing, Premium, Duna+ and Pro, wallet top-ups, payouts); each allowed
+  flow must name something in the demo club; no person id but the demo
+  club's own people, no email or phone in a change. Sign-in pages exit
+  view-as first, and every `/api/*` route that resolves its own actor
+  (messaging, Duna AI, uploads, MCP, operator) is refused while the cookie
+  is present (`apps/web/lib/view-as-api.ts`); Ask Duna is hidden.
+- **Live preview.** After any change HQ makes in a demo club, it posts
+  `duna-demo:refresh` to the preview (the web origin only); duna.coach accepts
+  it only from the HQ origin and its parent frame, and re-reads the page.
+  Pages may be framed by HQ only while viewing as someone.
 
 ## HQ
 
