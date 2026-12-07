@@ -1037,6 +1037,13 @@
       "when": 1796609699552,
       "tag": "0147_league_seasons",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1796645104784,
+      "tag": "0148_rating_onboarding",
+      "breakpoints": true
     }
   ]
 }
