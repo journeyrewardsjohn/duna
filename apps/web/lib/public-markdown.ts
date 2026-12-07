@@ -44,6 +44,7 @@ import {
   SHARED_BOOKING_RULES_PATH,
   SHARED_BOOKING_RULES_TITLE,
   sharedBookingRules,
+  dunaRatingLastPlayed,
 } from "@duna/core";
 import { clubFeatures } from "./club-features";
 import { absolutePublicUrl } from "./pro-seo";
@@ -185,7 +186,7 @@ export const staticPublicPages = [
       "The Sand Rating is a number from 1.00 to 8.00. It moves only on results both sides agree on, and it shows how sure it is.",
       "A saved match waits for confirmation. It counts when a player on each side confirms it and nobody disputes it, it is a competitive two-on-two match, and every player has a claimed profile.",
       "Where everyone starts (the Duna Rating): before any result, a rating starts from the level a player competes at: elite professional 7, professional tour 6.5, semi-pro or national tour 6, collegiate about 5, local tournaments about 3.5, pickup about 2.5, new to the game about 1.5. Imported tournament results carry the level of their event, so the best players in the world reach 7 to 8 through their results, not by assignment. A level is only a starting point: results alone decide.",
-      "Time away: for 12 months after a player's last confirmed result nothing changes; from 12 to 36 months the number stays but the rating grows less certain, so the first matches back move it more; from 36 months it also eases down by 0.1 a year, at most 0.6. A player with no confirmed result in 24 months is shown as inactive and left out of the Duna rankings, and keeps their profile and rating.",
+      "Time away: for 12 months after a player's last confirmed result nothing changes; from 12 to 36 months the number stays but the rating grows less certain, so the first matches back move it more; from 36 months it also eases down by 0.1 a year, at most 0.6. A player with no confirmed result in 24 months is marked inactive; they keep their profile and their place in the Duna rankings, ranked at their rating as it reads today.",
       "What moves it: the result against the pre-match expectation, the score margin, the partner (team strength weights the weaker partner more), how certain the rating already is (early matches move it most), repeat opponents counting for less, and, once a rating has settled, a weekly cap on gains (losses are not capped).",
       "Provisional ratings show a dash instead of a number until enough matches are played. Confidence goes Provisional, Developing, Reliable, Locked, shown with the number of confirmed results.",
       "Corrections: when a result is changed after the fact, every rating is replayed from the corrected history and everyone in the match is told the old score, the new score and how their Duna Rating moved.",
@@ -1223,6 +1224,8 @@ function rankingTable(
     readonly countryCode?: string;
     readonly points?: number;
     readonly sandRating?: number;
+    readonly inactive?: boolean;
+    readonly lastResultAt?: string;
   }[],
 ): string[] {
   return [
@@ -1230,7 +1233,7 @@ function rankingTable(
     "| ---: | --- | --- | ---: | ---: |",
     ...rows.map(
       (player) =>
-        `| ${player.rank} | ${player.publicPath ? markdownLink(player.displayName, player.publicPath) : clean(player.displayName)} | ${clean(player.countryCode ?? "—")} | ${player.points?.toFixed(0) ?? "—"} | ${player.sandRating?.toFixed(2) ?? "—"} |`,
+        `| ${player.rank} | ${player.publicPath ? markdownLink(player.displayName, player.publicPath) : clean(player.displayName)} | ${clean(player.countryCode ?? "—")} | ${player.points?.toFixed(0) ?? "—"} | ${player.sandRating?.toFixed(2) ?? "—"}${player.inactive && player.lastResultAt ? ` (Inactive · ${clean(dunaRatingLastPlayed(player.lastResultAt) ?? "")})` : ""} |`,
     ),
   ];
 }

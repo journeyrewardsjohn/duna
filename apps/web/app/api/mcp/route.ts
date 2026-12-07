@@ -200,7 +200,7 @@ const publicTools: readonly ToolDefinition[] = [
     name: "get_world_rankings",
     title: "Get world or Duna rankings",
     description:
-      "Return the men's or women's top player table from the official world snapshot or Duna Sand Rating.",
+      "Return the men's or women's top player table from the official world snapshot or the Duna Rating. The Duna table ranks every rated player at their rating as it reads today (time away applied); players with no confirmed result in 24 months are marked inactive with their last-played date.",
     inputSchema: objectSchema({
       system: { type: "string", enum: ["world", "duna"], default: "world" },
       gender: { type: "string", enum: ["men", "women"], default: "men" },

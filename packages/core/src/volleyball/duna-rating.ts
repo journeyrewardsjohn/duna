@@ -11,7 +11,8 @@ export const DUNA_RATING_PRO_THRESHOLD = 6;
 
 /**
  * A player with no confirmed result for this long is shown as inactive and
- * left out of the Duna rankings. They keep their profile and their rating.
+ * marked inactive. They keep their profile, their rating and their place in
+ * the Duna rankings (ranked at their rating as it reads today).
  */
 export const DUNA_RATING_INACTIVE_MONTHS = 24;
 
@@ -254,7 +255,7 @@ export const dunaRatingMethodology = {
     },
     {
       heading: "Time away",
-      body: "A year or two without results barely changes how well someone plays; three to five years does. For the first 12 months after a player's last confirmed result nothing changes. From 12 to 36 months the number stays the same but the rating becomes less certain, so its confidence steps down and the first matches back move it more. From 36 months the rating also eases down by 0.1 a year, at most 0.6 in all. Ageing alone never hides a rating. A player with no confirmed result in 24 months is shown as inactive and left out of the Duna rankings, and keeps their profile and rating.",
+      body: "A year or two without results barely changes how well someone plays; three to five years does. For the first 12 months after a player's last confirmed result nothing changes. From 12 to 36 months the number stays the same but the rating becomes less certain, so its confidence steps down and the first matches back move it more. From 36 months the rating also eases down by 0.1 a year, at most 0.6 in all. Ageing alone never hides a rating. A player with no confirmed result in 24 months is marked inactive. Everyone with a Duna Rating stays in the Duna rankings, ranked by their rating as it reads today, so time away shows in the order.",
     },
     {
       heading: "Corrections",

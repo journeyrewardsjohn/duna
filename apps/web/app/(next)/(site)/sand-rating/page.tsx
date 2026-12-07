@@ -103,7 +103,7 @@ const MOVES = [
   },
   {
     title: "Time away",
-    body: "For a year after your last confirmed result nothing changes. From one to three years your number stays but grows less certain, so your first matches back count for more. After three years it eases down slowly, at most 0.6 in all. After two years without a result you show as inactive and leave the rankings; your profile and rating stay.",
+    body: "For a year after your last confirmed result nothing changes. From one to three years your number stays but grows less certain, so your first matches back count for more. After three years it eases down slowly, at most 0.6 in all. After two years without a result you are marked inactive; you keep your profile and your place in the rankings, at your rating as it reads today.",
   },
   {
     title: "A cap on quick gains",

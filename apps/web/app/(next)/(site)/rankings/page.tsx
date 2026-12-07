@@ -1,7 +1,14 @@
 import "../pages.css";
 
 import type { PublicWorldRankings } from "@duna/api";
-import { Icon, ProBadge, SectionHeadline, Surface } from "@duna/ui/tideline";
+import { dunaRatingLastPlayed } from "@duna/core/volleyball/duna-rating";
+import {
+  Icon,
+  ProBadge,
+  SectionHeadline,
+  StatusChip,
+  Surface,
+} from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { ArrowLink, LinkButton } from "@/components/site/link-button";
@@ -316,6 +323,12 @@ export default async function RankingsPage({
                           : ""}
                         {row.ratedMatches} rated matches, {row.confidence}
                       </small>
+                      {row.inactive && row.lastResultAt ? (
+                        <small className="td-num">
+                          <StatusChip>Inactive</StatusChip>{" "}
+                          {dunaRatingLastPlayed(row.lastResultAt)}
+                        </small>
+                      ) : null}
                     </span>
                     <span className="site-rank__fig">
                       <small>Sand Rating</small>

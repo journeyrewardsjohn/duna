@@ -114,9 +114,10 @@ returners after 36+ months 0.1714 (0.1746). Faster decay (0.15 or 0.25 a year)
 predicted returners worse.
 
 **Inactive.** No confirmed result in 24 months
-(`DUNA_RATING_INACTIVE_MONTHS`): the profile says "Inactive" next to
-"Last played {Mon YYYY}", and the Duna rankings leave the player out. Their
-profile and rating stay.
+(`DUNA_RATING_INACTIVE_MONTHS`): profiles and ranking rows show "Inactive"
+with "Last played {Mon YYYY}". Everyone with a Duna Rating stays in the Duna
+rankings, ranked by their aged rating (`ageRating` applied when the rankings
+are read), so the order reflects time away. Profiles and ratings stay.
 
 ## Replays and corrections
 
