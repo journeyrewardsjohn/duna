@@ -12,11 +12,7 @@
  * the rest `import_state = 'duplicate'` with `possible_duplicate_of_id`. Rows
  * are never deleted, and approved rows' canonical links are never changed.
  */
-import {
-  getDatabase,
-  importedMatches,
-  importSources,
-} from "@duna/db";
+import { getDatabase, importedMatches, importSources } from "@duna/db";
 import { eq, sql } from "drizzle-orm";
 import {
   planBvbInfoMatchRepair,
@@ -63,7 +59,9 @@ const rows: BvbInfoStoredMatch[] = stored.map((row) => ({
   roundLabel: row.roundLabel,
   playedAt: row.playedAt,
   season: row.season,
-  playerIds: row.participants.map((participant) => participant.externalPersonId),
+  playerIds: row.participants.map(
+    (participant) => participant.externalPersonId,
+  ),
 }));
 
 const plan = planBvbInfoMatchRepair(rows);

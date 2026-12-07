@@ -105,7 +105,9 @@ export async function failStaleSandRuns(
   input: { readonly now?: Date; readonly olderThanMs?: number } = {},
 ): Promise<number> {
   const now = input.now ?? new Date();
-  const cutoff = new Date(now.getTime() - (input.olderThanMs ?? STALE_SAND_RUN_MS));
+  const cutoff = new Date(
+    now.getTime() - (input.olderThanMs ?? STALE_SAND_RUN_MS),
+  );
   const rows = await getDatabase()
     .update(sandIngestionRuns)
     .set({
