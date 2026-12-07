@@ -1,0 +1,171 @@
+{
+  "id": 9001,
+  "hydrated": true,
+  "complete": true,
+  "numOfPlayers": 2,
+  "gender": { "id": 3, "name": "Mens" },
+  "division": { "id": 20, "name": "Open" },
+  "teams": [
+    {
+      "id": 1001,
+      "name": "Target Player / Partner Player",
+      "seed": 1,
+      "finish": 1,
+      "players": [
+        { "id": 11, "playerProfileId": 5520, "name": "Target Player" },
+        { "id": 12, "playerProfileId": 5521, "name": "Partner Player" }
+      ]
+    },
+    {
+      "id": 1002,
+      "name": "Alpha Opponent / Bravo Opponent",
+      "seed": 2,
+      "finish": 2,
+      "players": [
+        { "id": 21, "playerProfileId": 6001, "name": "Alpha Opponent" },
+        { "id": 22, "playerProfileId": 6002, "name": "Bravo Opponent" }
+      ]
+    },
+    {
+      "id": 1003,
+      "name": "Charlie Opponent / Delta Opponent",
+      "seed": 3,
+      "finish": 3,
+      "players": [
+        { "id": 31, "playerProfileId": 6003, "name": "Charlie Opponent" },
+        { "id": 32, "playerProfileId": 6004, "name": "Delta Opponent" }
+      ]
+    },
+    {
+      "id": 1004,
+      "name": "Echo Opponent / Foxtrot Opponent",
+      "seed": 4,
+      "finish": 4,
+      "players": [
+        { "id": 41, "playerProfileId": 6005, "name": "Echo Opponent" },
+        { "id": 42, "playerProfileId": 6006, "name": "Foxtrot Opponent" }
+      ]
+    }
+  ],
+  "days": [
+    {
+      "id": 501,
+      "number": 1,
+      "name": "Pools",
+      "date": "2026-12-05",
+      "poolPlay": true,
+      "bracketPlay": false,
+      "flights": [
+        {
+          "id": 801,
+          "pools": [
+            {
+              "id": 901,
+              "name": "1",
+              "matches": [
+                {
+                  "poolId": 901,
+                  "number": 1,
+                  "id": 7001,
+                  "homeTeam": { "teamId": 1001, "seed": 1 },
+                  "awayTeam": { "teamId": 1002, "seed": 2 },
+                  "homeTeamIds": [],
+                  "awayTeamIds": [],
+                  "games": [{ "id": 1, "number": 1, "home": 21, "away": 15 }],
+                  "startTime": "2026-12-05T16:30:00.000Z",
+                  "court": "3",
+                  "forfeit": false
+                },
+                {
+                  "poolId": 901,
+                  "number": 2,
+                  "id": 7002,
+                  "homeTeam": { "teamId": 1003, "seed": 3 },
+                  "awayTeam": { "teamId": 1001, "seed": 1 },
+                  "homeTeamIds": [],
+                  "awayTeamIds": [],
+                  "games": [{ "id": 2, "number": 1, "home": 18, "away": 21 }],
+                  "startTime": "2046-12-05T17:10:00.000Z",
+                  "court": "3",
+                  "forfeit": false
+                },
+                {
+                  "poolId": 901,
+                  "number": 3,
+                  "id": 7003,
+                  "homeTeam": { "teamId": 1001, "seed": 1 },
+                  "awayTeam": { "teamId": 1004, "seed": 4 },
+                  "homeTeamIds": [],
+                  "awayTeamIds": [],
+                  "games": [],
+                  "startTime": "2026-12-05T18:00:00.000Z",
+                  "forfeit": false
+                },
+                {
+                  "poolId": 901,
+                  "number": 4,
+                  "id": 7004,
+                  "homeTeam": { "teamId": 1002, "seed": 2 },
+                  "awayTeam": { "teamId": 1003, "seed": 3 },
+                  "homeTeamIds": [],
+                  "awayTeamIds": [],
+                  "games": [{ "id": 3, "number": 1, "home": 21, "away": 10 }],
+                  "startTime": "2026-12-05T18:30:00.000Z",
+                  "forfeit": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "brackets": []
+    },
+    {
+      "id": 502,
+      "number": 2,
+      "name": "Playoffs",
+      "date": "2026-12-06",
+      "poolPlay": false,
+      "bracketPlay": true,
+      "flights": [],
+      "brackets": [
+        {
+          "id": 601,
+          "name": "Gold",
+          "matches": [
+            {
+              "id": 0,
+              "bracketId": 601,
+              "isWinners": true,
+              "round": 0,
+              "number": 11,
+              "isBye": true,
+              "games": [],
+              "homeTeam": { "teamId": 1001 },
+              "awayTeam": null,
+              "homeTeamIds": [],
+              "awayTeamIds": []
+            },
+            {
+              "id": 7101,
+              "bracketId": 601,
+              "isWinners": true,
+              "round": 1,
+              "number": 12,
+              "startTime": null,
+              "games": [
+                { "id": 4, "number": 1, "home": 23, "away": 21 },
+                { "id": 5, "number": 2, "home": 21, "away": 15 }
+              ],
+              "homeTeam": { "teamId": 1003 },
+              "awayTeam": { "teamId": 1001 },
+              "homeTeamIds": [],
+              "awayTeamIds": []
+            }
+          ],
+          "placeMatches": []
+        }
+      ]
+    }
+  ]
+}
