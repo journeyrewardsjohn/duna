@@ -192,9 +192,10 @@ export function PlayingHistoryCards({
                             </span>
                           </span>
                           {event.finish ? (
-                            <Chip kind="metric" value={event.finish}>
-                              Finish
-                            </Chip>
+                            <span className="ro-history__finish">
+                              <span className="ro-sr">Finished </span>
+                              {event.finish}
+                            </span>
                           ) : null}
                         </li>
                       ))}

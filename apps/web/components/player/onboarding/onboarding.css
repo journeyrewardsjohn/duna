@@ -576,6 +576,14 @@
       }
     }
 
+    /* White cards on the Night Court stage: the kit reads light-ground
+       roles inside them, so a ghost button is ink, never white on white. */
+    .ro-history__card,
+    .ro-history__claim,
+    .ro-lookup {
+      --td-ink: var(--td-text);
+    }
+
     .ro-history__card {
       display: grid;
       align-content: start;
@@ -589,7 +597,7 @@
 
       &[data-picked] {
         box-shadow:
-          0 0 0 2px var(--td-brand-night-court),
+          0 0 0 3px var(--td-brand-dune),
           var(--td-shadow-float);
       }
     }
@@ -635,7 +643,7 @@
 
     .ro-history__stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--td-space-3);
       margin: 0;
       padding-block: var(--td-space-3);
@@ -652,6 +660,7 @@
         font-size: var(--td-type-figure-sm-size);
         font-variant-numeric: tabular-nums;
         font-weight: 600;
+        white-space: nowrap;
       }
     }
 
@@ -711,6 +720,19 @@
       color: var(--td-text-2);
       font-size: var(--td-type-meta-size);
       font-variant-numeric: tabular-nums;
+    }
+
+    .ro-history__finish {
+      flex-shrink: 0;
+      min-width: 2.75rem;
+      padding: var(--td-space-1) var(--td-space-2);
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface-sunken);
+      font-family: var(--td-font-numeric);
+      font-size: var(--td-type-meta-size);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      text-align: center;
     }
 
     .ro-history__partners {
