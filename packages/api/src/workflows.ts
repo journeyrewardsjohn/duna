@@ -2691,6 +2691,11 @@ export async function processWorkflowJobById(
       // after a model change is queued by its migration).
       const { rebuildDunaRatingProjection } =
         await import("./services/duna-rating/projection");
+      // Each match counts once: results imported more than once are set
+      // aside (and their import records marked duplicate) before the replay.
+      const { setAsideDuplicateResults } =
+        await import("./services/duna-rating/duplicates");
+      await setAsideDuplicateResults({ requestId: claimed.id, now });
       const reason = claimed.payload.reason;
       await rebuildDunaRatingProjection({
         reason:

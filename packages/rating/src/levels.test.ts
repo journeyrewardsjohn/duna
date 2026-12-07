@@ -257,14 +257,97 @@ describe("Duna Rating levels", () => {
         title: "AVP America Alamo Open",
       }),
     ).toBe("local-tournament");
-    expect(
+    // The legacy archive marks everything professional; that alone is not
+    // enough. A pro feed listing the same event is, and so is the archive's
+    // bare host-city name for a tour stop.
+    const legacy = (title: string, corroboratedProEvent = false) =>
       competitionLevelForEvent({
         source: "duna-legacy-archive",
-        title: "Torquay",
+        title,
         verification: "imported-professional",
-      }),
+        corroboratedProEvent,
+      });
+    expect(legacy("Blue Sky Adult April  '25")).toBe("local-tournament");
+    expect(legacy("Torquay")).toBe("pro");
+    expect(legacy("The Hague")).toBe("pro");
+    expect(legacy("The Strand, Windygap Road, Charlotte, NC, USA")).toBe(
+      "local-tournament",
+    );
+    expect(legacy("Fudpucker 4 Player Coed A & M/W Open")).toBe(
+      "local-tournament",
+    );
+    expect(legacy("Gstaad", true)).toBe("pro");
+    expect(legacy("AVP Manhattan Beach - Heritage")).toBe("elite");
+    expect(legacy("AVP NEXT South Beach Art Deco Open")).toBe("semi-pro");
+    expect(legacy("Queen City Graphix Big Money AVP America Tournament")).toBe(
+      "local-tournament",
+    );
+    expect(legacy("Huntington Open AVP Stay & Play")).toBe("local-tournament");
+    expect(legacy("TEQVOLY WORLD TOUR - MIAMI (3RD STOP)")).toBe(
+      "local-tournament",
+    );
+    expect(legacy("AVP Denver - Contender")).toBe("pro");
+    // No import record: the match's own verification decides.
+    expect(
+      competitionLevelForEvent({ verification: "imported-professional" }),
     ).toBe("pro");
     expect(competitionLevelForEvent({})).toBeUndefined();
+  });
+
+  it("gives identical ratings whichever partner is listed first", () => {
+    const rate = (
+      a: readonly [RatingState, RatingState],
+      b: readonly [RatingState, RatingState],
+    ) =>
+      rateDoublesMatch({
+        teamA: [player(a[0]), player(a[1])],
+        teamB: [player(b[0]), player(b[1])],
+        setScores: [
+          { a: 21, b: 17 },
+          { a: 18, b: 21 },
+          { a: 15, b: 12 },
+        ],
+        verificationWeight: 1,
+      });
+    const byPlayer = (result: ReturnType<typeof rate>) =>
+      Object.fromEntries(
+        result.updates.map((update) => [update.playerId, update.after]),
+      );
+    for (const [first, second] of [
+      // Equal partners, as two players entering at the same level are.
+      [
+        createInitialRating({ playerId: "p1", mu: 2600, phi: 210 }),
+        createInitialRating({ playerId: "p2", mu: 2600, phi: 180 }),
+      ],
+      [
+        createInitialRating({ playerId: "p1", mu: 2400, phi: 120 }),
+        createInitialRating({ playerId: "p2", mu: 2700, phi: 90 }),
+      ],
+    ] as const) {
+      const opponents = [
+        createInitialRating({ playerId: "o1", mu: 2550, phi: 100 }),
+        createInitialRating({ playerId: "o2", mu: 2500, phi: 100 }),
+      ] as const;
+      const listed = byPlayer(rate([first, second], opponents));
+      const swapped = byPlayer(
+        rate([second, first], [opponents[1], opponents[0]]),
+      );
+      expect(swapped).toEqual(listed);
+    }
+    const equal = rate(
+      [
+        createInitialRating({ playerId: "p1", mu: 2600, phi: 200 }),
+        createInitialRating({ playerId: "p2", mu: 2600, phi: 200 }),
+      ],
+      [
+        createInitialRating({ playerId: "o1", mu: 2600, phi: 200 }),
+        createInitialRating({ playerId: "o2", mu: 2600, phi: 200 }),
+      ],
+    );
+    expect(equal.updates[0]!.explanation.appliedMuDelta).toBeCloseTo(
+      equal.updates[1]!.explanation.appliedMuDelta,
+      8,
+    );
   });
 
   it("turns onboarding answers into a starting prior", () => {

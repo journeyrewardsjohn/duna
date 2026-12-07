@@ -55,14 +55,28 @@ start; 12 or more, nothing changes.
 ## Imported results anchor the pool
 
 Each imported result carries the level of its event
-(`competitionLevelForEvent`): the event category (FIVB Elite, Challenger,
-Future, OlyQu, WCQ; AVP League; AVP double-elimination main draws), then the
-title (Elite16, BPT Elite, World Championships, Olympics are elite;
-Challenge and world tour are pro; Futures, AVP Next, national tours are
-semi-pro; NCAA and college are collegiate), then the source (bvbinfo and AVP
-feeds record professional main draws), then AVP America, opens and coed
-events as local, then the import's verification. A qualifying round drops
-elite to pro and pro to semi-pro.
+(`competitionLevelForEvent`), first match wins:
+
+1. The event category (FIVB Elite, Challenger, Future, OlyQu, WCQ; AVP
+   League; AVP double-elimination main draws).
+2. A title that names the tour: Elite16, BPT Elite, World Championships,
+   Olympics and AVP main-tour (Heritage, Gold, Pro Series, League) events are
+   elite; Challenge, AVP Contender and FIVB events are pro; Futures, AVP Next
+   and national tours are semi-pro; NCAA and college are collegiate. Other
+   AVP-branded events (America, Big Money, Stay & Play, Juniors) are not.
+3. A professional feed (bvbinfo and AVP: elite; FIVB: pro).
+4. Any other source (the legacy archive, volleyball-life) is professional
+   only when the event is positively identified as a tour stop: a
+   professional feed lists an event of the same name, or the legacy archive
+   names it by a bare host city ("Gstaad", "The Hague"), its convention for
+   tour stops. Otherwise it is a local tournament ("Blue Sky Adult April
+   '25", "Fudpucker 4 Player Coed", a street address). The archive marks
+   every row professional, so that flag alone counts for nothing.
+5. A rated match with no import record pointing at it uses the record it was
+   created from (`format.importedMatchId`), else its own verification
+   (imported-professional is pro).
+
+A qualifying round drops elite to pro and pro to semi-pro.
 
 A player enters the pool at the level of the first verified event they
 played; a world-ranked player (latest top 200 per gender) enters at elite.
@@ -80,6 +94,9 @@ Because the professional pool mostly plays itself, this is what puts it at
 - Uncertainty shrinks by Glicko's information update after each result, to a
   minimum of 45. Confidence: Provisional above 220, Developing above 130,
   Reliable above 65, Locked below.
+- Equal partners share a result equally; nothing about a rating depends on
+  the order players or partners are listed in (team members are read sorted
+  by person id, and a test swaps partner order).
 - Repeat opponents within 30 days count for 1/√n.
 - The weekly gain cap (0.35) applies only once phi has settled to 130 or less.
 
@@ -116,6 +133,24 @@ predicted returners worse.
 with "Last played {Mon YYYY}". Everyone with a Duna Rating stays in the Duna
 rankings, ranked by their aged rating (`ageRating` applied when the rankings
 are read), so the order reflects time away. Profiles and ratings stay.
+
+## Each match counts once
+
+The same match imported from more than one source (bvbinfo, the legacy
+archive, volleyball-life), or created twice by one import, is rated once
+(`services/duna-rating/duplicates.ts`). Two rated matches are the same result
+when they have the same four players and the same set scores, in either
+orientation, on the same occasion: within three days, or in the same calendar
+year when either date is a bare year (bvbinfo dates some matches 1 January).
+The one kept is the match its import record points at, then an exact date
+over a bare year, then the source (tour feeds, bvbinfo, volleyball-life, the
+legacy archive), then the earliest. The others leave the rating
+(`rating_eligible` false) and their import records are marked `duplicate`;
+nothing is deleted. Every `rating.rebuild` job sets duplicates aside before
+it replays, and approving an import checks for an already-rated result first.
+Approval creates its team and match ids from the import record, so a second
+approval of the same record (a bulk backfill racing a player's claim) creates
+nothing.
 
 ## Replays and corrections
 

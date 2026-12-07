@@ -179,7 +179,24 @@ function teamStrength(
     throw new Error("weakLinkAlpha must be greater than 0.5 and below 1");
   }
   const [first, second] = team;
-  const firstIsWeaker = first.state.mu <= second.state.mu;
+  const synergyMu =
+    ((first.partnershipSynergyMu ?? 0) + (second.partnershipSynergyMu ?? 0)) /
+    2;
+  if (first.state.mu === second.state.mu) {
+    // Equal partners share the result equally, whichever is listed first:
+    // nothing about a rating may depend on listing order.
+    const spread = weakLinkAlpha ** 2 + (1 - weakLinkAlpha) ** 2;
+    return {
+      mu: round(first.state.mu + synergyMu),
+      phi: round(
+        Math.sqrt(
+          ((first.state.phi ** 2 + second.state.phi ** 2) / 2) * spread,
+        ),
+      ),
+      responsibility: [0.5, 0.5],
+    };
+  }
+  const firstIsWeaker = first.state.mu < second.state.mu;
   const weak = firstIsWeaker ? first : second;
   const strong = firstIsWeaker ? second : first;
   const synergy =

@@ -43,6 +43,13 @@ import {
   worldRankingSignal,
   type RatingBacktestMatch,
 } from "@duna/rating";
+import { createHash } from "node:crypto";
+import {
+  existingResultFor,
+  loadRatedResults,
+  resultKey,
+  sameOccasion,
+} from "../services/duna-rating/duplicates";
 import {
   isDunaRatingInactive,
   playerIdFromPublicIdentifier,
@@ -3979,6 +3986,20 @@ async function refreshMatchMappingStates(
   }
 }
 
+/** A stable UUID for a row created from one import record. */
+function importedMatchUuid(importedMatchId: string, part: string): string {
+  const hex = createHash("sha256")
+    .update(`duna:imported-match:${importedMatchId}:${part}`)
+    .digest("hex");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `8${hex.slice(13, 16)}`,
+    `${((parseInt(hex.slice(16, 18), 16) & 0x3f) | 0x80).toString(16)}${hex.slice(18, 20)}`,
+    hex.slice(20, 32),
+  ].join("-");
+}
+
 export async function approveImportedMatch(input: {
   readonly actor: ApiActor;
   readonly importedMatchId: string;
@@ -4029,6 +4050,45 @@ export async function approveImportedMatch(input: {
       "Resolve all four players, a source date, a complete score, and duplicates before approval.",
     );
   }
+  // The same match from another source (or this one approved before) is
+  // already rated: record this one as its duplicate instead of rating twice.
+  const existing = await existingResultFor({
+    teamA: peopleA,
+    teamB: peopleB,
+    sets: imported.sets,
+    playedAt: imported.playedAt,
+  });
+  if (existing) {
+    await database.batch([
+      database
+        .update(importedMatches)
+        .set({
+          importState: "duplicate",
+          possibleDuplicateOfId: existing.importedMatchId ?? null,
+          exclusionReason:
+            "The same four players and set scores as a result already rated.",
+          updatedAt: now,
+        })
+        .where(eq(importedMatches.id, imported.id)),
+      database.insert(auditLog).values({
+        actorPersonId: input.actor.personId,
+        actorType: "person",
+        action: "sand-data.match.duplicate",
+        entityType: "imported-match",
+        entityId: imported.id,
+        afterHash: stableHash({ duplicateOfMatchId: existing.matchId }),
+        reason: input.reason,
+        traceId: input.requestId,
+        ipAddress: input.ipAddress,
+        createdAt: now,
+      }),
+    ]);
+    return {
+      importedMatchId: imported.id,
+      canonicalMatchId: existing.matchId,
+      status: "duplicate" as const,
+    };
+  }
   const source = await database.query.importSources.findFirst({
     where: eq(importSources.id, imported.sourceId),
   });
@@ -4036,71 +4096,90 @@ export async function approveImportedMatch(input: {
     source?.slug === "bvbinfo" ||
     source?.slug === "fivb-12ndr" ||
     source?.slug === "avp-league";
-  const teamAId = crypto.randomUUID();
-  const teamBId = crypto.randomUUID();
-  const matchId = crypto.randomUUID();
+  // Ids derived from the import record: approving the same record twice
+  // (a bulk backfill racing a player's claim) creates one match, not two.
+  const teamAId = importedMatchUuid(imported.id, "team-a");
+  const teamBId = importedMatchUuid(imported.id, "team-b");
+  const matchId = importedMatchUuid(imported.id, "match");
   const teamName = (side: "A" | "B") =>
     imported.participants
       .filter((participant) => participant.side === side)
       .map((participant) => participant.name.split(/\s+/)[0])
       .join(" / ");
   await database.batch([
-    database.insert(teams).values({
-      id: teamAId,
-      name: teamName("A"),
-      status: "active",
-      createdAt: now,
-      updatedAt: now,
-    }),
-    database.insert(teams).values({
-      id: teamBId,
-      name: teamName("B"),
-      status: "active",
-      createdAt: now,
-      updatedAt: now,
-    }),
+    database
+      .insert(teams)
+      .values({
+        id: teamAId,
+        name: teamName("A"),
+        status: "active",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing(),
+    database
+      .insert(teams)
+      .values({
+        id: teamBId,
+        name: teamName("B"),
+        status: "active",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing(),
     ...peopleA.map((personId) =>
-      database.insert(teamMembers).values({
-        teamId: teamAId,
-        personId,
-        role: "player",
-        joinedAt: now,
-      }),
+      database
+        .insert(teamMembers)
+        .values({
+          teamId: teamAId,
+          personId,
+          role: "player",
+          joinedAt: now,
+        })
+        .onConflictDoNothing(),
     ),
     ...peopleB.map((personId) =>
-      database.insert(teamMembers).values({
-        teamId: teamBId,
-        personId,
-        role: "player",
-        joinedAt: now,
-      }),
+      database
+        .insert(teamMembers)
+        .values({
+          teamId: teamBId,
+          personId,
+          role: "player",
+          joinedAt: now,
+        })
+        .onConflictDoNothing(),
     ),
-    database.insert(matches).values({
-      id: matchId,
-      teamAId,
-      teamBId,
-      createdByPersonId: input.actor.personId,
-      status: "pending-verification",
-      scheduledAt: imported.playedAt,
-      startedAt: imported.playedAt,
-      completedAt: imported.playedAt,
-      format: {
-        sport: "beach-volleyball",
-        teamSize: 2,
-        scoringSystem: "rally",
-        bestOf: imported.sets.length,
-        source: source?.slug,
-        sourceUrl: imported.sourceUrl,
-        importedMatchId: imported.id,
-        sets: imported.sets,
-      },
-      verification: professional ? "imported-professional" : "imported-amateur",
-      verificationWeightBps: professional ? 10_000 : 9_000,
-      winnerTeamId: imported.winnerSide === "A" ? teamAId : teamBId,
-      ratingEligible: true,
-      createdAt: now,
-      updatedAt: now,
-    }),
+    database
+      .insert(matches)
+      .values({
+        id: matchId,
+        teamAId,
+        teamBId,
+        createdByPersonId: input.actor.personId,
+        status: "pending-verification",
+        scheduledAt: imported.playedAt,
+        startedAt: imported.playedAt,
+        completedAt: imported.playedAt,
+        format: {
+          sport: "beach-volleyball",
+          teamSize: 2,
+          scoringSystem: "rally",
+          bestOf: imported.sets.length,
+          source: source?.slug,
+          sourceUrl: imported.sourceUrl,
+          importedMatchId: imported.id,
+          sets: imported.sets,
+        },
+        verification: professional
+          ? "imported-professional"
+          : "imported-amateur",
+        verificationWeightBps: professional ? 10_000 : 9_000,
+        winnerTeamId: imported.winnerSide === "A" ? teamAId : teamBId,
+        ratingEligible: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing(),
   ]);
   await applyApprovedImportedMatchRating({
     actor: input.actor,
@@ -4199,6 +4278,10 @@ export async function approveReadyImportedMatches(input: {
     readonly matchRow: typeof matches.$inferInsert;
   }[] = [];
   let skipped = 0;
+  // Results already rated, and those prepared in this run, so the same
+  // match from another source is recorded as a duplicate, not rated twice.
+  const known = await loadRatedResults();
+  const duplicates: { importedMatchId: string; of?: string }[] = [];
 
   for (const imported of readyMatches) {
     const peopleA = imported.participants
@@ -4231,9 +4314,36 @@ export async function approveReadyImportedMatches(input: {
       skipped += 1;
       continue;
     }
-    const teamAId = crypto.randomUUID();
-    const teamBId = crypto.randomUUID();
-    const canonicalMatchId = crypto.randomUUID();
+    const candidate = {
+      teamA: peopleA,
+      teamB: peopleB,
+      sets: imported.sets,
+    };
+    const key = resultKey(candidate);
+    const already = known.find(
+      (result) =>
+        resultKey(result) === key &&
+        sameOccasion(result.occurredAt, imported.playedAt!),
+    );
+    if (already) {
+      duplicates.push({
+        importedMatchId: imported.id,
+        ...(already.importedMatchId ? { of: already.importedMatchId } : {}),
+      });
+      continue;
+    }
+    // Ids derived from the import record, so a second approval of the same
+    // record (a race with a player's claim) creates nothing new.
+    const teamAId = importedMatchUuid(imported.id, "team-a");
+    const teamBId = importedMatchUuid(imported.id, "team-b");
+    const canonicalMatchId = importedMatchUuid(imported.id, "match");
+    known.push({
+      matchId: canonicalMatchId,
+      occurredAt: imported.playedAt,
+      ...candidate,
+      importedMatchId: imported.id,
+      source: source.slug,
+    });
     const teamName = (side: "A" | "B") =>
       imported.participants
         .filter((participant) => participant.side === side)
@@ -4309,11 +4419,18 @@ export async function approveReadyImportedMatches(input: {
   for (let offset = 0; offset < prepared.length; offset += 40) {
     const chunk = prepared.slice(offset, offset + 40);
     await database.batch([
-      database.insert(teams).values(chunk.flatMap((match) => match.teamRows)),
+      database
+        .insert(teams)
+        .values(chunk.flatMap((match) => match.teamRows))
+        .onConflictDoNothing(),
       database
         .insert(teamMembers)
-        .values(chunk.flatMap((match) => match.memberRows)),
-      database.insert(matches).values(chunk.map((match) => match.matchRow)),
+        .values(chunk.flatMap((match) => match.memberRows))
+        .onConflictDoNothing(),
+      database
+        .insert(matches)
+        .values(chunk.map((match) => match.matchRow))
+        .onConflictDoNothing(),
       ...chunk.map((match) =>
         database
           .update(importedMatches)
@@ -4334,6 +4451,23 @@ export async function approveReadyImportedMatches(input: {
     ]);
   }
 
+  for (const duplicate of duplicates) {
+    await database
+      .update(importedMatches)
+      .set({
+        importState: "duplicate",
+        possibleDuplicateOfId: duplicate.of ?? null,
+        exclusionReason:
+          "The same four players and set scores as a result already rated.",
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(importedMatches.id, duplicate.importedMatchId),
+          eq(importedMatches.importState, "ready"),
+        ),
+      );
+  }
   const replay = await rebuildDunaRatingProjection({
     actor: input.actor,
     reason: `${source.name} match history was approved and replayed in chronological order.`,
@@ -4352,6 +4486,7 @@ export async function approveReadyImportedMatches(input: {
       subjectPersonId: input.subjectPersonId,
       approved: prepared.length,
       skipped,
+      duplicates: duplicates.length,
       replay,
     }),
     reason: input.reason,
@@ -4364,6 +4499,7 @@ export async function approveReadyImportedMatches(input: {
     subjectPersonId: input.subjectPersonId,
     approved: prepared.length,
     skipped,
+    duplicates: duplicates.length,
     replay,
   };
 }

@@ -31,6 +31,8 @@ import {
 } from "@duna/db";
 import {
   competitionLevelForEvent,
+  isProFeed,
+  proEventKey,
   profilePrior,
   rateDoublesMatch,
   rateDoublesPerformance,
@@ -258,40 +260,114 @@ function setScoresOf(value: unknown) {
     : [];
 }
 
-/** The level each imported result was played at, keyed by Duna match id. */
-export async function importedMatchLevels(
-  matchIds?: readonly string[],
-): Promise<Map<string, CompetitionLevel>> {
+/**
+ * Names of events a professional feed lists (bvbinfo, AVP, FIVB, and the
+ * professional events table), normalised. A legacy-archive event counts as
+ * professional only when its name is among them.
+ */
+export async function professionalEventKeys(): Promise<Set<string>> {
   const database = getDatabase();
-  const rows = await database
-    .select({
-      matchId: importedMatches.canonicalMatchId,
-      source: importSources.slug,
-      title: importedMatches.title,
-      roundLabel: importedMatches.roundLabel,
-      category: professionalEvents.category,
-      verification: matches.verification,
-    })
-    .from(importedMatches)
-    .innerJoin(importSources, eq(importSources.id, importedMatches.sourceId))
-    .innerJoin(matches, eq(matches.id, importedMatches.canonicalMatchId))
-    .leftJoin(
-      professionalEvents,
-      and(
-        eq(professionalEvents.sourceId, importedMatches.sourceId),
-        eq(professionalEvents.externalEventId, importedMatches.externalEventId),
-      ),
-    )
-    .where(
-      matchIds
-        ? inArray(importedMatches.canonicalMatchId, [...matchIds])
-        : isNotNull(importedMatches.canonicalMatchId),
-    );
+  const [imported, events] = await Promise.all([
+    database
+      .selectDistinct({
+        title: importedMatches.title,
+        source: importSources.slug,
+      })
+      .from(importedMatches)
+      .innerJoin(importSources, eq(importSources.id, importedMatches.sourceId)),
+    database
+      .selectDistinct({ name: professionalEvents.name })
+      .from(professionalEvents),
+  ]);
+  return new Set([
+    ...imported
+      .filter((row) => isProFeed(row.source))
+      .map((row) => proEventKey(row.title)),
+    ...events.map((row) => proEventKey(row.name)),
+  ]);
+}
+
+type LevelRow = {
+  readonly source: string;
+  readonly title: string;
+  readonly roundLabel: string | null;
+  readonly category: string | null;
+};
+
+function levelOf(
+  row: LevelRow,
+  verification: string | null,
+  proEvents: ReadonlySet<string>,
+): CompetitionLevel | undefined {
+  return competitionLevelForEvent({
+    ...row,
+    verification,
+    corroboratedProEvent: proEvents.has(proEventKey(row.title)),
+  });
+}
+
+/**
+ * The level each rated result was played at, keyed by Duna match id: from
+ * the import record that points at the match; else the import record the
+ * match was created from (`format.importedMatchId`); else the match's own
+ * verification (imported-professional is pro).
+ */
+export async function importedMatchLevels(): Promise<
+  Map<string, CompetitionLevel>
+> {
+  const database = getDatabase();
+  const [rated, importRows, proEvents] = await Promise.all([
+    database
+      .select({
+        id: matches.id,
+        verification: matches.verification,
+        format: matches.format,
+      })
+      .from(matches)
+      .where(isNotNull(matches.ratingAppliedAt)),
+    database
+      .select({
+        id: importedMatches.id,
+        matchId: importedMatches.canonicalMatchId,
+        source: importSources.slug,
+        title: importedMatches.title,
+        roundLabel: importedMatches.roundLabel,
+        category: professionalEvents.category,
+      })
+      .from(importedMatches)
+      .innerJoin(importSources, eq(importSources.id, importedMatches.sourceId))
+      .leftJoin(
+        professionalEvents,
+        and(
+          eq(professionalEvents.sourceId, importedMatches.sourceId),
+          eq(
+            professionalEvents.externalEventId,
+            importedMatches.externalEventId,
+          ),
+        ),
+      )
+      .where(isNotNull(importedMatches.canonicalMatchId)),
+    professionalEventKeys(),
+  ]);
+  const byMatch = new Map<string, LevelRow>();
+  const byImport = new Map<string, LevelRow>();
+  for (const row of [...importRows].sort((left, right) =>
+    left.id.localeCompare(right.id),
+  )) {
+    byImport.set(row.id, row);
+    if (row.matchId && !byMatch.has(row.matchId)) byMatch.set(row.matchId, row);
+  }
   const levels = new Map<string, CompetitionLevel>();
-  for (const row of rows) {
-    if (!row.matchId) continue;
-    const level = competitionLevelForEvent(row);
-    if (level) levels.set(row.matchId, level);
+  for (const match of rated) {
+    const fromFormat = (match.format as { importedMatchId?: unknown })
+      .importedMatchId;
+    const row =
+      byMatch.get(match.id) ??
+      (typeof fromFormat === "string" ? byImport.get(fromFormat) : undefined);
+    const level = row
+      ? levelOf(row, match.verification, proEvents)
+      : competitionLevelForEvent({ verification: match.verification });
+    if (level) levels.set(match.id, level);
   }
   return levels;
 }
@@ -318,7 +394,7 @@ export async function importedResultLevel(
     )
     .where(eq(importedMatches.id, importedMatchId))
     .limit(1);
-  return row ? competitionLevelForEvent(row) : undefined;
+  return row ? levelOf(row, null, await professionalEventKeys()) : undefined;
 }
 
 /** Onboarding priors for everyone who told us their level. */
@@ -523,7 +599,10 @@ export async function loadReplayInput(now: Date): Promise<LoadedReplay> {
       loadProfilePriors(),
     ]);
   const membersByTeam = new Map<string, string[]>();
-  for (const member of memberRows) {
+  // Sorted by person id: nothing about a rating may depend on row order.
+  for (const member of [...memberRows].sort((left, right) =>
+    left.personId.localeCompare(right.personId),
+  )) {
     const list = membersByTeam.get(member.teamId) ?? [];
     list.push(member.personId);
     membersByTeam.set(member.teamId, list);
