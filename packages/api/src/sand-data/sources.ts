@@ -9,6 +9,9 @@ import {
   type WorldRankingRecord,
 } from "./types";
 
+// bvbinfo.com does not serve HTTPS (port 443 times out as of 2026-12-07), so
+// the origin stays plain HTTP. Switch this one constant if that ever changes.
+const bvbInfoOrigin = "http://www.bvbinfo.com";
 const volleyballLifeApi = "https://api-v8.volleyballlife.com";
 const fivbBase = "https://fivb.12ndr.at";
 const volleyballWorldApi =
@@ -150,10 +153,39 @@ export function discoverBvbInfoHistoryPages(html: string): readonly number[] {
   return [...pages].sort((left, right) => left - right);
 }
 
+/**
+ * Stable BVBInfo match identity: the same match seen from any of the four
+ * players' pages, before or after a score correction, gets the same id. It is
+ * built from the season, tournament, date, round and the sorted player ids,
+ * never from the score, the result letter or which side the page owner is on.
+ */
+export function bvbInfoMatchId(input: {
+  readonly season: string;
+  readonly tournamentName: string;
+  readonly tournamentDate: string;
+  readonly roundLabel: string;
+  readonly playerIds: readonly string[];
+}): string {
+  return hashValue(
+    [
+      "bvbinfo-match-v2",
+      input.season.trim(),
+      normalizePersonName(input.tournamentName),
+      input.tournamentDate.trim(),
+      normalizePersonName(input.roundLabel),
+      [...new Set(input.playerIds.map((id) => id.trim()))].sort().join("-"),
+    ].join("|"),
+  );
+}
+
 export async function importBvbInfoPlayer(
   playerId: string,
   onProgress?: SourceImportProgressHandler,
-  options: { readonly incremental?: boolean } = {},
+  options: {
+    readonly incremental?: boolean;
+    /** History pages that failed on the previous refresh; fetched first. */
+    readonly retryPages?: readonly number[];
+  } = {},
 ): Promise<SourceImportResult> {
   const numericId = Number.parseInt(playerId, 10);
   if (!Number.isInteger(numericId) || numericId < 1) {
@@ -163,7 +195,7 @@ export async function importBvbInfoPlayer(
       "BVBInfo player ID must be a positive integer.",
     );
   }
-  const requestedUrl = `http://www.bvbinfo.com/player.asp?ID=${numericId}&Page=1`;
+  const requestedUrl = `${bvbInfoOrigin}/player.asp?ID=${numericId}&Page=1`;
   await onProgress?.({
     phase: "fetching-profile",
     current: 0,
@@ -188,6 +220,12 @@ export async function importBvbInfoPlayer(
       pages.set(page, "");
     }
   }
+  const retryPages = (options.retryPages ?? []).filter(
+    (page) => Number.isInteger(page) && page > 1 && page <= 50,
+  );
+  for (const page of retryPages) {
+    if (!pages.has(page)) pages.set(page, "");
+  }
   await onProgress?.({
     phase: "profile-found",
     current: 1,
@@ -196,12 +234,16 @@ export async function importBvbInfoPlayer(
     profilesFound: 1,
   });
   const failedPages: number[] = [];
-  for (const page of pages.keys()) {
+  const fetchOrder = [
+    ...retryPages,
+    ...[...pages.keys()].filter((page) => !retryPages.includes(page)),
+  ];
+  for (const page of new Set(fetchOrder)) {
     if (page === 1) continue;
     try {
       const pageResult = await scrapeHtml(
         "bvbinfo",
-        `http://www.bvbinfo.com/player.asp?ID=${numericId}&Page=${page}`,
+        `${bvbInfoOrigin}/player.asp?ID=${numericId}&Page=${page}`,
         { timeoutMs: 90_000 },
       );
       pages.set(page, pageResult.html);
@@ -247,7 +289,7 @@ export async function importBvbInfoPlayer(
     hometown: field("Home Town") ?? field("Resides"),
     countryCode: country,
     birthDate: parseDate(field("Birth Date") ?? ""),
-    avatarUrl: avatarPath ? `http://www.bvbinfo.com/${avatarPath}` : undefined,
+    avatarUrl: avatarPath ? `${bvbInfoOrigin}/${avatarPath}` : undefined,
     isProfessional: true,
     raw: {
       bvbinfoId: numericId,
@@ -309,7 +351,7 @@ export async function importBvbInfoPlayer(
             players.set(tournament.partnerId, {
               externalPersonId: tournament.partnerId,
               displayName: tournament.partnerName,
-              profileUrl: `http://www.bvbinfo.com/player.asp?ID=${tournament.partnerId}`,
+              profileUrl: `${bvbInfoOrigin}/player.asp?ID=${tournament.partnerId}`,
               isProfessional: true,
               raw: {},
             });
@@ -329,7 +371,7 @@ export async function importBvbInfoPlayer(
           players.set(opponent.externalPersonId, {
             externalPersonId: opponent.externalPersonId,
             displayName: opponent.name,
-            profileUrl: `http://www.bvbinfo.com/player.asp?ID=${opponent.externalPersonId}`,
+            profileUrl: `${bvbInfoOrigin}/player.asp?ID=${opponent.externalPersonId}`,
             isProfessional: true,
             raw: {},
           });
@@ -354,19 +396,17 @@ export async function importBvbInfoPlayer(
             .match(/<td\s+align="right">([^<]+)<\/td>/i)?.[1]
             ?.trim()
             .replace(/:$/, "") ?? "";
-        const externalMatchId = hashValue(
-          [
-            season,
-            tournament.name,
-            tournament.date,
-            numericId,
+        const externalMatchId = bvbInfoMatchId({
+          season,
+          tournamentName: tournament.name,
+          tournamentDate: tournament.date,
+          roundLabel,
+          playerIds: [
+            String(numericId),
             tournament.partnerId,
-            opponents.map((opponent) => opponent.externalPersonId).join("-"),
-            roundLabel,
-            resultMatch[1]?.toLowerCase(),
-            sets.map((set) => `${set.a}-${set.b}`).join(","),
-          ].join("|"),
-        );
+            ...opponents.map((opponent) => opponent.externalPersonId),
+          ],
+        });
         matches.push({
           externalMatchId,
           externalEventId: `${season}:${normalizePersonName(tournament.name)}`,

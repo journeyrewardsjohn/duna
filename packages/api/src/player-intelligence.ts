@@ -26,6 +26,7 @@ import {
   gte,
   ilike,
   inArray,
+  isNotNull,
   isNull,
   ne,
   or,
@@ -1609,6 +1610,96 @@ export async function refreshRankedPlayerHistories(input: {
     attempted: results.length,
     succeeded: results.filter((result) => result.status === "succeeded").length,
     partial: results.filter((result) => result.status === "partial").length,
+    results,
+  };
+}
+
+/**
+ * Rotating BVBInfo refresh for the pros we already hold. The daily `players`
+ * cron has a 300s function limit; the BVBInfo limiter spaces requests 4s
+ * apart and an incremental refresh is one profile request plus persistence.
+ */
+export const BVBINFO_ROSTER_TIME_BUDGET_MS = 150_000;
+export const BVBINFO_ROSTER_MS_PER_PLAYER = 4_000 + 3_000;
+export const BVBINFO_ROSTER_REFRESH_PER_DAY = Math.floor(
+  BVBINFO_ROSTER_TIME_BUDGET_MS / BVBINFO_ROSTER_MS_PER_PLAYER,
+);
+
+export async function refreshBvbInfoProfessionalRoster(
+  input: {
+    readonly limit?: number;
+    readonly now?: Date;
+    /** Epoch ms after which no new player is started. */
+    readonly deadlineMs?: number;
+  } = {},
+) {
+  requireDatabase();
+  const now = input.now ?? new Date();
+  const limit = Math.min(
+    BVBINFO_ROSTER_REFRESH_PER_DAY,
+    Math.max(1, input.limit ?? BVBINFO_ROSTER_REFRESH_PER_DAY),
+  );
+  const deadlineMs =
+    input.deadlineMs ?? Date.now() + BVBINFO_ROSTER_TIME_BUDGET_MS;
+  const rows = await getDatabase()
+    .select({
+      externalId: externalPlayerProfiles.externalPersonId,
+      lastImportedAt: externalPlayerProfiles.lastImportedAt,
+    })
+    .from(externalPlayerProfiles)
+    .innerJoin(
+      importSources,
+      eq(externalPlayerProfiles.sourceId, importSources.id),
+    )
+    .where(
+      and(
+        eq(importSources.slug, "bvbinfo"),
+        eq(externalPlayerProfiles.isProfessional, true),
+        isNotNull(externalPlayerProfiles.personId),
+      ),
+    )
+    .orderBy(sql`${externalPlayerProfiles.lastImportedAt} asc nulls first`)
+    .limit(limit);
+  const results: {
+    readonly externalId: string;
+    readonly status: "succeeded" | "partial" | "failed";
+    readonly matches?: number;
+    readonly message?: string;
+  }[] = [];
+  let consecutiveFailures = 0;
+  for (const row of rows) {
+    if (Date.now() + BVBINFO_ROSTER_MS_PER_PLAYER > deadlineMs) break;
+    try {
+      const imported = await importSandSource({
+        source: "bvbinfo",
+        externalId: row.externalId,
+        // Never-imported profiles get their whole history once.
+        incremental: row.lastImportedAt !== null,
+        now,
+      });
+      consecutiveFailures = 0;
+      results.push({
+        externalId: row.externalId,
+        status: imported.status,
+        matches: imported.counters.matches,
+      });
+    } catch (error) {
+      consecutiveFailures += 1;
+      results.push({
+        externalId: row.externalId,
+        status: "failed",
+        message: error instanceof Error ? error.message : "Refresh failed",
+      });
+      // BVBInfo is down; stop spending the budget on it.
+      if (consecutiveFailures >= 3) break;
+    }
+  }
+  return {
+    candidates: rows.length,
+    attempted: results.length,
+    succeeded: results.filter((result) => result.status === "succeeded").length,
+    partial: results.filter((result) => result.status === "partial").length,
+    failed: results.filter((result) => result.status === "failed").length,
     results,
   };
 }
