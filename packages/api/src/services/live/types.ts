@@ -49,7 +49,7 @@ export const LIVE_POLICY = {
    * A score a player or member reported, that nobody disputed, stands by
    * itself this many minutes after it was reported (`auto-accepted`), so
    * the bracket moves when the other team has left without confirming.
-   * It moves no Sand Rating. Default chosen for FINDINGS F4; no product
+   * It moves no Duna Rating. Default chosen for FINDINGS F4; no product
    * document states a time: the owner to confirm.
    */
   reportedResultAcceptMinutes: 30,
@@ -167,7 +167,7 @@ export interface LiveMatch {
   readonly startedAt?: string;
   readonly completedAt?: string;
   readonly assignedScorekeeperPersonId?: string;
-  /** Sand Rating already moved on this result. */
+  /** Duna Rating already moved on this result. */
   readonly ratingApplied?: boolean;
   /** Sets folded from the scoring events, when there are any. */
   readonly scoredSets?: readonly (readonly [number, number])[];

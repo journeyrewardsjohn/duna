@@ -73,7 +73,7 @@ function Figures({
 
 /**
  * A Duna player's public profile in the site's language: the portrait small
- * beside one line, the name as the page's one headline, the Sand Rating
+ * beside one line, the name as the page's one headline, the Duna Rating
  * ring, then the record in sections, each with one light headline. Only
  * what the server returns is shown; a missing fact is left out, never zero.
  */
@@ -147,7 +147,7 @@ export function PlayerProfile({
       value: event.afterDisplay,
       before: event.beforeDisplay,
       result,
-      label: `${formatDay(event.occurredAt)}: ${resultWords(result).toLowerCase()} against ${opponents || "an unconfirmed team"}, Sand Rating ${event.afterDisplay.toFixed(2)} (${signed(event.delta)}).`,
+      label: `${formatDay(event.occurredAt)}: ${resultWords(result).toLowerCase()} against ${opponents || "an unconfirmed team"}, Duna Rating ${event.afterDisplay.toFixed(2)} (${signed(event.delta)}).`,
     };
   });
   const careerStats = enrichment?.careerStats ?? {};
@@ -242,7 +242,7 @@ export function PlayerProfile({
         <div className="pub-hero__side td-rise">
           <RatingRing
             animate={false}
-            label="Sand Rating"
+            label="Duna Rating"
             reliability={ring.reliability}
             size={200}
             value={ring.value}
@@ -254,7 +254,7 @@ export function PlayerProfile({
             {history.length
               ? `${player.rating.confidence} rating from ${history.length} verified ${history.length === 1 ? "result" : "results"}.`
               : "No verified results on Duna yet."}{" "}
-            <Link href="/sand-rating" prefetch={false}>
+            <Link href="/duna-rating" prefetch={false}>
               How it works
             </Link>
           </p>
@@ -492,7 +492,7 @@ export function PlayerProfile({
                   />
                   <span className="pub-row__main">
                     <b>
-                      {partner.name} <ProBadge rating={partner.sandRating} />
+                      {partner.name} <ProBadge rating={partner.dunaRating} />
                     </b>
                     <span className="site-meta td-num">
                       {partner.matches}{" "}
@@ -505,11 +505,11 @@ export function PlayerProfile({
                     <small>Together</small>
                     <span className="td-num">{signed(partner.movement)}</span>
                   </span>
-                  {partner.sandRating !== undefined ? (
+                  {partner.dunaRating !== undefined ? (
                     <span className="pub-row__fig pub-wide">
-                      <small>Sand Rating</small>
+                      <small>Duna Rating</small>
                       <span className="td-num">
-                        {partner.sandRating.toFixed(2)}
+                        {partner.dunaRating.toFixed(2)}
                       </span>
                     </span>
                   ) : null}
@@ -527,7 +527,7 @@ export function PlayerProfile({
           lead="Each step is a verified result, on the day it was played."
           title="Rating trend"
         >
-          <TrendLine name="Sand Rating" points={trend} />
+          <TrendLine name="Duna Rating" points={trend} />
           <Figures
             items={[
               {
@@ -777,7 +777,7 @@ export function PlayerProfile({
               Imported results are never accepted silently.
             </p>
           </div>
-          <ArrowLink href="/sand-rating">How Sand Rating works</ArrowLink>
+          <ArrowLink href="/duna-rating">How Duna Rating works</ArrowLink>
         </Surface>
       </section>
     </main>
@@ -855,7 +855,7 @@ function ResultRows({
 /**
  * A world-ranked athlete whose Duna identity is still connecting: the
  * official ranking snapshot exactly as the tour publishes it, and nothing
- * Duna has not verified (no Sand Rating is derived from tour points).
+ * Duna has not verified (no Duna Rating is derived from tour points).
  */
 export function RankedPlayerProfile({
   profile,
@@ -915,7 +915,7 @@ export function RankedPlayerProfile({
           </ul>
           <div className="site-actions">
             <ArrowLink href={rankingsHref}>Back to rankings</ArrowLink>
-            <ArrowLink href="/sand-rating">How Sand Rating works</ArrowLink>
+            <ArrowLink href="/duna-rating">How Duna Rating works</ArrowLink>
           </div>
         </div>
         <div className="pub-hero__side td-rise">
@@ -1022,11 +1022,11 @@ export function RankedPlayerProfile({
             windows and team results. This page keeps that source exactly.
           </p>
           <p className="site-body">
-            A Sand Rating appears only after approved match evidence resolves to
+            A Duna Rating appears only after approved match evidence resolves to
             this athlete. Duna never derives one from ranking points.
           </p>
         </div>
-        <ArrowLink href="/sand-rating">How Sand Rating works</ArrowLink>
+        <ArrowLink href="/duna-rating">How Duna Rating works</ArrowLink>
       </section>
     </main>
   );

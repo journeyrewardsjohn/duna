@@ -51,7 +51,7 @@ requests use JSON-RPC errors.
 | ------------------------ | ------------------------------------------------------------ |
 | `search_events`          | Filtered public events and canonical registration URLs       |
 | `get_event`              | One public event with schedule and eligibility context       |
-| `search_players`         | Public player identities and Sand Rating context             |
+| `search_players`         | Public player identities and Duna Rating context             |
 | `get_player`             | Public profile, match/rating history, sources, and claim URL |
 | `get_world_rankings`     | Official or Duna top 200, by men/women                       |
 | `get_rating_methodology` | How the Duna Rating works, plus the audited backtest         |

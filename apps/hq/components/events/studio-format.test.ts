@@ -246,7 +246,7 @@ describe("division templates", () => {
       limitsWords(
         division({ rating: { enabled: true, minimum: 3, maximum: 6 } }),
       ),
-    ).toBe("Sand Rating 3 to 6");
+    ).toBe("Duna Rating 3 to 6");
   });
 
   it("plays like the event's first division, with its own key and no entries", () => {

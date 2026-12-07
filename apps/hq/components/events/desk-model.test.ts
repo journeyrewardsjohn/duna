@@ -317,7 +317,7 @@ describe("ending a match", () => {
     );
     expect(words.blocked[0]).toContain("Final has already started");
     expect(words.notes.join(" ")).toContain("replaces the result that stands");
-    expect(words.notes.join(" ")).toContain("Sand Rating already moved");
+    expect(words.notes.join(" ")).toContain("Duna Rating already moved");
   });
 });
 

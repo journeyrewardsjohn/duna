@@ -267,7 +267,7 @@ export function PersonMenu({
   const subline = showing
     ? `Acting for ${showing.firstName}`
     : person.rating !== null
-      ? `You · Sand Rating ${person.rating.toFixed(2)}`
+      ? `You · Duna Rating ${person.rating.toFixed(2)}`
       : "You";
   return (
     <Popover>

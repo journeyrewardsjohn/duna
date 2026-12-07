@@ -259,7 +259,7 @@ function YourGame({ model }: { readonly model: HomeModel }) {
       <Section id="aph-game" title={`${model.subject.firstName}'s game`}>
         <Card className="aph-game">
           <p className="td-body">
-            Juniors&rsquo; Sand Ratings show on their own profile. Switch back
+            Juniors&rsquo; Duna Ratings show on their own profile. Switch back
             to your account to see yours.
           </p>
         </Card>
@@ -279,7 +279,7 @@ function YourGame({ model }: { readonly model: HomeModel }) {
       <Card className="aph-game">
         <RatingRing
           delta={rating.delta}
-          label="Sand Rating"
+          label="Duna Rating"
           matchesLeft={
             rating.value === null ? Math.max(1, 5 - rating.matchesPlayed) : 0
           }

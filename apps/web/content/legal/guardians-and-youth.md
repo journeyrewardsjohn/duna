@@ -46,7 +46,7 @@ lastUpdated: "2026-11-27"
 | Public profile or public video     | No                        | No                                                 | Yes, if they choose   |
 | Messages with coaches and clubs    | Through the Guardian      | Yes, with a Guardian included                      | Yes                   |
 | Direct messages with other players | No                        | Only with mutual follows and a Guardian included   | Yes                   |
-| Sand Rating and results            | Recorded; not public      | Recorded; not public                               | Public if they choose |
+| Duna Rating and results            | Recorded; not public      | Recorded; not public                               | Public if they choose |
 | Duna Health                        | Not available             | With Guardian approval, when available (section 7) | Yes                   |
 | Duna Premium                       | No                        | No                                                 | Yes                   |
 | AI features                        | Off                       | Limited (section 8)                                | Yes                   |

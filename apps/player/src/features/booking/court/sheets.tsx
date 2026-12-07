@@ -4,7 +4,7 @@
  *
  * - `DunaPlayersSheet`: "Choose Duna players". Suggestions first (frequent
  *   partners, then connections and nearby players), each with their photo,
- *   Sand Rating (a dash while provisional) and reliability, and a one-tap
+ *   Duna Rating (a dash while provisional) and reliability, and a one-tap
  *   Add; then search everyone on Duna.
  * - `InviteSheet`: "Invite someone" outside Duna. Pick from the phone's
  *   contacts (the permission is asked here, after saying why, and only the
@@ -51,7 +51,7 @@ import {
   contactRoutes,
   contactToGuest,
   manualGuest,
-  sandRatingText,
+  dunaRatingText,
   suggestionOrder,
   type ContactRoute,
 } from "./roster";
@@ -443,12 +443,12 @@ function SuggestionCard({
               : person.homeMarket}
       </Text>
       <Text
-        accessibilityLabel={`Sand Rating ${sandRatingText(person.rating) === "–" ? "provisional" : sandRatingText(person.rating)}`}
+        accessibilityLabel={`Duna Rating ${dunaRatingText(person.rating) === "–" ? "provisional" : dunaRatingText(person.rating)}`}
         tabular
         variant="phone-meta"
         weight={600}
       >
-        {`Sand Rating ${sandRatingText(person.rating)}`}
+        {`Duna Rating ${dunaRatingText(person.rating)}`}
       </Text>
       <AddButton added={added} name={person.displayName} onPress={onToggle} />
     </View>
@@ -488,7 +488,7 @@ function PlayerRow({
           <ProBadge rating={settledRating(person.rating)} />
         </View>
         <Text numberOfLines={1} tone="text-2" variant="phone-meta">
-          {`Sand Rating ${sandRatingText(person.rating)} · ${RELIABILITY_WORDS[entry.reliability.label] ?? "New to Duna"}`}
+          {`Duna Rating ${dunaRatingText(person.rating)} · ${RELIABILITY_WORDS[entry.reliability.label] ?? "New to Duna"}`}
         </Text>
       </View>
       <AddButton added={added} name={person.displayName} onPress={onToggle} />

@@ -24,7 +24,7 @@ function text(value: string | null, fallback: string, length: number) {
 }
 
 function Ring() {
-  // The two-ring Sand Rating, drawn: a track, an arc and the reliability band.
+  // The two-ring Duna Rating, drawn: a track, an arc and the reliability band.
   const r = 120;
   const c = 2 * Math.PI * r;
   return (

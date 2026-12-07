@@ -580,7 +580,7 @@ export function PlayView({
             </ul>
           )}
           <p className="pp-more">
-            <AppLink href="/app/matches">Your results and Sand Rating</AppLink>
+            <AppLink href="/app/matches">Your results and Duna Rating</AppLink>
           </p>
         </TabPanel>
       </Tabs>

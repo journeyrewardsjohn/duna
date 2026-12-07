@@ -127,7 +127,7 @@ Cancelled. Results confirmed is terminal unless the owner reopens.
 - Matches / bracket: go-live calls `advanceDivision` per division after its own transaction, errors swallowed (`hooks.ts` `onTournamentPublished`).
 - Scorekeeper turn: finish ends every turn in the same transaction.
 - Prize awards: written inside the confirm transaction.
-- Prediction markets and Sand Rating: not touched by finish, confirm or reopen.
+- Prediction markets and Duna Rating: not touched by finish, confirm or reopen.
 
 ## If implicit: the explicit machine it should be
 

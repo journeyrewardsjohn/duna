@@ -585,7 +585,7 @@ function DivisionRow({
               </div>
               {division.rating.enabled ? (
                 <div className="ev-form__row">
-                  <Field error={errorOf("rating")} label="Lowest Sand Rating">
+                  <Field error={errorOf("rating")} label="Lowest Duna Rating">
                     <NumberInput
                       max={10}
                       min={0}
@@ -599,7 +599,7 @@ function DivisionRow({
                       value={division.rating.minimum}
                     />
                   </Field>
-                  <Field label="Highest Sand Rating">
+                  <Field label="Highest Duna Rating">
                     <NumberInput
                       max={10}
                       min={0}

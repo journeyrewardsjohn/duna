@@ -68,7 +68,7 @@ captions) is `.td` with `data-theme="dark"` in both themes.
 
 The page renders its own `<main id="main" tabIndex={-1}>` and its one `h1`.
 `links.ts` says where links go until later packages ship their pages
-(`/add-score`, `/coaches`, `/pricing`, `/sand-rating`): change the address
+(`/add-score`, `/coaches`, `/pricing`, `/duna-rating`): change the address
 there when the page lands.
 
 ## Parts a page uses

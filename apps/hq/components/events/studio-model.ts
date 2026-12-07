@@ -29,9 +29,9 @@ export type CompetitionFormat =
   | "double-elimination-crossover";
 export type Seeding =
   | "first-come"
-  | "sand-rating-score"
-  | "sand-rating-best-8"
-  | "sand-rating-ttm"
+  | "duna-rating-score"
+  | "duna-rating-best-8"
+  | "duna-rating-ttm"
   | "manual";
 export type StudioStep =
   "kind" | "divisions" | "spectators" | "place" | "registration" | "review";
@@ -107,9 +107,9 @@ export const FORMAT_WORDS: Readonly<Record<CompetitionFormat, string>> = {
 
 export const SEEDING_WORDS: Readonly<Record<Seeding, string>> = {
   "first-come": "First to pay",
-  "sand-rating-score": "Sand Rating",
-  "sand-rating-best-8": "Best 8 results",
-  "sand-rating-ttm": "52-week peak",
+  "duna-rating-score": "Duna Rating",
+  "duna-rating-best-8": "Best 8 results",
+  "duna-rating-ttm": "52-week peak",
   manual: "The director",
 };
 
@@ -438,7 +438,7 @@ export function newDivision(name = "Open"): StudioDivision {
       format: "full",
       teamsAdvancing: 2,
     },
-    seeding: "sand-rating-best-8",
+    seeding: "duna-rating-best-8",
     priceBasis: "per-team",
     feeMinor: null,
     rating: { enabled: false, minimum: null, maximum: null },

@@ -2,7 +2,7 @@
 
 Work package SITE-3, 28 November 2026. Design: `docs/design/website.md` 2.5 and 3.3. The public
 "honeypot": anyone can add a match and where they played without an account, see what the result
-would do for their Sand Rating, and save it to their name by signing up or signing in. Places
+would do for their Duna Rating, and save it to their name by signing up or signing in. Places
 people name that Duna does not list become candidate venues for staff to review.
 
 ## The flow
@@ -24,7 +24,7 @@ people name that Duna does not list become candidate venues for staff to review.
    `RatingRing` in its provisional form (an em dash and "N more matches", brand book section 4), and
    one sentence: "If the other side confirms it, a win like this moves a player new to Duna from
    3.00 to 3.09 (+0.09)." It is never shown as a rating. Friendly or non-doubles matches say they do
-   not move a Sand Rating. Then one next step: **Save it to your name** (Create my account / I have an
+   not move a Duna Rating. Then one next step: **Save it to your name** (Create my account / I have an
    account; signed in: Save to my account), with what happens next in three plain lines.
 5. **Claim** (`/add-score/claim`, signed in): a last name or an initial for every player, and an
    optional phone or email per player for the confirm link. Saving creates exactly one normal

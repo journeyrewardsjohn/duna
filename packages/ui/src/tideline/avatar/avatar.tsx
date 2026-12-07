@@ -138,7 +138,7 @@ export interface AvatarLevelProps extends Omit<AvatarProps, "size"> {
  */
 export function AvatarLevel({
   level,
-  levelLabel = "Sand Rating",
+  levelLabel = "Duna Rating",
   size = "md",
   caption,
   className,

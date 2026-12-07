@@ -2,7 +2,7 @@
 
 # Duna Design System v2 — "Golden Hour Performance"
 
-**Product:** Duna — the operating system for sand. Player network, Sand Rating, pro tour coverage, and Duna HQ club operations.
+**Product:** Duna — the operating system for sand. Player network, Duna Rating, pro tour coverage, and Duna HQ club operations.
 **Thesis:** the calm, atmospheric, editorial language of luxury wellness, applied to elite sport. Serene surfaces, serious data. Energy lives in the athletes and the numbers, never in the chrome.
 **Audience:** players who compete, operators who run the sand, and fans who follow the world tour.
 **Status:** v2 supersedes v1 for the foundations retained here. The authoritative
@@ -18,7 +18,7 @@ Duna carries two conflicting obligations. Our aesthetic is quiet. Our partners �
 
 |                    | Editorial zone                                                                    | Performance zone                                                                  |
 | ------------------ | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| **Where**          | Homepage, run-your-club, About, Sand Rating explainer, player features, marketing | Live match, match detail, event pages, /pro, brackets, standings, Duna HQ console |
+| **Where**          | Homepage, run-your-club, About, Duna Rating explainer, player features, marketing | Live match, match detail, event pages, /pro, brackets, standings, Duna HQ console |
 | **Ground**         | Fog `#F6F5F1`, sand, marine                                                       | Ink `#1B1B19`, marine-900 `#22343B`                                               |
 | **Display type**   | Fellix 700, large, airy                                                           | Fellix 800 with expressive Archivo numerals                                       |
 | **Motion**         | Max one ambient element per viewport                                              | Unrestricted but purposeful                                                       |
@@ -132,7 +132,7 @@ Eyebrows are the most-used and most-abused device on the current site. They are 
 
 **An eyebrow must be a category, a scope, or a source.** Three legal forms:
 
-1. **Category** — what this section is. `Pro tour` · `Sand Rating` · `Smart Rules` · `Plans + memberships`
+1. **Category** — what this section is. `Pro tour` · `Duna Rating` · `Smart Rules` · `Plans + memberships`
 2. **Scope** — the slice of data shown. `2026-08-03 – 2026-08-09` · `Top 6, men` · `Round 1 · Court CC`
 3. **Source or state** — where it came from or how fresh. `Official entry lists` · `Updated 8:21 PM` · `Volleyball World snapshot` · `Live · updating`
 
@@ -140,7 +140,7 @@ Eyebrows are the most-used and most-abused device on the current site. They are 
 
 - A teaser or a sales line. _"Your next yes is closer than you think"_ is a headline, not an eyebrow.
 - A sentence, or anything over 5 words.
-- A repeat of the headline's noun. Eyebrow `Sand Rating` + headline "Sand Rating explained" wastes both.
+- A repeat of the headline's noun. Eyebrow `Duna Rating` + headline "Duna Rating explained" wastes both.
 - Two eyebrows on one section.
 - Sentence case. Always uppercase, always tracked.
 
@@ -222,7 +222,7 @@ The current copy is already strong — _"Run the business. Keep the game human."
 
 ### Naming consistency (real bug)
 
-The site currently uses **"Sand Rating"** and **"SandRating"** interchangeably — sometimes in the same card. Pick one: **"Sand Rating"** in all prose and headings, `sand-rating` in slugs and code. Search-and-replace "SandRating" out of the UI. Also standardize `Tues` → `Tue` on /pro (currently the only three-letter-plus-s day abbreviation, and it breaks the date rail's optical rhythm).
+The rating name is **"Duna Rating"**. Write it as two words in all prose and headings, `duna-rating` in slugs and code. Search-and-replace "DunaRating" out of the UI. Also standardize `Tues` → `Tue` on /pro (currently the only three-letter-plus-s day abbreviation, and it breaks the date rail's optical rhythm).
 
 ---
 
@@ -397,10 +397,10 @@ Implemented in `apps/web/app/page.tsx`, `homepage.module.css`, and
 - **White is the light-mode ground.** Sand appears as light and depth, not as a
   beige page fill. After the opening world, content returns to clean white with
   rules and whitespace carrying hierarchy.
-- **Numerals carry energy.** Network proof, Sand Rating, dates, inventory, and
+- **Numerals carry energy.** Network proof, Duna Rating, dates, inventory, and
   operator metrics use the documented Archivo tiers. Words remain Fellix.
 - **Dark means live.** Only the Apple Watch / live match-control chapter inverts.
-  Sand Rating, professional browsing, and HQ remain readable editorial zones.
+  Duna Rating, professional browsing, and HQ remain readable editorial zones.
 - **Progressive enhancement is mandatory.** The renderer pauses offscreen,
   targets 30fps, clamps resolution, and freezes for reduced motion and data
   saving. CSS supplies the complete static composition if WebGL fails.
@@ -441,14 +441,14 @@ Implemented in `apps/web/app/page.tsx`, `homepage.module.css`, and
 
 ## 13. /pro — audit
 
-**What's working:** the underlying data is excellent and genuinely differentiated — 105 tracked events, live counts, Sand Rating on pro players, tour marks, a Volleyball World snapshot, a prediction market. Nobody else assembles this. _"The world's game, in one live view."_ is a strong headline. _"More dots mean more play on that date"_ is a smart, well-explained affordance.
+**What's working:** the underlying data is excellent and genuinely differentiated — 105 tracked events, live counts, Duna Rating on pro players, tour marks, a Volleyball World snapshot, a prediction market. Nobody else assembles this. _"The world's game, in one live view."_ is a strong headline. _"More dots mean more play on that date"_ is a smart, well-explained affordance.
 
 **Problems:**
 
 1. **The date rail is a wall.** ~120 dates render as an unbroken run of `Mon 6 Jul Tues 7 Jul Wed 8 Jul…`. It's the first interactive element and it's unusable.
 2. **Event cards are text dumps.** `upcomingmen FutureBPT Futures PingtanAug 6 – Aug 9, 2026China0/0 matches complete` — status, division, tier, name, dates, country, and progress with no hierarchy.
 3. **`0/0 matches complete` everywhere.** For future events this is meaningless and reads as broken.
-4. **Live reporting cards are enormous** — each carries four player names, four Sand Ratings, two "Not started," two "Sets —", two percentages, and a credit line. Twenty of them stacked.
+4. **Live reporting cards are enormous** — each carries four player names, four Duna Ratings, two "Not started," two "Sets —", two percentages, and a credit line. Twenty of them stacked.
 5. **Everything at 50%.** Flat priors across the board make the prediction market look non-functional rather than honestly uninformed.
 6. **/pro is a light page.** It's the most performance-heavy surface in the product and it's dressed as an editorial one.
 7. **Flag emoji** at inconsistent baselines throughout.
@@ -471,9 +471,9 @@ Implemented in `apps/web/app/page.tsx`, `homepage.module.css`, and
   ```
   Progress bar only when `total > 0`. When a draw isn't published, replace with `Draw not yet published` in `--pending` italic. Never render `0/0`.
 - **Tour marks are the co-branding moment.** BPT and AVP SVG marks: monochrome `--ink-soft` at 55% at rest, full brand color plus 2px lift on hover, and full color when a tour filter is active. That's celebration earned by interaction.
-- **Collapse live-reporting cards to two lines.** Team A / Team B, set scores right-aligned in Archivo tabular, one status pill, one probability bar. Sand Rating appears on hover or on the match page — not in the list. Twenty cards become scannable.
+- **Collapse live-reporting cards to two lines.** Team A / Team B, set scores right-aligned in Archivo tabular, one status pill, one probability bar. Duna Rating appears on hover or on the match page — not in the list. Twenty cards become scannable.
 - **Design the flat-prior state honestly.** When both sides sit at 50%, don't draw a split bar that looks broken. Show a single centered `Even prior` chip with the model note beneath it — reuse the excellent existing sentence about incomplete mapping. Only render the probability bar once the model has an opinion.
-- **Player directory is the best module on the page.** Give it room: `World #1` as a sand-500 chip, Archivo Expanded for the Sand Rating value, tour points in Archivo tabular, SVG flag chip, subtle sand wash behind the top three. This is where the Expanded width earns its keep.
+- **Player directory is the best module on the page.** Give it room: `World #1` as a sand-500 chip, Archivo Expanded for the Duna Rating value, tour points in Archivo tabular, SVG flag chip, subtle sand wash behind the top three. This is where the Expanded width earns its keep.
 - **Volleyball World snapshot** becomes a proper two-column table (men / women) with tabular points, rank in Archivo `wdth 72` at 55% opacity, and `new` as a small `--signal`-tinted Class B chip. Add the eyebrow `Official snapshot · 2026-08-05` — scope and source, exactly the legal form.
 
 ---
@@ -514,7 +514,7 @@ This is the most important performance surface in the product and currently the 
 
 1. **It's a light page.** A live match view should be dark. Broadcast, phone-in-sun, bar TV, and the emotional register all argue for ink.
 2. **The score is a dash.** `Momme Lorenz / Tilo Rietschel — *:* — Mart Tiisaar / Dimitriy Korotkov` is the page's reason to exist rendered as punctuation.
-3. **`SandRating pending` appears four times** in a small area, plus `Profile mapping pending` twice. Six "we don't know" strings stacked.
+3. **`DunaRating pending` appears four times** in a small area, plus `Profile mapping pending` twice. Six "we don't know" strings stacked.
 4. **The h1 is 66 characters of player names.** It doesn't fit any reasonable display size and repeats immediately below.
 5. **Three empty modules in a row** — head-to-head, broadcast, prediction — each with a full section header.
 6. **`CC` is unexplained.** Center Court is a great detail and it's rendered as two letters with no context.
@@ -534,7 +534,7 @@ This is the most important performance surface in the product and currently the 
   Names Fellix 500 20px. Set columns Archivo `wdth 68/800`, 34px for the current set, 19px at 42% opacity for completed sets. Serving indicator `--signal` dot. Pre-match, the dashes become an Archivo em-dash at 30% opacity — deliberate, not accidental.
 - **Fix the h1.** Page title becomes the matchup in Fellix 800 at a size that fits: `Lorenz / Rietschel` **vs** `Tiisaar / Korotkov` on two lines with a small ink `vs` between, surnames only. Full names live in the team cards below. Keep the long form in `<title>` and og tags for SEO — that's where it belongs.
 - **Design the pending state once, use it everywhere.** A `--pending` chip reading `Rating pending` with a tooltip: `This player's tour profile isn't mapped to a Duna profile yet.` Show it **once per team**, not once per player, when both are pending. Six strings become two.
-- **Team cards:** side by side, each with the two players, avatar initials on a sand→marine gradient, Sand Rating in Archivo `wdth 110/800` when known, the pending chip when not, and the aggregate `Team rating 3.01` in a sand-500 chip. Countries as SVG flag chips.
+- **Team cards:** side by side, each with the two players, avatar initials on a sand→marine gradient, Duna Rating in Archivo `wdth 110/800` when known, the pending chip when not, and the aggregate `Team rating 3.01` in a sand-500 chip. Countries as SVG flag chips.
 - **Collapse the three empty modules into one honest block** titled `Not yet available`, containing three one-line rows: `Head-to-head — no prior verified meetings.` `Broadcast — not yet announced.` `Prediction — even prior; rating data incomplete.` Each expands into a full module the moment it has content. Three dead sections become one truthful one.
 - **Explain the court.** `CC` renders as `Center Court` with `CC` as a small monospaced-feel Archivo chip beside it. On event pages, court `2` renders as `Court 2`.
 - **Keep the model note verbatim.** _"Both teams currently have an even prior because mapped rating data is incomplete."_ Set it in Fellix 400 13px `--pending`, italic, under the prediction. It's the most trustworthy sentence on the site.
@@ -547,7 +547,7 @@ This is the most important performance surface in the product and currently the 
 - **Temperature rule:** dusk-pink wash (`#FBF3F4 → #FFFFFF`) on planning surfaces — home, schedule, discover, profile. Full `--ink` on competition surfaces — live match, scoring, results. The screen's temperature tells you what mode you're in before you read a word.
 - Components on the pink wash stay **white, ink, and gray**. Pink is atmosphere, never a component fill.
 - Date pills: active state `--dusk-deep`. Session cards: white, 18px radius, avatar, Fellix 600 title, 400 sub, `--signal` dot for confirmed.
-- Sand Rating on the profile screen: Archivo `wdth 112/800` at 38–48px with a `--gain` delta.
+- Duna Rating on the profile screen: Archivo `wdth 112/800` at 38–48px with a `--gain` delta.
 - Live match screen: full dark, Archivo `wdth 66/800` at 60px+, flare accents, set strip beneath.
 - Radii 24 / 16 / full-pill. Shadows near zero.
 
@@ -588,7 +588,7 @@ This is the most important performance surface in the product and currently the 
 - Flag emoji.
 - Numbered markers (`01/02/03`) on content that isn't a sequence.
 - Poetic eyebrows.
-- Exclamation marks, hype adjectives, and "SandRating."
+- Exclamation marks, hype adjectives, and "DunaRating."
 - A second bold idea on the same screen as the live strand or a live scoreboard. Spend boldness once.
 
 ## 19. North-star brief — paste into any AI design or image tool

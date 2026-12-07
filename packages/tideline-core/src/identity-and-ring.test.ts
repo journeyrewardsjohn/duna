@@ -91,7 +91,7 @@ describe("ratingRingLabel", () => {
       locale,
     });
     expect(ratingRingLabel(up, { locale })).toBe(
-      "Sand Rating 3.42, up 0.08. 84% of the way to 3.50. Reliability 3 of 3.",
+      "Duna Rating 3.42, up 0.08. 84% of the way to 3.50. Reliability 3 of 3.",
     );
     const down = ratingRingModel({
       value: 3.38,
@@ -104,7 +104,7 @@ describe("ratingRingLabel", () => {
     );
     const steady = ratingRingModel({ value: 3.1, reliability: 1, locale });
     expect(ratingRingLabel(steady, { locale })).toBe(
-      "Sand Rating 3.10. 20% of the way to 3.50. Reliability 1 of 3.",
+      "Duna Rating 3.10. 20% of the way to 3.50. Reliability 1 of 3.",
     );
   });
   it("reached and provisional", () => {
@@ -115,7 +115,7 @@ describe("ratingRingLabel", () => {
       locale,
     });
     expect(ratingRingLabel(reached, { locale })).toBe(
-      "Sand Rating 3.50, reached 3.50. Reliability 3 of 3.",
+      "Duna Rating 3.50, reached 3.50. Reliability 3 of 3.",
     );
     const three = ratingRingModel({
       value: null,
@@ -124,7 +124,7 @@ describe("ratingRingLabel", () => {
       locale,
     });
     expect(ratingRingLabel(three, { locale })).toBe(
-      "Sand Rating provisional. 3 more matches to a rating. Reliability 1 of 3.",
+      "Duna Rating provisional. 3 more matches to a rating. Reliability 1 of 3.",
     );
     const one = ratingRingModel({
       value: null,
@@ -137,7 +137,7 @@ describe("ratingRingLabel", () => {
     );
     const unknown = ratingRingModel({ value: null, reliability: 0, locale });
     expect(ratingRingLabel(unknown, { locale })).toBe(
-      "Sand Rating provisional. Reliability 1 of 3.",
+      "Duna Rating provisional. Reliability 1 of 3.",
     );
   });
 });

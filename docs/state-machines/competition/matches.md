@@ -122,7 +122,7 @@ None change `matches.status`. `match_participant_invitations.expires_at` is comp
 
 - Scorekeeper turn: `appendMatchEvents` → `scorekeeperGate`; the final point ends the turn (separate statement).
 - Bracket: `onMatchScoreSubmitted` / `onMatchVerified` (`services/live/hooks.ts`) run after the match write, never throw, failures only reported.
-- Rating: `applyVerifiedRatings` (one `batch`), `reapplyCorrectedMatchRating`, `rebuildSandRatingProjection`.
+- Rating: `applyVerifiedRatings` (one `batch`), `reapplyCorrectedMatchRating`, `rebuildDunaRatingProjection`.
 - Prediction markets: settle on verified / complete / forfeit (`settleResolvedPredictionMarkets`).
 - Event finish: pending, disputed and flagged matches block confirming results.
 

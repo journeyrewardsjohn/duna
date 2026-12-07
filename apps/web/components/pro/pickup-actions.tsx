@@ -264,7 +264,7 @@ function PlayerAdder({
                       <span>
                         <b>{result.person.displayName}</b>
                         <span className="site-meta td-num">
-                          Sand Rating {result.person.rating.display.toFixed(2)}
+                          Duna Rating {result.person.rating.display.toFixed(2)}
                         </span>
                       </span>
                       {chosen ? <Icon name="check" size="control" /> : null}

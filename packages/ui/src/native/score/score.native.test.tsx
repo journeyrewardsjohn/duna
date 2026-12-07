@@ -21,7 +21,7 @@ describe("native RatingRing", () => {
     });
     expect(model.state).toBe("up");
     expect(accessibilityLabel).toBe(
-      "Sand Rating 3.42, up 0.08. 84% of the way to 3.50. Reliability 3 of 3.",
+      "Duna Rating 3.42, up 0.08. 84% of the way to 3.50. Reliability 3 of 3.",
     );
   });
 

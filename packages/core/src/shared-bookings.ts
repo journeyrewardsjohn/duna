@@ -322,7 +322,7 @@ export function ownerGuaranteeConsentText(input: {
 }
 
 // ---------------------------------------------------------------------------
-// B. Requests to join outside a match's Sand Rating range
+// B. Requests to join outside a match's Duna Rating range
 // ---------------------------------------------------------------------------
 
 export type JoinRequestVote = "approve" | "decline";

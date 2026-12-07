@@ -29,7 +29,7 @@ export const t = initTRPC
         typeof cause?.healthReason === "string"
           ? cause.healthReason
           : undefined;
-      // A join refused only for Sand Rating can be asked for instead
+      // A join refused only for Duna Rating can be asked for instead
       // (docs/product/shared-bookings.md, section B): one boolean, no detail.
       const canRequestToJoin =
         (

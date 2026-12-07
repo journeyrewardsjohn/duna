@@ -17,7 +17,7 @@ describe("privacy in plain sentences", () => {
       "private",
     ]);
     expect(visibilitySentence("public")).toBe(
-      "Anyone can open your profile page: your name, handle, home area and Sand Rating, and matches where every player is public.",
+      "Anyone can open your profile page: your name, handle, home area and Duna Rating, and matches where every player is public.",
     );
     expect(visibilitySentence("members")).toMatch(/^You have no public page\./);
     expect(visibilitySentence("private")).toMatch(/^You have no public page\./);
@@ -47,7 +47,7 @@ describe("privacy in plain sentences", () => {
     });
     expect(open.published).toBe(true);
     expect(open.path).toBe("/players/maralewis");
-    expect(open.shows).toContain("Your Sand Rating");
+    expect(open.shows).toContain("Your Duna Rating");
     expect(open.hidden).toContain("Email and phone");
     expect(
       publicPreview({
@@ -56,7 +56,7 @@ describe("privacy in plain sentences", () => {
         handle: "new",
         ratingProvisional: true,
       }).shows,
-    ).toContain("Your Sand Rating, once it is no longer provisional");
+    ).toContain("Your Duna Rating, once it is no longer provisional");
     const closed = publicPreview({
       visibility: "private",
       isMinor: false,

@@ -205,7 +205,7 @@ export interface MomentsMatchInput {
 }
 
 /**
- * The chance the repo's match pages already show ("Sand Rating" prediction
+ * The chance the repo's match pages already show ("Duna Rating" prediction
  * in database-repository.ts): a logistic curve on the rating gap.
  */
 export function momentsWinChance(own: number, opponents: number): number {

@@ -65,15 +65,15 @@ export function eventDivisionRatingLabel(
     division.ratingMinimum !== undefined &&
     division.ratingMaximum !== undefined
   ) {
-    return `${division.ratingMinimum.toFixed(2)}–${division.ratingMaximum.toFixed(2)} Sand Rating`;
+    return `${division.ratingMinimum.toFixed(2)}–${division.ratingMaximum.toFixed(2)} Duna Rating`;
   }
   if (division.ratingMinimum !== undefined) {
-    return `${division.ratingMinimum.toFixed(2)}+ Sand Rating`;
+    return `${division.ratingMinimum.toFixed(2)}+ Duna Rating`;
   }
   if (division.ratingMaximum !== undefined) {
-    return `Up to ${division.ratingMaximum.toFixed(2)} Sand Rating`;
+    return `Up to ${division.ratingMaximum.toFixed(2)} Duna Rating`;
   }
-  return "Open Sand Rating";
+  return "Open Duna Rating";
 }
 
 export function eventDivisionFieldLabel(
@@ -99,9 +99,9 @@ export function eventDivisionSeedingLabel(
 ): string {
   const seeding = {
     "first-come": "First come",
-    "sand-rating-score": "Sand Rating",
-    "sand-rating-best-8": "Best 8 Sand Rating results",
-    "sand-rating-ttm": "Trailing Sand Rating",
+    "duna-rating-score": "Duna Rating",
+    "duna-rating-best-8": "Best 8 Duna Rating results",
+    "duna-rating-ttm": "Trailing Duna Rating",
     manual: "Organizer seeded",
   }[division.seeding ?? "manual"];
   return division.seeding

@@ -89,7 +89,7 @@ export interface Partnership {
   readonly avatarUrl?: string;
   readonly homeMarket?: string;
   readonly countryCode?: string;
-  readonly sandRating?: number;
+  readonly dunaRating?: number;
   readonly matches: number;
   readonly wins: number;
   readonly losses: number;
@@ -134,7 +134,7 @@ export function partnerships(
         avatarUrl: partner.avatarUrl,
         homeMarket: partner.homeMarket,
         countryCode: partner.countryCode,
-        sandRating: partner.sandRating,
+        dunaRating: partner.dunaRating,
         matches: (existing?.matches ?? 0) + 1,
         wins: (existing?.wins ?? 0) + (result === "win" ? 1 : 0),
         losses: (existing?.losses ?? 0) + (result === "loss" ? 1 : 0),

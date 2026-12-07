@@ -1,6 +1,6 @@
 /**
  * Performance in depth (M-TOUR), in the Duna Live look: the Night court band
- * with the screen's one title, the player and their Sand Rating on glass,
+ * with the screen's one title, the player and their Duna Rating on glass,
  * then white cards on the reading ground: the record, the form report, the
  * rating line, sets and partners, the last twelve, what results move, pro
  * match figures, the results that stood out, where to watch next, and every
@@ -275,11 +275,11 @@ export function PerformanceScreen({
               variant="phone-meta"
               weight={600}
             >
-              Sand Rating
+              Duna Rating
             </Text>
             {rating ? (
               <NumberRoll
-                label="Sand Rating"
+                label="Duna Rating"
                 style={{ color: colors["on-sf"] }}
                 value={rating}
                 variant="figure-xl"

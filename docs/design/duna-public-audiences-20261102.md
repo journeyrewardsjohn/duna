@@ -18,7 +18,7 @@ customer proof, or product promises belong in Duna’s implementation.
 - Players: concise hero and discovery, six ways to play and improve, professional
   coverage, event creation, Watch and health links, FAQs, and discovery action.
 - Club navigation: Features, Who it’s for, Pricing, HQ access, and Get started.
-- Player navigation: Play, Watch, Sand Rating, and existing Player/account access.
+- Player navigation: Play, Watch, Duna Rating, and existing Player/account access.
 - Existing feature, pricing, discovery, pro, event, profile, checkout, and
   authenticated routes remain in place. The selector uses URLs, so direct links,
   refresh, browser history, and no-JavaScript navigation remain meaningful.

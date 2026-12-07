@@ -60,7 +60,7 @@ Tax is added where it applies.
 - no Service Fee on eligible Bookings;
 - more video storage and live streaming each month (Premium: 8 hours upload, 2 hours live; Premium+: 30 hours upload, 8 hours live);
 - live broadcasting;
-- full Sand Rating history and partner insights;
+- full Duna Rating history and partner insights;
 - comments on matches (with a verified account);
 - 1,000 prediction credits a month instead of 100;
 - Premium+ also includes advanced video insights and priority video processing.

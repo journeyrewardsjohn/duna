@@ -172,12 +172,12 @@ describe("result states", () => {
 
   it("says what a saved match would do without a preview", () => {
     expect(whatThisResultWouldDo({ teamSize: 2, matchType: "friendly" })).toBe(
-      "Nothing to your Sand Rating: friendly matches are kept in your history but don’t move it.",
+      "Nothing to your Duna Rating: friendly matches are kept in your history but don’t move it.",
     );
     expect(
       whatThisResultWouldDo({ teamSize: 4, matchType: "competitive" }),
     ).toBe(
-      "Nothing to your Sand Rating yet: only competitive two-on-two matches move it for now. This one is kept in your history.",
+      "Nothing to your Duna Rating yet: only competitive two-on-two matches move it for now. This one is kept in your history.",
     );
     expect(
       whatThisResultWouldDo({ teamSize: 2, matchType: "competitive" }),

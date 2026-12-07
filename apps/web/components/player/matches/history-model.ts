@@ -1,6 +1,6 @@
 /**
  * The results page's model (`/app/matches`): history by month with each
- * result's state and what it did to the Sand Rating, the form line, the
+ * result's state and what it did to the Duna Rating, the form line, the
  * record and the partner played with most. Pure.
  */
 import type { MatchSummary } from "@duna/core";

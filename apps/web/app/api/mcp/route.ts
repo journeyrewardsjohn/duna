@@ -175,7 +175,7 @@ const publicTools: readonly ToolDefinition[] = [
     name: "search_players",
     title: "Search public players",
     description:
-      "Find public Duna player identities by name or handle with Sand Rating and professional status.",
+      "Find public Duna player identities by name or handle with Duna Rating and professional status.",
     inputSchema: objectSchema(
       {
         query: { type: "string", minLength: 2, maxLength: 100 },
@@ -318,7 +318,7 @@ const publicResourceTemplates: readonly ResourceTemplateDefinition[] = [
     name: "duna-player",
     title: "Duna player profile",
     description:
-      "Canonical identity, biography, ranking, Sand Rating, upcoming events, and verified match history.",
+      "Canonical identity, biography, ranking, Duna Rating, upcoming events, and verified match history.",
     mimeType: "text/markdown",
     annotations: { audience: ["assistant"], priority: 1 },
   },
@@ -377,7 +377,7 @@ const publicPrompts: readonly PromptDefinition[] = [
     name: "research_player",
     title: "Research a beach volleyball player",
     description:
-      "Resolve canonical identity, ranking, Sand Rating, form, partners, results, and upcoming events without conflating signals.",
+      "Resolve canonical identity, ranking, Duna Rating, form, partners, results, and upcoming events without conflating signals.",
     arguments: [
       {
         name: "player",
@@ -594,7 +594,7 @@ const adminTools: readonly ToolDefinition[] = [
   },
   {
     name: "run_rating_backtest",
-    title: "Run the Sand Rating model challenge",
+    title: "Run the Duna Rating model challenge",
     description:
       "Run and persist a chronological pre-match backtest across all eligible rated matches, then publish the audited model comparison.",
     inputSchema: objectSchema({}),
@@ -1357,7 +1357,7 @@ function getPrompt(input: {
     input.name === "answer_where_to_watch"
       ? `Answer where to watch ${promptArgument("event_or_match")}. Read ${agentGuide}, use search_events and find_where_to_watch, state whether coverage is confirmed or pending, preserve the event timezone, and link the canonical Duna event or match page. Never infer a stream.`
       : input.name === "research_player"
-        ? `Research ${promptArgument("player")} as a beach volleyball player. Read ${agentGuide}, resolve the canonical Duna identity, then distinguish official world rank, Duna Sand Rating, verified results, partners, form, upcoming events, and published biography. Cite and link the canonical Duna player and relevant event or match pages.`
+        ? `Research ${promptArgument("player")} as a beach volleyball player. Read ${agentGuide}, resolve the canonical Duna identity, then distinguish official world rank, Duna Rating, verified results, partners, form, upcoming events, and published biography. Cite and link the canonical Duna player and relevant event or match pages.`
         : input.name === "find_play_or_coaching"
           ? `Help with this request: ${promptArgument("request")}. Read ${agentGuide}, search public events and coaches, verify place, timezone, dates, level, price, and current availability, then return the canonical Duna registration or booking links. Do not claim registration, a hold, or payment before the user completes Duna checkout.`
           : undefined;

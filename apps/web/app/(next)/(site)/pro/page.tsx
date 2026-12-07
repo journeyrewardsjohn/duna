@@ -40,7 +40,7 @@ const proTourSocialImage = professionalOgImageUrl({
   title: "The world’s game, point by point.",
   eyebrow: "Pro Tour",
   detail:
-    "Beach Pro Tour · AVP Tournaments + League · live scores · Sand Rating",
+    "Beach Pro Tour · AVP Tournaments + League · live scores · Duna Rating",
 });
 
 const description =
@@ -122,7 +122,7 @@ export default async function ProTourPage({
                 points: player.points,
                 countryCode: player.countryCode,
                 avatarUrl: player.avatarUrl,
-                sandRating: player.sandRating,
+                dunaRating: player.dunaRating,
               },
             ]
           : [],
@@ -196,7 +196,7 @@ export default async function ProTourPage({
           </>
         }
         id="pro-title"
-        lead="FIVB Elite, Challenger and Futures events, AVP tournaments and the AVP League. Every event, match and team linked to player profiles, match history and Sand Rating predictions."
+        lead="FIVB Elite, Challenger and Futures events, AVP tournaments and the AVP League. Every event, match and team linked to player profiles, match history and Duna Rating predictions."
         note={
           coverage
             ? `${liveCount > 0 ? `${liveCount} live now. ` : ""}${coverage.events.length} events tracked.`

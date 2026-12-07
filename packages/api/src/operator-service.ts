@@ -148,9 +148,9 @@ export interface EventDraftDivisionInput {
   };
   readonly seeding:
     | "first-come"
-    | "sand-rating-score"
-    | "sand-rating-best-8"
-    | "sand-rating-ttm"
+    | "duna-rating-score"
+    | "duna-rating-best-8"
+    | "duna-rating-ttm"
     | "manual";
 }
 
@@ -2885,12 +2885,12 @@ export async function loadEventDraft(
           settings.seeding ?? division.ratingBasis,
           [
             "first-come",
-            "sand-rating-score",
-            "sand-rating-best-8",
-            "sand-rating-ttm",
+            "duna-rating-score",
+            "duna-rating-best-8",
+            "duna-rating-ttm",
             "manual",
           ] as const,
-          "sand-rating-best-8",
+          "duna-rating-best-8",
         ),
         activeRegistrationCount:
           activeRegistrationsByDivision.get(division.id) ?? 0,

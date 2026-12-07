@@ -951,7 +951,7 @@ function searchDunaFeatureKnowledge(query: string) {
     // Duna's own rules, from the same source as /help/shared-bookings, when
     // the question is about sharing a court, join requests or open matches.
     productRules:
-      /shar|split|owe|unpaid|deadline|join|request|open match|court|hold|sand rating|refund|cancel/i.test(
+      /shar|split|owe|unpaid|deadline|join|request|open match|court|hold|duna rating|refund|cancel/i.test(
         query,
       )
         ? {

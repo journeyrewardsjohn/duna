@@ -263,7 +263,7 @@ function GameRow({
     timeZone: event.timezone,
   }).format(start);
   const level = event.ratingRange
-    ? `Sand Rating ${event.ratingRange[0].toFixed(1)}–${event.ratingRange[1].toFixed(1)}`
+    ? `Duna Rating ${event.ratingRange[0].toFixed(1)}–${event.ratingRange[1].toFixed(1)}`
     : "Open to all levels";
   const spots =
     event.spotsRemaining > 0

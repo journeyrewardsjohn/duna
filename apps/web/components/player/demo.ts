@@ -524,7 +524,7 @@ export function answerDemoMatch(
     ...match.summary,
     status: "verified",
     verification: "both-confirmed",
-    ratingImpact: counts ? "sand-rating" : "history-only",
+    ratingImpact: counts ? "duna-rating" : "history-only",
     ratingDelta: delta,
     ...(counts
       ? {

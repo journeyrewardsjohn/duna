@@ -110,7 +110,7 @@ export function MatchesView({
       <section aria-labelledby="pp-rating" className="pp-split">
         <Card className="pp-rating">
           <RatingRing
-            label="Sand Rating"
+            label="Duna Rating"
             reliability={ring.reliability}
             size="card"
             value={ring.value}
@@ -118,7 +118,7 @@ export function MatchesView({
           />
           <div className="pp-rating__text">
             <h2 className="pp-h2" id="pp-rating">
-              Your Sand Rating
+              Your Duna Rating
             </h2>
             {ratingSureness(me.rating) ? (
               <p className="td-meta td-num">{ratingSureness(me.rating)}</p>
@@ -201,7 +201,7 @@ export function MatchesView({
                 Add a result
               </Button>
             }
-            description="Add a match you played. Once the other side confirms it, it counts toward your Sand Rating."
+            description="Add a match you played. Once the other side confirms it, it counts toward your Duna Rating."
             icon="score"
             title="No results yet"
           />

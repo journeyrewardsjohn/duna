@@ -79,7 +79,7 @@ One transaction:
 6. `INSERT live_result_corrections`; `audit`; `bumpRevision`.
 7. Reload the event; `writeResolution(resolveDivision(division))`. Commit.
 
-After the commit, each in its own try / catch, failures only reported: 8. `reapplyCorrectedMatchRating` (the corrected match and every voided rated match) → may `rebuildSandRatingProjection`. 9. `resettleMatchPredictionMarket` for the corrected match (winner) and each voided match (void). 10. `UPDATE live_result_corrections SET rating_recomputed, predictions_resettled`. 11. `applyCourtProposals` when auto-assign is on; `queueLiveNotices('result-corrected')` to the affected teams, guardians and followers; `queueUpSoon`; `deliverQuietly`.
+After the commit, each in its own try / catch, failures only reported: 8. `reapplyCorrectedMatchRating` (the corrected match and every voided rated match) → may `rebuildDunaRatingProjection`. 9. `resettleMatchPredictionMarket` for the corrected match (winner) and each voided match (void). 10. `UPDATE live_result_corrections SET rating_recomputed, predictions_resettled`. 11. `applyCourtProposals` when auto-assign is on; `queueLiveNotices('result-corrected')` to the affected teams, guardians and followers; `queueUpSoon`; `deliverQuietly`.
 
 ### Step list: an official final point
 
@@ -128,7 +128,7 @@ Since the F4 fix the event-operations cron (`apps/hq/app/api/cron/event-operatio
 ## Interactions with other machines
 
 - Matches and scorekeeper turn: see those files.
-- Sand Rating: step 8, after commit, may fail silently (reported).
+- Duna Rating: step 8, after commit, may fail silently (reported).
 - Prediction markets: step 9, after commit, per market advisory lock.
 - Prize awards: nothing until results are confirmed again (`writePrizeAwards` flags `paid_before_correction`).
 - Courts: a replay has no court or time until auto-assign or the desk gives one.

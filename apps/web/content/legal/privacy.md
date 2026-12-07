@@ -37,7 +37,7 @@ lastUpdated: "2026-11-27"
 | Account and identity           | Name, display name, email, phone, birth date, age band, sign-in identifiers, language, profile settings                                                                                               | You; your Guardian; your sign-in method                         |
 | Family                         | Guardian and dependant links, consents, emergency contact flag                                                                                                                                        | You; your Guardian                                              |
 | Player profile                 | Photo, height, playing history, school, teams, claimed source profiles                                                                                                                                | You; public results                                             |
-| Ratings and results            | Matches, scores, opponents, partners, Sand Rating, rankings, events                                                                                                                                   | You; Organizations; tournament organizers; public results sites |
+| Ratings and results            | Matches, scores, opponents, partners, Duna Rating, rankings, events                                                                                                                                   | You; Organizations; tournament organizers; public results sites |
 | Bookings and purchases         | Bookings, registrations, memberships, Credits, orders, refunds, waivers you sign, forms you fill in                                                                                                   | You; Organizations                                              |
 | Payments                       | Payment method type and last digits, billing postal code, transaction and refund records, payout and tax status. Card numbers are handled by Stripe, not stored by Duna                               | You; Stripe                                                     |
 | Identity verification          | Verification status and identifiers (for payouts and prizes)                                                                                                                                          | Stripe Identity. Stripe handles ID documents and selfies        |
@@ -56,7 +56,7 @@ We do not use analytics or advertising cookies today. See the [Cookie Policy](/l
 ## 3. How we use it
 
 - **To provide the Service:** accounts, profiles, family links, Bookings, payments, refunds, Credits, memberships, messages, video, live scores, maps, weather, calendars and notifications.
-- **To calculate Sand Rating** and show results and rankings, and to keep a record of where results came from.
+- **To calculate Duna Rating** and show results and rankings, and to keep a record of where results came from.
 - **To keep people safe:** guardian inclusion in Junior conversations, safety screening of messages involving Juniors, reports and blocks, and preventing fraud and misuse.
 - **To provide AI features** you use, as described in section 6.
 - **To support you** and communicate with you about your account and Bookings.

@@ -125,7 +125,7 @@ export function playerPlanCards(premiumHref: string, freeHref: string) {
         : `${percent(DUNA_SERVICE_FEE_BPS)} service fee on bookings`,
       inclusions: [
         id === "free"
-          ? "Find games, book, keep score and get your Sand Rating"
+          ? "Find games, book, keep score and get your Duna Rating"
           : (plan.benefits.find((benefit) =>
               /rating|insights/i.test(benefit),
             ) ?? plan.benefits[plan.benefits.length - 1]!),

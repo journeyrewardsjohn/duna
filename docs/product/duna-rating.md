@@ -1,8 +1,6 @@
 # Duna Rating
 
-One number from 1 to 8 for beach doubles, with how sure it is. "Sand Rating"
-is being renamed "Duna Rating"; code and some copy still say Sand Rating until
-the rename sweep.
+One number from 1 to 8 for beach doubles, with how sure it is.
 
 | Piece                       | Where                                                     |
 | --------------------------- | --------------------------------------------------------- |
@@ -13,7 +11,7 @@ the rename sweep.
 | Super Admin result edits    | `services/duna-rating/result-edits.ts`, `admin.matches.*` |
 | Level-ups and notices       | `services/duna-rating/level-ups.ts`, `notices.ts`         |
 | Onboarding prior (job)      | `services/duna-rating/profile-prior.ts`                   |
-| Public page                 | `apps/web/app/(next)/(site)/sand-rating`                  |
+| Public page                 | `apps/web/app/(next)/(site)/duna-rating`                  |
 
 ## The scale
 

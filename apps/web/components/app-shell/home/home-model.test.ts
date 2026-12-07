@@ -1,4 +1,4 @@
-import type { BookingSummary, SandRating } from "@duna/core";
+import type { BookingSummary, DunaRating } from "@duna/core";
 import { describe, expect, it } from "vitest";
 import {
   buildHomeModel,
@@ -11,7 +11,7 @@ import {
 
 const now = Date.parse("2026-11-28T18:00:00.000Z"); // 10:00 AM in Los Angeles
 const hour = 3_600_000;
-const rating: SandRating = {
+const rating: DunaRating = {
   display: 3.42,
   mu: 0,
   phi: 0,

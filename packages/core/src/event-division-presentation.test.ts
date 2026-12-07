@@ -13,7 +13,7 @@ const kobDivision: EventDivisionSummary = {
   id: "kob",
   name: "KOB Invites Only",
   discipline: "beach-2s",
-  ratingBasis: "sand rating",
+  ratingBasis: "duna rating",
   price: { amountMinor: 2_000, currency: "USD" },
   teamPrice: { amountMinor: 2_000, currency: "USD" },
   playerPrice: { amountMinor: 2_000, currency: "USD" },
@@ -22,7 +22,7 @@ const kobDivision: EventDivisionSummary = {
   teamFormat: "solo",
   teamSize: 1,
   tournamentFormat: "kob-qob",
-  seeding: "sand-rating-best-8",
+  seeding: "duna-rating-best-8",
   kobConfig: {
     entryMode: "individual",
     balanceByRating: true,
@@ -39,7 +39,7 @@ describe("event division presentation", () => {
       "King / Queen of the Beach",
     );
     expect(eventDivisionSeedingLabel(kobDivision)).toBe(
-      "Best 8 Sand Rating results",
+      "Best 8 Duna Rating results",
     );
   });
 

@@ -69,7 +69,7 @@ and testimonials we cannot back, colour bands outside our palette.
 | `/rankings`      | Real data                                                 | Ghost headline unreadable                                                                      |
 | `/sign-in`       | Photo with real effort                                    | Serif-weight display face; not the brand                                                       |
 
-Must survive: every URL in 1.4, the Where · When · What search and its Places backing, the Sand Rating
+Must survive: every URL in 1.4, the Where · When · What search and its Places backing, the Duna Rating
 method page, the Pro Tour pages and team pages, JSON-LD on public templates, Markdown companions (`.md`),
 `/agents`, `llms.txt`, and the honest "Start for $0" framing.
 
@@ -108,7 +108,7 @@ method page, the Pro Tour pages and team pages, JSON-LD on public templates, Mar
   100/10, 500/40 upload/live hours; club website $200 a month; players Free (7.5% service fee), Premium
   $9.99 a month or $99 a year, Premium+ $29.99 or $299; processing estimates card 3% + $0.35, bank 1%
   capped at $6. Legal documents are `1.0-draft` with "[Owner: confirm]" on the 7.5% rate and processing.
-- Real today: live scoring, Sand Rating engine (`packages/rating`), wallet member cards and passes,
+- Real today: live scoring, Duna Rating engine (`packages/rating`), wallet member cards and passes,
   video and `/watch`, health sync, programs / practice plans / drills (legacy procedures), Duna Pay
   (Stripe Connect v2), Ask Duna, the one-edit club website, pickup games. Stubs or design-only today:
   Concierge (seam), drill scenes, the new website workspace, "needs 2 more" participation UI, coach-day
@@ -121,7 +121,7 @@ method page, the Pro Tour pages and team pages, JSON-LD on public templates, Mar
 ### 2.1 Story and information architecture
 
 One site, one story: **the same game seen from both sides of the net.** A player finds a game, keeps score
-and gets a Sand Rating; the game they found is a session a club ran, filled and got paid for. Every
+and gets a Duna Rating; the game they found is a session a club ran, filled and got paid for. Every
 product moment appears once for the player and is reused, turned around, for the club. There is no wall:
 the homepage opens with the player's action (search) because players are the larger audience and the
 action is one step; the club's action sits beside it as a quiet link and in the header.
@@ -145,7 +145,7 @@ the tour moves to `/tour` with 301s.
 | `/coaches`                                                                                  | Duna Pro: the day, the plan, the scorer, getting paid              | Start coaching on Duna              |
 | `/pricing`                                                                                  | Clubs and players plans, fees explained, calculator                | Start free / Choose plan            |
 | `/pro`                                                                                      | Pro Tour coverage in the new system                                | Today's matches                     |
-| `/sand-rating`                                                                              | What the rating is, the two rings, method (absorbs `/methodology`) | Add a score                         |
+| `/duna-rating`                                                                              | What the rating is, the two rings, method (absorbs `/methodology`) | Add a score                         |
 | `/apps`                                                                                     | Duna and Duna Pro, Watch                                           | App Store                           |
 | `/clubs/[slug]`, `/events/[slug]`, `/venues/[id]`, `/coaches/[handle]`, `/players/[handle]` | Public detail pages in the new shell                               | Book / Register / Follow            |
 
@@ -157,7 +157,7 @@ the tour moves to `/tour` with 301s.
 | `/run-your-club/features`                 | `/run-your-club#features`                                                                                             |
 | `/run-your-club/features/[...slug]`       | unchanged for now: the per-feature pages stay in `(legacy)` (SITE-2 kept them; decide per slug when they are rebuilt) |
 | `/run-your-club/training`, `/training-os` | `/coaches#plan`                                                                                                       |
-| `/methodology`                            | `/sand-rating#method`                                                                                                 |
+| `/methodology`                            | `/duna-rating#method`                                                                                                 |
 | `/discover/results`                       | `/discover` (same query string)                                                                                       |
 | `/discover/map`                           | `/discover?view=map`                                                                                                  |
 | `/apps/apple-watch`                       | `/apps#watch`                                                                                                         |
@@ -179,7 +179,7 @@ Left column: eyebrow "Beach and indoor volleyball", the one Jost title "Meet you
 lead, then the search card (Where, When, What as three stacked rows on every width, so the labels are
 always visible), its live count ("14 games and sessions match"), and Search. Under it two text links:
 "Played somewhere? Add your score" and "Run a club or coach? Start free". Right column: the hero
-photograph with the Sand Rating concept card floating at bottom right. On phones the photo moves under the
+photograph with the Duna Rating concept card floating at bottom right. On phones the photo moves under the
 search so the first screen is title, promise and search; the thumb bar appears after 420 px of scroll.
 
 WherePicker behaviour (desktop popover, phone full-screen sheet):
@@ -211,7 +211,7 @@ card over photography. None is an image.
 
 | Concept                    | Shown on                        | Motion (plays once, when 45% visible)                                                                    | Live or loop |
 | -------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------ |
-| Sand Rating ring           | Hero, story step 3              | Arc Rises from zero 900 ms on ease-rise, number counts 3.12 to 3.20 with it, chip lands 120 ms after     | Live DOM     |
+| Duna Rating ring           | Hero, story step 3              | Arc Rises from zero 900 ms on ease-rise, number counts 3.12 to 3.20 with it, chip lands 120 ms after     | Live DOM     |
 | Scorekeeper                | Story step 2, coaches, Pro Tour | Four rallies tick at 1.4 s each; buttons work; stops at set point; "Live" chip only on Pro Tour          | Live DOM     |
 | Open game, "needs 2 more"  | Story step 1, clubs tile        | Two faces Rise into empty slots (Rally 120 ms), status "Needs 1 more" then "Confirmed", bar fills        | Live DOM     |
 | Club view of the same game | Clubs page                      | Same as above plus "Collected $24 to $48"                                                                | Live DOM     |
@@ -338,7 +338,7 @@ stacked and a sticky "Show N results". Tap targets 48 px minimum. Inputs 16 px.
 ### 2.12 SEO and sharing
 
 - Titles: "Duna · Beach and indoor volleyball near you" (home), "Find a game in [place] · Duna",
-  "Add a score and see your Sand Rating · Duna", "Run your volleyball club · Duna", "Duna Pro for coaches",
+  "Add a score and see your Duna Rating · Duna", "Run your volleyball club · Duna", "Duna Pro for coaches",
   "Pricing · Duna", "Pro Tour · Duna". Descriptions under 155 characters, plain.
 - JSON-LD: `Organization` + `WebSite` with `SearchAction` (target `/discover?where={q}`) on home;
   `SportsActivityLocation` for clubs and public courts (`/clubs/[slug]`, `/venues/[id]`); `SportsEvent`
@@ -357,18 +357,18 @@ stacked and a sticky "Show N results". Tap targets 48 px minimum. Inputs 16 px.
 1. Header: Crest + wordmark; Find a game, Add a score, For clubs, For coaches, Pro Tour, Pricing; "I play
    / I run a club"; Sign in; primary CTA by audience.
 2. Hero. Eyebrow "Beach and indoor volleyball". Title "Meet you at the net." Lead "Find a game tonight,
-   keep score on your phone, and watch your Sand Rating grow. Clubs and coaches run their whole week on
+   keep score on your phone, and watch your Duna Rating grow. Clubs and coaches run their whole week on
    Duna." Search card. Links "Played somewhere? Add your score", "Run a club or coach? Start free". Photo
-   with Sand Rating card: "After tonight", chip "Confirmed by both sides", ring 3.20 ▲ +0.08, stats
+   with Duna Rating card: "After tonight", chip "Confirmed by both sides", ring 3.20 ▲ +0.08, stats
    Matches 23, Won 14, Next half 3.50 (live site: the visitor's own numbers when signed in; signed-out,
    the card shows a labelled example).
 3. Rail. Label "Near [place] this week", heading "There's a game near you.", "See all N", six session
    cards (when, title, club mark and name, faces, "Needs N more", level, price).
 4. Story. Label "For players", heading "From finding a game to knowing your level." Steps:
-   "Where, when, what. Then you're in." / "Keep score with one hand." / "Get your Sand Rating." / "Watch
+   "Where, when, what. Then you're in." / "Keep score with one hand." / "Get your Duna Rating." / "Watch
    it back with your heart rate." (body copy as in the prototype).
 5. Honeypot band. "No account needed" / "Played somewhere we don't know yet?" / "Add the court and your
-   score. You'll see where your Sand Rating starts, and you can save it to your name when you're ready."
+   score. You'll see where your Duna Rating starts, and you can save it to your name when you're ready."
    Three steps; button "Add a score".
 6. Clubs chapter. Label "For clubs and coaches", heading "The same game, from the other side of the
    net.", line "Every game a player finds is a session a club ran. Bookings, payments, plans and people sit
@@ -527,7 +527,7 @@ high-resolution coach photos (beach and indoor, one portrait each, signed releas
 | SITE-6  | `/coaches` (Duna Pro) and `/apps`; owner photo slots                                                                                                                                           |
 | SITE-7  | `/pricing` with plan tables read from core, FeeCalculator, FAQ; `/run-your-club#plans` links                                                                                                   |
 | SITE-8  | Public detail pages in the new shell: club, event, venue, coach, player profile; remove misleading zero counts                                                                                 |
-| SITE-9  | `/pro` Pro Tour and team pages in the new system; `/sand-rating` (absorbs `/methodology`)                                                                                                      |
+| SITE-9  | `/pro` Pro Tour and team pages in the new system; `/duna-rating` (absorbs `/methodology`)                                                                                                      |
 | SITE-10 | SEO: titles, JSON-LD (2.12), dynamic OG templates, sitemap, Markdown companions, `/agents`, `llms.txt`, redirect map                                                                           |
 
 ## 9. Owner decisions needed

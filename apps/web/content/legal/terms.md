@@ -52,7 +52,7 @@ Our [Privacy Policy](/legal/privacy), [Consumer Health Data Privacy Policy](/leg
 - "**Duna Premium**": Duna's paid subscription for players, including Premium and Premium+.
 - "**Credits**": units issued by an Organization that you can use only with that Organization.
 - "**Content**": anything you upload, post, send, record or stream through the Service, including text, photos, video, scores and messages.
-- "**Sand Rating**": Duna's estimate of playing level, calculated from match results.
+- "**Duna Rating**": Duna's estimate of playing level, calculated from match results.
 
 ## 3. Accepting these terms
 
@@ -120,11 +120,11 @@ Our [Privacy Policy](/legal/privacy), [Consumer Health Data Privacy Policy](/leg
 
 8.4 If a price was clearly wrong because of an error, we or the Organization may cancel the Booking before it takes place and refund you in full.
 
-## 9. Sand Rating, results and public profiles
+## 9. Duna Rating, results and public profiles
 
-9.1 Duna calculates Sand Rating from match results, including results we import from public sources and tournament organizers. Sand Rating is an estimate. It is not a guarantee of skill, eligibility, selection or safety.
+9.1 Duna calculates Duna Rating from match results, including results we import from public sources and tournament organizers. Duna Rating is an estimate. It is not a guarantee of skill, eligibility, selection or safety.
 
-9.2 You may ask us to correct a result. While we review it, we may exclude the result from Sand Rating. We keep a record of where results came from and what changed.
+9.2 You may ask us to correct a result. While we review it, we may exclude the result from Duna Rating. We keep a record of where results came from and what changed.
 
 9.3 We may create an unclaimed profile for a player who appears in public results, so match histories make sense. Unclaimed profiles are private unless the player competes professionally. You may claim your profile, or ask us to correct, limit or remove it, at support@duna.coach.
 

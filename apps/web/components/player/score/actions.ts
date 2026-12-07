@@ -156,8 +156,8 @@ export async function searchResultPlayersAction(
     return found.map((person) => ({
       id: person.id,
       name: person.displayName,
-      ...(person.sandRating !== null && person.confidence !== "Provisional"
-        ? { level: person.sandRating.toFixed(1) }
+      ...(person.dunaRating !== null && person.confidence !== "Provisional"
+        ? { level: person.dunaRating.toFixed(1) }
         : {}),
       ...(person.homeMarket ? { detail: person.homeMarket } : {}),
     }));

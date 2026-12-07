@@ -237,7 +237,7 @@ export const APP_ROUTES = {
   performance: route(
     "/app/matches",
     "improve",
-    "Sand Rating and results",
+    "Duna Rating and results",
     "rating",
     "Your rating, form and recent matches",
     { rebuilt: true },
@@ -374,7 +374,7 @@ export const APP_VERBS: readonly AppVerbDefinition[] = [
     title: "Improve",
     icon: "improve",
     root: "performance",
-    summary: "Sand Rating, film, health and your profile",
+    summary: "Duna Rating, film, health and your profile",
   },
   {
     key: "connect",

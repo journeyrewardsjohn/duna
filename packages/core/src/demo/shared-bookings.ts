@@ -451,7 +451,7 @@ export function demoSharedNotices(now: Date) {
       id: id("92"),
       kind: "join-requested",
       title: "Leo Marin asked to join your match",
-      body: "Sand Rating 2.4 is outside the match's 3.0 to 4.0 range. The owner, or two players, can approve.",
+      body: "Duna Rating 2.4 is outside the match's 3.0 to 4.0 range. The owner, or two players, can approve.",
       hours: -1,
       pickupSessionId: demoSharedIds.match,
       joinRequestId: demoSharedIds.requestToDecide,

@@ -152,7 +152,7 @@ export function ProfileView({
       <section aria-labelledby="pp-rating" className="pp-split">
         <Card className="pp-rating">
           <RatingRing
-            label="Sand Rating"
+            label="Duna Rating"
             reliability={ring.reliability}
             size="card"
             value={ring.value}
@@ -160,7 +160,7 @@ export function ProfileView({
           />
           <div className="pp-rating__text">
             <h2 className="pp-h2" id="pp-rating">
-              Sand Rating
+              Duna Rating
             </h2>
             <p className="td-meta">
               {provisional

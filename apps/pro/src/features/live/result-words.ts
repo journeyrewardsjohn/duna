@@ -49,7 +49,7 @@ export function previewWords(
       ? ["This replaces the result that stands today. Both are kept."]
       : []),
     ...(preview.ratingAlreadyApplied
-      ? ["Sand Rating already moved on the earlier result. It is not reversed."]
+      ? ["Duna Rating already moved on the earlier result. It is not reversed."]
       : []),
     ...(advances.length === 0 && blocked.length === 0
       ? ["No later match changes."]

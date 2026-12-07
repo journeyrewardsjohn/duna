@@ -322,8 +322,8 @@ export function payLines(
   };
 }
 
-/** A Sand Rating as the roster shows it: "4.21", or a dash while provisional. Pure. */
-export function sandRatingText(
+/** A Duna Rating as the roster shows it: "4.21", or a dash while provisional. Pure. */
+export function dunaRatingText(
   rating: { readonly display: number; readonly confidence: string } | undefined,
 ): string {
   if (

@@ -507,7 +507,7 @@ function rowFor(
     ...(item.startsAt ? { startsAt: item.startsAt } : {}),
     ...(multiDay ? { multiDay } : {}),
     ...(timing.startMs !== undefined ? { timeZone: timing.zone } : {}),
-    ...(item.level ? { level: `Sand Rating ${item.level}` } : {}),
+    ...(item.level ? { level: `Duna Rating ${item.level}` } : {}),
     ...(priceWords(item, kind) ? { price: priceWords(item, kind) } : {}),
     ...(groupWords(item.spotsRemaining, timing.startMs, options.now)
       ? { group: groupWords(item.spotsRemaining, timing.startMs, options.now) }

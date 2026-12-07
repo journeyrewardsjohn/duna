@@ -6,7 +6,7 @@
  * It is never presented as a rating. Brand book section 4: a provisional
  * rating shows an em dash; this only says what one confirmed result would
  * do for a player who is new to Duna, and how many confirmed matches it takes
- * before a Sand Rating shows. A real rating moves only through
+ * before a Duna Rating shows. A real rating moves only through
  * `confirmMatchResult` (a player on each side confirms, nobody disputes,
  * competitive two-on-two, every player with a claimed profile).
  */

@@ -339,9 +339,9 @@ export const eventDivisionSummarySchema = z.object({
   seeding: z
     .enum([
       "first-come",
-      "sand-rating-score",
-      "sand-rating-best-8",
-      "sand-rating-ttm",
+      "duna-rating-score",
+      "duna-rating-best-8",
+      "duna-rating-ttm",
       "manual",
     ])
     .optional(),
@@ -479,9 +479,9 @@ export const eventDraftEditorSchema = z.object({
         }),
         seeding: z.enum([
           "first-come",
-          "sand-rating-score",
-          "sand-rating-best-8",
-          "sand-rating-ttm",
+          "duna-rating-score",
+          "duna-rating-best-8",
+          "duna-rating-ttm",
           "manual",
         ]),
         activeRegistrationCount: z.number().int().nonnegative(),
@@ -819,7 +819,7 @@ export const matchSummarySchema = z.object({
       teamB: z.number().min(0).max(100),
       favorite: z.enum(["A", "B", "even"]),
       outcome: z.enum(["predicted", "upset", "even"]),
-      basis: z.literal("Sand Rating"),
+      basis: z.literal("Duna Rating"),
     })
     .optional(),
   origin: z.enum(["imported", "self-reported", "live-scored"]).optional(),
@@ -827,7 +827,7 @@ export const matchSummarySchema = z.object({
   matchType: z.enum(["competitive", "friendly"]).optional(),
   teamSize: z.number().int().min(1).max(6).optional(),
   recordingMode: z.enum(["completed", "live"]).optional(),
-  ratingImpact: z.enum(["sand-rating", "history-only"]).optional(),
+  ratingImpact: z.enum(["duna-rating", "history-only"]).optional(),
   dispute: z
     .object({
       status: z.enum(["pending", "upheld", "rejected", "withdrawn"]),

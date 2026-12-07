@@ -262,7 +262,7 @@ export const publicWeb: SurfaceContract = {
         ["coaches", "/coaches"],
         ["pricing", "/pricing"],
         ["apps", "/apps"],
-        ["sand-rating", "/sand-rating"],
+        ["duna-rating", "/duna-rating"],
         ["pro", "/pro"],
       ] as const
     ).map(([folder, path]) => ({
@@ -358,7 +358,7 @@ export const publicWeb: SurfaceContract = {
       kind: "includes",
       file: "apps/web/proxy.ts",
       values: [
-        '"/methodology": "/sand-rating#method"',
+        '"/methodology": "/duna-rating#method"',
         '"/run-your-club/training": "/coaches#plan"',
         '"/apps/apple-watch": "/apps#watch"',
       ],

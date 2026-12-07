@@ -61,7 +61,7 @@ function structuredData() {
         legalName: "Beach Elite LLC",
         url: home,
         description:
-          "Duna connects beach and indoor volleyball players, clubs and coaches: find a game, keep score, get a Sand Rating, and run a club.",
+          "Duna connects beach and indoor volleyball players, clubs and coaches: find a game, keep score, get a Duna Rating, and run a club.",
       },
       {
         "@type": "WebSite",

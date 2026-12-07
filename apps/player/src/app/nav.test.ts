@@ -253,7 +253,7 @@ describe("Back goes where the person came from", () => {
       { type: "open", route: "result", targetId: "m1" },
     );
     expect(state.tab).toBe("play");
-    expect(backPlace(state, "play")).toBe("Sand Rating");
+    expect(backPlace(state, "play")).toBe("Duna Rating");
     const back = shellReducer(state, { type: "back" });
     expect(back.tab).toBe("improve");
     expect(back.stacks.improve?.key).toBe("performance");

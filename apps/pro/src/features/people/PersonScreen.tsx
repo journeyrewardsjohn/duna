@@ -5,7 +5,7 @@
  * `operator.people.household` (guardians and juniors, the guardian rule)
  * and `operator.people.notes` (notes not tied to a session).
  *
- * Order: who they are (avatar, roles, Sand Rating), the next best action,
+ * Order: who they are (avatar, roles, Duna Rating), the next best action,
  * then plan and credits, bookings, family and notes. Message, collect a
  * payment for them and add a note are one tap away. Each section has its
  * own loading, empty and error state; a failed section never hides the rest.

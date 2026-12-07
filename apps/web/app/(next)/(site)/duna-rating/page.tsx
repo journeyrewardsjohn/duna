@@ -22,12 +22,12 @@ import { LaterRatingStory } from "@/components/site/deferred";
 /** The published evidence changes when a new audited run completes. */
 export const revalidate = 3_600;
 
-const title = "Sand Rating";
+const title = "Duna Rating";
 const description =
-  "How the Sand Rating works: what moves it, why a result counts only when both sides confirm it, provisional and established ratings, and the evidence behind it.";
+  "How the Duna Rating works: what moves it, why a result counts only when both sides confirm it, provisional and established ratings, and the evidence behind it.";
 const ogImage = siteOgImage({
   title: "One number for your level, earned on the sand.",
-  eyebrow: "Sand Rating",
+  eyebrow: "Duna Rating",
   concept: "rating",
 });
 
@@ -35,13 +35,13 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: {
-    canonical: "/sand-rating",
-    types: { "text/markdown": "/sand-rating.md" },
+    canonical: "/duna-rating",
+    types: { "text/markdown": "/duna-rating.md" },
   },
   openGraph: {
     title: `${title} · Duna`,
     description,
-    url: "/sand-rating",
+    url: "/duna-rating",
     siteName: "Duna",
     type: "article",
     images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
@@ -63,7 +63,7 @@ async function loadLab(): Promise<RatingLab | undefined> {
     return await createPublicCaller().public.ratingLab();
   } catch (error) {
     // The method section shows its pending state; the page still renders.
-    log.warn("site.sandRating.lab.unavailable", {
+    log.warn("site.dunaRating.lab.unavailable", {
       error: error instanceof Error ? error.name : "unknown",
     });
     return undefined;
@@ -164,7 +164,7 @@ const CONFIDENCE = [
 ] as const;
 
 function structuredData() {
-  const page = absolutePublicUrl("/sand-rating");
+  const page = absolutePublicUrl("/duna-rating");
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -172,7 +172,7 @@ function structuredData() {
         "@type": "Article",
         "@id": `${page}#article`,
         url: page,
-        headline: "How the Sand Rating works",
+        headline: "How the Duna Rating works",
         description,
         inLanguage: "en-US",
         isPartOf: { "@id": `${absolutePublicUrl("/")}#website` },
@@ -180,7 +180,7 @@ function structuredData() {
         encoding: {
           "@type": "MediaObject",
           encodingFormat: "text/markdown",
-          contentUrl: absolutePublicUrl("/sand-rating.md"),
+          contentUrl: absolutePublicUrl("/duna-rating.md"),
         },
       },
       {
@@ -192,7 +192,7 @@ function structuredData() {
             name: "Duna",
             item: absolutePublicUrl("/"),
           },
-          { "@type": "ListItem", position: 2, name: "Sand Rating", item: page },
+          { "@type": "ListItem", position: 2, name: "Duna Rating", item: page },
         ],
       },
     ],
@@ -200,13 +200,13 @@ function structuredData() {
 }
 
 /**
- * Sand Rating (`/sand-rating`, absorbs `/methodology`): one example match
+ * Duna Rating (`/duna-rating`, absorbs `/methodology`): one example match
  * told with the real NetScore and RatingRing, what moves the number, what
  * "confirmed by both sides" means, provisional versus established (the
  * provisional ring shows an em dash, brand book §4), and the published
  * walk-forward evidence. Links into search and the signed-in score entry.
  */
-export default async function SandRatingPage() {
+export default async function DunaRatingPage() {
   const lab = await loadLab();
   const champion = lab?.models.find(
     (model) => model.modelId === lab.championModelId,

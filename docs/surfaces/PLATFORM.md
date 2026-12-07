@@ -11,7 +11,7 @@ runtimes; Player and Pro call the Web-hosted HTTP adapters.
 | `@duna/api`              | AppRouter, context/auth, scoped procedures, services, transactions, audit, provider adapters, workflows | UI state or client-trusted tenancy                   |
 | `@duna/db`               | Drizzle schema, Neon clients, migration/seed entry points                                               | Product authorization or route behavior              |
 | `@duna/core`             | Domain types, eligibility, ledger/wallet primitives, trust, reporting, i18n, fixtures                   | Network, database, clock-driven side effects         |
-| `@duna/rating`           | Deterministic Sand Rating and evaluation math                                                           | Database reads, active configuration, identity merge |
+| `@duna/rating`           | Deterministic Duna Rating and evaluation math                                                           | Database reads, active configuration, identity merge |
 | `@duna/league-engine`    | Scoring, standings, brackets                                                                            | Persistence or authoritative-device selection        |
 | `@duna/scheduling`       | Availability and tournament scheduling                                                                  | Calendar provider calls or publication               |
 | `@duna/pricing`          | Deterministic fee/order calculations                                                                    | Stripe calls, plan entitlement, custody              |

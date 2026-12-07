@@ -57,7 +57,7 @@ function TeamCard({
                   </b>
                 </span>
                 <span className="pub-row__fig">
-                  <small>Sand Rating</small>
+                  <small>Duna Rating</small>
                   <span className="td-num">
                     {rating !== undefined ? rating.toFixed(2) : "Pending"}
                   </span>
@@ -90,7 +90,7 @@ function TeamCard({
  * A professional match (`/events/[slug]/match/[matchSlug]/[matchId]`),
  * presented like a Duna Live match: the teams as the headline beside the
  * scoreboard on Night court (kept current from the official feed while the
- * match is in play), the box score, the players, the Sand Rating forecast,
+ * match is in play), the box score, the players, the Duna Rating forecast,
  * the crowd market, head-to-head, where to watch, film and the public
  * conversation.
  */
@@ -168,7 +168,7 @@ export function ProMatchView({
               </li>
             </ul>
             <p className="site-lead">
-              Official set-by-set scoring, the box score and Sand Rating context
+              Official set-by-set scoring, the box score and Duna Rating context
               for {event.name}.
             </p>
             <div className="site-actions">
@@ -203,14 +203,14 @@ export function ProMatchView({
         id="forecast-title"
         lead={
           prediction.outcome === "upset"
-            ? "An upset: the result went against the Sand Rating favourite."
+            ? "An upset: the result went against the Duna Rating favourite."
             : prediction.outcome === "predicted"
-              ? "The result matched the Sand Rating favourite."
-              : prediction.basis === "SandRating"
-                ? "From the latest mapped Duna Sand Ratings. A forecast, not a guarantee."
+              ? "The result matched the Duna Rating favourite."
+              : prediction.basis === "DunaRating"
+                ? "From the latest mapped Duna Ratings. A forecast, not a guarantee."
                 : "Both teams have an even prior: their mapped rating data is incomplete."
         }
-        title="The Sand Rating forecast"
+        title="The Duna Rating forecast"
       >
         <ul className="pro-forecast">
           {(

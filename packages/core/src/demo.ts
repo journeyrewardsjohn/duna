@@ -201,7 +201,7 @@ export const demoEvents: readonly EventSummary[] = [
         description:
           "The strongest available field with no rating ceiling and a seeded championship bracket.",
         discipline: "beach-2s",
-        ratingBasis: "sand-rating-best-8",
+        ratingBasis: "duna-rating-best-8",
         price: { amountMinor: 9600, currency: "USD" },
         teamPrice: { amountMinor: 9600, currency: "USD" },
         playerPrice: { amountMinor: 4800, currency: "USD" },
@@ -222,7 +222,7 @@ export const demoEvents: readonly EventSummary[] = [
           format: "full",
           teamsAdvancing: 2,
         },
-        seeding: "sand-rating-best-8",
+        seeding: "duna-rating-best-8",
       },
       {
         id: "20000000-0000-4000-8000-000000000002",
@@ -230,7 +230,7 @@ export const demoEvents: readonly EventSummary[] = [
         description:
           "Fast, competitive doubles for established teams below the Open rating band.",
         discipline: "beach-2s",
-        ratingBasis: "sand-rating-score",
+        ratingBasis: "duna-rating-score",
         price: { amountMinor: 7600, currency: "USD" },
         teamPrice: { amountMinor: 7600, currency: "USD" },
         playerPrice: { amountMinor: 3800, currency: "USD" },
@@ -252,7 +252,7 @@ export const demoEvents: readonly EventSummary[] = [
           format: "olympic-crossover",
           teamsAdvancing: 2,
         },
-        seeding: "sand-rating-score",
+        seeding: "duna-rating-score",
       },
     ],
     tickets: [
@@ -406,7 +406,7 @@ export const demoEvents: readonly EventSummary[] = [
     shortSummary:
       "Eight Monday nights of balanced co-ed 4s, persistent teams, standings, and live scoring.",
     description:
-      "Join as a full team or let Duna balance the field using Sand Rating. Each Monday includes pool play, a featured match, and standings that carry through the full season.",
+      "Join as a full team or let Duna balance the field using Duna Rating. Each Monday includes pool play, a featured match, and standings that carry through the full season.",
     startsAt: "2026-08-04T01:00:00.000Z",
     endsAt: "2026-08-04T04:00:00.000Z",
     timezone: "America/Los_Angeles",
@@ -427,7 +427,7 @@ export const demoEvents: readonly EventSummary[] = [
         description:
           "Eight-week co-ed season with stable teams, weekly standings, and approved substitutes.",
         discipline: "beach-4s",
-        ratingBasis: "sand-rating-ttm",
+        ratingBasis: "duna-rating-ttm",
         price: { amountMinor: 48000, currency: "USD" },
         teamPrice: { amountMinor: 192000, currency: "USD" },
         playerPrice: { amountMinor: 48000, currency: "USD" },
@@ -449,7 +449,7 @@ export const demoEvents: readonly EventSummary[] = [
           format: "full",
           teamsAdvancing: 2,
         },
-        seeding: "sand-rating-ttm",
+        seeding: "duna-rating-ttm",
       },
     ],
     policies: [
@@ -637,7 +637,7 @@ export const demoWalletEntries: readonly WalletEntry[] = [
 ];
 
 export const playerMetrics: readonly Metric[] = [
-  { label: "Sand Rating", value: "4.62", change: "+0.08", trend: "up" },
+  { label: "Duna Rating", value: "4.62", change: "+0.08", trend: "up" },
   { label: "South Bay rank", value: "#42", change: "Top 9%", trend: "up" },
   { label: "Verified matches", value: "84", change: "7 this month" },
   { label: "Wallet", value: "$184.00", change: "Available" },

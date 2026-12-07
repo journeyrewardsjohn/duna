@@ -220,7 +220,7 @@ describe("refusals", () => {
     expect(serverMessage("nope", "Try again.")).toBe("Try again.");
   });
   it("offers Request to join only when the server's error says so", () => {
-    expect(canRequestToJoin(new Error("A 3.00 minimum Sand Rating"))).toBe(
+    expect(canRequestToJoin(new Error("A 3.00 minimum Duna Rating"))).toBe(
       false,
     );
     expect(canRequestToJoin({ data: { canRequestToJoin: true } })).toBe(true);
@@ -280,12 +280,12 @@ describe("an open match's court", () => {
 describe("join requests", () => {
   const requests = () =>
     demoJoinRequests(now) as unknown as readonly JoinRequest[];
-  it("shows the tally while waiting and Sand Rating as two words", () => {
+  it("shows the tally while waiting and Duna Rating as two words", () => {
     const request = requests()[0]!;
     const view = requestView(request);
     expect(view.status.word).toBe(request.tally);
     expect(view.outcome).toBe("waiting");
-    expect(view.meta).toContain("Sand Rating");
+    expect(view.meta).toContain("Duna Rating");
   });
   it("is kind about a decline and clear about an approval", () => {
     const request = requests()[0]!;
