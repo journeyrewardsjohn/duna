@@ -196,3 +196,43 @@ export function dunaRatingStartingRange(answers: DunaRatingStartingAnswers): {
     high: round2(Math.min(8, prior.display + half)),
   };
 }
+
+/**
+ * How the Duna Rating works, in plain words. Served by the MCP
+ * `get_rating_methodology` tool and summarised on the public rating page.
+ */
+export const dunaRatingMethodology = {
+  version: "duna-rating-2.0",
+  scale:
+    "One number from 1 to 8 for beach doubles. About 1–2 is new to the game, 2–3 pickup, 3–4 local tournaments, 4–6 collegiate, and 6 and above professional. The best players in the world sit near 7–8.",
+  sections: [
+    {
+      heading: "Where you start",
+      body: "Before any result, a rating starts from the level you compete at: elite professional 7, professional tour 6.5, semi-pro or national tour 6, collegiate about 5, local tournaments about 3.5, pickup about 2.5, new about 1.5. A start is a best guess with wide uncertainty, not a result.",
+    },
+    {
+      heading: "Verified results set the level",
+      body: "Imported tournament results carry the level of the event they were played at (for example an Elite16 or AVP main draw is elite, a qualifier one step lower). Players first enter at that level, and the ratings then spread out by results, so the top of the world is earned from matches, not assigned.",
+    },
+    {
+      heading: "A floor for verified competition",
+      body: "Someone who has played verified competition at a level cannot fall below that level's floor: 6.0 after a professional main draw, 5.5 after professional qualifiers, 5.0 at semi-pro, 4.0 at college. What a player says about themselves sets only the starting point, never a floor, until a linked professional profile verifies it.",
+    },
+    {
+      heading: "Every match is evidence",
+      body: "Each confirmed match compares the result with what the ratings expected, using the score as well as the win, the weaker partner's share of the team, and how many times the same teams met recently.",
+    },
+    {
+      heading: "How sure we are",
+      body: "Every rating carries its uncertainty. Early matches move a rating a lot; it settles as confirmed results grow, shown as Provisional, Developing, Reliable or Locked with the number of confirmed results. A settled rating can gain at most 0.35 in a week; a provisional one is free to find its level.",
+    },
+    {
+      heading: "Corrections",
+      body: "A result counts once both sides confirm it or it comes from a verified source. If a result is disputed or corrected later, every rating is replayed from the corrected history and everyone involved is told how their rating moved.",
+    },
+    {
+      heading: "Tested before it ships",
+      body: "Every change to the model is checked by a walk-forward backtest that predicts each match before learning from it. A new model must predict at least as well as the one it replaces.",
+    },
+  ],
+} as const;

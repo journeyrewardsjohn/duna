@@ -1044,6 +1044,13 @@
       "when": 1796645104784,
       "tag": "0148_rating_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1796646373990,
+      "tag": "0149_duna_rating_calibration",
+      "breakpoints": true
     }
   ]
 }

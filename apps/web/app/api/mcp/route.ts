@@ -4,6 +4,7 @@ import {
   createCaller,
   type ApiContext,
 } from "@duna/api";
+import { dunaRatingMethodology } from "@duna/core/volleyball/duna-rating";
 import {
   renderAgentsGuide,
   renderCoachMarkdown,
@@ -209,9 +210,9 @@ const publicTools: readonly ToolDefinition[] = [
   },
   {
     name: "get_rating_methodology",
-    title: "Get Sand Rating evidence",
+    title: "Get Duna Rating methodology and evidence",
     description:
-      "Return the current walk-forward methodology version, matches processed, model comparison metrics, calibration, and learning curves.",
+      "Explain how the Duna Rating works (level priors, verified floors, uncertainty, corrections) and return the walk-forward backtest: matches processed, model comparison metrics, calibration, and learning curves.",
     inputSchema: objectSchema({}),
     annotations: { readOnlyHint: true, destructiveHint: false },
   },
@@ -505,6 +506,93 @@ const adminTools: readonly ToolDefinition[] = [
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
   {
+    name: "find_matches",
+    title: "Find matches",
+    description:
+      "Find matches by match id or a player's name, newest first, with teams, set scores, status and whether a Super Admin already corrected them.",
+    inputSchema: objectSchema(
+      {
+        query: { type: "string", minLength: 2, maxLength: 100 },
+        limit: { type: "integer", minimum: 1, maximum: 50, default: 20 },
+      },
+      ["query"],
+    ),
+    annotations: { readOnlyHint: true, destructiveHint: false },
+  },
+  {
+    name: "preview_match_result_edit",
+    title: "Preview a match result edit",
+    description:
+      "Show how changing or voiding a match result would move each participant's Duna Rating. Writes nothing. Run this and show the person the effect before editing.",
+    inputSchema: objectSchema(
+      {
+        matchId: { type: "string", format: "uuid" },
+        action: { type: "string", enum: ["edit", "void"] },
+        sets: {
+          type: "array",
+          minItems: 1,
+          maxItems: 5,
+          description: "Team A's points first, set by set (edit only).",
+          items: objectSchema(
+            {
+              a: { type: "integer", minimum: 0, maximum: 99 },
+              b: { type: "integer", minimum: 0, maximum: 99 },
+            },
+            ["a", "b"],
+          ),
+        },
+      },
+      ["matchId", "action"],
+    ),
+    annotations: { readOnlyHint: true, destructiveHint: false },
+  },
+  {
+    name: "edit_match_result",
+    title: "Change a match result",
+    description:
+      "Super Admin: change the score of any match, even a confirmed one (for example after a dispute in support). Audited with the before and after, replays every Duna Rating, and notifies every participant (and a junior's guardians) by in-app message and push. Confirm with the person first. A Duna Live tournament match goes through the event's corrections so its bracket stays consistent.",
+    inputSchema: objectSchema(
+      {
+        matchId: { type: "string", format: "uuid" },
+        sets: {
+          type: "array",
+          minItems: 1,
+          maxItems: 5,
+          description: "Team A's points first, set by set.",
+          items: objectSchema(
+            {
+              a: { type: "integer", minimum: 0, maximum: 99 },
+              b: { type: "integer", minimum: 0, maximum: 99 },
+            },
+            ["a", "b"],
+          ),
+        },
+        winner: { type: "string", enum: ["A", "B"] },
+        reason: { type: "string", minLength: 8, maxLength: 1000 },
+        idempotencyKey: { type: "string", minLength: 8, maxLength: 128 },
+        notify: { type: "boolean", default: true },
+      },
+      ["matchId", "sets", "reason", "idempotencyKey"],
+    ),
+    annotations: { readOnlyHint: false, destructiveHint: true },
+  },
+  {
+    name: "void_match_result",
+    title: "Void a match",
+    description:
+      "Super Admin: record that a match did not happen. It leaves every record and rating, the ratings are replayed, and every participant is told. Confirm with the person first.",
+    inputSchema: objectSchema(
+      {
+        matchId: { type: "string", format: "uuid" },
+        reason: { type: "string", minLength: 8, maxLength: 1000 },
+        idempotencyKey: { type: "string", minLength: 8, maxLength: 128 },
+        notify: { type: "boolean", default: true },
+      },
+      ["matchId", "reason", "idempotencyKey"],
+    ),
+    annotations: { readOnlyHint: false, destructiveHint: true },
+  },
+  {
     name: "run_rating_backtest",
     title: "Run the Sand Rating model challenge",
     description:
@@ -529,6 +617,22 @@ function stringArgument(
   if (typeof value === "string" && value.trim()) return value.trim();
   if (required) throw new Error(`${name} is required`);
   return undefined;
+}
+
+function setScoresArgument(
+  args: Record<string, unknown>,
+): { a: number; b: number }[] {
+  const sets = Array.isArray(args.sets) ? args.sets : [];
+  const parsed = sets.flatMap((entry) => {
+    const set = asObject(entry);
+    return Number.isInteger(set.a) && Number.isInteger(set.b)
+      ? [{ a: set.a as number, b: set.b as number }]
+      : [];
+  });
+  if (parsed.length === 0 || parsed.length !== sets.length) {
+    throw new Error("sets must be a list of { a, b } whole-number scores");
+  }
+  return parsed;
 }
 
 function numberArgument(
@@ -912,6 +1016,7 @@ async function callTool(input: {
     case "get_rating_methodology": {
       const lab = await caller.public.ratingLab();
       return {
+        methodology: dunaRatingMethodology,
         lab,
         methodologyUrl: `${origin}/methodology`,
         markdownUrl: `${origin}/methodology.md`,
@@ -1075,6 +1180,41 @@ async function callTool(input: {
         decision: stringArgument(input.args, "decision")! as
           "upheld" | "rejected",
         resolutionNotes: stringArgument(input.args, "resolutionNotes")!,
+      });
+    case "find_matches":
+      return caller.admin.matches.find({
+        query: stringArgument(input.args, "query")!,
+        limit: Math.min(50, Math.max(1, limit || 20)),
+      });
+    case "preview_match_result_edit": {
+      const matchId = stringArgument(input.args, "matchId")!;
+      return stringArgument(input.args, "action") === "void"
+        ? caller.admin.matches.previewEdit({
+            matchId,
+            change: { kind: "void" },
+          })
+        : caller.admin.matches.previewEdit({
+            matchId,
+            change: { kind: "edit", sets: setScoresArgument(input.args) },
+          });
+    }
+    case "edit_match_result": {
+      const winner = stringArgument(input.args, "winner", false);
+      return caller.admin.matches.editResult({
+        matchId: stringArgument(input.args, "matchId")!,
+        sets: setScoresArgument(input.args),
+        ...(winner === "A" || winner === "B" ? { winner } : {}),
+        reason: stringArgument(input.args, "reason")!,
+        idempotencyKey: stringArgument(input.args, "idempotencyKey")!,
+        notify: input.args.notify !== false,
+      });
+    }
+    case "void_match_result":
+      return caller.admin.matches.voidResult({
+        matchId: stringArgument(input.args, "matchId")!,
+        reason: stringArgument(input.args, "reason")!,
+        idempotencyKey: stringArgument(input.args, "idempotencyKey")!,
+        notify: input.args.notify !== false,
       });
     case "run_rating_backtest":
       return caller.admin.evaluateRating();
