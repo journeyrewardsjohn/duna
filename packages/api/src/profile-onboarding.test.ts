@@ -30,7 +30,7 @@ describe("inferPlayingExperienceNarrative", () => {
         "Recreational beach player for 3 years. I have never played indoor.",
       ),
     ).toMatchObject({
-      playingExperience: "amateur",
+      playingExperience: "pickup",
       playedIndoorPrior: false,
       yearsPlaying: 3,
       confidence: "high",

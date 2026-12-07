@@ -291,7 +291,8 @@ export async function updatePlayingProfileAction(input: {
   legalMiddleName?: string;
   legalFamilyName: string;
   heightMillimeters?: number;
-  playingExperience: "amateur" | "high-school" | "collegiate" | "professional";
+  playingExperience:
+    "pickup" | "local-tournaments" | "collegiate" | "professional";
   playedIndoorPrior: boolean;
   yearsPlaying: number;
   collegeName?: string;

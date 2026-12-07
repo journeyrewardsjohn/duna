@@ -38,12 +38,13 @@ import {
 import type { PlayerSettingsData } from "../api-types";
 import { settled } from "./sections-a";
 
-type Experience = "amateur" | "high-school" | "collegiate" | "professional";
+type Experience =
+  "pickup" | "local-tournaments" | "collegiate" | "professional";
 
 const LEVELS = [
-  { value: "amateur", label: "Recreational or amateur" },
-  { value: "high-school", label: "High school" },
-  { value: "collegiate", label: "College" },
+  { value: "pickup", label: "Pickup only" },
+  { value: "local-tournaments", label: "Local tournaments" },
+  { value: "collegiate", label: "Collegiate" },
   { value: "professional", label: "Professional" },
 ] as const;
 
@@ -230,7 +231,7 @@ export function PlayingProfileForm({
         : null,
     playingExperience: (self && profile.playingExperience !== "not-set"
       ? profile.playingExperience
-      : "amateur") as Experience,
+      : "pickup") as Experience,
     playedIndoorPrior: (self ? profile.playedIndoorPrior : undefined) ?? false,
     yearsPlaying: (self ? profile.yearsPlaying : undefined) ?? 0,
     collegeName: (self ? profile.collegeName : undefined) ?? "",

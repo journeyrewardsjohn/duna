@@ -118,7 +118,11 @@ export interface PlayerSettings {
     readonly legalFamilyName?: string;
     readonly heightMillimeters?: number;
     readonly playingExperience:
-      "not-set" | "amateur" | "high-school" | "collegiate" | "professional";
+      | "not-set"
+      | "pickup"
+      | "local-tournaments"
+      | "collegiate"
+      | "professional";
     readonly playedIndoorPrior?: boolean;
     readonly yearsPlaying?: number;
     readonly collegeName?: string;

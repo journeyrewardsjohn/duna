@@ -17,8 +17,16 @@ import {
   GUARDIAN_CONSENT_DISCLOSURE_VERSION,
 } from "./identity";
 
+/** "At what level do you compete?" — the Duna Rating onboarding answer. */
 export type PlayingExperience =
-  "amateur" | "high-school" | "collegiate" | "professional";
+  "pickup" | "local-tournaments" | "collegiate" | "professional";
+
+const playingExperienceWords: Record<PlayingExperience, string> = {
+  pickup: "pickup",
+  "local-tournaments": "local tournaments",
+  collegiate: "college",
+  professional: "professional",
+};
 
 export class ProfileOnboardingError extends Error {
   constructor(
@@ -231,10 +239,12 @@ export function inferPlayingExperienceNarrative(
       ? "professional"
       : /\b(college|collegiate|ncaa|university)\b/.test(normalized)
         ? "collegiate"
-        : /\b(high school|varsity|junior varsity|\bjv\b)\b/.test(normalized)
-          ? "high-school"
-          : /\b(amateur|recreational|rec league|pickup|club)\b/.test(normalized)
-            ? "amateur"
+        : /\b(tournaments?|high school|varsity|junior varsity|jv|club|amateur)\b/.test(
+              normalized,
+            )
+          ? "local-tournaments"
+          : /\b(recreational|rec|pickup|pick-up|casual)\b/.test(normalized)
+            ? "pickup"
             : undefined;
   const negativeIndoor =
     /\b(never|have not|haven't|did not|didn't|no)\b[^.]{0,28}\bindoor\b/.test(
@@ -307,7 +317,7 @@ export function inferPlayingExperienceNarrative(
   ].filter((value) => value !== undefined).length;
   const learnedFacts = [
     playingExperience
-      ? `Highest playing level: ${playingExperience.replace("-", " ")}`
+      ? `Competes at: ${playingExperienceWords[playingExperience]}`
       : undefined,
     playedIndoorPrior === undefined
       ? undefined
@@ -345,7 +355,7 @@ export function inferPlayingExperienceNarrative(
 
 const playingProfileSynthesisSchema = z.object({
   playingExperience: z
-    .enum(["amateur", "high-school", "collegiate", "professional"])
+    .enum(["pickup", "local-tournaments", "collegiate", "professional"])
     .nullable(),
   playedIndoorPrior: z.boolean().nullable(),
   yearsPlaying: z.number().int().min(0).max(100).nullable(),
@@ -394,7 +404,7 @@ export async function synthesizePlayingExperienceNarrative(
             content: [
               {
                 type: "input_text",
-                text: "Extract a draft volleyball player profile from the user's own words. Never invent facts. Use null for anything not explicitly stated or safely implied. Collegiate includes college club, junior college, NAIA, or NCAA. Professional requires explicit professional, federation, AVP, FIVB, world-tour, paid, or ranked-pro experience. Convert clearly stated height to millimeters. collegeName is only the named college or university. learnedFacts must be short, friendly statements shown to the user. missingFields lists facts that still need to be asked. The result is a draft and must never claim it was saved.",
+                text: "Extract a draft volleyball player profile from the user's own words. Never invent facts. Use null for anything not explicitly stated or safely implied. playingExperience is the level they compete at: pickup (casual games only), local-tournaments (local or club tournaments, high school or amateur leagues), collegiate (college club, junior college, NAIA, or NCAA), or professional. Professional requires explicit professional, federation, AVP, FIVB, world-tour, paid, or ranked-pro experience. Convert clearly stated height to millimeters. collegeName is only the named college or university. learnedFacts must be short, friendly statements shown to the user. missingFields lists facts that still need to be asked. The result is a draft and must never claim it was saved.",
               },
             ],
           },
@@ -417,8 +427,8 @@ export async function synthesizePlayingExperienceNarrative(
                     {
                       type: "string",
                       enum: [
-                        "amateur",
-                        "high-school",
+                        "pickup",
+                        "local-tournaments",
                         "collegiate",
                         "professional",
                       ],

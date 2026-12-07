@@ -36,7 +36,7 @@ export interface DemoRosterPerson {
   /** Sand Rating display (1–8); juniors have none yet. */
   readonly rating?: number;
   readonly yearsPlaying: number;
-  readonly experience: "amateur" | "high-school" | "collegiate";
+  readonly experience: "pickup" | "local-tournaments" | "collegiate";
   /** Days since joining the club. */
   readonly joinedDaysAgo: number;
   /** Household name and the key of its guardian. */
@@ -76,9 +76,9 @@ function person(role: DemoRole, row: Row): DemoRosterPerson {
     experience:
       (rating ?? 0) >= 6
         ? "collegiate"
-        : role === "teen" || (rating ?? 0) >= 4.5
-          ? "high-school"
-          : "amateur",
+        : role === "teen" || (rating ?? 0) >= 3.5
+          ? "local-tournaments"
+          : "pickup",
     joinedDaysAgo,
     ...extra,
   };
