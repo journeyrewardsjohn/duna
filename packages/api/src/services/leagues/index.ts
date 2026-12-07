@@ -34,6 +34,7 @@ export {
   mySeasons,
   publicClubSeasons,
   publicSeason,
+  seasonForLegacyEvent,
 } from "./reads";
 export {
   seedDemoLeagueSeasons,

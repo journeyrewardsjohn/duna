@@ -172,6 +172,24 @@ export const APP_ROUTES = {
     { listed: false, rebuilt: true },
   ),
 
+  // League seasons: this week's match, the schedule, the table, the team.
+  leagues: route(
+    "/app/leagues",
+    "play",
+    "My leagues",
+    "league",
+    "This week's match, the schedule and the table",
+    { rebuilt: true },
+  ),
+  league: route(
+    "/app/leagues/[seasonId]",
+    "play",
+    "My league",
+    "league",
+    "Your team, your matches and the standings",
+    { listed: false, rebuilt: true },
+  ),
+
   // Tryouts and teams (TEAMS-WEB): sign up, open the result, meet the team.
   teams: route(
     "/app/teams",

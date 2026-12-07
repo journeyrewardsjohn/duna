@@ -333,6 +333,19 @@ export const leaguesPlayerRouter = router({
 });
 
 export const leaguesPublicRouter = router({
+  /** A retired single-session league's event address → its season. */
+  legacy: publicProcedure
+    .input(z.object({ sessionSlug: z.string().min(1).max(96) }))
+    .output(
+      z
+        .object({ organizationSlug: z.string(), seasonSlug: z.string() })
+        .nullable(),
+    )
+    .query(async ({ input }) => {
+      if (usesDemoData()) return null;
+      return service.seasonForLegacyEvent(input.sessionSlug);
+    }),
+
   clubSeasons: publicProcedure
     .input(leaguePublicClubInputSchema)
     .output(leaguePublicClubSeasonsSchema)
