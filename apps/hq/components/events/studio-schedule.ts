@@ -112,7 +112,7 @@ const clock = (ms: number, withDay: boolean) =>
 
 export type SchedulePreview =
   | {
-      readonly state: "league" | "no-courts" | "no-hours" | "no-matches";
+      readonly state: "no-courts" | "no-hours" | "no-matches";
       readonly words: string;
     }
   | {
@@ -182,13 +182,6 @@ export function schedulePreview(input: {
   readonly restMinutes?: number;
 }): SchedulePreview {
   const { draft } = input;
-  if (draft.kind === "league") {
-    return {
-      state: "league",
-      words:
-        "A league's matches are scheduled night by night once teams are in.",
-    };
-  }
   const courts = courtsInPlay(draft, input.venues);
   if (courts.length === 0) {
     return {

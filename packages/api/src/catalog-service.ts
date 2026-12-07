@@ -130,6 +130,7 @@ import {
   loadBookingAvailability,
 } from "./services/team-availability";
 import { resolveCatalogTaxCode } from "./tax-policy";
+import { notLeagueOffer } from "./services/leagues/offer";
 
 type CatalogItemType = OperatorWorkspace["catalog"][number]["type"];
 type CatalogItemSubtype = string;
@@ -521,7 +522,9 @@ export async function loadOperatorCommerceWorkspace(
     database
       .select()
       .from(catalogItems)
-      .where(eq(catalogItems.organizationId, organizationId))
+      .where(
+        and(eq(catalogItems.organizationId, organizationId), notLeagueOffer()),
+      )
       .orderBy(asc(catalogItems.type), asc(catalogItems.title))
       .limit(1_000),
     database
@@ -1923,6 +1926,7 @@ export async function loadPublicOrganizationStorefront(
           eq(catalogItems.organizationId, organization.id),
           eq(catalogItems.status, "active"),
           inArray(catalogItems.visibility, ["public", "members"]),
+          notLeagueOffer(),
         ),
       )
       .orderBy(asc(catalogItems.type), asc(catalogItems.title)),

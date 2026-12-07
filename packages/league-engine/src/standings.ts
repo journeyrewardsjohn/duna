@@ -97,7 +97,9 @@ export function computeStandings(input: {
       tablePoints: 0,
     });
   }
-  const headToHead = new Map<string, string>();
+  // Every decided meeting, kept so head-to-head can be read among the teams
+  // that are actually tied (a season's teams can meet more than once).
+  const meetings: { readonly winner: string; readonly loser: string }[] = [];
   for (const match of input.matches) {
     if (match.byeFor) {
       const row = rows.get(match.byeFor);
@@ -143,9 +145,22 @@ export function computeStandings(input: {
         forfeiting.tablePoints += awards.forfeitPenalty;
       }
     }
-    headToHead.set(
-      [match.teamAId, match.teamBId].sort().join(":"),
-      winner.teamId,
+    meetings.push({ winner: winner.teamId, loser: loser.teamId });
+  }
+
+  // Head-to-head is a mini-table: wins against the other teams on the same
+  // table points. With two teams tied it is their own meetings; with three
+  // or more it does not depend on the order the sort compares them in.
+  const tiedGroup = new Map<string, number>();
+  for (const row of rows.values()) tiedGroup.set(row.teamId, row.tablePoints);
+  const headToHeadWins = new Map<string, number>();
+  for (const meeting of meetings) {
+    if (tiedGroup.get(meeting.winner) !== tiedGroup.get(meeting.loser)) {
+      continue;
+    }
+    headToHeadWins.set(
+      meeting.winner,
+      (headToHeadWins.get(meeting.winner) ?? 0) + 1,
     );
   }
 
@@ -159,14 +174,11 @@ export function computeStandings(input: {
     for (const tiebreaker of input.tiebreakers) {
       let comparison = 0;
       switch (tiebreaker) {
-        case "head-to-head": {
-          const winner = headToHead.get(
-            [left.teamId, right.teamId].sort().join(":"),
-          );
+        case "head-to-head":
           comparison =
-            winner === left.teamId ? -1 : winner === right.teamId ? 1 : 0;
+            (headToHeadWins.get(right.teamId) ?? 0) -
+            (headToHeadWins.get(left.teamId) ?? 0);
           break;
-        }
         case "set-ratio":
           comparison =
             ratio(right.setsFor, right.setsAgainst) -

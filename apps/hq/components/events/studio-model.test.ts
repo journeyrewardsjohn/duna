@@ -80,15 +80,15 @@ describe("a new event", () => {
 
   it("takes the public site's starter, cleaned, and an address instead of a place", () => {
     const prefill = prefillFrom({
-      type: "league",
-      title: "  Hermosa   Moonlight League ",
+      type: "tournament",
+      title: "  Hermosa   Moonlight Open ",
       summary: "Six weeks of balanced teams.",
       venue: "Hermosa Beach",
       starts: "2027-01-08T18:30",
     });
     expect(prefill).toEqual({
-      kind: "league",
-      title: "Hermosa Moonlight League",
+      kind: "tournament",
+      title: "Hermosa Moonlight Open",
       summary: "Six weeks of balanced teams.",
       venue: "Hermosa Beach",
       starts: "2027-01-08T18:30",
@@ -100,8 +100,8 @@ describe("a new event", () => {
       timeZone: "America/Los_Angeles",
       nowMs: now,
     });
-    expect(draft.kind).toBe("league");
-    expect(draft.title).toBe("Hermosa Moonlight League");
+    expect(draft.kind).toBe("tournament");
+    expect(draft.title).toBe("Hermosa Moonlight Open");
     expect(draft.location).toMatchObject({
       mode: "address",
       venueName: "Hermosa Beach",
@@ -138,12 +138,11 @@ describe("what each step still needs", () => {
     ).toEqual([]);
   });
 
-  it("checks dates, ranges, pools, tickets, waivers and league nights", () => {
+  it("checks dates, ranges, pools, tickets, waivers", () => {
     const draft = filled();
     const division = draft.divisions[0]!;
     const open = problems({
       ...draft,
-      kind: "league",
       endsAt: draft.startsAt,
       registrationClosesAt: "2026-12-13T08:00",
       divisions: [
@@ -180,7 +179,6 @@ describe("what each step still needs", () => {
           requireFullScroll: true,
         },
       ],
-      recurrence: { ...draft.recurrence, days: [] },
     }).map((problem) => problem.field);
     // In the order of the steps: divisions, spectators, where and when,
     // registration.
@@ -191,7 +189,6 @@ describe("what each step still needs", () => {
       "tickets.0.price",
       "tickets.0.channels",
       "endsAt",
-      "recurrence",
       "policies.0",
       "registrationClosesAt",
     ]);
@@ -233,9 +230,8 @@ describe("what is sent to Duna", () => {
     expect(payload.divisions[0]).not.toHaveProperty("id");
   });
 
-  it("keeps a league's nights and reads every waiver to the end", () => {
+  it("reads every waiver to the end", () => {
     const draft = filled({
-      kind: "league",
       policies: [
         {
           id: "p",
@@ -248,9 +244,6 @@ describe("what is sent to Duna", () => {
       ],
     });
     const payload = toPayload(draft, context);
-    expect(payload.recurrence?.days).toEqual([
-      { day: "monday", startsAt: "18:00", endsAt: "21:00" },
-    ]);
     expect(payload.policies[0]!.requireFullScroll).toBe(true);
   });
 
@@ -402,8 +395,7 @@ const editor: DraftEditorLike = {
 
 describe("an event already saved", () => {
   it("opens as published, with its fees protected and its kind locked", () => {
-    const fallback = filled();
-    const draft = draftFromEditor(editor, fallback);
+    const draft = draftFromEditor(editor);
     expect(isPublished(draft)).toBe(true);
     expect(draft.kindLocked).toBe(true);
     expect(draft.paidRegistrations).toBe(5);

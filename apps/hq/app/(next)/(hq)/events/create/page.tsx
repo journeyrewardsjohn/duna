@@ -1,6 +1,6 @@
 import { Button, ErrorState, NotConfigured } from "@duna/ui/tideline";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { EventScreen, eventPage } from "@/components/events/event-screen";
 import { EventStudio } from "@/components/events/event-studio";
 import { loadStudio } from "@/components/events/events-data";
@@ -18,7 +18,7 @@ import { AccessDeniedState } from "@/lib/access-state";
 
 export const metadata: Metadata = {
   title: "Event setup",
-  description: "Create or edit a tournament or league in six steps.",
+  description: "Create or edit a tournament in six steps.",
 };
 
 /**
@@ -41,11 +41,18 @@ export default async function EventStudioPage({
   }>;
 }) {
   const query = await searchParams;
+  if (query.type === "league") {
+    // Leagues are seasons now: the starter's name and summary carry over.
+    const carry = new URLSearchParams();
+    if (query.title) carry.set("title", query.title.slice(0, 120));
+    if (query.summary) carry.set("summary", query.summary.slice(0, 600));
+    const search = carry.toString();
+    redirect(`/events/leagues/create${search ? `?${search}` : ""}`);
+  }
   const session = await getHqSession();
   if (session.access !== "operator") return null; // the shell says why
   const draftId = isUuid(query.draft) ? query.draft : undefined;
   const prefill = prefillFrom(query);
-  const noun = prefill.kind === "league" ? "league" : "event";
   const ask = (
     <ShellPage
       askLabel="Event studio"
@@ -54,7 +61,7 @@ export default async function EventStudioPage({
         "What should our entry fees be, based on our last events?",
         "Which courts are free on Saturday mornings?",
       ]}
-      crumb={draftId ? undefined : `Create ${noun}`}
+      crumb={draftId ? undefined : "Create event"}
     />
   );
   const load = await loadStudio(draftId);
@@ -124,7 +131,7 @@ export default async function EventStudioPage({
       >
         <EventStudio
           context={load.context}
-          initial={draftFromEditor(load.editor, fresh)}
+          initial={draftFromEditor(load.editor)}
           key={load.editor.id}
           startWith="form"
         />
@@ -137,7 +144,7 @@ export default async function EventStudioPage({
       <PageHeader
         back={{ href: "/events", label: "Events" }}
         description="Describe it and let Duna draft it, or fill it in yourself. It stays private until you publish."
-        title={`Create ${noun}`}
+        title="Create event"
       />
       <EventStudio
         context={load.context}

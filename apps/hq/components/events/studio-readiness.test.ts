@@ -251,22 +251,6 @@ describe("readiness catches each missing thing, with one fix each", () => {
     expect(only(filled({ endsAt: base.startsAt })).fix!.field).toBe("endsAt");
   });
 
-  it("a league without a night, or a night that ends before it starts", () => {
-    const league = filled({ kind: "league" });
-    expect(
-      only({ ...league, recurrence: { ...league.recurrence, days: [] } }).fix,
-    ).toMatchObject({ step: "place", field: "recurrence" });
-    expect(
-      only({
-        ...league,
-        recurrence: {
-          ...league.recurrence,
-          days: [{ day: "monday", startsAt: "21:00", endsAt: "18:00" }],
-        },
-      }).fix!.field,
-    ).toBe("recurrence.monday");
-  });
-
   it("entries that close after it starts", () => {
     const item = only(filled({ registrationClosesAt: "2027-01-01T10:00" }));
     expect(item.fix).toMatchObject({

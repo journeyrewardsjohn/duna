@@ -161,11 +161,7 @@ export function DivisionsStep({
               key={template.id}
               onClick={() =>
                 add((current) =>
-                  divisionFromTemplate(
-                    current.kind,
-                    template,
-                    current.divisions[0],
-                  ),
+                  divisionFromTemplate(template, current.divisions[0]),
                 )
               }
               size="sm"
@@ -179,7 +175,6 @@ export function DivisionsStep({
             onClick={() =>
               update((current) => {
                 const fresh = newDivision(
-                  current.kind,
                   `Division ${current.divisions.length + 1}`,
                 );
                 const model = current.divisions[0];
@@ -245,7 +240,6 @@ export function DivisionsStep({
               errorOf={(field) => errorOf(`divisions.${index}.${field}`)}
               index={index}
               key={division.key}
-              league={draft.kind === "league"}
               onChange={(next) => setDivision(division.key, next)}
               onRemove={() =>
                 update((current) => ({
@@ -277,7 +271,6 @@ export function DivisionsStep({
 function DivisionRow({
   division,
   index,
-  league,
   currency,
   canRemove,
   open,
@@ -298,7 +291,6 @@ function DivisionRow({
   readonly info: StudioLiveInfo;
   readonly canSetPrizes: boolean;
   readonly index: number;
-  readonly league: boolean;
   readonly currency: string;
   readonly canRemove: boolean;
   readonly open: boolean;
@@ -541,7 +533,7 @@ function DivisionRow({
                       ? "The draw exists, so the format stays."
                       : undefined
                   }
-                  label={league ? "Playoff format" : "Format"}
+                  label="Format"
                 >
                   <Select
                     disabled={division.competitionLocked}

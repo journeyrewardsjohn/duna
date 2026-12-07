@@ -631,39 +631,6 @@ export function EventPage({
         </Section>
       ) : null}
 
-      {event.recurrence ? (
-        <Section id="season" label="Season" title="League nights">
-          <dl className="club-policies">
-            <div>
-              <dt>How often</dt>
-              <dd>
-                {event.recurrence.interval === "weekly"
-                  ? "Every week"
-                  : "Every other week"}
-              </dd>
-            </div>
-            {event.recurrence.days.map((day) => (
-              <div key={day.day}>
-                <dt>{day.day[0]!.toUpperCase() + day.day.slice(1)}</dt>
-                <dd className="club-num">
-                  {day.startsAt} – {day.endsAt}
-                </dd>
-              </div>
-            ))}
-            <div>
-              <dt>Substitutes</dt>
-              <dd>
-                {event.recurrence.substitutesAllowed
-                  ? event.recurrence.substituteApprovalRequired
-                    ? "Allowed with the organiser's approval"
-                    : "Allowed"
-                  : "Not allowed"}
-              </dd>
-            </div>
-          </dl>
-        </Section>
-      ) : null}
-
       {tickets.length > 0 ? (
         <Section id="tickets" label="Tickets" title="Come and watch">
           <Rally className="club-grid">

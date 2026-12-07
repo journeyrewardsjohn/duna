@@ -50,7 +50,7 @@ import { SpectatorsStep } from "./studio-step-spectators";
 
 const EXAMPLES = [
   "Plan a doubles tournament with two divisions and a waitlist.",
-  "Set up a weekly league using our available courts.",
+  "Set up a beach tournament with our available courts.",
 ] as const;
 
 function readLocal(): StudioDraft | undefined {
@@ -316,8 +316,7 @@ export function EventStudio({
   if (phase === "describe") {
     return (
       <Describe
-        kind={draft.kind}
-        onAsk={(words) => shell.openAsk(askBrief(draft.kind, words))}
+        onAsk={(words) => shell.openAsk(askBrief(words))}
         onForm={() => {
           setPhase("form");
           requestAnimationFrame(() => heading.current?.focus());
@@ -658,14 +657,12 @@ function AskStep({
 /* ───────────────────────────── Describe it ───────────────────────────── */
 
 function Describe({
-  kind,
   onAsk,
   onForm,
   onResume,
   onStartOver,
   resumeTitle,
 }: {
-  readonly kind: StudioDraft["kind"];
   readonly onAsk: (words: string) => void;
   readonly onForm: () => void;
   readonly onResume?: () => void;
@@ -675,7 +672,6 @@ function Describe({
   const [words, setWords] = useState("");
   const [asked, setAsked] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
-  const noun = kind === "league" ? "league" : "event";
   return (
     <div className="ev-studio ev-studio--describe">
       {onResume ? (
@@ -697,10 +693,10 @@ function Describe({
         </Notice>
       ) : null}
       <section
-        aria-label={`Describe your ${noun}`}
+        aria-label="Describe your event"
         className="ev-studio__card ev-studio__describe"
       >
-        <h2>Describe your {noun}</h2>
+        <h2>Describe your event</h2>
         <p className="ev-quiet">
           Duna drafts it from your words with your places, courts and staff, and
           shows you the draft to check before anything is created. Nothing is
@@ -725,7 +721,7 @@ function Describe({
                 setWords(event.currentTarget.value);
                 setAsked(false);
               }}
-              placeholder={`Describe your ${noun}, with any dates, fees or rules`}
+              placeholder="Describe your event, with any dates, fees or rules"
               ref={box}
               rows={4}
               value={words}

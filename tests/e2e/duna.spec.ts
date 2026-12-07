@@ -300,26 +300,18 @@ test("public event creation carries a clean starter into guided HQ", async ({
   const localHqHandoff = new URL("/events/create", hqBaseUrl);
   localHqHandoff.search = handoffUrl.search;
   await page.goto(localHqHandoff.href);
-  // The starter skips the words box and opens the studio's steps, filled in.
+  // A league is a season now: the studio hands the starter to the season
+  // form with its name and summary filled in.
+  await expect(page).toHaveURL(/\/events\/leagues\/create\?/);
   await expect(
-    page.getByRole("heading", { name: "Create league", level: 1 }),
+    page.getByRole("heading", { name: "Create league season", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByLabel("Event name", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
     "Hermosa Moonlight League",
   );
-  await expect(page.getByLabel("One-line summary")).toHaveValue(
+  await expect(page.getByLabel(/What players should know/)).toHaveValue(
     "Six weeks of balanced teams and live standings.",
   );
-  // The place is on its own step; the starter filled it in too.
-  const steps = page.getByRole("navigation", { name: "Steps" });
-  await steps.getByRole("button", { name: /Where and when/ }).click();
-  await expect(page.getByLabel("Place name")).toHaveValue("Hermosa Beach");
-  await steps.getByRole("button", { name: /Divisions/ }).click();
-  await expect(
-    page.getByRole("heading", { name: "Divisions", level: 2, exact: true }),
-  ).toBeVisible();
-  // No fee is filled in for the club: it sets each one.
-  await expect(page.getByLabel("Entry fee").first()).toHaveValue("");
   await expectNoHorizontalOverflow(page);
 });
 
@@ -651,35 +643,21 @@ test("HQ, admin, and AI changes preserve explicit control", async ({
   await expectNoHorizontalOverflow(page);
 
   await page.goto(`${hqBaseUrl}/events?type=league`);
+  await expect(page).toHaveURL(/\/events\/leagues$/);
   await expect(
     page.getByRole("heading", { name: "Leagues", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: /Create league/ })).toBeVisible();
   await clickAndWaitForUrl(
     page,
-    page.getByRole("link", { name: /Create league/ }),
-    /\/events\/create\?type=league$/,
+    page.getByRole("link", { name: /Create season/ }).first(),
+    /\/events\/leagues\/create$/,
   );
-  // The studio opens on the words box: nothing is drafted until a person
-  // asks, and filling it in by hand creates nothing either.
+  // The season is saved as a draft only when a person presses Save draft.
   await expect(
-    page.getByRole("heading", { name: "Create league", level: 1 }),
+    page.getByRole("heading", { name: "Create league season", level: 1 }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Continue with Duna" }),
-  ).toBeDisabled();
-  await page.getByRole("button", { name: "Fill it in yourself" }).click();
-  await expect(
-    page.getByRole("heading", { name: "What kind of event", level: 2 }),
-  ).toBeFocused();
-  await expect(
-    page.getByRole("radio", { name: "League", exact: true }),
-  ).toBeChecked();
-  await page.getByLabel("Event name", { exact: true }).fill("QA league");
-  // Typing keeps the draft in this browser; nothing is saved to Duna or
-  // published without the Review step's confirmation.
-  await expect(page.getByText(/Kept in this browser/)).toBeVisible();
-  await expect(page).toHaveURL(/\/events\/create\?type=league$/);
+  await page.getByLabel("Name", { exact: true }).fill("QA league");
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled();
 
   // Ask Duna is the docked panel: `/ask` opens it on Today. In demo data it
   // says honestly that it needs a signed-in club account.

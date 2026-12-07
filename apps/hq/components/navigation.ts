@@ -146,7 +146,7 @@ export function operatorModuleHref(module: OperatorModule): string {
 
 /**
  * Work surfaces that are not sidebar areas of their own: the venues panel
- * lives under Club setup and leagues are an event type.
+ * lives under Club setup and league seasons live under Events.
  */
 export type OperatorPanel = OperatorModule | "places" | "leagues";
 

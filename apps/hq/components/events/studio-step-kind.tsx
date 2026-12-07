@@ -24,7 +24,6 @@ import {
   withKobEntry,
   type CompetitionFormat,
   type StudioDivision,
-  type StudioKind,
 } from "./studio-model";
 import {
   CoverPicker,
@@ -331,29 +330,6 @@ export function KindStep(props: StepProps) {
   return (
     <div className="ev-studio__fields">
       <Group title="The event">
-        <Field
-          hint={
-            draft.kindLocked
-              ? "People have entered, so the kind stays as it is."
-              : undefined
-          }
-          label="Kind of event"
-        >
-          <Segmented
-            disabled={draft.kindLocked}
-            onValueChange={(value) =>
-              update((current) => ({
-                ...current,
-                kind: value as StudioKind,
-              }))
-            }
-            options={[
-              { value: "tournament", label: "Tournament" },
-              { value: "league", label: "League" },
-            ]}
-            value={draft.kind}
-          />
-        </Field>
         <p className="ev-quiet">
           Clinics, camps, classes and open play are made in{" "}
           <Link className="ev-link" href="/offerings/create">
@@ -382,7 +358,7 @@ export function KindStep(props: StepProps) {
             ? "Applies to every division. A division can play differently: set it in Divisions, under More."
             : undefined
         }
-        title={draft.kind === "league" ? "How playoffs are played" : "Format"}
+        title="Format"
       >
         {shared === "mixed" ? (
           <Notice title="Your divisions play different formats" tone="info">
@@ -391,7 +367,7 @@ export function KindStep(props: StepProps) {
         ) : null}
         <FormatCards
           disabled={allLocked}
-          label={draft.kind === "league" ? "Playoff format" : "Format"}
+          label="Format"
           onChoose={(choice) =>
             setAll((division) => withChoice(division, choice))
           }

@@ -158,6 +158,11 @@ import {
   trainingTeamsPlayerRouter,
 } from "./routers/training-teams";
 import {
+  leaguesOperatorRouter,
+  leaguesPlayerRouter,
+  leaguesPublicRouter,
+} from "./routers/leagues";
+import {
   sharedBookingTrpcError,
   sharedBookingsOperatorRouter,
   whoStillOwesProcedure,
@@ -1305,31 +1310,6 @@ const eventDraftPolicySchema = z.object({
   waiverContentHash: z.string().min(16).max(160).optional(),
 });
 
-const leagueRecurrenceInputSchema = z.object({
-  interval: z.enum(["weekly", "biweekly"]),
-  days: z
-    .array(
-      z.object({
-        day: z.enum([
-          "monday",
-          "tuesday",
-          "wednesday",
-          "thursday",
-          "friday",
-          "saturday",
-          "sunday",
-        ]),
-        startsAt: z.string().regex(/^\d{2}:\d{2}$/),
-        endsAt: z.string().regex(/^\d{2}:\d{2}$/),
-      }),
-    )
-    .min(1)
-    .max(7),
-  substitutesAllowed: z.boolean(),
-  substituteApprovalRequired: z.boolean(),
-  teamAssignment: z.enum(["signup", "rating-balanced", "manual"]),
-});
-
 const courtCheckoutParticipantsSchema = z
   .array(
     z
@@ -1417,7 +1397,7 @@ const createEventDraftInputSchema = z
     title: z.string().trim().min(3).max(140),
     shortSummary: z.string().trim().max(180).optional(),
     description: z.string().trim().max(10_000).optional(),
-    kind: z.enum(["tournament", "league"]),
+    kind: z.literal("tournament"),
     media: z
       .array(
         z.object({
@@ -1460,7 +1440,6 @@ const createEventDraftInputSchema = z
       minimumAttendance: z.number().int().min(1).max(10_000),
       approvalRequired: z.boolean(),
     }),
-    recurrence: leagueRecurrenceInputSchema.optional(),
     confirmedPrice: z.literal(true),
     idempotencyKey: z.string().uuid(),
   })
@@ -1484,13 +1463,6 @@ const createEventDraftInputSchema = z
         code: "custom",
         path: ["location", "onlineUrl"],
         message: "Add the online event URL.",
-      });
-    }
-    if (event.kind === "league" && !event.recurrence) {
-      context.addIssue({
-        code: "custom",
-        path: ["recurrence"],
-        message: "Add the league schedule.",
       });
     }
   });
@@ -3007,6 +2979,7 @@ const publicRouter = router({
   live: livePublicRouter,
   // MOMENTS: a share link's stored card, by its token.
   moments: momentsPublicRouter,
+  leagues: leaguesPublicRouter,
 });
 
 const playerRouter = router({
@@ -9064,6 +9037,7 @@ const playerRouter = router({
   sharedBookings: sharedBookingsPlayerRouter,
   // MOMENTS: celebrations shown once, the medal shelf, share links.
   moments: momentsPlayerRouter,
+  leagues: leaguesPlayerRouter,
   // PREMIUM-IAP: Duna Premium bought through Apple's in-app purchase.
   premium: premiumIapPlayerRouter,
   // CONNECT: club websites the member is signed in to, and what a club
@@ -14711,6 +14685,7 @@ const operatorRouter = router({
   whoStillOwes: whoStillOwesProcedure,
   // MOMENTS: staff moments for the club, shown once.
   moments: momentsOperatorRouter,
+  leagues: leaguesOperatorRouter,
 });
 
 const agentConfirmationSchema = z.object({

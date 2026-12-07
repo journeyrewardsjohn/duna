@@ -40,6 +40,7 @@ Money visibility (`packages/api/src/money-visibility.ts`) is a server-side redac
 | Machine                                                                                                | Kind     | Modelled in TLA+                       |
 | ------------------------------------------------------------------------------------------------------ | -------- | -------------------------------------- |
 | [Event lifecycle](competition/event-lifecycle.md)                                                      | implicit | `Event`                                |
+| [League season lifecycle](competition/league-seasons.md)                                               | explicit | none                                   |
 | [Sessions and offerings](competition/sessions-and-offerings.md)                                        | mixed    | `Session`                              |
 | [Waitlist and promotion](competition/waitlist-and-promotion.md)                                        | mixed    | `Session` (catalog waitlist only)      |
 | [Registrations, teams and invitations](competition/registrations-teams-invitations.md)                 | mixed    | `Event` (entries only)                 |

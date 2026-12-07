@@ -80,7 +80,6 @@ import {
   eventMediaSchema,
   eventPolicySchema,
   kobCompetitionConfigSchema,
-  leagueRecurrenceSchema,
 } from "./contracts";
 import {
   loadDemoCommerceWorkspace,
@@ -193,7 +192,7 @@ export interface CreateEventDraftInput {
   readonly title: string;
   readonly shortSummary?: string;
   readonly description?: string;
-  readonly kind: "tournament" | "league";
+  readonly kind: "tournament";
   readonly media: readonly {
     readonly id: string;
     readonly kind: "image" | "video";
@@ -247,24 +246,6 @@ export interface CreateEventDraftInput {
     readonly autoCancelLowAttendance: boolean;
     readonly minimumAttendance: number;
     readonly approvalRequired: boolean;
-  };
-  readonly recurrence?: {
-    readonly interval: "weekly" | "biweekly";
-    readonly days: readonly {
-      readonly day:
-        | "monday"
-        | "tuesday"
-        | "wednesday"
-        | "thursday"
-        | "friday"
-        | "saturday"
-        | "sunday";
-      readonly startsAt: string;
-      readonly endsAt: string;
-    }[];
-    readonly substitutesAllowed: boolean;
-    readonly substituteApprovalRequired: boolean;
-    readonly teamAssignment: "signup" | "rating-balanced" | "manual";
   };
   readonly confirmedPrice: boolean;
   readonly requestId: string;
@@ -2552,7 +2533,6 @@ export async function loadEventDraft(
         location: eventBlueprints.location,
         features: eventBlueprints.features,
         policies: eventBlueprints.policies,
-        recurrence: eventBlueprints.recurrence,
         registrationSettings: eventBlueprints.registrationSettings,
       })
       .from(sessions)
@@ -2588,7 +2568,7 @@ export async function loadEventDraft(
     );
   }
   const kind = row.kindFromEventType ?? row.kindFromProgram;
-  if (kind !== "tournament" && kind !== "league") {
+  if (kind !== "tournament") {
     throw new OperatorServiceError(
       "INVALID_CONFIGURATION",
       "This session type is not supported by the event builder.",
@@ -2743,7 +2723,6 @@ export async function loadEventDraft(
   const parsedPolicies = eventPolicySchema
     .array()
     .safeParse(row.policies ?? []);
-  const parsedRecurrence = leagueRecurrenceSchema.safeParse(row.recurrence);
   const registrationSettings =
     row.registrationSettings && typeof row.registrationSettings === "object"
       ? row.registrationSettings
@@ -2965,7 +2944,6 @@ export async function loadEventDraft(
           minimumAttendance: 4,
           approvalRequired: false,
         },
-    recurrence: parsedRecurrence.success ? parsedRecurrence.data : undefined,
     pricingProtection: {
       activeRegistrationCount: registrationRows.filter((registration) =>
         activeRegistrationStatuses.has(registration.status),
@@ -6545,7 +6523,6 @@ export async function createEventDraft(
       },
       features: input.features,
       policies: input.policies,
-      recurrence: input.recurrence,
       registrationSettings: {
         registrationClosesAt: values.registrationClosesAt,
         teamConfirmationRequired: true,
@@ -6604,7 +6581,6 @@ export async function createEventDraft(
         tickets: input.tickets,
         features: input.features,
         policies: input.policies,
-        recurrence: input.recurrence,
       }),
       reason:
         "Operator confirmed event pricing and created a private event draft.",
@@ -7025,7 +7001,6 @@ export async function updateEventDraft(
         },
         features: input.features,
         policies: input.policies,
-        recurrence: input.recurrence ?? null,
         registrationSettings: nextRegistrationSettings,
       })
       .onConflictDoUpdate({
@@ -7047,7 +7022,6 @@ export async function updateEventDraft(
           },
           features: input.features,
           policies: input.policies,
-          recurrence: input.recurrence ?? null,
           registrationSettings: nextRegistrationSettings,
           updatedAt: input.now,
         },
@@ -7148,7 +7122,6 @@ export async function updateEventDraft(
         tickets: ticketsForWrite,
         features: input.features,
         policies: input.policies,
-        recurrence: input.recurrence,
       }),
       reason: input.reason,
       traceId: input.requestId,

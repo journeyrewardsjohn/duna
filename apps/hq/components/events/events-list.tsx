@@ -1,5 +1,6 @@
 "use client";
 
+import { hqLeaguesPath } from "@duna/core/hq-routes";
 import { Icon } from "@duna/ui/icons";
 import { report } from "@duna/observability";
 import {
@@ -42,8 +43,9 @@ import {
 /**
  * The Events list (H-EVENTS): what is live now, what is coming, what has
  * finished and what is still a draft, each a list of object rows. The type
- * is an in-page filter (the old type pages and Leagues land here with
- * `?type=`); search waits for typing to pause. One primary action: Create.
+ * is an in-page filter (the old type pages land here with `?type=`);
+ * league seasons have their own list. Search waits for typing to pause.
+ * One primary action: Create.
  */
 export function EventsList({
   rows,
@@ -112,27 +114,29 @@ export function EventsList({
     return byDay;
   }, [shown]);
 
-  const title = kind === "league" ? "Leagues" : "Events";
-  const createHref =
-    kind === "league" ? "/events/create?type=league" : "/events/create";
   const filtered = Boolean(kind || debounced.trim());
 
   return (
     <>
       <PageHeader
         actions={
-          canCreate ? (
-            // The event studio is not rebuilt yet: a full page load.
-            <Button
-              href={createHref}
-              icon={<Icon name="plus" size="control" />}
-              variant="primary"
-            >
-              {kind === "league" ? "Create league" : "Create event"}
+          <>
+            <Button href={hqLeaguesPath} variant="secondary">
+              Leagues
             </Button>
-          ) : undefined
+            {canCreate ? (
+              // The event studio is not rebuilt yet: a full page load.
+              <Button
+                href="/events/create"
+                icon={<Icon name="plus" size="control" />}
+                variant="primary"
+              >
+                Create event
+              </Button>
+            ) : null}
+          </>
         }
-        description={`Tournaments, leagues and sessions ${organization} runs.`}
+        description={`Tournaments and sessions ${organization} runs.`}
         subnav={
           <div className="ev-filters">
             <Segmented
@@ -173,7 +177,7 @@ export function EventsList({
                       onPressedChange={() => setParam("type", entry)}
                       pressed={kind === entry}
                     >
-                      {entry === "league" ? "Leagues" : KIND_LABEL[entry]}
+                      {KIND_LABEL[entry]}
                     </FilterChip>
                   ))}
                 </div>
@@ -181,7 +185,7 @@ export function EventsList({
             </div>
           </div>
         }
-        title={title}
+        title="Events"
       />
       <OfflineBanner writes="refused" />
       {approvals.length > 0 ? <TicketApprovals approvals={approvals} /> : null}
@@ -196,7 +200,7 @@ export function EventsList({
               <p className="ev-quiet">An owner or a director can create one.</p>
             )
           }
-          description="A tournament, a league or a clinic: build it, open registration, run it on the day."
+          description="A tournament or a clinic: build it, open registration, run it on the day."
           icon="tournament"
           title="No events yet"
         />

@@ -14,7 +14,7 @@ const hq = (path: string) => new URL(path, hqBaseUrl).toString();
 
 /** The demo club's live tournament (apps/hq/components/events/events-demo.ts). */
 const live = "7e000000-0000-4000-8000-000000000001";
-const draftLeague = "7e000000-0000-4000-8000-000000000002";
+const draftDoubles = "7e000000-0000-4000-8000-000000000002";
 const openDoubles = "7e000000-0000-4000-8000-000000000101";
 const coedDoubles = "7e000000-0000-4000-8000-000000000111";
 const playerMatch = "7e000000-0000-4000-8000-000000000004";
@@ -53,12 +53,11 @@ test.describe("Events", () => {
 
     await page.goto(hq("/events/types/tournaments"));
     await expect(page).toHaveURL(/\/events\?type=tournaments$/);
+    // League seasons have their own list; the old filter goes there.
     await page.goto(hq("/events?type=league&view=drafts"));
+    await expect(page).toHaveURL(/\/events\/leagues$/);
     await expect(
       page.getByRole("heading", { name: "Leagues", level: 1 }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: /Thursday night league/ }),
     ).toBeVisible();
   });
 
@@ -171,14 +170,14 @@ test.describe("Events", () => {
     page,
   }) => {
     await as(page, "club-owner");
-    await page.goto(hq(`/events/${draftLeague}/entries`));
+    await page.goto(hq(`/events/${draftDoubles}/entries`));
     await page.getByRole("link", { name: "Division controls" }).first().click();
     await expect(page).toHaveURL(
-      new RegExp(`/events/${draftLeague}/divisions/${coedDoubles}$`),
+      new RegExp(`/events/${draftDoubles}/divisions/${coedDoubles}$`),
     );
     // The event's own header and tabs stay, with a way back.
     await expect(
-      page.getByRole("heading", { name: "Thursday night league", level: 1 }),
+      page.getByRole("heading", { name: "Thursday Night Doubles", level: 1 }),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "All divisions" }),

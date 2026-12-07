@@ -16,7 +16,7 @@ import type { KobCompetitionConfig, KobStageConfig } from "@duna/core";
 
 import type { StudioLive } from "./studio-live";
 
-export type StudioKind = "tournament" | "league";
+export type StudioKind = "tournament";
 export type LocationMode = "venue" | "address" | "online";
 export type TeamFormat =
   "solo" | "doubles" | "three-person" | "four-person" | "six-person";
@@ -33,25 +33,6 @@ export type Seeding =
   | "sand-rating-best-8"
   | "sand-rating-ttm"
   | "manual";
-export type Weekday =
-  | "monday"
-  | "tuesday"
-  | "wednesday"
-  | "thursday"
-  | "friday"
-  | "saturday"
-  | "sunday";
-
-export const WEEKDAYS: readonly Weekday[] = [
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-  "sunday",
-];
-
 export type StudioStep =
   "kind" | "divisions" | "spectators" | "place" | "registration" | "review";
 
@@ -244,18 +225,6 @@ export interface StudioRules {
   readonly minimumAttendance: number;
 }
 
-export interface StudioRecurrence {
-  readonly interval: "weekly" | "biweekly";
-  readonly days: readonly {
-    readonly day: Weekday;
-    readonly startsAt: string;
-    readonly endsAt: string;
-  }[];
-  readonly substitutesAllowed: boolean;
-  readonly substituteApprovalRequired: boolean;
-  readonly teamAssignment: "signup" | "rating-balanced" | "manual";
-}
-
 export type DraftStatus =
   "new" | "draft" | "published" | "registration-open" | "live" | "weather-hold";
 
@@ -298,7 +267,6 @@ export interface StudioDraft {
   readonly features: readonly StudioFeature[];
   readonly policies: readonly StudioPolicy[];
   readonly rules: StudioRules;
-  readonly recurrence: StudioRecurrence;
   /** Paid registrations that keep their price (published events). */
   readonly paidRegistrations: number;
   /**
@@ -453,7 +421,7 @@ const uuid =
 export const isUuid = (value: string | undefined): value is string =>
   Boolean(value && uuid.test(value));
 
-export function newDivision(kind: StudioKind, name = "Open"): StudioDivision {
+export function newDivision(name = "Open"): StudioDivision {
   return {
     key: localKey("division"),
     name,
@@ -463,15 +431,14 @@ export function newDivision(kind: StudioKind, name = "Open"): StudioDivision {
     surface: "sand",
     minimumTeams: 4,
     maximumTeams: 16,
-    format:
-      kind === "league" ? "single-elimination" : "double-elimination-true",
+    format: "double-elimination-true",
     poolPlay: {
-      enabled: kind === "tournament",
+      enabled: true,
       teamsPerPool: 4,
       format: "full",
       teamsAdvancing: 2,
     },
-    seeding: kind === "league" ? "first-come" : "sand-rating-best-8",
+    seeding: "sand-rating-best-8",
     priceBasis: "per-team",
     feeMinor: null,
     rating: { enabled: false, minimum: null, maximum: null },
@@ -578,11 +545,7 @@ export function prefillFrom(query: {
   const starts =
     query.starts && isWallTime(query.starts) ? query.starts : undefined;
   return {
-    ...(query.type === "league"
-      ? { kind: "league" as const }
-      : query.type === "tournament"
-        ? { kind: "tournament" as const }
-        : {}),
+    ...(query.type === "tournament" ? { kind: "tournament" as const } : {}),
     ...(title ? { title } : {}),
     ...(summary ? { summary } : {}),
     ...(venue ? { venue } : {}),
@@ -628,18 +591,11 @@ export function newDraft(input: {
     startsAt,
     endsAt: endsAt > startsAt ? endsAt : startsAt,
     registrationClosesAt: "",
-    divisions: [newDivision(kind)],
+    divisions: [newDivision()],
     tickets: [],
     features: [],
     policies: [],
     rules: defaultRules,
-    recurrence: {
-      interval: "weekly",
-      days: [{ day: "monday", startsAt: "18:00", endsAt: "21:00" }],
-      substitutesAllowed: true,
-      substituteApprovalRequired: true,
-      teamAssignment: "signup",
-    },
     paidRegistrations: 0,
   };
 }
@@ -724,7 +680,6 @@ export interface DraftEditorLike {
   }[];
   readonly policies: readonly StudioPolicy[];
   readonly smartRules: StudioRules;
-  readonly recurrence?: StudioRecurrence;
   readonly pricingProtection: {
     readonly paidRegistrationCount: number;
     readonly eventTypeLocked: boolean;
@@ -732,10 +687,7 @@ export interface DraftEditorLike {
 }
 
 /** A saved event (draft or published) as the studio edits it. */
-export function draftFromEditor(
-  editor: DraftEditorLike,
-  fallback: StudioDraft,
-): StudioDraft {
+export function draftFromEditor(editor: DraftEditorLike): StudioDraft {
   const media = editor.media[0];
   return {
     version: 1,
@@ -841,7 +793,6 @@ export function draftFromEditor(
     })),
     policies: editor.policies.map((policy) => ({ ...policy })),
     rules: { ...editor.smartRules },
-    recurrence: editor.recurrence ?? fallback.recurrence,
     paidRegistrations: editor.pricingProtection.paidRegistrationCount,
   };
 }
@@ -1038,18 +989,6 @@ export function problems(draft: StudioDraft): Problem[] {
         "Entries have to close before it starts.",
       );
   }
-  if (draft.kind === "league") {
-    if (draft.recurrence.days.length === 0)
-      add("place", "recurrence", "Choose at least one day of the week.");
-    draft.recurrence.days.forEach((day) => {
-      if (day.endsAt <= day.startsAt)
-        add(
-          "place",
-          `recurrence.${day.day}`,
-          `${dayWord(day.day)} has to end after it starts.`,
-        );
-    });
-  }
   // In the order of the steps, so a list of them reads front to back.
   const order = (step: StudioStep) =>
     STUDIO_STEPS.findIndex((entry) => entry.id === step);
@@ -1065,10 +1004,6 @@ export function problems(draft: StudioDraft): Problem[] {
 
 export const problemsFor = (draft: StudioDraft, step: StudioStep) =>
   problems(draft).filter((problem) => problem.step === step);
-
-export function dayWord(day: Weekday): string {
-  return day.charAt(0).toUpperCase() + day.slice(1);
-}
 
 /* ───────────────────────────── The payload ───────────────────────────── */
 
@@ -1244,14 +1179,6 @@ export function toPayload(
         : {}),
     })),
     smartRules: { ...draft.rules },
-    ...(draft.kind === "league"
-      ? {
-          recurrence: {
-            ...draft.recurrence,
-            days: draft.recurrence.days.map((day) => ({ ...day })),
-          },
-        }
-      : {}),
   };
 }
 
@@ -1358,7 +1285,7 @@ export function summary(
       step: "kind",
       title: "Kind and format",
       lines: [
-        `${draft.kind === "league" ? "League" : "Tournament"}: ${draft.title.trim() || "no name yet"}`,
+        `Tournament: ${draft.title.trim() || "no name yet"}`,
         ...(first
           ? [
               draft.divisions.every(
@@ -1410,11 +1337,6 @@ export function summary(
           ? "Online"
           : `${draft.location.venueName.trim() || "No place yet"}${courts ? `, ${courts} ${courts === 1 ? "court" : "courts"}` : ""}`,
         `${wallWords(draft.startsAt)} to ${wallWords(draft.endsAt)}`,
-        ...(draft.kind === "league"
-          ? [
-              `${draft.recurrence.interval === "weekly" ? "Every" : "Every other"} ${draft.recurrence.days.map((day) => dayWord(day.day)).join(", ") || "day still to choose"}`,
-            ]
-          : []),
       ],
       todo: todo("place"),
     },
@@ -1503,8 +1425,7 @@ export function parseStoredDraft(
       typeof parsed.title !== "string" ||
       !Array.isArray(parsed.divisions) ||
       !parsed.location ||
-      !parsed.rules ||
-      !parsed.recurrence
+      !parsed.rules
     ) {
       return undefined;
     }
@@ -1527,10 +1448,9 @@ export function worthResuming(draft: StudioDraft): boolean {
 }
 
 /** The brief Ask Duna gets when a director describes the event in words. */
-export function askBrief(kind: StudioKind, words: string): string {
-  const noun = kind === "league" ? "league" : "event";
+export function askBrief(words: string): string {
   return [
-    `Help me create a ${noun} for this club from the description below.`,
+    `Help me create an event for this club from the description below.`,
     "Use our places, courts and staff where they fit, ask me for anything missing (dates, divisions, entry fees, waivers),",
     "then propose a private event draft for me to review. Don't publish, charge or message anyone.",
     `My description: ${words.trim()}`,
@@ -1548,9 +1468,8 @@ export function stepBrief(
   words: string,
 ): string {
   const entry = STUDIO_STEPS.find((candidate) => candidate.id === step);
-  const noun = draft.kind === "league" ? "league" : "tournament";
   return [
-    `I'm setting up a ${noun}${draft.title.trim() ? ` called "${draft.title.trim()}"` : ""} and I'm on the "${entry?.heading ?? step}" step (${entry?.description ?? ""}).`,
+    `I'm setting up a tournament${draft.title.trim() ? ` called "${draft.title.trim()}"` : ""} and I'm on the "${entry?.heading ?? step}" step (${entry?.description ?? ""}).`,
     "Propose what to put in this step from what I say below, using our places, courts and past events where they fit, and ask me for anything missing.",
     "Show it as a proposal for me to accept. Don't invent a price, and don't publish, charge or message anyone.",
     `What I want: ${words.trim()}`,

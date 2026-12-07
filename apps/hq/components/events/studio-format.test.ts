@@ -19,7 +19,7 @@ import {
 } from "./studio-model";
 
 const division = (change: Partial<StudioDivision> = {}): StudioDivision => ({
-  ...newDivision("tournament", "Open"),
+  ...newDivision("Open"),
   ...change,
 });
 const pools = (
@@ -228,7 +228,7 @@ describe("division templates", () => {
       "Juniors 12U",
     ]);
     for (const template of DIVISION_TEMPLATES) {
-      const made = divisionFromTemplate("tournament", template);
+      const made = divisionFromTemplate(template);
       expect(made.feeMinor).toBeNull();
       expect(made.name).toBe(template.name);
     }
@@ -236,9 +236,9 @@ describe("division templates", () => {
 
   it("sets who can enter, and an age limit for juniors", () => {
     const [mens, womens, , , u18] = DIVISION_TEMPLATES;
-    expect(divisionFromTemplate("tournament", mens!).gender).toBe("mens");
-    expect(divisionFromTemplate("tournament", womens!).gender).toBe("womens");
-    const juniors = divisionFromTemplate("tournament", u18!);
+    expect(divisionFromTemplate(mens!).gender).toBe("mens");
+    expect(divisionFromTemplate(womens!).gender).toBe("womens");
+    const juniors = divisionFromTemplate(u18!);
     expect(juniors.age).toEqual({ enabled: true, minimum: 0, maximum: 18 });
     expect(limitsWords(juniors)).toBe("Ages 18 and under");
     expect(limitsWords(division())).toBe("Anyone");
@@ -258,11 +258,7 @@ describe("division templates", () => {
       competitionLocked: true,
       feeMinor: 8_000,
     };
-    const made = divisionFromTemplate(
-      "tournament",
-      DIVISION_TEMPLATES[1]!,
-      model,
-    );
+    const made = divisionFromTemplate(DIVISION_TEMPLATES[1]!, model);
     expect(made.key).not.toBe(model.key);
     expect(made.id).toBeUndefined();
     expect(made).toMatchObject({

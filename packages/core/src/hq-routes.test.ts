@@ -70,7 +70,7 @@ describe("HQ route map", () => {
         ).toBe(false);
       }
     }
-    expect(hqLeaguesPath.split("?")[0]).toBe(hqHref("events"));
+    expect(hqLeaguesPath.startsWith(`${hqHref("events")}/`)).toBe(true);
   });
 
   it("treats only the gallery as development-only", () => {

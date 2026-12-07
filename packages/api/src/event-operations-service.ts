@@ -2527,43 +2527,6 @@ export async function reconcileDivisionSelection(
   const confirmedCount = plan.filter(
     (decision) => decision.selectionStatus === "confirmed",
   ).length;
-  if (
-    record.kind === "league" &&
-    confirmedCount >= 2 &&
-    Boolean(settings.seedingFinalizedAt)
-  ) {
-    const latest = await getDatabase().query.brackets.findFirst({
-      where: eq(brackets.divisionId, input.divisionId),
-      orderBy: [desc(brackets.version)],
-    });
-    const latestTeamIds = new Set(
-      (
-        (latest?.structure as { teams?: readonly { id: string }[] } | null)
-          ?.teams ?? []
-      ).map((team) => team.id),
-    );
-    const confirmedTeamIds = new Set(
-      (
-        await loadDivisionRecord(organizationId, input.divisionId)
-      ).teams.flatMap((team) =>
-        team.selectionStatus === "confirmed" && team.teamId
-          ? [team.teamId]
-          : [],
-      ),
-    );
-    const sameField =
-      latest?.format === "round-robin" &&
-      latestTeamIds.size === confirmedTeamIds.size &&
-      [...confirmedTeamIds].every((teamId) => latestTeamIds.has(teamId));
-    if (!sameField) {
-      await persistDivisionBracket({
-        ...input,
-        format: "round-robin",
-        reason: "League field changed; Duna generated the updated matchups.",
-        requestId: `${input.requestId}:auto-league-schedule`,
-      });
-    }
-  }
   return {
     id: input.divisionId,
     entity: "division",

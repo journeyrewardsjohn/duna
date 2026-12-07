@@ -277,7 +277,7 @@ export function demoDayItems(input: {
         status: "published",
         people: [],
         movable: false,
-        href: "/events?type=league",
+        href: "/events/leagues",
       },
     );
     if (date === input.today) {

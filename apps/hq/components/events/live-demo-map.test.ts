@@ -14,7 +14,7 @@ describe("the demo club's Duna Live events", () => {
   it("maps the live and the finished event, and nothing else", () => {
     expect(demoLiveEvent(demoEventIds.live)).toBe(liveDemoDay);
     expect(demoLiveEvent(demoEventIds.finished)).toBe(liveDemoClassic);
-    expect(demoLiveEvent(demoEventIds.draftLeague)).toBeUndefined();
+    expect(demoLiveEvent(demoEventIds.draftDoubles)).toBeUndefined();
   });
 });
 

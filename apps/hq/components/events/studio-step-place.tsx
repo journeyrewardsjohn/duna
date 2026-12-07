@@ -3,7 +3,6 @@
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
-  Checkbox,
   Combobox,
   Field,
   Input,
@@ -11,15 +10,9 @@ import {
   Segmented,
   Select,
   StatusChip,
-  Switch,
 } from "@duna/ui/tideline";
 import { useDeferredValue, useMemo, useState } from "react";
-import {
-  dayWord,
-  WEEKDAYS,
-  type LocationMode,
-  type StudioDraft,
-} from "./studio-model";
+import { type LocationMode, type StudioDraft } from "./studio-model";
 import { AddressSearch, Group, Spot, type StepProps } from "./studio-parts";
 import {
   dailyHours,
@@ -64,12 +57,6 @@ export function PlaceStep({ draft, update, context, errorOf }: StepProps) {
     update((current) => ({
       ...current,
       ...withDailyHours({ ...dailyHours(current), ...change }),
-    }));
-  const recurrence = draft.recurrence;
-  const setRecurrence = (change: Partial<StudioDraft["recurrence"]>) =>
-    update((current) => ({
-      ...current,
-      recurrence: { ...current.recurrence, ...change },
     }));
   const chosen = draft.location.courtIds.length;
   return (
@@ -279,14 +266,11 @@ export function PlaceStep({ draft, update, context, errorOf }: StepProps) {
 
       <Group
         description={`Times are the place's own (${draft.timeZone.replaceAll("_", " ")}).`}
-        title={draft.kind === "league" ? "The season" : "Dates and daily hours"}
+        title="Dates and daily hours"
       >
         <div className="ev-form__row">
           <Spot field="startsAt">
-            <Field
-              error={errorOf("startsAt")}
-              label={draft.kind === "league" ? "Season starts" : "First day"}
-            >
+            <Field error={errorOf("startsAt")} label="First day">
               <Input
                 onChange={(event) => {
                   const firstDay = event.currentTarget.value;
@@ -304,10 +288,7 @@ export function PlaceStep({ draft, update, context, errorOf }: StepProps) {
             </Field>
           </Spot>
           <Spot field="endsAt">
-            <Field
-              error={errorOf("endsAt")}
-              label={draft.kind === "league" ? "Season ends" : "Last day"}
-            >
+            <Field error={errorOf("endsAt")} label="Last day">
               <Input
                 min={hours.firstDay || undefined}
                 onChange={(event) =>
@@ -318,11 +299,7 @@ export function PlaceStep({ draft, update, context, errorOf }: StepProps) {
               />
             </Field>
           </Spot>
-          <Field
-            label={
-              draft.kind === "league" ? "First night from" : "Each day from"
-            }
-          >
+          <Field label="Each day from">
             <Input
               onChange={(event) =>
                 setHours({ from: event.currentTarget.value })
@@ -331,7 +308,7 @@ export function PlaceStep({ draft, update, context, errorOf }: StepProps) {
               value={hours.from}
             />
           </Field>
-          <Field label={draft.kind === "league" ? "Last night until" : "Until"}>
+          <Field label="Until">
             <Input
               onChange={(event) => setHours({ to: event.currentTarget.value })}
               type="time"
@@ -353,138 +330,7 @@ export function PlaceStep({ draft, update, context, errorOf }: StepProps) {
         </Field>
       </Group>
 
-      {draft.kind === "league" ? (
-        <Group title="League nights">
-          <Field label="How often">
-            <Segmented
-              onValueChange={(value) =>
-                setRecurrence({ interval: value as "weekly" | "biweekly" })
-              }
-              options={[
-                { value: "weekly", label: "Every week" },
-                { value: "biweekly", label: "Every other week" },
-              ]}
-              value={recurrence.interval}
-            />
-          </Field>
-          {errorOf("recurrence") ? (
-            <p className="ev-studio__error" role="alert">
-              {errorOf("recurrence")}
-            </p>
-          ) : null}
-          <ul
-            aria-label="Days of the week"
-            className="ev-studio__days"
-            data-field="recurrence"
-          >
-            {WEEKDAYS.map((day) => {
-              const entry = recurrence.days.find(
-                (candidate) => candidate.day === day,
-              );
-              return (
-                <li data-field={`recurrence.${day}`} key={day}>
-                  <Checkbox
-                    checked={Boolean(entry)}
-                    label={dayWord(day)}
-                    onCheckedChange={(checked) =>
-                      setRecurrence({
-                        days: checked
-                          ? [
-                              ...recurrence.days,
-                              { day, startsAt: "18:00", endsAt: "21:00" },
-                            ].sort(
-                              (a, b) =>
-                                WEEKDAYS.indexOf(a.day) -
-                                WEEKDAYS.indexOf(b.day),
-                            )
-                          : recurrence.days.filter(
-                              (candidate) => candidate.day !== day,
-                            ),
-                      })
-                    }
-                  />
-                  {entry ? (
-                    <span className="ev-studio__times">
-                      <Field
-                        error={errorOf(`recurrence.${day}`)}
-                        label={`${dayWord(day)} from`}
-                      >
-                        <Input
-                          onChange={(event) => {
-                            const startsAt = event.currentTarget.value;
-                            setRecurrence({
-                              days: recurrence.days.map((candidate) =>
-                                candidate.day === day
-                                  ? { ...candidate, startsAt }
-                                  : candidate,
-                              ),
-                            });
-                          }}
-                          type="time"
-                          value={entry.startsAt}
-                        />
-                      </Field>
-                      <Field label={`${dayWord(day)} to`}>
-                        <Input
-                          onChange={(event) => {
-                            const endsAt = event.currentTarget.value;
-                            setRecurrence({
-                              days: recurrence.days.map((candidate) =>
-                                candidate.day === day
-                                  ? { ...candidate, endsAt }
-                                  : candidate,
-                              ),
-                            });
-                          }}
-                          type="time"
-                          value={entry.endsAt}
-                        />
-                      </Field>
-                    </span>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-          <div className="ev-studio__switches">
-            <Switch
-              checked={recurrence.substitutesAllowed}
-              label="Teams can bring a substitute"
-              onCheckedChange={(substitutesAllowed) =>
-                setRecurrence({ substitutesAllowed })
-              }
-            />
-            {recurrence.substitutesAllowed ? (
-              <Switch
-                checked={recurrence.substituteApprovalRequired}
-                label="You approve substitutes"
-                onCheckedChange={(substituteApprovalRequired) =>
-                  setRecurrence({ substituteApprovalRequired })
-                }
-              />
-            ) : null}
-          </div>
-          <Field label="Teams are made">
-            <Select
-              onValueChange={(value) =>
-                value &&
-                setRecurrence({
-                  teamAssignment: value as
-                    "signup" | "rating-balanced" | "manual",
-                })
-              }
-              options={[
-                { value: "signup", label: "As players sign up together" },
-                { value: "rating-balanced", label: "Balanced by rating" },
-                { value: "manual", label: "By you" },
-              ]}
-              value={recurrence.teamAssignment}
-            />
-          </Field>
-        </Group>
-      ) : (
-        <ScheduleFit context={context} draft={draft} />
-      )}
+      <ScheduleFit context={context} draft={draft} />
     </div>
   );
 }

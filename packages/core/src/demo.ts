@@ -452,13 +452,6 @@ export const demoEvents: readonly EventSummary[] = [
         seeding: "sand-rating-ttm",
       },
     ],
-    recurrence: {
-      interval: "weekly",
-      days: [{ day: "monday", startsAt: "18:00", endsAt: "21:00" }],
-      substitutesAllowed: true,
-      substituteApprovalRequired: true,
-      teamAssignment: "rating-balanced",
-    },
     policies: [
       {
         id: "league-rules",
