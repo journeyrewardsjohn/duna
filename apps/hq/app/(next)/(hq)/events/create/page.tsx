@@ -61,7 +61,7 @@ export default async function EventStudioPage({
         "What should our entry fees be, based on our last events?",
         "Which courts are free on Saturday mornings?",
       ]}
-      crumb={draftId ? undefined : "Create tournament"}
+      crumb={draftId ? undefined : "Create event"}
     />
   );
   const load = await loadStudio(draftId);
@@ -144,7 +144,7 @@ export default async function EventStudioPage({
       <PageHeader
         back={{ href: "/events", label: "Events" }}
         description="Describe it and let Duna draft it, or fill it in yourself. It stays private until you publish."
-        title="Create tournament"
+        title="Create event"
       />
       <EventStudio
         context={load.context}
