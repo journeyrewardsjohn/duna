@@ -1280,3 +1280,40 @@
     }
   }
 }
+
+/* ---------- ProBadge: the Pro shield beside a name (Duna Rating above 6) ---------- */
+@layer tideline {
+  .td {
+    .td-pro-badge {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: var(--td-space-1);
+      vertical-align: middle;
+      line-height: 1;
+    }
+
+    .td-pro-badge__shield {
+      display: block;
+      flex: none;
+    }
+
+    .td-pro-badge__word {
+      color: var(--td-text);
+      font-family: var(--td-font-mono);
+      font-size: var(--td-type-micro-size);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .td-pro-badge--lg .td-pro-badge__word {
+      font-size: var(--td-type-meta-size);
+    }
+
+    [data-glass-ground] .td-pro-badge__word,
+    .td-sf--mesh .td-pro-badge__word {
+      color: var(--td-on-sf);
+    }
+  }
+}
