@@ -16,6 +16,7 @@ import {
   Text,
   useTheme,
 } from "@duna/ui/native";
+import { ProBadge } from "@duna/ui/native/identity";
 import { Card } from "../../../app/ui";
 import { useShell } from "../../../app/ShellContext";
 import { PersonAvatar } from "../../../shared/PersonAvatar";
@@ -471,6 +472,7 @@ function TeamRow({
                   ? resultRosterName(participant.name)
                   : participant.name}
               </Text>
+              <ProBadge rating={rating} />
               {rating !== undefined ? (
                 <Numerals family="ui" tone="text-2" variant="micro">
                   {ratingText(rating)}

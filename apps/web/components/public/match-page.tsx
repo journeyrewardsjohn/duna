@@ -6,7 +6,7 @@ import type {
   VideoSummary,
 } from "@duna/api";
 import type { MatchSummary } from "@duna/core";
-import { Chip, Icon, SectionHeadline } from "@duna/ui/tideline";
+import { Chip, Icon, ProBadge, SectionHeadline } from "@duna/ui/tideline";
 import { LaterAvatar } from "@/components/site/kit/later";
 import { ArrowLink } from "@/components/site/link-button";
 import Link from "@/components/site/site-link";
@@ -181,7 +181,10 @@ export function MatchPage({
                         src={player.avatarUrl}
                       />
                       <span className="pub-row__main">
-                        <b>{player.displayName}</b>
+                        <b>
+                          {player.displayName}{" "}
+                          <ProBadge rating={player.rating.display} />
+                        </b>
                         {player.homeMarket ? (
                           <span className="site-meta">{player.homeMarket}</span>
                         ) : null}

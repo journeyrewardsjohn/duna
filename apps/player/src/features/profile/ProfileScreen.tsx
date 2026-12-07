@@ -10,7 +10,14 @@
  * organisations, memberships and billing, notifications, data use, the web
  * settings (privacy, language, account) and sign out.
  */
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { demoPlayer } from "@duna/core/demo";
 import {
   Icon,
@@ -23,6 +30,7 @@ import {
   useTheme,
   type GlyphName,
 } from "@duna/ui/native";
+import { ProBadge } from "@duna/ui/native/identity";
 import { report } from "@duna/observability";
 import * as WebBrowser from "expo-web-browser";
 import { useState, type ReactNode } from "react";
@@ -41,6 +49,12 @@ import {
   SubscriptionsSheet,
 } from "./ProfileSheets";
 import { MedalShelf } from "../moments/MedalShelf";
+import {
+  backgroundLine,
+  instagramUrl,
+  profileInstagram,
+} from "../onboarding/onboarding-model";
+import { useRatingOnboarding } from "../onboarding/rating-onboarding-context";
 import { PROFILE_SECTIONS, type ProfileSectionKey } from "./profile-sections";
 
 function money(minor: number) {
@@ -92,18 +106,23 @@ function HeroButton({
   icon,
   kind,
   onPress,
+  accessibilityLabel,
+  accessibilityRole = "button",
 }: {
   readonly label: string;
   readonly icon?: GlyphName;
   readonly kind: "primary" | "quiet";
   readonly onPress: () => void;
+  readonly accessibilityLabel?: string;
+  readonly accessibilityRole?: "button" | "link";
 }) {
   const { tokens } = useTheme();
   const haptics = useHaptics();
   const primary = kind === "primary";
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole={accessibilityRole}
       hitSlop={4}
       onPress={() => {
         haptics.confirmed(0);
@@ -161,6 +180,15 @@ export function ProfileScreen() {
   >(null);
   const [failure, setFailure] = useState<string | null>(null);
   const detailsDone = settings?.profile.onboardingStatus === "complete";
+  // Duna Rating answers (`player.ratingOnboarding.state`): the background
+  // line and Instagram (never a minor's), and the way back into the flow.
+  const ratingOnboarding = useRatingOnboarding();
+  const ratingSelf = ratingOnboarding?.subjects?.find(
+    (subject) => subject.self,
+  );
+  const playingLine = ratingSelf ? backgroundLine(ratingSelf) : "";
+  const instagram = profileInstagram(ratingSelf);
+  const canAnswer = !preview && Boolean(ratingOnboarding?.subjects?.length);
 
   const openWeb = (anchor: string) =>
     void WebBrowser.openBrowserAsync(`${dunaWebUrl}/app/settings${anchor}`);
@@ -223,9 +251,16 @@ export function ProfileScreen() {
             />
           </View>
           <View style={{ gap: tokens.space["1"] }}>
-            <Title style={{ color: tokens.brand.salt }}>
-              {player.displayName}
-            </Title>
+            <View style={[styles.nameRow, { gap: tokens.space["2"] }]}>
+              <Title style={[styles.shrink, { color: tokens.brand.salt }]}>
+                {player.displayName}
+              </Title>
+              <ProBadge
+                rating={player.rating.display}
+                size="md"
+                testID="profile-pro-badge"
+              />
+            </View>
             <Text
               numberOfLines={1}
               style={{ color: tokens.brand.dune }}
@@ -233,6 +268,15 @@ export function ProfileScreen() {
             >
               {`@${player.handle} · ${player.homeMarket}`}
             </Text>
+            {playingLine ? (
+              <Text
+                style={{ color: tokens.brand.salt }}
+                testID="profile-playing-line"
+                variant="phone-meta"
+              >
+                {playingLine}
+              </Text>
+            ) : null}
           </View>
           <View style={styles.heroFacts}>
             <Pressable
@@ -295,6 +339,20 @@ export function ProfileScreen() {
               label="Artwork"
               onPress={shell.openArtwork}
             />
+            {instagram ? (
+              <HeroButton
+                accessibilityLabel={`Instagram @${instagram}. Opens Instagram`}
+                accessibilityRole="link"
+                icon="you"
+                kind="quiet"
+                label={`@${instagram}`}
+                onPress={() =>
+                  void Linking.openURL(instagramUrl(instagram)).catch(
+                    () => undefined,
+                  )
+                }
+              />
+            ) : null}
             {!detailsDone ? (
               <HeroButton
                 icon="check"
@@ -325,6 +383,18 @@ export function ProfileScreen() {
               onPress={() => shell.open("performance")}
               summary={`${player.rating.display.toFixed(2)} now · what counts`}
               title="Sand Rating"
+            />
+            <Row
+              icon="tournament"
+              onPress={canAnswer ? ratingOnboarding?.open : undefined}
+              summary={
+                preview
+                  ? "Off in this preview build"
+                  : playingLine ||
+                    "Your level, years and where you’ve played set where your Duna Rating starts"
+              }
+              testID="profile-rating-answers"
+              title="Your Duna Rating answers"
             />
             <Row
               icon="level"
@@ -575,6 +645,8 @@ const styles = StyleSheet.create({
     gap: 6,
     borderWidth: 1,
   },
+  nameRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
+  shrink: { flexShrink: 1 },
   heroFacts: { flexDirection: "row", alignItems: "stretch", gap: 16 },
   fact: { flex: 1, gap: 2, minHeight: 44 },
   factRule: { width: StyleSheet.hairlineWidth },

@@ -12,6 +12,9 @@
  *   save             writes the answers, queues `rating.profile-prior`
  *   skip             stops the flow opening by itself; saves nothing
  *
+ * `public.ratingOnboarding.competition` is the background and Instagram a
+ * public profile shows (adults with a public profile only).
+ *
  * In demo mode (no database) the reads answer from the signed-in actor and
  * writes are acknowledged without storing anything.
  */
@@ -19,6 +22,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
   protectedProcedure,
+  publicProcedure,
   rateLimitMiddleware,
   requireScope,
   router,
@@ -27,6 +31,7 @@ import type { ApiActor } from "../context";
 import {
   instagramLookupSchema,
   proMatchSchema,
+  publicCompetitionSchema,
   ratingOnboardingSaveInputSchema,
   ratingOnboardingStateSchema,
   universitySchema,
@@ -44,6 +49,7 @@ import { lookupInstagramProfile } from "../services/rating-onboarding/instagram"
 import {
   RatingOnboardingError,
   claimProProfile,
+  loadPublicCompetition,
   loadRatingOnboardingState,
   saveDunaRatingProfile,
   skipDunaRatingOnboarding,
@@ -329,5 +335,15 @@ export const ratingOnboardingPlayerRouter = router({
               now: ctx.now,
             }),
           ),
+    ),
+});
+
+/** Mounted as `public.ratingOnboarding`: what a public profile shows. */
+export const ratingOnboardingPublicRouter = router({
+  competition: publicProcedure
+    .input(z.object({ handle: z.string().trim().min(1).max(48) }))
+    .output(publicCompetitionSchema.nullable())
+    .query(({ input }) =>
+      usesDemoData() ? null : loadPublicCompetition(input.handle),
     ),
 });

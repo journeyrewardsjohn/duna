@@ -113,6 +113,17 @@ export const proMatchSchema = z.object({
   strength: z.enum(["strong", "possible"]),
 });
 
+export const publicCompetitionSchema = z.object({
+  level: competitionLevelSchema.nullable(),
+  yearsPlaying: z.number().int().nullable(),
+  collegeName: z.string().nullable(),
+  proTours: z.array(
+    z.object({ id: z.string(), name: z.string(), shortName: z.string() }),
+  ),
+  instagramHandle: z.string().nullable(),
+});
+
+export type PublicCompetition = z.infer<typeof publicCompetitionSchema>;
 export type RatingOnboardingState = z.infer<typeof ratingOnboardingStateSchema>;
 export type RatingOnboardingSubject = z.infer<
   typeof ratingOnboardingSubjectSchema

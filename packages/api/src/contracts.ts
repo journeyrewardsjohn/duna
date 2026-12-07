@@ -5014,6 +5014,8 @@ export const operatorPersonRelationshipSchema = z.object({
     )
     .readonly(),
   upcomingCount: z.number().int().nonnegative(),
+  /** Duna Rating (beach doubles), for the Pro badge. */
+  dunaRating: z.number().optional(),
   churnRisk: z.object({
     score: z.number().int().min(0).max(100),
     level: z.enum(["low", "watch", "high"]),

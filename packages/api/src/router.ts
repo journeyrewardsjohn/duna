@@ -194,7 +194,10 @@ import {
 } from "./routers/conditions";
 import { feesOperatorRouter, feesPlayerRouter } from "./routers/fees";
 import { householdsPlayerRouter } from "./routers/households";
-import { ratingOnboardingPlayerRouter } from "./routers/rating-onboarding";
+import {
+  ratingOnboardingPlayerRouter,
+  ratingOnboardingPublicRouter,
+} from "./routers/rating-onboarding";
 import { demoViewAsRouter } from "./routers/demo-view-as";
 import {
   legalOperatorRouter,
@@ -2981,6 +2984,8 @@ const publicRouter = router({
   // MOMENTS: a share link's stored card, by its token.
   moments: momentsPublicRouter,
   leagues: leaguesPublicRouter,
+  // RATING-ONBOARDING: competition background on a public profile.
+  ratingOnboarding: ratingOnboardingPublicRouter,
 });
 
 const playerRouter = router({

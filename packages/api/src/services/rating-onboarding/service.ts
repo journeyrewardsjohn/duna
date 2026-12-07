@@ -20,6 +20,7 @@ import {
   auditLog,
   externalPlayerProfiles,
   getDatabase,
+  getReadOnlyDatabase,
   guardianships,
   importSources,
   matches,
@@ -641,4 +642,36 @@ export async function claimProProfile(input: {
     ipAddress: input.ipAddress,
     now: input.now,
   });
+}
+
+/**
+ * The competition background and Instagram a public profile shows: only
+ * for an active adult whose profile is public. A public, latency-tolerant
+ * read, so it goes to the read-only replica.
+ */
+export async function loadPublicCompetition(handle: string) {
+  const person = await getReadOnlyDatabase().query.people.findFirst({
+    where: and(
+      eq(people.handle, handle),
+      eq(people.status, "active"),
+      eq(people.isMinor, false),
+      eq(people.profileVisibility, "public"),
+    ),
+  });
+  if (!person) return null;
+  const level = levelOf(person.playingExperience);
+  return {
+    level,
+    yearsPlaying: person.yearsPlaying,
+    collegeName: person.collegeName,
+    proTours: normalizeProTourSelections(person.proTours ?? []).flatMap(
+      ({ tourId }) => {
+        const tour = proTourById(tourId);
+        return tour
+          ? [{ id: tour.id, name: tour.name, shortName: tour.shortName }]
+          : [];
+      },
+    ),
+    instagramHandle: person.instagramHandle,
+  };
 }

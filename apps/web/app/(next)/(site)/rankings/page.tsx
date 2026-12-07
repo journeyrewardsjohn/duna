@@ -1,7 +1,7 @@
 import "../pages.css";
 
 import type { PublicWorldRankings } from "@duna/api";
-import { Icon, SectionHeadline, Surface } from "@duna/ui/tideline";
+import { Icon, ProBadge, SectionHeadline, Surface } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { ArrowLink, LinkButton } from "@/components/site/link-button";
@@ -285,7 +285,9 @@ export default async function RankingsPage({
                     row={row}
                   >
                     <span className="site-rank__who">
-                      <b>{row.displayName}</b>
+                      <b>
+                        {row.displayName} <ProBadge rating={row.sandRating} />
+                      </b>
                       <small className="td-num">
                         {row.countryCode
                           ? `${row.countryCode.toUpperCase()}, `
@@ -305,7 +307,9 @@ export default async function RankingsPage({
               : visibleDunaRows.map((row) => (
                   <RankingRow key={row.personId} row={row}>
                     <span className="site-rank__who">
-                      <b>{row.displayName}</b>
+                      <b>
+                        {row.displayName} <ProBadge rating={row.sandRating} />
+                      </b>
                       <small className="td-num">
                         {row.countryCode
                           ? `${row.countryCode.toUpperCase()}, `

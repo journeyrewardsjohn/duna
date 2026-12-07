@@ -74,6 +74,11 @@ import { IntroSheet, type IntroRequest } from "../features/intro/IntroSheet";
 import { MomentsLayer, useMoments } from "../features/moments/MomentsHost";
 import { isIntroKey } from "../features/intro/intro-content";
 import { useIntros } from "../features/intro/use-intros";
+import { RatingOnboardingFlow } from "../features/onboarding/RatingOnboardingFlow";
+import {
+  RatingOnboardingContext,
+  useRatingOnboardingController,
+} from "../features/onboarding/rating-onboarding-context";
 import { colors } from "../shared/palette";
 import {
   deepLinkNavigation,
@@ -674,22 +679,32 @@ export function DunaApp() {
     [dispatch, events, matches, openCourt, openEventAtIndex, openMatch],
   );
 
+  // Anything the shell has over the app: a whole-window route or a sheet.
+  const sheetsOpen =
+    Boolean(state.window) ||
+    newSheetOpen ||
+    Boolean(bookingId) ||
+    eventIndex !== null ||
+    eventDetailIndex !== null ||
+    Boolean(selectedMatch) ||
+    Boolean(organizationSlug) ||
+    createMatchOpen ||
+    courtFinderOpen ||
+    profileEditorOpen ||
+    artworkStudioOpen;
+  // Duna Rating onboarding: opens itself once for a player who has not
+  // answered yet, when nothing else is over the app (never in preview).
+  const ratingOnboarding = useRatingOnboardingController({
+    client: runtime.client,
+    live: runtime.mode === "live",
+    personKey: runtime.dashboard?.player.id,
+    blocked: sheetsOpen || Boolean(pickupMatchId) || Boolean(organizationCoach),
+  });
   // Section intros (owner feedback 28 Nov): once per section, and on request.
   const intros = useIntros({
     tab: state.tab,
     route: state.stacks[state.tab]?.key ?? null,
-    blocked:
-      Boolean(state.window) ||
-      newSheetOpen ||
-      Boolean(bookingId) ||
-      eventIndex !== null ||
-      eventDetailIndex !== null ||
-      Boolean(selectedMatch) ||
-      Boolean(organizationSlug) ||
-      createMatchOpen ||
-      courtFinderOpen ||
-      profileEditorOpen ||
-      artworkStudioOpen,
+    blocked: sheetsOpen || ratingOnboarding.holding || ratingOnboarding.visible,
   });
   // A moment waits while anything is over the app (it is never spent
   // behind a sheet) and while a section intro is up.
@@ -705,7 +720,9 @@ export function DunaApp() {
     courtFinderOpen ||
     profileEditorOpen ||
     artworkStudioOpen ||
-    Boolean(intros.request);
+    Boolean(intros.request) ||
+    ratingOnboarding.holding ||
+    ratingOnboarding.visible;
   const showIntro = intros.show;
   showIntroRef.current = showIntro;
 
@@ -844,7 +861,7 @@ export function DunaApp() {
       )
     : undefined;
   const windowRoute = state.window?.entry;
-  return (
+  const app = (
     <DevicePostureProvider>
       <ShellContext.Provider value={shell}>
         <RootShellContext.Provider value={rootShell}>
@@ -1174,7 +1191,10 @@ export function DunaApp() {
                     }}
                     onDismiss={organizationTransition.complete}
                     onOpenCoach={(coach) => {
-                      organizationTransition.schedule({ kind: "coach", coach });
+                      organizationTransition.schedule({
+                        kind: "coach",
+                        coach,
+                      });
                       setOrganizationSlug(undefined);
                     }}
                     onOpenEvent={(eventId, eventSlug) => {
@@ -1227,6 +1247,12 @@ export function DunaApp() {
                     }}
                   />
                   <WatchDraftSheet onReview={shell.reviewWatchScore} />
+                  <RatingOnboardingFlow
+                    controller={ratingOnboarding}
+                    onViewProfile={() =>
+                      dispatch({ type: "open", route: "you" })
+                    }
+                  />
                   <IntroSheet
                     onClose={intros.close}
                     onGo={(intro) => {
@@ -1274,6 +1300,12 @@ export function DunaApp() {
         />
       ) : null}
     </DevicePostureProvider>
+  );
+  // The profile reads the onboarding's answers and opens the flow from here.
+  return (
+    <RatingOnboardingContext.Provider value={ratingOnboarding}>
+      {app}
+    </RatingOnboardingContext.Provider>
   );
 }
 

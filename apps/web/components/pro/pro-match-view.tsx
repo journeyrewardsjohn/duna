@@ -5,7 +5,13 @@ import type {
   PublicProMatchDetail,
   VideoSummary,
 } from "@duna/api";
-import { Chip, Icon, SectionHeadline, StatusChip } from "@duna/ui/tideline";
+import {
+  Chip,
+  Icon,
+  ProBadge,
+  SectionHeadline,
+  StatusChip,
+} from "@duna/ui/tideline";
 import {
   CommunityThread,
   type ThreadAccess,
@@ -46,7 +52,9 @@ function TeamCard({
             const body = (
               <>
                 <span className="pub-row__main">
-                  <b>{player.name}</b>
+                  <b>
+                    {player.name} <ProBadge rating={rating} />
+                  </b>
                 </span>
                 <span className="pub-row__fig">
                   <small>Sand Rating</small>

@@ -46,6 +46,7 @@ import {
   pickupParticipants,
   pickupSessions,
   programs,
+  ratings,
   registrations,
   refundRecords,
   resourceReservations,
@@ -1073,9 +1074,10 @@ export async function loadOperatorCommerceWorkspace(
     orderRows,
     registrationRows,
     activityRows,
+    ratingRows,
   ] =
     personIds.length === 0
-      ? [[], [], [], [], []]
+      ? [[], [], [], [], [], []]
       : await Promise.all([
           database
             .select({
@@ -1166,7 +1168,20 @@ export async function loadOperatorCommerceWorkspace(
             )
             .orderBy(desc(sessions.startsAt))
             .limit(100_000),
+          // The Duna Rating (beach doubles) for the Pro badge beside a name.
+          database
+            .select({ personId: ratings.personId, display: ratings.display })
+            .from(ratings)
+            .where(
+              and(
+                inArray(ratings.personId, personIds),
+                eq(ratings.discipline, "beach-2s"),
+              ),
+            ),
         ]);
+  const ratingByPerson = new Map(
+    ratingRows.map((row) => [row.personId, row.display] as const),
+  );
   const membershipByPerson = new Map<string, (typeof membershipRows)[number]>();
   for (const row of membershipRows) {
     if (!membershipByPerson.has(row.personId)) {
@@ -1329,6 +1344,7 @@ export async function loadOperatorCommerceWorkspace(
         purchaseCount: purchases.count,
         recentPurchases: purchases.recent,
         upcomingCount,
+        dunaRating: ratingByPerson.get(personId),
         churnRisk: {
           score: churnScore,
           level: churnScore >= 70 ? "high" : churnScore >= 40 ? "watch" : "low",
