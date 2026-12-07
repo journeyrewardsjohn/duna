@@ -1,6 +1,135 @@
 import { createHash } from "node:crypto";
 import type { ExternalMatchParticipant, ExternalMatchRecord } from "./types";
 
+/**
+ * Letters that Unicode decomposition does not reduce to ASCII. Without this
+ * table "S\u00f8rum" became "s rum", "\u0141ukasz" became "ukasz" and a Cyrillic name
+ * became empty, so the same player never matched across sources.
+ */
+const latinLetters: Readonly<Record<string, string>> = {
+  ø: "o",
+  æ: "ae",
+  œ: "oe",
+  ł: "l",
+  ß: "ss",
+  đ: "d",
+  ð: "d",
+  þ: "th",
+  ı: "i",
+  ħ: "h",
+  ŧ: "t",
+  ŀ: "l",
+  ĸ: "k",
+  ŋ: "n",
+  ſ: "s",
+  ə: "e",
+};
+
+/** Common transliteration (close to the passport / ICAO 9303 rendering). */
+const cyrillicLetters: Readonly<Record<string, string>> = {
+  а: "a",
+  б: "b",
+  в: "v",
+  г: "g",
+  ґ: "g",
+  д: "d",
+  е: "e",
+  ё: "e",
+  є: "ie",
+  ж: "zh",
+  з: "z",
+  и: "i",
+  і: "i",
+  ї: "i",
+  й: "i",
+  к: "k",
+  л: "l",
+  м: "m",
+  н: "n",
+  о: "o",
+  п: "p",
+  р: "r",
+  с: "s",
+  т: "t",
+  у: "u",
+  ў: "u",
+  ф: "f",
+  х: "kh",
+  ц: "ts",
+  ч: "ch",
+  ш: "sh",
+  щ: "shch",
+  ъ: "",
+  ы: "y",
+  ь: "",
+  э: "e",
+  ю: "iu",
+  я: "ia",
+};
+
+const greekLetters: Readonly<Record<string, string>> = {
+  α: "a",
+  β: "v",
+  γ: "g",
+  δ: "d",
+  ε: "e",
+  ζ: "z",
+  η: "i",
+  θ: "th",
+  ι: "i",
+  κ: "k",
+  λ: "l",
+  μ: "m",
+  ν: "n",
+  ξ: "x",
+  ο: "o",
+  π: "p",
+  ρ: "r",
+  σ: "s",
+  ς: "s",
+  τ: "t",
+  υ: "y",
+  φ: "f",
+  χ: "ch",
+  ψ: "ps",
+  ω: "o",
+};
+
+/** Lower-cased ASCII rendering of a name; letters outside the tables drop out later. */
+export function transliterateName(value: string): string {
+  let output = "";
+  for (const character of value
+    .normalize("NFKD")
+    .replaceAll(/[\u0300-\u036f]/g, "")
+    .toLowerCase()) {
+    output +=
+      latinLetters[character] ??
+      cyrillicLetters[character] ??
+      greekLetters[character] ??
+      character;
+  }
+  return output;
+}
+
+/**
+ * The form used to decide whether two names are the same person:
+ * transliterated, lower case, single spaces. Returns "" when nothing usable
+ * is left; every caller treats an empty name as no evidence, never a match.
+ */
+export function comparablePersonName(value: string): string {
+  return transliterateName(value)
+    .replaceAll(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replaceAll(/\s+/g, " ");
+}
+
+/**
+ * The stored key form of a name (no transliteration). It is part of stored
+ * identifiers and fingerprints (world-ranking player ids, AVP and BVBInfo
+ * event ids, cross-source match fingerprints, normalized_name), so it stays
+ * frozen: changing it would turn existing rows into new ones. Compare names
+ * with `comparablePersonName`.
+ */
 export function normalizePersonName(value: string): string {
   return value
     .normalize("NFKD")
@@ -39,7 +168,8 @@ function participantKey(
     .join("|");
 }
 
-function scoreKey(sets: readonly { a: number; b: number }[]): string {
+/** Order-free set scores ("17-21,18-21"): the same result read from either side. */
+export function scoreKey(sets: readonly { a: number; b: number }[]): string {
   return sets
     .map((set) => `${Math.min(set.a, set.b)}-${Math.max(set.a, set.b)}`)
     .sort()
@@ -145,8 +275,8 @@ export function matchMappingConfidence(input: {
   readonly candidateName: string;
 }): number {
   if (input.externalIdMatched) return 10_000;
-  const external = normalizePersonName(input.externalName);
-  const candidate = normalizePersonName(input.candidateName);
+  const external = comparablePersonName(input.externalName);
+  const candidate = comparablePersonName(input.candidateName);
   if (!external || !candidate) return 0;
   if (external === candidate) return 9_500;
   const externalParts = external.split(" ");

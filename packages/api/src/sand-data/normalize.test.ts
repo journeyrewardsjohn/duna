@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  comparablePersonName,
   crossSourceMatchFingerprint,
   matchMappingConfidence,
   normalizePersonName,
@@ -85,5 +86,54 @@ describe("sand data normalization", () => {
         candidateName: "Ana Smith",
       }),
     ).toBe(7_000);
+  });
+});
+
+describe("name transliteration", () => {
+  it("compares names across scripts and letters decomposition misses", () => {
+    expect(comparablePersonName("Christian Sørum")).toBe("christian sorum");
+    expect(comparablePersonName("Łukasz Kaczmarek")).toBe("lukasz kaczmarek");
+    expect(comparablePersonName("Æsa Strauß")).toBe("aesa strauss");
+    expect(comparablePersonName("Đorđe Klašnić")).toBe("dorde klasnic");
+    expect(comparablePersonName("Þórey Guðmundsdóttir")).toBe(
+      "thorey gudmundsdottir",
+    );
+    expect(comparablePersonName("Иван Петров")).toBe("ivan petrov");
+    expect(comparablePersonName("Юлия Щербакова")).toBe("iuliia shcherbakova");
+    expect(comparablePersonName("Νίκος Ζήσης")).toBe("nikos zisis");
+  });
+
+  it("returns an empty name, never a match, when nothing usable is left", () => {
+    expect(comparablePersonName("— · —")).toBe("");
+    expect(comparablePersonName("李娜")).toBe("");
+    expect(
+      matchMappingConfidence({
+        externalIdMatched: false,
+        externalName: "李娜",
+        candidateName: "王芳",
+      }),
+    ).toBe(0);
+  });
+
+  it("matches the same player whatever the source's spelling", () => {
+    expect(
+      matchMappingConfidence({
+        externalIdMatched: false,
+        externalName: "Christian Sørum",
+        candidateName: "Christian Sorum",
+      }),
+    ).toBe(9_500);
+    expect(
+      matchMappingConfidence({
+        externalIdMatched: false,
+        externalName: "Петров, Иван",
+        candidateName: "Ivan Petrov",
+      }),
+    ).toBe(9_500);
+  });
+
+  it("keeps the stored key form frozen so ids and fingerprints do not move", () => {
+    expect(normalizePersonName("Christian Sørum")).toBe("christian s rum");
+    expect(normalizePersonName("Иван Петров")).toBe("");
   });
 });
