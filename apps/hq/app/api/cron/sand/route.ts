@@ -1,7 +1,9 @@
 import {
   dispatchPlayerFollowNotifications,
-  refreshAvpLeague,
-  refreshAvpTournaments,
+  failStaleSandRuns,
+  refreshAvpLeagueIfDue,
+  refreshAvpTournamentsIfDue,
+  refreshBvbInfoProfessionalRoster,
   refreshActiveFivbEvents,
   refreshActiveVolleyballWorldEvents,
   refreshEliteVolleyballWorldHistory,
@@ -26,6 +28,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const mode = new URL(request.url).searchParams.get("mode") ?? "live";
+  const startedAt = Date.now();
+  // Runs killed by the 300s limit never close themselves; do it here.
+  await failStaleSandRuns().catch(() => undefined);
   try {
     if (mode === "rankings") {
       return NextResponse.json(await refreshWorldRankings({}));
@@ -50,10 +55,10 @@ export async function GET(request: Request) {
       );
     }
     if (mode === "avp") {
-      return NextResponse.json(await refreshAvpLeague({}));
+      return NextResponse.json(await refreshAvpLeagueIfDue({}));
     }
     if (mode === "avp-tournaments") {
-      return NextResponse.json(await refreshAvpTournaments({}));
+      return NextResponse.json(await refreshAvpTournamentsIfDue({}));
     }
     if (mode === "research") {
       return NextResponse.json(
@@ -62,11 +67,20 @@ export async function GET(request: Request) {
     }
     if (mode === "players") {
       const histories = await refreshRankedPlayerHistories({ limit: 2 });
-      const [research, notifications] = await Promise.all([
+      const [research, notifications, bvbinfoRoster] = await Promise.all([
         researchRankedPlayers({ limit: 2 }),
         dispatchPlayerFollowNotifications({ limit: 50 }),
+        // Stop starting players with ~60s of the 300s function left.
+        refreshBvbInfoProfessionalRoster({
+          deadlineMs: startedAt + (maxDuration - 60) * 1_000,
+        }),
       ]);
-      return NextResponse.json({ histories, research, notifications });
+      return NextResponse.json({
+        histories,
+        research,
+        notifications,
+        bvbinfoRoster,
+      });
     }
     return NextResponse.json({ error: "Unknown mode" }, { status: 400 });
   } catch (error) {

@@ -36,7 +36,7 @@
     },
     {
       "path": "/api/cron/sand?mode=avp",
-      "schedule": "*/5 * * * *"
+      "schedule": "*/15 * * * *"
     },
     {
       "path": "/api/cron/sand?mode=elite-stats",
