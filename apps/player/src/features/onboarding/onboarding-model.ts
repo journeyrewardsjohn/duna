@@ -12,7 +12,13 @@ import {
 import type { RatingOnboardingSubject } from "@duna/api";
 
 export type OnboardingStep =
-  "intro" | "level" | "years" | "background" | "instagram" | "summary";
+  | "intro"
+  | "level"
+  | "years"
+  | "background"
+  | "history"
+  | "instagram"
+  | "summary";
 
 export const WHY =
   "Your Duna Rating may affect which matches you can join, and it helps keep you improving: it moves with every confirmed match you play.";
@@ -22,18 +28,21 @@ export const MAX_YEARS = 80;
 
 /**
  * The questions in order. The background question (college, pro tours) is
- * asked only for collegiate and professional players; Instagram never for a
- * minor.
+ * asked only for collegiate and professional players; "Is this your
+ * playing history?" only when imported results may be theirs (any level);
+ * Instagram never for a minor.
  */
 export function onboardingSteps(input: {
   readonly level: CompetitionLevel | null;
   readonly isMinor: boolean;
+  readonly history?: boolean;
 }): readonly OnboardingStep[] {
   return [
     "intro",
     "level",
     "years",
     ...(hasBackgroundQuestion(input.level) ? (["background"] as const) : []),
+    ...(input.history && !input.isMinor ? (["history"] as const) : []),
     ...(input.isMinor ? [] : (["instagram"] as const)),
     "summary",
   ];

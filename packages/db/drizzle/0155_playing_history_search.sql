@@ -1,0 +1,2 @@
+CREATE INDEX "external_player_normalized_name_trgm_idx" ON "external_player_profiles" USING gin ("normalized_name" gin_trgm_ops);--> statement-breakpoint
+CREATE INDEX "imported_match_participants_idx" ON "imported_matches" USING gin ("participants" jsonb_path_ops);

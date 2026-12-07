@@ -1210,12 +1210,23 @@ function ProfileClaimReview({
           <strong>{claim.target.displayName}</strong>
           <em>@{claim.target.handle}</em>
         </span>
+        {claim.additionalTargets.map((other) => (
+          <span key={other.id}>
+            <small>Same player, also claimed</small>
+            <strong>{other.displayName}</strong>
+            <em>@{other.handle}</em>
+          </span>
+        ))}
       </div>
       <div>
         <span>
           Exact legal name{" "}
           <Chip tone={claim.nameMatched ? "positive" : "warning"}>
-            {claim.nameMatched ? "Matched" : "Not matched"}
+            {claim.nameMatched
+              ? "Matched"
+              : claim.nameClose
+                ? "Close, compare"
+                : "Not matched"}
           </Chip>
         </span>
         {claim.birthDateMatched ? (
@@ -1248,7 +1259,13 @@ function ProfileClaimReview({
           defaultValue="approved"
           name="decision"
           options={[
-            { value: "approved", label: "Approve + consolidate history" },
+            {
+              value: "approved",
+              label:
+                claim.additionalTargets.length > 0
+                  ? `Approve + consolidate all ${claim.additionalTargets.length + 1} profiles`
+                  : "Approve + consolidate history",
+            },
             { value: "rejected", label: "Reject + reopen profile" },
           ]}
         />

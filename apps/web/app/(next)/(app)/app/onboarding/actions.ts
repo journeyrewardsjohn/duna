@@ -38,38 +38,46 @@ export async function lookupInstagramAction(handle: string) {
   }
 }
 
-export async function proMatchesAction(input: {
+export async function playingHistoryAction(input: {
   readonly name?: string;
+  readonly level?:
+    "professional" | "collegiate" | "local-tournaments" | "pickup" | null;
+  readonly yearsPlaying?: number | null;
   readonly tourIds?: readonly string[];
+  readonly collegeName?: string | null;
 }) {
   try {
     const caller = await getServerCaller();
-    const result = await caller.player.ratingOnboarding.proMatches({
-      ...(input.name ? { name: input.name } : {}),
-      ...(input.tourIds ? { tourIds: [...input.tourIds] } : {}),
+    const { tourIds, ...rest } = input;
+    const result = await caller.player.ratingOnboarding.playingHistory({
+      ...rest,
+      ...(tourIds ? { tourIds: [...tourIds] } : {}),
     });
     return { ok: true as const, result };
   } catch (error) {
-    return failed(error, "Duna couldn’t look for your pro profile.");
+    return failed(error, "Duna couldn’t look for your playing history.");
   }
 }
 
-export async function claimProProfileAction(input: {
-  readonly targetHandle: string;
+export async function claimPlayingHistoryAction(input: {
+  readonly targetHandles: readonly string[];
   readonly legalGivenName?: string;
   readonly legalFamilyName?: string;
   readonly birthDate?: string;
 }) {
   try {
     const caller = await getServerCaller();
-    const result = await caller.player.ratingOnboarding.claimProProfile({
+    const result = await caller.player.ratingOnboarding.claimPlayingHistory({
       ...input,
+      targetHandles: [...input.targetHandles],
       idempotencyKey: crypto.randomUUID(),
     });
-    revalidatePath(`/players/${result.targetHandle}`);
+    for (const handle of result.targetHandles) {
+      revalidatePath(`/players/${handle}`);
+    }
     return { ok: true as const, result };
   } catch (error) {
-    return failed(error, "The profile claim couldn’t be sent for review.");
+    return failed(error, "Your request couldn’t be sent for review.");
   }
 }
 

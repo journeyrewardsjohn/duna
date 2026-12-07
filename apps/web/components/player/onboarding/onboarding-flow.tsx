@@ -4,10 +4,11 @@
  * Duna Rating onboarding (`/app/onboarding`): a few questions that set a new
  * player's starting Duna Rating. Who it is for (when a guardian answers for
  * a junior), the level they compete at, years playing, their college or pro
- * tours (with "Is this you?" among Duna's pro profiles, which starts the
- * reviewed claim), Instagram with a "That's me" lookup card (never for a
- * minor), then a summary of the starting range. Every question can be
- * skipped, and so can the whole flow, with the same explanation.
+ * tours, "Is this your playing history?" among imported results that may be
+ * theirs (any level; skipped when nothing matches; it starts the reviewed
+ * claim), Instagram with a "That's me" lookup card (never for a minor),
+ * then a summary of the starting range. Every question can be skipped, and
+ * so can the whole flow, with the same explanation.
  */
 import {
   COMPETITION_LEVELS,
@@ -21,7 +22,7 @@ import {
 } from "@duna/core";
 import type {
   InstagramLookupResult,
-  ProMatch,
+  PlayingHistoryCandidate,
   RatingOnboardingSubject,
   UniversityResult,
 } from "@duna/api";
@@ -44,9 +45,8 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  claimProProfileAction,
   lookupInstagramAction,
-  proMatchesAction,
+  playingHistoryAction,
   saveDunaRatingAction,
   searchUniversitiesAction,
   skipDunaRatingAction,
@@ -54,11 +54,19 @@ import {
 import { createGuardianInvitationAction } from "@/app/(next)/(app)/app/settings/actions";
 import { AppLink } from "@/components/app-shell/navigation";
 import { ActionError } from "../action-result";
+import { HISTORY_SENT_COPY, PlayingHistoryCards } from "./playing-history";
 import { VoiceStory } from "./voice-story";
 import "./onboarding.css";
 
 type Step =
-  "intro" | "level" | "years" | "background" | "instagram" | "summary" | "done";
+  | "intro"
+  | "level"
+  | "years"
+  | "background"
+  | "history"
+  | "instagram"
+  | "summary"
+  | "done";
 
 const WHY =
   "Your Duna Rating may affect which matches you can join, and it helps keep you improving: it moves with every confirmed match you play.";
@@ -133,21 +141,62 @@ export function OnboardingFlow({
   });
   const [story, setStory] = useState(subject.experienceSummary ?? "");
   const [askingSkip, setAskingSkip] = useState(false);
-  const [claimSent, setClaimSent] = useState<string | undefined>();
+  const [history, setHistory] = useState<readonly PlayingHistoryCandidate[]>(
+    [],
+  );
+  const [historySent, setHistorySent] = useState<readonly string[]>([]);
   const [savedStatus, setSavedStatus] = useState<
     "complete" | "guardian-required"
   >();
 
   const showInstagram = !subject.isMinor;
   const showBackground = level === "collegiate" || level === "professional";
+  const lookForHistory = subject.self && !subject.isMinor;
+  const showHistory = lookForHistory && history.length > 0;
   const steps: Step[] = [
     "intro",
     "level",
     "years",
     ...(showBackground ? (["background"] as const) : []),
+    ...(showHistory ? (["history"] as const) : []),
     ...(showInstagram ? (["instagram"] as const) : []),
     "summary",
   ];
+
+  // "Is this your playing history?" is looked up quietly while the earlier
+  // answers come in, so the step is ready (or skipped, when nothing
+  // matches) by the time the player reaches it. It stops refreshing once
+  // they are on it, so the cards never change under their hand.
+  const historyKey = [
+    level ?? "",
+    years ?? "",
+    tours.join(","),
+    college?.name ?? "",
+  ].join("|");
+  const searching =
+    lookForHistory &&
+    (step === "intro" ||
+      step === "level" ||
+      step === "years" ||
+      step === "background");
+  useEffect(() => {
+    if (!searching) return;
+    let live = true;
+    const [lvl, yrs, tourKey, collegeName] = historyKey.split("|");
+    const timer = window.setTimeout(async () => {
+      const answer = await playingHistoryAction({
+        level: (lvl || null) as CompetitionLevel | null,
+        yearsPlaying: yrs ? Number(yrs) : null,
+        tourIds: tourKey ? tourKey.split(",") : [],
+        collegeName: collegeName || null,
+      });
+      if (live && answer.ok) setHistory(answer.result.candidates);
+    }, 350);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [historyKey, searching]);
   const index = steps.indexOf(step);
   const go = (to: Step, way: "forward" | "back" = "forward") => {
     setDirection(way);
@@ -431,14 +480,6 @@ export function OnboardingFlow({
               {touredInCollege ? (
                 <TourPicker onChange={setTours} selected={tours} />
               ) : null}
-              {touredInCollege && tours.length > 0 ? (
-                <ProMatches
-                  claimSent={claimSent}
-                  subject={subject}
-                  tourIds={tours}
-                  onClaimed={setClaimSent}
-                />
-              ) : null}
               <Nav
                 back={back}
                 next={next}
@@ -457,13 +498,6 @@ export function OnboardingFlow({
                 Choose every tour or league you’ve played.
               </p>
               <TourPicker onChange={setTours} selected={tours} />
-              <ProMatches
-                claimSent={claimSent}
-                initialClaim={claimHandle}
-                subject={subject}
-                tourIds={tours}
-                onClaimed={setClaimSent}
-              />
               <details className="ro-more">
                 <summary>Played in college too?</summary>
                 <CollegePicker college={college} onChange={setCollege} />
@@ -473,6 +507,32 @@ export function OnboardingFlow({
                 next={next}
                 primary={tours.length > 0}
                 skipLabel="Skip this question"
+              />
+            </div>
+          ) : null}
+
+          {step === "history" ? (
+            <div className="ro-pane ro-pane--wide">
+              <h1 className="ro-question" id="ro-question">
+                Is this your playing history?
+              </h1>
+              <p className="ro-lead">
+                We found results that may be yours. If they are, they’ll count
+                toward your Duna Rating once we’ve confirmed it’s you.
+              </p>
+              <PlayingHistoryCards
+                candidates={history}
+                onSent={(handles) =>
+                  setHistorySent((current) => [...current, ...handles])
+                }
+                sent={historySent}
+                subject={subject}
+              />
+              <Nav
+                back={back}
+                next={next}
+                primary={historySent.length > 0}
+                skipLabel="None of these are me"
               />
             </div>
           ) : null}
@@ -567,7 +627,7 @@ export function OnboardingFlow({
 
           {step === "done" ? (
             <Done
-              claimSent={claimSent}
+              historySent={historySent.length}
               range={range}
               status={savedStatus}
               subject={subject}
@@ -749,195 +809,6 @@ function TourPicker({
   );
 }
 
-function ProMatches({
-  subject,
-  tourIds,
-  initialClaim,
-  claimSent,
-  onClaimed,
-}: {
-  readonly subject: RatingOnboardingSubject;
-  readonly tourIds: readonly string[];
-  readonly initialClaim?: string;
-  readonly claimSent?: string;
-  readonly onClaimed: (handle: string) => void;
-}) {
-  const [matches, setMatches] = useState<readonly ProMatch[]>([]);
-  const [dismissed, setDismissed] = useState<readonly string[]>([]);
-  const [open, setOpen] = useState<string | undefined>(initialClaim);
-  const key = tourIds.join(",");
-  useEffect(() => {
-    if (!subject.self) return;
-    let live = true;
-    void proMatchesAction({ tourIds: key ? key.split(",") : [] }).then(
-      (answer) => {
-        if (live && answer.ok) setMatches(answer.result.matches);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [key, subject.self]);
-  const shown = matches.filter((match) => !dismissed.includes(match.handle));
-  if (!subject.self || shown.length === 0) return null;
-  return (
-    <section aria-labelledby="ro-matches" className="ro-matches">
-      <h2 className="ro-subhead" id="ro-matches">
-        Is this you?
-      </h2>
-      <p className="ro-note">
-        Duna already has these pro profiles. Choose yours to ask to make it
-        yours; Duna checks every claim before anything is linked.
-      </p>
-      <ul className="ro-match-list">
-        {shown.map((match) => (
-          <li key={match.personId}>
-            <GlassCard className="ro-match">
-              <div className="ro-match__who">
-                <Avatar
-                  decorative
-                  name={match.displayName}
-                  size="md"
-                  {...(match.avatarUrl ? { src: match.avatarUrl } : {})}
-                />
-                <div className="ro-match__text">
-                  <p className="ro-match__name">
-                    {match.displayName}
-                    <ProBadge rating={match.rating} />
-                  </p>
-                  <p className="ro-match__meta">
-                    {[
-                      match.tours.map((tour) => tour.shortName).join(", "),
-                      match.worldRank ? `World #${match.worldRank}` : null,
-                      match.recent.played > 0
-                        ? `${match.recent.won} won of last ${match.recent.played}`
-                        : null,
-                      match.recent.lastPlayedAt
-                        ? `Last played ${new Date(match.recent.lastPlayedAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                </div>
-              </div>
-              {claimSent === match.handle ? (
-                <p className="ro-match__sent">
-                  <Icon name="check" size="inline" /> Sent for review. Duna will
-                  let you know.
-                </p>
-              ) : open === match.handle ? (
-                <ClaimDetails
-                  handle={match.handle}
-                  subject={subject}
-                  onSent={() => onClaimed(match.handle)}
-                />
-              ) : (
-                <div className="ro-match__actions">
-                  <Button
-                    disabled={Boolean(claimSent)}
-                    onClick={() => setOpen(match.handle)}
-                    size="sm"
-                    variant="secondary"
-                  >
-                    That’s me
-                  </Button>
-                  <Button
-                    onClick={() =>
-                      setDismissed((current) => [...current, match.handle])
-                    }
-                    size="sm"
-                    variant="ghost"
-                  >
-                    Not me
-                  </Button>
-                </div>
-              )}
-            </GlassCard>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function ClaimDetails({
-  handle,
-  subject,
-  onSent,
-}: {
-  readonly handle: string;
-  readonly subject: RatingOnboardingSubject;
-  readonly onSent: () => void;
-}) {
-  const parts = subject.displayName.trim().split(/\s+/);
-  const [given, setGiven] = useState(subject.legalGivenName ?? parts[0] ?? "");
-  const [family, setFamily] = useState(
-    subject.legalFamilyName ?? parts.slice(1).join(" "),
-  );
-  const [birthDate, setBirthDate] = useState("");
-  const claim = useAction(
-    async () =>
-      settled(
-        await claimProProfileAction({
-          targetHandle: handle,
-          legalGivenName: given.trim(),
-          legalFamilyName: family.trim(),
-          ...(birthDate ? { birthDate } : {}),
-        }),
-      ),
-    {
-      onSuccess: onSent,
-      report: (error) =>
-        report(error, { event: "web.onboarding.claim_failed" }),
-    },
-  );
-  return (
-    <form
-      className="ro-claim"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void claim.run();
-      }}
-    >
-      <p className="ro-claim__lead">
-        Duna checks your legal name
-        {subject.hasBirthDate ? "" : " and date of birth"} against the official
-        record. Nothing is linked until Duna has looked.
-      </p>
-      <div className="ro-claim__fields">
-        <Field label="Legal first name">
-          <Input
-            onValueChange={(v) => setGiven(String(v ?? ""))}
-            required
-            value={given}
-          />
-        </Field>
-        <Field label="Legal last name">
-          <Input
-            onValueChange={(v) => setFamily(String(v ?? ""))}
-            required
-            value={family}
-          />
-        </Field>
-        {subject.hasBirthDate ? null : (
-          <Field label="Date of birth">
-            <Input
-              onValueChange={(v) => setBirthDate(String(v ?? ""))}
-              required
-              type="date"
-              value={birthDate}
-            />
-          </Field>
-        )}
-      </div>
-      <Button loading={claim.showPending} type="submit" variant="primary">
-        Send for review
-      </Button>
-    </form>
-  );
-}
-
 function InstagramLookup({
   handle,
   confirmed,
@@ -1085,12 +956,12 @@ function InstagramLookup({
 function Done({
   subject,
   status,
-  claimSent,
+  historySent,
   range,
 }: {
   readonly subject: RatingOnboardingSubject;
   readonly status?: "complete" | "guardian-required";
-  readonly claimSent?: string;
+  readonly historySent: number;
   readonly range: { readonly low: number; readonly high: number };
 }) {
   const [guardianUrl, setGuardianUrl] = useState<string>();
@@ -1131,10 +1002,10 @@ function Done({
           {range.high.toFixed(1)}
         </p>
       </Glass>
-      {claimSent ? (
+      {historySent > 0 ? (
         <p className="ro-note">
-          <Icon name="verified" size="inline" /> Your claim of @{claimSent} is
-          with Duna for review.
+          <Icon name="verified" size="inline" /> Your playing history is with
+          Duna for review. {HISTORY_SENT_COPY}
         </p>
       ) : null}
       {status === "guardian-required" ? (

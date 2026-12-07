@@ -62,21 +62,9 @@ const subject = {
 vi.mock("../../profile-onboarding", () => ({
   assertProfileSubjectAuthority: vi.fn(async () => subject),
 }));
-const requestProfileClaim = vi.fn(async () => ({
-  jobId: "20000000-0000-4000-8000-000000000001",
-  status: "review-required" as const,
-  targetPersonId: "30000000-0000-4000-8000-000000000001",
-  targetHandle: "kerri-walsh",
-}));
-vi.mock("../../sand-data/service", () => ({ requestProfileClaim }));
-vi.mock("../../identity", () => ({ recordOwnBirthDate: vi.fn() }));
 
-const {
-  claimProProfile,
-  saveDunaRatingProfile,
-  suggestProMatches,
-  RATING_PROFILE_PRIOR_JOB,
-} = await import("./service");
+const { saveDunaRatingProfile, RATING_PROFILE_PRIOR_JOB } =
+  await import("./service");
 
 const actor = {
   personId: subject.id,
@@ -129,56 +117,6 @@ describe("saveDunaRatingProfile", () => {
       kind: RATING_PROFILE_PRIOR_JOB,
       payload: { personId: subject.id },
       status: "queued",
-    });
-  });
-});
-
-describe("pro profile suggestions", () => {
-  it("only reads, and choosing one starts the reviewed claim", async () => {
-    selectResults.push(
-      [
-        {
-          personId: "30000000-0000-4000-8000-000000000001",
-          handle: "kerri-walsh",
-          displayName: "Kerri Walsh",
-          avatarUrl: null,
-          claimStatus: "unclaimed",
-          externalName: "kerri walsh jennings",
-          externalAvatar: null,
-          countryCode: "USA",
-          sourceSlug: "avp-league",
-        },
-      ],
-      [{ personId: "30000000-0000-4000-8000-000000000001", display: 7.4 }],
-      [],
-      [],
-    );
-    const { matches } = await suggestProMatches({
-      actor,
-      tourIds: ["avp-league"],
-    });
-    expect(matches.map((match) => match.handle)).toEqual(["kerri-walsh"]);
-    expect(matches[0]?.tours.map((tour) => tour.id)).toEqual(["avp-league"]);
-    expect(calls).toEqual([]);
-
-    await claimProProfile({
-      actor,
-      targetHandle: "kerri-walsh",
-      legalGivenName: "Kerri",
-      legalFamilyName: "Walsh",
-      idempotencyKey: "40000000-0000-4000-8000-000000000001",
-      requestId: "request-2",
-      now,
-    });
-    expect(requestProfileClaim).toHaveBeenCalledWith(
-      expect.objectContaining({ targetHandle: "kerri-walsh" }),
-    );
-    // The only write is the claimant's own legal name: nothing is linked.
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.value).toEqual({
-      legalGivenName: "Kerri",
-      legalFamilyName: "Walsh",
-      updatedAt: now,
     });
   });
 });

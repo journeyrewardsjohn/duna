@@ -8,7 +8,10 @@
  *   → level (four big glass choices; choosing moves on)
  *   → years (a big number with − and +, and quick answers)
  *   → background (collegiate: the college, and optionally pro tours;
- *     professional: Beach / Indoor tours and "Is this you?")
+ *     professional: Beach / Indoor tours)
+ *   → "Is this your playing history?" (any level, the player themself;
+ *     looked up quietly during the earlier answers and skipped when
+ *     nothing matches)
  *   → Instagram (never for a minor)
  *   → the starting range → saved.
  *
@@ -36,7 +39,11 @@ import {
   proTourStartingInputs,
   type CompetitionLevel,
 } from "@duna/core";
-import type { RatingOnboardingSubject, UniversityResult } from "@duna/api";
+import type {
+  PlayingHistoryCandidate,
+  RatingOnboardingSubject,
+  UniversityResult,
+} from "@duna/api";
 import { report } from "@duna/observability";
 import {
   Cross,
@@ -82,12 +89,8 @@ import {
   RoundButton,
   useFlowArrangement,
 } from "./parts";
-import {
-  CollegePicker,
-  InstagramLookup,
-  ProMatches,
-  TourPicker,
-} from "./pickers";
+import { CollegePicker, InstagramLookup, TourPicker } from "./pickers";
+import { HISTORY_SENT_COPY, PlayingHistoryCards } from "./playing-history";
 import type { RatingOnboardingController } from "./rating-onboarding-context";
 
 type Step = OnboardingStep | "done";
@@ -189,7 +192,10 @@ function FlowBody({
     Boolean(subject.experienceSummary),
   );
   const [askingSkip, setAskingSkip] = useState(false);
-  const [claimSent, setClaimSent] = useState<string>();
+  const [history, setHistory] = useState<readonly PlayingHistoryCandidate[]>(
+    [],
+  );
+  const [historySent, setHistorySent] = useState<readonly string[]>([]);
   const [savedStatus, setSavedStatus] = useState<
     "complete" | "guardian-required"
   >();
@@ -201,7 +207,12 @@ function FlowBody({
 
   const showInstagram = !subject.isMinor;
   const showBackground = hasBackgroundQuestion(level);
-  const steps = onboardingSteps({ level, isMinor: subject.isMinor });
+  const lookForHistory = subject.self && !subject.isMinor;
+  const steps = onboardingSteps({
+    level,
+    isMinor: subject.isMinor,
+    history: lookForHistory && history.length > 0,
+  });
   const index = step === "done" ? steps.length : steps.indexOf(step);
   const go = (to: Step, way: "forward" | "back" = "forward") => {
     clearTimeout(advance.current);
@@ -219,6 +230,49 @@ function FlowBody({
     yearsPlaying: years,
     ...proTourStartingInputs(tours.map((tourId) => ({ tourId }))),
   });
+
+  // "Is this your playing history?" is looked up quietly while the earlier
+  // answers come in, so the step is ready (or skipped, when nothing
+  // matches) when the player reaches it, and stops refreshing once they
+  // are on it so the cards never change under their thumb.
+  const historyKey = [
+    level ?? "",
+    years ?? "",
+    tours.join(","),
+    college?.name ?? "",
+  ].join("|");
+  const searching =
+    lookForHistory &&
+    (step === "intro" ||
+      step === "level" ||
+      step === "years" ||
+      step === "background");
+  useEffect(() => {
+    if (!searching) return;
+    let live = true;
+    const [lvl, yrs, tourKey, collegeName] = historyKey.split("|");
+    const timer = setTimeout(() => {
+      client.player.ratingOnboarding.playingHistory
+        .query({
+          level: (lvl || null) as CompetitionLevel | null,
+          yearsPlaying: yrs ? Number(yrs) : null,
+          tourIds: tourKey ? tourKey.split(",") : [],
+          collegeName: collegeName || null,
+        })
+        .then((answer) => {
+          if (live) setHistory(answer.candidates);
+        })
+        .catch((reason: unknown) => {
+          report(reason, {
+            event: "player.rating_onboarding.playing_history_failed",
+          });
+        });
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [client, historyKey, searching]);
 
   // Android's back: a step back, or the skip question from the first one.
   useEffect(() => {
@@ -309,6 +363,14 @@ function FlowBody({
     <ActionButton
       kind={answered ? "primary" : "quiet"}
       label={answered ? "Continue" : "Skip this question"}
+      onPress={next}
+      testID="rating-onboarding-next"
+    />
+  );
+  const historyNav = () => (
+    <ActionButton
+      kind="quiet"
+      label="None of these are me"
       onPress={next}
       testID="rating-onboarding-next"
     />
@@ -566,15 +628,6 @@ function FlowBody({
           {touredInCollege ? (
             <TourPicker onChange={setTours} selected={tours} />
           ) : null}
-          {touredInCollege && tours.length > 0 ? (
-            <ProMatches
-              claimSent={claimSent}
-              client={client}
-              onClaimed={setClaimSent}
-              subject={subject}
-              tourIds={tours}
-            />
-          ) : null}
         </>
       ),
       footer: nav(Boolean(college)),
@@ -594,13 +647,6 @@ function FlowBody({
       controls: (
         <>
           <TourPicker onChange={setTours} selected={tours} />
-          <ProMatches
-            claimSent={claimSent}
-            client={client}
-            onClaimed={setClaimSent}
-            subject={subject}
-            tourIds={tours}
-          />
           <ChoiceCard
             compact
             onPress={() => setCollegeToo((current) => !current)}
@@ -618,6 +664,29 @@ function FlowBody({
         </>
       ),
       footer: nav(tours.length > 0),
+    };
+  } else if (step === "history") {
+    view = {
+      stage: (
+        <>
+          {question("Is this your playing history?")}
+          {lead(
+            "We found results that may be yours. If they are, they’ll count toward your Duna Rating once we’ve confirmed it’s you.",
+          )}
+        </>
+      ),
+      controls: (
+        <PlayingHistoryCards
+          candidates={history}
+          client={client}
+          onSent={(handles) =>
+            setHistorySent((current) => [...current, ...handles])
+          }
+          sent={historySent}
+          subject={subject}
+        />
+      ),
+      footer: historySent.length > 0 ? nav(true) : historyNav(),
     };
   } else if (step === "instagram") {
     view = {
@@ -703,9 +772,9 @@ function FlowBody({
       ),
       controls: (
         <>
-          {claimSent ? (
+          {historySent.length > 0 ? (
             <Note icon="verified" tone="strong">
-              {`Your claim of @${claimSent} is with Duna for review.`}
+              {`Your playing history is with Duna for review. ${HISTORY_SENT_COPY}`}
             </Note>
           ) : null}
           {savedStatus === "guardian-required" ? (

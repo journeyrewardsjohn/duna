@@ -63,6 +63,7 @@ import {
   eq,
   inArray,
   isNotNull,
+  isNull,
   lte,
   ne,
   or,
@@ -98,6 +99,7 @@ import {
   crossSourceMatchFingerprint,
   matchMappingConfidence,
   normalizePersonName,
+  personNamesClose,
   safeExternalHandle,
   sourceMatchFingerprint,
 } from "./normalize";
@@ -3504,14 +3506,23 @@ export async function loadSandDataOverview() {
         typeof payload.targetPersonId === "string"
           ? payload.targetPersonId
           : undefined,
+      additionalTargetIds: (Array.isArray(payload.additionalTargets)
+        ? payload.additionalTargets
+        : []
+      ).flatMap((value) => {
+        const personId = unknownRecord(value).personId;
+        return typeof personId === "string" ? [personId] : [];
+      }),
     };
   });
   const claimPersonIds = [
     ...new Set(
       claimIdentities.flatMap((claim) =>
-        [claim.subjectPersonId, claim.targetPersonId].filter(
-          (personId): personId is string => Boolean(personId),
-        ),
+        [
+          claim.subjectPersonId,
+          claim.targetPersonId,
+          ...claim.additionalTargetIds,
+        ].filter((personId): personId is string => Boolean(personId)),
       ),
     ),
   ];
@@ -3772,7 +3783,12 @@ export async function loadSandDataOverview() {
           jobId: claim.job.id,
           subject,
           target,
+          additionalTargets: claim.additionalTargetIds.flatMap((personId) => {
+            const person = claimPersonById.get(personId);
+            return person ? [person] : [];
+          }),
           nameMatched: evidence.nameMatched === true,
+          nameClose: evidence.nameClose === true,
           birthDateMatched: evidence.birthDateMatched === true,
           birthDateEvidenceAvailable:
             evidence.birthDateEvidenceAvailable === true,
@@ -3781,24 +3797,33 @@ export async function loadSandDataOverview() {
             typeof evidence.verificationTier === "string"
               ? evidence.verificationTier
               : "standard-manual",
-          officialSourceProfiles: Array.isArray(evidence.officialSourceProfiles)
-            ? evidence.officialSourceProfiles.flatMap((value) => {
-                const source = unknownRecord(value);
-                return typeof source.profileUrl === "string" &&
-                  typeof source.sourceName === "string"
-                  ? [
-                      {
-                        sourceName: source.sourceName,
-                        profileUrl: source.profileUrl,
-                        displayName:
-                          typeof source.displayName === "string"
-                            ? source.displayName
-                            : target.displayName,
-                      },
-                    ]
-                  : [];
-              })
-            : [],
+          officialSourceProfiles: [
+            evidence.officialSourceProfiles,
+            ...(Array.isArray(claim.payload.additionalTargets)
+              ? claim.payload.additionalTargets.map(
+                  (value) =>
+                    unknownRecord(unknownRecord(value).evidence)
+                      .officialSourceProfiles,
+                )
+              : []),
+          ]
+            .flatMap((list) => (Array.isArray(list) ? list : []))
+            .flatMap((value) => {
+              const source = unknownRecord(value);
+              return typeof source.profileUrl === "string" &&
+                typeof source.sourceName === "string"
+                ? [
+                    {
+                      sourceName: source.sourceName,
+                      profileUrl: source.profileUrl,
+                      displayName:
+                        typeof source.displayName === "string"
+                          ? source.displayName
+                          : target.displayName,
+                    },
+                  ]
+                : [];
+            }),
           worldRanking: (() => {
             const ranking = unknownRecord(evidence.worldRanking);
             return typeof ranking.rank === "number" &&
@@ -11738,53 +11763,18 @@ function personNameVariants(
   );
 }
 
-export async function requestProfileClaim(input: {
-  readonly actor: ApiActor;
-  readonly subjectPersonId?: string;
-  readonly targetHandle: string;
-  readonly idempotencyKey: string;
-  readonly requestId: string;
-  readonly ipAddress?: string;
-  readonly now: Date;
-}) {
-  requireDatabase();
+/**
+ * The evidence a reviewer sees for one claimed profile, and whether it is
+ * enough to send the claim for review at all. Imported playing history
+ * (a profile Duna built from imported results) may go to review on a close
+ * name without a source birth date, as the "imported-history-manual" tier:
+ * the Super Admin compares the source pages. Nothing here links anything.
+ */
+async function profileClaimEvidence(
+  subject: typeof people.$inferSelect,
+  target: typeof people.$inferSelect,
+) {
   const database = getDatabase();
-  const subject = await assertProfileSubjectAuthority({
-    actor: input.actor,
-    subjectPersonId: input.subjectPersonId,
-  });
-  const target = await database.query.people.findFirst({
-    where: and(
-      eq(people.handle, input.targetHandle),
-      eq(people.status, "active"),
-      eq(people.isMinor, false),
-    ),
-  });
-  if (!target) {
-    throw new SandDataServiceError(
-      "PLAYER_NOT_FOUND",
-      "That public player profile is no longer available.",
-    );
-  }
-  if (target.id === subject.id) {
-    throw new SandDataServiceError(
-      "CLAIM_CONFLICT",
-      "This profile is already connected to your account.",
-    );
-  }
-  if (target.profileClaimStatus === "claimed") {
-    throw new SandDataServiceError(
-      "CLAIM_CONFLICT",
-      "This player profile already has an owner. Use account recovery or ask Duna support to review it.",
-    );
-  }
-  if (target.profileClaimStatus === "merged") {
-    throw new SandDataServiceError(
-      "CLAIM_CONFLICT",
-      "This player profile has already been consolidated into another profile.",
-    );
-  }
-
   const [targetSources, targetRanking] = await Promise.all([
     database
       .select({
@@ -11833,6 +11823,11 @@ export async function requestProfileClaim(input: {
     if (normalized) targetNames.add(normalized);
   }
   const nameMatched = [...subjectNames].some((name) => targetNames.has(name));
+  const nameClose =
+    nameMatched ||
+    [...subjectNames].some((name) =>
+      [...targetNames].some((theirs) => personNamesClose(name, theirs)),
+    );
   const targetBirthDates = new Set(
     [
       target.birthDate,
@@ -11846,18 +11841,14 @@ export async function requestProfileClaim(input: {
     target.isProfessional ||
     targetSources.some((source) => source.isProfessional) ||
     targetRanking.length > 0;
+  const importedHistory =
+    target.profileClaimStatus !== "claimed" && targetSources.length > 0;
   const birthDateConflict = birthDateEvidenceAvailable && !birthDateMatched;
-  if (
-    !nameMatched ||
-    !subject.birthDate ||
-    birthDateConflict ||
-    (!professionalClaim && !birthDateMatched)
-  ) {
-    throw new SandDataServiceError(
-      "CLAIM_CONFLICT",
-      "We could not verify the required legal-name and birth-date evidence. Check your player details or send this profile to Duna support for a manual review.",
-    );
-  }
+  const sufficient =
+    Boolean(subject.birthDate) &&
+    !birthDateConflict &&
+    (nameMatched || (importedHistory && nameClose)) &&
+    (professionalClaim || birthDateMatched || importedHistory);
   const officialSourceProfiles = targetSources.flatMap((source) =>
     source.profileUrl
       ? [
@@ -11870,58 +11861,156 @@ export async function requestProfileClaim(input: {
         ]
       : [],
   );
+  const verificationTier = professionalClaim
+    ? "professional-manual"
+    : importedHistory && !birthDateMatched
+      ? "imported-history-manual"
+      : "standard-manual";
+  return {
+    sufficient,
+    evidence: {
+      nameMatched,
+      nameClose,
+      birthDateMatched,
+      birthDateEvidenceAvailable,
+      verificationTier,
+      professionalClaim,
+      importedHistory,
+      officialSourceProfiles,
+      worldRanking: targetRanking[0],
+    },
+  };
+}
+
+/**
+ * Starts the reviewed claim of one or more unclaimed profiles. Several
+ * targets are the same player imported more than once: they travel as one
+ * request (`targetPersonId` plus `additionalTargets`) so a Super Admin
+ * reviews them together and an approval merges every one into the
+ * claimant. It never links anything by itself.
+ */
+export async function requestProfileClaim(input: {
+  readonly actor: ApiActor;
+  readonly subjectPersonId?: string;
+  readonly targetHandle: string;
+  readonly additionalTargetHandles?: readonly string[];
+  readonly idempotencyKey: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}) {
+  requireDatabase();
+  const database = getDatabase();
+  const subject = await assertProfileSubjectAuthority({
+    actor: input.actor,
+    subjectPersonId: input.subjectPersonId,
+  });
+  const handles = [
+    ...new Set([input.targetHandle, ...(input.additionalTargetHandles ?? [])]),
+  ];
+  const targets = [];
+  for (const handle of handles) {
+    const target = await database.query.people.findFirst({
+      where: and(
+        eq(people.handle, handle),
+        eq(people.status, "active"),
+        eq(people.isMinor, false),
+        isNull(people.demoOrganizationId),
+      ),
+    });
+    if (!target) {
+      throw new SandDataServiceError(
+        "PLAYER_NOT_FOUND",
+        "That public player profile is no longer available.",
+      );
+    }
+    if (target.id === subject.id) {
+      throw new SandDataServiceError(
+        "CLAIM_CONFLICT",
+        "This profile is already connected to your account.",
+      );
+    }
+    if (target.profileClaimStatus === "claimed") {
+      throw new SandDataServiceError(
+        "CLAIM_CONFLICT",
+        "This player profile already has an owner. Use account recovery or ask Duna support to review it.",
+      );
+    }
+    if (target.profileClaimStatus === "merged") {
+      throw new SandDataServiceError(
+        "CLAIM_CONFLICT",
+        "This player profile has already been consolidated into another profile.",
+      );
+    }
+    const { sufficient, evidence } = await profileClaimEvidence(
+      subject,
+      target,
+    );
+    if (!sufficient) {
+      throw new SandDataServiceError(
+        "CLAIM_CONFLICT",
+        "We could not verify the required legal-name and birth-date evidence. Check your player details or send this profile to Duna support for a manual review.",
+      );
+    }
+    targets.push({ target, evidence });
+  }
+  const [primary, ...additional] = targets;
+  if (!primary) {
+    throw new SandDataServiceError(
+      "PLAYER_NOT_FOUND",
+      "That public player profile is no longer available.",
+    );
+  }
 
   const existingRequest = await database.query.workflowJobs.findFirst({
     where: and(
       eq(workflowJobs.kind, "sand.profile-claim-review"),
       inArray(workflowJobs.status, ["queued", "review-required", "running"]),
       sql`${workflowJobs.payload} ->> 'subjectPersonId' = ${subject.id}`,
-      sql`${workflowJobs.payload} ->> 'targetPersonId' = ${target.id}`,
+      sql`${workflowJobs.payload} ->> 'targetPersonId' = ${primary.target.id}`,
     ),
   });
   if (existingRequest) {
     return {
       jobId: existingRequest.id,
       status: "review-required" as const,
-      targetPersonId: target.id,
-      targetHandle: target.handle,
+      targetPersonId: primary.target.id,
+      targetHandle: primary.target.handle,
+      targetHandles: targets.map(({ target }) => target.handle),
     };
   }
 
   const evidenceHash = stableHash({
     subjectPersonId: subject.id,
-    targetPersonId: target.id,
-    nameMatched,
-    birthDateMatched,
-    birthDateEvidenceAvailable,
-    professionalClaim,
-    officialSourceProfiles,
-    worldRanking: targetRanking[0],
+    targetPersonId: primary.target.id,
+    ...primary.evidence,
+    additionalTargets: additional.map(({ target, evidence }) => ({
+      personId: target.id,
+      ...evidence,
+    })),
   });
   const jobId = crypto.randomUUID();
+  const targetIds = targets.map(({ target }) => target.id);
+  const anyProfessional = targets.some(
+    ({ evidence }) => evidence.professionalClaim,
+  );
   await database.batch([
     database.insert(workflowJobs).values({
       id: jobId,
       kind: "sand.profile-claim-review",
-      idempotencyKey: `sand-profile-claim:${subject.id}:${target.id}:${input.idempotencyKey}`,
+      idempotencyKey: `sand-profile-claim:${subject.id}:${targetIds.join("+")}:${input.idempotencyKey}`,
       personId: subject.id,
       payload: {
         requestedByPersonId: input.actor.personId,
         subjectPersonId: subject.id,
-        targetPersonId: target.id,
-        targetHandle: target.handle,
-        evidence: {
-          nameMatched,
-          birthDateMatched,
-          birthDateEvidenceAvailable,
-          verificationTier: professionalClaim
-            ? "professional-manual"
-            : "standard-manual",
-          professionalClaim,
-          officialSourceProfiles,
-          worldRanking: targetRanking[0],
-          evidenceHash,
-        },
+        targetPersonId: primary.target.id,
+        targetHandle: primary.target.handle,
+        evidence: { ...primary.evidence, evidenceHash },
+        additionalTargets: additional.map(({ target, evidence }) => ({
+          personId: target.id,
+          handle: target.handle,
+          evidence,
+        })),
         requestId: input.requestId,
       },
       status: "review-required",
@@ -11938,30 +12027,35 @@ export async function requestProfileClaim(input: {
       })
       .where(
         and(
-          eq(people.id, target.id),
+          inArray(people.id, targetIds),
           eq(people.profileClaimStatus, "unclaimed"),
         ),
       ),
-    database.insert(auditLog).values({
-      actorPersonId: input.actor.personId,
-      actorType: "person",
-      action: "sand-data.profile-claim.requested",
-      entityType: "person",
-      entityId: target.id,
-      afterHash: evidenceHash,
-      reason: professionalClaim
-        ? "A professional player requested a claim after exact legal-name and birth-date matching; official source pages require super-admin comparison before approval."
-        : "A signed-in player requested an identity-reviewed claim after exact legal-name and birth-date matching.",
-      traceId: input.requestId,
-      ipAddress: input.ipAddress,
-      createdAt: input.now,
-    }),
+    ...targets.map(({ target }) =>
+      database.insert(auditLog).values({
+        actorPersonId: input.actor.personId,
+        actorType: "person",
+        action: "sand-data.profile-claim.requested",
+        entityType: "person",
+        entityId: target.id,
+        afterHash: evidenceHash,
+        reason: anyProfessional
+          ? "A professional player requested a claim after legal-name and birth-date checks; official source pages require super-admin comparison before approval."
+          : targets.length > 1
+            ? "A signed-in player requested one identity-reviewed claim of several imported profiles of the same playing history."
+            : "A signed-in player requested an identity-reviewed claim after legal-name and birth-date checks.",
+        traceId: input.requestId,
+        ipAddress: input.ipAddress,
+        createdAt: input.now,
+      }),
+    ),
   ]);
   return {
     jobId,
     status: "review-required" as const,
-    targetPersonId: target.id,
-    targetHandle: target.handle,
+    targetPersonId: primary.target.id,
+    targetHandle: primary.target.handle,
+    targetHandles: targets.map(({ target }) => target.handle),
   };
 }
 
@@ -12008,10 +12102,36 @@ export async function reviewProfileClaim(input: {
       "The profile claim is missing its identity subjects.",
     );
   }
-  const professionalClaim = evidence.professionalClaim === true;
-  const officialSourceProfiles = Array.isArray(evidence.officialSourceProfiles)
-    ? evidence.officialSourceProfiles
-    : [];
+  // One claim can carry several imported profiles of the same player.
+  const additionalTargets = (
+    Array.isArray(payload.additionalTargets) ? payload.additionalTargets : []
+  ).flatMap((value) => {
+    const target = unknownRecord(value);
+    return typeof target.personId === "string"
+      ? [
+          {
+            personId: target.personId,
+            evidence: unknownRecord(target.evidence),
+          },
+        ]
+      : [];
+  });
+  const targetPersonIds = [
+    targetPersonId,
+    ...additionalTargets.map((target) => target.personId),
+  ];
+  const everyEvidence = [
+    evidence,
+    ...additionalTargets.map((target) => target.evidence),
+  ];
+  const professionalClaim = everyEvidence.some(
+    (each) => each.professionalClaim === true,
+  );
+  const officialSourceProfiles = everyEvidence.flatMap((each) =>
+    Array.isArray(each.officialSourceProfiles)
+      ? each.officialSourceProfiles
+      : [],
+  );
   if (
     input.decision === "approved" &&
     professionalClaim &&
@@ -12023,18 +12143,23 @@ export async function reviewProfileClaim(input: {
     );
   }
 
-  const merge =
-    input.decision === "approved"
-      ? await mergeUnclaimedProfile({
+  const merges = [];
+  if (input.decision === "approved") {
+    for (const sourcePersonId of targetPersonIds) {
+      merges.push(
+        await mergeUnclaimedProfile({
           actor: input.actor,
-          sourcePersonId: targetPersonId,
+          sourcePersonId,
           targetPersonId: subjectPersonId,
           reason: input.reason,
           requestId: input.requestId,
           ipAddress: input.ipAddress,
           now: input.now,
-        })
-      : undefined;
+        }),
+      );
+    }
+  }
+  const merge = merges[0];
   await database.batch([
     database
       .update(workflowJobs)
@@ -12066,7 +12191,7 @@ export async function reviewProfileClaim(input: {
             .set({ profileClaimStatus: "unclaimed", updatedAt: input.now })
             .where(
               and(
-                eq(people.id, targetPersonId),
+                inArray(people.id, targetPersonIds),
                 eq(people.profileClaimStatus, "claim-pending"),
               ),
             ),
@@ -12082,7 +12207,7 @@ export async function reviewProfileClaim(input: {
       afterHash: stableHash({
         decision: input.decision,
         officialProfileMatched: input.officialProfileMatched,
-        merge,
+        merges,
       }),
       reason: input.reason,
       traceId: input.requestId,
@@ -12090,7 +12215,7 @@ export async function reviewProfileClaim(input: {
       createdAt: input.now,
     }),
   ]);
-  return { jobId: job.id, decision: input.decision, merge };
+  return { jobId: job.id, decision: input.decision, merge, merges };
 }
 
 export async function processPlayerSourceConnection(

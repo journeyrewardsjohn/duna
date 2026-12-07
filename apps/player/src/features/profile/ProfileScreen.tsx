@@ -55,6 +55,7 @@ import {
   instagramUrl,
   profileInstagram,
 } from "../onboarding/onboarding-model";
+import { PlayingHistorySheet } from "../onboarding/playing-history";
 import { useRatingOnboarding } from "../onboarding/rating-onboarding-context";
 import { PROFILE_SECTIONS, type ProfileSectionKey } from "./profile-sections";
 
@@ -178,7 +179,7 @@ export function ProfileScreen() {
   const lastPlayed = ratingLastPlayed(player.rating);
   const preview = mode === "preview";
   const [sheet, setSheet] = useState<
-    "notifications" | "data" | "subscriptions" | null
+    "notifications" | "data" | "subscriptions" | "history" | null
   >(null);
   const [failure, setFailure] = useState<string | null>(null);
   const detailsDone = settings?.profile.onboardingStatus === "complete";
@@ -191,6 +192,10 @@ export function ProfileScreen() {
   const playingLine = ratingSelf ? backgroundLine(ratingSelf) : "";
   const instagram = profileInstagram(ratingSelf);
   const canAnswer = !preview && Boolean(ratingOnboarding?.subjects?.length);
+  // Find my playing history: the player themself, never a minor.
+  const historyClient = ratingOnboarding?.client;
+  const canFindHistory =
+    !preview && Boolean(historyClient && ratingSelf && !ratingSelf.isMinor);
 
   const openWeb = (anchor: string) =>
     void WebBrowser.openBrowserAsync(`${dunaWebUrl}/app/settings${anchor}`);
@@ -405,6 +410,15 @@ export function ProfileScreen() {
               testID="profile-rating-answers"
               title="Your Duna Rating answers"
             />
+            {canFindHistory ? (
+              <Row
+                icon="podium"
+                onPress={() => setSheet("history")}
+                summary="Results Duna already has that may be yours"
+                testID="profile-find-history"
+                title="Find my playing history"
+              />
+            ) : null}
             <Row
               icon="level"
               onPress={() => shell.open("insights")}
@@ -595,6 +609,14 @@ export function ProfileScreen() {
         visible={sheet === "notifications"}
       />
       <DataUseSheet onClose={() => setSheet(null)} visible={sheet === "data"} />
+      {canFindHistory && historyClient && ratingSelf ? (
+        <PlayingHistorySheet
+          client={historyClient}
+          onClose={() => setSheet(null)}
+          subject={ratingSelf}
+          visible={sheet === "history"}
+        />
+      ) : null}
     </>
   );
 }

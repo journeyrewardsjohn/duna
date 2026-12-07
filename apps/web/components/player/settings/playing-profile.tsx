@@ -382,6 +382,23 @@ export function PlayingProfileForm({
             : "Answer"}
         </AppLink>
       </Card>
+      {self && !minor ? (
+        <Card className="pp-linkcard" variant="flat">
+          <div>
+            <p className="pp-label">Find my playing history</p>
+            <p className="td-meta">
+              See whether Duna already has your tournament results. Once we
+              confirm they’re yours, they count toward your Duna Rating.
+            </p>
+          </div>
+          <AppLink
+            className="td-btn td-btn--secondary td-btn--sm"
+            href="/app/settings/playing-history"
+          >
+            Find
+          </AppLink>
+        </Card>
+      ) : null}
 
       <Card className="pp-stack" variant="flat">
         <p className="pp-label">Match history from elsewhere</p>

@@ -17,6 +17,9 @@ describe("Duna Rating onboarding", () => {
       "instagram",
       "summary",
     ]);
+    expect(
+      onboardingSteps({ level: "pickup", isMinor: false, history: true }),
+    ).toEqual(["intro", "level", "years", "history", "instagram", "summary"]);
     expect(onboardingSteps({ level: "collegiate", isMinor: true })).toEqual([
       "intro",
       "level",

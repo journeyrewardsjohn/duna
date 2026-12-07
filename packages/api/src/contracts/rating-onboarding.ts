@@ -95,22 +95,61 @@ export const ratingOnboardingSaveInputSchema = z.object({
   idempotencyKey: z.string().uuid(),
 });
 
-export const proMatchSchema = z.object({
+/** One event on a playing-history card. */
+const playingHistoryEventSchema = z.object({
+  name: z.string(),
+  date: z.string().nullable(),
+  partner: z.string().nullable(),
+  finish: z.string().nullable(),
+  place: z.number().int().nullable(),
+});
+
+/**
+ * "Is this your playing history?": an unclaimed imported profile that may
+ * be the player's, with a snapshot of its results. Never names a source.
+ */
+export const playingHistoryCandidateSchema = z.object({
   personId: z.string().uuid(),
   handle: z.string(),
   displayName: z.string(),
   avatarUrl: z.string().nullable(),
-  countryCode: z.string().nullable(),
-  tours: z.array(z.object({ id: z.string(), shortName: z.string() })),
-  rating: z.number().nullable(),
-  worldRank: z.number().nullable(),
-  recent: z.object({
-    played: z.number().int(),
-    won: z.number().int(),
-    lastPlayedAt: z.string().nullable(),
+  region: z.string().nullable(),
+  snapshot: z.object({
+    firstYear: z.number().int().nullable(),
+    lastYear: z.number().int().nullable(),
+    events: z.number().int(),
+    matches: z.number().int(),
+    wins: z.number().int(),
+    bestFinish: z
+      .object({
+        place: z.number().int(),
+        label: z.string(),
+        event: z.string(),
+        year: z.number().int().nullable(),
+      })
+      .nullable(),
+    recentEvents: z.array(playingHistoryEventSchema),
+    partners: z.array(z.object({ name: z.string(), events: z.number().int() })),
   }),
-  claimPending: z.boolean(),
+  /** This player already asked for it; it is waiting for review. */
+  requested: z.boolean(),
   strength: z.enum(["strong", "possible"]),
+});
+
+export const playingHistoryQuerySchema = z.object({
+  name: z.string().trim().max(120).optional(),
+  level: competitionLevelSchema.nullable().optional(),
+  yearsPlaying: z.number().int().min(0).max(80).nullable().optional(),
+  tourIds: z.array(z.string().max(64)).max(12).optional(),
+  collegeName: z.string().trim().max(200).nullable().optional(),
+});
+
+export const claimPlayingHistoryInputSchema = z.object({
+  targetHandles: z.array(z.string().trim().min(2).max(48)).min(1).max(6),
+  legalGivenName: z.string().trim().min(1).max(80).optional(),
+  legalFamilyName: z.string().trim().min(1).max(80).optional(),
+  birthDate: z.iso.date().optional(),
+  idempotencyKey: z.string().uuid(),
 });
 
 export const publicCompetitionSchema = z.object({
@@ -129,5 +168,7 @@ export type RatingOnboardingSubject = z.infer<
   typeof ratingOnboardingSubjectSchema
 >;
 export type InstagramLookupResult = z.infer<typeof instagramLookupSchema>;
-export type ProMatch = z.infer<typeof proMatchSchema>;
+export type PlayingHistoryCandidate = z.infer<
+  typeof playingHistoryCandidateSchema
+>;
 export type UniversityResult = z.infer<typeof universitySchema>;
