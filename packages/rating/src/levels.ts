@@ -75,11 +75,38 @@ export function ratingForUnknownEntry(playerId: string): RatingState {
 
 const QUALIFIER_ROUND = /^(q\d|cq|ll)|qualif/i;
 const ELITE_TITLE =
-  /elite ?16|bpt elite|world champ|olympi|avp (gold|heritage|pro series)/i;
-const PRO_TITLE = /challenge|world tour|\bwcq\b|olyqu|continental cup/i;
-const SEMI_PRO_TITLE = /futures?\b|avp next|national tour|\bnvl\b/i;
+  /elite ?16|bpt elite|beach elite|world champ|olympi|\bheritage\b|avp (gold|pro series)|avp league(?!.*qualifier)/i;
+const PRO_TITLE =
+  /\bcontender\b|\bchallenge\b|\bfivb\b|beach pro tour|\bwcq\b|olyqu|continental cup/i;
+const SEMI_PRO_TITLE = /futures?\b|avp ?next|national tour|\bnvl\b/i;
 const COLLEGIATE_TITLE = /\bncaa\b|collegiate|college|university|\bnaia\b/i;
-const LOCAL_TITLE = /avp america|\bcoed\b|\bopen\b|amateur/i;
+
+/**
+ * The legacy archive names professional tour stops by their host city alone
+ * ("Gstaad", "The Hague", "Torquay") and amateur events descriptively ("Blue
+ * Sky Adult April '25", "Fudpucker 4 Player Coed A & M/W Open"). A bare place
+ * name (letters only, at most three words, no event words) is a tour stop.
+ */
+const AMATEUR_WORDS =
+  /\b(adult|coed|open|player|players|juniors?|youth|kids|league|clinic|classic|series|tournament|big money|america|stay|play|charity|rec|recreational|club|tryout|camp|road|street|avenue|usa)\b/i;
+
+export function isBarePlaceName(title: string): boolean {
+  const trimmed = title.trim();
+  if (!/^[\p{L}\uFFFD][\p{L}\uFFFD' .-]*$/u.test(trimmed)) return false;
+  if (trimmed.split(/\s+/).length > 3) return false;
+  return !AMATEUR_WORDS.test(trimmed);
+}
+
+const LEGACY_ARCHIVE = "duna-legacy-archive";
+
+/** Sources that publish professional tour results themselves. */
+function isProFeed(source: string): boolean {
+  return (
+    source === "bvbinfo" ||
+    source.startsWith("avp") ||
+    source.startsWith("fivb")
+  );
+}
 
 function demoteForQualifier(level: CompetitionLevel): CompetitionLevel {
   if (level === "elite") return "pro";
@@ -93,14 +120,22 @@ function demoteForQualifier(level: CompetitionLevel): CompetitionLevel {
  *
  * 1. The event's own category (FIVB: Elite, Challenger, Future, OlyQu, WCQ;
  *    AVP League; AVP double-elimination main draws).
- * 2. The event title (Elite16, BPT Elite, World Championships, Olympics → elite;
- *    Challenge, world tour → pro; Futures, AVP Next, national tours →
- *    semi-pro; NCAA and college → collegiate).
- * 3. The source: bvbinfo and AVP sources record professional main draws
- *    (elite). Then titles naming AVP America, an open or coed → local
- *    tournaments. Then the FIVB feed defaults to pro, volleyball-life to local.
- * 4. The verification it was imported with: professional → pro,
- *    amateur → local tournaments.
+ * 2. A title that names the tour: Elite16, BPT Elite, World Championships,
+ *    Olympics and AVP main-tour (Heritage, Gold, Pro Series, League) events
+ *    are elite; Challenge, AVP Contender and FIVB events are pro; Futures,
+ *    AVP Next and national tours are semi-pro; NCAA and college are
+ *    collegiate. Other AVP-branded events (America, Big Money, Stay & Play,
+ *    Juniors) are not identified as professional.
+ * 3. A professional feed (bvbinfo, AVP, FIVB) records professional draws:
+ *    bvbinfo and AVP are elite, FIVB pro.
+ * 4. Any other source (the legacy archive, volleyball-life): professional
+ *    only when the event is positively identified as a pro tour stop: a
+ *    professional feed lists an event of the same name
+ *    (`corroboratedProEvent`), or the legacy archive names it by a bare host
+ *    city, its convention for tour stops (`isBarePlaceName`). Otherwise local
+ *    tournaments. A source's own "professional" flag is not enough.
+ * 5. With no import record at all, the match's own verification decides:
+ *    imported-professional is pro, imported-amateur local.
  *
  * Returns undefined for a result that carries no level (a Duna-native match):
  * those players enter at their profile prior instead.
@@ -111,6 +146,8 @@ export function competitionLevelForEvent(input: {
   readonly category?: string | null;
   readonly roundLabel?: string | null;
   readonly verification?: string | null;
+  /** A professional feed lists an event with this title. */
+  readonly corroboratedProEvent?: boolean;
 }): CompetitionLevel | undefined {
   const category = (input.category ?? "").trim().toLowerCase();
   const title = input.title ?? "";
@@ -125,15 +162,17 @@ export function competitionLevelForEvent(input: {
     }
     if (category === "future" || category === "futures") return "semi-pro";
     if (ELITE_TITLE.test(title)) return "elite";
-    if (PRO_TITLE.test(title)) return "pro";
     if (SEMI_PRO_TITLE.test(title)) return "semi-pro";
+    if (PRO_TITLE.test(title)) return "pro";
     if (COLLEGIATE_TITLE.test(title)) return "collegiate";
-    // bvbinfo and the AVP feeds record professional main draws, whose
-    // titles are often just "<City> Open".
     if (source === "bvbinfo" || source.startsWith("avp")) return "elite";
-    if (LOCAL_TITLE.test(title)) return "local-tournament";
     if (source.startsWith("fivb")) return "pro";
-    if (source === "volleyball-life") return "local-tournament";
+    if (source) {
+      const tourStop =
+        input.corroboratedProEvent ||
+        (source === LEGACY_ARCHIVE && isBarePlaceName(title));
+      return tourStop ? "pro" : "local-tournament";
+    }
     if (input.verification === "imported-professional") return "pro";
     if (input.verification === "imported-amateur") return "local-tournament";
     return undefined;
@@ -143,6 +182,18 @@ export function competitionLevelForEvent(input: {
     ? demoteForQualifier(level)
     : level;
 }
+
+/** Normalised event name for matching across sources. */
+export function proEventKey(title: string | null | undefined): string {
+  return (title ?? "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export { isProFeed };
 
 export type ProfilePriorInput = DunaRatingStartingAnswers;
 export type ProfilePrior = DunaRatingStartingPrior;

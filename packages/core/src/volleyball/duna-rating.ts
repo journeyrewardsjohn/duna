@@ -247,7 +247,7 @@ export const dunaRatingMethodology = {
     },
     {
       heading: "Every match is evidence",
-      body: "Each confirmed match compares the result with what the ratings expected, using the score as well as the win, the weaker partner's share of the team, and how many times the same teams met recently.",
+      body: "Each confirmed match compares the result with what the ratings expected, using the score as well as the win, the weaker partner's share of the team, and how many times the same teams met recently. Each match counts once, even when it was imported from more than one source, and partners who are rated the same share a result equally.",
     },
     {
       heading: "How sure we are",

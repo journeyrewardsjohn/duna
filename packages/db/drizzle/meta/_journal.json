@@ -1065,6 +1065,13 @@
       "when": 1796653708926,
       "tag": "0151_duna_rating_seeding_values",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1796664193601,
+      "tag": "0152_duna_rating_data_fixes",
+      "breakpoints": true
     }
   ]
 }
