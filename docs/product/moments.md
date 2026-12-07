@@ -45,7 +45,7 @@ corrects the moment.
 | 4th place and below                                                               | `placed`                  | none (a place chip)     | quiet |
 | League won                                                                        | `league-won`              | bloom                   | lead  |
 | Season over                                                                       | `season-over`             | none                    | quiet |
-| Rating: a whole number crossed, or a best                                         | `rating-milestone`        | bloom                   | lead  |
+| Rating: a level-up (whole level 3 to 7 crossed; 6 is "You're a Pro"), or a best   | `rating-milestone`        | bloom                   | lead  |
 | First match                                                                       | `first-match`             | burst                   | quiet |
 | 4 / 8 / 12 active weeks in a row                                                  | `streak`                  | puff / burst / burst    | quiet |
 | Program finished                                                                  | `program-finished`        | burst                   | quiet |
@@ -75,7 +75,11 @@ Semi-finalist, Quarter-finalist, Pool winner, Personal best finish. A prize is
 shown only when the club already publishes one beside that place, and never on
 a share card.
 
-**Rating.** Crossing a whole number upward is celebrated once per number.
+**Rating.** Crossing a whole level upward (3, 4, 5, 6 or 7) is a level-up,
+celebrated once per level; crossing 6 reads "You're a Pro". The push for a
+level-up is sent when the rating moves (`services/duna-rating/level-ups.ts`,
+once per level in `rating_level_ups`); a recalibration records levels
+already held without a push.
 A new personal best is celebrated at most once in seven days, and only from
 the sixth rated match, when the rating has settled. Never on a drop. A
 junior's rating moment cannot be shared.

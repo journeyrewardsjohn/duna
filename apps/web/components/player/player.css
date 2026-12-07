@@ -549,7 +549,8 @@
     }
 
     .pp-result__change {
-      font: 600 13px/16px var(--td-font-mono);
+      font: 600 13px/16px var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
     }
 
     .pp-match {

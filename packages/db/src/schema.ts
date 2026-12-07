@@ -4032,6 +4032,15 @@ export const matches = pgTable(
       withTimezone: true,
       mode: "date",
     }),
+    // Set when a Super Admin changed or voided the result after the fact
+    // (match_result_corrections holds the before and after).
+    correctedByPersonId: uuid("corrected_by_person_id").references(
+      (): AnyPgColumn => people.id,
+    ),
+    correctedAt: timestamp("corrected_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     createdAt,
     updatedAt,
   },
@@ -6213,12 +6222,101 @@ export const ratings = pgTable(
     })
       .notNull()
       .defaultNow(),
+    // The Duna Rating verified competition guarantees (6.0 after a
+    // professional main draw). Self-reported answers never set it.
+    verifiedFloor: doublePrecision("verified_floor"),
     updatedAt,
   },
   (table) => [
     primaryKey({ columns: [table.personId, table.discipline] }),
     index("rating_display_idx").on(table.discipline, table.display),
     check("rating_display_range", sql`${table.display} BETWEEN 1 AND 8`),
+    check(
+      "rating_verified_floor_range",
+      sql`${table.verifiedFloor} IS NULL OR ${table.verifiedFloor} BETWEEN 1 AND 8`,
+    ),
+  ],
+);
+
+/**
+ * Whole Duna Rating levels (3 to 7) a person has reached, once each. The
+ * primary key keeps each level to one celebration; `notifiedAt` is set when
+ * the level-up push went out, and stays empty for levels recorded by a
+ * recalibration (which never pushes).
+ */
+export const ratingLevelUps = pgTable(
+  "rating_level_ups",
+  {
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    discipline: disciplineEnum("discipline").notNull(),
+    level: integer("level").notNull(),
+    matchId: uuid("match_id").references(() => matches.id, {
+      onDelete: "set null",
+    }),
+    source: varchar("source", { length: 24 }).notNull(),
+    reachedAt: timestamp("reached_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    notifiedAt: timestamp("notified_at", { withTimezone: true, mode: "date" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.personId, table.discipline, table.level] }),
+    check("rating_level_up_level", sql`${table.level} BETWEEN 3 AND 7`),
+    check(
+      "rating_level_up_source",
+      sql`${table.source} IN ('match', 'correction', 'recalibration')`,
+    ),
+  ],
+);
+
+/**
+ * A Super Admin's change to a match result after the fact, with exactly
+ * what it was and what it became. Append-only; the idempotency key makes a
+ * retried request a no-op.
+ */
+export const matchResultCorrections = pgTable(
+  "match_result_corrections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id),
+    actorPersonId: uuid("actor_person_id")
+      .notNull()
+      .references(() => people.id),
+    action: varchar("action", { length: 16 }).notNull(),
+    reason: text("reason").notNull(),
+    idempotencyKey: varchar("idempotency_key", { length: 128 }).notNull(),
+    before: jsonb("before").notNull().$type<Record<string, unknown>>(),
+    after: jsonb("after").notNull().$type<Record<string, unknown>>(),
+    /** Each participant's Duna Rating before and after the replay. */
+    ratingEffect: jsonb("rating_effect")
+      .notNull()
+      .$type<
+        readonly {
+          readonly personId: string;
+          readonly before: number | null;
+          readonly after: number | null;
+        }[]
+      >()
+      .default(sql`'[]'::jsonb`),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex("match_result_correction_idempotency_unique").on(
+      table.actorPersonId,
+      table.idempotencyKey,
+    ),
+    index("match_result_correction_match_idx").on(
+      table.matchId,
+      table.createdAt,
+    ),
+    check(
+      "match_result_correction_action",
+      sql`${table.action} IN ('edit', 'void')`,
+    ),
   ],
 );
 

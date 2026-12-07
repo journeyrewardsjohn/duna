@@ -10,6 +10,11 @@ export interface RatingState {
   readonly confidence: RatingConfidence;
   readonly ratedMatches: number;
   readonly weeklyPositiveDisplayGain: number;
+  /**
+   * The lowest display verified competition allows (for example 6.0 after a
+   * main draw on a professional tour). Self-reported answers never set it.
+   */
+  readonly floorDisplay?: number;
 }
 
 export interface SetScore {
@@ -35,6 +40,9 @@ export interface RatingExplanation {
   readonly appliedMuDelta: number;
   readonly displayDelta: number;
   readonly cappedByWeeklyGain: boolean;
+  /** How far the player's own uncertainty scaled this match's movement. */
+  readonly uncertaintyWeight: number;
+  readonly heldByVerifiedFloor: boolean;
 }
 
 export interface RatingUpdate {
@@ -53,8 +61,16 @@ export interface MatchRatingResult {
 
 export interface RatingConfig {
   readonly weakLinkAlpha: number;
+  /** Movement for a player at the reference uncertainty. */
   readonly baseK: number;
+  /** A player at this phi moves exactly baseK; movement scales with phi². */
+  readonly referencePhi: number;
+  readonly minimumUncertaintyWeight: number;
+  readonly maximumUncertaintyWeight: number;
   readonly weeklyDisplayGainCap: number;
+  /** The weekly gain cap applies only once phi has settled to this. */
+  readonly settledPhi: number;
+  readonly minimumPhi: number;
   readonly repeatOpponentWindowDays: number;
 }
 
@@ -87,8 +103,13 @@ export interface ExternalRatingPrior {
 
 export const defaultRatingConfig: RatingConfig = {
   weakLinkAlpha: 0.62,
-  baseK: 42,
+  baseK: 56,
+  referencePhi: 100,
+  minimumUncertaintyWeight: 0.5,
+  maximumUncertaintyWeight: 3,
   weeklyDisplayGainCap: 0.35,
+  settledPhi: 130,
+  minimumPhi: 45,
   repeatOpponentWindowDays: 30,
 };
 
@@ -122,6 +143,9 @@ export function displayFromMu(mu: number): number {
   );
 }
 
+/** Glicko's scale factor: ln(10) / 400. */
+const GLICKO_Q = Math.log(10) / 400;
+
 export function confidenceFromPhi(phi: number): RatingConfidence {
   if (phi > 220) return "Provisional";
   if (phi > 130) return "Developing";
@@ -134,8 +158,13 @@ export function createInitialRating(input: {
   readonly mu?: number;
   readonly phi?: number;
   readonly sigma?: number;
+  readonly floorDisplay?: number;
 }): RatingState {
-  const mu = input.mu ?? RECREATIONAL_ANCHOR_MU;
+  const floorMu =
+    input.floorDisplay === undefined
+      ? undefined
+      : muFromDisplay(input.floorDisplay);
+  const mu = Math.max(input.mu ?? RECREATIONAL_ANCHOR_MU, floorMu ?? -Infinity);
   const phi = input.phi ?? 350;
   return {
     playerId: input.playerId,
@@ -146,6 +175,25 @@ export function createInitialRating(input: {
     confidence: confidenceFromPhi(phi),
     ratedMatches: 0,
     weeklyPositiveDisplayGain: 0,
+    ...(input.floorDisplay === undefined
+      ? {}
+      : { floorDisplay: input.floorDisplay }),
+  };
+}
+
+/** Raises (never lowers) a player's verified floor and lifts them onto it. */
+export function withVerifiedFloor(
+  state: RatingState,
+  floorDisplay: number | undefined,
+): RatingState {
+  if (floorDisplay === undefined) return state;
+  const floor = Math.max(state.floorDisplay ?? DISPLAY_MIN, floorDisplay);
+  const mu = Math.max(state.mu, muFromDisplay(floor));
+  return {
+    ...state,
+    mu,
+    display: displayFromMu(mu),
+    floorDisplay: floor,
   };
 }
 
@@ -258,10 +306,27 @@ export function performanceEvidenceFromSetScores(
   };
 }
 
-function nextPhi(phi: number, ratedMatches: number): number {
-  const contraction =
-    ratedMatches < 10 ? 0.9 : ratedMatches < 30 ? 0.94 : 0.975;
-  return round(clamp(phi * contraction, 35, 350), 4);
+/**
+ * Glicko's information update: one result shrinks uncertainty by how much a
+ * match between these strengths can tell us, so early matches settle a
+ * rating quickly and later ones refine it.
+ */
+function nextPhi(input: {
+  readonly phi: number;
+  readonly opponentPhi: number;
+  readonly expected: number;
+  readonly evidenceWeight: number;
+  readonly minimumPhi: number;
+}): number {
+  const gOpponent = g(input.opponentPhi);
+  const information =
+    GLICKO_Q ** 2 *
+    gOpponent ** 2 *
+    input.expected *
+    (1 - input.expected) *
+    clamp(input.evidenceWeight, 0, 1);
+  const precision = 1 / input.phi ** 2 + information;
+  return round(clamp(1 / Math.sqrt(precision), input.minimumPhi, 350), 4);
 }
 
 function applyPlayerUpdate(input: {
@@ -274,23 +339,49 @@ function applyPlayerUpdate(input: {
   readonly marginMultiplier: number;
   readonly verificationWeight: number;
   readonly repeatOpponentWeight: number;
+  readonly opponentPhi: number;
   readonly config: RatingConfig;
 }): RatingUpdate {
   const before = input.player.state;
   const normalizedResponsibility = input.responsibilityWeight * 2;
-  const rawMuDelta = input.teamDeltaMu * normalizedResponsibility;
-  const rawDisplayDelta = rawMuDelta / MU_PER_DISPLAY_POINT;
-  const remainingPositiveGain = Math.max(
-    0,
-    input.config.weeklyDisplayGainCap - before.weeklyPositiveDisplayGain,
+  const uncertaintyWeight = clamp(
+    (before.phi / input.config.referencePhi) ** 2,
+    input.config.minimumUncertaintyWeight,
+    input.config.maximumUncertaintyWeight,
   );
+  const rawMuDelta =
+    input.teamDeltaMu * normalizedResponsibility * uncertaintyWeight;
+  const rawDisplayDelta = rawMuDelta / MU_PER_DISPLAY_POINT;
+  // A provisional rating is still finding its level: only a settled one is
+  // held to the weekly gain cap.
+  const capped = before.phi <= input.config.settledPhi;
+  const remainingPositiveGain = capped
+    ? Math.max(
+        0,
+        input.config.weeklyDisplayGainCap - before.weeklyPositiveDisplayGain,
+      )
+    : Infinity;
   const appliedDisplayDelta =
     rawDisplayDelta > 0
       ? Math.min(rawDisplayDelta, remainingPositiveGain)
       : rawDisplayDelta;
-  const appliedMuDelta = appliedDisplayDelta * MU_PER_DISPLAY_POINT;
-  const mu = round(before.mu + appliedMuDelta, 5);
-  const phi = nextPhi(before.phi, before.ratedMatches);
+  const unflooredMu = before.mu + appliedDisplayDelta * MU_PER_DISPLAY_POINT;
+  const floorMu =
+    before.floorDisplay === undefined
+      ? -Infinity
+      : muFromDisplay(before.floorDisplay);
+  const mu = round(Math.max(unflooredMu, floorMu), 5);
+  const appliedMuDelta = mu - before.mu;
+  const phi =
+    input.verificationWeight * input.repeatOpponentWeight > 0
+      ? nextPhi({
+          phi: before.phi,
+          opponentPhi: input.opponentPhi,
+          expected: input.expectedWinProbability,
+          evidenceWeight: input.verificationWeight * input.repeatOpponentWeight,
+          minimumPhi: input.config.minimumPhi,
+        })
+      : before.phi;
   const display = displayFromMu(mu);
   const displayDelta = round(display - before.display, 2);
   const after: RatingState = {
@@ -323,6 +414,8 @@ function applyPlayerUpdate(input: {
       displayDelta,
       cappedByWeeklyGain:
         rawDisplayDelta > 0 && appliedDisplayDelta < rawDisplayDelta,
+      uncertaintyWeight: round(uncertaintyWeight, 5),
+      heldByVerifiedFloor: unflooredMu < floorMu,
     },
   };
 }
@@ -336,6 +429,11 @@ export function rateDoublesPerformance(input: {
   readonly verificationWeight: number;
   readonly previousPairMeetingsInWindow?: number;
   readonly repeatOpponentWeight?: number;
+  /**
+   * The verified floor of the competition the match was played at (from
+   * `competitionLevelPriors`). Every participant's floor rises to it.
+   */
+  readonly verifiedFloorDisplay?: number;
   readonly config?: Partial<RatingConfig>;
 }): MatchRatingResult {
   if (input.verificationWeight < 0 || input.verificationWeight > 1) {
@@ -351,20 +449,31 @@ export function rateDoublesPerformance(input: {
     throw new Error("Match performance values are outside their valid range");
   }
   const config = { ...defaultRatingConfig, ...input.config };
-  const strengthA = teamStrength(input.teamA, config.weakLinkAlpha);
-  const strengthB = teamStrength(input.teamB, config.weakLinkAlpha);
+  const floored = (
+    team: readonly [RatingPlayerInput, RatingPlayerInput],
+  ): readonly [RatingPlayerInput, RatingPlayerInput] =>
+    input.verifiedFloorDisplay === undefined
+      ? team
+      : [
+          {
+            ...team[0],
+            state: withVerifiedFloor(team[0].state, input.verifiedFloorDisplay),
+          },
+          {
+            ...team[1],
+            state: withVerifiedFloor(team[1].state, input.verifiedFloorDisplay),
+          },
+        ];
+  const teamA = floored(input.teamA);
+  const teamB = floored(input.teamB);
+  const strengthA = teamStrength(teamA, config.weakLinkAlpha);
+  const strengthB = teamStrength(teamB, config.weakLinkAlpha);
   const expectedA = expectedScore(strengthA.mu, strengthB.mu, strengthB.phi);
   const meetingNumber = (input.previousPairMeetingsInWindow ?? 0) + 1;
   const repeatOpponentWeight =
     input.repeatOpponentWeight ?? 1 / Math.sqrt(meetingNumber);
-  const uncertaintyMultiplier = clamp(
-    (strengthA.phi + strengthB.phi) / 300,
-    0.55,
-    1.75,
-  );
   const teamDeltaMu =
     config.baseK *
-    uncertaintyMultiplier *
     (input.actualTeamA - expectedA) *
     input.marginMultiplier *
     input.verificationWeight *
@@ -377,6 +486,7 @@ export function rateDoublesPerformance(input: {
     marginMultiplier: input.marginMultiplier,
     verificationWeight: input.verificationWeight,
     repeatOpponentWeight,
+    opponentPhi: strengthB.phi,
     config,
   };
   const commonB = {
@@ -386,6 +496,7 @@ export function rateDoublesPerformance(input: {
     marginMultiplier: input.marginMultiplier,
     verificationWeight: input.verificationWeight,
     repeatOpponentWeight,
+    opponentPhi: strengthA.phi,
     config,
   };
   return {
@@ -394,25 +505,25 @@ export function rateDoublesPerformance(input: {
     teamStrengthB: strengthB.mu,
     updates: [
       applyPlayerUpdate({
-        player: input.teamA[0],
+        player: teamA[0],
         responsibilityWeight: strengthA.responsibility[0],
         teamDeltaMu,
         ...commonA,
       }),
       applyPlayerUpdate({
-        player: input.teamA[1],
+        player: teamA[1],
         responsibilityWeight: strengthA.responsibility[1],
         teamDeltaMu,
         ...commonA,
       }),
       applyPlayerUpdate({
-        player: input.teamB[0],
+        player: teamB[0],
         responsibilityWeight: strengthB.responsibility[0],
         teamDeltaMu: -teamDeltaMu,
         ...commonB,
       }),
       applyPlayerUpdate({
-        player: input.teamB[1],
+        player: teamB[1],
         responsibilityWeight: strengthB.responsibility[1],
         teamDeltaMu: -teamDeltaMu,
         ...commonB,
@@ -427,6 +538,7 @@ export function rateDoublesMatch(input: {
   readonly setScores: readonly SetScore[];
   readonly verificationWeight: number;
   readonly previousPairMeetingsInWindow?: number;
+  readonly verifiedFloorDisplay?: number;
   readonly config?: Partial<RatingConfig>;
 }): MatchRatingResult {
   const result = deriveResult(input.setScores);
@@ -438,6 +550,9 @@ export function rateDoublesMatch(input: {
     marginMultiplier: result.marginMultiplier,
     verificationWeight: input.verificationWeight,
     previousPairMeetingsInWindow: input.previousPairMeetingsInWindow,
+    ...(input.verifiedFloorDisplay === undefined
+      ? {}
+      : { verifiedFloorDisplay: input.verifiedFloorDisplay }),
     config: input.config,
   });
 }
@@ -446,25 +561,8 @@ export function resetWeeklyGain(state: RatingState): RatingState {
   return { ...state, weeklyPositiveDisplayGain: 0 };
 }
 
-export function warmStartFromDiscipline(input: {
-  readonly playerId: string;
-  readonly source: RatingState;
-  readonly correlation: number;
-}): RatingState {
-  const correlation = clamp(input.correlation, 0, 1);
-  const mu =
-    RECREATIONAL_ANCHOR_MU +
-    (input.source.mu - RECREATIONAL_ANCHOR_MU) * correlation;
-  const phi = clamp(
-    input.source.phi + (1 - correlation) * 160,
-    input.source.phi,
-    350,
-  );
-  return createInitialRating({ playerId: input.playerId, mu, phi });
-}
-
 /**
- * Converts a public 1–8 Sand Rating into the internal mean. External ratings
+ * Converts a public 1–8 Duna Rating into the internal mean. External ratings
  * are always treated as priors; imported match evidence remains authoritative.
  */
 export function muFromDisplay(display: number): number {
@@ -517,34 +615,7 @@ export function blendExternalPrior(input: {
   };
 }
 
-/**
- * Produces a conservative initial prior for professional imports. World rank
- * is deliberately not added to the canonical rating; it is a separate badge.
- */
-export function professionalSeed(input: {
-  readonly playerId: string;
-  readonly source: "bvbinfo" | "fivb";
-  readonly seed?: number;
-  readonly finish?: number;
-}): RatingState {
-  const seedSignal =
-    input.seed && input.seed > 0 ? clamp((65 - input.seed) / 64, 0, 1) : 0.35;
-  const finishSignal =
-    input.finish && input.finish > 0
-      ? clamp((65 - input.finish) / 64, 0, 1)
-      : 0.35;
-  const sourceFloor = input.source === "fivb" ? 6.2 : 5.7;
-  const display = clamp(
-    sourceFloor + seedSignal * 0.45 + finishSignal * 0.55,
-    5.5,
-    7.65,
-  );
-  return createInitialRating({
-    playerId: input.playerId,
-    mu: muFromDisplay(display),
-    phi: 210,
-  });
-}
+export * from "./levels";
 
 /**
  * A display-only signal used alongside a player's Sand Rating. It never

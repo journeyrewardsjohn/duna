@@ -39,6 +39,7 @@ export const ratingSchema = z.object({
   discipline: z.enum(["beach-2s", "beach-4s", "beach-6s", "grass", "indoor"]),
   delta: z.number().optional(),
   percentile: z.number().optional(),
+  ratedMatches: z.number().int().nonnegative().optional(),
 });
 export const personSummarySchema = z.object({
   id: z.string(),
@@ -7094,7 +7095,8 @@ export const agentDraftSchema = z.object({
     "messages.send",
     "events.publish",
     "prices.change",
-    "ratings.override",
+    "matches.editResult",
+    "matches.voidResult",
   ]),
   riskTier: z.enum(["read", "propose", "confirm-always"]),
   input: z.record(z.string(), z.unknown()),

@@ -24,7 +24,6 @@ import {
   venues,
   videoParticipants,
   videos,
-  worldRankings,
 } from "@duna/db";
 import {
   foldScore,
@@ -36,11 +35,20 @@ import {
 } from "@duna/league-engine";
 import {
   createInitialRating,
-  professionalSeed,
-  rateDoublesPerformance,
   rateDoublesMatch,
+  ratingForUnknownEntry,
+  ratingForVerifiedLevel,
+  applyProfilePrior,
+  verifiedFloorForLevel,
+  type CompetitionLevel,
   type RatingState,
 } from "@duna/rating";
+import { celebrateLevelUps } from "./services/duna-rating/level-ups";
+import {
+  importedResultLevel,
+  loadProfilePriors,
+  rebuildDunaRatingProjection,
+} from "./services/duna-rating/projection";
 import {
   and,
   asc,
@@ -470,12 +478,6 @@ function recordValue(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
-}
-
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : undefined;
 }
 
 function matchFormat(value: unknown): MatchFormat {
@@ -2738,13 +2740,14 @@ function ratingStateFor(
   personId: string,
   row: typeof ratings.$inferSelect | undefined,
   now: Date,
+  entry: () => RatingState,
 ): {
   readonly state: RatingState;
   readonly windowStart: Date;
   readonly currentPeak: number;
 } {
   if (!row) {
-    const initial = createInitialRating({ playerId: personId });
+    const initial = entry();
     return {
       state: initial,
       windowStart: now,
@@ -2765,6 +2768,9 @@ function ratingStateFor(
       weeklyPositiveDisplayGain: windowExpired
         ? 0
         : row.weeklyPositiveDisplayGain,
+      ...(row.verifiedFloor === null
+        ? {}
+        : { floorDisplay: row.verifiedFloor }),
     },
     windowStart: windowExpired ? now : row.weeklyGainWindowStart,
     currentPeak: row.current52WeekPeak,
@@ -2781,6 +2787,8 @@ async function applyVerifiedRatings(input: {
   readonly verification?:
     "both-confirmed" | "imported-professional" | "imported-amateur";
   readonly verificationWeightBps?: number;
+  /** The verified level of an imported result's event. */
+  readonly level?: CompetitionLevel;
   readonly reason?: string;
 }): Promise<void> {
   const database = getDatabase();
@@ -2833,10 +2841,30 @@ async function applyVerifiedRatings(input: {
   const ratingByPerson = new Map(
     ratingRows.map((rating) => [rating.personId, rating] as const),
   );
+  // A first result starts from the event's verified level, else the
+  // player's onboarding answers, else the unknown-player prior.
+  const unrated = allPersonIds.filter((id) => !ratingByPerson.has(id));
+  const priors =
+    unrated.length > 0 && !input.level
+      ? await loadProfilePriors(unrated)
+      : new Map();
+  const entry = (personId: string) => () => {
+    if (input.level) {
+      return ratingForVerifiedLevel({ playerId: personId, level: input.level });
+    }
+    const prior = priors.get(personId);
+    const unknown = ratingForUnknownEntry(personId);
+    return prior ? applyProfilePrior({ state: unknown, prior }) : unknown;
+  };
   const stateByPerson = new Map(
     allPersonIds.map((personId) => [
       personId,
-      ratingStateFor(personId, ratingByPerson.get(personId), input.now),
+      ratingStateFor(
+        personId,
+        ratingByPerson.get(personId),
+        input.now,
+        entry(personId),
+      ),
     ]),
   );
   const foldedScore = input.setScores
@@ -2869,6 +2897,9 @@ async function applyVerifiedRatings(input: {
     })) as [{ state: RatingState }, { state: RatingState }],
     setScores,
     verificationWeight: (input.verificationWeightBps ?? 10_000) / 10_000,
+    ...(verifiedFloorForLevel(input.level) === undefined
+      ? {}
+      : { verifiedFloorDisplay: verifiedFloorForLevel(input.level) }),
   });
   const teamAPerformance = result.updates.find((update) =>
     input.participation.teamAIds.includes(update.playerId),
@@ -2920,6 +2951,7 @@ async function applyVerifiedRatings(input: {
             ratedMatches: update.after.ratedMatches,
             weeklyPositiveDisplayGain: update.after.weeklyPositiveDisplayGain,
             weeklyGainWindowStart: context.windowStart,
+            verifiedFloor: update.after.floorDisplay ?? null,
             updatedAt: input.now,
           })
           .onConflictDoUpdate({
@@ -2937,6 +2969,7 @@ async function applyVerifiedRatings(input: {
               ratedMatches: update.after.ratedMatches,
               weeklyPositiveDisplayGain: update.after.weeklyPositiveDisplayGain,
               weeklyGainWindowStart: context.windowStart,
+              verifiedFloor: update.after.floorDisplay ?? null,
               updatedAt: input.now,
             },
           });
@@ -2985,6 +3018,17 @@ async function applyVerifiedRatings(input: {
     if (current?.status === "verified" && current.ratingAppliedAt) return;
     throw error;
   }
+  // A whole level crossed on the way up: celebrate it once, with a push.
+  await celebrateLevelUps({
+    moves: result.updates.map((update) => ({
+      personId: update.playerId,
+      before: update.before.display,
+      after: update.after.display,
+      matchId: input.participation.match.id,
+    })),
+    source: "match",
+    now: input.now,
+  });
 }
 
 export async function applyApprovedImportedMatchRating(input: {
@@ -3011,6 +3055,13 @@ export async function applyApprovedImportedMatchRating(input: {
       "The imported match is not staged for rating approval.",
     );
   }
+  const importedMatchId = (
+    participation.match.format as { importedMatchId?: unknown }
+  ).importedMatchId;
+  const level =
+    typeof importedMatchId === "string"
+      ? await importedResultLevel(importedMatchId)
+      : undefined;
   await applyVerifiedRatings({
     actor: input.actor,
     participation,
@@ -3020,392 +3071,32 @@ export async function applyApprovedImportedMatchRating(input: {
     setScores: input.setScores,
     verification: input.verification,
     verificationWeightBps: input.verificationWeightBps,
+    ...(level ? { level } : {}),
     reason:
       "A platform administrator approved mapped external match evidence; deterministic rating updates were applied.",
   });
 }
 
+/**
+ * Replays every rated match into the Duna Rating projection
+ * (services/duna-rating/projection.ts). The name stays until the
+ * Sand Rating → Duna Rating rename sweep.
+ */
 export async function rebuildSandRatingProjection(input: {
-  readonly actor: ApiActor;
+  readonly actor?: Pick<ApiActor, "personId">;
   readonly reason: string;
   readonly requestId: string;
   readonly ipAddress?: string;
   readonly now: Date;
 }) {
   requireDatabase();
-  const database = getDatabase();
-  const occurredAtFor = (match: {
-    readonly completedAt: Date | null;
-    readonly scheduledAt: Date | null;
-    readonly ratingAppliedAt: Date | null;
-  }): Date =>
-    match.completedAt ??
-    match.scheduledAt ??
-    match.ratingAppliedAt ??
-    input.now;
-  const historicalMatches = (
-    await database
-      .select({
-        id: matches.id,
-        teamAId: matches.teamAId,
-        teamBId: matches.teamBId,
-        ratingEligible: matches.ratingEligible,
-        ratingEvidence: matches.ratingEvidence,
-        verificationWeightBps: matches.verificationWeightBps,
-        completedAt: matches.completedAt,
-        scheduledAt: matches.scheduledAt,
-        ratingAppliedAt: matches.ratingAppliedAt,
-      })
-      .from(matches)
-      .where(isNotNull(matches.ratingAppliedAt))
-  ).sort(
-    (left, right) =>
-      occurredAtFor(left).getTime() - occurredAtFor(right).getTime() ||
-      left.id.localeCompare(right.id),
-  );
-  const rankingCandidates = await database
-    .select({
-      rankingDate: worldRankings.rankingDate,
-      genderCategory: worldRankings.genderCategory,
-      rank: worldRankings.rank,
-      personId: worldRankings.personId,
-    })
-    .from(worldRankings)
-    .where(
-      and(
-        isNotNull(worldRankings.personId),
-        inArray(worldRankings.genderCategory, ["men", "women"]),
-      ),
-    );
-  const professionalSeedIds: string[] = [];
-  for (const gender of ["men", "women"] as const) {
-    const latestDate = rankingCandidates
-      .filter((ranking) => ranking.genderCategory === gender)
-      .reduce(
-        (latest, ranking) =>
-          ranking.rankingDate > latest ? ranking.rankingDate : latest,
-        "",
-      );
-    const seen = new Set<string>();
-    for (const ranking of rankingCandidates
-      .filter(
-        (candidate) =>
-          candidate.genderCategory === gender &&
-          candidate.rankingDate === latestDate &&
-          candidate.personId,
-      )
-      .sort(
-        (left, right) =>
-          left.rank - right.rank ||
-          (left.personId ?? "").localeCompare(right.personId ?? ""),
-      )) {
-      if (!ranking.personId || seen.has(ranking.personId)) continue;
-      seen.add(ranking.personId);
-      professionalSeedIds.push(ranking.personId);
-      if (seen.size >= 200) break;
-    }
-  }
-  const matchIds = historicalMatches.map((match) => match.id);
-  const teamIds = [
-    ...new Set(
-      historicalMatches.flatMap((match) =>
-        [match.teamAId, match.teamBId].filter((teamId): teamId is string =>
-          Boolean(teamId),
-        ),
-      ),
-    ),
-  ];
-  const [memberRows, storedEvents] = await Promise.all([
-    teamIds.length
-      ? database
-          .select({
-            teamId: teamMembers.teamId,
-            personId: teamMembers.personId,
-          })
-          .from(teamMembers)
-          .where(inArray(teamMembers.teamId, teamIds))
-      : Promise.resolve([]),
-    matchIds.length
-      ? database
-          .select()
-          .from(ratingEvents)
-          .where(
-            and(
-              eq(ratingEvents.discipline, "beach-2s"),
-              inArray(ratingEvents.matchId, matchIds),
-            ),
-          )
-      : Promise.resolve([]),
-  ]);
-  const membersByTeam = new Map<string, string[]>();
-  for (const member of memberRows) {
-    const current = membersByTeam.get(member.teamId) ?? [];
-    current.push(member.personId);
-    membersByTeam.set(member.teamId, current);
-  }
-  const eventsByMatch = new Map<string, (typeof storedEvents)[number][]>();
-  for (const event of storedEvents) {
-    const current = eventsByMatch.get(event.matchId) ?? [];
-    current.push(event);
-    eventsByMatch.set(event.matchId, current);
-  }
-
-  type ProjectionState = {
-    state: RatingState;
-    windowStart: Date;
-    peak: number;
-    sequence: number;
-  };
-  const projection = new Map<string, ProjectionState>();
-  const replayedEvents: (typeof ratingEvents.$inferInsert)[] = [];
-  const evidenceBackfills: {
-    readonly matchId: string;
-    readonly evidence: Record<string, unknown>;
-  }[] = [];
-  let skipped = 0;
-
-  const seedWindowStart = historicalMatches[0]
-    ? occurredAtFor(historicalMatches[0])
-    : input.now;
-  for (const personId of new Set(professionalSeedIds)) {
-    const state = professionalSeed({ playerId: personId, source: "fivb" });
-    projection.set(personId, {
-      state,
-      windowStart: seedWindowStart,
-      peak: state.display,
-      sequence: 0,
-    });
-  }
-
-  const stateAt = (personId: string, occurredAt: Date): ProjectionState => {
-    const existing = projection.get(personId);
-    if (!existing) {
-      const state = createInitialRating({ playerId: personId });
-      const initial = {
-        state,
-        windowStart: occurredAt,
-        peak: state.display,
-        sequence: 0,
-      };
-      projection.set(personId, initial);
-      return initial;
-    }
-    if (
-      occurredAt.getTime() - existing.windowStart.getTime() >=
-      7 * 24 * 60 * 60_000
-    ) {
-      const reset = {
-        ...existing,
-        state: {
-          ...existing.state,
-          weeklyPositiveDisplayGain: 0,
-        },
-        windowStart: occurredAt,
-      };
-      projection.set(personId, reset);
-      return reset;
-    }
-    return existing;
-  };
-
-  for (const match of historicalMatches) {
-    if (!match.teamAId || !match.teamBId || !match.ratingAppliedAt) {
-      continue;
-    }
-    const teamAIds = membersByTeam.get(match.teamAId) ?? [];
-    const teamBIds = membersByTeam.get(match.teamBId) ?? [];
-    if (teamAIds.length !== 2 || teamBIds.length !== 2) {
-      skipped += 1;
-      continue;
-    }
-    const storedEvidence = recordValue(match.ratingEvidence);
-    const priorTeamAEvent = (eventsByMatch.get(match.id) ?? []).find((event) =>
-      teamAIds.includes(event.personId),
-    );
-    const priorExplanation = recordValue(priorTeamAEvent?.explanation);
-    const actualTeamA =
-      finiteNumber(storedEvidence.actualTeamA) ??
-      finiteNumber(priorExplanation.actualResult);
-    const pointShareTeamA =
-      finiteNumber(storedEvidence.pointShareTeamA) ??
-      finiteNumber(priorExplanation.pointShare);
-    const marginMultiplier =
-      finiteNumber(storedEvidence.marginMultiplier) ??
-      finiteNumber(priorExplanation.marginMultiplier);
-    const repeatOpponentWeight =
-      finiteNumber(storedEvidence.repeatOpponentWeight) ??
-      finiteNumber(priorExplanation.repeatOpponentWeight);
-    const setScores = Array.isArray(storedEvidence.setScores)
-      ? storedEvidence.setScores.flatMap((score) => {
-          const row = recordValue(score);
-          const a = finiteNumber(row.a);
-          const b = finiteNumber(row.b);
-          return a !== undefined &&
-            b !== undefined &&
-            Number.isSafeInteger(a) &&
-            Number.isSafeInteger(b)
-            ? [{ a, b }]
-            : [];
-        })
-      : [];
-    if (
-      actualTeamA === undefined ||
-      pointShareTeamA === undefined ||
-      marginMultiplier === undefined
-    ) {
-      skipped += 1;
-      continue;
-    }
-    const evidence = {
-      ...storedEvidence,
-      actualTeamA,
-      pointShareTeamA,
-      marginMultiplier,
-      ...(repeatOpponentWeight === undefined ? {} : { repeatOpponentWeight }),
-    };
-    if (!match.ratingEvidence) {
-      evidenceBackfills.push({ matchId: match.id, evidence });
-    }
-    if (!match.ratingEligible) continue;
-    const occurredAt = occurredAtFor(match);
-    const teamAState = teamAIds.map((personId) =>
-      stateAt(personId, occurredAt),
-    ) as [ProjectionState, ProjectionState];
-    const teamBState = teamBIds.map((personId) =>
-      stateAt(personId, occurredAt),
-    ) as [ProjectionState, ProjectionState];
-    const teamA = [
-      { state: teamAState[0].state },
-      { state: teamAState[1].state },
-    ] as const;
-    const teamB = [
-      { state: teamBState[0].state },
-      { state: teamBState[1].state },
-    ] as const;
-    const verificationWeight =
-      (match.verificationWeightBps ??
-        priorTeamAEvent?.verificationWeightBps ??
-        10_000) / 10_000;
-    const result =
-      setScores.length > 0
-        ? rateDoublesMatch({
-            teamA,
-            teamB,
-            setScores,
-            verificationWeight,
-            previousPairMeetingsInWindow:
-              repeatOpponentWeight && repeatOpponentWeight > 0
-                ? Math.max(0, Math.round(1 / repeatOpponentWeight ** 2) - 1)
-                : undefined,
-          })
-        : rateDoublesPerformance({
-            teamA,
-            teamB,
-            actualTeamA,
-            pointShareTeamA,
-            marginMultiplier,
-            verificationWeight,
-            repeatOpponentWeight,
-          });
-    for (const update of result.updates) {
-      const current = projection.get(update.playerId)!;
-      const sequence = current.sequence + 1;
-      projection.set(update.playerId, {
-        ...current,
-        state: update.after,
-        peak: Math.max(current.peak, update.after.display),
-        sequence,
-      });
-      replayedEvents.push({
-        personId: update.playerId,
-        matchId: match.id,
-        discipline: "beach-2s",
-        sequence,
-        before: update.before as unknown as Record<string, number | string>,
-        after: update.after as unknown as Record<string, number | string>,
-        explanation: update.explanation as unknown as Record<
-          string,
-          number | string | boolean
-        >,
-        verificationWeightBps:
-          match.verificationWeightBps ??
-          priorTeamAEvent?.verificationWeightBps ??
-          10_000,
-        createdAt: occurredAt,
-      });
-    }
-  }
-
-  const projectedRatings = [...projection.values()].map((entry) => ({
-    personId: entry.state.playerId,
-    discipline: "beach-2s" as const,
-    mu: entry.state.mu,
-    phi: entry.state.phi,
-    sigma: entry.state.sigma,
-    display: entry.state.display,
-    confidence: entry.state.confidence,
-    current52WeekPeak: entry.peak,
-    ratedMatches: entry.state.ratedMatches,
-    weeklyPositiveDisplayGain: entry.state.weeklyPositiveDisplayGain,
-    weeklyGainWindowStart: entry.windowStart,
-    updatedAt: input.now,
-  }));
-  const projectedRatingStatements = [];
-  for (let offset = 0; offset < projectedRatings.length; offset += 500) {
-    projectedRatingStatements.push(
-      database
-        .insert(ratings)
-        .values(projectedRatings.slice(offset, offset + 500)),
-    );
-  }
-  const replayedEventStatements = [];
-  for (let offset = 0; offset < replayedEvents.length; offset += 500) {
-    replayedEventStatements.push(
-      database
-        .insert(ratingEvents)
-        .values(replayedEvents.slice(offset, offset + 500)),
-    );
-  }
-  await database.batch([
-    database
-      .delete(ratingEvents)
-      .where(eq(ratingEvents.discipline, "beach-2s")),
-    database.delete(ratings).where(eq(ratings.discipline, "beach-2s")),
-    ...evidenceBackfills.map((backfill) =>
-      database
-        .update(matches)
-        .set({ ratingEvidence: backfill.evidence })
-        .where(eq(matches.id, backfill.matchId)),
-    ),
-    ...projectedRatingStatements,
-    ...replayedEventStatements,
-    database.insert(auditLog).values({
-      actorPersonId: input.actor.personId,
-      actorType: "person",
-      action: "rating.projection.rebuilt",
-      entityType: "rating-projection",
-      entityId: "beach-2s",
-      afterHash: stableHash({
-        matches: historicalMatches.filter((match) => match.ratingEligible)
-          .length,
-        events: replayedEvents.length,
-        players: projectedRatings.length,
-        professionalSeeds: new Set(professionalSeedIds).size,
-        skipped,
-      }),
-      reason: input.reason,
-      traceId: input.requestId,
-      ipAddress: input.ipAddress,
-      createdAt: input.now,
-    }),
-  ]);
-  return {
-    matches: new Set(replayedEvents.map((event) => event.matchId)).size,
-    players: projectedRatings.length,
-    events: replayedEvents.length,
-    professionalSeeds: new Set(professionalSeedIds).size,
-    skipped,
-  };
+  return rebuildDunaRatingProjection({
+    ...(input.actor?.personId ? { actorPersonId: input.actor.personId } : {}),
+    reason: input.reason,
+    requestId: input.requestId,
+    ...(input.ipAddress ? { ipAddress: input.ipAddress } : {}),
+    now: input.now,
+  });
 }
 
 /**
@@ -3495,7 +3186,7 @@ export async function reapplyCorrectedMatchRating(input: {
   }
   if (!changed) return { recomputed: false };
   await rebuildSandRatingProjection({
-    actor: input.actor as ApiActor,
+    actor: input.actor,
     reason: input.reason,
     requestId: input.requestId,
     ipAddress: input.ipAddress,

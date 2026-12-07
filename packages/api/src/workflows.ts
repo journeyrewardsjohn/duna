@@ -2686,6 +2686,29 @@ export async function processWorkflowJobById(
       await runDemoSeedJob(claimed.payload, now);
     } else if (claimed.kind === PREMIUM_DOUBLE_BILLING_JOB) {
       await resolvePremiumDoubleBilling(claimed.payload, now);
+    } else if (claimed.kind === "rating.rebuild") {
+      // Duna Rating: replay every rated match (the one-off recalibration
+      // after a model change is queued by its migration).
+      const { rebuildDunaRatingProjection } =
+        await import("./services/duna-rating/projection");
+      const reason = claimed.payload.reason;
+      await rebuildDunaRatingProjection({
+        reason:
+          typeof reason === "string" && reason.trim()
+            ? reason.slice(0, 500)
+            : "Duna Rating projection replayed by a workflow job.",
+        requestId: claimed.id,
+        now,
+      });
+    } else if (claimed.kind === "rating.profile-prior") {
+      // Onboarding saved a competition level: start the rating from it.
+      const { applyDunaRatingProfilePrior } =
+        await import("./services/duna-rating/profile-prior");
+      await applyDunaRatingProfilePrior({
+        personId: stringField(claimed.payload, "personId"),
+        requestId: claimed.id,
+        now,
+      });
     } else {
       throw new Error(`No workflow handler is registered for ${claimed.kind}`);
     }

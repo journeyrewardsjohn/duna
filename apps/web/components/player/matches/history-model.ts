@@ -6,6 +6,7 @@
 import type { MatchSummary } from "@duna/core";
 import {
   movementChange,
+  movementDetail,
   movementNote,
   RESULT_STATE_COPY,
   resultState,
@@ -24,6 +25,8 @@ export interface HistoryRow {
   readonly state: ReturnType<typeof resultState>;
   /** "+0.08" when it moved the rating. */
   readonly change: string | null;
+  /** "+0.08 · 4.31 → 4.39" (the change with before → after), or null. */
+  readonly detail: string | null;
   /** Why it did not: "Awaiting confirmation", "Friendly: history only". */
   readonly note: string | null;
   /** On my side for `teamA` (the score reads mine first). */
@@ -131,6 +134,7 @@ export function historyModel(input: {
       chip: RESULT_STATE_COPY[state].chip,
       state,
       change: movementChange(match),
+      detail: movementDetail(match),
       note: movementNote(match),
       mine,
     };

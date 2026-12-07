@@ -184,8 +184,11 @@ export const staticPublicPages = [
     sections: [
       "The Sand Rating is a number from 1.00 to 8.00. It moves only on results both sides agree on, and it shows how sure it is.",
       "A saved match waits for confirmation. It counts when a player on each side confirms it and nobody disputes it, it is a competitive two-on-two match, and every player has a claimed profile.",
-      "What moves it: the result against the pre-match expectation, the score margin, the partner (team strength weights the weaker partner more), how certain the rating already is, repeat opponents counting for less, and a weekly cap on gains (losses are not capped).",
-      "Provisional ratings show a dash instead of a number until enough matches are played. Confidence goes Provisional, Developing, Reliable, Locked.",
+      "Where everyone starts (the Duna Rating): before any result, a rating starts from the level a player competes at: elite professional 7, professional tour 6.5, semi-pro or national tour 6, collegiate about 5, local tournaments about 3.5, pickup about 2.5, new to the game about 1.5. Imported tournament results carry the level of their event, so the best players in the world reach 7 to 8 through their results, not by assignment.",
+      "A floor for verified competition: a player with verified results at a level cannot fall below its floor (6.0 after a professional main draw, 5.5 after professional qualifiers, 5.0 at semi-pro, 4.0 at college). A self-reported level only sets the starting point, never a floor.",
+      "What moves it: the result against the pre-match expectation, the score margin, the partner (team strength weights the weaker partner more), how certain the rating already is (early matches move it most), repeat opponents counting for less, and, once a rating has settled, a weekly cap on gains (losses are not capped).",
+      "Provisional ratings show a dash instead of a number until enough matches are played. Confidence goes Provisional, Developing, Reliable, Locked, shown with the number of confirmed results.",
+      "Corrections: when a result is changed after the fact, every rating is replayed from the corrected history and everyone in the match is told the old score, the new score and how their Duna Rating moved.",
       "Method: Duna replays volleyball history in order; each model publishes its probability before it sees the result and is compared on accuracy, Brier score, log loss and calibration. A person approves any change to the live rating.",
     ],
   },

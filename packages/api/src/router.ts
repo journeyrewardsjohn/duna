@@ -105,6 +105,7 @@ import { demoRouter } from "./routers/demo";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
 import { videoServiceAdminRouter } from "./routers/platform-secrets";
+import { adminMatchesRouter } from "./routers/admin-matches";
 import { streamHostsAdminRouter } from "./routers/stream-hosts";
 import { premiumIapPlayerRouter } from "./routers/premium-iap";
 import { loadAppleEntitlementSafely } from "./services/premium-iap";
@@ -17039,6 +17040,8 @@ const adminRouter = router({
   streamHosts: streamHostsAdminRouter,
   // VAULT: the video generation service's pasted connection (./routers/platform-secrets.ts).
   videoService: videoServiceAdminRouter,
+  // Duna Rating: Super Admin match result edits (./routers/admin-matches.ts).
+  matches: adminMatchesRouter,
 });
 
 /*

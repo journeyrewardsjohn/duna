@@ -33,6 +33,7 @@ import {
   isProvisional,
   movements,
   ratingRingProps,
+  ratingSureness,
   trendPoints,
   trendSummary,
   WHAT_COUNTS,
@@ -101,7 +102,7 @@ export function RatingHomeScreen() {
             ? "Loading your Sand Rating."
             : provisional
               ? "Your Sand Rating shows as a dash until a few confirmed matches give it enough to go on."
-              : `${player?.rating.confidence ?? ""} · beach doubles`}
+              : `${ratingSureness(player?.rating) ?? ""} · beach doubles`}
         </Text>
       </BrandBand>
 
@@ -158,7 +159,7 @@ export function RatingHomeScreen() {
               const match = matches.find((m) => m.id === movement.matchId);
               return (
                 <Card
-                  accessibilityLabel={`${movement.won ? "Won" : "Lost"} against ${movement.opponents}. ${movement.change ? `Sand Rating ${movement.change}` : (movement.note ?? "")}`}
+                  accessibilityLabel={`${movement.won ? "Won" : "Lost"} against ${movement.opponents}. ${movement.change ? `Sand Rating ${movement.detail ?? movement.change}` : (movement.note ?? "")}`}
                   key={movement.matchId}
                   onPress={() => {
                     if (match) rememberSummary(match);
@@ -189,7 +190,7 @@ export function RatingHomeScreen() {
                       variant="phone-body"
                       weight={600}
                     >
-                      {`${movement.change.startsWith("+") ? "▲" : "▼"} ${movement.change}`}
+                      {`${movement.change.startsWith("+") ? "▲" : "▼"} ${movement.detail ?? movement.change}`}
                     </Numerals>
                   ) : null}
                 </Card>

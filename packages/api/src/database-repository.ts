@@ -356,6 +356,7 @@ export async function loadPeople(
               sigma: rating.sigma,
               confidence: rating.confidence,
               discipline: rating.discipline,
+              ratedMatches: rating.ratedMatches,
             }
           : {
               display: 3,

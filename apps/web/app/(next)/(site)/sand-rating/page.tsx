@@ -1,6 +1,7 @@
 import "../pages.css";
 import "./rating.css";
 
+import { dunaRatingLevelPriors } from "@duna/core/volleyball/duna-rating";
 import { log } from "@duna/observability";
 import { RatingRing, SectionHeadline, Surface } from "@duna/ui/tideline";
 import type { Metadata } from "next";
@@ -98,11 +99,50 @@ const MOVES = [
   },
   {
     title: "How sure Duna is",
-    body: "A new rating moves quickly and settles as matches add up. Playing the same pair again and again counts for less.",
+    body: "Every Duna Rating carries how sure it is. Early matches move it most; it settles as confirmed results add up. Playing the same pair again and again counts for less.",
   },
   {
     title: "A cap on quick gains",
-    body: "Gains in a week are capped; losses are not. A hot weekend cannot inflate a number.",
+    body: "Once a rating has settled, gains in a week are capped; losses are not. A new rating is free to find its level first.",
+  },
+] as const;
+
+/** Where a Duna Rating starts, from the one table the engine uses. */
+const LEVELS = [
+  {
+    name: "Elite professional",
+    value: dunaRatingLevelPriors.elite.display,
+    body: "Elite16, world championships, Olympics, an AVP main draw. Floor 6.0 once verified.",
+  },
+  {
+    name: "Professional tour",
+    value: dunaRatingLevelPriors.pro.display,
+    body: "Challenge events, qualifiers, other world tour stops. Floor 5.5 once verified.",
+  },
+  {
+    name: "Semi-pro or national tour",
+    value: dunaRatingLevelPriors["semi-pro"].display,
+    body: "Futures, AVP Next. Floor 5.0 once verified.",
+  },
+  {
+    name: "Collegiate",
+    value: dunaRatingLevelPriors.collegiate.display,
+    body: "Between 4 and 6 by years played. Floor 4.0 once verified.",
+  },
+  {
+    name: "Local tournaments",
+    value: dunaRatingLevelPriors["local-tournament"].display,
+    body: "Club and regional events.",
+  },
+  {
+    name: "Pickup",
+    value: dunaRatingLevelPriors.pickup.display,
+    body: "Regular games with friends.",
+  },
+  {
+    name: "New to the game",
+    value: dunaRatingLevelPriors.new.display,
+    body: "Everyone starts somewhere.",
   },
 ] as const;
 
@@ -247,6 +287,30 @@ export default async function SandRatingPage() {
       </section>
 
       <section
+        aria-labelledby="levels-title"
+        className="site-wrap site-section"
+        id="levels"
+      >
+        <SectionHead
+          id="levels-title"
+          row
+          lead="Before any result, a Duna Rating starts from the level you compete at, with wide uncertainty. Verified tournament results then spread everyone out, so the best players in the world reach 7 to 8 through their results. What you tell us sets only where you start; verified competition sets a floor you cannot fall below."
+          title="Where everyone starts."
+        />
+        <Reveal as="ol" className="sr-moves" rally>
+          {LEVELS.map((level) => (
+            <li key={level.name}>
+              <span className="td-num sr-moves__n">
+                {level.value.toFixed(1)}
+              </span>
+              <h3 className="site-h4">{level.name}</h3>
+              <p className="site-meta">{level.body}</p>
+            </li>
+          ))}
+        </Reveal>
+      </section>
+
+      <section
         aria-labelledby="confirm-title"
         className="site-wrap site-section"
         id="confirmed"
@@ -273,6 +337,11 @@ export default async function SandRatingPage() {
                 claimed profile.
               </li>
               <li>Then, and only then, every player’s rating moves.</li>
+              <li>
+                If a result is corrected later, every rating is replayed from
+                the corrected history, and everyone in the match is told how
+                their Duna Rating moved.
+              </li>
             </ul>
           </Reveal>
           <Reveal className="sr-ladder">

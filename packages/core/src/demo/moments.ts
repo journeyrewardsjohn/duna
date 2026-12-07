@@ -210,9 +210,10 @@ const PLAYER: readonly Entry[] = [
       kind: "rating-milestone",
       size: "bloom",
       share: "lead",
-      title: "You reached 4.0",
-      detail: "Your rating is now 4.03, up 0.08.",
-      accessibilityLabel: "You reached 4.0. Your rating is now 4.03, up 0.08.",
+      title: "Level 4 reached",
+      detail: "Your Duna Rating is now 4.03, up 0.08.",
+      accessibilityLabel:
+        "Level 4 reached. Your Duna Rating is now 4.03, up 0.08.",
       subject: { type: "rating", id: demoPlayer.id },
     },
     facts: { rating: { value: 4.03, delta: 0.08 }, seePath: "/" },
