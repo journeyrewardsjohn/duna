@@ -29,6 +29,22 @@ const personaSchema = z.object({
   personId: z.string().uuid(),
 });
 
+/**
+ * duna.coach's origin as HQ sees it. HQ's own app address is never the
+ * answer (some HQ deployments name themselves in NEXT_PUBLIC_APP_URL).
+ */
+function playerWebOrigin(): string {
+  const origin = canonicalPublicWebOrigin(process.env.NEXT_PUBLIC_WEB_URL);
+  try {
+    const hq = process.env.NEXT_PUBLIC_HQ_URL
+      ? new URL(process.env.NEXT_PUBLIC_HQ_URL).origin
+      : undefined;
+    return origin === hq ? "https://duna.coach" : origin;
+  } catch {
+    return origin;
+  }
+}
+
 function realActor(actor: ApiActor | undefined): ApiActor {
   if (!actor || actor.viewAs || actor.siteSession || actor.isDemo) {
     throw new TRPCError({
@@ -91,7 +107,7 @@ export const demoViewAsRouter = router({
           requestId: ctx.requestId,
           ipAddress: ctx.ipAddress,
         });
-        const webOrigin = canonicalPublicWebOrigin();
+        const webOrigin = playerWebOrigin();
         const url = new URL("/api/demo/view-as", `${webOrigin}/`);
         url.searchParams.set("token", grant.token);
         return {
