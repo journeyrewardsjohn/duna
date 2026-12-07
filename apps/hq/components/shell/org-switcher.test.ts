@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/workspace-actions", () => ({ switchWorkspaceAction: vi.fn() }));
+vi.mock("@/app/demo-actions", () => ({ openDemoClubAction: vi.fn() }));
 
 import { createOrganizationHref, orgSwitcherEntries } from "./org-switcher";
 
@@ -34,6 +35,24 @@ describe("organisation switcher", () => {
   it("shows the current organisation when sign-in offers no list (demo)", () => {
     expect(orgSwitcherEntries({ organization, workspaces: [] })).toEqual([
       { id: "org-current", name: "Sunset Beach Club", current: true },
+    ]);
+  });
+
+  it("lists the demo club, marked, and makes it current while it is open", () => {
+    expect(
+      orgSwitcherEntries({
+        organization: { ...organization, id: "demo-id", name: "Harbor Sands" },
+        workspaces: [{ id: "org-b", name: "Ocean Park" }],
+        demoClub: {
+          id: "demo-id",
+          name: "Harbor Sands",
+          state: "ready",
+          current: true,
+        },
+      }),
+    ).toEqual([
+      { id: "demo-id", name: "Harbor Sands", current: true, demo: true },
+      { id: "org-b", name: "Ocean Park", current: false },
     ]);
   });
 

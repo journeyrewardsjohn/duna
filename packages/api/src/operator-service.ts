@@ -7237,6 +7237,8 @@ export async function publishSession(input: {
   const organization = await organizationRow(organizationId);
   if (
     (row.priceMinor ?? 0) > 0 &&
+    // A demo club's checkouts are simulated, so its paid sessions publish.
+    !organization.demoKind &&
     (!organization.stripeAccountId || !organization.stripeChargesEnabled)
   ) {
     throw new OperatorServiceError(

@@ -302,6 +302,18 @@ simulated payment with method `demo`). `demo_data_sets` / `demo_data_records`
 remain for tracking what a demo club's seeder wrote. See `docs/design/decisions.md`
 ("Demo clubs") and `packages/api/src/demo-workspaces.ts`.
 
+Opening one (HQ account menu, `demo.open`) creates the club and queues a
+`demo.seed` workflow job; HQ runs it straight after answering and the
+workflows cron picks it up otherwise. The build runs about 7,000 statements
+through the real services (`packages/api/src/demo/`), so it takes around a
+minute in production. `demo_data_sets` (key `demo-club`) is `enabled` once it
+is built; its `demo_data_records` hold the persona people (`persona:*`).
+Reset rebuilds the club under the same id. Every delete (reset, and the reaper
+in `/api/cron/workflows` for clubs idle 30 days) is one call,
+`SELECT duna_delete_demo_organization(id)` (migration 0146), which walks the
+foreign keys, refuses a real club and never touches a person who is not one of
+that club's demo people.
+
 ## Stripe delivery
 
 `pnpm stripe:bootstrap` idempotently provisions the Duna test catalog, including

@@ -56,7 +56,8 @@ import {
   workflowJobs,
   worldRankings,
 } from "@duna/db";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { deleteDemoClub } from "./demo/workspace";
 import { deleteR2VideoObject } from "./video-providers";
 import { resolveWorkOSCredentials } from "./workos-environment";
 
@@ -216,6 +217,8 @@ async function deletionStillReady(personId: string): Promise<boolean> {
           eq(organizationMemberships.personId, personId),
           eq(organizationMemberships.role, "owner"),
           eq(organizationMemberships.active, true),
+          // A demo club never blocks deleting an account; it goes with it.
+          isNull(organizations.demoKind),
         ),
       )
       .limit(1),
@@ -312,6 +315,13 @@ export async function permanentlyDeleteAccount(input: {
   if (person.workosUserId) {
     await deleteWorkOSIdentity(person.workosUserId);
   }
+  // The person's demo club and its sample people go first: they reference
+  // the person, and nothing in them is anyone else's.
+  const demoClub = await database.query.organizations.findFirst({
+    where: eq(organizations.demoOwnerPersonId, input.personId),
+    columns: { id: true },
+  });
+  if (demoClub) await deleteDemoClub(demoClub.id);
 
   await database.batch([
     database

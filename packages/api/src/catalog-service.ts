@@ -5400,6 +5400,8 @@ export async function setCatalogItemStatus(input: {
     }
     if (
       item.allowCard &&
+      // A demo club's card checkouts are simulated.
+      !organization.demoKind &&
       (!organization.stripeAccountId || !organization.stripeChargesEnabled)
     ) {
       throw new Error(

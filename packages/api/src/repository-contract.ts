@@ -416,7 +416,8 @@ export interface DunaRepository {
   readonly public: {
     events(): Awaitable<readonly EventSummary[]>;
     eventBySlug(slug: string): Awaitable<EventSummary | undefined>;
-    venues(): Awaitable<readonly VenueSummary[]>;
+    /** Public discovery; with an organization, that club's own venues. */
+    venues(organizationId?: string): Awaitable<readonly VenueSummary[]>;
     players(limit: number): Awaitable<readonly PersonSummary[]>;
     playerByHandle(handle: string): Awaitable<PersonSummary | undefined>;
     organizationBySlug(

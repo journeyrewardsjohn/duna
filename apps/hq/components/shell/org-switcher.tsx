@@ -4,6 +4,7 @@ import { clubMarkLogo, clubWordmark } from "@duna/tideline-core";
 import { hqHref } from "@duna/core/hq-routes";
 import { Icon } from "@duna/ui/icons";
 import {
+  Chip,
   ClubMark,
   Menu,
   MenuContent,
@@ -14,6 +15,7 @@ import {
   MenuTrigger,
 } from "@duna/ui/tideline";
 import { usePathname, useRouter } from "next/navigation";
+import { openDemoClubAction } from "@/app/demo-actions";
 import { switchWorkspaceAction } from "@/app/workspace-actions";
 import type { ShellSession } from "./session-types";
 
@@ -28,6 +30,8 @@ export interface OrgSwitcherEntry {
   readonly id: string;
   readonly name: string;
   readonly current: boolean;
+  /** The person's own demo club. */
+  readonly demo?: true;
 }
 
 /**
@@ -38,15 +42,23 @@ export interface OrgSwitcherEntry {
 export function orgSwitcherEntries(
   session: Pick<
     ShellSession,
-    "organization" | "workspaces" | "currentWorkspaceId"
+    "organization" | "workspaces" | "currentWorkspaceId" | "demoClub"
   >,
 ): OrgSwitcherEntry[] {
   const currentId = session.currentWorkspaceId;
-  const entries = session.workspaces.map((workspace) => ({
+  const entries: OrgSwitcherEntry[] = session.workspaces.map((workspace) => ({
     id: workspace.id,
     name: workspace.name,
     current: workspace.id === currentId,
   }));
+  if (session.demoClub) {
+    entries.push({
+      id: session.demoClub.id,
+      name: session.demoClub.name,
+      current: session.demoClub.current,
+      demo: true,
+    });
+  }
   if (!entries.some((entry) => entry.current) && session.organization) {
     entries.unshift({
       id: session.organization.id,
@@ -91,6 +103,7 @@ export function OrgSwitcher({
         if (value === ORG_PERSONAL) return router.push(hqHref("account"));
         const entry = entries.find((item) => item.id === value);
         if (!entry || entry.current) return;
+        if (entry.demo) return openDemoClubAction();
         const form = new FormData();
         form.set("organizationId", entry.id);
         form.set("returnTo", pathname || "/");
@@ -155,6 +168,7 @@ export function OrgSwitcher({
             >
               <ClubMark decorative name={entry.name} size="inline" />
               <span className="hqs-club-menu__name">{entry.name}</span>
+              {entry.demo ? <Chip kind="taxonomy">Demo</Chip> : null}
               {entry.current ? (
                 <span className="hqs-club-menu__current">
                   <Icon name="check" size="inline" />

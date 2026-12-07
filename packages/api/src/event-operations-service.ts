@@ -47,7 +47,7 @@ import {
   type KobCompetitionConfig,
 } from "@duna/league-engine";
 import { and, asc, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { sessionNotInDemoClub } from "./demo-workspaces";
+import { DEMO_PAYMENT_METHOD, sessionNotInDemoClub } from "./demo-workspaces";
 import { stableHash } from "./canonical";
 import {
   cancelCalendarSession,
@@ -450,12 +450,15 @@ export async function loadEventCancellationPreview(input: {
         orderId: order.id,
         buyerName: buyerByOrder.get(order.id) ?? "Registered player",
         totalMinor: order.totalMinor,
-        cashRefundMinor: order.stripePaymentIntentId
-          ? Math.max(
-              0,
-              order.totalMinor - (refundedCashByOrder.get(order.id) ?? 0),
-            )
-          : 0,
+        // A demo club's simulated payment is refunded (simulated) too.
+        cashRefundMinor:
+          order.stripePaymentIntentId ||
+          order.checkoutSurface === DEMO_PAYMENT_METHOD
+            ? Math.max(
+                0,
+                order.totalMinor - (refundedCashByOrder.get(order.id) ?? 0),
+              )
+            : 0,
         creditsToRestore: credits.credits,
         creditValueMinor: credits.valueMinor,
         refundAttempt: failedAttemptsByOrder.get(order.id) ?? 0,

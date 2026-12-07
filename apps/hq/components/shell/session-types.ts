@@ -41,6 +41,16 @@ export interface ShellSession {
   readonly workspaces: readonly WorkspaceOption[];
   readonly currentWorkspaceId?: string;
   /**
+   * The person's own demo club, when they have opened one (shell only).
+   * `current`: HQ is showing it now (selected by the club-context cookie).
+   */
+  readonly demoClub?: {
+    readonly id: string;
+    readonly name: string;
+    readonly state: "building" | "ready" | "failed";
+    readonly current: boolean;
+  };
+  /**
    * `ready`: Ask Duna can run. Everything else is an honest state the panel
    * shows instead of making a request that would fail.
    */

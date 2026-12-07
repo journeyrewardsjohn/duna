@@ -69,6 +69,7 @@ export * from "./provider-readiness";
 export * from "./observability";
 export * from "./services/data-source";
 export * from "./demo-workspaces";
+export * from "./demo";
 export * from "./forms-service";
 export * from "./match-availability-service";
 export * from "./member-card-service";

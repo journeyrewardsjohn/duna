@@ -13,6 +13,7 @@ import {
 import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { LeaveDemoClubButton, OpenDemoClubButton } from "./demo-club";
 import type { ShellSession } from "./session-types";
 import {
   applyThemePreference,
@@ -114,9 +115,14 @@ export function AccountMenu({
       <PopoverContent
         className="hqs-account__panel"
         description={
+          // `demo`: the preview without sign-in or a database (fixture data).
           session.demo
             ? "Demo mode: sample club data, nothing is sent or charged."
-            : [session.roleLabel, session.organization?.name]
+            : [
+                session.demoClub?.current ? "Demo club" : undefined,
+                session.roleLabel,
+                session.organization?.name,
+              ]
                 .filter(Boolean)
                 .join(" · ")
         }
@@ -140,6 +146,19 @@ export function AccountMenu({
             </Link>
           ) : null}
         </nav>
+        {session.authConfigured && session.person && !session.demo ? (
+          <div className="hqs-account__demo">
+            {session.demoClub?.current ? (
+              <LeaveDemoClubButton block />
+            ) : (
+              <OpenDemoClubButton block existing={Boolean(session.demoClub)} />
+            )}
+            <p className="td-meta">
+              Your own sample club to try HQ on. Sample people; nothing is sent
+              or charged.
+            </p>
+          </div>
+        ) : null}
         <ThemeChoice />
         {session.authConfigured && session.person ? (
           <SignOutButton />

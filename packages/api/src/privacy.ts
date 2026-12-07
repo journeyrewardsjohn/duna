@@ -158,6 +158,8 @@ export async function getAccountDeletionReadiness(
             eq(organizationMemberships.personId, personId),
             eq(organizationMemberships.role, "owner"),
             eq(organizationMemberships.active, true),
+            // A demo club never blocks deleting an account; it goes with it.
+            isNull(organizations.demoKind),
           ),
         ),
     ]);

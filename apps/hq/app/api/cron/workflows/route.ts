@@ -1,5 +1,5 @@
 import { drainPhoneReplies } from "@duna/api/sendblue-outbox";
-import { recoverReadyWorkflowJobs } from "@duna/api";
+import { reapExpiredDemoClubs, recoverReadyWorkflowJobs } from "@duna/api";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
@@ -24,9 +24,12 @@ export async function GET(request: Request) {
   }
   const results = await recoverReadyWorkflowJobs({ limit: 100 });
   const phoneReplies = await drainPhoneReplies();
+  // Demo clubs nobody has opened for 30 days (a few a minute).
+  const demoClubs = await reapExpiredDemoClubs({ now: new Date(), limit: 3 });
   return NextResponse.json({
     status: "ok",
     phoneReplies,
+    demoClubsReaped: demoClubs.deleted,
     processed: results.length,
     succeeded: results.filter((result) => result.status === "succeeded").length,
     retrying: results.filter((result) => result.status === "retry").length,
