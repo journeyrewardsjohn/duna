@@ -74,6 +74,11 @@ export function ratingForUnknownEntry(playerId: string): RatingState {
 }
 
 const QUALIFIER_ROUND = /^(q\d|cq|ll)|qualif/i;
+
+/** Q1, CQ, LL (lucky loser) and "Qualification" rounds are the qualifier. */
+export function isQualifierRound(roundLabel: string | null | undefined) {
+  return QUALIFIER_ROUND.test((roundLabel ?? "").trim());
+}
 const ELITE_TITLE =
   /elite ?16|bpt elite|beach elite|world champ|olympi|\bheritage\b|avp (gold|pro series)|avp league(?!.*qualifier)/i;
 const PRO_TITLE =
@@ -178,9 +183,7 @@ export function competitionLevelForEvent(input: {
     return undefined;
   })();
   if (!level) return undefined;
-  return QUALIFIER_ROUND.test((input.roundLabel ?? "").trim())
-    ? demoteForQualifier(level)
-    : level;
+  return isQualifierRound(input.roundLabel) ? demoteForQualifier(level) : level;
 }
 
 /** Normalised event name for matching across sources. */

@@ -7,6 +7,9 @@
  *   onboarding prior, or at the unknown-player prior. A world-ranked player
  *   enters at the elite level.
  * - A level is a starting point only; results decide from there.
+ * - Each distinct professional main draw a player reaches steps them up a
+ *   little, once per event and capped (`applyMainDrawAppearance`);
+ *   qualifiers add nothing beyond their results.
  * - Time away ages a rating (`ageRating`): before a returning player's next
  *   result, and when a rating is read. Each row keeps the state as of the
  *   last result and when that was, so ageing never compounds.
@@ -40,9 +43,14 @@ import {
   ratingForVerifiedLevel,
   ageRating,
   agedDisplay,
+  applyMainDrawAppearance,
   applyProfilePrior,
+  createMainDrawTracker,
+  drawRoundOf,
+  proEventKeyFor,
   type CompetitionLevel,
   type MatchRatingResult,
+  type ProEventResult,
   type ProfilePrior,
   type RatingState,
 } from "@duna/rating";
@@ -71,6 +79,8 @@ export interface ReplayMatch {
   readonly evidence: ReplayEvidence;
   readonly verificationWeightBps: number;
   readonly level?: CompetitionLevel;
+  /** The professional event and draw, for main-draw experience. */
+  readonly proEvent?: ProEventResult;
 }
 
 export interface ReplayInput {
@@ -88,6 +98,11 @@ export interface ReplayState {
   readonly lastResultAt?: Date;
   readonly peak: number;
   readonly sequence: number;
+  /** Main-draw experience added so far, and the events it came from. */
+  readonly mainDraw?: {
+    readonly awarded: number;
+    readonly events: ReadonlySet<string>;
+  };
 }
 
 export interface ReplayEvent {
@@ -96,7 +111,10 @@ export interface ReplayEvent {
   readonly sequence: number;
   readonly before: RatingState;
   readonly after: RatingState;
-  readonly explanation: MatchRatingResult["updates"][number]["explanation"];
+  readonly explanation: MatchRatingResult["updates"][number]["explanation"] & {
+    /** Display points this match's main-draw appearance added first. */
+    readonly mainDrawStep?: number;
+  };
   readonly verificationWeightBps: number;
   readonly createdAt: Date;
 }
@@ -167,15 +185,57 @@ export function replayDunaRating(input: ReplayInput): ReplayResult {
     states.set(personId, next);
     return next;
   };
+  const mainDraw = createMainDrawTracker();
+  const mainDrawSteps = new Map<string, number>();
+  /** A player's first main-draw appearance at an event steps them up once. */
+  const reachMainDraw = (personId: string, eventKey: string) => {
+    const current = states.get(personId)!;
+    const record = current.mainDraw ?? { awarded: 0, events: new Set() };
+    if (record.events.has(eventKey)) return;
+    const next = applyMainDrawAppearance({
+      state: current.state,
+      awarded: record.awarded,
+    });
+    const step = Math.round((next.awarded - record.awarded) * 1e6) / 1e6;
+    if (step > 0) mainDrawSteps.set(personId, step);
+    states.set(personId, {
+      ...current,
+      state: next.state,
+      peak: Math.max(current.peak, next.state.display),
+      mainDraw: {
+        awarded: next.awarded,
+        events: new Set([...record.events, eventKey]),
+      },
+    });
+  };
   for (const match of input.matches) {
     if (!match.eligible) continue;
     const at = match.occurredAt;
-    const [a1, a2] = match.teamAIds.map((id) =>
-      stateAt(id, at, match.level),
-    ) as [ReplayState, ReplayState];
-    const [b1, b2] = match.teamBIds.map((id) =>
-      stateAt(id, at, match.level),
-    ) as [ReplayState, ReplayState];
+    for (const id of [...match.teamAIds, ...match.teamBIds]) {
+      stateAt(id, at, match.level);
+    }
+    mainDrawSteps.clear();
+    if (
+      match.proEvent &&
+      mainDraw.isMainDraw({
+        event: match.proEvent,
+        occurredAt: at,
+        teamA: match.teamAIds,
+        teamB: match.teamBIds,
+      })
+    ) {
+      for (const id of [...match.teamAIds, ...match.teamBIds]) {
+        reachMainDraw(id, match.proEvent.eventKey);
+      }
+    }
+    const [a1, a2] = match.teamAIds.map((id) => states.get(id)!) as [
+      ReplayState,
+      ReplayState,
+    ];
+    const [b1, b2] = match.teamBIds.map((id) => states.get(id)!) as [
+      ReplayState,
+      ReplayState,
+    ];
     const teamA = [{ state: a1.state }, { state: a2.state }] as const;
     const teamB = [{ state: b1.state }, { state: b2.state }] as const;
     const verificationWeight = match.verificationWeightBps / 10_000;
@@ -211,13 +271,16 @@ export function replayDunaRating(input: ReplayInput): ReplayResult {
         sequence,
         lastResultAt: at,
       });
+      const mainDrawStep = mainDrawSteps.get(update.playerId);
       events.push({
         personId: update.playerId,
         matchId: match.id,
         sequence,
         before: update.before,
         after: update.after,
-        explanation: update.explanation,
+        explanation: mainDrawStep
+          ? { ...update.explanation, mainDrawStep }
+          : update.explanation,
         verificationWeightBps: match.verificationWeightBps,
         createdAt: at,
       });
@@ -306,14 +369,25 @@ function levelOf(
   });
 }
 
+/** The professional event an imported result was played at, and its draw. */
+export interface ImportedEvent {
+  readonly title: string;
+  readonly eventLevel: CompetitionLevel;
+  readonly round: ProEventResult["round"];
+}
+
 /**
  * The level each rated result was played at, keyed by Duna match id: from
  * the import record that points at the match; else the import record the
  * match was created from (`format.importedMatchId`); else the match's own
- * verification (imported-professional is pro).
+ * verification (imported-professional is pro). Results at a professional
+ * event also carry the event and its draw (main, qualifier or unlabelled).
  */
 export async function importedMatchLevels(): Promise<
-  Map<string, CompetitionLevel>
+  Map<
+    string,
+    { readonly level?: CompetitionLevel; readonly event?: ImportedEvent }
+  >
 > {
   const database = getDatabase();
   const [rated, importRows, proEvents] = await Promise.all([
@@ -333,6 +407,8 @@ export async function importedMatchLevels(): Promise<
         title: importedMatches.title,
         roundLabel: importedMatches.roundLabel,
         category: professionalEvents.category,
+        importState: importedMatches.importState,
+        duplicateOf: importedMatches.possibleDuplicateOfId,
       })
       .from(importedMatches)
       .innerJoin(importSources, eq(importSources.id, importedMatches.sourceId))
@@ -357,7 +433,26 @@ export async function importedMatchLevels(): Promise<
     byImport.set(row.id, row);
     if (row.matchId && !byMatch.has(row.matchId)) byMatch.set(row.matchId, row);
   }
-  const levels = new Map<string, CompetitionLevel>();
+  // A copy of the same match set aside as a duplicate may name the round
+  // where the kept copy does not (bvbinfo labels rounds, the legacy archive
+  // does not): the kept match takes its draw from that copy. A qualifier
+  // label wins over a main-draw one.
+  const drawFromDuplicates = new Map<string, ProEventResult["round"]>();
+  for (const row of importRows) {
+    if (row.importState !== "duplicate" || !row.duplicateOf) continue;
+    const keptMatch = importRows.find(
+      (candidate) => candidate.id === row.duplicateOf,
+    )?.matchId;
+    const round = drawRoundOf(row.roundLabel);
+    if (!keptMatch || round === "unlabelled") continue;
+    if (drawFromDuplicates.get(keptMatch) !== "qualifier") {
+      drawFromDuplicates.set(keptMatch, round);
+    }
+  }
+  const levels = new Map<
+    string,
+    { readonly level?: CompetitionLevel; readonly event?: ImportedEvent }
+  >();
   for (const match of rated) {
     const fromFormat = (match.format as { importedMatchId?: unknown })
       .importedMatchId;
@@ -367,7 +462,24 @@ export async function importedMatchLevels(): Promise<
     const level = row
       ? levelOf(row, match.verification, proEvents)
       : competitionLevelForEvent({ verification: match.verification });
-    if (level) levels.set(match.id, level);
+    const eventLevel = row
+      ? levelOf({ ...row, roundLabel: null }, match.verification, proEvents)
+      : undefined;
+    const ownRound = row ? drawRoundOf(row.roundLabel) : "unlabelled";
+    const round =
+      ownRound === "unlabelled"
+        ? (drawFromDuplicates.get(match.id) ?? ownRound)
+        : ownRound;
+    const event =
+      row && (eventLevel === "elite" || eventLevel === "pro")
+        ? { title: row.title, eventLevel, round }
+        : undefined;
+    if (level || event) {
+      levels.set(match.id, {
+        ...(level ? { level } : {}),
+        ...(event ? { event } : {}),
+      });
+    }
   }
   return levels;
 }
@@ -639,10 +751,11 @@ export async function loadReplayInput(now: Date): Promise<LoadedReplay> {
         evidence: { ...stored, ...evidence },
       });
     }
-    const level = levels.get(row.id);
+    const { level, event } = levels.get(row.id) ?? {};
+    const occurredAt = occurredAtFor(row);
     replayMatches.push({
       id: row.id,
-      occurredAt: occurredAtFor(row),
+      occurredAt,
       teamAIds: teamAIds as unknown as [string, string],
       teamBIds: teamBIds as unknown as [string, string],
       eligible: row.ratingEligible,
@@ -650,6 +763,15 @@ export async function loadReplayInput(now: Date): Promise<LoadedReplay> {
       verificationWeightBps:
         row.verificationWeightBps ?? prior?.verificationWeightBps ?? 10_000,
       ...(level ? { level } : {}),
+      ...(event
+        ? {
+            proEvent: {
+              eventKey: proEventKeyFor(event.title, occurredAt),
+              eventLevel: event.eventLevel,
+              round: event.round,
+            },
+          }
+        : {}),
     });
   }
   return {

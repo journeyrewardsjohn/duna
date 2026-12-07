@@ -46,10 +46,64 @@ describe("Duna Rating engine", () => {
         { a: 15, b: 12 },
       ]),
     ).toEqual({
-      actualTeamA: 0.90384615,
+      // Half the win, half the share of points won.
+      actualTeamA: 0.75961538,
       pointShareTeamA: 0.51923077,
-      marginMultiplier: 1.01346154,
+      marginMultiplier: 1.05769231,
     });
+  });
+
+  it("compares a result with an expectation in its own units", () => {
+    // Team A is two display points (800) weaker: about a 2% chance to win
+    // and about 32% of the points expected.
+    const underdog = () => ({
+      teamA: [player("a1", 1600), player("a2", 1600)] as const,
+      teamB: [player("b1", 2400), player("b2", 2400)] as const,
+      verificationWeight: 1,
+    });
+    const closeLoss = rateDoublesMatch({
+      ...underdog(),
+      setScores: [
+        { a: 20, b: 22 },
+        { a: 21, b: 23 },
+      ],
+    });
+    const blowout = rateDoublesMatch({
+      ...underdog(),
+      setScores: [
+        { a: 10, b: 21 },
+        { a: 9, b: 21 },
+      ],
+    });
+    const explanation = closeLoss.updates[0]!.explanation;
+    expect(explanation.expectedWinProbability).toBeLessThan(0.05);
+    expect(explanation.expectedResult).toBeGreaterThan(
+      explanation.expectedWinProbability,
+    );
+    // A loss costs its win probability on the win half and earns how far
+    // the points beat expectation on the other: 48% of the points against a
+    // far stronger team raises the rating; a blowout lowers it.
+    expect(closeLoss.updates[0]!.after.mu).toBeGreaterThan(1600);
+    expect(blowout.updates[0]!.after.mu).toBeLessThan(1600);
+    // Between even teams, a win is still worth far more than a close loss.
+    const even = (setScores: { a: number; b: number }[]) =>
+      rateDoublesMatch({
+        teamA: [player("a1", 1800), player("a2", 1800)],
+        teamB: [player("b1", 1800), player("b2", 1800)],
+        setScores,
+        verificationWeight: 1,
+      }).updates[0]!.after.mu - 1800;
+    const narrowWin = even([
+      { a: 22, b: 20 },
+      { a: 21, b: 19 },
+    ]);
+    const narrowLoss = even([
+      { a: 20, b: 22 },
+      { a: 19, b: 21 },
+    ]);
+    expect(narrowWin).toBeGreaterThan(0);
+    expect(narrowLoss).toBeLessThan(0);
+    expect(narrowWin).toBeCloseTo(-narrowLoss, 8);
   });
 
   it("replays stored performance evidence to the identical projection", () => {
