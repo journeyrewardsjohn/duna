@@ -33,6 +33,7 @@ import {
   type SoloPrivateOfferStatus,
 } from "@duna/core";
 import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { notDemoOrganization } from "./demo-workspaces";
 import { stableHash } from "./canonical";
 import {
   positiveInteger,
@@ -1451,6 +1452,8 @@ export async function processDueCatalogParticipation(input: {
     )
     .where(
       and(
+        // Demo clubs never settle, refund or send from the cron.
+        notDemoOrganization(catalogItems.organizationId),
         or(
           sql`${catalogItems.configuration} ? 'participation'`,
           // A session under the club default has a decision row from its

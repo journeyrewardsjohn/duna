@@ -168,6 +168,36 @@ everyday UI. Celebrations are the exception the owner asked for:
   `FinishFlow` in `apps/web/components/player/flow/` replaces the checkout in
   the browser's history.
 
+## Demo clubs (6 December)
+
+- Every signed-in HQ user can open **their own demo club**, one per person
+  (unique on `organizations.demo_owner_person_id`). It is a real
+  organization flagged in the database (`organizations.demo_kind = 'instance'`,
+  `demo_expires_at` for reaping), not a mock: every HQ and app screen works on
+  it unchanged. Its sample people carry `people.demo_organization_id` and are
+  deleted with the club.
+- **Hidden from discovery.** Public lists, search, the sitemap, coaches,
+  venues, prediction discovery, rating statistics and Super Admin KPIs
+  (accounts, active operators, Platform GMV) leave demo clubs and demo people
+  out (`publicTenantCondition()` and its siblings in
+  `packages/api/src/demo-workspaces.ts`). A demo club's own club, product and
+  event pages still open by direct link so HQ can show them, marked `noindex`.
+- **No sends.** Email, texts, iMessage, WhatsApp, push, Live Activities, live
+  notices, invite texts and Google Meet provisioning check
+  `isSuppressedRecipient()` (or the club's demo flag) and record a skip with
+  reason `demo`. Demo people cannot hold a phone number or a deliverable email
+  (only `.invalid`), enforced by the database.
+- **Simulated money.** A demo club can never hold a Stripe account, customer
+  or subscription (database check). Paid event, catalog and court checkouts
+  complete with an order paid by a single payment of method `demo`
+  (`recordSimulatedDemoPayment()`), shown as "Demo: payment simulated";
+  refunds of those orders are simulated too. Connect onboarding and plan
+  billing refuse with a clear message. Demo matches never move a real Sand
+  Rating.
+- The old Super Admin "Demo data" toggle, which seeded whichever club was
+  named Beach Elite Academy, is retired; `demo_data_sets` / `demo_data_records`
+  stay for the new seeder's teardown tracking.
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup

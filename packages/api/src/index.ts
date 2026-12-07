@@ -68,7 +68,7 @@ export * from "./feature-flag-evaluator";
 export * from "./provider-readiness";
 export * from "./observability";
 export * from "./services/data-source";
-export * from "./demo-data-service";
+export * from "./demo-workspaces";
 export * from "./forms-service";
 export * from "./match-availability-service";
 export * from "./member-card-service";

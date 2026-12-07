@@ -29,6 +29,7 @@ import {
 import { matchesAheadOnCourt } from "@duna/league-engine";
 import { log, report, withProviderCall } from "@duna/observability";
 import { and, eq, inArray, isNull } from "drizzle-orm";
+import { DEMO_SKIP_REASON, isDemoOrganization } from "../../demo-workspaces";
 import { isFeatureEnabled } from "../../feature-flag-evaluator";
 import {
   sendExpoPushMessages,
@@ -467,6 +468,14 @@ export async function deliverLiveNotices(input: {
     for (const row of stale) count(row.dedupeKey, "skipped");
     queued.splice(0, queued.length, ...fresh);
     if (queued.length === 0) return { ...total(), byKey };
+  }
+  if (await isDemoOrganization(organizationId)) {
+    await settle(
+      queued.map((row) => row.id),
+      { status: "skipped", skipReason: DEMO_SKIP_REASON },
+    );
+    for (const row of queued) count(row.dedupeKey, "skipped");
+    return { ...total(), byKey };
   }
   const enabled = await isFeatureEnabled("live.notices", { organizationId });
   if (!enabled) {

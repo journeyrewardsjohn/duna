@@ -86,7 +86,10 @@ export async function generateMetadata({
       url: canonical,
       images: [{ url: image, alt: item.title }],
     },
-    robots: { index: item.visibility === "public", follow: true },
+    robots: {
+      index: item.visibility === "public" && !storefront.value.demo,
+      follow: true,
+    },
   };
 }
 

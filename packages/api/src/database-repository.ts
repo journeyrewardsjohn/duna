@@ -103,6 +103,7 @@ import {
   lt,
   ne,
   or,
+  sql,
 } from "drizzle-orm";
 import type {
   AdminOrganizationDetail,
@@ -113,6 +114,13 @@ import type {
   PlayerSettings,
   PlayerWallet,
 } from "./repository-contract";
+import {
+  notDemoOrganization,
+  notDemoPerson,
+  publicPersonCondition,
+  publicTenantCondition,
+  sessionNotInDemoClub,
+} from "./demo-workspaces";
 import { loadGuardianReviewQueue } from "./identity";
 import { loadIdentityVerification } from "./identity-verification";
 import { resolveCanonicalEventLocation } from "./event-location";
@@ -941,6 +949,8 @@ interface StoredDivisionSettings {
 
 async function loadEvents(input?: {
   readonly includeUnlistedPickups?: boolean;
+  /** Public discovery: leave out demo clubs' sessions and demo hosts' pickups. */
+  readonly publicOnly?: boolean;
 }): Promise<ScopedEvent[]> {
   const database = getDatabase();
   const [
@@ -988,7 +998,12 @@ async function loadEvents(input?: {
       .leftJoin(programs, eq(sessions.programId, programs.id))
       .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
       .leftJoin(venues, eq(sessions.venueId, venues.id))
-      .where(inArray(sessions.status, [...publicSessionStatuses]))
+      .where(
+        and(
+          inArray(sessions.status, [...publicSessionStatuses]),
+          input?.publicOnly ? sessionNotInDemoClub(sessions.id) : undefined,
+        ),
+      )
       .orderBy(asc(sessions.startsAt)),
     database
       .select({
@@ -1039,6 +1054,12 @@ async function loadEvents(input?: {
             ? inArray(pickupSessions.visibility, ["public", "unlisted"])
             : eq(pickupSessions.visibility, "public"),
           eq(pickupSessions.status, "active"),
+          input?.publicOnly ? publicPersonCondition() : undefined,
+          input?.publicOnly
+            ? notDemoOrganization(
+                sql`coalesce(${pickupSessions.organizationId}, ${venues.organizationId})`,
+              )
+            : undefined,
         ),
       )
       .orderBy(asc(pickupSessions.startsAt)),
@@ -1269,9 +1290,13 @@ async function loadEvents(input?: {
             id: organizations.id,
             name: organizations.name,
             slug: organizations.slug,
+            demoKind: organizations.demoKind,
           })
           .from(organizations)
           .where(inArray(organizations.id, [...organizationIds]));
+  const demoOrganizationIds = new Set(
+    organizationRows.filter((row) => row.demoKind).map((row) => row.id),
+  );
   const organizationNames = new Map(
     organizationRows.map((row) => [row.id, row.name] as const),
   );
@@ -1471,6 +1496,9 @@ async function loadEvents(input?: {
         organizationSlug:
           (organizationId && organizationSlugs.get(organizationId)) ??
           undefined,
+        ...(organizationId && demoOrganizationIds.has(organizationId)
+          ? { demo: true }
+          : {}),
         organizationName:
           (organizationId && organizationNames.get(organizationId)) ??
           "Independent organizer",
@@ -1621,6 +1649,9 @@ async function loadEvents(input?: {
         organizationSlug:
           (organizationId && organizationSlugs.get(organizationId)) ??
           undefined,
+        ...(organizationId && demoOrganizationIds.has(organizationId)
+          ? { demo: true }
+          : {}),
         organizationName:
           (organizationId && organizationNames.get(organizationId)) ??
           `Hosted by ${row.hostName}`,
@@ -1712,7 +1743,10 @@ async function loadVenues(organizationId?: string): Promise<VenueSummary[]> {
             eq(venues.organizationId, organizationId),
             ne(venues.status, "draft"),
           )
-        : ne(venues.status, "draft"),
+        : and(
+            ne(venues.status, "draft"),
+            notDemoOrganization(venues.organizationId),
+          ),
     )
     .orderBy(asc(venues.name));
   if (venueRows.length === 0) return [];
@@ -1755,6 +1789,7 @@ async function loadVenues(organizationId?: string): Promise<VenueSummary[]> {
 
 async function loadOrganizations(
   organizationId?: string,
+  options?: { readonly publicOnly?: boolean },
 ): Promise<OrganizationSummary[]> {
   const database = getDatabase();
   const organizationRows = await database
@@ -1762,7 +1797,9 @@ async function loadOrganizations(
     .from(organizations)
     .where(
       and(
-        isNull(organizations.systemKey),
+        options?.publicOnly
+          ? publicTenantCondition()
+          : isNull(organizations.systemKey),
         organizationId ? eq(organizations.id, organizationId) : undefined,
       ),
     )
@@ -4029,7 +4066,8 @@ export async function ensureCourtBookingMatchForOrder(input: {
 
 export const databaseRepository = {
   public: {
-    events: async () => (await loadEvents()).map(({ event }) => event),
+    events: async () =>
+      (await loadEvents({ publicOnly: true })).map(({ event }) => event),
     eventBySlug: async (slug: string) =>
       (
         await loadEvents({
@@ -4075,7 +4113,9 @@ export const databaseRepository = {
       const [player, events, wallet, matchHistory, bookings] =
         await Promise.all([
           loadPeople([personId]).then((rows) => rows[0]),
-          loadEvents().then((rows) => rows.map(({ event }) => event)),
+          loadEvents({ publicOnly: true }).then((rows) =>
+            rows.map(({ event }) => event),
+          ),
           loadWallet(personId),
           loadMatchHistory(personId),
           loadPlayerBookings(personId),
@@ -4299,8 +4339,14 @@ export const databaseRepository = {
         queues,
         audit,
       ] = await Promise.all([
-        database.select({ id: organizations.id }).from(organizations),
-        database.select({ personId: ratings.personId }).from(ratings),
+        database
+          .select({ id: organizations.id })
+          .from(organizations)
+          .where(publicTenantCondition()),
+        database
+          .select({ personId: ratings.personId })
+          .from(ratings)
+          .where(notDemoPerson(ratings.personId)),
         database
           .select({ status: reports.status })
           .from(reports)
@@ -4315,8 +4361,16 @@ export const databaseRepository = {
         database
           .select({ totalMinor: orders.totalMinor, status: orders.status })
           .from(orders)
-          .where(inArray(orders.status, ["paid", "partially-refunded"])),
-        database.select({ status: sessions.status }).from(sessions),
+          .where(
+            and(
+              inArray(orders.status, ["paid", "partially-refunded"]),
+              notDemoOrganization(orders.organizationId),
+            ),
+          ),
+        database
+          .select({ status: sessions.status })
+          .from(sessions)
+          .where(sessionNotInDemoClub(sessions.id)),
         database
           .select({ id: eventPolicyAcceptances.id })
           .from(eventPolicyAcceptances),
@@ -4412,7 +4466,8 @@ export const databaseRepository = {
         ],
       };
     },
-    organizations: () => loadOrganizations(),
+    // Super Admin's club list leaves out demo clubs (one per HQ user).
+    organizations: () => loadOrganizations(undefined, { publicOnly: true }),
     organization: loadAdminOrganization,
     players: searchAdminPlayers,
     queues: loadAdminQueues,

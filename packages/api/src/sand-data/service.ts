@@ -56,6 +56,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { matchHasNoDemoPlayers } from "../demo-workspaces";
 import { stableHash } from "../canonical";
 import { scopesForRoles, type ApiActor } from "../context";
 import { venueWallTimeToUtc } from "../court-checkout";
@@ -5582,7 +5583,11 @@ async function loadRatingBacktestMatches(): Promise<
     })
     .from(matches)
     .where(
-      and(isNotNull(matches.ratingAppliedAt), eq(matches.ratingEligible, true)),
+      and(
+        isNotNull(matches.ratingAppliedAt),
+        eq(matches.ratingEligible, true),
+        matchHasNoDemoPlayers(matches.id),
+      ),
     );
   const teamIds = [
     ...new Set(

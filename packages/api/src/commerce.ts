@@ -29,6 +29,7 @@ import {
   type PersonSummary,
 } from "@duna/core";
 import { and, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { isDemoSession } from "./demo-workspaces";
 import type { ApiActor } from "./context";
 import { evaluateDivisionCriteria } from "./division-eligibility";
 import { entryRefusalFor } from "./services/live/entry-access";
@@ -379,6 +380,8 @@ export async function registerForSession(input: {
   readonly requestId: string;
   readonly ipAddress?: string;
   readonly now: Date;
+  /** Checkout recorded a simulated payment: only honoured for a demo club. */
+  readonly demoPaymentSimulated?: boolean;
 }): Promise<RegistrationResult> {
   if (!process.env.DATABASE_URL) return databaseRequired();
   const subjectPersonId = input.subjectPersonId ?? input.actor.personId;
@@ -413,7 +416,10 @@ export async function registerForSession(input: {
   )[0];
   const amountMinor =
     sessionPrice?.divisionPriceMinor ?? sessionPrice?.eventPriceMinor ?? 0;
-  if (amountMinor > 0) {
+  if (
+    amountMinor > 0 &&
+    !(input.demoPaymentSimulated && (await isDemoSession(input.sessionId)))
+  ) {
     throw new CommerceError(
       "PAYMENT_REQUIRED",
       "This session requires checkout before registration can be confirmed.",

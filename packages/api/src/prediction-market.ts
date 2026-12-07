@@ -54,6 +54,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { sessionNotInDemoClub } from "./demo-workspaces";
 import { getDunaPlusEntitlement } from "./membership";
 import type { z } from "zod";
 import { predictionMarketSchema, predictionWalletSchema } from "./contracts";
@@ -2697,6 +2698,7 @@ export async function loadPredictionDiscovery(input?: {
                 "live",
                 "weather-hold",
               ]),
+              sessionNotInDemoClub(sessions.id),
             ),
           )
           .orderBy(asc(matches.scheduledAt))

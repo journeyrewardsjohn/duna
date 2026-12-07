@@ -23,6 +23,7 @@ import {
 } from "@duna/db";
 import { log } from "@duna/observability";
 import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { DEMO_SKIP_REASON, isSuppressedRecipient } from "../../demo-workspaces";
 import { canonicalPublicWebUrl } from "../../public-web-url";
 import { conciergeAdapters } from "./adapters";
 import { loadChannelAvailability } from "./availability";
@@ -217,6 +218,14 @@ export async function processConciergeDelivery(
     !endpoint.destination
   )
     return settle("skipped", { errorCode: "consent-withdrawn" });
+  if (
+    await isSuppressedRecipient({
+      organizationId: proposal.organizationId,
+      personId: delivery.personId,
+      email: channel === "email" ? endpoint.destination : undefined,
+    })
+  )
+    return settle("skipped", { errorCode: DEMO_SKIP_REASON });
   const availability = await loadChannelAvailability({
     organizationId: proposal.organizationId ?? undefined,
   });

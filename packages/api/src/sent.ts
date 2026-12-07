@@ -1,3 +1,5 @@
+import { DEMO_SKIP_REASON, isSuppressedRecipient } from "./demo-workspaces";
+
 const SENT_API_BASE = "https://api.sent.dm/v3";
 
 function apiKey(): string | undefined {
@@ -15,6 +17,10 @@ export interface SentTemplateSmsInput {
   readonly templateName?: string;
   readonly parameters: Readonly<Record<string, string | number>>;
   readonly idempotencyKey: string;
+  /** The club the text is sent for; a demo club never sends. */
+  readonly organizationId?: string | null;
+  /** The recipient, when known; a demo person is never texted. */
+  readonly personId?: string | null;
 }
 
 export interface SentTemplateSmsResult {
@@ -22,11 +28,26 @@ export interface SentTemplateSmsResult {
   readonly sent: boolean;
   readonly messageId?: string;
   readonly reason?: string;
+  /** Set when nothing was sent on purpose: a demo club or demo person. */
+  readonly skipped?: typeof DEMO_SKIP_REASON;
 }
 
 export async function sendTemplateSms(
   input: SentTemplateSmsInput,
 ): Promise<SentTemplateSmsResult> {
+  if (
+    await isSuppressedRecipient({
+      organizationId: input.organizationId,
+      personId: input.personId,
+    })
+  ) {
+    return {
+      configured: isSentConfigured(),
+      sent: false,
+      skipped: DEMO_SKIP_REASON,
+      reason: "Demo clubs never send texts.",
+    };
+  }
   const key = apiKey();
   if (!key) {
     return {

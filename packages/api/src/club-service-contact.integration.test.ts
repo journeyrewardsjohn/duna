@@ -56,7 +56,7 @@ const request = () => ({
 });
 beforeAll(async () => {
   await pg.exec(
-    `CREATE TABLE people (id uuid PRIMARY KEY, is_minor boolean DEFAULT false, status text DEFAULT 'active', birth_date date); CREATE TABLE organizations (id uuid PRIMARY KEY, slug text, name text, system_key text); CREATE TABLE organization_themes (organization_id uuid, published_at timestamptz); CREATE TABLE club_websites (id uuid, organization_id uuid, published_revision_id uuid); CREATE TABLE guardianships (guardian_id uuid, minor_id uuid, verified boolean, review_status text);`,
+    `CREATE TABLE people (id uuid PRIMARY KEY, is_minor boolean DEFAULT false, status text DEFAULT 'active', birth_date date); CREATE TABLE organizations (id uuid PRIMARY KEY, slug text, name text, system_key text, demo_kind text); CREATE TABLE organization_themes (organization_id uuid, published_at timestamptz); CREATE TABLE club_websites (id uuid, organization_id uuid, published_revision_id uuid); CREATE TABLE guardianships (guardian_id uuid, minor_id uuid, verified boolean, review_status text);`,
   );
   for (const file of [
     "0000_outstanding_black_knight.sql",

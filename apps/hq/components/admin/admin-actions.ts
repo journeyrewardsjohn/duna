@@ -364,29 +364,3 @@ export async function updateFeatureFlagAction(input: {
     ["CONFLICT", "PRECONDITION_FAILED"],
   );
 }
-
-/** Puts the demo dataset into the QA club, or takes it out (Super Admin; audited). */
-export async function setDemoDataAction(input: {
-  readonly enabled: boolean;
-  readonly reason: string;
-  readonly idempotencyKey: string;
-}): Promise<SetupResult<{ readonly enabled: boolean }>> {
-  if (input.reason.trim().length < 10)
-    return invalid(
-      "Give a reason of at least 10 characters: it is written to the audit log.",
-    );
-  return run(
-    "setDemoData",
-    "/admin/flags",
-    async (caller) => {
-      const result = await caller.admin.setDemoData({
-        enabled: input.enabled,
-        reason: input.reason.trim(),
-        confirmed: true,
-        idempotencyKey: input.idempotencyKey,
-      });
-      return { enabled: result.enabled };
-    },
-    ["CONFLICT", "PRECONDITION_FAILED"],
-  );
-}

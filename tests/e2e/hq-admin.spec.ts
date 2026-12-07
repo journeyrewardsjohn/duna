@@ -300,9 +300,8 @@ test.describe("Feature flags (Super Admin)", () => {
     await expect(
       page.getByRole("heading", { name: "Feature flags", level: 1 }),
     ).toBeVisible();
-    // On the new shell, with the demo dataset's state said in words.
+    // On the new shell.
     await expect(page.locator(".adm")).toHaveCount(1);
-    await expect(page.getByRole("region", { name: "Demo data" })).toBeVisible();
 
     await page.getByRole("button", { name: "Create a flag" }).click();
     const dialog = page.getByRole("dialog").last();

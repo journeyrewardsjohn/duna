@@ -553,6 +553,8 @@ export const eventSummarySchema = z.object({
   organizationId: z.string().uuid().optional(),
   organizationSlug: z.string().optional(),
   organizationName: z.string(),
+  /** A demo club's event: it opens by direct link and is never indexed. */
+  demo: z.boolean().optional(),
   venueName: z.string(),
   shortSummary: z.string().optional(),
   description: z.string().optional(),
@@ -5949,6 +5951,8 @@ export const publicOrganizationStorefrontSchema = z.object({
   currency: currencySchema,
   timezone: z.string(),
   paymentsReady: z.boolean(),
+  /** A demo club: its pages render by direct link but are never indexed. */
+  demo: z.boolean().optional(),
   theme: operatorThemeSchema,
   catalog: z.array(publicCatalogItemSchema).readonly(),
   contact: z.object({
@@ -7374,6 +7378,8 @@ export const paymentOutcomeSchema = z.object({
 
 export const courtCheckoutResultSchema = z.object({
   mode: z.enum(["free", "stripe", "unavailable"]),
+  /** A demo club's paid booking, confirmed by a simulated payment. */
+  demoPaymentSimulated: z.literal(true).optional(),
   bookingId: z.string().uuid().optional(),
   bookingStatus: z.enum(["held", "confirmed", "unavailable"]),
   paymentMode: z.enum(["full", "split"]).optional(),
@@ -7879,22 +7885,8 @@ export const featureFlagCollectionSchema = z.object({
   canManage: z.boolean(),
 });
 
-export const demoDataControlSchema = z.object({
-  target: z
-    .object({
-      id: z.string().uuid(),
-      name: z.string().min(1),
-    })
-    .optional(),
-  enabled: z.boolean(),
-  recordCount: z.number().int().nonnegative(),
-  updatedAt: z.iso.datetime().optional(),
-  canManage: z.boolean(),
-});
-
 export type FeatureFlagSummary = z.infer<typeof featureFlagSummarySchema>;
 export type FeatureFlagCollection = z.infer<typeof featureFlagCollectionSchema>;
-export type DemoDataControl = z.infer<typeof demoDataControlSchema>;
 export type VideoSummary = z.infer<typeof videoSummarySchema>;
 export type VideoStudio = z.infer<typeof videoStudioSchema>;
 export type VideoUsage = z.infer<typeof videoUsageSchema>;

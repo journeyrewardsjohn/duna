@@ -29,6 +29,11 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import {
+  publicPersonCondition,
+  publicTenantCondition,
+  sessionNotInDemoClub,
+} from "./demo-workspaces";
 import type {
   SuperAdminPeopleOverview,
   SuperAdminPersonProfile,
@@ -154,6 +159,7 @@ async function eventOrganizationRows(now: Date) {
       and(
         sql`${sessions.startsAt} >= ${now}`,
         sql`${sessions.status} NOT IN ('cancelled', 'completed')`,
+        sessionNotInDemoClub(sessions.id),
       ),
     )
     .orderBy(asc(sessions.startsAt));
@@ -203,14 +209,18 @@ export async function loadSuperAdminPeopleOverview(input: {
     .select()
     .from(people)
     .where(
-      query
-        ? or(
-            ilike(people.displayName, `%${query}%`),
-            ilike(people.handle, `%${query}%`),
-            ilike(people.email, `%${query}%`),
-            ilike(people.dunaMemberId, `%${query}%`),
-          )
-        : undefined,
+      and(
+        // Demo clubs' sample people never count as Duna accounts.
+        publicPersonCondition(),
+        query
+          ? or(
+              ilike(people.displayName, `%${query}%`),
+              ilike(people.handle, `%${query}%`),
+              ilike(people.email, `%${query}%`),
+              ilike(people.dunaMemberId, `%${query}%`),
+            )
+          : undefined,
+      ),
     )
     .orderBy(asc(people.displayName))
     .limit(PEOPLE_DIRECTORY_PAGE_SIZE + 1)
@@ -296,12 +306,13 @@ export async function loadSuperAdminPeopleOverview(input: {
         plan: organizations.plan,
       })
       .from(organizations)
-      .where(isNull(organizations.systemKey))
+      .where(publicTenantCondition())
       .orderBy(asc(organizations.name)),
     eventOrganizationRows(input.now),
     database
       .select({ count: sql<number>`count(*)::int` })
       .from(people)
+      .where(publicPersonCondition())
       .then((rows) => rows[0]?.count ?? 0),
     database
       .select({ count: sql<number>`count(*)::int` })

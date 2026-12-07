@@ -19,6 +19,7 @@ import {
   teamMembers,
 } from "@duna/db";
 import { and, eq, inArray, or } from "drizzle-orm";
+import { DEMO_SKIP_REASON, isDemoOrganization } from "./demo-workspaces";
 import { importPKCS8, SignJWT } from "jose";
 import type { MatchScoringState } from "./match-service";
 
@@ -509,10 +510,20 @@ export async function publishLiveActivity(input: {
   >;
   readonly now?: Date;
   readonly end?: boolean;
+  /** The club the activity is about; a demo club never pushes. */
+  readonly organizationId?: string | null;
 }) {
   const configuration = apnsConfiguration();
   if (!configuration || !process.env.DATABASE_URL) {
     return { attempted: 0, delivered: 0, configured: false as const };
+  }
+  if (await isDemoOrganization(input.organizationId)) {
+    return {
+      attempted: 0,
+      delivered: 0,
+      configured: true as const,
+      skipped: DEMO_SKIP_REASON,
+    };
   }
   const now = input.now ?? new Date();
   const subscriptions = await getDatabase()
@@ -741,6 +752,7 @@ export async function publishPlayerArrivalLiveActivity(input: {
   readonly leaveBy: Date;
   readonly timezone: string;
   readonly now: Date;
+  readonly organizationId?: string | null;
 }) {
   const phase =
     input.status === "arrived"
@@ -756,6 +768,7 @@ export async function publishPlayerArrivalLiveActivity(input: {
     }).format(value);
   const leaveByLabel = clock(input.leaveBy);
   return publishLiveActivity({
+    organizationId: input.organizationId,
     kind: "upcoming",
     subjectId: input.registrationId,
     contentState: {
@@ -796,6 +809,7 @@ export async function publishCoachArrivalLiveActivity(input: {
   }[];
   readonly expectedPlayers: number;
   readonly now: Date;
+  readonly organizationId?: string | null;
 }) {
   const players = input.signals
     .filter((signal) => signal.role === "player")
@@ -816,6 +830,7 @@ export async function publishCoachArrivalLiveActivity(input: {
   const rosterSummary = `${arrived} arrived · ${players.length}/${input.expectedPlayers} sharing${late ? ` · ${late} late` : ""}`;
   const [first, second] = players;
   return publishLiveActivity({
+    organizationId: input.organizationId,
     kind: "coach",
     subjectId: input.sessionId,
     contentState: {

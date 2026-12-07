@@ -49,6 +49,10 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import {
+  isDemoOrganization,
+  recordSimulatedDemoPayment,
+} from "./demo-workspaces";
 import type {
   CourtAvailability,
   CourtBookingInventory,
@@ -1545,6 +1549,7 @@ async function sendBookingInviteSms(input: {
     readonly role: string;
     readonly shareAmountMinor: number;
   }[];
+  readonly organizationId: string;
   readonly organizerName: string;
   readonly venueName: string;
   readonly courtName: string;
@@ -1573,6 +1578,7 @@ async function sendBookingInviteSms(input: {
       .map(async (participant) => {
         try {
           await sendTemplateSms({
+            organizationId: input.organizationId,
             to: participant.invitedPhoneE164!,
             idempotencyKey: `court-invite-${participant.id}`,
             parameters: {
@@ -1814,8 +1820,20 @@ export async function startCourtCheckout(input: {
     currency: quote.currency,
     rateUnitMinutes: quote.rateUnitMinutes,
   };
+  // A demo club never reaches Stripe: a booking paid in full is confirmed by a
+  // simulated payment.
+  const demoClub =
+    priced.totalMinor > 0 &&
+    (await isDemoOrganization(resource.organizationId));
+  if (demoClub && input.paymentMode !== "full") {
+    throw new CourtCheckoutError(
+      "PAYMENTS_NOT_READY",
+      "Demo: split payments are not simulated yet. Book the court in full.",
+    );
+  }
   if (
     priced.totalMinor > 0 &&
+    !demoClub &&
     (!resource.stripeChargesEnabled ||
       !resource.stripeAccountId ||
       !isStripeConfigured())
@@ -1901,12 +1919,12 @@ export async function startCourtCheckout(input: {
       inviteToken: crypto.randomUUID(),
       role: "organizer",
       status:
-        priced.totalMinor === 0
+        priced.totalMinor === 0 || demoClub
           ? ("paid" as const)
           : ("payment-pending" as const),
       shareAmountMinor: organizerShare,
       orderId,
-      paidAt: priced.totalMinor === 0 ? input.now : null,
+      paidAt: priced.totalMinor === 0 || demoClub ? input.now : null,
       acceptedAt: input.now,
       createdAt: input.now,
       updatedAt: input.now,
@@ -1966,7 +1984,29 @@ export async function startCourtCheckout(input: {
     createdAt: input.now,
   };
 
-  if (priced.totalMinor === 0) {
+  if (priced.totalMinor === 0 || demoClub) {
+    if (demoClub && orderId) {
+      await recordSimulatedDemoPayment({
+        organizationId: resource.organizationId,
+        buyerPersonId: input.actor.personId,
+        currency: priced.currency,
+        subtotalMinor: quote.subtotalMinor,
+        feeTotalMinor: quote.feeTotalMinor,
+        totalMinor: priced.totalMinor,
+        idempotencyKey: input.idempotencyKey,
+        orderId,
+        items: [
+          {
+            kind: "booking",
+            referenceId: hold.bookingId,
+            description: `${resource.courtName}, ${resource.venueName}`,
+            quantity: 1,
+            unitAmountMinor: priced.totalMinor,
+          },
+        ],
+        now: input.now,
+      });
+    }
     await database.batch([
       database.insert(courtBookingParticipants).values(participantRows),
       database.insert(bookingPolicyAcceptances).values(policyAcceptance),
@@ -1975,8 +2015,8 @@ export async function startCourtCheckout(input: {
         .set({
           status: "confirmed",
           paymentMode: input.paymentMode,
-          totalAmountMinor: 0,
-          fundedAmountMinor: 0,
+          totalAmountMinor: demoClub ? priced.totalMinor : 0,
+          fundedAmountMinor: demoClub ? priced.totalMinor : 0,
           currency: priced.currency,
           participantTarget: 1,
           createMatch: Boolean(input.createMatch),
@@ -1992,7 +2032,9 @@ export async function startCourtCheckout(input: {
         action: "court-booking.confirmed",
         entityType: "court-booking",
         entityId: hold.bookingId,
-        reason: "A no-charge court booking was confirmed without payment.",
+        reason: demoClub
+          ? "A demo club's court booking was confirmed by a simulated payment."
+          : "A no-charge court booking was confirmed without payment.",
         traceId: input.requestId,
         ipAddress: input.ipAddress,
         createdAt: input.now,
@@ -2001,6 +2043,7 @@ export async function startCourtCheckout(input: {
     if (input.inviteDelivery !== "self")
       await sendBookingInviteSms({
         participantRows,
+        organizationId: resource.organizationId,
         organizerName: buyer.displayName,
         venueName: resource.venueName,
         courtName: resource.courtName,
@@ -2019,13 +2062,14 @@ export async function startCourtCheckout(input: {
     });
     return {
       mode: "free",
+      ...(demoClub ? { demoPaymentSimulated: true as const } : {}),
       bookingId: hold.bookingId,
       bookingStatus: "confirmed",
       paymentMode: input.paymentMode,
       startsAt: hold.startsAt,
       endsAt: hold.endsAt,
       alternatives: [],
-      pricing: { ...pricing, payNowMinor: 0 },
+      pricing: { ...pricing, payNowMinor: demoClub ? pricing.payNowMinor : 0 },
       policy,
       participants: participantOutput,
       match,
@@ -2308,6 +2352,7 @@ export async function startCourtCheckout(input: {
       if (input.inviteDelivery !== "self")
         await sendBookingInviteSms({
           participantRows,
+          organizationId: resource.organizationId,
           organizerName: buyer.displayName,
           venueName: resource.venueName,
           courtName: resource.courtName,
@@ -2415,6 +2460,7 @@ export async function startCourtCheckout(input: {
     if (input.inviteDelivery !== "self")
       await sendBookingInviteSms({
         participantRows,
+        organizationId: resource.organizationId,
         organizerName: buyer.displayName,
         venueName: resource.venueName,
         courtName: resource.courtName,

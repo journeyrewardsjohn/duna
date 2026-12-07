@@ -21,7 +21,8 @@ import {
   venues,
 } from "@duna/db";
 import type { EventSummary, VenueSummary } from "@duna/core";
-import { and, asc, eq, gt, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lt } from "drizzle-orm";
+import { publicTenantCondition } from "../../demo-workspaces";
 import type { DiscoveryMap, DiscoveryMapItem } from "../../contracts";
 import type { SearchAvailability, SearchCandidate } from "./engine";
 import { searchKindForItem } from "./engine";
@@ -269,7 +270,7 @@ export async function loadSessionCandidates(input: {
         eq(catalogItems.status, "active"),
         eq(catalogItems.type, "service"),
         eq(catalogItems.visibility, input.visibility),
-        isNull(organizations.systemKey),
+        publicTenantCondition(),
         input.organizationIds
           ? inArray(catalogItems.organizationId, [...input.organizationIds])
           : undefined,

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq, isNull, isNotNull, inArray, or, sql } from "drizzle-orm";
+import { publicTenantCondition } from "./demo-workspaces";
 import { z } from "zod";
 import {
   getTransactionalDatabase,
@@ -35,7 +36,7 @@ async function publicClub(transaction: Transaction, slug: string) {
       name: organizations.name,
     })
     .from(organizations)
-    .where(and(eq(organizations.slug, slug), isNull(organizations.systemKey)))
+    .where(and(eq(organizations.slug, slug), publicTenantCondition()))
     .limit(1);
   if (!club)
     throw new MessagingError(

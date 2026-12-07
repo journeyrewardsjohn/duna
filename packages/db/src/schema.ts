@@ -382,10 +382,25 @@ export const people = pgTable(
       mode: "date",
     }),
     status: personStatusEnum("status").notNull().default("active"),
+    // Set only for sample people seeded into a demo club. They are never
+    // public, never messaged and are deleted with their club. The
+    // people_demo_offline check keeps them reachable by nobody: no phone, no
+    // payment customer, and an email only on the reserved `.invalid` domain.
+    demoOrganizationId: uuid("demo_organization_id").references(
+      (): AnyPgColumn => organizations.id,
+      { onDelete: "cascade" },
+    ),
     ...{ createdAt, updatedAt },
   },
   (table) => [
     uniqueIndex("people_duna_member_id_unique").on(table.dunaMemberId),
+    index("people_demo_organization_idx")
+      .on(table.demoOrganizationId)
+      .where(sql`${table.demoOrganizationId} IS NOT NULL`),
+    check(
+      "people_demo_offline",
+      sql`${table.demoOrganizationId} IS NULL OR (${table.stripeCustomerId} IS NULL AND ${table.phoneE164} IS NULL AND (${table.email} IS NULL OR lower(${table.email}) LIKE '%.invalid') AND ${table.profileVisibility} <> 'public')`,
+    ),
     uniqueIndex("people_membership_qr_token_unique").on(
       table.membershipQrToken,
     ),
@@ -1189,9 +1204,37 @@ export const organizations = pgTable(
     marketLaunchEnabled: boolean("market_launch_enabled")
       .notNull()
       .default(false),
+    // Demo clubs are real organizations flagged here. They never appear in
+    // public discovery, never send a message and never reach Stripe; see
+    // packages/api/src/demo-workspaces.ts and docs/design/decisions.md.
+    demoKind: varchar("demo_kind", { length: 16 }),
+    demoOwnerPersonId: uuid("demo_owner_person_id").references(
+      (): AnyPgColumn => people.id,
+      { onDelete: "cascade" },
+    ),
+    demoExpiresAt: timestamp("demo_expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     ...{ createdAt, updatedAt },
   },
   (table) => [
+    check(
+      "organization_demo_kind_valid",
+      sql`${table.demoKind} IS NULL OR ${table.demoKind} = 'instance'`,
+    ),
+    // A demo club can never hold a Stripe account, customer or subscription,
+    // so no destination charge, payout or plan bill can ever reach Stripe.
+    check(
+      "organization_demo_no_stripe",
+      sql`${table.demoKind} IS NULL OR (${table.stripeAccountId} IS NULL AND ${table.stripeBillingCustomerId} IS NULL AND ${table.stripeSubscriptionId} IS NULL AND ${table.stripeChargesEnabled} = false)`,
+    ),
+    uniqueIndex("organization_demo_owner_unique")
+      .on(table.demoOwnerPersonId)
+      .where(sql`${table.demoKind} = 'instance'`),
+    index("organization_demo_expires_idx")
+      .on(table.demoExpiresAt)
+      .where(sql`${table.demoKind} IS NOT NULL`),
     check(
       "organization_currency_uppercase",
       sql`${table.currency} = upper(${table.currency})`,

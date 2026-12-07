@@ -291,18 +291,16 @@ pnpm db:seed
 Production recovery uses Neon point-in-time recovery and a new branch; never
 rewrite a live migration.
 
-### Beach Elite Academy live Demo data
+### Demo clubs
 
-In Super Admin → Feature flags, **Enable Demo Data** controls the current
-Beach Elite Academy (legacy `Demo`) QA account. Enabling it creates an
-idempotent, production-shaped dataset: a multi-division tournament with a
-waitlist plus live, future, and completed leagues across NC, SC, GA, and FL.
-Every created entity is recorded in `demo_data_records` under the scoped
-`demo_data_sets` entry, and all visible names are labelled `Demo`.
-
-Turning the control off is an audited Super Admin action and deletes only the
-tracked rows in dependency-safe order. It never deletes normal organization
-data. Use the control rather than `pnpm db:seed` for this QA dataset.
+The old Super Admin "Demo data" toggle, which seeded a named production club,
+was retired on 6 December 2026. Each HQ user instead gets their own demo club:
+a real organization flagged with `organizations.demo_kind`, whose sample people
+carry `people.demo_organization_id`. Demo clubs are hidden from public
+discovery, never send a message and never reach Stripe (paid checkouts record a
+simulated payment with method `demo`). `demo_data_sets` / `demo_data_records`
+remain for tracking what a demo club's seeder wrote. See `docs/design/decisions.md`
+("Demo clubs") and `packages/api/src/demo-workspaces.ts`.
 
 ## Stripe delivery
 

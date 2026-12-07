@@ -17,6 +17,10 @@ import {
 import { log } from "@duna/observability";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
+import {
+  DEMO_STRIPE_BLOCKED_MESSAGE,
+  isDemoOrganizationRow,
+} from "../../demo-workspaces";
 import type { z } from "zod";
 import type { ApiActor } from "../../context";
 import type {
@@ -242,6 +246,12 @@ export async function startPayOnboarding(input: {
     .where(eq(organizations.id, input.organizationId))
     .limit(1);
   if (!organization) throw new TRPCError({ code: "NOT_FOUND" });
+  if (isDemoOrganizationRow(organization)) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: DEMO_STRIPE_BLOCKED_MESSAGE,
+    });
+  }
   const returnUrl = `${origin}${input.returnPath}`;
   if (input.method === "hosted" || !organization.stripeAccountId) {
     // Creates the connected account on first use, then the hosted link.

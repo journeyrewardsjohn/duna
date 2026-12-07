@@ -19,6 +19,7 @@ import {
   workflowJobs,
 } from "@duna/db";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { isDemoOrganization } from "./demo-workspaces";
 import type { ApiActor } from "./context";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
@@ -302,6 +303,8 @@ export async function dispatchMessagingPushNotifications(
     where: eq(messagingConversations.id, message.conversationId),
   });
   if (!conversation || conversation.status !== "open") return;
+  // A demo club's threads stay in the app: no push ever leaves for them.
+  if (await isDemoOrganization(conversation.organizationId)) return;
   const participants = await database
     .select()
     .from(messagingConversationParticipants)

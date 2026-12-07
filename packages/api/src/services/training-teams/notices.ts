@@ -26,6 +26,7 @@ import {
 } from "@duna/db";
 import { log, report } from "@duna/observability";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { DEMO_SKIP_REASON, isDemoOrganization } from "../../demo-workspaces";
 import {
   sendExpoPushMessages,
   type ExpoPushMessage,
@@ -202,6 +203,14 @@ export async function deliverTeamNotices(input: {
     )
     .where(eq(trainingTeamSets.id, input.setId));
   if (!set) return EMPTY;
+  if (await isDemoOrganization(set.organizationId)) {
+    // A demo club never sends: every notice settles as skipped.
+    await settle(
+      claimed.map((row) => row.id),
+      { pushStatus: "skipped", pushErrorCode: DEMO_SKIP_REASON },
+    );
+    return { ...EMPTY, skipped: claimed.length };
+  }
   const recipients = [...new Set(claimed.map((row) => row.recipientPersonId))];
   const [devices, blocks] = await Promise.all([
     database
