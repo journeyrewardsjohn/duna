@@ -42,4 +42,5 @@ export * from "./hq-routes";
 export * from "./stripe-key-mode";
 export * from "./stream-links";
 export * from "./native-checkout";
+export * from "./volleyball/pro-tours";
 export * from "./volleyball/duna-rating";

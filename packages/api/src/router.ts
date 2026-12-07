@@ -194,6 +194,7 @@ import {
 } from "./routers/conditions";
 import { feesOperatorRouter, feesPlayerRouter } from "./routers/fees";
 import { householdsPlayerRouter } from "./routers/households";
+import { ratingOnboardingPlayerRouter } from "./routers/rating-onboarding";
 import { demoViewAsRouter } from "./routers/demo-view-as";
 import {
   legalOperatorRouter,
@@ -9045,6 +9046,8 @@ const playerRouter = router({
   // website may read about its member (./routers/connect.ts).
   connect: connectPlayerRouter,
   siteProfile: siteProfileProcedure,
+  // RATING-ONBOARDING: the answers that set a starting Duna Rating.
+  ratingOnboarding: ratingOnboardingPlayerRouter,
 });
 
 const operatorRouter = router({
