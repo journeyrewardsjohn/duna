@@ -146,20 +146,20 @@ stored in the connected database and is not a fallback data source.
 
 ## Professional tour data
 
-Scheduled data ingress is split between checked-in Vercel crons and GitHub
-Actions. The executable configuration is authoritative:
+Scheduled data ingress runs on checked-in Vercel crons. The executable
+configuration is authoritative:
 
 - `apps/hq/vercel.json`: event operations every minute; Volleyball World live
-  polling every minute; the general live feed at minute 15 every two hours; and
-  Elite stats hourly at minute 17.
+  polling every minute; the general live feed at minute 15 every two hours; AVP
+  league and tournaments every five minutes; Elite stats hourly at minute 17;
+  the event index every six hours at minute 15; rankings daily at 10:10 UTC;
+  event research at 10:45 UTC; and player research at 11:20 UTC.
 - `apps/web/vercel.json`: player-source refresh daily at 03:15 UTC.
-- `.github/workflows/sand-sync.yml`: AVP every 30 minutes, event index every six
-  hours, rankings daily at 10:10 UTC, event research at 10:45 UTC, and player
-  research at 11:20 UTC.
 
-The manual GitHub workflow supports `live`, `vw-live`, `avp`, `index`,
-`rankings`, `research`, and `players`. The HQ cron route may support additional
-review/staging modes; inspect the current route before invoking one. Scheduled
+To run one feed by hand, call `https://hq.duna.coach/api/cron/sand?mode=<mode>`
+with `Authorization: Bearer $CRON_SECRET`, or use Run in the Vercel project's
+Cron Jobs settings. Modes: `live`, `vw-live`, `avp`, `avp-tournaments`,
+`elite-stats`, `index`, `rankings`, `research`, and `players`. Scheduled
 imports do not bypass evidence, mapping, or publish/approval gates.
 
 AVP requires `FIRECRAWL_API_KEY` because the league tables are rendered in the
