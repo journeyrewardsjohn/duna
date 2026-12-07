@@ -72,3 +72,9 @@ export {
   type MembershipPassData,
   type WalletPresentation,
 } from "@duna/tideline-core";
+export { ProBadge, ProBadgeShield, type ProBadgeProps } from "./pro-badge";
+export {
+  PRO_BADGE_SIZES,
+  proBadgeLabel,
+  type ProBadgeSize,
+} from "./pro-badge-art";

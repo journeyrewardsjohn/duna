@@ -1,0 +1,349 @@
+/**
+ * Router seam: Duna Rating onboarding (RATING-ONBOARDING). Mounted once in
+ * ../router.ts as `player.ratingOnboarding` (protectedProcedure: signed in).
+ * Shapes in ../contracts/rating-onboarding.ts; rules in
+ * ../services/rating-onboarding.
+ *
+ *   state            the signed-in player and juniors they answer for
+ *   universities     college search (prefix and typo-tolerant, US first)
+ *   instagramLookup  the "That's me" card (never for a minor)
+ *   proMatches       "Is this you?" among Duna's pro profiles (read-only)
+ *   claimProProfile  starts the reviewed profile claim; never links
+ *   save             writes the answers, queues `rating.profile-prior`
+ *   skip             stops the flow opening by itself; saves nothing
+ *
+ * `public.ratingOnboarding.competition` is the background and Instagram a
+ * public profile shows (adults with a public profile only).
+ *
+ * In demo mode (no database) the reads answer from the signed-in actor and
+ * writes are acknowledged without storing anything.
+ */
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+import {
+  protectedProcedure,
+  publicProcedure,
+  rateLimitMiddleware,
+  requireScope,
+  router,
+} from "../auth";
+import type { ApiActor } from "../context";
+import {
+  instagramLookupSchema,
+  proMatchSchema,
+  publicCompetitionSchema,
+  ratingOnboardingSaveInputSchema,
+  ratingOnboardingStateSchema,
+  universitySchema,
+} from "../contracts/rating-onboarding";
+import {
+  IdempotencyConflictError,
+  IdempotencyInProgressError,
+  executeIdempotent,
+} from "../idempotency";
+import { IdentityError } from "../identity";
+import { ProfileOnboardingError } from "../profile-onboarding";
+import { SandDataServiceError } from "../sand-data/service";
+import { usesDemoData } from "../services/data-source";
+import { lookupInstagramProfile } from "../services/rating-onboarding/instagram";
+import {
+  RatingOnboardingError,
+  claimProProfile,
+  loadPublicCompetition,
+  loadRatingOnboardingState,
+  saveDunaRatingProfile,
+  skipDunaRatingOnboarding,
+  suggestProMatches,
+} from "../services/rating-onboarding/service";
+import { searchUniversities } from "../services/rating-onboarding/universities";
+
+async function guarded<T>(execute: () => Promise<T>): Promise<T> {
+  try {
+    return await execute();
+  } catch (error) {
+    if (error instanceof RatingOnboardingError) {
+      throw new TRPCError({ code: error.code, message: error.message });
+    }
+    if (error instanceof ProfileOnboardingError) {
+      throw new TRPCError({
+        code:
+          error.code === "SUBJECT_NOT_ALLOWED"
+            ? "FORBIDDEN"
+            : error.code === "PERSON_NOT_FOUND"
+              ? "NOT_FOUND"
+              : "BAD_REQUEST",
+        message: error.message,
+      });
+    }
+    if (error instanceof SandDataServiceError) {
+      throw new TRPCError({
+        code:
+          error.code === "PLAYER_NOT_FOUND"
+            ? "NOT_FOUND"
+            : error.code === "CLAIM_CONFLICT"
+              ? "CONFLICT"
+              : "BAD_REQUEST",
+        message: error.message,
+      });
+    }
+    if (error instanceof IdentityError) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+    }
+    if (error instanceof IdempotencyConflictError) {
+      throw new TRPCError({ code: "CONFLICT", message: error.message });
+    }
+    if (error instanceof IdempotencyInProgressError) {
+      throw new TRPCError({
+        code: "TOO_MANY_REQUESTS",
+        message: error.message,
+      });
+    }
+    throw error;
+  }
+}
+
+function demoState(actor: ApiActor) {
+  return {
+    subjects: [
+      {
+        personId: actor.personId,
+        displayName: actor.displayName ?? "You",
+        self: true,
+        isMinor: actor.ageBand !== "adult" && actor.ageBand !== "unknown",
+        level: null,
+        yearsPlaying: null,
+        playedIndoorPrior: null,
+        collegeId: null,
+        collegeName: null,
+        proTours: [],
+        instagram: null,
+        experienceSummary: null,
+        onboardingStatus: "not-started",
+        profileClaimStatus: "claimed",
+        legalGivenName: null,
+        legalFamilyName: null,
+        hasBirthDate: false,
+      },
+    ],
+  };
+}
+
+const writes = rateLimitMiddleware({
+  id: "duna-rating-onboarding",
+  capacity: 12,
+  refillPerMinute: 6,
+});
+
+export const ratingOnboardingPlayerRouter = router({
+  state: protectedProcedure
+    .output(ratingOnboardingStateSchema)
+    .query(({ ctx }) =>
+      usesDemoData()
+        ? demoState(ctx.actor)
+        : guarded(() => loadRatingOnboardingState({ actor: ctx.actor })),
+    ),
+
+  universities: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "duna-rating-universities",
+        capacity: 60,
+        refillPerMinute: 60,
+      }),
+    )
+    .input(
+      z.object({
+        query: z.string().trim().max(120),
+        limit: z.number().int().min(1).max(20).optional(),
+      }),
+    )
+    .output(z.array(universitySchema))
+    .query(({ input }) => searchUniversities(input)),
+
+  // About 20 lookups per 10 minutes per player, as on Journey.com.
+  instagramLookup: protectedProcedure
+    .use(requireScope("profile:write"))
+    .use(
+      rateLimitMiddleware({
+        id: "duna-rating-instagram",
+        capacity: 20,
+        refillPerMinute: 2,
+      }),
+    )
+    .input(
+      z.object({
+        handle: z.string().trim().min(1).max(31),
+        subjectPersonId: z.string().uuid().optional(),
+      }),
+    )
+    .output(instagramLookupSchema)
+    .mutation(async ({ input, ctx }) => {
+      if (
+        input.subjectPersonId &&
+        input.subjectPersonId !== ctx.actor.personId
+      ) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Instagram is only looked up for your own profile.",
+        });
+      }
+      if (ctx.actor.ageBand === "under-13" || ctx.actor.ageBand === "teen") {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Instagram isn’t shown on junior profiles.",
+        });
+      }
+      const result = await lookupInstagramProfile(input.handle);
+      if (result.status === "invalid") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            "That doesn’t look like an Instagram handle. Use letters, numbers, dots and underscores.",
+        });
+      }
+      return result;
+    }),
+
+  proMatches: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "duna-rating-pro-matches",
+        capacity: 20,
+        refillPerMinute: 10,
+      }),
+    )
+    .input(
+      z.object({
+        name: z.string().trim().max(120).optional(),
+        tourIds: z.array(z.string().max(64)).max(12).optional(),
+      }),
+    )
+    .output(z.object({ matches: z.array(proMatchSchema) }))
+    .query(({ input, ctx }) =>
+      usesDemoData()
+        ? { matches: [] }
+        : guarded(() => suggestProMatches({ actor: ctx.actor, ...input })),
+    ),
+
+  claimProProfile: protectedProcedure
+    .use(requireScope("profile:write"))
+    .use(
+      rateLimitMiddleware({
+        id: "duna-rating-pro-claim",
+        capacity: 4,
+        refillPerMinute: 0.5,
+      }),
+    )
+    .input(
+      z.object({
+        targetHandle: z.string().trim().min(2).max(48),
+        legalGivenName: z.string().trim().min(1).max(80).optional(),
+        legalFamilyName: z.string().trim().min(1).max(80).optional(),
+        birthDate: z.iso.date().optional(),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(
+      z.object({
+        status: z.literal("review-required"),
+        targetHandle: z.string(),
+      }),
+    )
+    .mutation(({ input, ctx }) =>
+      guarded(async () => {
+        if (usesDemoData()) {
+          return {
+            status: "review-required" as const,
+            targetHandle: input.targetHandle,
+          };
+        }
+        const { result } = await executeIdempotent({
+          key: input.idempotencyKey,
+          procedure: "ratingOnboarding.claimProProfile",
+          personId: ctx.actor.personId,
+          organizationId: ctx.actor.organizationId,
+          request: JSON.parse(JSON.stringify(input)),
+          now: ctx.now,
+          execute: () =>
+            claimProProfile({
+              actor: ctx.actor,
+              ...input,
+              requestId: ctx.requestId,
+              ipAddress: ctx.ipAddress,
+              now: ctx.now,
+            }),
+        });
+        return {
+          status: "review-required" as const,
+          targetHandle: result.targetHandle,
+        };
+      }),
+    ),
+
+  save: protectedProcedure
+    .use(requireScope("profile:write"))
+    .use(writes)
+    .input(ratingOnboardingSaveInputSchema)
+    .output(
+      z.object({
+        personId: z.string().uuid(),
+        status: z.enum(["complete", "guardian-required"]),
+      }),
+    )
+    .mutation(({ input, ctx }) =>
+      guarded(async () => {
+        if (usesDemoData()) {
+          return {
+            personId: input.subjectPersonId ?? ctx.actor.personId,
+            status: "complete" as const,
+          };
+        }
+        const { idempotencyKey, subjectPersonId, ...answers } = input;
+        const { result } = await executeIdempotent({
+          key: idempotencyKey,
+          procedure: "ratingOnboarding.save",
+          personId: ctx.actor.personId,
+          organizationId: ctx.actor.organizationId,
+          request: JSON.parse(JSON.stringify(input)),
+          now: ctx.now,
+          execute: () =>
+            saveDunaRatingProfile({
+              actor: ctx.actor,
+              subjectPersonId,
+              answers,
+              requestId: ctx.requestId,
+              ipAddress: ctx.ipAddress,
+              now: ctx.now,
+            }),
+        });
+        return { personId: result.personId, status: result.status };
+      }),
+    ),
+
+  skip: protectedProcedure
+    .use(requireScope("profile:write"))
+    .use(writes)
+    .input(z.object({ subjectPersonId: z.string().uuid().optional() }))
+    .output(z.object({ personId: z.string().uuid() }))
+    .mutation(({ input, ctx }) =>
+      usesDemoData()
+        ? { personId: input.subjectPersonId ?? ctx.actor.personId }
+        : guarded(() =>
+            skipDunaRatingOnboarding({
+              actor: ctx.actor,
+              subjectPersonId: input.subjectPersonId,
+              now: ctx.now,
+            }),
+          ),
+    ),
+});
+
+/** Mounted as `public.ratingOnboarding`: what a public profile shows. */
+export const ratingOnboardingPublicRouter = router({
+  competition: publicProcedure
+    .input(z.object({ handle: z.string().trim().min(1).max(48) }))
+    .output(publicCompetitionSchema.nullable())
+    .query(({ input }) =>
+      usesDemoData() ? null : loadPublicCompetition(input.handle),
+    ),
+});

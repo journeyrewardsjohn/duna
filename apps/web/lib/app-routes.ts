@@ -327,9 +327,9 @@ export const APP_ROUTES = {
   onboarding: route(
     "/app/onboarding",
     "connect",
-    "Set up your profile",
+    "Your Duna Rating",
     "player",
-    "Who you are and how you play",
+    "A few questions that set your starting Duna Rating",
     { listed: false, rebuilt: true },
   ),
   teamClaim: route(

@@ -68,3 +68,4 @@ export {
   type TeamColour,
   type TeamColourKey,
 } from "./team-colour";
+export { ProBadge, ProBadgeShield, type ProBadgeProps } from "./ProBadge";

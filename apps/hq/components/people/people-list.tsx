@@ -13,6 +13,7 @@ import {
   FilterChip,
   Input,
   Notice,
+  ProBadge,
   SearchField,
   Textarea,
   useAction,
@@ -517,7 +518,7 @@ function PeopleRows({
               <Avatar name={row.name} size="md" src={row.avatarUrl} />
               <div className="people-row__text">
                 <Link className="people-row__name" href={`/people/${row.id}`}>
-                  {row.name}
+                  {row.name} <ProBadge rating={row.rating} />
                 </Link>
                 <span className="people-row__relation">{row.relation}</span>
               </div>

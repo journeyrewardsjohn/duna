@@ -21,6 +21,7 @@ import {
   Field,
   NetScore,
   Notice,
+  ProBadge,
   RatingRing,
   Rise,
   Segmented,
@@ -470,7 +471,10 @@ export function MatchView({
                     <li className="pp-team__row" key={person.id}>
                       <span>
                         {person.displayName}
-                        {person.id === viewerId ? " (you)" : ""}
+                        {person.id === viewerId ? " (you)" : ""}{" "}
+                        {person.rating.confidence === "Provisional" ? null : (
+                          <ProBadge rating={person.rating.display} />
+                        )}
                       </span>
                       <span className="td-num td-meta">
                         {ratingText(person)}

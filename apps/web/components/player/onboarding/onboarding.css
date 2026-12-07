@@ -1,0 +1,548 @@
+/*
+ * Duna Rating onboarding (`ro-*`): one Night Court surface with glass
+ * choices (Tideline 5: glass only over a mesh), a Jost question per step,
+ * ratings in Geist tabular. Tokens only; motion is the kit's PaneTransition.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .ro-stage {
+      display: grid;
+      min-height: min(44rem, calc(100dvh - 9rem));
+      align-content: start;
+      gap: var(--td-space-6);
+      padding: clamp(var(--td-space-5), 4vw, var(--td-space-10));
+      color: var(--td-on-sf);
+    }
+
+    .ro-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-4);
+    }
+
+    .ro-progress {
+      display: flex;
+      gap: var(--td-space-2);
+    }
+
+    .ro-progress__dot {
+      width: 28px;
+      height: 4px;
+      border-radius: var(--td-radius-pill);
+      background: color-mix(in srgb, var(--td-on-sf) 24%, transparent);
+      transition: background var(--td-duration-base) var(--td-ease-ui);
+
+      &[data-done],
+      &[data-current] {
+        background: var(--td-brand-dune);
+      }
+    }
+
+    .ro-pane {
+      display: grid;
+      max-width: 44rem;
+      gap: var(--td-space-5);
+    }
+
+    .ro-question {
+      margin: 0;
+      color: var(--td-on-sf);
+      font-family: var(--td-font-brand);
+      font-size: clamp(30px, 4.4vw, 48px);
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.015em;
+      text-wrap: balance;
+    }
+
+    .ro-lead {
+      max-width: 38rem;
+      margin: 0;
+      color: var(--td-on-sf-muted);
+      font-size: var(--td-type-lead-size);
+      line-height: var(--td-type-lead-line);
+    }
+
+    .ro-note {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--td-space-2);
+      margin: 0;
+      color: var(--td-on-sf-muted);
+      font-size: var(--td-type-body-size);
+      line-height: var(--td-type-body-line);
+    }
+
+    .ro-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .ro-subhead {
+      margin: 0;
+      color: var(--td-ink);
+      font-size: var(--td-type-heading-20-size);
+      font-weight: 600;
+      line-height: var(--td-type-heading-20-line);
+    }
+
+    .ro-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3);
+      margin-top: var(--td-space-2);
+    }
+
+    /* ---------- Choices: glass over the mesh ---------- */
+
+    .ro-choices {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+      gap: var(--td-space-3);
+    }
+
+    .ro-choice,
+    .ro-tour {
+      position: relative;
+      display: grid;
+      min-height: 56px;
+      gap: var(--td-space-1);
+      padding: var(--td-space-4) var(--td-space-5);
+      padding-inline-end: var(--td-space-10);
+      border: 0;
+      text-align: start;
+      cursor: pointer;
+      transition:
+        box-shadow var(--td-duration-base) var(--td-ease-ui),
+        background var(--td-duration-base) var(--td-ease-ui);
+
+      &:focus-visible {
+        outline: 2px solid var(--td-on-sf);
+        outline-offset: 2px;
+      }
+
+      &[aria-checked="true"],
+      &[aria-pressed="true"] {
+        box-shadow:
+          inset 0 0 0 2px var(--td-brand-dune),
+          var(--td-shadow-glass);
+      }
+    }
+
+    .ro-choice__title,
+    .ro-tour__name {
+      color: var(--td-on-sf);
+      font-size: var(--td-type-heading-18-size);
+      font-weight: 600;
+      line-height: var(--td-type-heading-18-line);
+    }
+
+    .ro-choice__text,
+    .ro-tour__meta {
+      color: var(--td-on-sf-muted);
+      font-size: var(--td-type-body-size);
+      line-height: var(--td-type-body-line);
+    }
+
+    .ro-choice__tick {
+      position: absolute;
+      inset-block-start: var(--td-space-4);
+      inset-inline-end: var(--td-space-4);
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-brand-dune);
+      color: var(--td-brand-night-court);
+      opacity: 0;
+      transition: opacity var(--td-duration-quick) var(--td-ease-ui);
+
+      [aria-checked="true"] > &,
+      [aria-pressed="true"] > & {
+        opacity: 1;
+      }
+    }
+
+    .ro-chips,
+    .ro-who {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .ro-chip {
+      min-width: 48px;
+      min-height: 48px;
+      padding: 0 var(--td-space-4);
+      border: 1px solid var(--td-glass-edge);
+      border-radius: var(--td-radius-pill);
+      background: var(--td-glass-fill);
+      color: var(--td-on-sf);
+      font-family: var(--td-font-numeric);
+      font-size: var(--td-type-label-size);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      cursor: pointer;
+
+      &[aria-pressed="true"],
+      &[aria-checked="true"] {
+        border-color: var(--td-brand-dune);
+        background: var(--td-brand-dune);
+        color: var(--td-brand-night-court);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--td-on-sf);
+        outline-offset: 2px;
+      }
+    }
+
+    /* ---------- Years ---------- */
+
+    .ro-years {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-4);
+
+      .td-btn {
+        width: 56px;
+        height: 56px;
+        border: 1px solid var(--td-glass-edge);
+        border-radius: var(--td-radius-pill);
+        background: var(--td-glass-fill);
+        color: var(--td-on-sf);
+      }
+    }
+
+    .ro-years__value {
+      display: inline-flex;
+      min-width: 7ch;
+      align-items: baseline;
+      justify-content: center;
+      gap: var(--td-space-2);
+      color: var(--td-on-sf);
+      font-family: var(--td-font-numeric);
+      font-size: clamp(56px, 9vw, 88px);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .ro-years__unit {
+      color: var(--td-on-sf-muted);
+      font-family: var(--td-font-ui);
+      font-size: var(--td-type-lead-size);
+      font-weight: 500;
+    }
+
+    /* ---------- College search ---------- */
+
+    .ro-search {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .ro-results {
+      display: grid;
+      max-height: 22rem;
+      gap: 2px;
+      margin: 0;
+      padding: var(--td-space-1);
+      overflow: auto;
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface-raised);
+      list-style: none;
+    }
+
+    .ro-result {
+      display: grid;
+      width: 100%;
+      min-height: 48px;
+      gap: 2px;
+      padding: var(--td-space-2) var(--td-space-3);
+      border: 0;
+      border-radius: var(--td-radius-md);
+      background: transparent;
+      color: var(--td-text);
+      text-align: start;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--td-surface-subtle);
+      }
+    }
+
+    .ro-result__name {
+      font-weight: 600;
+    }
+
+    .ro-result__meta {
+      color: var(--td-text-2);
+      font-size: var(--td-type-meta-size);
+    }
+
+    .ro-picked {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+    }
+
+    .ro-picked__name {
+      flex: 1;
+      font-weight: 600;
+    }
+
+    .ro-toggle {
+      display: flex;
+      min-height: 48px;
+      align-items: center;
+      gap: var(--td-space-3);
+      color: var(--td-on-sf);
+      cursor: pointer;
+
+      input {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--td-brand-dune);
+      }
+    }
+
+    .ro-more {
+      display: grid;
+      gap: var(--td-space-3);
+
+      summary {
+        min-height: 44px;
+        align-content: center;
+        color: var(--td-on-sf);
+        font-weight: 600;
+        cursor: pointer;
+      }
+    }
+
+    /* ---------- Tours ---------- */
+
+    .ro-tours {
+      display: grid;
+      gap: var(--td-space-4);
+    }
+
+    .ro-tours .td-seg {
+      justify-self: start;
+    }
+
+    .ro-tours__grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+      gap: var(--td-space-3);
+    }
+
+    .ro-tour .ro-choice__tick {
+      width: 24px;
+      height: 24px;
+    }
+
+    /* ---------- Pro matches and the Instagram card: white cards in glass ---------- */
+
+    .ro-matches {
+      display: grid;
+      gap: var(--td-space-3);
+
+      .ro-subhead {
+        color: var(--td-on-sf);
+      }
+    }
+
+    .ro-match-list {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ro-match,
+    .ro-lookup {
+      display: grid;
+      gap: var(--td-space-4);
+      padding: var(--td-space-5);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface-raised);
+      color: var(--td-text);
+      box-shadow: var(--td-shadow-float);
+    }
+
+    .ro-match__who,
+    .ro-lookup__who {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+    }
+
+    .ro-match__name,
+    .ro-lookup__name {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      margin: 0;
+      font-size: var(--td-type-heading-18-size);
+      font-weight: 600;
+    }
+
+    .ro-match__meta,
+    .ro-lookup__handle {
+      margin: 0;
+      color: var(--td-text-2);
+      font-size: var(--td-type-meta-size);
+    }
+
+    .ro-match__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .ro-match__sent,
+    .ro-lookup__confirmed {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      margin: 0;
+      color: var(--td-positive);
+      font-weight: 600;
+    }
+
+    .ro-claim {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .ro-claim__lead {
+      margin: 0;
+      color: var(--td-text-2);
+    }
+
+    .ro-claim__fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      gap: var(--td-space-3);
+    }
+
+    .ro-insta {
+      display: grid;
+      gap: var(--td-space-4);
+    }
+
+    .ro-insta__form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-3);
+
+      > :first-child {
+        flex: 1 1 14rem;
+      }
+    }
+
+    .ro-lookup__counts {
+      display: flex;
+      gap: var(--td-space-6);
+      margin: 0;
+
+      dt {
+        color: var(--td-text-2);
+        font-size: var(--td-type-meta-size);
+      }
+
+      dd {
+        margin: 0;
+        font-family: var(--td-font-numeric);
+        font-size: var(--td-type-figure-sm-size);
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+    }
+
+    /* ---------- Summary ---------- */
+
+    .ro-range {
+      display: grid;
+      justify-items: start;
+      gap: var(--td-space-2);
+    }
+
+    .ro-range__figure {
+      display: flex;
+      align-items: baseline;
+      gap: var(--td-space-3);
+      margin: 0;
+      font-family: var(--td-font-numeric);
+      font-size: clamp(56px, 10vw, 96px);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .ro-range__dash {
+      color: var(--td-on-sf-muted);
+      font-weight: 500;
+    }
+
+    .ro-range__accuracy {
+      margin: 0;
+      color: var(--td-on-sf-muted);
+      font-family: var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ro-range__pro {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      margin: 0;
+    }
+
+    .ro-skip,
+    .ro-guardian {
+      display: grid;
+      max-width: 40rem;
+      gap: var(--td-space-4);
+    }
+
+    .ro-skip__title {
+      margin: 0;
+      font-family: var(--td-font-brand);
+      font-size: 28px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+    }
+
+    .ro-top .td-btn--ghost,
+    .ro-actions .td-btn--ghost,
+    .ro-more .td-btn--ghost {
+      color: var(--td-on-sf);
+    }
+  }
+}
+
+@layer app {
+  .td .ro-years__unknown {
+    color: var(--td-on-sf-muted);
+    font-weight: 500;
+  }
+}
+
+@layer app {
+  .td .ro-range__figure--sm {
+    font-size: var(--td-type-figure-xl-size);
+  }
+}
