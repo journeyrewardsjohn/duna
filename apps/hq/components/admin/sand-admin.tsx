@@ -34,6 +34,7 @@ import {
   updateScraperControlAction,
   type SandActionState,
 } from "./sand-actions";
+import { SandDataNav } from "./pro-results-desk";
 import { FormNotice } from "./tool-parts";
 import { PlayerCombobox, type PlayerComboboxOption } from "./player-combobox";
 const initialState: SandActionState = { status: "idle", message: "" };
@@ -583,29 +584,7 @@ export function SandDataPanel({
   const ready = data.matches.filter((match) => match.importState === "ready");
   return (
     <div>
-      <nav aria-label="Sand data operations">
-        <a
-          aria-current={tool === "overview" ? "page" : undefined}
-          className={tool === "overview" ? "active" : undefined}
-          href="/admin/sand-data?tool=overview"
-        >
-          Overview
-        </a>
-        <a
-          aria-current={tool === "sources" ? "page" : undefined}
-          className={tool === "sources" ? "active" : undefined}
-          href="/admin/sand-data?tool=sources"
-        >
-          Sources + settings
-        </a>
-        <a
-          aria-current={tool === "reviews" ? "page" : undefined}
-          className={tool === "reviews" ? "active" : undefined}
-          href="/admin/sand-data?tool=reviews"
-        >
-          Evidence reviews
-        </a>
-      </nav>
+      <SandDataNav current={tool} />
 
       {tool === "overview" && (
         <>

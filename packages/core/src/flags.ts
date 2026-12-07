@@ -148,6 +148,20 @@ export const featureFlagRegistry = {
     defaultEnabled: true,
     clientVisible: false,
   },
+  "sandData.autoLink": {
+    description:
+      "After each pro import, Duna links source players (FIVB, AVP, BVBInfo, world rankings) to unclaimed Duna profiles when the evidence is overwhelming: name plus partners, the same seat in another source's copy of a match, country and birth date. Claimed accounts are never linked automatically. Off: the evidence is still scored and shown as suggestions, and nothing is linked without a person.",
+    owner: "PRO-RESULTS",
+    defaultEnabled: true,
+    clientVisible: false,
+  },
+  "sandData.autoApprove": {
+    description:
+      "After each pro import, imported results with all four seats linked, a winner, valid sets, a past date and no admitted copy become canonical matches (and count in player histories and ratings) without a person. Each is logged and can be undone in Sand data, Pro results. Off: they wait in the review queue as before.",
+    owner: "PRO-RESULTS",
+    defaultEnabled: true,
+    clientVisible: false,
+  },
 } as const satisfies Readonly<Record<string, FeatureFlagDefinition>>;
 
 export type FeatureFlagKey = keyof typeof featureFlagRegistry;

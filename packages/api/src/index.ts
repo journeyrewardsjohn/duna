@@ -106,6 +106,7 @@ export * from "./organization-setup";
 export * from "./privacy";
 export * from "./risk";
 export * from "./sand-data/service";
+export * from "./sand-data/pro-automation";
 export * from "./sand-data/profile-merge";
 export * from "./sand-data/types";
 export * from "./session-delivery";

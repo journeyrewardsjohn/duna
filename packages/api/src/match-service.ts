@@ -3026,7 +3026,8 @@ export async function applyApprovedImportedMatchRating(input: {
 }
 
 export async function rebuildSandRatingProjection(input: {
-  readonly actor: ApiActor;
+  /** Absent for a system run (an automatic approval after an import). */
+  readonly actor?: ApiActor;
   readonly reason: string;
   readonly requestId: string;
   readonly ipAddress?: string;
@@ -3380,8 +3381,8 @@ export async function rebuildSandRatingProjection(input: {
     ...projectedRatingStatements,
     ...replayedEventStatements,
     database.insert(auditLog).values({
-      actorPersonId: input.actor.personId,
-      actorType: "person",
+      actorPersonId: input.actor?.personId,
+      actorType: input.actor ? "person" : "system",
       action: "rating.projection.rebuilt",
       entityType: "rating-projection",
       entityId: "beach-2s",

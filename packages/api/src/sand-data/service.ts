@@ -43,6 +43,7 @@ import {
   type RatingBacktestMatch,
 } from "@duna/rating";
 import { playerIdFromPublicIdentifier, publicPlayerPath } from "@duna/core";
+import { log } from "@duna/observability";
 import {
   and,
   asc,
@@ -83,6 +84,7 @@ import {
   type ScraperEnginePreference,
 } from "./scraper-controls";
 import {
+  comparablePersonName,
   crossSourceMatchFingerprint,
   matchMappingConfidence,
   normalizePersonName,
@@ -641,6 +643,7 @@ export function inferHistoricalPersonId(input: {
   }[];
 }): string | undefined {
   const normalizedName = normalizePersonName(input.displayName);
+  if (!normalizedName) return undefined;
   const personIds = new Set(
     input.previous
       .filter((profile) => profile.normalizedName === normalizedName)
@@ -681,27 +684,39 @@ export function shouldAutoLinkProfessionalSource(input: {
   readonly scoreBps: number;
   readonly tied: boolean;
   readonly isProfessional: boolean;
+  /** Birth date or gender disagree, or the candidate is a minor. */
+  readonly conflict?: boolean;
 }): boolean {
+  const external = comparablePersonName(input.externalName);
+  const candidate = comparablePersonName(input.candidateName);
+  // Every source, Volleyball World included: never attach a source row to a
+  // claimed (or claim-pending) account. Those stay suggestions for a person.
   if (
-    input.source === "volleyball-world" &&
-    input.isProfessional &&
-    !input.tied &&
-    input.scoreBps === 9_500 &&
-    normalizePersonName(input.externalName).split(" ").length >= 2
+    !input.isProfessional ||
+    input.tied ||
+    input.conflict === true ||
+    input.scoreBps !== 9_500 ||
+    input.candidateClaimStatus !== "unclaimed" ||
+    external.split(" ").length < 2
   ) {
-    return true;
+    return false;
+  }
+  if (input.source === "volleyball-world") {
+    // Ranking rows read "Family, Given": accept that exact reversal only.
+    const externalParts = external.split(" ");
+    const candidateParts = candidate.split(" ");
+    return (
+      external === candidate ||
+      (externalParts.length === 2 &&
+        candidateParts.length === 2 &&
+        externalParts[0] === candidateParts[1] &&
+        externalParts[1] === candidateParts[0])
+    );
   }
   return (
     ["bvbinfo", "volleyball-life", "fivb-12ndr", "avp-tournaments"].includes(
       input.source,
-    ) &&
-    input.isProfessional &&
-    !input.tied &&
-    input.scoreBps === 9_500 &&
-    input.candidateClaimStatus === "unclaimed" &&
-    normalizePersonName(input.externalName).split(" ").length >= 2 &&
-    normalizePersonName(input.externalName) ===
-      normalizePersonName(input.candidateName)
+    ) && external === candidate
   );
 }
 
@@ -802,6 +817,8 @@ async function persistExternalPlayers(input: {
         profileClaimStatus: people.profileClaimStatus,
         isProfessional: people.isProfessional,
         genderCategory: people.genderCategory,
+        birthDate: people.birthDate,
+        isMinor: people.isMinor,
       })
       .from(people)
       .where(ne(people.status, "deleted")),
@@ -911,6 +928,18 @@ async function persistExternalPlayers(input: {
           scoreBps: best.score,
           tied: Boolean(tied),
           isProfessional: external.isProfessional === true,
+          conflict:
+            best.candidate.isMinor ||
+            Boolean(
+              external.birthDate &&
+              best.candidate.birthDate &&
+              external.birthDate !== best.candidate.birthDate,
+            ) ||
+            Boolean(
+              external.genderCategory &&
+              best.candidate.genderCategory &&
+              external.genderCategory !== best.candidate.genderCategory,
+            ),
         })
       ) {
         personId = best.candidate.id;
@@ -981,6 +1010,8 @@ async function persistExternalPlayers(input: {
             profileClaimStatus: "unclaimed",
             isProfessional: external.isProfessional ?? false,
             genderCategory: external.genderCategory ?? null,
+            birthDate: external.birthDate ?? null,
+            isMinor: false,
           });
           inserted += 1;
           linked += 1;
@@ -1790,6 +1821,23 @@ async function executeImport(input: {
         createdAt: input.now,
       }),
     ]);
+    // Pro results automation: link overwhelming identities, then admit
+    // fully linked results. Never fails the import; the next run retries.
+    try {
+      const { runProAutomationAfterImport } = await import("./pro-automation");
+      await runProAutomationAfterImport({
+        source: input.source,
+        actor: input.actor,
+        runId: run.id,
+        now: input.now,
+      });
+    } catch (error) {
+      log.warn("sand.pro_automation_failed", {
+        source: input.source,
+        runId: run.id,
+        error: error instanceof Error ? error.message.slice(0, 300) : "unknown",
+      });
+    }
     if (
       input.source === "fivb-12ndr" ||
       input.source === "avp-league" ||
@@ -3935,7 +3983,8 @@ export async function linkExternalPlayer(input: {
   };
 }
 
-async function refreshMatchMappingStates(
+/** Re-reads the source's links into its open imported matches' seats and states. */
+export async function refreshMatchMappingStates(
   sourceId: string,
   now: Date,
 ): Promise<void> {
@@ -3954,7 +4003,7 @@ async function refreshMatchMappingStates(
         ]),
       ),
     );
-  for (const row of rows) {
+  const changes = rows.flatMap((row) => {
     const participants = row.participants.map((participant) => ({
       ...participant,
       personId: peopleByExternalId.get(participant.externalPersonId),
@@ -3967,10 +4016,27 @@ async function refreshMatchMappingStates(
         : complete && !allMapped
           ? "needs-mapping"
           : "staged";
-    await database
-      .update(importedMatches)
-      .set({ participants, importState, updatedAt: now })
-      .where(eq(importedMatches.id, row.id));
+    const unchanged =
+      importState === row.importState &&
+      participants.every(
+        (participant, index) =>
+          participant.personId === row.participants[index]?.personId,
+      );
+    return unchanged ? [] : [{ id: row.id, participants, importState }];
+  });
+  // Only rows whose seats or state moved, fifty statements per round trip.
+  for (let offset = 0; offset < changes.length; offset += 50) {
+    const [first, ...rest] = changes.slice(offset, offset + 50).map((change) =>
+      database
+        .update(importedMatches)
+        .set({
+          participants: change.participants,
+          importState: change.importState,
+          updatedAt: now,
+        })
+        .where(eq(importedMatches.id, change.id)),
+    );
+    if (first) await database.batch([first, ...rest]);
   }
 }
 
