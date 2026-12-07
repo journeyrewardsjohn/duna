@@ -7,7 +7,6 @@ import {
   evaluatePredictions,
   muFromDisplay,
   performanceEvidenceFromSetScores,
-  professionalSeed,
   rateDoublesPerformance,
   rateDoublesMatch,
   worldRankingSignal,
@@ -19,7 +18,7 @@ function player(playerId: string, mu: number, phi = 120) {
   };
 }
 
-describe("Sand Rating engine", () => {
+describe("Duna Rating engine", () => {
   it("pins the recreational and professional display anchors", () => {
     expect(displayFromMu(1500)).toBe(3);
     expect(displayFromMu(3300)).toBe(7.5);
@@ -171,9 +170,6 @@ describe("Sand Rating engine", () => {
   it("keeps professional ranking as a separate display signal", () => {
     expect(worldRankingSignal(1)).toBe(700);
     expect(worldRankingSignal(50)).toBeLessThan(700);
-    expect(professionalSeed({ playerId: "pro", source: "fivb" }).display).toBe(
-      6.55,
-    );
   });
 
   it("evaluates prediction accuracy, Brier score, and calibration", () => {

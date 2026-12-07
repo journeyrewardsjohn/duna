@@ -1,13 +1,18 @@
 import {
-  createInitialRating,
   performanceEvidenceFromSetScores,
   rateDoublesPerformance,
   resetWeeklyGain,
   type RatingState,
   type SetScore,
 } from "./index";
+import {
+  ratingForUnknownEntry,
+  ratingForVerifiedLevel,
+  verifiedFloorForLevel,
+  type CompetitionLevel,
+} from "./levels";
 
-export const ratingBacktestMethodologyVersion = "walk-forward-1.0";
+export const ratingBacktestMethodologyVersion = "walk-forward-2.0";
 
 export const ratingBacktestModelIds = [
   "even-prior",
@@ -27,6 +32,8 @@ export interface RatingBacktestMatch {
   readonly teamB: readonly [string, string];
   readonly setScores: readonly SetScore[];
   readonly verificationWeight?: number;
+  /** The verified level of the event, when the result was imported. */
+  readonly competitionLevel?: CompetitionLevel;
 }
 
 export interface BacktestCalibrationBucket {
@@ -173,10 +180,13 @@ function updateElo(input: {
 function getDunaState(
   ratings: Map<string, RatingState>,
   playerId: string,
+  level?: CompetitionLevel,
 ): RatingState {
   const existing = ratings.get(playerId);
   if (existing) return existing;
-  const created = createInitialRating({ playerId });
+  const created = level
+    ? ratingForVerifiedLevel({ playerId, level })
+    : ratingForUnknownEntry(playerId);
   ratings.set(playerId, created);
   return created;
 }
@@ -249,15 +259,17 @@ function dunaPrediction(input: {
   readonly marginMultiplier: number;
   readonly previousPairMeetingsInWindow: number;
 }) {
+  const level = input.match.competitionLevel;
+  const floor = verifiedFloorForLevel(level);
   const result = rateDoublesPerformance({
     teamA: input.match.teamA.map((playerId) => ({
-      state: getDunaState(input.states, playerId),
+      state: getDunaState(input.states, playerId, level),
     })) as unknown as readonly [
       { readonly state: RatingState },
       { readonly state: RatingState },
     ],
     teamB: input.match.teamB.map((playerId) => ({
-      state: getDunaState(input.states, playerId),
+      state: getDunaState(input.states, playerId, level),
     })) as unknown as readonly [
       { readonly state: RatingState },
       { readonly state: RatingState },
@@ -267,6 +279,7 @@ function dunaPrediction(input: {
     marginMultiplier: input.marginMultiplier,
     verificationWeight: clamp(input.match.verificationWeight ?? 1, 0, 1),
     previousPairMeetingsInWindow: input.previousPairMeetingsInWindow,
+    ...(floor === undefined ? {} : { verifiedFloorDisplay: floor }),
   });
   for (const update of result.updates) {
     input.states.set(update.playerId, update.after);
@@ -511,15 +524,20 @@ export function runRatingBacktest(
     );
     const dunaPreMatchRatings = {
       teamA: match.teamA.map(
-        (playerId) => getDunaState(scoreAwareDuna, playerId).display,
+        (playerId) =>
+          getDunaState(scoreAwareDuna, playerId, match.competitionLevel)
+            .display,
       ) as unknown as readonly [number, number],
       teamB: match.teamB.map(
-        (playerId) => getDunaState(scoreAwareDuna, playerId).display,
+        (playerId) =>
+          getDunaState(scoreAwareDuna, playerId, match.competitionLevel)
+            .display,
       ) as unknown as readonly [number, number],
       players: Object.fromEntries(
         allPlayers.map((playerId) => [
           playerId,
-          getDunaState(scoreAwareDuna, playerId).display,
+          getDunaState(scoreAwareDuna, playerId, match.competitionLevel)
+            .display,
         ]),
       ),
     };
