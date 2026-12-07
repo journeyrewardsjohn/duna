@@ -7488,6 +7488,8 @@ export const catalogCheckoutResultSchema = z.object({
   ]),
   orderId: z.string().uuid(),
   orderStatus: z.enum(["pending", "paid"]),
+  /** A demo club's paid checkout, completed by a simulated payment. */
+  demoPaymentSimulated: z.literal(true).optional(),
   checkoutSessionId: z.string().optional(),
   checkoutUrl: z.url().optional(),
   paymentSheet: catalogPaymentSheetSchema.optional(),
@@ -7768,6 +7770,8 @@ export const eventCheckoutResultSchema = z.object({
   registrationId: z.string().uuid().optional(),
   registrationStatus: z.enum(["confirmed", "waitlisted", "pending"]).optional(),
   fulfillmentStatus: z.enum(["confirmed", "pending-approval"]).optional(),
+  /** A demo club's paid checkout, completed by a simulated payment. */
+  demoPaymentSimulated: z.literal(true).optional(),
   teamClaimToken: teamClaimTokenSchema.optional(),
   checkoutSessionId: z.string().optional(),
   checkoutUrl: z.url().optional(),

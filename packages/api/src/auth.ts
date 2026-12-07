@@ -6,6 +6,8 @@ import {
 } from "./observability/trpc";
 import { consumeRateLimit, e2eRateLimitMultiplier } from "./rate-limit";
 import { siteProcedureDecision } from "./services/connect/site-gate";
+import { VIEW_AS_REFUSAL, viewAsDecision } from "./services/demo-view-as/gate";
+import { log } from "@duna/observability";
 
 export interface ProcedurePolicy {
   requiredScope?: string;
@@ -84,9 +86,38 @@ const siteSessionGate = t.middleware(
   },
 );
 
+/**
+ * View as a demo member: while a real HQ user views duna.coach as one of
+ * their demo club's sample people (`actor.viewAs`), every call is held to
+ * that demo club and the person's own demo flows
+ * (./services/demo-view-as/gate.ts). This is the one place it is enforced.
+ */
+const viewAsGate = t.middleware(
+  async ({ ctx, path, type, getRawInput, next }) => {
+    const actor = ctx.actor;
+    if (!actor?.viewAs) return next();
+    const decision = await viewAsDecision({
+      actor,
+      path,
+      type,
+      input: await getRawInput(),
+    });
+    if (!decision.allowed) {
+      log.info("demo.view_as.refused", {
+        requestId: ctx.requestId,
+        path,
+        reason: decision.reason,
+      });
+      throw new TRPCError({ code: "FORBIDDEN", message: VIEW_AS_REFUSAL });
+    }
+    return next();
+  },
+);
+
 const observedProcedure = t.procedure
   .use((opts) => observeProcedure(opts))
-  .use(siteSessionGate);
+  .use(siteSessionGate)
+  .use(viewAsGate);
 
 export interface RateLimitPolicy {
   readonly id: string;

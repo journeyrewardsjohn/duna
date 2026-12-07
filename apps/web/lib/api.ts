@@ -5,6 +5,7 @@ import {
   createCaller,
   isWorkOSAuthKitConfigured,
 } from "@duna/api";
+import { createApiContextFromViewAsCookie } from "@duna/api/demo-view-as";
 import { requestIdFromHeaders } from "@duna/observability";
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { headers } from "next/headers";
@@ -32,6 +33,14 @@ export const getServerContext = cache(async () => {
     ipAddress: forwardedFor?.split(",")[0]?.trim(),
     userAgent: requestHeaders.get("user-agent") ?? undefined,
   };
+  // View as a demo member: a valid view-as cookie is the person on every
+  // page and server action, ahead of the WorkOS session (HQ starts it; see
+  // app/api/demo/view-as). A cookie that no longer holds is ignored.
+  const viewAs = await createApiContextFromViewAsCookie(
+    requestHeaders.get("cookie"),
+    contextInput,
+  );
+  if (viewAs) return viewAs;
   const configured = isWorkOSAuthKitConfigured();
   const workosSession = configured ? await withAuth() : undefined;
   const context = configured

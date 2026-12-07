@@ -1,3 +1,4 @@
+import { isDemoOrganization } from "@duna/api";
 import { Button } from "@duna/ui/tideline";
 import { AccessDeniedState } from "@/lib/access-state";
 import { cookies } from "next/headers";
@@ -98,6 +99,11 @@ export async function HqShell({ children }: { readonly children: ReactNode }) {
     inboxUnreadCount(),
   ]);
   const sidebar = parseSidebarMode(jar.get(SIDEBAR_STORAGE_KEY)?.value);
+  // A demo club's HQ docks the phone preview of duna.coach (view as a
+  // sample person); the server checks ownership again when it opens.
+  const demoClub =
+    session.access === "operator" &&
+    (await isDemoOrganization(session.organization?.id));
   // People's import and merge appear in the palette only when their
   // procedures exist and this person may change people.
   const switched = peopleCapabilitiesNow();
@@ -110,6 +116,7 @@ export async function HqShell({ children }: { readonly children: ReactNode }) {
   return (
     <ShellFrame
       counts={unread ? { inbox: unread } : undefined}
+      demoClub={demoClub}
       peopleCommands={{
         import: canChangePeople && switched.import,
         merge: canChangePeople && switched.merge,

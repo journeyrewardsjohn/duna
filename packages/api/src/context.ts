@@ -56,6 +56,17 @@ export interface ApiActor {
     readonly origin: string;
     readonly sessionId: string;
   };
+  /**
+   * Set only while a real HQ user views duna.coach as one of their demo
+   * club's sample people (services/demo-view-as). The actor is the sample
+   * person; ../auth.ts holds such a call to the demo club and refuses
+   * account, sign-in, device, messaging and real-money procedures.
+   */
+  readonly viewAs?: {
+    readonly realPersonId: string;
+    readonly organizationId: string;
+    readonly expiresAt: string;
+  };
 }
 
 export interface ApiContext {

@@ -188,6 +188,7 @@ import {
 } from "./routers/conditions";
 import { feesOperatorRouter, feesPlayerRouter } from "./routers/fees";
 import { householdsPlayerRouter } from "./routers/households";
+import { demoViewAsRouter } from "./routers/demo-view-as";
 import {
   legalOperatorRouter,
   legalPlayerRouter,
@@ -17081,6 +17082,7 @@ export type AppRouter = TRPCBuiltRouter<
     admin: typeof adminRouter;
     messaging: typeof messagingRouter;
     demo: typeof demoRouter;
+    demoViewAs: typeof demoViewAsRouter;
   }>
 >;
 
@@ -17092,6 +17094,7 @@ export const appRouter: AppRouter = router({
   admin: adminRouter,
   messaging: messagingRouter,
   demo: demoRouter,
+  demoViewAs: demoViewAsRouter,
 });
 
 /*

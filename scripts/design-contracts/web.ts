@@ -26,6 +26,7 @@ export const web: SurfaceContract = {
   migrated: [
     "apps/web/app/(next)/(app)/",
     "apps/web/components/app-shell/",
+    "apps/web/components/demo/",
     "apps/web/lib/app-routes.ts",
     "apps/web/components/club/",
     "apps/web/components/event/",

@@ -57,6 +57,11 @@ export interface AppSession {
   readonly unreadMessages: number | null;
   /** Where Duna HQ lives (for "Manage" and "Create new organisation"). */
   readonly hqUrl: string;
+  /**
+   * Viewing as a demo club's sample person from Duna HQ (the band on every
+   * screen, and Exit instead of Sign out), or null.
+   */
+  readonly viewAs: { readonly firstName: string } | null;
 }
 
 export const signedOutSession = (
@@ -74,4 +79,5 @@ export const signedOutSession = (
   clubs: [],
   unreadMessages: null,
   hqUrl,
+  viewAs: null,
 });

@@ -589,6 +589,31 @@
       }
     }
 
+    /* Viewing as a demo member from Duna HQ: a Night Court band, Exit. */
+    .aps-viewas {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3);
+      padding: var(--td-space-2) var(--aps-gutter);
+      background: var(--td-brand-night-court);
+      color: var(--td-brand-salt);
+    }
+
+    .aps-viewas__text {
+      flex: 1 1 16rem;
+      margin: 0;
+      font: var(--td-type-body);
+
+      strong {
+        font-weight: 600;
+      }
+
+      span {
+        opacity: 0.8;
+      }
+    }
+
     .aps-offline {
       padding: var(--td-space-2) var(--aps-gutter) 0;
     }

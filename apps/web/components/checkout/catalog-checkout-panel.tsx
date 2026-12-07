@@ -8,6 +8,7 @@
  * server starts the payment and confirms it; when a club cannot take cards
  * yet the page says so and the card action stays off.
  */
+import { DemoPaymentNote } from "./demo-payment-note";
 import type { PublicCatalogItem, WaiverRequirement } from "@duna/api";
 import {
   DUNA_SERVICE_FEE_BPS,
@@ -235,6 +236,7 @@ export function CatalogCheckoutPanel({
     CatalogCheckoutResumeIntent | undefined
   >();
   const [membershipComplete, setMembershipComplete] = useState(false);
+  const [demoPaymentSimulated, setDemoPaymentSimulated] = useState(false);
   const [completionMode, setCompletionMode] = useState<
     "purchase" | "cash-reservation" | null
   >(null);
@@ -716,6 +718,7 @@ export function CatalogCheckoutPanel({
       }
       setComplete(true);
       setCompletedOrderId(response.result.orderId);
+      setDemoPaymentSimulated(response.result.demoPaymentSimulated === true);
       const booked = item.upcomingOccurrences.find(
         (occurrence) => occurrence.key === occurrenceId,
       );
@@ -962,6 +965,7 @@ export function CatalogCheckoutPanel({
             },
           ]}
         >
+          {demoPaymentSimulated ? <DemoPaymentNote /> : null}
           {notice && completionMode === "cash-reservation" ? (
             <p className="ck-confirm__label">{notice}</p>
           ) : null}

@@ -32,6 +32,7 @@ import {
   signInHref,
   signUpHref,
 } from "@/lib/app-routes";
+import { ViewAsBand } from "../demo/view-as-band";
 import { switchActingFor } from "./actions";
 import { AskDunaSheet } from "./ask-duna";
 import { parseShellCommand, shellCommands } from "./commands";
@@ -320,6 +321,9 @@ export function AppShell({
               )}
             </div>
           </header>
+          {signedIn && session.viewAs ? (
+            <ViewAsBand firstName={session.viewAs.firstName} />
+          ) : null}
           {signedIn ? <ActingForBand session={session} /> : null}
           {online ? null : (
             <div className="aps-offline">

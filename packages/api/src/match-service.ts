@@ -55,8 +55,13 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import { isDemoPerson, sessionNotInDemoClub } from "./demo-workspaces";
-import { report } from "@duna/observability";
+import {
+  DEMO_SKIP_REASON,
+  isDemoPerson,
+  isSuppressedRecipient,
+  sessionNotInDemoClub,
+} from "./demo-workspaces";
+import { log, report } from "@duna/observability";
 import { stableHash } from "./canonical";
 import type { ApiActor } from "./context";
 import { publishMatchLiveActivity } from "./live-activities";
@@ -349,6 +354,22 @@ function firstNames(displayNames: readonly string[]): readonly string[] {
   );
 }
 
+async function matchInvitationSuppressed(input: {
+  readonly reporterPersonId: string;
+  readonly venueId?: string;
+}): Promise<boolean> {
+  const venue = input.venueId
+    ? await getDatabase().query.venues.findFirst({
+        where: eq(venues.id, input.venueId),
+        columns: { organizationId: true },
+      })
+    : undefined;
+  return isSuppressedRecipient({
+    organizationId: venue?.organizationId,
+    personId: input.reporterPersonId,
+  });
+}
+
 async function deliverMatchParticipantInvitation(input: {
   readonly invitationId: string;
   readonly inviteToken: string;
@@ -357,8 +378,25 @@ async function deliverMatchParticipantInvitation(input: {
   readonly invitedPhoneE164?: string;
   readonly reporterName: string;
   readonly opponentNames: readonly string[];
+  /**
+   * The demo context: a match reported by a demo club's sample person, or
+   * played at a demo club's venue, invites nobody.
+   */
+  readonly reporterPersonId: string;
+  readonly venueId?: string;
   readonly now: Date;
 }): Promise<void> {
+  if (await matchInvitationSuppressed(input)) {
+    log.info("match.participant_invitation.skipped", {
+      invitationId: input.invitationId,
+      reason: DEMO_SKIP_REASON,
+    });
+    await getDatabase()
+      .update(matchParticipantInvitations)
+      .set({ deliveryStatus: "not-configured", updatedAt: input.now })
+      .where(eq(matchParticipantInvitations.id, input.invitationId));
+    return;
+  }
   const inviteUrl = matchInvitationUrl(input.inviteToken);
   const message = matchParticipantInvitationMessage({
     opponentNames: input.opponentNames,
@@ -1367,6 +1405,8 @@ export async function startSelfReportedMatch(input: {
         invitedEmail: participant.email,
         invitedPhoneE164: participant.phoneE164,
         reporterName: input.actor.displayName,
+        reporterPersonId: input.actor.personId,
+        venueId: input.venueId,
         opponentNames: firstNames(
           participant.side === "A"
             ? [
@@ -1813,6 +1853,8 @@ export async function recordCompletedMatch(input: {
         invitedEmail: participant.email,
         invitedPhoneE164: participant.phoneE164,
         reporterName: input.actor.displayName,
+        reporterPersonId: input.actor.personId,
+        venueId: input.venueId,
         opponentNames:
           participant.side === "A"
             ? firstNames(teamBDisplayNames)

@@ -190,6 +190,8 @@ export const hqRoutes = {
   /** Add a waiver, or a new version of one (`?revise=<id>`). */
   settingsWaiverNew: "/settings/waivers/new",
   account: "/account",
+  /** A demo club's sample people: open duna.coach as one, or preview them. */
+  demoViewAs: "/demo/view-as",
 
   // Duna Admin. Every page is on the design system (`app/(next)/admin`).
   admin: "/admin",

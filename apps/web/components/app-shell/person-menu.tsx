@@ -18,6 +18,7 @@ import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { APP_ROUTES } from "@/lib/app-routes";
+import { VIEW_AS_EXIT_PATH } from "../demo/view-as-band";
 import { switchActingFor, switchPlayerOrganization } from "./actions";
 import type { AppSession } from "./session-types";
 import {
@@ -292,7 +293,7 @@ export function PersonMenu({
         align={placement === "rail" ? "start" : "end"}
         className="aps-menu"
         description={
-          session.demo
+          session.demo || session.viewAs
             ? "Demo mode: sample data, nothing is sent or charged."
             : `@${person.handle}`
         }
@@ -316,7 +317,16 @@ export function PersonMenu({
           </a>
         </nav>
         <AppearanceChoice />
-        {session.authConfigured ? (
+        {session.viewAs ? (
+          <Button
+            block
+            href={VIEW_AS_EXIT_PATH}
+            icon={<Icon name="key" size="inline" />}
+            variant="secondary"
+          >
+            Exit view-as
+          </Button>
+        ) : session.authConfigured ? (
           <SignOut />
         ) : (
           <p className="td-meta aps-menu__note">

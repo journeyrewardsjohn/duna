@@ -2,6 +2,8 @@ import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import { authkit, handleAuthkitProxy } from "@workos-inc/authkit-nextjs";
 import { REQUEST_ID_HEADER, resolveEdgeRequestId } from "@duna/observability";
 import { NextRequest, NextResponse } from "next/server";
+import { VIEW_AS_COOKIE } from "@duna/api/demo-view-as-cookie";
+import { DUNA_HQ_URL } from "@/lib/site-urls";
 import {
   isStreamPage,
   streamFramePolicy,
@@ -10,6 +12,29 @@ import {
 function isProtectedRoute(pathname: string): boolean {
   return pathname === "/app" || pathname.startsWith("/app/");
 }
+
+/**
+ * Viewing as a demo member (app/api/demo/view-as): the cookie is the
+ * session, checked on the server for every page. Here it only decides that
+ * the Player pages skip the WorkOS sign-in redirect, that sign-in, sign-up
+ * and AuthKit's own routes exit view-as first, and that pages may be framed
+ * by Duna HQ (its phone preview) and nobody else.
+ */
+function isViewingAs(request: NextRequest): boolean {
+  return Boolean(request.cookies.get(VIEW_AS_COOKIE)?.value);
+}
+
+function isAuthRoute(pathname: string): boolean {
+  return (
+    pathname === "/sign-in" ||
+    pathname === "/sign-up" ||
+    pathname.startsWith("/sign-in/") ||
+    pathname.startsWith("/sign-up/") ||
+    pathname.startsWith("/auth/")
+  );
+}
+
+const viewAsFrameAncestors = `frame-ancestors 'self' ${new URL(DUNA_HQ_URL).origin}`;
 
 /**
  * Public addresses that moved (docs/design/website.md §2.2), each with its
@@ -56,13 +81,23 @@ async function routeProxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.rewrite(markdown, { request: { headers } });
   }
 
+  if (isViewingAs(request) && isAuthRoute(request.nextUrl.pathname)) {
+    const exit = new URL("/api/demo/view-as/exit", request.url);
+    exit.searchParams.set(
+      "next",
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+    );
+    return NextResponse.redirect(exit);
+  }
+
   // `/app/discover` is the signed-in twin of `/discover` (SITE-4): it is
   // served in the Player shell, no longer redirected to the public page.
 
   if (!isWorkOSAuthKitConfigured()) {
     if (
       isProtectedRoute(request.nextUrl.pathname) &&
-      process.env.NEXT_PUBLIC_DEMO_MODE === "false"
+      process.env.NEXT_PUBLIC_DEMO_MODE === "false" &&
+      !isViewingAs(request)
     ) {
       const signIn = new URL("/sign-in", request.url);
       signIn.searchParams.set(
@@ -77,7 +112,11 @@ async function routeProxy(request: NextRequest): Promise<NextResponse> {
   const result = await authkit(request, {
     redirectUri: new URL("/auth/callback", request.url).toString(),
   });
-  if (isProtectedRoute(request.nextUrl.pathname) && !result.session.user) {
+  if (
+    isProtectedRoute(request.nextUrl.pathname) &&
+    !result.session.user &&
+    !isViewingAs(request)
+  ) {
     const signIn = new URL("/sign-in", request.url);
     signIn.searchParams.set(
       "returnTo",
@@ -103,8 +142,12 @@ export default async function proxy(request: NextRequest) {
   response.headers.set(REQUEST_ID_HEADER, requestId);
   // STREAMS: a match page may frame the accepted stream services' players
   // and nothing else (the list is derived from the allow-list).
-  if (isStreamPage(request.nextUrl.pathname)) {
-    response.headers.set("Content-Security-Policy", streamFramePolicy());
+  const policies = [
+    isStreamPage(request.nextUrl.pathname) ? streamFramePolicy() : undefined,
+    isViewingAs(request) ? viewAsFrameAncestors : undefined,
+  ].filter(Boolean);
+  if (policies.length > 0) {
+    response.headers.set("Content-Security-Policy", policies.join("; "));
   }
   return response;
 }

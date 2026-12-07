@@ -165,5 +165,8 @@ export const getAppSession = cache(async (): Promise<AppSession> => {
     clubs,
     unreadMessages: inbox ? inbox.totalUnread : null,
     hqUrl: DUNA_HQ_URL,
+    viewAs: actor.viewAs
+      ? { firstName: firstNameOf(player.displayName) }
+      : null,
   };
 });
