@@ -273,7 +273,7 @@ export function PersonRow({
   trailing,
 }: {
   readonly name: string;
-  /** Their Duna Rating: the Pro badge shows beside the name above 6. */
+  /** Their Duna Rating: the Pro badge shows beside the name from 6.0. */
   readonly rating?: number | null;
   readonly photoUrl?: string;
   readonly meta?: string;

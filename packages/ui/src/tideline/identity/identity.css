@@ -1281,7 +1281,7 @@
   }
 }
 
-/* ---------- ProBadge: the Pro shield beside a name (Duna Rating above 6) ---------- */
+/* ---------- ProBadge: the Pro shield beside a name (Duna Rating 6.0 and up) ---------- */
 @layer tideline {
   .td {
     .td-pro-badge {

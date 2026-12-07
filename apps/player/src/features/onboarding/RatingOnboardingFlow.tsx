@@ -33,7 +33,7 @@ import {
   COMPETITION_LEVELS,
   dunaRatingStartingRange,
   isDunaRatingPro,
-  strongestProTourTier,
+  proTourStartingInputs,
   type CompetitionLevel,
 } from "@duna/core";
 import type { RatingOnboardingSubject, UniversityResult } from "@duna/api";
@@ -212,10 +212,12 @@ function FlowBody({
   const next = () => go(steps[index + 1] ?? "summary");
   const back = () => go(steps[Math.max(0, index - 1)] ?? "intro", "back");
 
+  // The engine's own numbers: the centre is the rating that gets applied
+  // and the range is one standard deviation of its uncertainty.
   const range = dunaRatingStartingRange({
-    level,
+    level: level ?? "not-set",
     yearsPlaying: years,
-    tourTier: strongestProTourTier(tours.map((tourId) => ({ tourId }))),
+    ...proTourStartingInputs(tours.map((tourId) => ({ tourId }))),
   });
 
   // Android's back: a step back, or the skip question from the first one.
@@ -646,7 +648,7 @@ function FlowBody({
             accuracy={`${rangeWords(level, range.low, range.high)} · ${rangeAccuracy(range.low, range.high)}`}
             high={range.high}
             low={range.low}
-            pro={level === "professional" && isDunaRatingPro(range.high)}
+            pro={level === "professional" && isDunaRatingPro(range.centre)}
           />
         </>
       ),
@@ -1024,7 +1026,7 @@ function RangeCard({
                 style={[styles.fill, { color: colors["on-sf"] }]}
                 variant="phone-meta"
               >
-                Above 6.0, the Pro badge shows beside your name.
+                From 6.0, the Pro badge shows beside your name.
               </Text>
             </View>
           ) : null}

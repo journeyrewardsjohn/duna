@@ -389,3 +389,29 @@ export function strongestProTourTier(
   }
   return best;
 }
+
+/**
+ * What a player's tours tell the starting Duna Rating: the strongest tier
+ * among their beach tours (or among all tours when every one is indoor),
+ * and `indoor` only when every tour is indoor, so an indoor-only pro starts
+ * near college level on sand. One rule for the summary and the engine.
+ */
+export function proTourStartingInputs(
+  selections: readonly { readonly tourId: string }[],
+): {
+  readonly tourTier: ProTourTier | null;
+  readonly discipline: ProTourDiscipline;
+} {
+  const known = selections.flatMap(({ tourId }) => {
+    const tour = byId.get(tourId);
+    return tour ? [tour] : [];
+  });
+  const beach = known.filter((tour) => tour.discipline === "beach");
+  const counted = beach.length > 0 ? beach : known;
+  return {
+    tourTier:
+      strongestProTourTier(counted.map((tour) => ({ tourId: tour.id }))) ??
+      null,
+    discipline: known.length > 0 && beach.length === 0 ? "indoor" : "beach",
+  };
+}

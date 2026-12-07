@@ -51,9 +51,11 @@ export function rangeWords(
 ): string {
   if (!level) return "A wide start";
   const width = high - low;
-  return width <= 0.9
+  // The half-width is the engine's uncertainty (phi / 400): about 0.5 for
+  // a pro start, 0.6 for college, 0.7–0.8 for local and pickup.
+  return width <= 1
     ? "A good start"
-    : width <= 1.3
+    : width <= 1.2
       ? "A fair start"
       : "A rough start";
 }

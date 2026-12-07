@@ -14,8 +14,8 @@ import {
   PRO_TOURS,
   dunaRatingStartingRange,
   isDunaRatingPro,
+  proTourStartingInputs,
   proTourById,
-  strongestProTourTier,
   type CompetitionLevel,
   type ProTourDiscipline,
 } from "@duna/core";
@@ -67,9 +67,11 @@ const YEAR_CHIPS = [1, 3, 5, 10, 15] as const;
 
 function rangeWords(low: number, high: number) {
   const width = high - low;
-  return width <= 0.9
+  // The half-width is the engine's uncertainty (phi / 400): about 0.5 for
+  // a pro start, 0.6 for college, 0.7–0.8 for local and pickup.
+  return width <= 1
     ? "A good start"
-    : width <= 1.3
+    : width <= 1.2
       ? "A fair start"
       : "A rough start";
 }
@@ -154,10 +156,12 @@ export function OnboardingFlow({
   const next = () => go(steps[index + 1] ?? "summary");
   const back = () => go(steps[Math.max(0, index - 1)] ?? "intro", "back");
 
+  // The engine's own numbers: the centre is the rating that gets applied
+  // and the range is one standard deviation of its uncertainty.
   const range = dunaRatingStartingRange({
-    level,
+    level: level ?? "not-set",
     yearsPlaying: years,
-    tourTier: strongestProTourTier(tours.map((tourId) => ({ tourId }))),
+    ...proTourStartingInputs(tours.map((tourId) => ({ tourId }))),
   });
 
   const save = useAction(
@@ -516,12 +520,10 @@ export function OnboardingFlow({
                   {level ? rangeWords(range.low, range.high) : "A wide start"}
                   {" · "}±{((range.high - range.low) / 2).toFixed(1)}
                 </p>
-                {level === "professional" && isDunaRatingPro(range.high) ? (
+                {level === "professional" && isDunaRatingPro(range.centre) ? (
                   <p className="ro-range__pro">
                     <ProBadge force size="lg" />
-                    <span>
-                      Above 6.0, the Pro badge shows beside your name.
-                    </span>
+                    <span>From 6.0, the Pro badge shows beside your name.</span>
                   </p>
                 ) : null}
               </Glass>

@@ -2,7 +2,7 @@
  * The Pro badge, as plain data: one drawing for the web (`ProBadge`) and the
  * native apps. A small heraldic shield in Night Court, rimmed in Dune, with
  * the Duna Crest engraved in Dune: the mark of a player whose Duna Rating is
- * above the Pro threshold (`DUNA_RATING_PRO_THRESHOLD` in @duna/core).
+ * at or above the Pro threshold (`DUNA_RATING_PRO_THRESHOLD` in @duna/core).
  *
  * Geometry is in a 40 x 46 box. Below 20 px the micro crest replaces the
  * full one, as the brand mark does. Nothing here touches React or the DOM.
@@ -52,7 +52,7 @@ export const PRO_BADGE_WORD = "Pro";
 export function proBadgeLabel(rating?: number | null): string {
   return typeof rating === "number"
     ? `Pro: Duna Rating ${rating.toFixed(1)}`
-    : "Pro: Duna Rating above 6";
+    : "Pro: Duna Rating 6.0 or higher";
 }
 
 export function usesMicroCrest(height: number): boolean {

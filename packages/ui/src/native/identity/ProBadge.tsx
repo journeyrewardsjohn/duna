@@ -2,7 +2,7 @@
  * The Pro badge on native: the same shield as the web's `ProBadge`, from the
  * shared data in `tideline/identity/pro-badge-art.ts` (Night Court, a Dune
  * rim and the Duna Crest), drawn by `react-native-svg`. It draws only for a
- * Duna Rating above the Pro threshold and is one accessible element.
+ * Duna Rating at or above the Pro threshold and is one accessible element.
  */
 import { isDunaRatingPro } from "@duna/core";
 import { useId } from "react";

@@ -15,7 +15,7 @@ import {
 
 export interface ProBadgeProps {
   /**
-   * The player's Duna Rating. The badge draws only above the Pro threshold;
+   * The player's Duna Rating. The badge draws only at or above the Pro threshold;
    * pass nothing with `force` where the threshold was checked upstream.
    */
   readonly rating?: number | null;
