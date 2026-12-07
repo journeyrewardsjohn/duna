@@ -48,7 +48,7 @@
     .hqs {
       --hqs-side-w: var(--td-hq-sidebar-expanded);
       --hqs-ask-w: 400px;
-      --hqs-demo-w: 440px;
+      --hqs-preview-w: 440px;
       display: grid;
       grid-template-columns: var(--hqs-side-w) minmax(0, 1fr);
       min-height: 100dvh;
@@ -576,17 +576,19 @@
 
     /* A demo club: the phone preview of duna.coach, between page and Ask. */
     .hqs[data-demo-preview] .hqs-workarea {
-      grid-template-columns: minmax(0, 1fr) var(--hqs-demo-w);
+      grid-template-columns: minmax(0, 1fr) var(--hqs-preview-w);
     }
 
     .hqs[data-demo-preview][data-ask] .hqs-workarea {
-      grid-template-columns: minmax(0, 1fr) var(--hqs-demo-w) var(--hqs-ask-w);
+      grid-template-columns: minmax(0, 1fr) var(--hqs-preview-w) var(
+          --hqs-ask-w
+        );
     }
 
-    .hqs-demo {
-      --hqs-demo-phone: min(
+    .hqs-preview {
+      --hqs-preview-phone: min(
         390px,
-        calc(var(--hqs-demo-w) - 2 * var(--td-space-5))
+        calc(var(--hqs-preview-w) - 2 * var(--td-space-5))
       );
 
       position: sticky;
@@ -602,7 +604,7 @@
       }
     }
 
-    .hqs-demo__head {
+    .hqs-preview__head {
       display: flex;
       align-items: center;
       gap: var(--td-space-2);
@@ -610,12 +612,12 @@
       border-block-end: 1px solid var(--td-line);
     }
 
-    .hqs-demo__persona {
+    .hqs-preview__persona {
       flex: 1;
       min-width: 0;
     }
 
-    .hqs-demo__stage {
+    .hqs-preview__stage {
       display: grid;
       min-height: 0;
       flex: 1;
@@ -624,8 +626,8 @@
     }
 
     /* A plain phone outline in Night Court; the page inside is duna.coach. */
-    .hqs-demo__phone {
-      width: var(--hqs-demo-phone);
+    .hqs-preview__phone {
+      width: var(--hqs-preview-phone);
       height: min(100%, 844px);
       overflow: hidden;
       border: 8px solid var(--td-brand-night-court);
@@ -633,7 +635,7 @@
       background: var(--td-surface);
     }
 
-    .hqs-demo__screen {
+    .hqs-preview__screen {
       display: block;
       width: 100%;
       height: 100%;
@@ -661,9 +663,14 @@
     }
 
     .hqs-personas__name {
+      display: grid;
       flex: 1 1 12rem;
       font: var(--td-type-body);
       font-weight: 600;
+
+      .td-meta {
+        font-weight: 400;
+      }
     }
 
     .hqs-personas__actions {
@@ -1853,12 +1860,12 @@
         grid-template-columns: minmax(0, 1fr);
       }
 
-      .hqs-demo {
+      .hqs-preview {
         position: fixed;
         inset-block: var(--td-hq-top-bar) 0;
         inset-inline-end: 0;
         z-index: 19;
-        width: min(var(--hqs-demo-w), 100vw);
+        width: min(var(--hqs-preview-w), 100vw);
         height: auto;
         box-shadow: var(--td-shadow-floating);
       }

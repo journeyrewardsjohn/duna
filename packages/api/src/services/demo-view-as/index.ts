@@ -27,7 +27,6 @@ export {
   ViewAsError,
   VIEW_AS_AUDIT_ACTION,
 } from "./grant";
-export { listDemoPeople, type DemoPersona } from "./personas";
 
 /** The sample person as an actor: player (and guardian of their juniors). */
 export async function viewAsActor(

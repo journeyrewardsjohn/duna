@@ -51,8 +51,11 @@ export function PersonaList({
     <ul className="hqs-personas">
       {personas.map((persona) => (
         <li className="hqs-personas__row" key={persona.personId}>
-          <Avatar decorative name={persona.label} size="sm" />
-          <span className="hqs-personas__name">{persona.label}</span>
+          <Avatar decorative name={persona.name} size="sm" />
+          <span className="hqs-personas__name">
+            {persona.label}
+            <span className="td-meta">{persona.name}</span>
+          </span>
           <span className="hqs-personas__actions">
             {preview ? (
               <Button
@@ -70,7 +73,7 @@ export function PersonaList({
               size="sm"
               variant="primary"
             >
-              Open as {firstName(persona.label)}
+              Open as {firstName(persona.name)}
             </Button>
           </span>
         </li>

@@ -1,5 +1,6 @@
 "use client";
 
+import { hqHref } from "@duna/core/hq-routes";
 import { Icon, type IconName } from "@duna/ui/icons";
 import {
   Button,
@@ -108,6 +109,14 @@ export function DemoBanner() {
     <Notice
       action={
         <div className="hqs-demo__actions">
+          <Button
+            href={hqHref("demoViewAs")}
+            icon={<Icon name="eye" size="inline" />}
+            size="sm"
+            variant="secondary"
+          >
+            View as a member
+          </Button>
           <ResetDemoClub />
           <LeaveDemoClubButton />
         </div>

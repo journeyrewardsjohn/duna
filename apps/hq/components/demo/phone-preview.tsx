@@ -173,19 +173,19 @@ export function PhonePreviewDock() {
   if (!preview) return null;
   const options = (personas ?? []).map((persona) => ({
     value: persona.personId,
-    label: persona.label,
+    label: `${persona.label} · ${persona.name}`,
   }));
   return (
     <aside
       aria-label="Phone preview"
-      className="hqs-demo"
+      className="hqs-preview"
       hidden={!open}
-      id="hqs-demo"
+      id="hqs-preview"
     >
-      <header className="hqs-demo__head">
+      <header className="hqs-preview__head">
         <Select
           aria-label="Preview as"
-          className="hqs-demo__persona"
+          className="hqs-preview__persona"
           onValueChange={(value) => value && preview.show(value)}
           options={options}
           value={chosen ?? null}
@@ -210,7 +210,7 @@ export function PhonePreviewDock() {
           <Icon name="close" size="control" />
         </IconButton>
       </header>
-      <div className="hqs-demo__stage">
+      <div className="hqs-preview__stage">
         {problem ? (
           <EmptyState
             actions={
@@ -234,10 +234,10 @@ export function PhonePreviewDock() {
             title="Nobody to preview"
           />
         ) : (
-          <div className="hqs-demo__phone">
+          <div className="hqs-preview__phone">
             {view ? (
               <iframe
-                className="hqs-demo__screen"
+                className="hqs-preview__screen"
                 key={view.url}
                 ref={frame}
                 src={view.url}
@@ -257,7 +257,7 @@ export function PhonePreviewToggle() {
   if (!preview) return null;
   return (
     <Button
-      aria-controls="hqs-demo"
+      aria-controls="hqs-preview"
       aria-expanded={preview.open}
       icon={<Icon name="eye" size="control" />}
       onClick={() => (preview.open ? preview.close() : preview.show())}

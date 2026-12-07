@@ -67,7 +67,7 @@ function rememberSidebar(mode: SidebarMode) {
  */
 export function ShellFrame(props: ShellFrameProps) {
   // A demo club's HQ has the phone preview of duna.coach beside its pages.
-  return props.demoClub ? (
+  return props.phonePreview ? (
     <DemoPreviewProvider>
       <ShellFrameInner {...props} />
     </DemoPreviewProvider>
@@ -78,8 +78,8 @@ export function ShellFrame(props: ShellFrameProps) {
 
 interface ShellFrameProps {
   readonly session: ShellSession;
-  /** The current organisation is a demo club (the phone preview). */
-  readonly demoClub?: boolean;
+  /** The person's own demo club is on screen: the phone preview. */
+  readonly phonePreview?: boolean;
   /** People's switched palette commands that are on for this person. */
   readonly peopleCommands?: {
     readonly import: boolean;
@@ -96,7 +96,7 @@ function ShellFrameInner({
   sidebar: initialSidebar,
   counts,
   peopleCommands,
-  demoClub,
+  phonePreview,
   children,
 }: ShellFrameProps) {
   const previewOpen = usePhonePreviewOpen();
@@ -265,7 +265,7 @@ function ShellFrameInner({
               </ol>
             </nav>
             <div className="hqs-top__actions">
-              {demoClub ? <PhonePreviewToggle /> : null}
+              {phonePreview ? <PhonePreviewToggle /> : null}
               <CommandPalette
                 className="hqs-search"
                 onOpenChange={setSearchOpen}
@@ -323,7 +323,7 @@ function ShellFrameInner({
               }
               timeZone={session.organization?.timezone ?? "UTC"}
             />
-            {demoClub ? <PhonePreviewDock /> : null}
+            {phonePreview ? <PhonePreviewDock /> : null}
             <AskDunaDock
               onClose={closeAsk}
               onRequestHandled={handled}

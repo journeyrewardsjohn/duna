@@ -5,7 +5,10 @@ import { getServerCaller } from "@/lib/api";
 
 export interface DemoPersonaRow {
   readonly key: string;
+  /** The persona ("Parent of two juniors"). */
   readonly label: string;
+  /** The sample person's name. */
+  readonly name: string;
   readonly personId: string;
 }
 

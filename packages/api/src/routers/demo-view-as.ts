@@ -10,22 +10,22 @@
  * Both need the real person: a call made while viewing as someone is refused
  * here and by ../auth.ts. The rules are in ../services/demo-view-as.
  */
-import { getDatabase, organizations } from "@duna/db";
+import { getDatabase, organizations, people } from "@duna/db";
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { protectedProcedure, rateLimitMiddleware, router } from "../auth";
 import type { ApiActor } from "../context";
 import { canonicalPublicWebOrigin } from "../public-web-url";
-import {
-  listDemoPeople,
-  startViewAs,
-  ViewAsError,
-} from "../services/demo-view-as";
+import { listDemoPersonas } from "../demo/workspace";
+import { startViewAs, ViewAsError } from "../services/demo-view-as";
 
 const personaSchema = z.object({
   key: z.string(),
+  /** The persona ("Parent of two juniors"). */
   label: z.string(),
+  /** The sample person's name. */
+  name: z.string(),
   personId: z.string().uuid(),
 });
 
@@ -75,9 +75,30 @@ export const demoViewAsRouter = router({
       if (!club?.demoKind || club.demoOwnerPersonId !== actor.personId) {
         return { organizationId: null, personas: [] };
       }
-      // PR 2 swaps this line for listDemoPersonas(organizationId).
-      const personas = await listDemoPeople(organizationId!);
-      return { organizationId: organizationId!, personas: [...personas] };
+      // Empty until the seeder has built the club.
+      const personas = await listDemoPersonas(organizationId!);
+      const names = new Map(
+        personas.length
+          ? (
+              await getDatabase()
+                .select({ id: people.id, displayName: people.displayName })
+                .from(people)
+                .where(
+                  inArray(
+                    people.id,
+                    personas.map((persona) => persona.personId),
+                  ),
+                )
+            ).map((row) => [row.id, row.displayName])
+          : [],
+      );
+      return {
+        organizationId: organizationId!,
+        personas: personas.map((persona) => ({
+          ...persona,
+          name: names.get(persona.personId) ?? persona.label,
+        })),
+      };
     }),
 
   start: protectedProcedure
