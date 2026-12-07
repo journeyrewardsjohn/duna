@@ -1970,8 +1970,8 @@ function playingExperience(
 ): PlayerSettings["profile"]["playingExperience"] {
   return [
     "not-set",
-    "amateur",
-    "high-school",
+    "pickup",
+    "local-tournaments",
     "collegiate",
     "professional",
   ].includes(value)

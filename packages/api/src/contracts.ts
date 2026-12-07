@@ -3574,8 +3574,8 @@ export const playerSettingsSchema = z.object({
     heightMillimeters: z.number().int().min(600).max(2600).optional(),
     playingExperience: z.enum([
       "not-set",
-      "amateur",
-      "high-school",
+      "pickup",
+      "local-tournaments",
       "collegiate",
       "professional",
     ]),
@@ -5977,7 +5977,13 @@ export const publicCoachSchema = z.object({
   bio: z.string().optional(),
   genderCategory: z.string().optional(),
   playingExperience: z
-    .enum(["not-set", "amateur", "high-school", "collegiate", "professional"])
+    .enum([
+      "not-set",
+      "pickup",
+      "local-tournaments",
+      "collegiate",
+      "professional",
+    ])
     .optional(),
   yearsPlaying: z.number().int().min(0).max(100).optional(),
   availability: z.array(z.record(z.string(), z.unknown())).readonly(),

@@ -371,6 +371,34 @@ export const people = pgTable(
     playedIndoorPrior: boolean("played_indoor_prior"),
     yearsPlaying: integer("years_playing"),
     collegeName: text("college_name"),
+    // Stable id from the university catalog (Hipo university-domains-list),
+    // so a college survives renames of its display name.
+    collegeId: varchar("college_id", { length: 96 }),
+    // Professional tours the player says they compete on, from the pro-tour
+    // catalog in @duna/core. Self-reported; a claim review verifies it.
+    proTours: jsonb("pro_tours")
+      .notNull()
+      .default(sql`'[]'::jsonb`)
+      .$type<
+        readonly {
+          readonly tourId: string;
+          readonly discipline: "beach" | "indoor";
+        }[]
+      >(),
+    // Instagram handle without the @. The looked-up profile is a cache for
+    // the confirmation card; minors never get a lookup or a public display.
+    instagramHandle: varchar("instagram_handle", { length: 30 }),
+    instagramProfile: jsonb("instagram_profile").$type<{
+      readonly name: string | null;
+      readonly avatarUrl: string | null;
+      readonly followers: number | null;
+      readonly following: number | null;
+      readonly checkedAt: string;
+    }>(),
+    instagramConfirmedAt: timestamp("instagram_confirmed_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     experienceSummary: text("experience_summary"),
     profileOnboardingStatus: varchar("profile_onboarding_status", {
       length: 24,
@@ -427,7 +455,15 @@ export const people = pgTable(
     ),
     check(
       "people_playing_experience_valid",
-      sql`${table.playingExperience} IN ('not-set', 'amateur', 'high-school', 'collegiate', 'professional')`,
+      sql`${table.playingExperience} IN ('not-set', 'pickup', 'local-tournaments', 'collegiate', 'professional')`,
+    ),
+    check(
+      "people_pro_tours_array",
+      sql`jsonb_typeof(${table.proTours}) = 'array'`,
+    ),
+    check(
+      "people_instagram_handle_valid",
+      sql`${table.instagramHandle} IS NULL OR ${table.instagramHandle} ~ '^[a-z0-9._]{1,30}$'`,
     ),
     check(
       "people_years_playing_valid",

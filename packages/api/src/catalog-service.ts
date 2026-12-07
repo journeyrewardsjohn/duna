@@ -2989,8 +2989,8 @@ export async function loadPublicCoaches(
       genderCategory: row.genderCategory ?? undefined,
       playingExperience: [
         "not-set",
-        "amateur",
-        "high-school",
+        "pickup",
+        "local-tournaments",
         "collegiate",
         "professional",
       ].includes(row.playingExperience)

@@ -95,7 +95,7 @@ export const demoRepository = {
         ageBand: "adult" as const,
         ageVerified: false,
         parentalConsentRecorded: false,
-        playingExperience: "amateur" as const,
+        playingExperience: "local-tournaments" as const,
         onboardingStatus: "complete" as const,
       },
       identityVerification: {

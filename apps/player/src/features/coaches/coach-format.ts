@@ -16,7 +16,8 @@ export function coachExperienceLabel(
   value?: MobileCoach["playingExperience"],
 ): string {
   if (!value || value === "not-set") return "Experience not listed";
-  if (value === "high-school") return "High school experience";
+  if (value === "pickup") return "Pickup experience";
+  if (value === "local-tournaments") return "Local tournament experience";
   if (value === "collegiate") return "College experience";
   return `${value[0]?.toUpperCase() ?? ""}${value.slice(1)} experience`;
 }

@@ -6724,7 +6724,7 @@ const playerRouter = router({
     .output(
       z.object({
         playingExperience: z
-          .enum(["amateur", "high-school", "collegiate", "professional"])
+          .enum(["pickup", "local-tournaments", "collegiate", "professional"])
           .optional(),
         playedIndoorPrior: z.boolean().optional(),
         yearsPlaying: z.number().int().min(0).max(100).optional(),
@@ -6763,8 +6763,8 @@ const playerRouter = router({
           .nullable()
           .optional(),
         playingExperience: z.enum([
-          "amateur",
-          "high-school",
+          "pickup",
+          "local-tournaments",
           "collegiate",
           "professional",
         ]),
