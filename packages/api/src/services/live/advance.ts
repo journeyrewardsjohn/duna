@@ -617,7 +617,7 @@ export async function recordMatchResult(
         verification: "desk",
         startedAt: owned.match.startedAt ?? input.now,
         completedAt: owned.match.completedAt ?? input.now,
-        // A result entered at the desk does not move Sand Rating.
+        // A result entered at the desk does not move Duna Rating.
         ...(owned.match.ratingAppliedAt ? {} : { ratingEligible: false }),
         updatedAt: input.now,
       })

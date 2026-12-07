@@ -189,10 +189,10 @@ export default async function ProfessionalTeamPage({
                   </span>
                 </span>
                 <span className="pub-row__fig">
-                  <small>Sand Rating</small>
+                  <small>Duna Rating</small>
                   <span className="td-num">
-                    {player.sandRating !== undefined
-                      ? player.sandRating.toFixed(2)
+                    {player.dunaRating !== undefined
+                      ? player.dunaRating.toFixed(2)
                       : "—"}
                   </span>
                 </span>

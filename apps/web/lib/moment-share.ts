@@ -97,7 +97,7 @@ const KICKER: Partial<Record<MomentsCard["kind"], string>> = {
   "season-over": "Season complete",
   "team-made": "Made the team",
   "membership-joined": "New member",
-  "rating-milestone": "Sand Rating milestone",
+  "rating-milestone": "Duna Rating milestone",
 };
 
 /**

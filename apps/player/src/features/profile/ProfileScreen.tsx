@@ -2,11 +2,11 @@
  * The profile, rebuilt for discoverability (owner feedback 28 Nov, point 6:
  * "a ton of functionality, but it's not clear all the things that are in
  * there"). The person first, on a Night Court card: their photo or mark,
- * name, handle, home and Sand Rating, with Edit at the top right. Then four
+ * name, handle, home and Duna Rating, with Edit at the top right. Then four
  * named sections, each with its own brand-ground mark and one line saying
  * what is inside: Your game; Money and clubs; Settings and privacy; Get to
  * know Duna. Everything the old hub reached is still here: profile details
- * and artwork, wallet, predictions, health, Sand Rating and film, your
+ * and artwork, wallet, predictions, health, Duna Rating and film, your
  * organisations, memberships and billing, notifications, data use, the web
  * settings (privacy, language, account) and sign out.
  */
@@ -282,7 +282,7 @@ export function ProfileScreen() {
           </View>
           <View style={styles.heroFacts}>
             <Pressable
-              accessibilityLabel={`Sand Rating ${player.rating.display.toFixed(2)}. Opens your Sand Rating`}
+              accessibilityLabel={`Duna Rating ${player.rating.display.toFixed(2)}. Opens your Duna Rating`}
               accessibilityRole="button"
               onPress={() => {
                 haptics.confirmed(0);
@@ -301,7 +301,7 @@ export function ProfileScreen() {
                 variant="phone-meta"
                 weight={600}
               >
-                Sand Rating
+                Duna Rating
               </Text>
               {lastPlayed ? (
                 <Text style={{ color: tokens.brand.dune }} variant="phone-meta">
@@ -391,7 +391,7 @@ export function ProfileScreen() {
               icon="rating"
               onPress={() => shell.open("performance")}
               summary={`${player.rating.display.toFixed(2)} now · what counts`}
-              title="Sand Rating"
+              title="Duna Rating"
             />
             <Row
               icon="tournament"

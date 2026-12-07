@@ -59,7 +59,7 @@ Light ground plus these five is the NBA formula. It is also, not coincidentally,
 Duna uses Fellix for every word and Archivo for meaningful numerals. The
 previous display-serif layer is retired across every surface.
 
-- **Editorial surfaces** (homepage, run-your-club, about, Sand Rating explainer): Fellix 700 display with airy composition and the shared tracking curve.
+- **Editorial surfaces** (homepage, run-your-club, about, Duna Rating explainer): Fellix 700 display with airy composition and the shared tracking curve.
 - **Athletic surfaces** (player, match, event, /pro, rankings): Fellix 800 names and primary display, Fellix 700 supporting headlines, and Archivo for meaningful numbers.
 
 And universally: `letter-spacing: -0.018em` max, `word-spacing: 0.04em`, `font-synthesis-weight: none`. The collisions — _Theworld'sgame_, _BPTElite16Hamburg_, _Runthebusiness_ — are all one bad value.
@@ -77,9 +77,9 @@ Play, Compete, and Operate. Copy and calls to action remain ordinary semantic
 content above the canvas; WebGL is atmosphere, never the information layer.
 
 The ground is near-white in light mode. Once the Sand World ends, the page
-returns to crisp `--surface-1` editorial sections for current play, Sand Rating,
+returns to crisp `--surface-1` editorial sections for current play, Duna Rating,
 the professional tour, and HQ. The Apple Watch chapter is the sole dark live
-zone. The old `01/02/03` markers, duplicated Sand Rating node, beige card hero,
+zone. The old `01/02/03` markers, duplicated Duna Rating node, beige card hero,
 live strand, and decorative marine block are retired.
 
 Canonical fallbacks: pause offscreen, cap rendering at 30fps, clamp internal
@@ -229,11 +229,11 @@ The tightest rule in this section, because it protects the athlete.
 
 **Players control identity. Players never control data.**
 
-Everything expressive is theirs. Everything evidential is Duna's. That single line is what makes the Sand Rating credible, and it is worth defending against every feature request.
+Everything expressive is theirs. Everything evidential is Duna's. That single line is what makes the Duna Rating credible, and it is worth defending against every feature request.
 
 | Player controls                 | Duna controls, always                  |
 | ------------------------------- | -------------------------------------- |
-| Cutout photo or silhouette pose | Sand Rating and its history            |
+| Cutout photo or silhouette pose | Duna Rating and its history            |
 | Accent color from a curated set | Verified record, W/L, scores           |
 | Display name and pronunciation  | Match results and verification state   |
 | Bio, home beach, socials        | World rank and tour points             |
@@ -507,7 +507,7 @@ Partner, teammates, similar players, upcoming events. Visually quieter than Zone
 
 ## 9.2 The five tests
 
-1. **One number is the hero.** Not five equal stats. On a player page it's the Sand Rating; give it the accent, the gradient, and the largest numeral. Five equal numbers is a dashboard.
+1. **One number is the hero.** Not five equal stats. On a player page it's the Duna Rating; give it the accent, the gradient, and the largest numeral. Five equal numbers is a dashboard.
 2. **Evidence beats assertion.** Never state a rating without showing the matches that produced it. This is Duna's actual differentiator — the trajectory chart and "the story in the results" are the most valuable modules on the site.
 3. **Recency is prominence.** The latest result outranks the career summary. What happened yesterday goes above what happened last season.
 4. **Empty states are designed, never blank.** "Rating pending" gets a chip and a plain explanation, once per team — not six repetitions.
@@ -520,7 +520,7 @@ Partner, teammates, similar players, upcoming events. Visually quieter than Zone
 - Cutout per `duna-player-image-layering.html` — three states, one layout: licensed cutout, backlit silhouette (the scalable default), initials.
 - World rank as the jersey-number graphic, `wdth 112 / wght 900`, sand-gold, **overlapping the athlete's trailing edge**.
 - Name: `Elmer` at 0.40em weight 500 above `ANDERSSON` at full size weight 800. Two registers, one block.
-- Stat shelf: Sand Rating in gold-on-dark, the other three in flat ink.
+- Stat shelf: Duna Rating in gold-on-dark, the other three in flat ink.
 - Zone 3 keeps the trajectory chart and the AI narrative exactly as built — they are the best things on the page.
 - Fix `city-not-listed` in slugs.
 - Move `Unclaimed profile` out of the top-left. A negative state should not be the first thing a visitor reads.

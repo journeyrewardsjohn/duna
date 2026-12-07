@@ -18,8 +18,8 @@ export const siteLinks = {
   proTour: "/pro",
   pricing: "/pricing",
   /** What the rating is and how it moves (absorbs `/methodology`). */
-  sandRating: "/sand-rating",
-  ratingMethod: "/sand-rating#method",
+  dunaRating: "/duna-rating",
+  ratingMethod: "/duna-rating#method",
   rankings: "/rankings",
   /** Public events on Duna, soonest first. */
   events: "/events",
@@ -69,7 +69,7 @@ export const siteNavigation = [
 export const siteMenuNavigation = [
   ...siteNavigation,
   { label: "Add a score", href: siteLinks.addScore },
-  { label: "Sand Rating", href: siteLinks.sandRating },
+  { label: "Duna Rating", href: siteLinks.dunaRating },
   { label: "Pro Tour", href: siteLinks.proTour },
   { label: "Get the app", href: siteLinks.apps },
 ] as const;

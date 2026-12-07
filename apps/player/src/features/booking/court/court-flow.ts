@@ -543,7 +543,7 @@ const RATING_LOW = 1;
 const RATING_HIGH = 8;
 
 /**
- * The optional Sand Rating range as typed: empty is no limit; otherwise a
+ * The optional Duna Rating range as typed: empty is no limit; otherwise a
  * number from 1 to 8, the lowest not above the highest. (The server checks
  * the same and refuses in words.) Pure.
  */
@@ -560,14 +560,14 @@ export function ratingRange(
   const outside = (value: number | undefined) =>
     value !== undefined &&
     (!Number.isFinite(value) || value < RATING_LOW || value > RATING_HIGH);
-  const words = `A Sand Rating is a number from ${RATING_LOW} to ${RATING_HIGH}. Leave it empty for no limit.`;
+  const words = `A Duna Rating is a number from ${RATING_LOW} to ${RATING_HIGH}. Leave it empty for no limit.`;
   if (outside(minimum)) return { ok: false, field: "minimum", message: words };
   if (outside(maximum)) return { ok: false, field: "maximum", message: words };
   if (minimum !== undefined && maximum !== undefined && minimum > maximum)
     return {
       ok: false,
       field: "maximum",
-      message: "The highest Sand Rating can't be below the lowest.",
+      message: "The highest Duna Rating can't be below the lowest.",
     };
   return {
     ok: true,
@@ -598,7 +598,7 @@ export function openMatchSlot(state: CourtFlowState):
 /**
  * What `createOpenMatch` is sent: the slot, the host's choices and the place
  * price the host saw (a different price refuses the create). Absent until
- * there is a slot, a quote and a valid Sand Rating range. Pure.
+ * there is a slot, a quote and a valid Duna Rating range. Pure.
  */
 export function openMatchInput(
   state: CourtFlowState,

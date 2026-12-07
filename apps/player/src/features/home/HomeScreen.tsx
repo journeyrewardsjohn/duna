@@ -455,7 +455,7 @@ export function HomeGame({ model }: { readonly model: HomeModel }) {
         title="Your game"
       />
       <Card
-        accessibilityHint="Opens your Sand Rating and results"
+        accessibilityHint="Opens your Duna Rating and results"
         onPress={() => shell.open("performance")}
         style={styles.gameCard}
       >

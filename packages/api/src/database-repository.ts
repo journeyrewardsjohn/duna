@@ -861,7 +861,7 @@ async function loadMatchHistory(personId: string): Promise<MatchSummary[]> {
                     : winner === favorite
                       ? ("predicted" as const)
                       : ("upset" as const),
-                basis: "Sand Rating" as const,
+                basis: "Duna Rating" as const,
               },
             }
           : {}),
@@ -873,7 +873,7 @@ async function loadMatchHistory(personId: string): Promise<MatchSummary[]> {
         ratingImpact:
           matchType === "friendly" || teamSize !== 2
             ? "history-only"
-            : "sand-rating",
+            : "duna-rating",
         dispute: dispute
           ? {
               status:
@@ -4139,7 +4139,7 @@ export const databaseRepository = {
       if (!player) throw new Error("Player profile was not found");
       const metrics: Metric[] = [
         {
-          label: "Sand Rating",
+          label: "Duna Rating",
           value: player.rating.display.toFixed(2),
           change: player.rating.confidence,
         },

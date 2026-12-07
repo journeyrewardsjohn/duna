@@ -1,4 +1,4 @@
-/** NetScore (the match score card) and RatingRing (the two-ring Sand Rating). */
+/** NetScore (the match score card) and RatingRing (the two-ring Duna Rating). */
 export {
   NetScore,
   type NetScoreLayout,

@@ -113,7 +113,7 @@ export function divisionRows(
       division.teamFormat ? FORMAT_WORDS[division.teamFormat] : undefined,
       division.ratingMinimum !== undefined ||
       division.ratingMaximum !== undefined
-        ? `Sand Rating ${division.ratingMinimum ?? "any"}–${division.ratingMaximum ?? "any"}`
+        ? `Duna Rating ${division.ratingMinimum ?? "any"}–${division.ratingMaximum ?? "any"}`
         : undefined,
       division.ageMinimum !== undefined || division.ageMaximum !== undefined
         ? division.ageMaximum !== undefined

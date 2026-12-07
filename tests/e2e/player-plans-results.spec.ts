@@ -352,7 +352,7 @@ test("profile: change who can see you and the public preview follows", async ({
   await signIn(page);
   await page.goto("/app/profile");
   const preview = page.getByLabel("Public preview");
-  await expect(preview).toContainText("Your Sand Rating");
+  await expect(preview).toContainText("Your Duna Rating");
   await page.getByRole("radio", { name: /^Private/ }).check();
   await expect(preview).toContainText("No public page");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();

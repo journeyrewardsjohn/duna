@@ -2,12 +2,12 @@
  * Starting an open match from the court booking flow: the pure parts. The
  * price of a place, the players needed and the club's hold and cancel times
  * are the server's quote (`player.sharedBookings.quoteOpenMatch`); this file
- * only reads the optional Sand Rating range a host typed.
+ * only reads the optional Duna Rating range a host typed.
  */
 export const OPEN_MATCH_FORMATS = ["2s", "3s", "4s", "6s"] as const;
 export type OpenMatchFormat = (typeof OPEN_MATCH_FORMATS)[number];
 
-/** The scale a match's Sand Rating range is set on. */
+/** The scale a match's Duna Rating range is set on. */
 const RATING_FLOOR = 1;
 const RATING_CEILING = 8;
 
@@ -37,13 +37,13 @@ export function openMatchRatingRange(
   if (minimum === "invalid" || maximum === "invalid") {
     return {
       ok: false,
-      message: "Use a Sand Rating from 1.0 to 8.0, such as 3.5",
+      message: "Use a Duna Rating from 1.0 to 8.0, such as 3.5",
     };
   }
   if (minimum !== undefined && maximum !== undefined && minimum > maximum) {
     return {
       ok: false,
-      message: "Put the lowest Sand Rating first",
+      message: "Put the lowest Duna Rating first",
     };
   }
   return {

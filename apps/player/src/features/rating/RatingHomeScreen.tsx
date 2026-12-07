@@ -1,5 +1,5 @@
 /**
- * Improve → Sand Rating (M-P4a): the ring (provisional and established
+ * Improve → Duna Rating (M-P4a): the ring (provisional and established
  * exactly per the brand book), the trend, recent matches and what each did,
  * what counts in two sentences, ways to add a score, and the rankings and
  * the deeper performance analysis (both still the earlier screens).
@@ -101,9 +101,9 @@ export function RatingHomeScreen() {
           variant="phone-meta"
         >
           {loading
-            ? "Loading your Sand Rating."
+            ? "Loading your Duna Rating."
             : provisional
-              ? "Your Sand Rating shows as a dash until a few confirmed matches give it enough to go on."
+              ? "Your Duna Rating shows as a dash until a few confirmed matches give it enough to go on."
               : `${ratingSureness(player?.rating) ?? ""} · beach doubles`}
         </Text>
         {lastPlayed ? (
@@ -140,7 +140,7 @@ export function RatingHomeScreen() {
         ) : (
           <Text tone="text-2" variant="phone-meta">
             No trend yet. It starts with your first confirmed competitive match
-            that moves your Sand Rating.
+            that moves your Duna Rating.
           </Text>
         )}
         {points.length >= 2 ? (
@@ -160,7 +160,7 @@ export function RatingHomeScreen() {
               onPress: () => shell.open("score"),
             }}
             compact
-            text="Matches you play and confirm appear here with what each did to your Sand Rating."
+            text="Matches you play and confirm appear here with what each did to your Duna Rating."
             title="No matches yet"
           />
         ) : (
@@ -169,7 +169,7 @@ export function RatingHomeScreen() {
               const match = matches.find((m) => m.id === movement.matchId);
               return (
                 <Card
-                  accessibilityLabel={`${movement.won ? "Won" : "Lost"} against ${movement.opponents}. ${movement.change ? `Sand Rating ${movement.detail ?? movement.change}` : (movement.note ?? "")}`}
+                  accessibilityLabel={`${movement.won ? "Won" : "Lost"} against ${movement.opponents}. ${movement.change ? `Duna Rating ${movement.detail ?? movement.change}` : (movement.note ?? "")}`}
                   key={movement.matchId}
                   onPress={() => {
                     if (match) rememberSummary(match);
@@ -225,7 +225,7 @@ export function RatingHomeScreen() {
           onPress={() =>
             void WebBrowser.openBrowserAsync(`${dunaWebUrl}/rankings`)
           }
-          summary="Players and teams by Sand Rating"
+          summary="Players and teams by Duna Rating"
           title="Rankings"
         />
         <Row

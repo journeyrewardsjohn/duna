@@ -47,7 +47,7 @@ import { celebrateLevelUps } from "./services/duna-rating/level-ups";
 import {
   importedResultLevel,
   loadProfilePriors,
-  rebuildDunaRatingProjection,
+  rebuildDunaRatingProjection as rebuildProjectionEngine,
 } from "./services/duna-rating/projection";
 import {
   and,
@@ -442,7 +442,7 @@ async function deliverMatchParticipantInvitation(input: {
             "",
             message,
             "",
-            `${input.reporterName} added the result. The match will not affect Sand Rating until every required player has joined Duna and the result is confirmed.`,
+            `${input.reporterName} added the result. The match will not affect Duna Rating until every required player has joined Duna and the result is confirmed.`,
           ].join("\n"),
           idempotencyKey: `match-participant-invite:${input.invitationId}`,
         }).catch((error: unknown) => ({
@@ -1272,7 +1272,7 @@ export async function startSelfReportedMatch(input: {
             status: "awaiting-player-claims",
             requiredClaims: provisionalRows.length,
             message:
-              "This match will not affect Sand Rating until every required player joins Duna and the result is confirmed.",
+              "This match will not affect Duna Rating until every required player joins Duna and the result is confirmed.",
           }
         : { status: "ready-for-confirmation", requiredClaims: 0 },
   };
@@ -1687,7 +1687,7 @@ export async function recordCompletedMatch(input: {
             status: "awaiting-player-claims",
             requiredClaims: provisionalRows.length,
             message:
-              "This match will not affect Sand Rating until every required player joins Duna and the result is confirmed.",
+              "This match will not affect Duna Rating until every required player joins Duna and the result is confirmed.",
           }
         : { status: "ready-for-confirmation", requiredClaims: 0 },
   };
@@ -2146,7 +2146,7 @@ export async function claimMatchParticipantInvitation(input: {
                   status: "awaiting-player-claims",
                   requiredClaims: remainingInvitations.length,
                   message:
-                    "This match will not affect Sand Rating until every required player joins Duna and the result is confirmed.",
+                    "This match will not affect Duna Rating until every required player joins Duna and the result is confirmed.",
                 }
               : {
                   status: "ready-for-confirmation",
@@ -2798,7 +2798,7 @@ async function applyVerifiedRatings(input: {
     ...input.participation.teamAIds,
     ...input.participation.teamBIds,
   ];
-  // A match with a demo club's sample player never moves a Sand Rating, so a
+  // A match with a demo club's sample player never moves a Duna Rating, so a
   // real person playing in their demo club keeps their real rating.
   const demoFlags = await Promise.all(allPersonIds.map(isDemoPerson));
   if (demoFlags.some(Boolean)) return;
@@ -2808,7 +2808,7 @@ async function applyVerifiedRatings(input: {
   ) {
     throw new MatchServiceError(
       "RATING_PROJECTION_FAILED",
-      "Only complete doubles teams can enter the Sand Rating.",
+      "Only complete doubles teams can enter the Duna Rating.",
     );
   }
   const [ratingRows, eventRows, rallyRows] = await Promise.all([
@@ -3084,10 +3084,9 @@ export async function applyApprovedImportedMatchRating(input: {
 
 /**
  * Replays every rated match into the Duna Rating projection
- * (services/duna-rating/projection.ts). The name stays until the
- * Sand Rating → Duna Rating rename sweep.
+ * (services/duna-rating/projection.ts).
  */
-export async function rebuildSandRatingProjection(input: {
+export async function rebuildDunaRatingProjection(input: {
   readonly actor?: Pick<ApiActor, "personId">;
   readonly reason: string;
   readonly requestId: string;
@@ -3095,7 +3094,7 @@ export async function rebuildSandRatingProjection(input: {
   readonly now: Date;
 }) {
   requireDatabase();
-  return rebuildDunaRatingProjection({
+  return rebuildProjectionEngine({
     ...(input.actor?.personId ? { actorPersonId: input.actor.personId } : {}),
     reason: input.reason,
     requestId: input.requestId,
@@ -3106,7 +3105,7 @@ export async function rebuildSandRatingProjection(input: {
 
 /**
  * Duna Live: a club corrected (or set aside) the result of a match that had
- * already moved Sand Rating. The old rated result is reversed and the new
+ * already moved Duna Rating. The old rated result is reversed and the new
  * one applied by replaying the projection from the match's corrected
  * evidence: `setScores` for a played result; none (the match no longer
  * counts) for a forfeit or a result set aside for a replay.
@@ -3190,7 +3189,7 @@ export async function reapplyCorrectedMatchRating(input: {
     changed = true;
   }
   if (!changed) return { recomputed: false };
-  await rebuildSandRatingProjection({
+  await rebuildDunaRatingProjection({
     actor: input.actor,
     reason: input.reason,
     requestId: input.requestId,
@@ -3271,7 +3270,7 @@ export async function flagMatchHistoryInaccurate(input: {
       createdAt: input.now,
     }),
   ]);
-  const replay = await rebuildSandRatingProjection({
+  const replay = await rebuildDunaRatingProjection({
     actor: input.actor,
     reason:
       "A participant disputed match evidence, so the beach rating projection was rebuilt without held evidence.",
@@ -3368,7 +3367,7 @@ export async function reviewMatchHistoryDispute(input: {
       createdAt: input.now,
     }),
   ]);
-  const replay = await rebuildSandRatingProjection({
+  const replay = await rebuildDunaRatingProjection({
     actor: input.actor,
     reason: `Match-history evidence review was ${input.decision}; rebuild preserves an auditable rating projection.`,
     requestId: input.requestId,
@@ -3582,7 +3581,7 @@ export async function confirmMatchResult(input: {
         }),
         reason:
           format.matchType === "friendly"
-            ? "Both sides confirmed a friendly match; it remains in history without moving Sand Rating."
+            ? "Both sides confirmed a friendly match; it remains in history without moving Duna Rating."
             : "Both sides confirmed a non-doubles result; it remains in history while that format is not yet rated.",
         traceId: input.requestId,
         ipAddress: input.ipAddress,
@@ -3617,7 +3616,7 @@ export async function confirmMatchResult(input: {
  * stands by itself once `LIVE_POLICY.reportedResultAcceptMinutes` have
  * passed and nobody disputed it, so the bracket moves when the other team
  * left without confirming. Written as `verified` / `auto-accepted` with no
- * rating weight: Sand Rating still moves only when players confirm.
+ * rating weight: Duna Rating still moves only when players confirm.
  *
  * Run by the event-operations cron. Each match is one conditional update
  * (still reported, still undisputed, no official result) and its audit in

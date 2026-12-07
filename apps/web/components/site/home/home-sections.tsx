@@ -368,7 +368,7 @@ const IN_THE_APP: ReadonlyArray<{
   {
     icon: "score",
     title: "Track every match",
-    body: "Keep score on your phone or your watch. Results both sides confirm move your Sand Rating.",
+    body: "Keep score on your phone or your watch. Results both sides confirm move your Duna Rating.",
   },
   {
     icon: "court",

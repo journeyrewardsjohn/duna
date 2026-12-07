@@ -125,9 +125,9 @@ const NOT_COUNTED: Readonly<
   Record<Exclude<CountsReason, "competitive-doubles">, string>
 > = {
   friendly:
-    "Nothing to your Sand Rating: friendly matches are kept in your history but don’t move it.",
+    "Nothing to your Duna Rating: friendly matches are kept in your history but don’t move it.",
   "not-doubles":
-    "Nothing to your Sand Rating yet: only competitive two-on-two matches move it for now. This one is kept in your history.",
+    "Nothing to your Duna Rating yet: only competitive two-on-two matches move it for now. This one is kept in your history.",
 };
 
 /** The web's `resultSentence`, word for word. */
@@ -146,7 +146,7 @@ export function resultSentence(preview: AddScorePreview): string {
 export const MOVES_WHEN_CONFIRMED =
   "It moves only when someone on the other side confirms, and everyone in the match has a Duna profile.";
 
-/** Why a match does or does not move a Sand Rating. Pure. */
+/** Why a match does or does not move a Duna Rating. Pure. */
 export function countsReason(input: {
   readonly teamSize?: number;
   readonly matchType?: "competitive" | "friendly";
@@ -203,7 +203,7 @@ export const RESULT_STATE_COPY: Readonly<
 > = {
   awaiting: {
     chip: "Awaiting confirmation",
-    line: "Sand Ratings stay as they are until someone on the other side confirms.",
+    line: "Duna Ratings stay as they are until someone on the other side confirms.",
   },
   confirmed: {
     chip: "Confirmed",
@@ -211,7 +211,7 @@ export const RESULT_STATE_COPY: Readonly<
   },
   disputed: {
     chip: "Disputed",
-    line: "Not counted toward anyone’s Sand Rating until you agree.",
+    line: "Not counted toward anyone’s Duna Rating until you agree.",
   },
   expired: {
     chip: "Claim links expired",

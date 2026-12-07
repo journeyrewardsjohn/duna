@@ -887,7 +887,7 @@ export async function createOpenMatch(input: {
   ) {
     throw new SharedBookingError(
       "INVALID",
-      "Give both ends of the Sand Rating range, lowest first.",
+      "Give both ends of the Duna Rating range, lowest first.",
     );
   }
   const { assertNoBalanceOwed: assertNoBalance } = await import("./terms");

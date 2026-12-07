@@ -105,7 +105,7 @@ The Organization Fee and payment processing costs are explained in the [Duna Pay
 
 7.1 **Organization Data.** Information you or your Authorized Users put into the HQ Service about your business, customers, staff, schedules, Offerings, waivers and operations, and information Duna collects on your behalf through your Offerings, is "**Organization Data**". You control it. Duna processes it for you under Annex A.
 
-7.2 **Duna Accounts.** Each player and staff member has a personal Duna account. Duna controls account, sign-in, security, Sand Rating, public profile, Duna Premium, Duna Health and platform-wide data, under the [Privacy Policy](/legal/privacy). When a player books with you, you receive the information you need to provide the Offering. You may not use Duna to export player data for unrelated purposes.
+7.2 **Duna Accounts.** Each player and staff member has a personal Duna account. Duna controls account, sign-in, security, Duna Rating, public profile, Duna Premium, Duna Health and platform-wide data, under the [Privacy Policy](/legal/privacy). When a player books with you, you receive the information you need to provide the Offering. You may not use Duna to export player data for unrelated purposes.
 
 7.3 **Health data.** You may see a player's Duna Health data only under a time-limited grant the player (or, for a Teen, their Guardian) creates. You may use it only to coach or care for that player, not for selection, pricing, eligibility, marketing or employment decisions, and you may not copy it out of Duna. [Counsel: controller or processor role for the club when viewing a grant.]
 
@@ -169,7 +169,7 @@ The Organization Fee and payment processing costs are explained in the [Duna Pay
 
 ## 14. Acceptable use
 
-You will not use the HQ Service unlawfully, to mislead players, to sell anything on Stripe's or Duna's prohibited list, to manipulate results or Sand Rating, to send unlawful messages, to misuse personal information, to avoid fees (for example, by moving payment off Duna for Bookings made through Duna), to scrape or overload the HQ Service, or to interfere with another organization. The [Acceptable Use and Community Rules](/legal/acceptable-use) apply.
+You will not use the HQ Service unlawfully, to mislead players, to sell anything on Stripe's or Duna's prohibited list, to manipulate results or Duna Rating, to send unlawful messages, to misuse personal information, to avoid fees (for example, by moving payment off Duna for Bookings made through Duna), to scrape or overload the HQ Service, or to interfere with another organization. The [Acceptable Use and Community Rules](/legal/acceptable-use) apply.
 
 ## 15. Suspension
 

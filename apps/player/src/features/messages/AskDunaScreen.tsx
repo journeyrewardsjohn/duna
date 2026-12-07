@@ -541,7 +541,7 @@ function AskDuna({
               variant="phone-meta"
               weight={600}
             >
-              {`Sand Rating ${card.ratingDelta > 0 ? "+" : ""}${card.ratingDelta}`}
+              {`Duna Rating ${card.ratingDelta > 0 ? "+" : ""}${card.ratingDelta}`}
             </Text>
           ) : null}
           <CardButton

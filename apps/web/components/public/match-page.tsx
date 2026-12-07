@@ -140,10 +140,10 @@ export function MatchPage({
               prediction
                 ? `${
                     prediction.outcome === "upset"
-                      ? "An upset by the Sand Rating model"
+                      ? "An upset by the Duna Rating model"
                       : prediction.outcome === "predicted"
-                        ? "The outcome the Sand Rating model expected"
-                        : "An even matchup by the Sand Rating model"
+                        ? "The outcome the Duna Rating model expected"
+                        : "An even matchup by the Duna Rating model"
                   }: ${prediction.teamA.toFixed(0)}% to ${prediction.teamB.toFixed(0)}% before the match.`
                 : undefined,
             ]}
@@ -190,7 +190,7 @@ export function MatchPage({
                         ) : null}
                       </span>
                       <span className="pub-row__fig">
-                        <small>Sand Rating</small>
+                        <small>Duna Rating</small>
                         <span className="td-num">
                           {player.rating.display.toFixed(2)}
                         </span>

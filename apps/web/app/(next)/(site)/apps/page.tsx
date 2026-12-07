@@ -105,7 +105,7 @@ const PRO = [
 
 /**
  * The apps (`/apps`): Duna and Duna Pro. What a player does with the app as
- * live concepts on photographs (find a match, Sand Rating, book a court,
+ * live concepts on photographs (find a match, Duna Rating, book a court,
  * keep score), a tournament day as its own chapter, then a Night court the
  * page dissolves into for what the app does with your club (the schedule,
  * coach feedback, film, health). The coach app in brief on Tide, Apple Watch
@@ -148,7 +148,7 @@ export default function AppsPage() {
       >
         <SectionHead
           id="duna-title"
-          lead="Find a match, book the court, keep the score and watch your Sand Rating move. Your club cards sit in the same app."
+          lead="Find a match, book the court, keep the score and watch your Duna Rating move. Your club cards sit in the same app."
           row
           title="Everything after “who’s playing?”"
         />
@@ -168,7 +168,7 @@ export default function AppsPage() {
             body={
               <>
                 When both sides confirm a result, your rating moves.{" "}
-                <a href={siteLinks.sandRating}>How it works</a>
+                <a href={siteLinks.dunaRating}>How it works</a>
               </>
             }
             concept={
@@ -182,7 +182,7 @@ export default function AppsPage() {
               />
             }
             credit="Generated image · demo numbers"
-            label="Sand Rating"
+            label="Duna Rating"
             photo={sitePhotos.partnersLowfive}
             span="narrow"
             title="Your level, earned on the sand."

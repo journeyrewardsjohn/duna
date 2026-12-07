@@ -66,7 +66,7 @@ export async function startEventCheckoutAction(input: {
     });
     return { ok: true as const, result };
   } catch (error) {
-    // A join refused for Sand Rating can become a request to join: the
+    // A join refused for Duna Rating can become a request to join: the
     // server says so in the refusal's details.
     const details = (
       error as { cause?: { details?: { canRequestToJoin?: unknown } } }

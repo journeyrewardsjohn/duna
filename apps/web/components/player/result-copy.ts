@@ -135,9 +135,9 @@ export const NOT_COUNTED: Readonly<
   Record<Exclude<CountsReason, "competitive-doubles">, string>
 > = {
   friendly:
-    "Nothing to your Sand Rating: friendly matches are kept in your history but don’t move it.",
+    "Nothing to your Duna Rating: friendly matches are kept in your history but don’t move it.",
   "not-doubles":
-    "Nothing to your Sand Rating yet: only competitive two-on-two matches move it for now. This one is kept in your history.",
+    "Nothing to your Duna Rating yet: only competitive two-on-two matches move it for now. This one is kept in your history.",
 };
 
 /** `/add-score`'s `resultSentence`, word for word. */
@@ -156,7 +156,7 @@ export function resultSentence(preview: AddScorePreview): string {
 export const MOVES_WHEN_CONFIRMED =
   "It moves only when someone on the other side confirms, and everyone in the match has a Duna profile.";
 
-/** Why a match does or does not move a Sand Rating. */
+/** Why a match does or does not move a Duna Rating. */
 export function countsReason(input: {
   readonly teamSize?: number;
   readonly matchType?: "competitive" | "friendly";
@@ -209,7 +209,7 @@ export const RESULT_STATE_COPY: Readonly<
 > = {
   awaiting: {
     chip: "Awaiting confirmation",
-    line: "Sand Ratings stay as they are until someone on the other side confirms.",
+    line: "Duna Ratings stay as they are until someone on the other side confirms.",
   },
   confirmed: {
     chip: "Confirmed",
@@ -217,7 +217,7 @@ export const RESULT_STATE_COPY: Readonly<
   },
   disputed: {
     chip: "Disputed",
-    line: "Not counted toward anyone’s Sand Rating until you agree.",
+    line: "Not counted toward anyone’s Duna Rating until you agree.",
   },
   expired: {
     chip: "Claim links expired",
@@ -266,7 +266,7 @@ export const CONFIRM_OUTCOME = {
   verified: "Confirmed.",
   waiting: "Confirmed for your side. Waiting on the other side.",
   flagged:
-    "Sent to Duna. It doesn’t count toward a Sand Rating while it is reviewed.",
+    "Sent to Duna. It doesn’t count toward a Duna Rating while it is reviewed.",
 } as const;
 
 /** What the match service needs to answer a match (`matchScoringState`), as read. */
@@ -500,7 +500,7 @@ export function ratingLastPlayed(
 
 /** The two sentences on what counts (the app's `WHAT_COUNTS`). */
 export const WHAT_COUNTS = [
-  "Competitive two-on-two matches move your Sand Rating once someone on the other side confirms them and everyone in the match has a Duna profile.",
+  "Competitive two-on-two matches move your Duna Rating once someone on the other side confirms them and everyone in the match has a Duna profile.",
   "Friendly matches, other formats and results awaiting confirmation are kept in your history without moving it.",
 ] as const;
 

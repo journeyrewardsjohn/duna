@@ -1,6 +1,6 @@
 # Shared bookings, join requests and open matches
 
-The contract for how a court's cost is shared, how a player asks to join a match outside its Sand Rating range, and when an open match keeps its court. Owner decision, 5 December 2026. It replaces, for bookings made from this release on, the earlier default that an unfilled split booking refunded the shares already paid (state-machines finding G3, PR #467). A split booking made before this ships keeps that earlier rule and is never charged to its owner.
+The contract for how a court's cost is shared, how a player asks to join a match outside its Duna Rating range, and when an open match keeps its court. Owner decision, 5 December 2026. It replaces, for bookings made from this release on, the earlier default that an unfilled split booking refunded the shares already paid (state-machines finding G3, PR #467). A split booking made before this ships keeps that earlier rule and is never charged to its owner.
 
 The plain-language version players read is generated from the same constants: `packages/core/src/shared-bookings-rules.ts`, shown at `/help/shared-bookings` (Markdown at `/help/shared-bookings.md`), in the booking flow ("How shared payment works"), on a match, in `/agents` and to Ask Duna.
 
@@ -50,9 +50,9 @@ The plain-language version players read is generated from the same constants: `p
 | Overlapping job runs                                       | Unique settlement per booking; conditional status updates; keyed charge and refunds.                                                                                                      |
 | A late share paid twice (two tabs)                         | An earlier unpaid attempt is voided at the processor before a new one starts; if it was in fact paid the new attempt is refused.                                                          |
 
-## B. Requests to join outside a Sand Rating range
+## B. Requests to join outside a Duna Rating range
 
-- A person whose Sand Rating is outside a match's range sees "Request to join" (one optional note, 140 characters) instead of a refusal. The join refusal carries `canRequestToJoin`.
+- A person whose Duna Rating is outside a match's range sees "Request to join" (one optional note, 140 characters) instead of a refusal. The join refusal carries `canRequestToJoin`.
 - The request goes to the owner and every confirmed player: in the app, by push, and in the match's own conversation in Messages (a group of the owner and confirmed players, created on the first request; Duna posts the request and its outcome there), with Approve / Decline and the tally ("1 of 2 approvals"). Notices open that conversation. When the owner is alone in the match, or a junior is in it, no conversation is made and the request shows on the match screen and in Updates.
 - **Approve**: the owner alone, or any two confirmed players other than the requester. **Decline**: the owner, or two confirmed players. The first decision reached wins (`joinRequestOutcome`; one conditional update). A person's first vote stands. The requester, and a guardian who asked for a junior, cannot vote.
 - One request per person per match, for ever; a declined person cannot ask again. A request nobody decided expires at the match start or when the match fills.

@@ -686,10 +686,10 @@ export function AddScoreFlow({
             </div>
             <p className="as-hint">
               {matchType === "competitive" && format === 2
-                ? "Competitive doubles matches count toward a Sand Rating."
+                ? "Competitive doubles matches count toward a Duna Rating."
                 : matchType === "friendly"
-                  ? "Friendly matches are saved to your history but don’t move a Sand Rating."
-                  : "Only two-on-two matches move a Sand Rating for now. This one is saved to your history."}
+                  ? "Friendly matches are saved to your history but don’t move a Duna Rating."
+                  : "Only two-on-two matches move a Duna Rating for now. This one is saved to your history."}
             </p>
             <fieldset className="as-sets">
               <legend className="as-control__label">Sets</legend>
@@ -985,7 +985,7 @@ export function AddScoreFlow({
         <div className="as-note">
           <p className="site-label">Why we ask</p>
           <p>
-            Scores from real courts make the Sand Rating fair for everyone. A
+            Scores from real courts make the Duna Rating fair for everyone. A
             score counts only when both sides agree on it. Adding a score
             without an account is for players 13 and over.
           </p>
@@ -1160,7 +1160,7 @@ function ResultView({
         />
         <div className="as-would">
           <RatingRing
-            label="Sand Rating"
+            label="Duna Rating"
             matchesLeft={what?.matchesUntilShown ?? 5}
             reliability={1}
             size="card"
@@ -1171,7 +1171,7 @@ function ResultView({
             <p>{resultSentence(preview)}</p>
             {what ? (
               <p className="as-hint">
-                One match is a small sample, so your Sand Rating shows as a dash
+                One match is a small sample, so your Duna Rating shows as a dash
                 until {what.matchesUntilShown} confirmed matches. It moves only
                 when someone on the other side confirms, and everyone in the
                 match has a Duna profile.
@@ -1204,7 +1204,7 @@ function ResultView({
           <dd>{draft?.data.playedOn ? formatDay(draft.data.playedOn) : "—"}</dd>
         </div>
         <div>
-          <dt>Counts toward a Sand Rating</dt>
+          <dt>Counts toward a Duna Rating</dt>
           <dd>
             {preview.counts
               ? "After the other side confirms"

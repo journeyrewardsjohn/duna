@@ -168,7 +168,7 @@ own Back or Close treatment and return to the screen beneath them.
   understand the whole product map.
 - **Current function:** greeting and market context; Find your next game;
   Record game, Book court, and Messages shortcuts; next booking; recent match
-  outcomes; Sand Rating and home club; Duna insight.
+  outcomes; Duna Rating and home club; Duna insight.
 - **States:** populated next booking, no upcoming booking, populated recent
   matches, no recorded matches, positive/negative rating delta, preview data,
   cached/offline runtime data.
@@ -730,7 +730,7 @@ separate player screens today:
 
 - **Problem:** turn match history into an understandable view of outcomes,
   rating movement, and current level.
-- **Current function:** Sand Rating, match result history, range filters,
+- **Current function:** Duna Rating, match result history, range filters,
   win/loss and rating-delta presentation, player intelligence, profile artwork,
   and links to Wallet, Predictions, and Health.
 - **States:** 12 matches, 30 matches, all; results/empty; win/loss; positive,

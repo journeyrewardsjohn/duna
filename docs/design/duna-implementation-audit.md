@@ -72,7 +72,7 @@ Measured section grounds, top to bottom:
 | 920 — proof band         | `#FFFFFF`                                 | ✅                                     |
 | 1019 — three faces       | transparent → `#F6F5F1`                   | ✅                                     |
 | 2013 — Happening on Duna | `#0B2440`                                 | ❌                                     |
-| 3041 — Sand Rating       | transparent → `#F6F5F1`                   | ✅                                     |
+| 3041 — Duna Rating       | transparent → `#F6F5F1`                   | ✅                                     |
 | 4141 — Duna HQ           | `#F4F0E7`                                 | ≈ close to `--sand-100`, slightly grey |
 | 4992 — closing           | `#0B2440` + radial `rgba(61,129,185,.38)` | ❌ Both                                |
 
@@ -152,7 +152,7 @@ Aesthetically it violates five doctrine rules at once — saturated, legible log
 
 **`duna-action-serve.webp`** (hero) is on-doctrine in subject and grade. Keep it; it just needs the warm regrade in §8.
 
-The **sand-texture plate** in the Sand Rating section is correct — muted, abstract, low contrast. That one shows the doctrine working.
+The **sand-texture plate** in the Duna Rating section is correct — muted, abstract, low contrast. That one shows the doctrine working.
 
 **Type-role violation in the event cards:** dates render `03` in **Instrument Serif at 27.2px**. Numbers belong in Archivo. Should be `wdth 74, wght 800`.
 
@@ -177,9 +177,9 @@ So dark currently means "we felt like it" rather than "this is live." That is ex
 | `01 / 02 / 03` markers        | **Still present.** Archivo, 10.4px, `#9B9385`. Quieter than before, still asserting a false sequence. Replace with `For players` / `For competitors` / `For operators` chips. |
 | The live strand               | **Still missing.** One static "UP NEXT" card. No ticker, no pulse.                                                                                                            |
 | Marine block / Pro tour       | **Still missing.** No performance zone anywhere.                                                                                                                              |
-| Sand Rating duplicate         | **Confirmed real** — `Sand Rating 3.00 Sand Rating 3.00 Provisional`. Not an extraction artifact.                                                                             |
+| Duna Rating duplicate         | **Confirmed real** — `Duna Rating 3.00 Duna Rating 3.00 Provisional`. Not an extraction artifact.                                                                             |
 | `meta[theme-color]` `#f8f7f3` | Unverified on current build — re-check.                                                                                                                                       |
-| `SandRating` in meta          | Unverified on current build — re-check.                                                                                                                                       |
+| `DunaRating` in meta          | Unverified on current build — re-check.                                                                                                                                       |
 
 ---
 

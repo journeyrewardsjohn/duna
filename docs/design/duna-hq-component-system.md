@@ -143,7 +143,7 @@ edit actions last. Never show coordinates when a human address is available.
 People selectors are identity decisions, not ordinary dropdowns.
 
 - Use an avatar or initials, full display name, role tags, and the most useful
-  decision context available: city/home market, Sand Rating, age/minor state,
+  decision context available: city/home market, Duna Rating, age/minor state,
   team, or membership.
 - Search across the visible context, not only the name.
 - Single remote player identity uses `PlayerCombobox`.

@@ -44,14 +44,14 @@ const rating = (
   ...(delta !== undefined ? { delta } : {}),
 });
 
-describe("the Sand Rating ring", () => {
+describe("the Duna Rating ring", () => {
   it("is never a number while provisional: an em dash", () => {
     const props = ratingRingProps({ rating: rating("Provisional", 3.18) });
     expect(props.value).toBeNull();
     const view = ratingRingView({ ...props, px: 260, locale: "en-US" });
     expect(view.model.state).toBe("provisional");
     expect(view.model.label.number).toBeNull();
-    expect(view.accessibilityLabel).toContain("Sand Rating provisional");
+    expect(view.accessibilityLabel).toContain("Duna Rating provisional");
     expect(isProvisional(undefined)).toBe(true);
   });
 
@@ -182,7 +182,7 @@ describe("recent matches and the trend", () => {
   });
 });
 
-describe("ratingFigure (M-P8: the Improve hub and the Sand Rating agree)", () => {
+describe("ratingFigure (M-P8: the Improve hub and the Duna Rating agree)", () => {
   it("writes an established rating to two decimals", () => {
     expect(ratingFigure(demoPlayer.rating)).toBe("4.62");
   });

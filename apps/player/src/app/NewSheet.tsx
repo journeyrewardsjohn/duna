@@ -43,7 +43,7 @@ export const NEW_ACTIONS: readonly {
   {
     key: "score-match",
     title: "Score a match",
-    summary: "Keep score point by point, then see your Sand Rating",
+    summary: "Keep score point by point, then see your Duna Rating",
     icon: "score",
   },
   {

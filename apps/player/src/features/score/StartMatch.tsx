@@ -14,7 +14,7 @@ import { ActionButton } from "../find/parts";
 import {
   describeFormat,
   liveFormat,
-  movesSandRating,
+  movesDunaRating,
   SCORING_SYSTEMS,
   TEAM_SIZES,
   type MatchType,
@@ -157,8 +157,8 @@ export function StartMatch({
           value={matchType}
         />
         <Text tone="text-2" variant="phone-meta">
-          {movesSandRating({ teamSize, matchType })
-            ? "Counts toward Sand Rating once someone on the other side confirms."
+          {movesDunaRating({ teamSize, matchType })
+            ? "Counts toward Duna Rating once someone on the other side confirms."
             : whatThisResultWouldDo({ teamSize, matchType })}
         </Text>
         <Segmented

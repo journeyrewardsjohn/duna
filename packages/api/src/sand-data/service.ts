@@ -68,7 +68,7 @@ import { venueWallTimeToUtc } from "../court-checkout";
 import { publishImportedProfessionalActivities } from "../live-activities";
 import {
   applyApprovedImportedMatchRating,
-  rebuildSandRatingProjection,
+  rebuildDunaRatingProjection,
 } from "../match-service";
 import { assertProfileSubjectAuthority } from "../profile-onboarding";
 import { avpExternalPlayerId, importAvpLeague } from "./avp";
@@ -3343,7 +3343,7 @@ export async function loadSandDataOverview() {
       .select({
         personId: externalPlayerProfiles.personId,
         playerName: externalPlayerProfiles.displayName,
-        sandRating: ratings.display,
+        dunaRating: ratings.display,
         truVolleyRating: externalPlayerProfiles.externalRating,
         truVolleyConfidence: externalPlayerProfiles.externalRatingConfidence,
         truVolleyMatches: externalPlayerProfiles.externalMatchCount,
@@ -3426,7 +3426,7 @@ export async function loadSandDataOverview() {
           {
             personId: row.personId!,
             playerName: row.playerName,
-            sandRating: row.sandRating,
+            dunaRating: row.dunaRating,
             truVolleyRating: row.truVolleyRating,
             confidence: row.truVolleyConfidence ?? undefined,
             matches: row.truVolleyMatches ?? undefined,
@@ -3437,19 +3437,19 @@ export async function loadSandDataOverview() {
   const mean = (values: readonly number[]) =>
     values.reduce((total, value) => total + value, 0) /
     Math.max(1, values.length);
-  const sandMean = mean(benchmarkPairs.map((pair) => pair.sandRating));
+  const dunaMean = mean(benchmarkPairs.map((pair) => pair.dunaRating));
   const truVolleyMean = mean(
     benchmarkPairs.map((pair) => pair.truVolleyRating),
   );
   const covariance = benchmarkPairs.reduce(
     (total, pair) =>
       total +
-      (pair.sandRating - sandMean) * (pair.truVolleyRating - truVolleyMean),
+      (pair.dunaRating - dunaMean) * (pair.truVolleyRating - truVolleyMean),
     0,
   );
   const sandSpread = Math.sqrt(
     benchmarkPairs.reduce(
-      (total, pair) => total + (pair.sandRating - sandMean) ** 2,
+      (total, pair) => total + (pair.dunaRating - dunaMean) ** 2,
       0,
     ),
   );
@@ -3467,7 +3467,7 @@ export async function loadSandDataOverview() {
     sampleSize > 0
       ? mean(
           benchmarkPairs.map((pair) =>
-            Math.abs(pair.sandRating - pair.truVolleyRating),
+            Math.abs(pair.dunaRating - pair.truVolleyRating),
           ),
         )
       : undefined;
@@ -3826,8 +3826,8 @@ export async function loadSandDataOverview() {
       players: benchmarkPairs
         .sort(
           (a, b) =>
-            Math.abs(b.sandRating - b.truVolleyRating) -
-            Math.abs(a.sandRating - a.truVolleyRating),
+            Math.abs(b.dunaRating - b.truVolleyRating) -
+            Math.abs(a.dunaRating - a.truVolleyRating),
         )
         .slice(0, 25),
     },
@@ -4334,7 +4334,7 @@ export async function approveReadyImportedMatches(input: {
     ]);
   }
 
-  const replay = await rebuildSandRatingProjection({
+  const replay = await rebuildDunaRatingProjection({
     actor: input.actor,
     reason: `${source.name} match history was approved and replayed in chronological order.`,
     requestId: input.requestId,
@@ -4464,10 +4464,10 @@ export async function repairApprovedLegacyMatchDates(input: {
   if (repairs.length === 0) {
     return { repaired: 0, replay: undefined };
   }
-  const replay = await rebuildSandRatingProjection({
+  const replay = await rebuildDunaRatingProjection({
     actor: input.actor,
     reason:
-      "Corrected partner source dates were replayed chronologically so displayed history and Sand Ratings remain aligned.",
+      "Corrected partner source dates were replayed chronologically so displayed history and Duna Ratings remain aligned.",
     requestId: input.requestId,
     ipAddress: input.ipAddress,
     now,
@@ -5470,9 +5470,9 @@ export async function mergeUnclaimedProfile(input: {
   });
 
   try {
-    const ratingReplay = await rebuildSandRatingProjection({
+    const ratingReplay = await rebuildDunaRatingProjection({
       actor: input.actor,
-      reason: `${input.reason} All consolidated match evidence was de-duplicated and the Sand Rating projection was rebuilt chronologically.`,
+      reason: `${input.reason} All consolidated match evidence was de-duplicated and the Duna Rating projection was rebuilt chronologically.`,
       requestId,
       ipAddress: input.ipAddress,
       now,
@@ -5527,7 +5527,7 @@ async function ensureRatingConfiguration(actor: ApiActor, now: Date) {
   const [created] = await database
     .insert(ratingConfigurations)
     .values({
-      name: "Duna Sand Rating",
+      name: "Duna Rating",
       version: 1,
       algorithmVersion: "duna-1.0",
       active: true,
@@ -5909,7 +5909,7 @@ export async function searchPublicPlayers(input: {
       homeMarket: people.homeMarket,
       isProfessional: people.isProfessional,
       profileClaimStatus: people.profileClaimStatus,
-      sandRating: ratings.display,
+      dunaRating: ratings.display,
       confidence: ratings.confidence,
       ratedMatches: ratings.ratedMatches,
     })
@@ -5999,7 +5999,7 @@ export async function loadPublicWorldRankings() {
             profileVisibility: people.profileVisibility,
             personStatus: people.status,
             isMinor: people.isMinor,
-            sandRating: ratings.display,
+            dunaRating: ratings.display,
             ratedMatches: ratings.ratedMatches,
             rawPayload: worldRankings.rawPayload,
           })
@@ -6052,7 +6052,7 @@ export async function loadPublicWorldRankings() {
       profileClaimStatus: people.profileClaimStatus,
       avatarUrl: people.avatarUrl,
       genderCategory: people.genderCategory,
-      sandRating: ratings.display,
+      dunaRating: ratings.display,
       mu: ratings.mu,
       phi: ratings.phi,
       sigma: ratings.sigma,
@@ -6083,7 +6083,7 @@ export async function loadPublicWorldRankings() {
           mu: row.mu,
           phi: row.phi,
           sigma: row.sigma,
-          display: row.sandRating,
+          display: row.dunaRating,
           confidence: row.confidence,
           ratedMatches: row.ratedMatches,
           weeklyPositiveDisplayGain: 0,
@@ -6092,7 +6092,7 @@ export async function loadPublicWorldRankings() {
       );
       return {
         ...row,
-        sandRating: aged.display,
+        dunaRating: aged.display,
         confidence: aged.confidence,
         lastResultAt: row.lastResultAt?.toISOString(),
         inactive: isDunaRatingInactive(row.lastResultAt, rankedAt),
@@ -6100,7 +6100,7 @@ export async function loadPublicWorldRankings() {
     })
     .sort(
       (left, right) =>
-        right.sandRating - left.sandRating ||
+        right.dunaRating - left.dunaRating ||
         right.ratedMatches - left.ratedMatches ||
         left.personId.localeCompare(right.personId),
     );
@@ -6129,7 +6129,7 @@ export async function loadPublicWorldRankings() {
           }),
           avatarUrl: row.avatarUrl ?? undefined,
           countryCode: worldRanking?.countryCode,
-          sandRating: row.sandRating,
+          dunaRating: row.dunaRating,
           confidence: row.confidence,
           ratedMatches: row.ratedMatches,
           ...(row.lastResultAt ? { lastResultAt: row.lastResultAt } : {}),
@@ -6181,7 +6181,7 @@ export async function loadPublicWorldRankings() {
             : ("ranking" as const),
           publicPath,
           avatarUrl: publicProfile ? (row.avatarUrl ?? undefined) : undefined,
-          sandRating: row.sandRating ?? undefined,
+          dunaRating: row.dunaRating ?? undefined,
           ratedMatches: row.ratedMatches ?? undefined,
         };
       });
@@ -6219,7 +6219,7 @@ export async function loadPublicWorldRankingPlayer(identifier: string) {
       profileVisibility: people.profileVisibility,
       personStatus: people.status,
       isMinor: people.isMinor,
-      sandRating: ratings.display,
+      dunaRating: ratings.display,
       ratedMatches: ratings.ratedMatches,
       rawPayload: worldRankings.rawPayload,
     })
@@ -6302,7 +6302,7 @@ export async function loadPublicWorldRankingPlayer(identifier: string) {
       genderCategory: row.genderCategory,
       displayName: row.displayName,
       countryCode: row.countryCode ?? undefined,
-      sandRating: connected.sandRating ?? undefined,
+      dunaRating: connected.dunaRating ?? undefined,
       ratedMatches: connected.ratedMatches ?? undefined,
     },
     team: {
@@ -6754,7 +6754,7 @@ type PublicProMatch = {
     readonly teamA: number;
     readonly teamB: number;
     readonly favorite: "A" | "B" | "even";
-    readonly basis: "SandRating" | "Even prior";
+    readonly basis: "DunaRating" | "Even prior";
     readonly outcome?: "predicted" | "upset" | "even";
   };
   readonly communityPrediction: {
@@ -9484,7 +9484,7 @@ export async function loadPublicProEvent(
           teamA: teamAChance,
           teamB: Math.round((100 - teamAChance) * 10) / 10,
           favorite,
-          basis: hasRatings ? "SandRating" : "Even prior",
+          basis: hasRatings ? "DunaRating" : "Even prior",
           ...(winnerSide
             ? {
                 outcome:
@@ -10637,7 +10637,7 @@ export async function loadPublicPlayerPerformance(personId: string) {
               profileClaimStatus: people.profileClaimStatus,
               isProfessional: people.isProfessional,
               countryCode: playerPublicProfiles.countryCode,
-              sandRating: ratings.display,
+              dunaRating: ratings.display,
               ratedMatches: ratings.ratedMatches,
             })
             .from(people)
@@ -10992,7 +10992,7 @@ export async function loadPublicPlayerPerformance(personId: string) {
         homeMarket: profile.homeMarket ?? undefined,
         countryCode,
         isProfessional: profile.isProfessional,
-        sandRating: profile.sandRating ?? undefined,
+        dunaRating: profile.dunaRating ?? undefined,
         ratedMatches: profile.ratedMatches ?? undefined,
       };
     }),
@@ -11165,7 +11165,7 @@ export async function loadPublicProfessionalTeam(teamNo: number) {
             homeMarket: people.homeMarket,
             profileClaimStatus: people.profileClaimStatus,
             countryCode: playerPublicProfiles.countryCode,
-            sandRating: ratings.display,
+            dunaRating: ratings.display,
           })
           .from(people)
           .leftJoin(
@@ -11222,8 +11222,8 @@ export async function loadPublicProfessionalTeam(teamNo: number) {
                   "claimed" | "unclaimed" | "claim-pending" | "merged",
               }),
               ...(player.avatarUrl ? { avatarUrl: player.avatarUrl } : {}),
-              ...(player.sandRating !== null
-                ? { sandRating: player.sandRating }
+              ...(player.dunaRating !== null
+                ? { dunaRating: player.dunaRating }
                 : {}),
             }
           : {}),

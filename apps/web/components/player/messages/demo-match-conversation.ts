@@ -118,7 +118,7 @@ export function demoMatchConversation(
       demoMatchConversationIds.requestMessage,
       duna,
       "system",
-      "Leo Marin asked to join. Their Sand Rating is outside this match’s range, so the owner, or two players, decide.",
+      "Leo Marin asked to join. Their Duna Rating is outside this match’s range, so the owner, or two players, decide.",
       60,
     ),
     message(3, id("13"), jonah, "text", "I played with Leo in August.", 40),

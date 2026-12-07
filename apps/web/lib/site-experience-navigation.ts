@@ -157,12 +157,12 @@ export const watchNavigation: SiteExperienceNavigation = {
       items: [
         {
           href: "/rankings",
-          label: "Sand Rating",
+          label: "Duna Rating",
           description: "Duna ratings and world rankings",
           icon: "rating",
         },
         {
-          href: "/sand-rating",
+          href: "/duna-rating",
           label: "Rating methodology",
           description: "How the rating system works",
           icon: "score",

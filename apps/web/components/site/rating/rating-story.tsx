@@ -36,7 +36,7 @@ const STAGES: ReadonlyArray<{
   },
   {
     stage: "rated",
-    title: "Your Sand Rating moves.",
+    title: "Your Duna Rating moves.",
     body: "Up, because Kai and Rio won a match they were expected to find close.",
   },
 ];
@@ -140,7 +140,7 @@ export function RatingStory() {
             animate={rated && (phase === "play" || replays > 0)}
             delta={rated ? Number((AFTER - BEFORE).toFixed(2)) : null}
             key={rated ? `rated-${replays}` : "before"}
-            label="Kai’s Sand Rating"
+            label="Kai’s Duna Rating"
             reliability={2}
             size={220}
             value={rated ? AFTER : BEFORE}

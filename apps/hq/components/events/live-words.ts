@@ -781,7 +781,7 @@ export function correctionWords(
     notes: [
       ...(preview.ratingWillBeRecomputed
         ? [
-            "Sand Rating moved on the earlier result: it is reversed and applied again from the corrected sets.",
+            "Duna Rating moved on the earlier result: it is reversed and applied again from the corrected sets.",
           ]
         : []),
       ...(preview.resultsConfirmed
@@ -873,7 +873,7 @@ export function correctionLogWords(
       ...(stands
         ? [`${plural(stands, "later match", "later matches")} left to stand`]
         : []),
-      ...(entry.ratingRecomputed ? ["Sand Rating recomputed"] : []),
+      ...(entry.ratingRecomputed ? ["Duna Rating recomputed"] : []),
       ...(entry.predictionsResettled
         ? [
             `${plural(entry.predictionsResettled, "prediction market")} settled again`,

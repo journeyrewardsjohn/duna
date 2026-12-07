@@ -9,7 +9,7 @@ const columns = [
       { label: "Find a game", href: siteLinks.findGame },
       { label: "Events", href: siteLinks.events },
       { label: "Add a score", href: siteLinks.addScore },
-      { label: "Sand Rating", href: siteLinks.sandRating },
+      { label: "Duna Rating", href: siteLinks.dunaRating },
       { label: "Rankings", href: siteLinks.rankings },
       { label: "Pro Tour", href: siteLinks.proTour },
     ],

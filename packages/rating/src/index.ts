@@ -557,7 +557,7 @@ export function blendExternalPrior(input: {
 export * from "./levels";
 
 /**
- * A display-only signal used alongside a player's Sand Rating. It never
+ * A display-only signal used alongside a player's Duna Rating. It never
  * mutates rating state and therefore cannot double-count professional form.
  */
 export function worldRankingSignal(rank: number): number {

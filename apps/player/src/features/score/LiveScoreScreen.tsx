@@ -361,7 +361,7 @@ function Finish({
       ) : null}
       {sync.kind === "local" ? (
         <Notice tone="info" title="Kept on this phone">
-          Sign in to save scored matches to Duna and move your Sand Rating.
+          Sign in to save scored matches to Duna and move your Duna Rating.
         </Notice>
       ) : null}
       {sync.kind === "offline" ? (

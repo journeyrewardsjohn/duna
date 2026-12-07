@@ -6,7 +6,7 @@
  * still confirm (only the other side, by name), confirm or "Something's
  * wrong" with a reason, "Ask them to confirm" as a message the person edits
  * and sends themselves, change or remove before it is confirmed, what this
- * result would do, and after confirmation the Sand Rating ring with the move.
+ * result would do, and after confirmation the Duna Rating ring with the move.
  */
 import type { MatchSummary, PersonSummary } from "@duna/core";
 import { report } from "@duna/observability";
@@ -120,7 +120,7 @@ export function MatchView({
       .run({
         tier: "confirm",
         title: "Confirm this result?",
-        description: `${model.names.home} v ${model.names.away}: ${formatSetList(model.net.rows)}. Once both sides confirm, it counts toward Sand Ratings.`,
+        description: `${model.names.home} v ${model.names.away}: ${formatSetList(model.net.rows)}. Once both sides confirm, it counts toward Duna Ratings.`,
         verb: "Confirm result",
         cancelLabel: "Not yet",
         agentConfirm: `Confirms the ${model.names.home} v ${model.names.away} result`,
@@ -151,7 +151,7 @@ export function MatchView({
         tier: "confirm",
         title: "Send this to the other side?",
         description:
-          "The result stays out of everyone’s Sand Rating until you agree.",
+          "The result stays out of everyone’s Duna Rating until you agree.",
         verb: "Send",
         cancelLabel: "Not yet",
         agentConfirm: `Disputes the ${model.names.home} v ${model.names.away} result`,
@@ -180,7 +180,7 @@ export function MatchView({
         tier: "confirm",
         title: "Send this to Duna?",
         description:
-          "Duna reviews it. While it does, the result doesn’t count toward a Sand Rating.",
+          "Duna reviews it. While it does, the result doesn’t count toward a Duna Rating.",
         verb: "Send to Duna",
         cancelLabel: "Not yet",
         agentConfirm: "Flags this result to Duna for review",
@@ -299,7 +299,7 @@ export function MatchView({
           {model.state === "awaiting" && model.needsMe ? (
             <div className="pp-stack">
               <Notice title={model.waiting ?? undefined} tone="warning">
-                Is this right? Sand Ratings move once your side confirms.
+                Is this right? Duna Ratings move once your side confirms.
               </Notice>
               <div className="pp-row-actions">
                 <Button onClick={confirmResult} variant="primary">
@@ -322,7 +322,7 @@ export function MatchView({
             <div className="pp-stack">
               {model.waitingFor === "them" && model.waiting ? (
                 <Notice title={model.waiting} tone="warning">
-                  Sand Ratings stay as they are until one of them confirms.
+                  Duna Ratings stay as they are until one of them confirms.
                   {model.confirmers.length > 0
                     ? ` Only ${model.confirmers.join(" or ")} can confirm it.`
                     : ""}
@@ -384,18 +384,18 @@ export function MatchView({
               <Card className="pp-rating">
                 <RatingRing
                   animate
-                  label="Sand Rating"
+                  label="Duna Rating"
                   reliability={ring.reliability}
                   size="card"
                   value={ring.value}
                   {...(ring.delta !== undefined ? { delta: ring.delta } : {})}
                 />
                 <div className="pp-rating__text">
-                  <h2 className="pp-h2">Sand Rating</h2>
+                  <h2 className="pp-h2">Duna Rating</h2>
                   <p className="td-meta">
                     {justMoved
                       ? "Moved with this match."
-                      : "What this match did to your Sand Rating."}
+                      : "What this match did to your Duna Rating."}
                   </p>
                   {model.rating.before !== undefined &&
                   model.rating.after !== undefined &&
@@ -587,7 +587,7 @@ export function MatchView({
             sheet === "ask"
               ? "Read it, change it if you like, then copy it or share it yourself. Duna doesn’t send anything for you."
               : sheet === "dispute"
-                ? "Say what the score should be. The result won’t count toward anyone’s Sand Rating until you agree."
+                ? "Say what the score should be. The result won’t count toward anyone’s Duna Rating until you agree."
                 : "Duna reviews results people tell us are wrong."
           }
           title={

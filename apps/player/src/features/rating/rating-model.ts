@@ -1,5 +1,5 @@
 /**
- * The Sand Rating home's data (M-P4a). Pure; tested.
+ * The Duna Rating home's data (M-P4a). Pure; tested.
  *
  * Brand book section 4: a provisional rating is never a number. It shows
  * an em dash and "N more matches" (the count needs the API: until then the
@@ -32,10 +32,10 @@ export function isProvisional(rating: Rating | undefined): boolean {
 }
 
 /**
- * The Sand Rating as it is written everywhere it appears (the Improve hub,
+ * The Duna Rating as it is written everywhere it appears (the Improve hub,
  * this screen's ring, VoiceOver): two decimals, or null while there is no
  * rating to show (none yet, or provisional). One function, so the hub and
- * the Sand Rating can never disagree again (M-P8: the hub read the preview
+ * the Duna Rating can never disagree again (M-P8: the hub read the preview
  * player and showed 4.62 while this screen read no player and showed a
  * dash). Pure.
  */
@@ -200,6 +200,6 @@ export function trendSummary(points: readonly number[]): string | null {
 }
 
 export const WHAT_COUNTS = [
-  "Competitive two-on-two matches move your Sand Rating once someone on the other side confirms them and everyone in the match has a Duna profile.",
+  "Competitive two-on-two matches move your Duna Rating once someone on the other side confirms them and everyone in the match has a Duna profile.",
   "Friendly matches, other formats and results awaiting confirmation are kept in your history without moving it.",
 ] as const;

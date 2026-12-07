@@ -2832,7 +2832,7 @@ export async function loadPredictionDiscovery(input?: {
           modelBasis:
             match.teamA.averageRating !== undefined &&
             match.teamB.averageRating !== undefined
-              ? "SandRating"
+              ? "DunaRating"
               : "Even prior",
         },
       },

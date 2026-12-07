@@ -84,7 +84,7 @@ export interface AudienceBuilderWorkspace {
     readonly homeMarket?: string;
     readonly isMinor: boolean;
     readonly roles: readonly ("player" | "member" | "parent")[];
-    readonly sandRating?: number;
+    readonly dunaRating?: number;
   }[];
 }
 
@@ -339,7 +339,7 @@ const demoBuilderPeople: AudienceBuilderWorkspace["people"] = [
     homeMarket: "Santa Monica, CA",
     isMinor: false,
     roles: ["player"],
-    sandRating: 5.42,
+    dunaRating: 5.42,
   },
   {
     id: "10000000-0000-4000-8000-000000000202",
@@ -348,7 +348,7 @@ const demoBuilderPeople: AudienceBuilderWorkspace["people"] = [
     homeMarket: "Manhattan Beach, CA",
     isMinor: false,
     roles: ["player"],
-    sandRating: 4.86,
+    dunaRating: 4.86,
   },
   {
     id: "10000000-0000-4000-8000-000000000203",
@@ -357,7 +357,7 @@ const demoBuilderPeople: AudienceBuilderWorkspace["people"] = [
     homeMarket: "Hermosa Beach, CA",
     isMinor: true,
     roles: ["player"],
-    sandRating: 3.91,
+    dunaRating: 3.91,
   },
   {
     id: "10000000-0000-4000-8000-000000000204",
@@ -374,7 +374,7 @@ const demoBuilderPeople: AudienceBuilderWorkspace["people"] = [
     homeMarket: "Long Beach, CA",
     isMinor: false,
     roles: ["member", "player"],
-    sandRating: 4.25,
+    dunaRating: 4.25,
   },
 ];
 
@@ -463,7 +463,7 @@ export async function getAudienceBuilderWorkspace(
       ...person,
       roles: [...person.roles],
       ...(ratingByPerson.has(person.id)
-        ? { sandRating: ratingByPerson.get(person.id) }
+        ? { dunaRating: ratingByPerson.get(person.id) }
         : {}),
     }));
   return { candidateCount: builderPeople.length, people: builderPeople };

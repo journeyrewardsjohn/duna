@@ -85,9 +85,9 @@ interface DivisionSettings {
   readonly kobConfig?: KobCompetitionConfig;
   readonly seeding?:
     | "first-come"
-    | "sand-rating-score"
-    | "sand-rating-best-8"
-    | "sand-rating-ttm"
+    | "duna-rating-score"
+    | "duna-rating-best-8"
+    | "duna-rating-ttm"
     | "manual";
   readonly qualificationFinalizedAt?: string;
   readonly qualificationFinalizedRegistrationClosesAt?: string;
@@ -973,7 +973,7 @@ async function loadDivisionRecord(
   const settings = owned.division.settings as DivisionSettings;
   const closesAt = registrationClose(owned.registrationSettings);
   const ratingCutoff =
-    settings.seeding?.startsWith("sand-rating") &&
+    settings.seeding?.startsWith("duna-rating") &&
     closesAt &&
     now &&
     now >= closesAt
@@ -1079,7 +1079,7 @@ async function loadDivisionRecord(
   const ratingById = new Map(
     ratingRows.map((rating) => [rating.personId, rating]),
   );
-  const usePeak = settings.seeding === "sand-rating-ttm";
+  const usePeak = settings.seeding === "duna-rating-ttm";
   const qualificationRatingById = new Map<string, number>();
   if (ratingCutoff) {
     const peakWindowStartsAt = new Date(
@@ -2337,7 +2337,7 @@ export async function reconcileDivisionSelection(
   const method = settings.seeding ?? "first-come";
   const closesAt = registrationClose(record.registrationSettings);
   if (
-    method.startsWith("sand-rating") &&
+    method.startsWith("duna-rating") &&
     closesAt &&
     input.now < closesAt &&
     !input.force
@@ -2493,7 +2493,7 @@ export async function reconcileDivisionSelection(
         })
         .where(eq(registrations.id, summary.registrationId));
     }
-    if (method.startsWith("sand-rating") && closesAt && input.now >= closesAt) {
+    if (method.startsWith("duna-rating") && closesAt && input.now >= closesAt) {
       await transaction
         .update(divisions)
         .set({
@@ -2725,7 +2725,7 @@ export async function reconcileScheduledDivisionSelections(input: {
         sessionNotInDemoClub(sessions.id),
         sql`(
           (
-            ${divisions.settings}->>'seeding' LIKE 'sand-rating%'
+            ${divisions.settings}->>'seeding' LIKE 'duna-rating%'
             AND ${registrationCloseExpression} ~ '^\\d{4}-\\d{2}-\\d{2}T'
             AND ${registrationCloseExpression}::timestamptz <= ${input.now}
             AND coalesce(${divisions.settings}->>'qualificationFinalizedRegistrationClosesAt', '') <> ${registrationCloseExpression}
@@ -2754,7 +2754,7 @@ export async function reconcileScheduledDivisionSelections(input: {
     const settings = row.settings as DivisionSettings;
     const closesAt = registrationClose(row.registrationSettings);
     const ratingFinalizationReady = Boolean(
-      settings.seeding?.startsWith("sand-rating") &&
+      settings.seeding?.startsWith("duna-rating") &&
       closesAt &&
       closesAt <= input.now &&
       settings.qualificationFinalizedRegistrationClosesAt !==

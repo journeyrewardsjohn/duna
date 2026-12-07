@@ -80,7 +80,7 @@ function InView(props: ConceptRatingProps) {
 }
 
 /**
- * The Sand Rating concept: the kit's two-ring RatingRing on glass. The arc
+ * The Duna Rating concept: the kit's two-ring RatingRing on glass. The arc
  * Rises from the previous value (900 ms on ease-rise) and the change chip
  * lands after it; under reduced motion it is the end state with a fade.
  */

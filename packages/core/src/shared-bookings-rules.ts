@@ -24,7 +24,7 @@ export const SHARED_BOOKING_RULES_PATH = "/help/shared-bookings";
 export const SHARED_BOOKING_RULES_TITLE =
   "Shared bookings, join requests and open matches";
 export const SHARED_BOOKING_RULES_DESCRIPTION =
-  "How splitting a court works on Duna: who pays what and by when, what the booking owner is responsible for, how to ask to join a match outside its Sand Rating range, and when an open match's court is held, released or cancelled.";
+  "How splitting a court works on Duna: who pays what and by when, what the booking owner is responsible for, how to ask to join a match outside its Duna Rating range, and when an open match's court is held, released or cancelled.";
 
 export interface RuleQuestion {
   readonly question: string;
@@ -160,11 +160,11 @@ export function sharedBookingRules(
     },
     {
       id: "join-requests",
-      title: "Asking to join a match outside its Sand Rating range",
+      title: "Asking to join a match outside its Duna Rating range",
       questions: [
         {
           question:
-            "My Sand Rating is outside a match's range. Can I still play?",
+            "My Duna Rating is outside a match's range. Can I still play?",
           answer: `You can ask. Instead of being blocked you see "Request to join", with room for one short note (up to ${JOIN_REQUEST_NOTE_MAX} characters). The request goes to the match's owner and its confirmed players.`,
         },
         {

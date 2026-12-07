@@ -33,7 +33,7 @@ export interface DemoRosterPerson {
   readonly age: number;
   readonly gender: "men" | "women";
   readonly role: DemoRole;
-  /** Sand Rating display (1–8); juniors have none yet. */
+  /** Duna Rating display (1–8); juniors have none yet. */
   readonly rating?: number;
   readonly yearsPlaying: number;
   readonly experience: "pickup" | "local-tournaments" | "collegiate";

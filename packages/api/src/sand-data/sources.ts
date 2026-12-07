@@ -554,7 +554,7 @@ export function parseVolleyballLifeMatchFeed(
         const player = upsertVolleyballLifePlayer(players, opponent);
         return player ? [player] : [];
       });
-      // Sand Rating's canonical competition surface is beach doubles.
+      // Duna Rating's canonical competition surface is beach doubles.
       // Multi-player formats remain represented by the finish record but are
       // not emitted as 2v2 matches.
       if (partners.length !== 1 || opponents.length !== 2) continue;

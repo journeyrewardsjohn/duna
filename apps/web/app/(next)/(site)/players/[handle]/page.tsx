@@ -73,7 +73,7 @@ export async function generateMetadata({
     .catch(() => undefined);
   const description =
     intelligence?.profile?.shortBio ??
-    `${player.displayName}'s Sand Rating, world ranking, verified beach volleyball results, upcoming events, partners, and performance trends.`;
+    `${player.displayName}'s Duna Rating, world ranking, verified beach volleyball results, upcoming events, partners, and performance trends.`;
   const image =
     intelligence?.profile?.heroImageUrl ??
     intelligence?.profile?.cutoutImageUrl ??
@@ -81,7 +81,7 @@ export async function generateMetadata({
     professionalOgImageUrl({
       title: player.displayName,
       eyebrow: "Duna player profile",
-      detail: `Sand Rating ${player.rating.display.toFixed(2)} · verified results · upcoming events`,
+      detail: `Duna Rating ${player.rating.display.toFixed(2)} · verified results · upcoming events`,
     });
   return {
     title: `${player.displayName} beach volleyball profile`,
@@ -91,7 +91,7 @@ export async function generateMetadata({
       types: { "text/markdown": `${route.canonicalPath}.md` },
     },
     openGraph: {
-      title: `${player.displayName} · Sand Rating ${player.rating.display.toFixed(2)}`,
+      title: `${player.displayName} · Duna Rating ${player.rating.display.toFixed(2)}`,
       description,
       type: "profile",
       url: route.canonicalPath,
@@ -102,7 +102,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
-      title: `${player.displayName} · Sand Rating ${player.rating.display.toFixed(2)}`,
+      title: `${player.displayName} · Duna Rating ${player.rating.display.toFixed(2)}`,
       description,
       images: [image],
     },
@@ -210,7 +210,7 @@ export default async function PublicPlayerPage({
   });
   const { history, wins, losses, unknown, earliest, latest } = facts;
   const fallbackSummary = history.length
-    ? `${player.displayName} has ${wins} verified wins and ${losses} losses across ${history.length} rated results in Duna. The connected record runs from ${formatDay(earliest!.occurredAt)} through ${formatDay(latest!.occurredAt)}, with a current Sand Rating of ${player.rating.display.toFixed(2)}.`
+    ? `${player.displayName} has ${wins} verified wins and ${losses} losses across ${history.length} rated results in Duna. The connected record runs from ${formatDay(earliest!.occurredAt)} through ${formatDay(latest!.occurredAt)}, with a current Duna Rating of ${player.rating.display.toFixed(2)}.`
     : `${player.displayName}'s Duna profile is connected, but no approved match evidence is available yet.`;
   const editorial =
     player.isProfessional && history.length > 0
@@ -218,7 +218,7 @@ export default async function PublicPlayerPage({
           kind: "player",
           subject: player.displayName,
           facts: [
-            `Current Sand Rating: ${player.rating.display.toFixed(2)} (${player.rating.discipline.replace("-", " ")}).`,
+            `Current Duna Rating: ${player.rating.display.toFixed(2)} (${player.rating.discipline.replace("-", " ")}).`,
             `Verified record: ${wins} wins, ${losses} losses, ${unknown} unresolved results, across ${history.length} rated matches.`,
             `Last ten form: ${facts.recentWins} wins in ${facts.recent.length} decided or connected matches.`,
             `Net rating movement: ${facts.netRatingChange >= 0 ? "+" : ""}${facts.netRatingChange.toFixed(2)}.`,
@@ -308,7 +308,7 @@ export default async function PublicPlayerPage({
           ? { "@type": "CollegeOrUniversity", name: enrichment.collegeName }
           : undefined,
         sameAs,
-        knowsAbout: ["Beach volleyball", "Sand Rating"],
+        knowsAbout: ["Beach volleyball", "Duna Rating"],
         subjectOf: { "@id": `${profileUrl}#performance` },
       },
       {
@@ -321,7 +321,7 @@ export default async function PublicPlayerPage({
         creator: { "@type": "Organization", name: "Duna" },
         dateModified:
           enrichment?.publishedAt ?? latest?.occurredAt ?? undefined,
-        measurementTechnique: "Duna Sand Rating methodology",
+        measurementTechnique: "Duna Rating methodology",
         temporalCoverage:
           earliest && latest
             ? `${earliest.occurredAt}/${latest.occurredAt}`
@@ -329,7 +329,7 @@ export default async function PublicPlayerPage({
         variableMeasured: [
           {
             "@type": "PropertyValue",
-            name: "Sand Rating",
+            name: "Duna Rating",
             value: player.rating.display,
           },
           { "@type": "PropertyValue", name: "Verified wins", value: wins },

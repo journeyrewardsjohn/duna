@@ -443,9 +443,9 @@ const retiredPaletteColors = new Set([
   "#10263d",
   "#86c9ef",
 ]);
-const allowedInternalSandRating = [
-  /basis\s*[:=].*["']SandRating["']/,
-  /match\.prediction\.basis\s*===\s*["']SandRating["']/,
+const allowedInternalDunaRating = [
+  /basis\s*[:=].*["']DunaRating["']/,
+  /match\.prediction\.basis\s*===\s*["']DunaRating["']/,
 ];
 
 const designSources = [
@@ -542,13 +542,13 @@ for (const file of designSources) {
       violations.push(`${at} uses a retired pre-Golden Hour color`);
     }
     const appearsUserFacing =
-      /["'`][^"'`]*\bSandRatings?\b[^"'`]*["'`]/.test(line) ||
-      />[^<]*\bSandRatings?\b/.test(line);
+      /["'`][^"'`]*\bDunaRatings?\b[^"'`]*["'`]/.test(line) ||
+      />[^<]*\bDunaRatings?\b/.test(line);
     const allowed =
       /pro-seo\.test\.ts/.test(fileLabel) ||
-      allowedInternalSandRating.some((pattern) => pattern.test(line));
+      allowedInternalDunaRating.some((pattern) => pattern.test(line));
     if (fileLabel.startsWith("apps/") && appearsUserFacing && !allowed) {
-      violations.push(`${at} must spell user-facing Sand Rating as two words`);
+      violations.push(`${at} must spell user-facing Duna Rating as two words`);
     }
   });
 }

@@ -199,7 +199,7 @@ describe("parity with the Player app (word for word)", () => {
       "If the other side confirms it, a win like this moves a player new to Duna from 3.00 to 3.09 (+0.09).",
     );
     expect(NOT_COUNTED.friendly).toBe(
-      "Nothing to your Sand Rating: friendly matches are kept in your history but don’t move it.",
+      "Nothing to your Duna Rating: friendly matches are kept in your history but don’t move it.",
     );
   });
 });
@@ -260,7 +260,7 @@ describe("the result page's model", () => {
   it("confirmed: the rating movement, and history rows say what moved", () => {
     const confirmed = match({
       status: "verified",
-      ratingImpact: "sand-rating",
+      ratingImpact: "duna-rating",
       ratingDelta: 0.06,
       ratingBefore: 4.62,
       ratingAfter: 4.68,

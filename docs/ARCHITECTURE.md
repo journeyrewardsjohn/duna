@@ -170,7 +170,7 @@ forward-only SQL migrations live in `packages/db`.
 | -------------------- | ------------------------------------------------------------------------------------------- |
 | Identity and tenancy | People, WorkOS mapping, active memberships, guardianship, Admin roles                       |
 | Competition          | Append-only rally events, confirmations, teams/matches/brackets                             |
-| Sand Rating          | Versioned configuration, append-only rating events, chronological projection/backtests      |
+| Duna Rating          | Versioned configuration, append-only rating events, chronological projection/backtests      |
 | Imports              | Source provenance, raw payload/evidence, checkpoints, mappings, ambiguity, approval         |
 | Commerce             | Orders and Duna ledgers reconciled to Stripe objects/webhooks                               |
 | Wallet/credits       | Immutable journals and entries; custody rules remain server/provider controlled             |

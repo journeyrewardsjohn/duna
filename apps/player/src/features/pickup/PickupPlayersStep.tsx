@@ -162,7 +162,7 @@ export function PlayersStep({ host }: { readonly host: PickupHost }) {
               meta={
                 index === 0
                   ? "Host"
-                  : `${player.homeMarket} · Sand Rating ${player.rating.display.toFixed(2)}`
+                  : `${player.homeMarket} · Duna Rating ${player.rating.display.toFixed(2)}`
               }
               name={player.displayName}
               photoUrl={player.avatarUrl}

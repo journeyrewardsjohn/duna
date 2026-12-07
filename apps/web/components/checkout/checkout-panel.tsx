@@ -281,7 +281,7 @@ export function CheckoutPanel({
   const [teamClaimToken, setTeamClaimToken] = useState(initialTeamClaimToken);
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [error, setError] = useState<string>();
-  // A join refused for Sand Rating that the server says can be requested.
+  // A join refused for Duna Rating that the server says can be requested.
   const [joinRefusal, setJoinRefusal] = useState<string>();
   const [processingReturn, setProcessingReturn] = useState(
     Boolean(initialCheckoutSessionId),

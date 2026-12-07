@@ -7,7 +7,7 @@
  * player's next FUTURE booking, filtered here even though the API is
  * expected to do it too, and it comes before discovery.
  */
-import type { BookingSummary, EventSummary, SandRating } from "@duna/core";
+import type { BookingSummary, EventSummary, DunaRating } from "@duna/core";
 import {
   countdownParts,
   formatCountdown,
@@ -88,7 +88,7 @@ export interface HomeRating {
   readonly delta: number | null;
   /** 0 to 3 band segments from the rating's confidence. */
   readonly reliability: number;
-  readonly confidence: SandRating["confidence"];
+  readonly confidence: DunaRating["confidence"];
   /** "▲ +0.08 after Nov 21" style summary in words. */
   readonly summary: string;
   readonly form: readonly ("W" | "L")[];
@@ -112,7 +112,7 @@ export interface HomeInput {
     readonly id: string;
     readonly displayName: string;
     readonly initials: string;
-    readonly rating: SandRating;
+    readonly rating: DunaRating;
   };
   readonly bookings: readonly BookingSummary[];
   readonly events: readonly EventSummary[];
@@ -145,7 +145,7 @@ export function greetingFor(hour: number): string {
   return "Good evening";
 }
 
-const RELIABILITY: Readonly<Record<SandRating["confidence"], number>> = {
+const RELIABILITY: Readonly<Record<DunaRating["confidence"], number>> = {
   Provisional: 1,
   Developing: 2,
   Reliable: 3,
@@ -275,7 +275,7 @@ export function conditionsAt(
 }
 
 export function ratingSnapshot(
-  rating: SandRating,
+  rating: DunaRating,
   matches: HomeInput["recentMatches"],
   playerId: string,
 ): HomeRating {

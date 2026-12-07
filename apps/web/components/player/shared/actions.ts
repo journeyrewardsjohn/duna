@@ -106,7 +106,7 @@ export async function voteOnJoinRequestAction(input: {
   });
 }
 
-/** Ask to join a match outside its Sand Rating range, with one short note. */
+/** Ask to join a match outside its Duna Rating range, with one short note. */
 export async function requestToJoinAction(input: {
   readonly pickupSessionId: string;
   readonly subjectPersonId?: string;

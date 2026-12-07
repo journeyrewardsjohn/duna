@@ -133,7 +133,7 @@ export function performanceSummary(input: {
         if (isWin(match)) record.wins += 1;
         partnerRecords.set(participant.personId, record);
       } else {
-        const rating = profileById.get(participant.personId)?.sandRating;
+        const rating = profileById.get(participant.personId)?.dunaRating;
         if (rating !== undefined) opponentRatings.push(rating);
       }
     }
@@ -243,7 +243,7 @@ export function ratingChart(
   };
 }
 
-/** "4.62": a Sand Rating as it is always written. */
+/** "4.62": a Duna Rating as it is always written. */
 export function ratingText(value: number): string {
   return value.toFixed(2);
 }
@@ -355,7 +355,7 @@ export function depthFacts(summary: PerformanceSummary): readonly Fact[] {
 export function formReport(name: string, summary: PerformanceSummary): string {
   if (!summary.matches)
     return `${name}'s performance story fills in as verified results arrive.`;
-  return `${name} is ${recordText(summary.wins, summary.losses)} across ${summary.matches} verified ${summary.matches === 1 ? "match" : "matches"}, with a ${ratingText(summary.currentRating)} Sand Rating and ${summary.recentWins} ${summary.recentWins === 1 ? "win" : "wins"} in the last ${summary.recentCount}.`;
+  return `${name} is ${recordText(summary.wins, summary.losses)} across ${summary.matches} verified ${summary.matches === 1 ? "match" : "matches"}, with a ${ratingText(summary.currentRating)} Duna Rating and ${summary.recentWins} ${summary.recentWins === 1 ? "win" : "wins"} in the last ${summary.recentCount}.`;
 }
 
 /** "2 upset wins · 5 wins as favorite · 1 favored loss". */
@@ -405,7 +405,7 @@ export function matchSentence(match: RatedMatch, personId: string): string {
   return [
     `${isWin(match) ? "Won" : "Lost"} versus ${matchSides(match, personId).opponent}`,
     sets || null,
-    `Sand Rating ${signedRating(match.delta)}`,
+    `Duna Rating ${signedRating(match.delta)}`,
   ]
     .filter(Boolean)
     .join(". ");

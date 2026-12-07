@@ -38,11 +38,11 @@ These rules apply to everyone who uses Duna, including Organizations and their A
 - No sharing someone's private information (such as address, phone or health data) without permission.
 - No impersonation of a person, club or Duna.
 
-## 4. Fair results and Sand Rating
+## 4. Fair results and Duna Rating
 
 - Enter only results that happened, with the players who played.
 - Do not play under another person's account, or let someone play under yours.
-- Do not arrange results, throw matches, or create fake matches or accounts to change a Sand Rating or ranking.
+- Do not arrange results, throw matches, or create fake matches or accounts to change a Duna Rating or ranking.
 - Do not misstate your age, division or eligibility.
 - Report a wrong result through the app; do not edit results you are not authorized to edit.
 

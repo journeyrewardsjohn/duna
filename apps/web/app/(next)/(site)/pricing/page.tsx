@@ -98,11 +98,11 @@ function faqs(): readonly Faq[] {
   return [
     {
       question: "Is Duna free for players?",
-      answer: `Yes. Finding games, booking, keeping score and your Sand Rating are free. Card payments for bookings carry a ${feeFacts.serviceFee} Duna service fee, shown with the total before you pay, unless you have Duna Premium.`,
+      answer: `Yes. Finding games, booking, keeping score and your Duna Rating are free. Card payments for bookings carry a ${feeFacts.serviceFee} Duna service fee, shown with the total before you pay, unless you have Duna Premium.`,
     },
     {
       question: "What does Duna Premium add?",
-      answer: `No service fee on eligible bookings, more uploaded video and live hours each month, and your full Sand Rating history. Premium is ${feeFacts.premiumMonthly} a month or ${feeFacts.premiumYearly} a year; Premium+ is ${feeFacts.premiumPlusMonthly} a month or ${feeFacts.premiumPlusYearly} a year. It renews until you cancel, and you can cancel online at any time.`,
+      answer: `No service fee on eligible bookings, more uploaded video and live hours each month, and your full Duna Rating history. Premium is ${feeFacts.premiumMonthly} a month or ${feeFacts.premiumYearly} a year; Premium+ is ${feeFacts.premiumPlusMonthly} a month or ${feeFacts.premiumPlusYearly} a year. It renews until you cancel, and you can cancel online at any time.`,
     },
     {
       question: "Can a solo coach use the Free plan?",

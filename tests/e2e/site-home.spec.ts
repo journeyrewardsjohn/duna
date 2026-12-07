@@ -241,7 +241,7 @@ test.describe("Home page and site shell", () => {
       "For coaches",
       "Pricing",
       "Add a score",
-      "Sand Rating",
+      "Duna Rating",
       "Pro Tour",
       "Get the app",
     ]) {

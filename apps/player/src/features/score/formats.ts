@@ -72,8 +72,8 @@ export function describeFormat(format: MatchFormat): string {
   return `${sets}: ${targets} · ${winBy}${caps}`;
 }
 
-/** Only competitive two-on-two matches move a Sand Rating (rating engine). */
-export function movesSandRating(input: {
+/** Only competitive two-on-two matches move a Duna Rating (rating engine). */
+export function movesDunaRating(input: {
   readonly teamSize: number;
   readonly matchType: MatchType;
 }): boolean {

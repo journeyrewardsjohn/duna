@@ -235,13 +235,13 @@ export const ROUTES = {
   // Improve: rating, film, health, training and the player profile.
   performance: route(
     "improve",
-    "Sand Rating",
+    "Duna Rating",
     "rating",
     "Your rating, recent matches and what counts",
     { legacy: false },
   ),
   // Performance in depth (M-TOUR): form, partners, upsets and every rated
-  // match, reached from the Sand Rating home.
+  // match, reached from the Duna Rating home.
   insights: route(
     "improve",
     "Performance in depth",
@@ -391,7 +391,7 @@ export const TABS: readonly TabDefinition[] = [
     systemImage: "chart.line.uptrend.xyaxis",
     icon: "improve",
     defaultRoute: "performance",
-    summary: "Sand Rating, film, health and training",
+    summary: "Duna Rating, film, health and training",
   },
   {
     key: "connect",

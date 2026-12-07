@@ -48,7 +48,7 @@ const match = {
     teamA: 66,
     teamB: 34,
     favorite: "A" as const,
-    basis: "SandRating" as const,
+    basis: "DunaRating" as const,
   },
   communityPrediction: {
     total: 3,

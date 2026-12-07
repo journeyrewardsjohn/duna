@@ -30,7 +30,7 @@ export function TrendLine({
   compact = false,
 }: {
   readonly points: readonly TrendPoint[];
-  /** What the line measures ("Sand Rating", "Aces per set"). */
+  /** What the line measures ("Duna Rating", "Aces per set"). */
   readonly name: string;
   readonly digits?: number;
   readonly suffix?: string;

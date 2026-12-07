@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Profile" };
 
 /**
  * Profile (`/app/profile`, P-WEB-1): who I am as other players see me, the
- * Sand Rating with the provisional rule, who can see me with the public
+ * Duna Rating with the provisional rule, who can see me with the public
  * preview, clubs and cards (to the wallet) and family with consent states.
  */
 export default async function ProfilePage() {

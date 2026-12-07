@@ -62,7 +62,7 @@ const examples: GalleryExample[] = [
             Matches
           </Chip>
           <Chip kind="metric" sun value="4.2">
-            Sand Rating
+            Duna Rating
           </Chip>
           <Badge label="unread messages">3</Badge>
           <Badge dot label="New activity" tone="live" />

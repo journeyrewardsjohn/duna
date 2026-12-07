@@ -450,7 +450,7 @@ describe("court booking flow: start an open match", () => {
     ).toBeUndefined();
   });
 
-  it("reads an optional Sand Rating range and says what is wrong with one", () => {
+  it("reads an optional Duna Rating range and says what is wrong with one", () => {
     expect(ratingRange({ ratingMinimum: "", ratingMaximum: "" })).toEqual({
       ok: true,
     });
@@ -469,7 +469,7 @@ describe("court booking flow: start an open match", () => {
     ).toMatchObject({ ok: false, field: "maximum" });
     const upsideDown = ratingRange({ ratingMinimum: "5", ratingMaximum: "4" });
     expect(upsideDown).toMatchObject({ ok: false, field: "maximum" });
-    expect(upsideDown.ok ? "" : upsideDown.message).toContain("Sand Rating");
+    expect(upsideDown.ok ? "" : upsideDown.message).toContain("Duna Rating");
   });
 
   it("sends the place price the host saw, the choices and its own key", () => {

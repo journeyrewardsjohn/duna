@@ -644,7 +644,7 @@ export function SandDataPanel({
               This is an exception desk, not a manual review of every imported
               match. The system collects source evidence, checks identity,
               score, and duplicates automatically, then asks for a decision only
-              when a record can affect a player’s Sand Rating.
+              when a record can affect a player’s Duna Rating.
             </p>
             <ol>
               <li>
@@ -672,7 +672,7 @@ export function SandDataPanel({
                 <div>
                   <strong>Accept or exclude credible match evidence</strong>
                   <small>
-                    Accepted evidence is allowed to update Sand Rating.
+                    Accepted evidence is allowed to update Duna Rating.
                   </small>
                 </div>
                 <a href="/admin/sand-data?tool=reviews">Open reviews</a>
@@ -729,7 +729,7 @@ export function SandDataPanel({
             </header>
             <p>
               Only complete, mapped matches appear here. Approving one admits
-              its evidence to Sand Rating; excluding or rejecting it keeps the
+              its evidence to Duna Rating; excluding or rejecting it keeps the
               evidence without changing a player’s rating. Send incomplete
               identities to Player mapping instead.
             </p>
@@ -771,7 +771,7 @@ export function SandDataPanel({
             </header>
             <p>
               These are appeals about evidence already visible to players. A
-              flagged match is held out of Sand Rating while you confirm the
+              flagged match is held out of Duna Rating while you confirm the
               evidence or restore it with a recorded resolution.
             </p>
             <div>
@@ -1510,7 +1510,7 @@ function PlayerMergeReview({
                 cancel {preview.impact.duplicateCanonicalMatches} duplicate
                 rated match
                 {preview.impact.duplicateCanonicalMatches === 1 ? "" : "es"},
-                and replay the Sand Rating projection chronologically.
+                and replay the Duna Rating projection chronologically.
               </p>
             </div>
           </section>
@@ -1707,7 +1707,7 @@ export function PlayerMappingPanel({
               </header>
               <dl>
                 <div>
-                  <dt>Sand Rating</dt>
+                  <dt>Duna Rating</dt>
                   <dd>{selectedPlayer.rating.display.toFixed(2)}</dd>
                 </div>
                 <div>
@@ -1867,7 +1867,7 @@ function RatingConfigurationForm() {
   return (
     <form action={action}>
       <Field label="Configuration name">
-        <Input defaultValue="Duna Sand Rating" name="name" required />
+        <Input defaultValue="Duna Rating" name="name" required />
       </Field>
       <Field label="Parameters">
         <Textarea
@@ -1974,14 +1974,14 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
               ? "—"
               : data.truVolleyBenchmark.meanAbsoluteDifference.toFixed(2)}
           </span>
-          <span>Sand Rating vs TruVolley</span>
+          <span>Duna Rating vs TruVolley</span>
         </article>
       </section>
       <section className="adm-card">
         <header className="adm-card__head">
           <div>
             <span className="td-meta">Private benchmark</span>
-            <h2>Where Sand Rating differs</h2>
+            <h2>Where Duna Rating differs</h2>
           </div>
           <Chip>super-admin only</Chip>
         </header>
@@ -1996,16 +1996,16 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
                 <strong>{player.playerName}</strong>
                 <small>{player.matches ?? 0} source matches</small>
               </span>
-              <span>Sand {player.sandRating.toFixed(2)}</span>
+              <span>Duna {player.dunaRating.toFixed(2)}</span>
               <span>TruVolley {player.truVolleyRating.toFixed(2)}</span>
               <Chip
                 tone={
-                  Math.abs(player.sandRating - player.truVolleyRating) >= 0.75
+                  Math.abs(player.dunaRating - player.truVolleyRating) >= 0.75
                     ? "warning"
                     : "neutral"
                 }
               >
-                {(player.sandRating - player.truVolleyRating).toFixed(2)}
+                {(player.dunaRating - player.truVolleyRating).toFixed(2)}
               </Chip>
             </article>
           ))}

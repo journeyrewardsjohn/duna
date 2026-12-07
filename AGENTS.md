@@ -144,7 +144,7 @@ are checkable; the essentials:
   status, taxonomy, identity, and metrics as undifferentiated badges.
 - Do not render misleading empty data such as `0/0`, `0–0`, undifferentiated
   `50% / 50%`, or podium treatment before competition has begun.
-- “Sand Rating” is always two words in user-facing copy.
+- “Duna Rating” is always two words in user-facing copy.
 - `pnpm verify:design-system` enforces the contract through per-surface files
   in `scripts/design-contracts/`. Add the paths of a rebuilt screen to that
   file's `migrated` list so the Tideline guard protects them. Legacy styles

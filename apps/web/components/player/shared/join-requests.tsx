@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Requests to join a match outside its Sand Rating range: a card per
+ * Requests to join a match outside its Duna Rating range: a card per
  * request with the server's tally and Approve / Decline for those who may
  * decide; for the person who asked, the state of their request (approved is
  * a moment, then straight on to booking; declined is kind, with other games
@@ -106,7 +106,7 @@ export function JoinRequestCard({
             {request.requester.junior ? " · Junior" : ""}
           </b>
           <span className="sb-quiet td-num">
-            Sand Rating {request.rating.toFixed(1)}
+            Duna Rating {request.rating.toFixed(1)}
             {range ? ` · this match is ${range}` : ""}
             {showMatch ? ` · ${request.matchTitle}` : ""}
           </span>
@@ -187,7 +187,7 @@ function OwnRequest({
     return (
       <Card className="sb-request" data-testid="join-request-declined">
         <p className="sb-next">
-          Not this time. The players kept {match} inside its Sand Rating range,
+          Not this time. The players kept {match} inside its Duna Rating range,
           and that is no reflection on you.
         </p>
         <div className="sb-actions">
@@ -216,7 +216,7 @@ function OwnRequest({
 }
 
 /**
- * "Request to join", offered when the server refused a join for Sand Rating
+ * "Request to join", offered when the server refused a join for Duna Rating
  * and said a request is possible. One optional short note.
  */
 export function RequestToJoin({

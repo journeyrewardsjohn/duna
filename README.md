@@ -4,7 +4,7 @@
 
 Duna is a two-sided beach-volleyball platform:
 
-- **Duna** gives players and parents identity, Sand Rating, discovery, pickup,
+- **Duna** gives players and parents identity, Duna Rating, discovery, pickup,
   match recording, event entry, community, health, video, and wallet
   experiences.
 - **Duna Pro** and **Duna HQ** give coaches, clubs, facilities, leagues, and
@@ -47,7 +47,7 @@ The complete documentation index is in [`docs/README.md`](docs/README.md).
 | `packages/api`              | Typed procedures, authorization, audit, workflows, provider adapters           | [Shared platform](docs/surfaces/PLATFORM.md)                         |
 | `packages/db`               | Drizzle schema, forward-only migrations, Neon clients                          | [Shared platform](docs/surfaces/PLATFORM.md)                         |
 | `packages/core`             | Shared domain contracts, eligibility, ledger, i18n, demo fixtures              | [Shared platform](docs/surfaces/PLATFORM.md)                         |
-| `packages/rating`           | Pure Sand Rating engine                                                        | [Shared platform](docs/surfaces/PLATFORM.md)                         |
+| `packages/rating`           | Pure Duna Rating engine                                                        | [Shared platform](docs/surfaces/PLATFORM.md)                         |
 | `packages/league-engine`    | Pure scoring, standings, and bracket engine                                    | [Shared platform](docs/surfaces/PLATFORM.md)                         |
 | `packages/scheduling`       | Pure availability and tournament schedulers                                    | [Shared platform](docs/surfaces/PLATFORM.md)                         |
 | `packages/pricing`          | Pure fee engine using integer minor units                                      | [Shared platform](docs/surfaces/PLATFORM.md)                         |

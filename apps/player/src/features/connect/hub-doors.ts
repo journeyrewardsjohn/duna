@@ -1,6 +1,6 @@
 /**
  * The doors on the Improve and Connect roots (M-P7, M-LOOK): every route
- * Improve lists, except the Sand Rating (the band's hero), with its Tideline
+ * Improve lists, except the Duna Rating (the band's hero), with its Tideline
  * icon and one line; and the one live fact a door may carry. Pure, so
  * `hub-doors.test.ts` proves no listed destination goes missing and no fact
  * is invented.

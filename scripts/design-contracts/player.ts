@@ -128,7 +128,7 @@ export const player: SurfaceContract = {
         "<EmptyState",
       ],
       message:
-        "Player Home shows Next up, conditions, the two-ring Sand Rating and Ask Duna with the Crest mark, with loading, empty, error and offline states",
+        "Player Home shows Next up, conditions, the two-ring Duna Rating and Ask Duna with the Crest mark, with loading, empty, error and offline states",
     },
     {
       kind: "includes",

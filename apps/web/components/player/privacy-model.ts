@@ -21,7 +21,7 @@ export const VISIBILITY_CHOICES: readonly VisibilityChoice[] = [
     value: "public",
     label: "Public",
     sentence:
-      "Anyone can open your profile page: your name, handle, home area and Sand Rating, and matches where every player is public.",
+      "Anyone can open your profile page: your name, handle, home area and Duna Rating, and matches where every player is public.",
   },
   {
     value: "members",
@@ -100,8 +100,8 @@ export function publicPreview(input: {
       "Your name, handle and photo",
       "Your home area",
       input.ratingProvisional
-        ? "Your Sand Rating, once it is no longer provisional"
-        : "Your Sand Rating",
+        ? "Your Duna Rating, once it is no longer provisional"
+        : "Your Duna Rating",
       "Matches where every player is public",
     ],
     hidden,

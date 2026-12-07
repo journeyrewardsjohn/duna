@@ -1110,9 +1110,9 @@ const eventDraftDivisionSchema = z
     }),
     seeding: z.enum([
       "first-come",
-      "sand-rating-score",
-      "sand-rating-best-8",
-      "sand-rating-ttm",
+      "duna-rating-score",
+      "duna-rating-best-8",
+      "duna-rating-ttm",
       "manual",
     ]),
   })
@@ -9117,7 +9117,7 @@ const operatorRouter = router({
               homeMarket: z.string().optional(),
               isMinor: z.boolean(),
               roles: z.array(z.enum(["player", "member", "parent"])).readonly(),
-              sandRating: z.number().optional(),
+              dunaRating: z.number().optional(),
             }),
           )
           .readonly(),

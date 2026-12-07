@@ -45,9 +45,9 @@ const movedPublicPages: Readonly<Record<string, string>> = {
   // The player landing page is the home page now.
   "/players": "/",
   "/players.md": "/index.md",
-  // The method is a section of the Sand Rating page.
-  "/methodology": "/sand-rating#method",
-  "/methodology.md": "/sand-rating.md",
+  // The method is a section of the Duna Rating page.
+  "/methodology": "/duna-rating#method",
+  "/methodology.md": "/duna-rating.md",
   // The features hub is the clubs page's "What Duna runs".
   "/run-your-club/features": "/run-your-club#features",
   "/run-your-club/features.md": "/run-your-club.md",
@@ -61,6 +61,15 @@ const movedPublicPages: Readonly<Record<string, string>> = {
   "/apps/apple-watch.md": "/apps.md",
 };
 
+/**
+ * Renamed public addresses, each with its Markdown companion. 308, query
+ * string kept. "Sand Rating" became "Duna Rating".
+ */
+const renamedPublicPages: Readonly<Record<string, string>> = {
+  "/sand-rating": "/duna-rating",
+  "/sand-rating.md": "/duna-rating.md",
+};
+
 async function routeProxy(request: NextRequest): Promise<NextResponse> {
   // Route handlers that resolve their own actor would run as the real person
   // behind a view-as frame: refused while the cookie is present.
@@ -69,6 +78,12 @@ async function routeProxy(request: NextRequest): Promise<NextResponse> {
     !viewAsApiAllowed(request.nextUrl.pathname, request.method)
   ) {
     return NextResponse.json(VIEW_AS_API_REFUSAL, { status: 403 });
+  }
+  const renamed = renamedPublicPages[request.nextUrl.pathname];
+  if (renamed) {
+    const destination = request.nextUrl.clone();
+    destination.pathname = renamed;
+    return NextResponse.redirect(destination, 308);
   }
   const moved = movedPublicPages[request.nextUrl.pathname];
   if (moved) {

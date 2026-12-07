@@ -425,7 +425,7 @@ export function previewWords(
         : []),
       ...(preview.ratingAlreadyApplied
         ? [
-            "Sand Rating already moved on the earlier result. It is not reversed.",
+            "Duna Rating already moved on the earlier result. It is not reversed.",
           ]
         : []),
       ...(preview.downstream.length === 0 && preview.blocked.length === 0

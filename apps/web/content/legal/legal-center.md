@@ -18,7 +18,7 @@ lastUpdated: "2026-11-27"
 
 ## For players and families
 
-**[Terms of Service](/legal/terms).** The main agreement for anyone who uses Duna to play, book, follow or manage a family. It explains accounts and ages, Duna's role as a platform, bookings, Sand Rating, your content, AI features, risk, liability and how disputes are resolved.
+**[Terms of Service](/legal/terms).** The main agreement for anyone who uses Duna to play, book, follow or manage a family. It explains accounts and ages, Duna's role as a platform, bookings, Duna Rating, your content, AI features, risk, liability and how disputes are resolved.
 
 **[Guardian and Youth Terms](/legal/guardians-and-youth).** What parents and guardians agree to, what players under 18 can do at each age, and how messages, video, health data and consent work for juniors.
 
