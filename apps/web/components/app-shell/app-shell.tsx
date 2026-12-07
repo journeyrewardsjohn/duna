@@ -141,9 +141,13 @@ export function AppShell({
     setAskRequest((current) => (current?.id === id ? undefined : current));
   }, []);
 
+  // Ask Duna answers as the signed-in person: not while viewing as a demo
+  // member (the server refuses it too).
+  const askAvailable = signedIn && !session.viewAs;
+
   // Cmd/Ctrl J opens and closes Ask Duna anywhere in the app.
   useEffect(() => {
-    if (!signedIn) return;
+    if (!askAvailable) return;
     const shortcut = (event: KeyboardEvent) => {
       if (
         (event.metaKey || event.ctrlKey) &&
@@ -156,7 +160,7 @@ export function AppShell({
     };
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [signedIn]);
+  }, [askAvailable]);
 
   // Menus close when the page changes.
   useEffect(() => {
@@ -296,7 +300,7 @@ export function AppShell({
                     triggerLabel="Search"
                   />
                   {messagesButton}
-                  {askButton}
+                  {askAvailable ? askButton : null}
                   <span className="aps-top__person">
                     <PersonMenu placement="top" session={session} />
                   </span>
@@ -343,6 +347,7 @@ export function AppShell({
       {signedIn ? (
         <>
           <AskDunaSheet
+            demo={!askAvailable}
             onOpenChange={setAskOpen}
             onRequestHandled={handled}
             open={askOpen}

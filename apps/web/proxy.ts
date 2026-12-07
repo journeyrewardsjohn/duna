@@ -4,6 +4,7 @@ import { REQUEST_ID_HEADER, resolveEdgeRequestId } from "@duna/observability";
 import { NextRequest, NextResponse } from "next/server";
 import { VIEW_AS_COOKIE } from "@duna/api/demo-view-as-cookie";
 import { DUNA_HQ_URL } from "@/lib/site-urls";
+import { VIEW_AS_API_REFUSAL, viewAsApiAllowed } from "@/lib/view-as-api";
 import {
   isStreamPage,
   streamFramePolicy,
@@ -61,6 +62,14 @@ const movedPublicPages: Readonly<Record<string, string>> = {
 };
 
 async function routeProxy(request: NextRequest): Promise<NextResponse> {
+  // Route handlers that resolve their own actor would run as the real person
+  // behind a view-as frame: refused while the cookie is present.
+  if (
+    isViewingAs(request) &&
+    !viewAsApiAllowed(request.nextUrl.pathname, request.method)
+  ) {
+    return NextResponse.json(VIEW_AS_API_REFUSAL, { status: 403 });
+  }
   const moved = movedPublicPages[request.nextUrl.pathname];
   if (moved) {
     const destination = request.nextUrl.clone();

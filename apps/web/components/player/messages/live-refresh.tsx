@@ -9,6 +9,7 @@
 import { createCursorSyncEngine } from "@duna/messaging-client/delivery";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect } from "react";
+import { useAppShell } from "@/components/app-shell/shell-context";
 
 export function MessagingLiveRefresh({
   conversationId,
@@ -16,8 +17,12 @@ export function MessagingLiveRefresh({
   readonly conversationId?: string;
 }) {
   const router = useRouter();
+  // Viewing as a demo member: HQ's preview refresh keeps the page current,
+  // and the messaging routes are refused for a view-as browser.
+  const viewingAs = Boolean(useAppShell().session.viewAs);
 
   useEffect(() => {
+    if (viewingAs) return;
     let disposed = false;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
@@ -52,7 +57,7 @@ export function MessagingLiveRefresh({
       engine.disconnect();
       if (refreshTimer) clearTimeout(refreshTimer);
     };
-  }, [conversationId, router]);
+  }, [conversationId, router, viewingAs]);
 
   return null;
 }

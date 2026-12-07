@@ -65,7 +65,10 @@ export function AskDunaSheet({
   pathname,
   request,
   onRequestHandled,
+  demo = false,
 }: {
+  /** Viewing as a demo member: Ask Duna is not available. */
+  readonly demo?: boolean;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly pathname: string;
@@ -81,7 +84,7 @@ export function AskDunaSheet({
 
   async function send(message: string) {
     const text = message.trim();
-    if (!text || pending) return;
+    if (!text || pending || demo) return;
     setPending(true);
     setFailure(null);
     const history = turns
@@ -150,7 +153,12 @@ export function AskDunaSheet({
         }
       >
         <div aria-live="polite" className="aps-ask__thread">
-          {turns.length === 0 && !failure ? (
+          {demo ? (
+            <p className="td-meta">
+              Not available in demo. Exit view-as to ask Duna as yourself.
+            </p>
+          ) : null}
+          {!demo && turns.length === 0 && !failure ? (
             <div className="aps-ask__starters">
               <p className="td-meta">Try one of these</p>
               {askDunaStarters.map((starter) => (
@@ -205,34 +213,36 @@ export function AskDunaSheet({
             />
           ) : null}
         </div>
-        <form className="aps-ask__composer" onSubmit={submit}>
-          <label className="td-sr" htmlFor="aps-ask-input">
-            Ask Duna
-          </label>
-          <Textarea
-            className="aps-ask__input"
-            id="aps-ask-input"
-            maxLength={2_000}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                void send(draft);
-              }
-            }}
-            placeholder="Ask about your games, bookings and clubs"
-            rows={2}
-            value={draft}
-          />
-          <Button
-            disabled={!draft.trim()}
-            loading={pending}
-            type="submit"
-            variant="primary"
-          >
-            Send
-          </Button>
-        </form>
+        {demo ? null : (
+          <form className="aps-ask__composer" onSubmit={submit}>
+            <label className="td-sr" htmlFor="aps-ask-input">
+              Ask Duna
+            </label>
+            <Textarea
+              className="aps-ask__input"
+              id="aps-ask-input"
+              maxLength={2_000}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void send(draft);
+                }
+              }}
+              placeholder="Ask about your games, bookings and clubs"
+              rows={2}
+              value={draft}
+            />
+            <Button
+              disabled={!draft.trim()}
+              loading={pending}
+              type="submit"
+              variant="primary"
+            >
+              Send
+            </Button>
+          </form>
+        )}
         <p className="td-meta aps-ask__foot">
           Duna never books, pays or sends for you.{" "}
           <a href="/app/settings#privacy">Your privacy settings</a>

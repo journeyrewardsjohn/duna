@@ -241,7 +241,9 @@ everyday UI. Celebrations are the exception the owner asked for:
   sharing, Premium, Duna+ and Pro, wallet top-ups, payouts); each allowed
   flow must name something in the demo club; no person id but the demo
   club's own people, no email or phone in a change. Sign-in pages exit
-  view-as first.
+  view-as first, and every `/api/*` route that resolves its own actor
+  (messaging, Duna AI, uploads, MCP, operator) is refused while the cookie
+  is present (`apps/web/lib/view-as-api.ts`); Ask Duna is hidden.
 - **Live preview.** After any change HQ makes in a demo club, it posts
   `duna-demo:refresh` to the preview (the web origin only); duna.coach accepts
   it only from the HQ origin and its parent frame, and re-reads the page.
