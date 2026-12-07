@@ -4,7 +4,7 @@
  * import. Rated twice, a single loss costs twice.
  *
  * Two rated matches are the same result when they have the same four
- * players and the same set scores (in either orientation) on the same
+ * players and the same set scores (in either orientation, in any order) on the same
  * occasion: within three days of each other, or in the same calendar year
  * when either date is a bare year (bvbinfo dates some matches 1 January).
  *
@@ -56,20 +56,21 @@ export function resultKey(input: {
   const a = [...input.teamA].sort().join("+");
   const b = [...input.teamB].sort().join("+");
   const flip = b < a;
+  // Sources disagree on set order now and then, so the sets are compared
+  // as a collection, not a sequence.
   const sets = input.sets
     .map((set) => (flip ? `${set.b}-${set.a}` : `${set.a}-${set.b}`))
+    .sort()
     .join(",");
   return `${flip ? b : a}|${flip ? a : b}|${sets}`;
 }
 
-/** A date recorded as a bare year: midnight UTC on 1 January. */
+/**
+ * A date recorded as a bare year: 1 January, at any time of day. bvbinfo's
+ * year-only results are stored at noon UTC, so the time cannot be relied on.
+ */
 export function isBareYear(date: Date): boolean {
-  return (
-    date.getUTCMonth() === 0 &&
-    date.getUTCDate() === 1 &&
-    date.getUTCHours() === 0 &&
-    date.getUTCMinutes() === 0
-  );
+  return date.getUTCMonth() === 0 && date.getUTCDate() === 1;
 }
 
 export function sameOccasion(left: Date, right: Date): boolean {

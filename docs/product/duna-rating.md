@@ -140,8 +140,9 @@ The same match imported from more than one source (bvbinfo, the legacy
 archive, volleyball-life), or created twice by one import, is rated once
 (`services/duna-rating/duplicates.ts`). Two rated matches are the same result
 when they have the same four players and the same set scores, in either
-orientation, on the same occasion: within three days, or in the same calendar
-year when either date is a bare year (bvbinfo dates some matches 1 January).
+orientation and in any order, on the same occasion: within three days, or in
+the same calendar year when either date is a bare year (bvbinfo dates some
+matches 1 January, stored at noon UTC, so the time of day is ignored).
 The one kept is the match its import record points at, then an exact date
 over a bare year, then the source (tour feeds, bvbinfo, volleyball-life, the
 legacy archive), then the earliest. The others leave the rating

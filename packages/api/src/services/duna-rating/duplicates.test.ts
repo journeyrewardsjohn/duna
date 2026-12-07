@@ -20,8 +20,9 @@ const result = (
 describe("duplicate results", () => {
   it("keeps one of the same match from two sources, the exact-dated one", () => {
     const groups = findDuplicateResults([
-      // bvbinfo records a bare year; the archive the real day, sides swapped.
-      result("bvbinfo", "2022-01-01T00:00:00Z", {
+      // bvbinfo records a bare year (stored at noon); the archive the real
+      // day, sides swapped and the first two sets the other way round.
+      result("bvbinfo", "2022-01-01T12:00:00Z", {
         importedMatchId: "i1",
         source: "bvbinfo",
       }),
@@ -31,8 +32,8 @@ describe("duplicate results", () => {
         teamA: ["p4", "p3"],
         teamB: ["p2", "p1"],
         sets: [
-          { a: 17, b: 21 },
           { a: 16, b: 21 },
+          { a: 17, b: 21 },
         ],
       }),
       // The same import approved twice: a match with no import record.
