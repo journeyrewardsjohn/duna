@@ -10,6 +10,7 @@ import {
   leagueRegistrations,
   leagueSeasons,
   organizations,
+  sessions,
 } from "@duna/db";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import type { ApiActor } from "../../context";
@@ -270,4 +271,27 @@ export async function myLeagueSeason(
           }))
       : [],
   };
+}
+
+/**
+ * Where a retired single-session league's event page goes now: the season
+ * migration 0146 made from it (docs/product/leagues.md).
+ */
+export async function seasonForLegacyEvent(sessionSlug: string) {
+  const [row] = await getReadOnlyDatabase()
+    .select({
+      organizationSlug: organizations.slug,
+      seasonSlug: leagueSeasons.slug,
+    })
+    .from(leagueSeasons)
+    .innerJoin(sessions, eq(sessions.id, leagueSeasons.legacySessionId))
+    .innerJoin(
+      organizations,
+      eq(organizations.id, leagueSeasons.organizationId),
+    )
+    .where(
+      and(eq(sessions.slug, sessionSlug), ne(leagueSeasons.status, "draft")),
+    )
+    .limit(1);
+  return row ?? null;
 }

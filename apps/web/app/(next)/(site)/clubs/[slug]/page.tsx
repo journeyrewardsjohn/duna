@@ -1,5 +1,6 @@
 import "../../detail.css";
 import "../club.css";
+import "@/components/league/league.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -101,10 +102,16 @@ export default async function ClubRoute({
   }
   // The club's own lists: a demo club (left out of discovery) still shows
   // its events and venues on its own page.
-  const [events, coaches, venues] = await Promise.all([
+  const [events, coaches, venues, leagues] = await Promise.all([
     caller.public.events({ organizationSlug: slug }).catch(() => []),
     caller.public.coaches({ organizationSlug: slug }).catch(() => []),
     caller.public.venues({ organizationSlug: slug }).catch(() => []),
+    caller.public.leagues
+      .clubSeasons({ organizationSlug: slug })
+      .then((result) =>
+        result.seasons.filter((season) => season.status !== "cancelled"),
+      )
+      .catch(() => []),
   ]);
   const now = context.now;
   // Without a storefront (not set up, or it failed) the page still shows the
@@ -166,6 +173,7 @@ export default async function ClubRoute({
         }
         coaches={coaches}
         events={events}
+        leagues={leagues}
         nearbyHref={nearbyHref}
         now={now}
         openNow={openNow}

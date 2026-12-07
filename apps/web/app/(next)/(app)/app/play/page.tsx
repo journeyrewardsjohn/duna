@@ -1,4 +1,5 @@
 import "@/components/player/player.css";
+import "@/components/league/league.css";
 
 import { Button } from "@duna/ui/tideline";
 import type { Metadata } from "next";
@@ -7,6 +8,8 @@ import { PlayView } from "@/components/player/play/play-view";
 import { SharedBookingList } from "@/components/player/shared/shared-booking-card";
 import { UpdatesList } from "@/components/player/shared/updates-list";
 import { ReadFailed } from "@/components/player/states";
+import { MyLeagueStrip } from "@/components/league/my-league-strip";
+import { getServerCaller } from "@/lib/api";
 
 export const metadata: Metadata = { title: "Plans" };
 
@@ -34,6 +37,15 @@ export default async function PlayPage() {
     loaded.value;
   const acting = session.actingFor;
   const count = agenda.count;
+  // Leagues are the signed-in person's own; a part that fails alone.
+  const leagues = acting
+    ? []
+    : await (
+        await getServerCaller()
+      ).player.leagues
+        .mySeasons()
+        .then((result) => result.seasons)
+        .catch(() => []);
   return (
     <div className="pp">
       <header className="pp-head">
@@ -58,6 +70,7 @@ export default async function PlayPage() {
           )}
         </div>
       </header>
+      <MyLeagueStrip seasons={leagues} />
       <SharedBookingList bookings={sharedBookings} />
       <UpdatesList notices={sharedNotices} />
       <PlayView

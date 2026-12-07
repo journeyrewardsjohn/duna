@@ -1,0 +1,223 @@
+/*
+ * League seasons on duna.coach (`lgw-*`): a club's season page and "my
+ * league". Imported by those pages only. Tokens only (`--td-*`), in the
+ * `site` layer. The live colour appears only on a season in play.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer site {
+  .td {
+    .lgw {
+      display: grid;
+      gap: var(--td-space-6);
+      min-width: 0;
+      padding-block: clamp(20px, 3vw, 40px);
+    }
+
+    .lgw-head {
+      display: grid;
+      justify-items: start;
+      gap: var(--td-space-3);
+    }
+
+    .lgw-title {
+      margin: 0;
+    }
+
+    .lgw-eyebrow {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .lgw-eyebrow a {
+      color: inherit;
+    }
+
+    .lgw-columns {
+      display: grid;
+      gap: var(--td-space-6);
+      grid-template-columns: minmax(0, 1fr);
+
+      @media (min-width: 1024px) {
+        grid-template-columns: minmax(0, 1fr) 22rem;
+        align-items: start;
+      }
+    }
+
+    .lgw-rail {
+      display: grid;
+      gap: var(--td-space-4);
+      padding: var(--td-space-5);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+
+      @media (min-width: 1024px) {
+        position: sticky;
+        inset-block-start: var(--td-space-6);
+      }
+    }
+
+    .lgw-stack,
+    .lgw-section,
+    .lgw-join {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
+    .lgw-h2 {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-20);
+    }
+
+    .lgw-lead {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-body);
+    }
+
+    .lgw-quiet {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .lgw-facts {
+      display: grid;
+      grid-template-columns: minmax(6rem, max-content) 1fr;
+      gap: var(--td-space-2) var(--td-space-4);
+      margin: 0;
+      font: var(--td-type-body);
+    }
+
+    .lgw-facts dt {
+      color: var(--td-text-2);
+    }
+
+    .lgw-facts dd {
+      margin: 0;
+    }
+
+    .lgw-weeks,
+    .lgw-fixtures,
+    .lgw-teams,
+    .lgw-cards {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .lgw-weeks {
+      gap: var(--td-space-5);
+    }
+
+    .lgw-week {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .lgw-week__title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+      margin: 0;
+      font: var(--td-type-label);
+    }
+
+    .lgw-fixture {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2) var(--td-space-3);
+      min-height: 48px;
+      padding: var(--td-space-2) var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface);
+    }
+
+    .lgw-fixture[data-mine] {
+      border-color: var(--td-text);
+    }
+
+    .lgw-fixture--quiet {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .lgw-fixture__teams {
+      flex: 1 1 14rem;
+      font: var(--td-type-label);
+    }
+
+    .lgw-fixture__meta {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lgw-card {
+      display: grid;
+      gap: var(--td-space-1);
+      justify-items: start;
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+    }
+
+    .lgw-card__name {
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .lgw-code {
+      font-family: var(--td-font-mono);
+      letter-spacing: 0.08em;
+    }
+
+    .lgw-table {
+      inline-size: 100%;
+      border-collapse: collapse;
+      font: var(--td-type-body);
+    }
+
+    .lgw-table caption {
+      padding-block-end: var(--td-space-2);
+      font: var(--td-type-label);
+      text-align: start;
+    }
+
+    .lgw-table th,
+    .lgw-table td {
+      padding: var(--td-space-2) var(--td-space-3);
+      border-block-start: 1px solid var(--td-line);
+      text-align: start;
+    }
+
+    .lgw-table thead th {
+      border-block-start: 0;
+      color: var(--td-text-3);
+      font: var(--td-type-micro);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .lgw-table tr[data-mine] th {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .lgw-num {
+      font-family: var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+  }
+}

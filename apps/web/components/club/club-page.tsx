@@ -1,5 +1,6 @@
 import type {
   EventSummary,
+  LeagueSeasonSummary,
   PublicCoach,
   PublicOrganizationStorefront,
 } from "@duna/api";
@@ -50,6 +51,7 @@ import {
   type Door,
   type Offering,
 } from "./offers";
+import { LeagueRows } from "../league/league-rows";
 import { addressLine, ClubWords, PlaceMap, SessionList } from "./parts";
 import type { ClubThemeView } from "./theme";
 import { actionHref } from "./viewer";
@@ -69,6 +71,8 @@ export interface ClubPageProps {
   readonly nearbyHref?: string;
   /** The catalog could not be read (its reference is shown). */
   readonly catalogError?: string;
+  /** The club's league seasons (not drafts or cancelled ones). */
+  readonly leagues?: readonly LeagueSeasonSummary[];
 }
 
 const productHref = (slug: string, item: Pick<Offering, "slug">) =>
@@ -139,6 +143,7 @@ export function ClubPage({
   catalogError,
   openNow = {},
   nearbyHref,
+  leagues = [],
 }: ClubPageProps) {
   const name = theme.displayName ?? storefront.name;
   const slug = storefront.slug;
@@ -481,6 +486,11 @@ export function ClubPage({
       ) : null}
 
       {/* ---------- What the club offers ---------- */}
+      {leagues.length ? (
+        <DetailSection id="leagues" title="Leagues">
+          <LeagueRows leagues={leagues} slug={slug} />
+        </DetailSection>
+      ) : null}
       {play.length ? (
         <DetailSection id="play" title="Open play and pickup">
           <OfferingRows clubName={name} items={play} now={now} slug={slug} />

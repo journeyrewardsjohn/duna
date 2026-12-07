@@ -35,6 +35,8 @@ export const web: SurfaceContract = {
     "apps/web/components/discover/",
     // Play, results, profile and settings for players (P-WEB-1).
     "apps/web/components/player/",
+    // League seasons: a club's season page and "my league".
+    "apps/web/components/league/",
     // Duna Connect: the club-themed hosted steps (CONNECT).
     "apps/web/components/connect/",
   ],
