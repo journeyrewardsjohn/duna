@@ -52,7 +52,10 @@ export const demoRepository = {
           isLiveDemoClassic({ slug })
           ? withEventLifecycle(liveDemoClassicSummary())
           : undefined),
-    venues: () => demoVenues,
+    venues: (organizationId?: string) =>
+      organizationId
+        ? demoVenues.filter((venue) => venue.organizationId === organizationId)
+        : demoVenues,
     players: (limit: number) => demoPeople.slice(0, limit),
     playerByHandle: (handle: string) =>
       demoPeople.find((person) => person.handle === handle),

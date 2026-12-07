@@ -339,6 +339,34 @@
       margin: 0;
     }
 
+    /* The demo club: its entry in the account menu, the banner across HQ
+       while it is open (Dune, the warm signal) and its "building" state. */
+    .hqs-account__demo {
+      display: grid;
+      gap: var(--td-space-2);
+      margin-block-end: var(--td-space-4);
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .td-notice.hqs-demo {
+      margin-block-end: var(--td-space-4);
+      background: var(--td-energy-wash);
+
+      .td-notice__icon {
+        color: var(--td-energy-ink);
+      }
+    }
+
+    .hqs-demo__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      align-items: center;
+    }
+
     /* Collapsed (a choice, or the tablet default): icons only, centred. */
     @container hqs-side (max-width: 120px) {
       .hqs-brand {

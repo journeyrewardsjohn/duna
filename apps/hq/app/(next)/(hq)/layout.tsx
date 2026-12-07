@@ -6,6 +6,8 @@ import "@/components/check-in/check-in.css";
 
 // The shell reads the session and the person's sidebar choice per request.
 export const dynamic = "force-dynamic";
+// Opening or resetting the demo club builds it after the response.
+export const maxDuration = 300;
 
 /** Every rebuilt operator screen renders inside the HQ shell. */
 export default function HqShellLayout({

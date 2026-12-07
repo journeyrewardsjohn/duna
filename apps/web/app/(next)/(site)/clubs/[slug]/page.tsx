@@ -99,10 +99,12 @@ export default async function ClubRoute({
     // Neither read worked: the site's error page, with the reference.
     throw new Error(`Club ${slug} did not load`);
   }
+  // The club's own lists: a demo club (left out of discovery) still shows
+  // its events and venues on its own page.
   const [events, coaches, venues] = await Promise.all([
-    caller.public.events().catch(() => []),
+    caller.public.events({ organizationSlug: slug }).catch(() => []),
     caller.public.coaches({ organizationSlug: slug }).catch(() => []),
-    caller.public.venues().catch(() => []),
+    caller.public.venues({ organizationSlug: slug }).catch(() => []),
   ]);
   const now = context.now;
   // Without a storefront (not set up, or it failed) the page still shows the

@@ -1,4 +1,7 @@
-import { hasDunaAiGatewayCredential } from "@duna/api";
+import {
+  DUNA_ORGANIZATION_CONTEXT_COOKIE,
+  hasDunaAiGatewayCredential,
+} from "@duna/api";
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import type { OrganizationSummary, PersonRole } from "@duna/core";
 import { log } from "@duna/observability";
@@ -141,7 +144,7 @@ export const getHqShellSession = cache(async (): Promise<ShellSession> => {
     (actor?.roles ?? []).some((role) =>
       (hqOperatorRoles as readonly string[]).includes(role),
     );
-  const [session, brand, workspaces] = await Promise.all([
+  const [session, brand, workspaces, demoClub, jar] = await Promise.all([
     getHqSession(),
     // The club's logos for the sidebar; without them it shows the monogram.
     operator
@@ -160,14 +163,35 @@ export const getHqShellSession = cache(async (): Promise<ShellSession> => {
           organizations: [],
           currentOrganizationId: undefined,
         }),
+    // The person's demo club (signed in, connected): for the switcher, the
+    // banner and the "Building your demo club" state.
+    actor && !actor.isDemo && isWorkOSAuthKitConfigured()
+      ? getServerCaller()
+          .then((caller) => caller.demo.status())
+          .catch(() => null)
+      : Promise.resolve(null),
+    cookies(),
   ]);
+  const selected = jar.get(DUNA_ORGANIZATION_CONTEXT_COOKIE)?.value;
+  const inDemo = Boolean(demoClub && selected === demoClub.organizationId);
   return {
     ...session,
     ...(session.organization && brand
       ? { brand: { color: brand.color, logos: brand.logos } }
       : {}),
     workspaces: workspaces.organizations,
-    currentWorkspaceId: workspaces.currentOrganizationId,
+    // In the demo club, the identity provider's organization is not current.
+    currentWorkspaceId: inDemo ? undefined : workspaces.currentOrganizationId,
+    ...(demoClub
+      ? {
+          demoClub: {
+            id: demoClub.organizationId,
+            name: demoClub.name,
+            state: demoClub.state,
+            current: inDemo,
+          },
+        }
+      : {}),
   };
 });
 

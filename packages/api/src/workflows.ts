@@ -2679,6 +2679,11 @@ export async function processWorkflowJobById(
       await sendMembershipRenewalReminder(claimed.payload, now);
     } else if (claimed.kind === "membership.policy-acknowledgment") {
       await sendMembershipPolicyAcknowledgment(claimed.payload, now);
+    } else if (claimed.kind === "demo.seed") {
+      // Demo clubs (../demo): build a club from empty. Loaded on demand: the
+      // seeder drives the whole router.
+      const { runDemoSeedJob } = await import("./demo/jobs");
+      await runDemoSeedJob(claimed.payload, now);
     } else if (claimed.kind === PREMIUM_DOUBLE_BILLING_JOB) {
       await resolvePremiumDoubleBilling(claimed.payload, now);
     } else {

@@ -54,6 +54,7 @@ import {
 } from "@duna/pricing";
 import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import {
+  isDemoOrganization,
   isDemoOrganizationRow,
   recordSimulatedDemoPayment,
 } from "./demo-workspaces";
@@ -2032,7 +2033,27 @@ export async function startCatalogCheckout(input: {
       currency: orderCurrency,
     };
   }
-  if (isDemoOrganizationRow(row.organization) && !heldForMembership) {
+  if (isDemoOrganizationRow(row.organization) && heldForMembership) {
+    // A demo club's purchase held for a membership: nothing to authorise.
+    // When the membership's simulated payment lands,
+    // `settleMembershipFollowOnOrders` settles this one the same way.
+    await database
+      .update(orders)
+      .set({ expiresAt: checkoutExpiresAt, updatedAt: input.now })
+      .where(eq(orders.id, orderId));
+    return {
+      mode: "awaiting-membership",
+      orderId,
+      orderStatus: "pending",
+      expiresAt: checkoutExpiresAt.toISOString(),
+      paymentMethod: "card",
+      quantity: input.quantity,
+      amountMinor,
+      creditsApplied: 0,
+      currency: orderCurrency,
+    };
+  }
+  if (isDemoOrganizationRow(row.organization)) {
     // A demo club never reaches Stripe: the order is paid by a simulated
     // payment and fulfilled exactly as a paid one.
     await recordSimulatedDemoPayment({
@@ -2755,7 +2776,26 @@ export async function settleMembershipFollowOnOrders(input: {
       await settled;
       continue;
     }
-    if (order.status === "pending") {
+    if (
+      order.status === "pending" &&
+      order.totalMinor > 0 &&
+      (await isDemoOrganization(order.organizationId))
+    ) {
+      // A demo club's held card purchase: paid by a simulated payment.
+      await recordSimulatedDemoPayment({
+        organizationId: order.organizationId,
+        buyerPersonId: order.buyerPersonId ?? fulfillment.personId,
+        currency: order.currency,
+        subtotalMinor: order.subtotalMinor,
+        feeTotalMinor: order.feeTotalMinor,
+        taxTotalMinor: order.taxTotalMinor,
+        totalMinor: order.totalMinor,
+        idempotencyKey: `demo:${order.id}`,
+        existingOrderId: order.id,
+        now: input.now,
+      });
+      await redeemPromoCodeForOrder(order.id, input.now);
+    } else if (order.status === "pending") {
       // Nothing to pay and no credits: a free purchase.
       await database
         .update(orders)

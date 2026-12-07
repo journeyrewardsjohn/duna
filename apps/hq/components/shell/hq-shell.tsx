@@ -7,6 +7,7 @@ import { PageHeader } from "./page-header";
 import { parseSidebarMode, SIDEBAR_STORAGE_KEY } from "./nav-state";
 import { inboxUnreadCount } from "../inbox/inbox-data";
 import { peopleCapabilitiesNow } from "../people/people-data";
+import { DemoBanner, DemoBuilding, OpenDemoClubButton } from "./demo-club";
 import { ShellFrame } from "./shell-frame";
 import type { ShellSession } from "./session-types";
 
@@ -39,9 +40,15 @@ export function NoHqAccess({ session }: { readonly session: ShellSession }) {
       <AccessDeniedState
         reason="not-staff"
         action={
-          <Button href={`${playerAppUrl}/app`} variant="secondary">
-            Open Duna
-          </Button>
+          <div className="hqs-demo__actions">
+            <Button href={`${playerAppUrl}/app`} variant="secondary">
+              Open Duna
+            </Button>
+            {/* Anyone signed in can try HQ on their own sample club. */}
+            {session.authConfigured && !session.demo ? (
+              <OpenDemoClubButton existing={Boolean(session.demoClub)} />
+            ) : null}
+          </div>
         }
         area="Duna HQ"
         grantedBy="an owner of your club to add you to the team"
@@ -96,6 +103,8 @@ export async function HqShell({ children }: { readonly children: ReactNode }) {
   const switched = peopleCapabilitiesNow();
   const canChangePeople =
     session.access === "operator" && hasScope(session, "members:write");
+  // The demo club, while it is the club on screen.
+  const demoClub = session.demoClub?.current ? session.demoClub : undefined;
   // `unread` is Inbox's count beside its nav item (the club's shared read
   // state).
   return (
@@ -108,8 +117,13 @@ export async function HqShell({ children }: { readonly children: ReactNode }) {
       session={session}
       sidebar={sidebar}
     >
-      {session.access === "operator" ? (
-        children
+      {demoClub && demoClub.state !== "ready" ? (
+        <DemoBuilding failed={demoClub.state === "failed"} />
+      ) : session.access === "operator" ? (
+        <>
+          {demoClub ? <DemoBanner /> : null}
+          {children}
+        </>
       ) : (
         <NoHqAccess session={session} />
       )}

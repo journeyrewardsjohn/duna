@@ -101,6 +101,7 @@ import {
   demoStartParticipantShareCheckout,
 } from "@duna/core/demo/court-booking";
 import { messagingRouter } from "./messaging-router";
+import { demoRouter } from "./routers/demo";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
 import { videoServiceAdminRouter } from "./routers/platform-secrets";
@@ -1406,6 +1407,10 @@ const pickupManagementSchema = z.object({
     .readonly(),
 });
 
+const clubScopeInput = z
+  .object({ organizationSlug: z.string().trim().min(1).max(64).optional() })
+  .optional();
+
 const createEventDraftInputSchema = z
   .object({
     title: z.string().trim().min(3).max(140),
@@ -2196,12 +2201,22 @@ const publicRouter = router({
             ])
             .optional(),
           rating: z.number().min(1).max(8).optional(),
+          /** That club's own events (a demo club's included). */
+          organizationSlug: z.string().trim().min(1).max(64).optional(),
         })
         .optional(),
     )
     .output(z.array(eventSummarySchema).readonly())
     .query(async ({ input, ctx }) => {
-      const events = (await getRepository().public.events()).filter((event) => {
+      const club = input?.organizationSlug
+        ? await getRepository().public.organizationBySlug(
+            input.organizationSlug,
+          )
+        : undefined;
+      const listed = club
+        ? await getRepository().operator.events(club.id)
+        : await getRepository().public.events();
+      const events = listed.filter((event) => {
         if (input?.kind && event.kind !== input.kind) return false;
         if (
           input?.rating !== undefined &&
@@ -2244,8 +2259,19 @@ const publicRouter = router({
       }
     }),
   venues: publicProcedure
+    .input(clubScopeInput)
     .output(z.array(venueSummarySchema).readonly())
-    .query(() => getRepository().public.venues()),
+    .query(async ({ input }) => {
+      // A club's own page lists its venues, a demo club's included; every
+      // other list is discovery, which leaves demo clubs out.
+      if (!input?.organizationSlug) return getRepository().public.venues();
+      const club = await getRepository().public.organizationBySlug(
+        input.organizationSlug,
+      );
+      return club
+        ? getRepository().public.venues(club.id)
+        : getRepository().public.venues();
+    }),
   venueLayout: publicProcedure
     .input(z.object({ venueId: z.string().uuid() }))
     .output(publicVenueLayoutSchema.optional())
@@ -17054,6 +17080,7 @@ export type AppRouter = TRPCBuiltRouter<
     agent: typeof agentRouter;
     admin: typeof adminRouter;
     messaging: typeof messagingRouter;
+    demo: typeof demoRouter;
   }>
 >;
 
@@ -17064,6 +17091,7 @@ export const appRouter: AppRouter = router({
   agent: agentRouter,
   admin: adminRouter,
   messaging: messagingRouter,
+  demo: demoRouter,
 });
 
 /*

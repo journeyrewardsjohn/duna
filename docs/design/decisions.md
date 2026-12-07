@@ -197,6 +197,32 @@ everyday UI. Celebrations are the exception the owner asked for:
 - The old Super Admin "Demo data" toggle, which seeded whichever club was
   named Beach Elite Academy, is retired; `demo_data_sets` / `demo_data_records`
   stay for the new seeder's teardown tracking.
+- **Opening, resetting and leaving (PR 2).** "Open a demo club" sits in the
+  HQ account menu (and on "You need access" for someone with no club). It
+  makes the person the demo club's Owner and selects it with the club-context
+  cookie, since a demo club has no sign-in organization; switching to a real
+  club clears the cookie. The switcher lists it with a Demo label. While it
+  is open, every HQ page carries the banner "Demo club. Sample people;
+  nothing is sent or charged." with Reset demo (asks first) and Leave demo,
+  on Dune, the warm signal. It is built in the background, about a minute,
+  behind a "Building your demo club" state. Nobody opening it for 30 days
+  deletes it.
+- **What it holds.** Harbor Sands Beach Club: 41 people aged 6 to 64 (staff,
+  adults, teens, six households with guardians and juniors), memberships,
+  packs and credits bought through the real (simulated) checkout, clinics,
+  lessons, open play and a junior academy with players booked, court rentals
+  past, today and ahead, a tournament in each lifecycle state (draft,
+  registration open, closed with a waitlist, draw published, live with points
+  being scored, finished awaiting confirmation, confirmed with prizes marked
+  paid, cancelled with refunds) and two leagues. Six people have stable
+  persona keys for "view as" (PR 3).
+- **Leagues are provisional.** Duna has no season model yet, so the demo's
+  leagues are events of kind `league` with pools and computed standings, in
+  one module (`packages/api/src/demo/leagues.ts`) to replace once real
+  seasons are decided.
+- A demo club's purchase held for a required membership, and refunds when its
+  event is cancelled, are simulated like its other payments. Split court
+  shares and shared-booking terms are not simulated yet.
 
 ## HQ
 

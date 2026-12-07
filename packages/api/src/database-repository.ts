@@ -4074,7 +4074,7 @@ export const databaseRepository = {
           includeUnlistedPickups: true,
         })
       ).find(({ event }) => event.slug === slug)?.event,
-    venues: () => loadVenues(),
+    venues: (organizationId?: string) => loadVenues(organizationId),
     players: async (limit: number) => {
       const database = getDatabase();
       const rows = await database
