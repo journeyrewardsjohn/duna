@@ -72,18 +72,19 @@ reports from non-participants. Agents should supply and reuse an
 
 ## Super-admin repair tools
 
-| Tool                        | Safety boundary                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------------ |
-| `list_data_issues`          | Read-only queues for mappings, matches, disputes, and claims                         |
-| `inspect_player_identity`   | Read-only canonical/source candidate inspection                                      |
-| `resolve_player_identity`   | Requires ≥0.98 confidence, at least one evidence URL, exact IDs, and an audit reason |
-| `review_profile_claim`      | Professional approval requires official-profile attestation                          |
-| `review_match_issue`        | Audited decision followed by rating replay                                           |
-| `run_rating_backtest`       | Persists a new audited walk-forward run; does not promote a model                    |
-| `find_matches`              | Read-only: matches by id or player name, with scores and correction state            |
-| `preview_match_result_edit` | Read-only: each participant's Duna Rating now and after a proposed edit or void      |
-| `edit_match_result`         | Super Admin; confirm with the person first. Audited before/after, replay, notices    |
-| `void_match_result`         | Super Admin; confirm with the person first. The match leaves every record; replay    |
+| Tool                             | Safety boundary                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------ |
+| `list_data_issues`               | Read-only queues for mappings, matches, disputes, and claims                         |
+| `inspect_player_identity`        | Read-only canonical/source candidate inspection                                      |
+| `resolve_player_identity`        | Requires ≥0.98 confidence, at least one evidence URL, exact IDs, and an audit reason |
+| `review_profile_claim`           | Professional approval requires official-profile attestation or a matched ID check    |
+| `request_profile_claim_id_check` | Super Admin; asks the player for a Stripe ID check (in-app and push), never a junior |
+| `review_match_issue`             | Audited decision followed by rating replay                                           |
+| `run_rating_backtest`            | Persists a new audited walk-forward run; does not promote a model                    |
+| `find_matches`                   | Read-only: matches by id or player name, with scores and correction state            |
+| `preview_match_result_edit`      | Read-only: each participant's Duna Rating now and after a proposed edit or void      |
+| `edit_match_result`              | Super Admin; confirm with the person first. Audited before/after, replay, notices    |
+| `void_match_result`              | Super Admin; confirm with the person first. The match leaves every record; replay    |
 
 `edit_match_result` and `void_match_result` are destructive (risk tier
 `confirm-always`): an agent previews the effect, shows it, and calls them only

@@ -15,9 +15,10 @@
  *            with "Edit" for the name; only what is missing is asked.
  *   sent     the second beat: a powder burst and "That's you". A pro claim
  *            goes straight on to "Verify it's you".
- *   verify   pro claims only: "Verify my ID" through
- *            `verifyProClaimIdentity`; skipped or unavailable, the claim is
- *            still reviewed, marked unverified.
+ *   verify   pro claims only: "Verify my ID" opens Stripe's hosted check
+ *            in a new tab (`useProIdentityCheck`); the claim waits for it.
+ *            "Not now" sends it to review marked unverified, which a Super
+ *            Admin may still approve.
  *
  * Nothing names where the results came from, and nothing is linked until
  * Duna has reviewed it. Used by the onboarding and Settings → Find my
@@ -43,9 +44,12 @@ import {
   formatBirthDate,
   parseBirthDate,
   useCountUp,
-  verifyProClaimIdentity,
   type BirthDateParts,
 } from "./identity-fields";
+import {
+  PRO_IDENTITY_WHY,
+  useProIdentityCheck,
+} from "../identity/use-pro-identity-check";
 import "./onboarding.css";
 
 export const HISTORY_SENT_COPY =
@@ -175,7 +179,9 @@ export function PlayingHistoryStep({
             <Icon name="verified" size="nav" />
           </span>
           <p className="ro-sent__line">
-            Sent for review. We’ll let you know when it’s done.
+            {claim?.professional
+              ? "It goes to review once you’ve verified your ID."
+              : "Sent for review. We’ll let you know when it’s done."}
           </p>
         </div>
         <div className="ro-actions">
@@ -337,7 +343,11 @@ function HistoryReveal({
   );
 }
 
-/** Pro claims: "Verify it's you", through the one identity seam. */
+/**
+ * Pro claims: "Verify it's you". Stripe's hosted check opens in a new tab;
+ * this pane reads the result when the player comes back. "Not now" sends
+ * the claim to review marked unverified.
+ */
 function VerifyIdentity({
   claimJobId,
   finishLabel,
@@ -347,35 +357,40 @@ function VerifyIdentity({
   readonly finishLabel: string;
   readonly onFinish: () => void;
 }) {
-  const [message, setMessage] = useState<string>();
-  const [done, setDone] = useState(false);
-  const verify = useAction(
-    async () => {
-      const outcome = await verifyProClaimIdentity({ claimJobId });
-      if (outcome.status === "verified") setDone(true);
-      else if (outcome.status === "unavailable") setMessage(outcome.message);
-      else
-        setMessage("No problem. Duna reviews your claim without an ID check.");
-      return outcome;
-    },
-    {
-      report: (error) =>
-        report(error, { event: "web.onboarding.identity_check_failed" }),
-    },
-  );
+  const check = useProIdentityCheck({ claimId: claimJobId, newTab: true });
+  const { view, status } = check;
+  const unavailable = view?.configured === false;
+  const verified = status === "verified";
+  const settled =
+    verified || view?.claimStatus === "review-required" || unavailable;
+  const notNow = async () => {
+    if (view?.claimStatus === "identity-required") {
+      if (!(await check.sendWithoutVerifying())) return;
+    }
+    onFinish();
+  };
+  const message = unavailable
+    ? "ID checks aren’t switched on yet. Duna reviews your claim without one."
+    : status === "in-progress"
+      ? "Your ID is being checked. This usually takes a minute."
+      : status === "needs-another-try"
+        ? "That check didn’t go through. Try again in good light with your whole ID in view."
+        : view?.claimStatus === "review-required" && !verified
+          ? "Duna reviews your claim without an ID check."
+          : undefined;
   return (
     <div className="ro-pane">
       <div className="ro-head">
         <h1 className="ro-question" id="ro-question">
           Verify it’s you
         </h1>
-        <p className="ro-lead">Pro profiles are checked against a photo ID.</p>
+        <p className="ro-lead">{PRO_IDENTITY_WHY}</p>
       </div>
       <div className="ro-controls ro-verify">
         <span className="ro-verify__mark" aria-hidden="true">
           <Icon name="verified" size="nav" />
         </span>
-        {done ? (
+        {verified ? (
           <p className="ro-sent__line" aria-live="polite">
             Verified. Duna reviews your claim next.
           </p>
@@ -394,23 +409,41 @@ function VerifyIdentity({
             </li>
           </ul>
         )}
+        {check.error ? (
+          <p className="ro-note" role="alert">
+            <Icon name="alert" size="inline" /> {check.error}
+          </p>
+        ) : null}
       </div>
       <div className="ro-actions">
-        {done || message ? (
-          <Button onClick={onFinish} size="lg" variant="light">
+        {settled ? (
+          <Button
+            loading={check.busy}
+            onClick={() => void notNow()}
+            size="lg"
+            variant="light"
+          >
             {finishLabel}
           </Button>
         ) : (
           <>
             <Button
-              loading={verify.showPending}
-              onClick={() => void verify.run()}
+              loading={check.busy}
+              onClick={() => void check.start()}
               size="lg"
               variant="light"
             >
-              Verify my ID
+              {status === "needs-another-try"
+                ? "Try again"
+                : status === "in-progress"
+                  ? "Continue the check"
+                  : "Verify my ID"}
             </Button>
-            <Button onClick={onFinish} variant="ghost">
+            <Button
+              disabled={check.busy}
+              onClick={() => void notNow()}
+              variant="ghost"
+            >
               Not now
             </Button>
           </>
@@ -568,7 +601,7 @@ function HistoryConfirm({
   readonly identity: ClaimIdentity;
   readonly onSent: (result: {
     readonly jobId: string;
-    readonly identityVerification: "unverified" | "not-required";
+    readonly identityVerification: "unverified" | "verified" | "not-required";
   }) => void;
   readonly onBack: () => void;
 }) {

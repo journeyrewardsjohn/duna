@@ -478,7 +478,7 @@ const adminTools: readonly ToolDefinition[] = [
     name: "review_profile_claim",
     title: "Review a professional profile claim",
     description:
-      "Approve or reject a queued claim. Professional approval requires attesting that an official player page matches the signed-in identity.",
+      "Approve or reject a queued claim. Check the claim's identityVerification first (from list_data_issues): status (not-started, in-progress, verified, needs-another-try), match (matched or mismatched, with mismatchReasons) and whether the player sent it without verifying. Professional approval requires attesting that an official player page matches the signed-in identity, unless the Stripe ID check is verified and matched. Unverified claims may still be approved. The result repeats the identity summary.",
     inputSchema: objectSchema(
       {
         jobId: { type: "string", format: "uuid" },
@@ -488,6 +488,16 @@ const adminTools: readonly ToolDefinition[] = [
       },
       ["jobId", "decision", "officialProfileMatched", "reason"],
     ),
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  },
+  {
+    name: "request_profile_claim_id_check",
+    title: "Request an ID check on a profile claim",
+    description:
+      "Ask the player on a doubtful profile claim to verify their ID (Stripe document and selfie). The player is told in Duna by in-app message and push; asking again does not message again. Never for a junior's claim.",
+    inputSchema: objectSchema({ jobId: { type: "string", format: "uuid" } }, [
+      "jobId",
+    ]),
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
   {
@@ -1173,6 +1183,10 @@ async function callTool(input: {
           "approved" | "rejected",
         officialProfileMatched: input.args.officialProfileMatched === true,
         reason: stringArgument(input.args, "reason")!,
+      });
+    case "request_profile_claim_id_check":
+      return caller.admin.profileClaimIdentity.requestCheck({
+        claimId: stringArgument(input.args, "jobId")!,
       });
     case "review_match_issue":
       return caller.admin.reviewMatchHistoryDispute({

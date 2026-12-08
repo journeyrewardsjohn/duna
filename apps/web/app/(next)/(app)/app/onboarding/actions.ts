@@ -40,6 +40,7 @@ export async function lookupInstagramAction(handle: string) {
 
 export async function playingHistoryAction(input: {
   readonly name?: string;
+  readonly handle?: string;
   readonly level?:
     "professional" | "collegiate" | "local-tournaments" | "pickup" | null;
   readonly yearsPlaying?: number | null;

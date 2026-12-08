@@ -9,7 +9,9 @@
  *   a calendar.
  * - `parseBirthDate`: the three fields to `YYYY-MM-DD`, or why not.
  * - `useCountUp`: a number that counts up once (still under reduced motion).
- * - `verifyProClaimIdentity`: the one seam the identity check plugs into.
+ *
+ * The identity check for a professional claim is `useProIdentityCheck`
+ * (`../identity/use-pro-identity-check.ts`).
  */
 import { useEffect, useRef, useState } from "react";
 
@@ -168,26 +170,4 @@ export function useCountUp(target: number, durationMs = 900) {
     return () => cancelAnimationFrame(frame);
   }, [target, durationMs]);
   return value;
-}
-
-export type IdentityVerificationOutcome =
-  | { readonly status: "verified" }
-  | { readonly status: "skipped" | "failed" }
-  | { readonly status: "unavailable"; readonly message: string };
-
-/**
- * The identity check for a professional claim. A placeholder until the
- * identity-verification work (branch `codex/stripe-identity-pro-claims-…`)
- * replaces this one function; until then the claim goes to review marked
- * unverified, which a Super Admin may still approve.
- */
-export async function verifyProClaimIdentity(input: {
-  readonly claimJobId: string;
-}): Promise<IdentityVerificationOutcome> {
-  void input.claimJobId;
-  return {
-    status: "unavailable",
-    message:
-      "ID checks aren’t switched on yet. Duna reviews your claim without one.",
-  };
 }

@@ -112,29 +112,6 @@ export function useCountUp(target: number, durationMs = 900): number {
   return value;
 }
 
-export type IdentityVerificationOutcome =
-  | { readonly status: "verified" }
-  | { readonly status: "skipped" | "failed" }
-  | { readonly status: "unavailable"; readonly message: string };
-
-/**
- * The identity check for a professional claim. A placeholder until the
- * identity-verification work (branch `codex/stripe-identity-pro-claims-…`,
- * the native Identity SDK) replaces this one function; until then the
- * claim goes to review marked unverified, which a Super Admin may still
- * approve.
- */
-export async function verifyProClaimIdentity(input: {
-  readonly claimJobId: string;
-}): Promise<IdentityVerificationOutcome> {
-  void input.claimJobId;
-  return {
-    status: "unavailable",
-    message:
-      "ID checks aren’t switched on yet. Duna reviews your claim without one.",
-  };
-}
-
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "flex-end" },
   part: { flex: 1 },

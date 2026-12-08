@@ -106,6 +106,10 @@ import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
 import { videoServiceAdminRouter } from "./routers/platform-secrets";
 import { adminMatchesRouter } from "./routers/admin-matches";
+import {
+  profileClaimIdentityAdminRouter,
+  profileClaimIdentityPlayerRouter,
+} from "./routers/profile-claim-identity";
 import { streamHostsAdminRouter } from "./routers/stream-hosts";
 import { premiumIapPlayerRouter } from "./routers/premium-iap";
 import { loadAppleEntitlementSafely } from "./services/premium-iap";
@@ -6972,7 +6976,7 @@ const playerRouter = router({
     .output(
       z.object({
         jobId: z.string().uuid(),
-        status: z.literal("review-required"),
+        status: z.enum(["review-required", "identity-required"]),
         targetPersonId: z.string().uuid(),
         targetHandle: z.string(),
       }),
@@ -9012,6 +9016,9 @@ const playerRouter = router({
   siteProfile: siteProfileProcedure,
   // RATING-ONBOARDING: the answers that set a starting Duna Rating.
   ratingOnboarding: ratingOnboardingPlayerRouter,
+  // CLAIM-ID: Stripe Identity checks on professional profile claims
+  // (./routers/profile-claim-identity.ts).
+  profileClaimIdentity: profileClaimIdentityPlayerRouter,
 });
 
 const operatorRouter = router({
@@ -17009,6 +17016,9 @@ const adminRouter = router({
   videoService: videoServiceAdminRouter,
   // Duna Rating: Super Admin match result edits (./routers/admin-matches.ts).
   matches: adminMatchesRouter,
+  // CLAIM-ID: request an ID check on a profile claim
+  // (./routers/profile-claim-identity.ts).
+  profileClaimIdentity: profileClaimIdentityAdminRouter,
 });
 
 /*

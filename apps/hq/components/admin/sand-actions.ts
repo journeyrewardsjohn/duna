@@ -879,6 +879,32 @@ export async function reviewProfileClaimAction(
   }
 }
 
+/** Asks the player on a claim for a Stripe ID check (in-app and push). */
+export async function requestProfileClaimIdCheckAction(
+  _previous: SandActionState,
+  formData: FormData,
+): Promise<SandActionState> {
+  const claimId = String(formData.get("jobId") ?? "").trim();
+  if (!claimId) {
+    return { status: "error", message: "Choose a claim first." };
+  }
+  try {
+    const caller = await getServerCaller();
+    const result = await caller.admin.profileClaimIdentity.requestCheck({
+      claimId,
+    });
+    refreshSandAdmin();
+    return {
+      status: "success",
+      message: result.notified
+        ? "The player was asked to verify their ID, in Duna and by push."
+        : "An ID check was already requested on this claim.",
+    };
+  } catch (error) {
+    return failure(error, "The ID check could not be requested.");
+  }
+}
+
 export async function saveRatingConfigurationAction(
   _previous: SandActionState,
   formData: FormData,

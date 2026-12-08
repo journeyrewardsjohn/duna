@@ -340,6 +340,14 @@ export const APP_ROUTES = {
     "Results Duna already has that may be yours",
     { listed: false, adultOnly: true, rebuilt: true },
   ),
+  identityCheck: route(
+    "/app/identity-check",
+    "connect",
+    "Verify it’s you",
+    "verified",
+    "The ID check on a professional profile claim",
+    { listed: false, rebuilt: true, adultOnly: true },
+  ),
   teamClaim: route(
     "/app/team/claim/[token]",
     "connect",

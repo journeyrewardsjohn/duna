@@ -25,6 +25,7 @@ import {
   previewSandProfilesAction,
   refreshFivbIndexAction,
   refreshWorldRankingsAction,
+  requestProfileClaimIdCheckAction,
   reviewProfileClaimAction,
   reviewMatchHistoryDisputeAction,
   reviewSandMatchAction,
@@ -1174,6 +1175,81 @@ function LinkedMappingHistory({
     </section>
   );
 }
+const ID_CHECK_STATUS = {
+  "not-started": "Not started",
+  "in-progress": "In progress",
+  verified: "Verified",
+  "needs-another-try": "Needs another try",
+} as const;
+
+/** The claim's Stripe ID check, stated plainly for the reviewer. */
+function ClaimIdentityCheck({
+  claim,
+}: {
+  readonly claim: SandDataOverview["profileClaimReviews"][number];
+}) {
+  const [state, action, pending] = useActionState(
+    requestProfileClaimIdCheckAction,
+    initialState,
+  );
+  const identity = claim.identityCheck;
+  if (!identity) return null;
+  const verified = identity.status === "verified";
+  const headline = verified
+    ? identity.match === "matched"
+      ? "ID verified · details match"
+      : "ID verified · details differ"
+    : identity.sentWithoutVerifying
+      ? "Sent without an ID check"
+      : identity.required || identity.requested
+        ? `ID check: ${ID_CHECK_STATUS[identity.status]}`
+        : "No ID check needed";
+  return (
+    <div>
+      <span>
+        <Chip
+          tone={
+            verified && identity.match === "matched"
+              ? "positive"
+              : verified || identity.required || identity.requested
+                ? "warning"
+                : "neutral"
+          }
+        >
+          {headline}
+        </Chip>
+        {identity.reasons.length > 0 ? (
+          <small>
+            {identity.reasons
+              .map((reason) =>
+                reason === "pro-history"
+                  ? "pro-tour history"
+                  : "Duna Rating 6.0 or higher",
+              )
+              .join(" · ")}
+          </small>
+        ) : null}
+        {identity.requested ? <small>ID check requested</small> : null}
+        {identity.record === "unverified" ? (
+          <small>Unverified, may still be approved</small>
+        ) : null}
+      </span>
+      {identity.mismatchLabels.map((label) => (
+        <span key={label}>{label}</span>
+      ))}
+      {!verified && !identity.requested ? (
+        <form action={action}>
+          <input name="jobId" type="hidden" value={claim.jobId} />
+          <Button disabled={pending} type="submit" variant="ghost">
+            Request ID check
+          </Button>
+          <ActionFeedback state={state} />
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
 function ProfileClaimReview({
   claim,
 }: {
@@ -1183,6 +1259,9 @@ function ProfileClaimReview({
     reviewProfileClaimAction,
     initialState,
   );
+  const identityMatched =
+    claim.identityCheck?.status === "verified" &&
+    claim.identityCheck.match === "matched";
   return (
     <article>
       <header>
@@ -1229,16 +1308,6 @@ function ProfileClaimReview({
                 : "Not matched"}
           </Chip>
         </span>
-        {claim.identityVerification === "unverified" ? (
-          <span>
-            ID check{" "}
-            <Chip tone="warning">Unverified, may still be approved</Chip>
-          </span>
-        ) : claim.identityVerification === "verified" ? (
-          <span>
-            ID check <Chip tone="positive">Verified</Chip>
-          </span>
-        ) : null}
         {claim.birthDateMatched ? (
           <span>Birth date matched</span>
         ) : (
@@ -1263,6 +1332,21 @@ function ProfileClaimReview({
           </a>
         ))}
       </div>
+      <ClaimIdentityCheck claim={claim} />
+      {identityMatched ? (
+        <form action={action}>
+          <input name="jobId" type="hidden" value={claim.jobId} />
+          <input name="decision" type="hidden" value="approved" />
+          <input
+            name="reason"
+            type="hidden"
+            value="The ID check verified the player's ID and selfie; the verified name and date of birth match the profile."
+          />
+          <Button type="submit" disabled={pending} variant="primary">
+            Approve · ID verified
+          </Button>
+        </form>
+      ) : null}
       <form action={action}>
         <input name="jobId" type="hidden" value={claim.jobId} />
         <Select

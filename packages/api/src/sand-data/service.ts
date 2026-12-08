@@ -79,6 +79,12 @@ import {
   rebuildDunaRatingProjection,
 } from "../match-service";
 import { assertProfileSubjectAuthority } from "../profile-onboarding";
+import {
+  CLAIM_IDENTITY_PENDING_STATUS,
+  claimIdentityRecord,
+  loadClaimIdentityReviews,
+  profileClaimIdentityGate,
+} from "../services/profile-claim-identity/service";
 import { avpExternalPlayerId, importAvpLeague } from "./avp";
 import { importAvpTournaments } from "./avp-tournaments";
 import { resolvedScrapeEngine } from "./http";
@@ -3541,6 +3547,7 @@ export async function loadSandDataOverview() {
   const claimPersonById = new Map(
     claimPeople.map((person) => [person.id, person]),
   );
+  const claimIdentityById = await loadClaimIdentityReviews(claimReviewRows);
   return {
     sources: sources.map((source) => ({
       id: source.id,
@@ -3842,6 +3849,8 @@ export async function loadSandDataOverview() {
                 }
               : undefined;
           })(),
+          // The Stripe ID check behind the record above (status, match).
+          identityCheck: claimIdentityById.get(claim.job.id),
           createdAt: claim.job.createdAt.toISOString(),
         },
       ];
@@ -11969,7 +11978,12 @@ export async function requestProfileClaim(input: {
   const existingRequest = await database.query.workflowJobs.findFirst({
     where: and(
       eq(workflowJobs.kind, "sand.profile-claim-review"),
-      inArray(workflowJobs.status, ["queued", "review-required", "running"]),
+      inArray(workflowJobs.status, [
+        "queued",
+        "review-required",
+        "running",
+        CLAIM_IDENTITY_PENDING_STATUS,
+      ]),
       sql`${workflowJobs.payload} ->> 'subjectPersonId' = ${subject.id}`,
       sql`${workflowJobs.payload} ->> 'targetPersonId' = ${primary.target.id}`,
     ),
@@ -11977,15 +11991,14 @@ export async function requestProfileClaim(input: {
   if (existingRequest) {
     return {
       jobId: existingRequest.id,
-      status: "review-required" as const,
+      status:
+        existingRequest.status === CLAIM_IDENTITY_PENDING_STATUS
+          ? ("identity-required" as const)
+          : ("review-required" as const),
       targetPersonId: primary.target.id,
       targetHandle: primary.target.handle,
       targetHandles: targets.map(({ target }) => target.handle),
-      identityVerification:
-        unknownRecord(existingRequest.payload).identityVerification ===
-        "unverified"
-          ? ("unverified" as const)
-          : ("not-required" as const),
+      identityVerification: claimIdentityRecord(existingRequest.payload),
     };
   }
 
@@ -12003,11 +12016,18 @@ export async function requestProfileClaim(input: {
   const anyProfessional = targets.some(
     ({ evidence }) => evidence.professionalClaim,
   );
-  // A pro claim asks for an identity check next; until one is recorded the
-  // claim is reviewed as unverified (a Super Admin may still approve it).
-  const identityVerification = anyProfessional
-    ? ("unverified" as const)
-    : ("not-required" as const);
+  // A professional claim (pro-tour history, a world ranking or a Duna
+  // Rating of 6.0+; never a minor's) waits for the player's Stripe ID check,
+  // recorded "unverified" until it is verified. It reaches review when the
+  // check verifies or the player sends it without one; a Super Admin may
+  // still approve an unverified claim.
+  const identity = await profileClaimIdentityGate({
+    subject,
+    targetPersonIds: targetIds,
+    professionalEvidence: anyProfessional,
+    now: input.now,
+  });
+  const identityVerification = identity.record;
   await database.batch([
     database.insert(workflowJobs).values({
       id: jobId,
@@ -12026,26 +12046,34 @@ export async function requestProfileClaim(input: {
           evidence,
         })),
         identityVerification,
+        identityCheck: identity.check,
         requestId: input.requestId,
       },
-      status: "review-required",
+      status: identity.pending
+        ? CLAIM_IDENTITY_PENDING_STATUS
+        : "review-required",
       maximumAttempts: 1,
       traceId: input.requestId,
       createdAt: input.now,
       updatedAt: input.now,
     }),
-    database
-      .update(people)
-      .set({
-        profileClaimStatus: "claim-pending",
-        updatedAt: input.now,
-      })
-      .where(
-        and(
-          inArray(people.id, targetIds),
-          eq(people.profileClaimStatus, "unclaimed"),
-        ),
-      ),
+    // A claim waiting for its ID check leaves the profiles open.
+    ...(identity.pending
+      ? []
+      : [
+          database
+            .update(people)
+            .set({
+              profileClaimStatus: "claim-pending",
+              updatedAt: input.now,
+            })
+            .where(
+              and(
+                inArray(people.id, targetIds),
+                eq(people.profileClaimStatus, "unclaimed"),
+              ),
+            ),
+        ]),
     ...targets.map(({ target }) =>
       database.insert(auditLog).values({
         actorPersonId: input.actor.personId,
@@ -12067,7 +12095,9 @@ export async function requestProfileClaim(input: {
   ]);
   return {
     jobId,
-    status: "review-required" as const,
+    status: identity.pending
+      ? ("identity-required" as const)
+      : ("review-required" as const),
     targetPersonId: primary.target.id,
     targetHandle: primary.target.handle,
     targetHandles: targets.map(({ target }) => target.handle),
@@ -12148,10 +12178,17 @@ export async function reviewProfileClaim(input: {
       ? each.officialSourceProfiles
       : [],
   );
+  // A Stripe ID check whose verified name and date of birth match the
+  // profile stands in for the reviewer's own page comparison (one-click
+  // approval). Unverified claims can still be approved the usual way.
+  const identity = (await loadClaimIdentityReviews([job])).get(job.id);
+  const identityMatched =
+    identity?.status === "verified" && identity.match === "matched";
   if (
     input.decision === "approved" &&
     professionalClaim &&
-    (!input.officialProfileMatched || officialSourceProfiles.length === 0)
+    ((!input.officialProfileMatched && !identityMatched) ||
+      officialSourceProfiles.length === 0)
   ) {
     throw new SandDataServiceError(
       "CLAIM_CONFLICT",
@@ -12186,6 +12223,9 @@ export async function reviewProfileClaim(input: {
           review: {
             decision: input.decision,
             officialProfileMatched: input.officialProfileMatched,
+            identityVerification: identity
+              ? { status: identity.status, match: identity.match }
+              : undefined,
             reviewedByPersonId: input.actor.personId,
             reason: input.reason,
             reviewedAt: input.now.toISOString(),
@@ -12231,7 +12271,13 @@ export async function reviewProfileClaim(input: {
       createdAt: input.now,
     }),
   ]);
-  return { jobId: job.id, decision: input.decision, merge, merges };
+  return {
+    jobId: job.id,
+    decision: input.decision,
+    merge,
+    merges,
+    identityVerification: identity,
+  };
 }
 
 export async function processPlayerSourceConnection(
