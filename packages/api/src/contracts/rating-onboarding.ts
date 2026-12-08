@@ -20,6 +20,8 @@ export const instagramProfileSchema = z.object({
   handle: z.string(),
   name: z.string().nullable(),
   avatarUrl: z.string().nullable(),
+  /** Posts on the profile; absent from older lookups. */
+  posts: z.number().nullable().optional(),
   followers: z.number().nullable(),
   following: z.number().nullable(),
 });

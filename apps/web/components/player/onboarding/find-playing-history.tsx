@@ -2,7 +2,7 @@
 
 /**
  * Settings → Find my playing history: the onboarding's history step on the
- * same full-bleed Night Court stage, for a player who skipped it or wants
+ * same stage, for a player who skipped it or wants
  * to look again.
  */
 import type {
@@ -12,7 +12,7 @@ import type {
 import { Button } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Pane, Stage } from "./onboarding-flow";
+import { Pane, Stage } from "./stage";
 import { PlayingHistoryStep } from "./playing-history";
 
 export function FindPlayingHistory({

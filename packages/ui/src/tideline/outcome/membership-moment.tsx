@@ -1,14 +1,9 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cx } from "../base/cx";
-import { useReducedMotion } from "../interactions/kit-hooks";
-import {
-  COUNT_UP_MS,
-  countUpValue,
-  memberNumberText,
-  type PowderTone,
-} from "./celebration-core";
+import { memberNumberText, type PowderTone } from "./celebration-core";
+import { useCountUp } from "./count-up";
 import { PowderBurst } from "./powder-burst";
 
 export interface MembershipMomentProps {
@@ -78,8 +73,11 @@ export function MembershipMoment({
   children,
   className,
 }: MembershipMomentProps) {
-  const reduced = useReducedMotion();
-  const shown = useCountUp(memberNumber, reduced || !play, replayKey);
+  const shown = useCountUp(memberNumber, {
+    delayMs: MEMBERSHIP_TIMING.count,
+    still: !play,
+    replayKey,
+  });
   return (
     <div
       className={cx(
@@ -146,38 +144,4 @@ export function MembershipMoment({
       {children ? <div className="td-membership__after">{children}</div> : null}
     </div>
   );
-}
-
-/** The number on screen: counts up once on the moment's beat, or is final. */
-function useCountUp(
-  target: number,
-  reduced: boolean,
-  replayKey: string | number | undefined,
-): number {
-  const [value, setValue] = useState(() =>
-    reduced ? target : countUpValue(target, 0),
-  );
-  useEffect(() => {
-    if (reduced) {
-      setValue(target);
-      return;
-    }
-    setValue(countUpValue(target, 0));
-    let frame = 0;
-    let begun = 0;
-    const step = (now: number) => {
-      if (!begun) begun = now;
-      const elapsed = now - begun;
-      setValue(countUpValue(target, elapsed));
-      if (elapsed < COUNT_UP_MS) frame = requestAnimationFrame(step);
-    };
-    const start = setTimeout(() => {
-      frame = requestAnimationFrame(step);
-    }, MEMBERSHIP_TIMING.count);
-    return () => {
-      clearTimeout(start);
-      cancelAnimationFrame(frame);
-    };
-  }, [target, reduced, replayKey]);
-  return value;
 }

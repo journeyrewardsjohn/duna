@@ -65,5 +65,105 @@
         color: var(--td-text);
       }
     }
+
+    /* ---------- SurfaceSwitch (Brand Book 2.0, section 8) ---------- */
+
+    /*
+     * Two options either side of an ink net line that stands 7 px past the
+     * track. The selection is a crest: flat against the net (4 px), round on
+     * the outside (22 px); it mirrors as it Crosses.
+     */
+    .td-surfsw {
+      --td-surfsw-h: 52px;
+      --td-surfsw-pad: 4px;
+      --td-surfsw-net: 4px;
+      position: relative;
+      display: inline-grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: stretch;
+      min-inline-size: 240px;
+      max-inline-size: 100%;
+      block-size: var(--td-surfsw-h);
+      margin-block: 7px;
+      padding: var(--td-surfsw-pad);
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface-sunken);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+    }
+
+    .td-surfsw--block {
+      display: grid;
+      inline-size: 100%;
+    }
+
+    .td-surfsw__net {
+      position: absolute;
+      inset-block: -7px;
+      inset-inline-start: 50%;
+      inline-size: var(--td-surfsw-net);
+      margin-inline-start: calc(var(--td-surfsw-net) / -2);
+      background: var(--td-text);
+      pointer-events: none;
+    }
+
+    .td-surfsw__crest {
+      position: absolute;
+      inset-block: var(--td-surfsw-pad);
+      inset-inline-start: var(--td-surfsw-pad);
+      inline-size: calc(50% - var(--td-surfsw-pad) - var(--td-surfsw-net));
+      border-radius: 22px 4px 4px 22px;
+      background: var(--td-action);
+      translate: 0 0;
+      transition:
+        translate var(--td-duration-cross) var(--td-ease-cross),
+        border-radius var(--td-duration-cross) var(--td-ease-cross);
+      pointer-events: none;
+    }
+
+    /*
+     * The crest Crosses to the end side. Its travel is scaled by --td-motion
+     * (0 under reduced motion), and its start makes up the rest, so a
+     * reduced-motion switch lands in place without moving.
+     */
+    .td-surfsw[data-side="end"] .td-surfsw__crest {
+      inset-inline-start: calc(
+        var(--td-surfsw-pad) + (1 - var(--td-motion)) *
+          (50% - var(--td-surfsw-pad) + var(--td-surfsw-net))
+      );
+      translate: calc((100% + 2 * var(--td-surfsw-net)) * var(--td-motion)) 0;
+      border-radius: 4px 22px 22px 4px;
+    }
+
+    .td-surfsw__opt {
+      position: relative;
+      display: inline-flex;
+      gap: var(--td-space-2);
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 0;
+      margin: 0;
+      padding: 0 var(--td-space-4);
+      border: 0;
+      border-radius: var(--td-radius-pill);
+      background: transparent;
+      color: var(--td-text-2);
+      font: var(--td-type-label);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color var(--td-duration-cross) var(--td-ease-cross);
+
+      &[data-checked] {
+        color: var(--td-on-action);
+      }
+
+      &:hover:not([data-checked]) {
+        color: var(--td-text);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: 2px;
+      }
+    }
   }
 }

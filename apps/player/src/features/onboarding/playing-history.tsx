@@ -2,24 +2,28 @@
  * "Is this your playing history?" on native (the web's is
  * `apps/web/components/player/onboarding/playing-history.tsx`):
  *
- *   reveal   "We found your playing history" (or "your pro profile"): a
- *            powder bloom in Duna's colours, the best finish rising in and
- *            the big numbers counting up, with a confirming haptic.
- *   cards    compact glass cards in a row that pages sideways and peeks the
- *            next card; "That's me" full width, "Not me" as text.
+ *   reveal   "We found your playing history" (or "your pro profile"): the
+ *            celebration `OutcomeMoment` on Night court (the mark builds and
+ *            a Golden hour powder blooms), the best finish and the big
+ *            numbers counting up on glass, `confirmed(2)` as the mark lands.
+ *   cards    white cards in a row that pages sideways and peeks the next
+ *            card; "That's me" full width, "Not me" as text.
  *   confirm  what Duna holds, read-only (legal name with "Edit", date of
  *            birth); only what is missing is asked, with system autofill.
- *   sent     "That's you": a second powder burst and a success haptic. A
- *            pro claim goes straight on to "Verify it's you".
+ *   sent     "That's you": the same moment again (powder and the mark) and
+ *            a success haptic. A pro claim goes straight on to "Verify it's
+ *            you".
  *   verify   pro claims only: Stripe's hosted check in the in-app browser
  *            (`useProIdentityCheck`); the claim waits for it. "Not now"
  *            sends it to review marked unverified, which a Super Admin may
- *            still approve.
+ *            still approve. Its status is said in a `StatusChip`, with the
+ *            Rally loader while a check is under way.
  *
  * Nothing names where the results came from, and nothing is linked until
  * Duna has reviewed it. `usePlayingHistoryStep` returns the step's title,
- * line, answers and actions, so the onboarding and Profile → Find my
- * playing history (an adaptive native sheet) lay it out the same way.
+ * line, answers and actions (and, for the two celebration beats, its own
+ * hero), so the onboarding and Profile → Find my playing history (an
+ * adaptive native sheet) lay it out the same way.
  */
 import { ScrollView, StyleSheet, View } from "react-native";
 import type {
@@ -29,29 +33,29 @@ import type {
 import { report } from "@duna/observability";
 import {
   AdaptiveSheet,
+  CloseControl,
+  Glass,
   Icon,
+  LoadingState,
   Numerals,
-  PowderBurst,
+  OutcomeMoment,
+  RallyLoader,
   Rise,
-  Surface,
+  StatusChip,
   Text,
   Title,
+  useCountUp,
   useHaptics,
   useTheme,
-  type GlyphName,
+  type StatusTone,
 } from "@duna/ui/native";
 import * as Crypto from "expo-crypto";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { DunaApiClient } from "../../../mobile-api";
-import { GlassIconButton } from "../../app/BrandBand";
 import { displayError } from "../../shared/display-error";
 import { PersonAvatar } from "../../shared/PersonAvatar";
-import {
-  BirthDateFields,
-  EMPTY_BIRTH_DATE,
-  useCountUp,
-} from "./identity-fields";
+import { BirthDateFields, EMPTY_BIRTH_DATE } from "./identity-fields";
 import {
   PRO_IDENTITY_WHY,
   useProIdentityCheck,
@@ -61,7 +65,7 @@ import {
   parseBirthDate,
   type BirthDateParts,
 } from "./onboarding-model";
-import { ActionButton, GlassField, GlassPanel, Note } from "./parts";
+import { ActionButton, Field, HeroCard, Note, Panel } from "./parts";
 
 export const HISTORY_SENT_COPY =
   "Your results count once we’ve confirmed it’s you.";
@@ -85,9 +89,25 @@ function yearSpan(snapshot: PlayingHistoryCandidate["snapshot"]) {
 export interface HistoryStepView {
   readonly title: string;
   readonly lead: string;
+  /**
+   * The celebration beats bring their own hero (the `OutcomeMoment` with
+   * the title on it); otherwise the caller draws `HeroCard` from `title`
+   * and `lead`.
+   */
+  readonly hero?: ReactNode;
   readonly body: ReactNode;
   readonly footer: ReactNode;
 }
+
+/** The ID check's state in words, for its status chip. */
+const ID_STATUS: Readonly<
+  Record<string, { readonly label: string; readonly tone: StatusTone }>
+> = {
+  "not-started": { label: "Not started", tone: "neutral" },
+  "in-progress": { label: "Being checked", tone: "warn" },
+  verified: { label: "Verified", tone: "ok" },
+  "needs-another-try": { label: "Needs another try", tone: "warn" },
+};
 
 type Phase = "reveal" | "cards" | "confirm" | "sent" | "verify";
 
@@ -145,24 +165,22 @@ export function usePlayingHistoryStep({
   );
   const pro = candidates.some((candidate) => candidate.professional);
   const top = candidates[0];
-  const events = useCountUp(
-    phase === "reveal" ? (top?.snapshot.events ?? 0) : 0,
-  );
-  const matches = useCountUp(
-    phase === "reveal" ? (top?.snapshot.matches ?? 0) : 0,
-    1100,
-  );
+  // The numbers count up on the moment's beat (reduced motion: final).
+  const events = useCountUp(top?.snapshot.events ?? 0, {
+    delay: 620,
+    from: 0,
+    still: phase !== "reveal",
+  });
+  const matches = useCountUp(top?.snapshot.matches ?? 0, {
+    delay: 740,
+    from: 0,
+    still: phase !== "reveal",
+  });
   const parsedBirth = parseBirthDate(birth);
   const ready =
     given.trim().length > 0 &&
     family.trim().length > 0 &&
     (Boolean(identity.birthDate) || parsedBirth.ok);
-
-  // The reveal lands with a confirming tick.
-  const revealed = phase === "reveal" && Boolean(top);
-  useEffect(() => {
-    if (revealed) haptics.confirmed(0);
-  }, [revealed, haptics]);
 
   const pick = (handle: string) => {
     const next = picked.includes(handle)
@@ -246,64 +264,80 @@ export function usePlayingHistoryStep({
     onFinish();
   };
 
-  const celebration = (mark: GlyphName, line: string) => (
-    <View style={[styles.sent, { gap: tokens.space["4"] }]}>
-      <PowderBurst amount="burst" style={styles.powder} tone="golden" />
-      <View style={[styles.mark, { backgroundColor: tokens.brand.dune }]}>
-        <Icon color={tokens.brand["night-court"]} name={mark} size="nav" />
+  /** A celebration beat's hero: the mark builds, powder blooms, words first. */
+  const moment = (
+    title: string,
+    lead: string,
+    children: ReactNode,
+    onBuilt?: () => void,
+  ) => (
+    <OutcomeMoment
+      kind="won"
+      onMarkBuilt={onBuilt}
+      powder="golden"
+      powderAmount="bloom"
+      radius="panel"
+      size="band"
+      testID="playing-history-moment"
+    >
+      <View style={{ gap: tokens.space["2"], alignItems: "center" }}>
+        <Title
+          nativeID="rating-onboarding-question"
+          size={28}
+          style={{ color: colors["on-sf"], textAlign: "center" }}
+        >
+          {title}
+        </Title>
+        <Text
+          style={{ color: colors["on-sf-muted"], textAlign: "center" }}
+          variant="phone-body"
+        >
+          {lead}
+        </Text>
+        {children}
       </View>
-      <Text
-        style={{ color: colors["on-sf"], textAlign: "center" }}
-        variant="phone-body"
-      >
-        {line}
-      </Text>
-    </View>
+    </OutcomeMoment>
   );
 
   if (phase === "reveal" && top) {
     const best = top.snapshot.bestFinish;
+    const title = pro
+      ? "We found your pro profile"
+      : "We found your playing history";
+    const lead = [top.displayName, top.region, yearSpan(top.snapshot)]
+      .filter(Boolean)
+      .join(" · ");
     return {
-      title: pro
-        ? "We found your pro profile"
-        : "We found your playing history",
-      lead: [top.displayName, top.region, yearSpan(top.snapshot)]
-        .filter(Boolean)
-        .join(" · "),
-      body: (
-        <View style={[styles.sent, { gap: tokens.space["5"] }]}>
-          <PowderBurst amount="bloom" style={styles.powder} tone="golden" />
-          {best ? (
-            <Rise>
-              <View style={[styles.center, { gap: tokens.space["1"] }]}>
-                <View
-                  style={[styles.mark, { backgroundColor: tokens.brand.dune }]}
-                >
-                  <Icon
-                    color={tokens.brand["night-court"]}
-                    name="medal"
-                    size="nav"
-                  />
+      title,
+      lead,
+      hero: moment(
+        title,
+        lead,
+        <Glass style={{ alignSelf: "stretch", marginTop: tokens.space["3"] }}>
+          <View style={{ gap: tokens.space["3"] }}>
+            {best ? (
+              <Rise>
+                <View style={[styles.row, { gap: tokens.space["3"] }]}>
+                  <Icon color={tokens.brand.dune} name="medal" size="nav" />
+                  <View style={styles.fill}>
+                    <Text
+                      style={{ color: colors["on-sf"] }}
+                      variant="phone-body"
+                      weight={600}
+                    >
+                      {best.label}
+                    </Text>
+                    <Text
+                      style={{ color: colors["on-sf-muted"] }}
+                      variant="phone-meta"
+                    >
+                      {`Best finish · ${best.event}${best.year ? `, ${best.year}` : ""}`}
+                    </Text>
+                  </View>
                 </View>
-                <Numerals
-                  family="ui"
-                  style={{ color: colors["on-sf"] }}
-                  variant="figure-xl"
-                  weight={600}
-                >
-                  {best.label}
-                </Numerals>
-                <Text
-                  style={{ color: colors["on-sf-muted"], textAlign: "center" }}
-                  variant="phone-meta"
-                >
-                  {`Best finish · ${best.event}${best.year ? `, ${best.year}` : ""}`}
-                </Text>
-              </View>
-            </Rise>
-          ) : null}
-          <Rise delay={160}>
-            <View style={[styles.row, { gap: tokens.space["8"] }]}>
+              </Rise>
+            ) : null}
+            <View style={[styles.row, { gap: tokens.space["6"] }]}>
               {(
                 [
                   ["events", events, top.snapshot.events],
@@ -314,28 +348,29 @@ export function usePlayingHistoryStep({
                   accessibilityLabel={`${total} ${label}`}
                   accessible
                   key={label}
-                  style={styles.center}
                 >
                   <Numerals
                     family="ui"
                     style={{ color: colors["on-sf"] }}
-                    variant="figure"
+                    variant="figure-xl"
                     weight={600}
                   >
                     {String(shownValue)}
                   </Numerals>
                   <Text
                     style={{ color: colors["on-sf-muted"] }}
-                    variant="micro"
+                    variant="phone-meta"
                   >
-                    {label.toUpperCase()}
+                    {label}
                   </Text>
                 </View>
               ))}
             </View>
-          </Rise>
-        </View>
+          </View>
+        </Glass>,
+        () => haptics.confirmed(2),
       ),
+      body: null,
       footer: (
         <ActionButton label="Take a look" onPress={() => setPhase("cards")} />
       ),
@@ -343,17 +378,30 @@ export function usePlayingHistoryStep({
   }
 
   if (phase === "sent") {
+    const lead = claim?.professional
+      ? "One more step: verify your ID."
+      : HISTORY_SENT_COPY;
     return {
       title: "That’s you",
-      lead: claim?.professional
-        ? "One more step: verify your ID."
-        : HISTORY_SENT_COPY,
-      body: celebration(
-        "verified",
-        claim?.professional
-          ? "It goes to review once you’ve verified your ID."
-          : "Sent for review. We’ll let you know when it’s done.",
+      lead,
+      hero: moment(
+        "That’s you",
+        lead,
+        <Text
+          style={{
+            color: colors["on-sf"],
+            textAlign: "center",
+            marginTop: tokens.space["2"],
+          }}
+          variant="phone-meta"
+          weight={600}
+        >
+          {claim?.professional
+            ? "It goes to review once you’ve verified your ID."
+            : "Sent for review. We’ll let you know when it’s done."}
+        </Text>,
       ),
+      body: null,
       footer: claim?.professional ? (
         <ActionButton
           label="Verify it’s you"
@@ -367,26 +415,49 @@ export function usePlayingHistoryStep({
 
   if (phase === "verify") {
     const settled = verified || inReview || identityUnavailable;
+    const status = ID_STATUS[identityCheck.status] ?? ID_STATUS["not-started"]!;
+    const checking =
+      identityCheck.status === "in-progress" || identityCheck.busy;
     return {
       title: "Verify it’s you",
       lead: PRO_IDENTITY_WHY,
-      body: verified ? (
-        celebration("verified", "Verified. Duna reviews your claim next.")
-      ) : verifyNote ? (
-        <Note icon="info" live tone="strong">
-          {verifyNote}
-        </Note>
-      ) : (
-        <GlassPanel>
-          <View style={{ gap: tokens.space["3"] }}>
-            <Note icon="member-card" tone="strong">
-              A passport or driver’s licence
-            </Note>
-            <Note icon="you" tone="strong">
-              A quick selfie to match it
-            </Note>
+      body: (
+        <View style={{ gap: tokens.space["3"] }}>
+          <View
+            accessibilityLiveRegion="polite"
+            style={[styles.row, { gap: tokens.space["2"] }]}
+          >
+            {identityUnavailable ? (
+              <StatusChip>Not switched on yet</StatusChip>
+            ) : (
+              <StatusChip tone={status.tone}>{status.label}</StatusChip>
+            )}
+            {checking && !verified ? (
+              <RallyLoader label="Checking your ID" size={20} />
+            ) : null}
           </View>
-        </GlassPanel>
+          {verifyNote ? (
+            <Note icon="info" live tone="strong">
+              {verifyNote}
+            </Note>
+          ) : null}
+          {verified ? (
+            <Note icon="verified" live tone="strong">
+              Verified. Duna reviews your claim next.
+            </Note>
+          ) : verifyNote ? null : (
+            <Panel>
+              <View style={{ gap: tokens.space["3"] }}>
+                <Note icon="member-card" tone="strong">
+                  A passport or driver’s licence
+                </Note>
+                <Note icon="you" tone="strong">
+                  A quick selfie to match it
+                </Note>
+              </View>
+            </Panel>
+          )}
+        </View>
       ),
       footer: settled ? (
         <ActionButton
@@ -433,7 +504,7 @@ export function usePlayingHistoryStep({
           style={{ gap: tokens.space["3"] }}
         >
           {chosen.map((candidate) => (
-            <GlassPanel compact key={candidate.personId}>
+            <Panel compact key={candidate.personId}>
               <View style={[styles.row, { gap: tokens.space["3"] }]}>
                 <PersonAvatar
                   name={candidate.displayName}
@@ -443,7 +514,7 @@ export function usePlayingHistoryStep({
                 <View style={styles.fill}>
                   <Text
                     numberOfLines={1}
-                    style={{ color: colors["on-sf"] }}
+                    style={{ color: colors.text }}
                     variant="phone-body"
                     weight={600}
                   >
@@ -451,7 +522,7 @@ export function usePlayingHistoryStep({
                   </Text>
                   <Text
                     numberOfLines={1}
-                    style={{ color: colors["on-sf-muted"] }}
+                    style={{ color: colors["text-2"] }}
                     variant="phone-meta"
                   >
                     {[
@@ -464,7 +535,7 @@ export function usePlayingHistoryStep({
                   </Text>
                 </View>
               </View>
-            </GlassPanel>
+            </Panel>
           ))}
           {editingName ? (
             <View
@@ -474,7 +545,7 @@ export function usePlayingHistoryStep({
                   : { gap: tokens.space["3"] }
               }
             >
-              <GlassField
+              <Field
                 autoComplete="given-name"
                 label="Legal first name"
                 onChangeText={setGiven}
@@ -482,7 +553,7 @@ export function usePlayingHistoryStep({
                 textContentType="givenName"
                 value={given}
               />
-              <GlassField
+              <Field
                 autoComplete="family-name"
                 label="Legal last name"
                 onChangeText={setFamily}
@@ -617,14 +688,14 @@ function KnownRow({
 }) {
   const { colors, tokens } = useTheme();
   return (
-    <GlassPanel compact>
+    <Panel compact>
       <View style={[styles.row, { gap: tokens.space["3"] }]}>
         <View style={styles.fill}>
-          <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
+          <Text style={{ color: colors["text-2"] }} variant="phone-meta">
             {label}
           </Text>
           <Text
-            style={{ color: colors["on-sf"] }}
+            style={{ color: colors.text }}
             variant="phone-body"
             weight={600}
           >
@@ -639,7 +710,7 @@ function KnownRow({
           />
         ) : null}
       </View>
-    </GlassPanel>
+    </Panel>
   );
 }
 
@@ -672,12 +743,7 @@ function HistoryCard({
     },
   ];
   return (
-    <GlassPanel
-      style={[
-        { width },
-        picked ? { borderColor: tokens.brand.dune, borderWidth: 2 } : null,
-      ]}
-    >
+    <Panel selected={picked} style={{ width }}>
       <View style={{ gap: tokens.space["4"] }}>
         <View style={[styles.row, { gap: tokens.space["3"] }]}>
           <PersonAvatar
@@ -689,7 +755,7 @@ function HistoryCard({
             <Text
               accessibilityRole="header"
               numberOfLines={1}
-              style={{ color: colors["on-sf"] }}
+              style={{ color: colors.text }}
               variant="phone-body"
               weight={600}
             >
@@ -697,7 +763,7 @@ function HistoryCard({
             </Text>
             <Text
               numberOfLines={1}
-              style={{ color: colors["on-sf-muted"] }}
+              style={{ color: colors["text-2"] }}
               variant="phone-meta"
             >
               {[candidate.region, yearSpan(snapshot)]
@@ -712,7 +778,7 @@ function HistoryCard({
             styles.stats,
             {
               paddingVertical: tokens.space["3"],
-              borderColor: colors["glass-edge"],
+              borderColor: colors.line,
             },
           ]}
         >
@@ -723,19 +789,16 @@ function HistoryCard({
               key={stat.label}
               style={styles.fill}
             >
-              <Text
-                style={{ color: colors["on-sf-muted"] }}
-                variant="phone-meta"
-              >
+              <Text style={{ color: colors["text-2"] }} variant="phone-meta">
                 {stat.label}
               </Text>
               <View style={[styles.row, { gap: 4 }]}>
                 {stat.medal ? (
-                  <Icon color={tokens.brand.dune} name="medal" size="inline" />
+                  <Icon color={colors.text} name="medal" size="inline" />
                 ) : null}
                 <Numerals
                   family="ui"
-                  style={{ color: colors["on-sf"] }}
+                  style={{ color: colors.text }}
                   variant="figure"
                   weight={600}
                 >
@@ -754,7 +817,7 @@ function HistoryCard({
             <View style={styles.fill}>
               <Text
                 numberOfLines={1}
-                style={{ color: colors["on-sf"] }}
+                style={{ color: colors.text }}
                 variant="phone-meta"
                 weight={600}
               >
@@ -762,7 +825,7 @@ function HistoryCard({
               </Text>
               <Text
                 numberOfLines={1}
-                style={{ color: colors["on-sf-muted"] }}
+                style={{ color: colors["text-2"] }}
                 variant="phone-meta"
               >
                 {[
@@ -777,11 +840,11 @@ function HistoryCard({
               <View
                 style={[
                   styles.finish,
-                  { backgroundColor: colors["glass-fill"] },
+                  { backgroundColor: colors["surface-sunken"] },
                 ]}
               >
                 <Text
-                  style={{ color: colors["on-sf"] }}
+                  style={{ color: colors.text }}
                   tabular
                   variant="phone-meta"
                   weight={600}
@@ -807,7 +870,7 @@ function HistoryCard({
             </View>
             <Text
               numberOfLines={1}
-              style={[styles.fill, { color: colors["on-sf-muted"] }]}
+              style={[styles.fill, { color: colors["text-2"] }]}
               variant="phone-meta"
             >
               {`With ${partners.map((partner) => partner.name).join(", ")}`}
@@ -830,7 +893,7 @@ function HistoryCard({
           </View>
         )}
       </View>
-    </GlassPanel>
+    </Panel>
   );
 }
 
@@ -905,7 +968,10 @@ export function PlayingHistorySheet({
       onClose={onClose}
       visible={visible}
     >
-      <Surface radius="none" style={styles.fillScreen} variant="night-court">
+      <View
+        style={[styles.fillScreen, { backgroundColor: colors.ground }]}
+        testID="playing-history-sheet"
+      >
         <View
           style={[
             styles.sheetHeader,
@@ -915,7 +981,7 @@ export function PlayingHistorySheet({
             },
           ]}
         >
-          <GlassIconButton icon="close" label="Close" onPress={onClose} />
+          <CloseControl onPress={onClose} />
         </View>
         <ScrollView
           contentContainerStyle={{
@@ -924,24 +990,30 @@ export function PlayingHistorySheet({
           }}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={{ gap: tokens.space["2"] }}>
-            <Title style={{ color: colors["on-sf"] }}>
-              {empty ? "Find my playing history" : step.title}
-            </Title>
-            <Text style={{ color: colors["on-sf-muted"] }} variant="phone-body">
-              {empty
-                ? "Nothing under your name yet. Check back as events come in."
-                : step.lead}
-            </Text>
-          </View>
+          {step.hero && !empty && !error ? (
+            step.hero
+          ) : (
+            <HeroCard
+              lead={
+                empty
+                  ? "Nothing under your name yet. Check back as events come in."
+                  : step.lead
+              }
+              title={empty ? "Find my playing history" : step.title}
+            />
+          )}
           {error ? (
             <Note icon="alert" live tone="strong">
               {error}
             </Note>
-          ) : found === undefined ? (
-            <Note live>Looking…</Note>
-          ) : empty ? null : (
-            step.body
+          ) : (
+            <LoadingState
+              label="Looking for your playing history"
+              loading={found === undefined}
+              skeleton="card"
+            >
+              {empty ? null : step.body}
+            </LoadingState>
           )}
         </ScrollView>
         <View
@@ -958,7 +1030,7 @@ export function PlayingHistorySheet({
             step.footer
           )}
         </View>
-      </Surface>
+      </View>
     </AdaptiveSheet>
   );
 }
@@ -980,14 +1052,5 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
     alignItems: "center",
-  },
-  sent: { alignItems: "center", justifyContent: "center", minHeight: 260 },
-  powder: { position: "absolute" },
-  mark: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

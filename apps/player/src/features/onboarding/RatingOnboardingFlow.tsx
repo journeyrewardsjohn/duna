@@ -1,27 +1,33 @@
 /**
  * Duna Rating onboarding on native (the web's is
  * `apps/web/components/player/onboarding/onboarding-flow.tsx`): a few
- * questions that set a new player's starting Duna Rating, full screen on
- * the Night court ground.
+ * questions that set a new player's starting Duna Rating, full screen in
+ * Duna Live's language: Back, `CrestSteps` and Skip on the ground, the
+ * question on a Night court hero card, the answers as white cards below it
+ * and one dark button.
  *
  *   intro (who it is for, when a guardian answers for juniors)
- *   → level (four illustrated tiles in a 2 × 2 grid; choosing moves on)
- *   → years (a big numeral over a ruler that snaps to each year)
+ *   → about you (legal name and a typed date of birth; can't be skipped)
+ *   → level (four tiles with the icon set's glyphs; choosing moves on)
+ *   → years (a big Geist figure over a ruler that snaps to each year)
  *   → background (collegiate: the college, and optionally pro tours;
- *     professional: Beach / Indoor tours)
+ *     professional: the Beach / Indoor `SurfaceSwitch` and tour chips)
  *   → "Is this your playing history?" (any level, the player themself;
  *     looked up quietly during the earlier answers and skipped when
  *     nothing matches)
- *   → Instagram (never for a minor)
- *   → the starting range → saved.
+ *   → Instagram (never for a minor; Instagram's glyph, an example card,
+ *     looked up as it is typed)
+ *   → the starting Duna Rating (`RatingRing`, the range, the Pro badge
+ *     preview from 6.0) → saved.
  *
  * Every question can be skipped ("Skip this question"), and so can the whole
  * flow ("Skip for now" asks first, with the same explanation, and calls
  * `skip` so it stops opening by itself). The question sits beside its
  * answers on the open Duo and a wide iPad window, above them on the Duo
- * propped half-open, and in one column everywhere else. Choices tick, the
- * save lands with a confirming haptic, and each question crosses in (a fade
- * with reduced motion).
+ * propped half-open, and in one column everywhere else. `CrestSteps` groups
+ * the questions into three phases (You, Your game, Your rating). Choices
+ * tick, the save lands with a confirming haptic, each question Crosses in
+ * and its cards Rally once (a fade with reduced motion).
  */
 import {
   KeyboardAvoidingView,
@@ -46,26 +52,21 @@ import type {
 import { report } from "@duna/observability";
 import {
   Cross,
-  Glass,
+  CrossingLoader,
   Icon,
-  Numerals,
   Rally,
-  Rise,
-  Surface,
   Text,
-  Title,
   TitleRegion,
   useHaptics,
   useTheme,
   type GlyphName,
 } from "@duna/ui/native";
-import { ProBadge } from "@duna/ui/native/identity";
+import { InstagramGlyph } from "@duna/ui/native/identity";
 import * as Crypto from "expo-crypto";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { dunaWebUrl, type DunaApiClient } from "../../../mobile-api";
-import { GlassIconButton } from "../../app/BrandBand";
 import { displayError } from "../../shared/display-error";
 import {
   firstName,
@@ -80,16 +81,23 @@ import {
 } from "./onboarding-model";
 import {
   ActionButton,
-  ChoiceCard,
-  Chip,
-  GlassField,
+  AnswerCard,
+  Field,
+  FlowTopRow,
+  HeroCard,
   Note,
-  ProgressBar,
+  Panel,
+  ToggleChip,
   useFlowArrangement,
 } from "./parts";
 import { CollegePicker, InstagramLookup, TourPicker } from "./pickers";
 import { BirthDateFields, EMPTY_BIRTH_DATE } from "./identity-fields";
-import { LevelTiles, RangeGauge, YearsWheel } from "./onboarding-art";
+import {
+  LevelTiles,
+  RatingCard,
+  startingReliability,
+  YearsRuler,
+} from "./answers";
 import { HISTORY_SENT_COPY, usePlayingHistoryStep } from "./playing-history";
 import type { RatingOnboardingController } from "./rating-onboarding-context";
 
@@ -97,8 +105,17 @@ type Step = OnboardingStep | "done";
 
 /** A choice shows its tick before the next question crosses in. */
 const ADVANCE_MS = 220;
-/** The years wheel runs to 40, read as "40 or more". */
-const YEARS_WHEEL_MAX = 40;
+/** The years ruler runs to 40, read as "40 or more". */
+const YEARS_MAX = 40;
+
+/** Which of the three phases (You, Your game, Your rating) a step is in. */
+function phaseOf(step: Step): number | undefined {
+  if (step === "you" || step === "level") return 0;
+  if (step === "years" || step === "background" || step === "history") return 1;
+  if (step === "instagram" || step === "summary") return 2;
+  if (step === "done") return 3;
+  return undefined;
+}
 
 export function RatingOnboardingFlow({
   controller,
@@ -123,7 +140,6 @@ export function RatingOnboardingFlow({
       statusBarTranslucent
       visible={ready}
     >
-      <StatusBar style="light" />
       {client && subjects?.length ? (
         <TitleRegion name="rating-onboarding">
           <FlowBody
@@ -141,7 +157,7 @@ export function RatingOnboardingFlow({
 }
 
 interface StepView {
-  /** The question: its title, its lead and its big figure. */
+  /** The question: its Night court hero card (or a celebration's own). */
   readonly stage: ReactNode;
   /** The answers. */
   readonly controls?: ReactNode;
@@ -162,7 +178,7 @@ function FlowBody({
   readonly onViewProfile: () => void;
   readonly requestClose: { current: () => void };
 }) {
-  const { colors, tokens } = useTheme();
+  const { colors, scheme, tokens } = useTheme();
   const haptics = useHaptics();
   const insets = useSafeAreaInsets();
   const arrangement = useFlowArrangement();
@@ -272,11 +288,13 @@ function FlowBody({
       step === "level" ||
       step === "years" ||
       step === "background");
+  const [lookingForHistory, setLookingForHistory] = useState(false);
   useEffect(() => {
     if (!searching) return;
     let live = true;
     const [lvl, yrs, tourKey, collegeName] = historyKey.split("|");
     const timer = setTimeout(() => {
+      setLookingForHistory(true);
       client.player.ratingOnboarding.playingHistory
         .query({
           level: (lvl || null) as CompetitionLevel | null,
@@ -291,11 +309,15 @@ function FlowBody({
           report(reason, {
             event: "player.rating_onboarding.playing_history_failed",
           });
+        })
+        .finally(() => {
+          if (live) setLookingForHistory(false);
         });
     }, 350);
     return () => {
       live = false;
       clearTimeout(timer);
+      setLookingForHistory(false);
     };
   }, [client, historyKey, searching]);
 
@@ -444,29 +466,30 @@ function FlowBody({
       testID="rating-onboarding-next"
     />
   );
-  const lead = (words: string) => (
-    <Text style={{ color: colors["on-sf-muted"] }} variant="phone-body">
-      {words}
-    </Text>
-  );
-  const question = (words: string) => (
-    <Title
-      nativeID="rating-onboarding-question"
-      style={{ color: colors["on-sf"] }}
-    >
-      {words}
-    </Title>
+  const hero = (title: string, lead?: string, accessory?: ReactNode) => (
+    <HeroCard accessory={accessory} lead={lead} title={title} />
   );
   const who = subject.self ? null : firstName(subject.displayName);
+  // The playing-history search, while it runs on the steps before it.
+  const historyLine =
+    lookingForHistory && (step === "years" || step === "background") ? (
+      <View
+        accessibilityLiveRegion="polite"
+        style={[styles.row, { gap: tokens.space["2"] }]}
+      >
+        <CrossingLoader label="Looking for your playing history" size={28} />
+        <Text style={{ color: colors["text-2"] }} variant="phone-meta">
+          Looking for your playing history
+        </Text>
+      </View>
+    ) : null;
 
   let view: StepView;
   if (askingSkip) {
     view = {
-      stage: (
-        <>
-          {question("Skip setting your Duna Rating?")}
-          {lead("Without answers it starts wide and settles more slowly.")}
-        </>
+      stage: hero(
+        "Skip setting your Duna Rating?",
+        "Without answers it starts wide and settles more slowly.",
       ),
       controls: error ? (
         <Note icon="alert" live tone="strong">
@@ -491,22 +514,18 @@ function FlowBody({
     };
   } else if (step === "intro") {
     view = {
-      stage: (
-        <>
-          {question(
-            who
-              ? `Let’s set ${who}’s starting Duna Rating`
-              : "Let’s set your starting Duna Rating",
-          )}
-          {lead("A few quick questions, about a minute.")}
-        </>
+      stage: hero(
+        who
+          ? `Let’s set ${who}’s starting Duna Rating`
+          : "Let’s set your starting Duna Rating",
+        "A few quick questions, about a minute.",
       ),
       controls: (
         <>
           {subjects.length > 1 ? (
             <View style={{ gap: tokens.space["2"] }}>
               <Text
-                style={{ color: colors["on-sf-muted"] }}
+                style={{ color: colors["text-2"] }}
                 variant="phone-meta"
                 weight={600}
               >
@@ -518,7 +537,7 @@ function FlowBody({
                 style={[styles.wrap, { gap: tokens.space["2"] }]}
               >
                 {subjects.map((candidate) => (
-                  <Chip
+                  <ToggleChip
                     key={candidate.personId}
                     label={candidate.self ? "Me" : candidate.displayName}
                     onPress={() => chooseSubject(candidate)}
@@ -529,7 +548,7 @@ function FlowBody({
               </View>
             </View>
           ) : null}
-          <Glass>
+          <Panel>
             <View style={{ gap: tokens.space["4"] }}>
               <Rally>
                 {askIdentity ? (
@@ -542,11 +561,14 @@ function FlowBody({
                   text="Where you’ve played: college and pro tours"
                 />
                 {showInstagram ? (
-                  <AskedLine icon="you" text="Your Instagram, if you like" />
+                  <AskedLine
+                    icon="highlight"
+                    text="Your Instagram, if you like"
+                  />
                 ) : null}
               </Rally>
             </View>
-          </Glass>
+          </Panel>
         </>
       ),
       footer: (
@@ -559,11 +581,9 @@ function FlowBody({
     };
   } else if (step === "you") {
     view = {
-      stage: (
-        <>
-          {question("About you")}
-          {lead("We ask for age-appropriate matches and safety.")}
-        </>
+      stage: hero(
+        "About you",
+        "We ask for age-appropriate matches and safety.",
       ),
       controls: (
         <AboutYouFields
@@ -593,15 +613,9 @@ function FlowBody({
     };
   } else if (step === "level") {
     view = {
-      stage: (
-        <>
-          {question(
-            who
-              ? `At what level does ${who} compete?`
-              : "What level do you play?",
-          )}
-          {lead("Pick the highest level you play now.")}
-        </>
+      stage: hero(
+        who ? `At what level does ${who} compete?` : "What level do you play?",
+        "Pick the highest level you play now.",
       ),
       controls: (
         <LevelTiles
@@ -620,32 +634,25 @@ function FlowBody({
     };
   } else if (step === "years") {
     view = {
-      stage: (
-        <>
-          {question(
-            who
-              ? `How many years has ${who} played?`
-              : "How long have you played?",
-          )}
-          {lead("Beach or indoor, all of it counts.")}
-        </>
+      stage: hero(
+        who ? `How many years has ${who} played?` : "How long have you played?",
+        "Beach or indoor, all of it counts.",
       ),
       controls: (
-        <YearsWheel max={YEARS_WHEEL_MAX} onChange={setYears} value={years} />
+        <>
+          <YearsRuler max={YEARS_MAX} onChange={setYears} value={years} />
+          {historyLine}
+        </>
       ),
       footer: nav(years !== null),
     };
   } else if (step === "background" && level === "collegiate") {
     view = {
-      stage: (
-        <>
-          {question(
-            who
-              ? `Where did ${who} play in college?`
-              : "Where did you play in college?",
-          )}
-          {lead("US schools come first.")}
-        </>
+      stage: hero(
+        who
+          ? `Where did ${who} play in college?`
+          : "Where did you play in college?",
+        "US schools come first.",
       ),
       controls: (
         <>
@@ -654,7 +661,7 @@ function FlowBody({
             college={college}
             onChange={setCollege}
           />
-          <ChoiceCard
+          <AnswerCard
             compact
             onPress={() => setTouredInCollege((current) => !current)}
             role="checkbox"
@@ -664,26 +671,23 @@ function FlowBody({
           {touredInCollege ? (
             <TourPicker onChange={setTours} selected={tours} />
           ) : null}
+          {historyLine}
         </>
       ),
       footer: nav(Boolean(college)),
     };
   } else if (step === "background") {
     view = {
-      stage: (
-        <>
-          {question(
-            who
-              ? `Which pro tours does ${who} play?`
-              : "Which pro tours do you play?",
-          )}
-          {lead("Choose every tour or league you’ve played.")}
-        </>
+      stage: hero(
+        who
+          ? `Which pro tours does ${who} play?`
+          : "Which pro tours do you play?",
+        "Choose every tour or league you’ve played.",
       ),
       controls: (
         <>
           <TourPicker onChange={setTours} selected={tours} />
-          <ChoiceCard
+          <AnswerCard
             compact
             onPress={() => setCollegeToo((current) => !current)}
             role="checkbox"
@@ -697,28 +701,23 @@ function FlowBody({
               onChange={setCollege}
             />
           ) : null}
+          {historyLine}
         </>
       ),
       footer: nav(tours.length > 0),
     };
   } else if (step === "history") {
     view = {
-      stage: (
-        <>
-          {question(historyStep.title)}
-          {lead(historyStep.lead)}
-        </>
-      ),
+      stage: historyStep.hero ?? hero(historyStep.title, historyStep.lead),
       controls: historyStep.body,
       footer: historyStep.footer,
     };
   } else if (step === "instagram") {
     view = {
-      stage: (
-        <>
-          {question("What’s your Instagram?")}
-          {lead("It shows on your profile so partners can find you.")}
-        </>
+      stage: hero(
+        "What’s your Instagram?",
+        "It shows on your profile so partners can find you.",
+        <InstagramGlyph size={28} />,
       ),
       controls: (
         <InstagramLookup
@@ -732,22 +731,21 @@ function FlowBody({
     };
   } else if (step === "summary") {
     view = {
-      stage: (
+      stage: hero(
+        "Your starting Duna Rating",
+        "It settles as you play confirmed matches.",
+      ),
+      controls: (
         <>
-          {question("Your starting Duna Rating")}
-          <RangeCard
+          <RatingCard
             accuracy={`${rangeWords(level, range.low, range.high)} · ${rangeAccuracy(range.low, range.high)}`}
             centre={range.centre}
             high={range.high}
             low={range.low}
             pro={isDunaRatingPro(range.high)}
+            reliability={startingReliability(level, range.low, range.high)}
           />
-        </>
-      ),
-      controls: (
-        <>
-          {lead("It settles as you play confirmed matches.")}
-          <ChoiceCard
+          <AnswerCard
             compact
             onPress={() => setStoryOpen((current) => !current)}
             role="checkbox"
@@ -755,7 +753,7 @@ function FlowBody({
             title="Anything else about how you play?"
           />
           {storyOpen ? (
-            <GlassField
+            <Field
               label="In your own words (optional)"
               maxLength={1500}
               multiline
@@ -782,21 +780,20 @@ function FlowBody({
     };
   } else {
     view = {
-      stage: (
+      stage: hero(
+        who ? `${who} is set` : "You’re set",
+        "It settles as you play confirmed matches.",
+      ),
+      controls: (
         <>
-          {question(who ? `${who} is set` : "You’re set")}
-          {lead("It settles as you play confirmed matches.")}
-          <RangeCard
+          <RatingCard
             accuracy="Your starting range"
             centre={range.centre}
             high={range.high}
             low={range.low}
             pro={isDunaRatingPro(range.high)}
+            reliability={startingReliability(level, range.low, range.high)}
           />
-        </>
-      ),
-      controls: (
-        <>
           {historySent.length > 0 ? (
             <Note icon="verified" tone="strong">
               {`Playing history sent. ${HISTORY_SENT_COPY}`}
@@ -827,50 +824,21 @@ function FlowBody({
     };
   }
 
-  const questions = steps.length - 1;
   const header =
     step === "done" ? (
-      <View style={styles.headerSpacer} />
+      <FlowTopRow phase={3} />
     ) : (
-      <View
-        style={[
-          styles.header,
-          {
-            paddingHorizontal: tokens.space["4"],
-            gap: tokens.space["3"],
-          },
-        ]}
-      >
-        <View style={styles.headerSide}>
-          {index > 0 && !askingSkip ? (
-            <GlassIconButton
-              icon="chevron-left"
-              label="Back"
-              onPress={back}
-              testID="rating-onboarding-back"
-            />
-          ) : null}
-        </View>
-        {index > 0 && !askingSkip ? (
-          <ProgressBar count={questions} current={index - 1} />
-        ) : (
-          <View />
-        )}
-        <View style={[styles.headerSide, styles.headerEnd]}>
-          {askingSkip || identityRequired ? null : (
-            <ActionButton
-              kind="text"
-              label="Skip"
-              onPress={() => setAskingSkip(true)}
-              testID="rating-onboarding-skip"
-            />
-          )}
-        </View>
-      </View>
+      <FlowTopRow
+        onBack={index > 0 && !askingSkip ? back : undefined}
+        onSkip={
+          askingSkip || identityRequired ? undefined : () => setAskingSkip(true)
+        }
+        phase={askingSkip ? undefined : phaseOf(step)}
+      />
     );
 
   const crossKey = askingSkip ? "skip" : `${subject.personId}:${step}`;
-  const stage = <View style={{ gap: tokens.space["3"] }}>{view.stage}</View>;
+  const stage = view.stage;
   const controls = view.controls ? (
     <View style={{ gap: tokens.space["4"] }}>{view.controls}</View>
   ) : null;
@@ -888,7 +856,7 @@ function FlowBody({
       {view.footer}
     </View>
   );
-  const gutter = tokens.space["6"];
+  const gutter = tokens.space["5"];
 
   let body: ReactNode;
   if (arrangement.kind === "tabletop") {
@@ -991,13 +959,13 @@ function FlowBody({
         <ScrollView
           contentContainerStyle={[
             column,
-            { paddingVertical: tokens.space["4"], gap: tokens.space["6"] },
+            { paddingVertical: tokens.space["2"], gap: tokens.space["4"] },
           ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
         >
           <Cross crossKey={crossKey} direction={direction}>
-            <View style={{ gap: tokens.space["6"] }}>
+            <View style={{ gap: tokens.space["4"] }}>
               {stage}
               {controls}
             </View>
@@ -1009,17 +977,16 @@ function FlowBody({
   }
 
   return (
-    <Surface
-      radius="none"
-      style={styles.fill}
+    <View
+      style={[styles.fill, { backgroundColor: colors.ground }]}
       testID="rating-onboarding"
-      variant="night-court"
     >
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <View style={[styles.fill, { paddingTop: insets.top }]}>
         {header}
         {body}
       </View>
-    </Surface>
+    </View>
   );
 }
 
@@ -1043,25 +1010,18 @@ function AskedLine({
       <View
         style={[
           styles.askedIcon,
-          {
-            backgroundColor: colors["glass-fill"],
-            borderColor: colors["glass-edge"],
-          },
+          { backgroundColor: colors["surface-sunken"] },
         ]}
       >
-        <Icon color={tokens.brand.dune} name={icon} size="control" />
+        <Icon color={colors.text} name={icon} size="control" />
       </View>
-      <Text
-        style={[styles.fill, { color: colors["on-sf"] }]}
-        variant="phone-body"
-      >
+      <Text style={[styles.fill, { color: colors.text }]} variant="phone-body">
         {text}
       </Text>
     </View>
   );
 }
 
-/** The starting range, large: "6.6–7.4", how sure it is, and the Pro note. */
 /** About you: legal name with name autofill, and a typed date of birth. */
 function AboutYouFields({
   given,
@@ -1085,7 +1045,7 @@ function AboutYouFields({
   const { colors, tokens } = useTheme();
   return (
     <View style={{ gap: tokens.space["4"] }}>
-      <GlassField
+      <Field
         autoCapitalize="words"
         autoComplete="given-name"
         label="Legal first name"
@@ -1094,7 +1054,7 @@ function AboutYouFields({
         textContentType="givenName"
         value={given}
       />
-      <GlassField
+      <Field
         autoCapitalize="words"
         autoComplete="family-name"
         label="Legal last name"
@@ -1104,23 +1064,23 @@ function AboutYouFields({
         value={family}
       />
       {birthDate ? (
-        <Glass variant="compact">
-          <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
+        <Panel compact>
+          <Text style={{ color: colors["text-2"] }} variant="phone-meta">
             Date of birth
           </Text>
           <Text
-            style={{ color: colors["on-sf"] }}
+            style={{ color: colors.text }}
             variant="phone-body"
             weight={600}
           >
             {formatBirthDate(birthDate)}
           </Text>
-        </Glass>
+        </Panel>
       ) : (
         <View style={{ gap: tokens.space["2"] }}>
           <Text
-            style={{ color: colors["on-sf"] }}
-            variant="phone-body"
+            style={{ color: colors["text-2"] }}
+            variant="phone-meta"
             weight={600}
           >
             Date of birth
@@ -1134,61 +1094,6 @@ function AboutYouFields({
         </Note>
       ) : null}
     </View>
-  );
-}
-
-function RangeCard({
-  low,
-  high,
-  centre,
-  accuracy,
-  pro = false,
-}: {
-  readonly low: number;
-  readonly high: number;
-  readonly centre: number;
-  readonly accuracy?: string;
-  readonly pro?: boolean;
-}) {
-  const { colors, tokens } = useTheme();
-  const words = `${low.toFixed(1)} to ${high.toFixed(1)}`;
-  return (
-    <Rise>
-      <View style={[styles.center, { gap: tokens.space["1"] }]}>
-        <RangeGauge centre={centre} high={high} low={low} />
-        <Numerals
-          accessibilityLabel={`Starting range ${words}`}
-          family="ui"
-          style={{ color: colors["on-sf"], marginTop: -tokens.space["6"] }}
-          variant="figure-xl"
-          weight={600}
-        >
-          {`${low.toFixed(1)}–${high.toFixed(1)}`}
-        </Numerals>
-        {accuracy ? (
-          <Text
-            style={{ color: colors["on-sf-muted"] }}
-            variant="phone-meta"
-            weight={600}
-          >
-            {accuracy}
-          </Text>
-        ) : null}
-        {pro ? (
-          <View
-            style={[
-              styles.row,
-              { gap: tokens.space["2"], marginTop: tokens.space["2"] },
-            ]}
-          >
-            <ProBadge force size="md" />
-            <Text style={{ color: colors["on-sf"] }} variant="phone-meta">
-              The Pro badge shows from 6.0
-            </Text>
-          </View>
-        ) : null}
-      </View>
-    </Rise>
   );
 }
 
@@ -1233,11 +1138,11 @@ function GuardianLink({
   };
 
   return (
-    <Glass>
+    <Panel>
       <View style={{ gap: tokens.space["3"] }}>
         <Text
           accessibilityRole="header"
-          style={{ color: colors["on-sf"] }}
+          style={{ color: colors.text }}
           variant="phone-heading"
           weight={600}
         >
@@ -1272,7 +1177,7 @@ function GuardianLink({
           />
         )}
       </View>
-    </Glass>
+    </Panel>
   );
 }
 
@@ -1280,21 +1185,10 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center" },
   wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
-  center: { justifyContent: "center" },
-  header: {
-    minHeight: 56,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  headerSpacer: { height: 16 },
-  headerSide: { flex: 1, minWidth: 48, flexDirection: "row" },
-  headerEnd: { justifyContent: "flex-end" },
   askedIcon: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },

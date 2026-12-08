@@ -57,6 +57,11 @@ const ALLOWED_OUTSIDE = [
   "tideline/outcome/medal-art",
   // The Pro badge's shield as data, shared with the web.
   "tideline/identity/pro-badge-art",
+  // SurfaceSwitch's key model and CrestSteps' states (Brand Book 2.0).
+  "tideline/segmented/surface-switch-core",
+  "tideline/progress/crest-steps-core",
+  // Instagram's glyph as data: the one third-party colour logo.
+  "brand/instagram-glyph",
   // The legacy native palette the layout primitives default to (no DOM).
   "mobile",
 ];
