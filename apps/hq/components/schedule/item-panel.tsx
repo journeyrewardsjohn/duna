@@ -7,7 +7,7 @@ import {
   Button,
   Checkbox,
   Chip,
-  Combobox,
+  PersonCombobox,
   ConfirmSlot,
   Field,
   IconButton,
@@ -47,6 +47,8 @@ import {
   type CourtFacts,
   type ItemPerson,
   type ScheduleItem,
+  personOption,
+  type PersonFacts,
 } from "./schedule-model";
 import {
   act,
@@ -109,7 +111,7 @@ export function ItemPanel({
 }: {
   readonly item: ScheduleItem | null;
   readonly courts: readonly CourtFacts[];
-  readonly members: readonly { readonly id: string; readonly name: string }[];
+  readonly members: readonly PersonFacts[];
   readonly inventory: readonly {
     readonly id: string;
     readonly label: string;
@@ -178,7 +180,7 @@ function PanelBody({
 }: {
   readonly item: ScheduleItem;
   readonly courts: readonly CourtFacts[];
-  readonly members: readonly { readonly id: string; readonly name: string }[];
+  readonly members: readonly PersonFacts[];
   readonly inventory: readonly {
     readonly id: string;
     readonly label: string;
@@ -786,15 +788,15 @@ function PanelBody({
       {rosterEditable && members.length > 0 ? (
         <div className="sch-add">
           <Field label="Add someone">
-            <Combobox
+            <PersonCombobox
               emptyText="Nobody by that name."
               onValueChange={setAdding}
-              options={members
+              people={members
                 .filter(
                   (member) =>
                     !people.some((person) => person.personId === member.id),
                 )
-                .map((member) => ({ value: member.id, label: member.name }))}
+                .map(personOption)}
               placeholder="Search people"
               value={adding}
             />

@@ -21,10 +21,11 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
+  PersonLine,
+  PersonSelect,
   RadioGroup,
   RadioOption,
   SearchField,
-  Select,
   Skeleton,
   Textarea,
   toast,
@@ -82,6 +83,7 @@ const report = reportFailure("hq.training_teams.write_failed");
 export interface CoachOption {
   readonly personId: string;
   readonly displayName: string;
+  readonly avatarUrl?: string;
 }
 
 type SaveState =
@@ -991,7 +993,14 @@ function TeamColumn({
         <ul aria-label={`${team.name} coaches`} className="tt-coaches">
           {[...(head ? [head] : []), ...assistants].map((coach) => (
             <li className="tt-coach" key={coach.person.personId}>
-              <Avatar decorative name={coach.person.displayName} size="xs" />
+              <Avatar
+                decorative
+                name={coach.person.displayName}
+                size="xs"
+                {...(coach.person.avatarUrl
+                  ? { src: coach.person.avatarUrl }
+                  : {})}
+              />
               <span className="tt-player__name">
                 {coach.person.displayName}
                 <span className="tr-quiet">
@@ -1165,7 +1174,10 @@ function CoachPicker({
         ) : (
           choices.map((coach) => (
             <MenuItem key={coach.personId} value={coach.personId}>
-              {coach.displayName}
+              <PersonLine
+                avatarUrl={coach.avatarUrl}
+                name={coach.displayName}
+              />
             </MenuItem>
           ))
         )}
@@ -1523,11 +1535,15 @@ function RevealPreview({
           {pick ? (
             <div className="tt-preview">
               <Field label="Player">
-                <Select
+                <PersonSelect
                   onValueChange={(value) => setChosen(value ?? undefined)}
-                  options={placed.map((item) => ({
+                  people={placed.map((item) => ({
                     value: item.player.person.personId,
-                    label: `${item.player.person.displayName} (${item.team.name})`,
+                    name: item.player.person.displayName,
+                    detail: item.team.name,
+                    ...(item.player.person.avatarUrl
+                      ? { avatarUrl: item.player.person.avatarUrl }
+                      : {}),
                   }))}
                   value={pick.player.person.personId}
                 />

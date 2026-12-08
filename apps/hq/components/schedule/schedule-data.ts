@@ -33,6 +33,7 @@ import {
 } from "./schedule-demo";
 import {
   type CoachFacts,
+  type PersonFacts,
   type CourtFacts,
   type ItemKind,
   type ItemPerson,
@@ -98,7 +99,7 @@ export interface ScheduleData {
   readonly places: readonly PlaceFacts[];
   readonly coaches: readonly CoachFacts[];
   readonly items: readonly ScheduleItem[];
-  readonly people: readonly { readonly id: string; readonly name: string }[];
+  readonly people: readonly PersonFacts[];
   /** Group sessions of offerings, for the one session panel (Offerings'). */
   readonly sessions: Readonly<Record<string, SessionView>>;
   /** Equipment that can be reserved for a session (not for sale, some free). */
@@ -619,7 +620,11 @@ export const loadSchedule = cache(
     const today = placeToday(nowMs, zone);
     const people = workspace.people
       .filter((person) => person.status === "active")
-      .map((person) => ({ id: person.personId, name: person.displayName }));
+      .map((person) => ({
+        id: person.personId,
+        name: person.displayName,
+        ...(person.avatarUrl ? { avatarUrl: person.avatarUrl } : {}),
+      }));
 
     let items = calendarItems(workspace, now);
     let coaches: CoachFacts[] = workspace.staff
@@ -632,6 +637,7 @@ export const loadSchedule = cache(
         id: member.personId,
         name: member.displayName,
         staffProfileId: member.id,
+        ...(member.avatarUrl ? { avatarUrl: member.avatarUrl } : {}),
       }));
 
     const demo = session.demo;

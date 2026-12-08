@@ -38,6 +38,7 @@
 @import "./calendar/calendar.css";
 @import "./time/time.css";
 @import "./avatar/avatar.css";
+@import "./person/person.css";
 @import "./add-players/add-players.css";
 @import "./search/search.css";
 @import "./surfaces/surfaces.css";

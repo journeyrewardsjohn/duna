@@ -3,7 +3,7 @@
 import { hqHref } from "@duna/core/hq-routes";
 import {
   Button,
-  Checkbox,
+  PersonChecklist,
   Field,
   NumberInput,
   RadioGroup,
@@ -31,7 +31,11 @@ export function CoachesForm({
   readonly title: string;
   readonly live: boolean;
   readonly configuration: Record<string, unknown>;
-  readonly coaches: readonly { readonly id: string; readonly name: string }[];
+  readonly coaches: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly avatarUrl?: string;
+  }[];
   readonly canWrite: boolean;
 }) {
   const initialMode =
@@ -112,24 +116,18 @@ export function CoachesForm({
         <RadioOption label="Chosen coaches" value="selected" />
       </RadioGroup>
       {mode === "selected" ? (
-        <fieldset className="of-fieldset">
-          <legend className="pt-label">Coaches</legend>
-          {coaches.map((coach) => (
-            <Checkbox
-              checked={ids.includes(coach.id)}
-              disabled={disabled}
-              key={coach.id}
-              label={coach.name}
-              onCheckedChange={(checked) =>
-                setIds((current) =>
-                  checked
-                    ? [...current, coach.id]
-                    : current.filter((id) => id !== coach.id),
-                )
-              }
-            />
-          ))}
-        </fieldset>
+        <PersonChecklist
+          className="of-fieldset"
+          disabled={disabled}
+          legend="Coaches"
+          onValueChange={setIds}
+          people={coaches.map((coach) => ({
+            value: coach.id,
+            name: coach.name,
+            ...(coach.avatarUrl ? { avatarUrl: coach.avatarUrl } : {}),
+          }))}
+          value={ids}
+        />
       ) : null}
       <Field label="Coaches each session needs">
         <NumberInput

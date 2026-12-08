@@ -17,6 +17,8 @@ import {
   MenuTrigger,
   Notice,
   OfflineBanner,
+  PersonLine,
+  PersonSelect,
   Select,
   Sheet,
   SheetContent,
@@ -67,6 +69,7 @@ import {
   type ItemPerson,
   type ScheduleItem,
   type ScheduleQuery,
+  personOption,
 } from "./schedule-model";
 import { act, reportError, useSheetSide } from "./schedule-parts";
 import {
@@ -936,18 +939,13 @@ export function ScheduleScreen({
         />
       ) : null}
       {data.coaches.length > 0 ? (
-        <Select
+        <PersonSelect
           aria-label="Coach"
+          leading={[{ value: "all", label: "All coaches" }]}
           onValueChange={(value) =>
             go({ coach: value === "all" ? undefined : (value ?? undefined) })
           }
-          options={[
-            { value: "all", label: "All coaches" },
-            ...data.coaches.map((coach) => ({
-              value: coach.id,
-              label: coach.name,
-            })),
-          ]}
+          people={data.coaches.map(personOption)}
           value={effectiveQuery.coach ?? "all"}
         />
       ) : null}
@@ -1584,7 +1582,12 @@ function WhoIsFreeSheet({
               ) : (
                 <ul className="sch-affected">
                   {answer.free.map((coach) => (
-                    <li key={coach.id}>{coach.name}</li>
+                    <li key={coach.id}>
+                      <PersonLine
+                        avatarUrl={coach.avatarUrl}
+                        name={coach.name}
+                      />
+                    </li>
                   ))}
                 </ul>
               )}
