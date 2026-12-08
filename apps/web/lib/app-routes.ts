@@ -332,6 +332,14 @@ export const APP_ROUTES = {
     "A few questions that set your starting Duna Rating",
     { listed: false, rebuilt: true },
   ),
+  playingHistory: route(
+    "/app/settings/playing-history",
+    "connect",
+    "Find my playing history",
+    "podium",
+    "Results Duna already has that may be yours",
+    { listed: false, adultOnly: true, rebuilt: true },
+  ),
   teamClaim: route(
     "/app/team/claim/[token]",
     "connect",

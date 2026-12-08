@@ -7,8 +7,13 @@
  *   state            the signed-in player and juniors they answer for
  *   universities     college search (prefix and typo-tolerant, US first)
  *   instagramLookup  the "That's me" card (never for a minor)
- *   proMatches       "Is this you?" among Duna's pro profiles (read-only)
- *   claimProProfile  starts the reviewed profile claim; never links
+ *   playingHistory       "Is this your playing history?": unclaimed
+ *                        imported profiles that may be the player's, with
+ *                        a snapshot of their results (read-only)
+ *   claimPlayingHistory  one reviewed claim for every profile picked;
+ *                        never links
+ *   saveIdentity     "About you": legal name and, once, date of birth
+ *                    (recomputes is_minor / age_band)
  *   save             writes the answers, queues `rating.profile-prior`
  *   skip             stops the flow opening by itself; saves nothing
  *
@@ -29,9 +34,12 @@ import {
 } from "../auth";
 import type { ApiActor } from "../context";
 import {
+  claimPlayingHistoryInputSchema,
   instagramLookupSchema,
-  proMatchSchema,
+  playingHistoryCandidateSchema,
+  playingHistoryQuerySchema,
   publicCompetitionSchema,
+  ratingOnboardingIdentityInputSchema,
   ratingOnboardingSaveInputSchema,
   ratingOnboardingStateSchema,
   universitySchema,
@@ -47,13 +55,16 @@ import { SandDataServiceError } from "../sand-data/service";
 import { usesDemoData } from "../services/data-source";
 import { lookupInstagramProfile } from "../services/rating-onboarding/instagram";
 import {
+  claimPlayingHistory,
+  findPlayingHistory,
+} from "../services/rating-onboarding/playing-history";
+import {
   RatingOnboardingError,
-  claimProProfile,
   loadPublicCompetition,
   loadRatingOnboardingState,
   saveDunaRatingProfile,
+  saveOwnIdentity,
   skipDunaRatingOnboarding,
-  suggestProMatches,
 } from "../services/rating-onboarding/service";
 import { searchUniversities } from "../services/rating-onboarding/universities";
 
@@ -123,6 +134,7 @@ function demoState(actor: ApiActor) {
         legalGivenName: null,
         legalFamilyName: null,
         hasBirthDate: false,
+        birthDate: null,
       },
     ],
   };
@@ -204,49 +216,45 @@ export const ratingOnboardingPlayerRouter = router({
       return result;
     }),
 
-  proMatches: protectedProcedure
+  playingHistory: protectedProcedure
     .use(
       rateLimitMiddleware({
-        id: "duna-rating-pro-matches",
+        id: "duna-rating-playing-history",
         capacity: 20,
         refillPerMinute: 10,
       }),
     )
-    .input(
-      z.object({
-        name: z.string().trim().max(120).optional(),
-        tourIds: z.array(z.string().max(64)).max(12).optional(),
-      }),
-    )
-    .output(z.object({ matches: z.array(proMatchSchema) }))
-    .query(({ input, ctx }) =>
-      usesDemoData()
-        ? { matches: [] }
-        : guarded(() => suggestProMatches({ actor: ctx.actor, ...input })),
-    ),
+    .input(playingHistoryQuerySchema)
+    .output(z.object({ candidates: z.array(playingHistoryCandidateSchema) }))
+    .query(({ input, ctx }) => {
+      if (usesDemoData()) return { candidates: [] };
+      const { name, ...answers } = input;
+      return guarded(() =>
+        findPlayingHistory({
+          actor: ctx.actor,
+          ...(name ? { name } : {}),
+          answers,
+          now: ctx.now,
+        }),
+      );
+    }),
 
-  claimProProfile: protectedProcedure
+  claimPlayingHistory: protectedProcedure
     .use(requireScope("profile:write"))
     .use(
       rateLimitMiddleware({
-        id: "duna-rating-pro-claim",
+        id: "duna-rating-history-claim",
         capacity: 4,
         refillPerMinute: 0.5,
       }),
     )
-    .input(
-      z.object({
-        targetHandle: z.string().trim().min(2).max(48),
-        legalGivenName: z.string().trim().min(1).max(80).optional(),
-        legalFamilyName: z.string().trim().min(1).max(80).optional(),
-        birthDate: z.iso.date().optional(),
-        idempotencyKey: z.string().uuid(),
-      }),
-    )
+    .input(claimPlayingHistoryInputSchema)
     .output(
       z.object({
         status: z.literal("review-required"),
-        targetHandle: z.string(),
+        jobId: z.string(),
+        targetHandles: z.array(z.string()),
+        identityVerification: z.enum(["unverified", "not-required"]),
       }),
     )
     .mutation(({ input, ctx }) =>
@@ -254,18 +262,20 @@ export const ratingOnboardingPlayerRouter = router({
         if (usesDemoData()) {
           return {
             status: "review-required" as const,
-            targetHandle: input.targetHandle,
+            jobId: input.idempotencyKey,
+            targetHandles: input.targetHandles,
+            identityVerification: "not-required" as const,
           };
         }
         const { result } = await executeIdempotent({
           key: input.idempotencyKey,
-          procedure: "ratingOnboarding.claimProProfile",
+          procedure: "ratingOnboarding.claimPlayingHistory",
           personId: ctx.actor.personId,
           organizationId: ctx.actor.organizationId,
           request: JSON.parse(JSON.stringify(input)),
           now: ctx.now,
           execute: () =>
-            claimProProfile({
+            claimPlayingHistory({
               actor: ctx.actor,
               ...input,
               requestId: ctx.requestId,
@@ -275,8 +285,42 @@ export const ratingOnboardingPlayerRouter = router({
         });
         return {
           status: "review-required" as const,
-          targetHandle: result.targetHandle,
+          jobId: result.jobId,
+          targetHandles: result.targetHandles,
+          identityVerification: result.identityVerification,
         };
+      }),
+    ),
+
+  saveIdentity: protectedProcedure
+    .use(requireScope("profile:write"))
+    .use(writes)
+    .input(ratingOnboardingIdentityInputSchema)
+    .output(
+      z.object({
+        personId: z.string().uuid(),
+        isMinor: z.boolean(),
+        ageBand: z.string(),
+        birthDate: z.string().nullable(),
+      }),
+    )
+    .mutation(({ input, ctx }) =>
+      guarded(async () => {
+        if (usesDemoData()) {
+          return {
+            personId: ctx.actor.personId,
+            isMinor: false,
+            ageBand: "adult",
+            birthDate: input.birthDate ?? null,
+          };
+        }
+        return saveOwnIdentity({
+          actor: ctx.actor,
+          ...input,
+          requestId: ctx.requestId,
+          ipAddress: ctx.ipAddress,
+          now: ctx.now,
+        });
       }),
     ),
 

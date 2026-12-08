@@ -1,7 +1,7 @@
 /**
  * The Duna Rating onboarding's parts, all on the Night court ground: the
  * frame that lays a question out by size and posture, glass choice cards,
- * the Dune action, glass chips, round steppers and a glass field. Every
+ * the Dune action, glass chips, a thin progress bar and a glass field. Every
  * tap gives a haptic; every target is at least 48 pt (actions 56).
  */
 import {
@@ -12,6 +12,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
+import type { TextInputInstance } from "react-native";
 import {
   Icon,
   Text,
@@ -22,7 +23,7 @@ import {
 } from "@duna/ui/native";
 import { useLayout } from "@duna/ui/native/layout";
 import { DunaTextInput } from "../score/duna-text";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 const PRESSED: ViewStyle = { opacity: 0.86, transform: [{ scale: 0.98 }] };
 
@@ -282,54 +283,16 @@ export function Chip({
   );
 }
 
-/** A 56 pt round glass button (−, +). */
-export function RoundButton({
-  icon,
-  label,
-  onPress,
-  disabled = false,
-}: {
-  readonly icon: GlyphName;
-  readonly label: string;
-  readonly onPress: () => void;
-  readonly disabled?: boolean;
-}) {
-  const { colors } = useTheme();
-  const haptics = useHaptics();
-  return (
-    <Pressable
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={() => {
-        haptics.selection();
-        onPress();
-      }}
-      style={({ pressed }) => [
-        styles.round,
-        {
-          backgroundColor: colors["glass-fill"],
-          borderColor: colors["glass-edge"],
-          opacity: disabled ? 0.4 : 1,
-        },
-        pressed ? PRESSED : null,
-      ]}
-    >
-      <Icon color={colors["on-sf"]} name={icon} size="nav" />
-    </Pressable>
-  );
-}
-
-/** A glass text field, 56 pt, with its label above it. */
 export function GlassField({
   label,
   hideLabel = false,
   style,
   leading,
   multiline,
+  inputRef,
   ...props
 }: Omit<TextInputProps, "style"> & {
+  readonly inputRef?: Ref<TextInputInstance>;
   readonly label: string;
   readonly hideLabel?: boolean;
   readonly style?: StyleProp<ViewStyle>;
@@ -365,6 +328,7 @@ export function GlassField({
         ) : null}
         <DunaTextInput
           accessibilityLabel={label}
+          ref={inputRef}
           keyboardAppearance="dark"
           multiline={multiline}
           placeholderTextColor={colors["on-sf-muted"]}
@@ -419,7 +383,8 @@ export function Note({
 }
 
 /** Where the person is: one dot per question, Dune up to the current one. */
-export function ProgressDots({
+/** A thin bar under the header: how far through the questions. */
+export function ProgressBar({
   count,
   current,
 }: {
@@ -428,26 +393,21 @@ export function ProgressDots({
   readonly current: number;
 }) {
   const { colors, tokens } = useTheme();
+  const share = Math.min(1, Math.max(0, (current + 1) / Math.max(1, count)));
   return (
     <View
       accessibilityLabel={`Question ${current + 1} of ${count}`}
       accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: count, now: current + 1 }}
       accessible
-      style={styles.dots}
+      style={[styles.bar, { backgroundColor: colors["glass-edge"] }]}
     >
-      {Array.from({ length: count }, (_, index) => (
-        <View
-          key={index}
-          style={[
-            styles.dot,
-            {
-              width: index === current ? 22 : 8,
-              backgroundColor:
-                index <= current ? tokens.brand.dune : colors["glass-edge"],
-            },
-          ]}
-        />
-      ))}
+      <View
+        style={[
+          styles.barFill,
+          { width: `${share * 100}%`, backgroundColor: tokens.brand.dune },
+        ]}
+      />
     </View>
   );
 }
@@ -480,14 +440,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
   },
-  round: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   field: {
     flexDirection: "row",
     alignItems: "center",
@@ -496,8 +448,14 @@ const styles = StyleSheet.create({
   input: { flex: 1, minHeight: 48 },
   note: { flexDirection: "row", alignItems: "flex-start" },
   noteIcon: { paddingTop: 1 },
-  dots: { flexDirection: "row", alignItems: "center", gap: 6 },
-  dot: { height: 8, borderRadius: 4 },
+  bar: {
+    height: 3,
+    width: "100%",
+    maxWidth: 220,
+    borderRadius: 2,
+    overflow: "hidden",
+  },
+  barFill: { height: 3, borderRadius: 2 },
 });
 
 /**

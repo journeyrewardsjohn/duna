@@ -6544,6 +6544,11 @@ export const externalPlayerProfiles = pgTable(
       table.externalPersonId,
     ),
     index("external_player_normalized_name_idx").on(table.normalizedName),
+    // "Is this your playing history?" searches names by similarity.
+    index("external_player_normalized_name_trgm_idx").using(
+      "gin",
+      table.normalizedName.op("gin_trgm_ops"),
+    ),
     index("external_player_mapping_queue_idx").on(
       table.mappingState,
       table.mappingScoreBps,
@@ -6674,6 +6679,11 @@ export const importedMatches = pgTable(
       table.sourceFingerprint,
     ),
     index("imported_match_cross_source_idx").on(table.crossSourceFingerprint),
+    // A person's imported results: `participants @> [{"personId": …}]`.
+    index("imported_match_participants_idx").using(
+      "gin",
+      table.participants.op("jsonb_path_ops"),
+    ),
     index("imported_match_queue_idx").on(table.importState, table.playedAt),
     check(
       "imported_match_state_check",

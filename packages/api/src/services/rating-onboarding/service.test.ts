@@ -62,21 +62,16 @@ const subject = {
 vi.mock("../../profile-onboarding", () => ({
   assertProfileSubjectAuthority: vi.fn(async () => subject),
 }));
-const requestProfileClaim = vi.fn(async () => ({
-  jobId: "20000000-0000-4000-8000-000000000001",
-  status: "review-required" as const,
-  targetPersonId: "30000000-0000-4000-8000-000000000001",
-  targetHandle: "kerri-walsh",
+const recordOwnBirthDate = vi.fn(async () => ({
+  personId: subject.id,
+  ageBand: "adult" as const,
+  isMinor: false,
+  requiresGuardian: false,
 }));
-vi.mock("../../sand-data/service", () => ({ requestProfileClaim }));
-vi.mock("../../identity", () => ({ recordOwnBirthDate: vi.fn() }));
+vi.mock("../../identity", () => ({ recordOwnBirthDate }));
 
-const {
-  claimProProfile,
-  saveDunaRatingProfile,
-  suggestProMatches,
-  RATING_PROFILE_PRIOR_JOB,
-} = await import("./service");
+const { saveDunaRatingProfile, saveOwnIdentity, RATING_PROFILE_PRIOR_JOB } =
+  await import("./service");
 
 const actor = {
   personId: subject.id,
@@ -133,52 +128,44 @@ describe("saveDunaRatingProfile", () => {
   });
 });
 
-describe("pro profile suggestions", () => {
-  it("only reads, and choosing one starts the reviewed claim", async () => {
-    selectResults.push(
-      [
-        {
-          personId: "30000000-0000-4000-8000-000000000001",
-          handle: "kerri-walsh",
-          displayName: "Kerri Walsh",
-          avatarUrl: null,
-          claimStatus: "unclaimed",
-          externalName: "kerri walsh jennings",
-          externalAvatar: null,
-          countryCode: "USA",
-          sourceSlug: "avp-league",
-        },
-      ],
-      [{ personId: "30000000-0000-4000-8000-000000000001", display: 7.4 }],
-      [],
-      [],
-    );
-    const { matches } = await suggestProMatches({
+describe("saveOwnIdentity", () => {
+  it("records the date of birth through the age helper", async () => {
+    const { assertProfileSubjectAuthority } =
+      await import("../../profile-onboarding");
+    vi.mocked(assertProfileSubjectAuthority).mockResolvedValueOnce({
+      ...subject,
+      birthDate: null,
+      ageBand: "unknown",
+    } as never);
+    const result = await saveOwnIdentity({
       actor,
-      tourIds: ["avp-league"],
-    });
-    expect(matches.map((match) => match.handle)).toEqual(["kerri-walsh"]);
-    expect(matches[0]?.tours.map((tour) => tour.id)).toEqual(["avp-league"]);
-    expect(calls).toEqual([]);
-
-    await claimProProfile({
-      actor,
-      targetHandle: "kerri-walsh",
       legalGivenName: "Kerri",
       legalFamilyName: "Walsh",
-      idempotencyKey: "40000000-0000-4000-8000-000000000001",
-      requestId: "request-2",
+      birthDate: "1978-08-15",
+      requestId: "request-3",
       now,
     });
-    expect(requestProfileClaim).toHaveBeenCalledWith(
-      expect.objectContaining({ targetHandle: "kerri-walsh" }),
+    expect(recordOwnBirthDate).toHaveBeenCalledWith(
+      expect.objectContaining({ birthDate: "1978-08-15" }),
     );
-    // The only write is the claimant's own legal name: nothing is linked.
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.value).toEqual({
-      legalGivenName: "Kerri",
-      legalFamilyName: "Walsh",
-      updatedAt: now,
-    });
+    expect(result).toMatchObject({ isMinor: false, ageBand: "adult" });
+  });
+
+  it("will not go on without a date of birth", async () => {
+    const { assertProfileSubjectAuthority } =
+      await import("../../profile-onboarding");
+    vi.mocked(assertProfileSubjectAuthority).mockResolvedValueOnce({
+      ...subject,
+      birthDate: null,
+    } as never);
+    await expect(
+      saveOwnIdentity({
+        actor,
+        legalGivenName: "Kerri",
+        legalFamilyName: "Walsh",
+        requestId: "request-4",
+        now,
+      }),
+    ).rejects.toThrow(/date of birth/);
   });
 });

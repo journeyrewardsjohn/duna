@@ -12,28 +12,38 @@ import {
 import type { RatingOnboardingSubject } from "@duna/api";
 
 export type OnboardingStep =
-  "intro" | "level" | "years" | "background" | "instagram" | "summary";
+  | "intro"
+  | "you"
+  | "level"
+  | "years"
+  | "background"
+  | "history"
+  | "instagram"
+  | "summary";
 
 export const WHY =
   "Your Duna Rating may affect which matches you can join, and it helps keep you improving: it moves with every confirmed match you play.";
 
-export const YEAR_CHIPS = [1, 3, 5, 10, 15] as const;
-export const MAX_YEARS = 80;
-
 /**
  * The questions in order. The background question (college, pro tours) is
- * asked only for collegiate and professional players; Instagram never for a
- * minor.
+ * asked only for collegiate and professional players; "Is this your
+ * playing history?" only when imported results may be theirs (any level);
+ * Instagram never for a minor.
  */
 export function onboardingSteps(input: {
   readonly level: CompetitionLevel | null;
   readonly isMinor: boolean;
+  readonly history?: boolean;
+  /** About you: the player's legal name and date of birth, when missing. */
+  readonly identity?: boolean;
 }): readonly OnboardingStep[] {
   return [
     "intro",
+    ...(input.identity ? (["you"] as const) : []),
     "level",
     "years",
     ...(hasBackgroundQuestion(input.level) ? (["background"] as const) : []),
+    ...(input.history && !input.isMinor ? (["history"] as const) : []),
     ...(input.isMinor ? [] : (["instagram"] as const)),
     "summary",
   ];
@@ -130,4 +140,47 @@ export function profileInstagram(
 
 export function instagramUrl(handle: string): string {
   return `https://instagram.com/${encodeURIComponent(cleanHandle(handle))}`;
+}
+
+export interface BirthDateParts {
+  readonly month: string;
+  readonly day: string;
+  readonly year: string;
+}
+
+/** `YYYY-MM-DD` for a real past date typed as month, day and year. */
+export function parseBirthDate(
+  parts: BirthDateParts,
+  now = new Date(),
+):
+  | { readonly ok: true; readonly value: string }
+  | { readonly ok: false; readonly reason: string | null } {
+  const { month, day, year } = parts;
+  if (!month && !day && !year) return { ok: false, reason: null };
+  if (year.length < 4 || !month || !day) {
+    return { ok: false, reason: "Enter the month, day and four-digit year." };
+  }
+  const m = Number(month);
+  const d = Number(day);
+  const y = Number(year);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
+    return { ok: false, reason: "That date doesn’t exist. Check the day." };
+  }
+  if (date > now || y < now.getUTCFullYear() - 110) {
+    return { ok: false, reason: "Check the year." };
+  }
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return { ok: true, value: `${y}-${pad(m)}-${pad(d)}` };
+}
+
+/** "March 2, 1994" for a stored `YYYY-MM-DD`. */
+export function formatBirthDate(value: string): string {
+  const [y, m, d] = value.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
