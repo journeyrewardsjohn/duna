@@ -1,5 +1,6 @@
 import type { TrainingWorkspace } from "@duna/api/training-contracts";
-import { Chip } from "@duna/ui/tideline";
+import { BarChart, Chip } from "@duna/ui/tideline";
+import { weeklyLoadSeries } from "./program-model";
 
 type Insights = TrainingWorkspace["insights"];
 
@@ -25,12 +26,6 @@ export function InsightsSection({ insights }: { readonly insights: Insights }) {
       </p>
     );
   }
-  const max = Math.max(
-    1,
-    ...insights.weeklyLoad.map((week) =>
-      Math.max(week.planned, week.actual ?? 0),
-    ),
-  );
   return (
     <div className="tr-stack">
       {insights.headline.length > 0 ? (
@@ -67,38 +62,15 @@ export function InsightsSection({ insights }: { readonly insights: Insights }) {
           <h3 className="tr-h3">
             Planned and delivered load by week (estimates)
           </h3>
-          <ol
-            aria-label="Planned and delivered load by week"
-            className="tr-weeks"
-          >
-            {insights.weeklyLoad.map((week) => (
-              <li className="tr-week" key={week.week}>
-                <span
-                  aria-hidden="true"
-                  className="tr-week__bar"
-                  data-phase={week.tournament ? "taper" : "build"}
-                  style={{
-                    blockSize: `${Math.max(4, (week.planned / max) * 100)}%`,
-                  }}
-                />
-                <span className="tr-week__load">
-                  {week.actual !== undefined
-                    ? `${week.planned}/${week.actual}`
-                    : week.planned}
-                </span>
-                <span className="tr-week__label">{week.week}</span>
-                <span className="tr-week__phase">
-                  {week.tournament ? "Event" : ""}
-                </span>
-                <span className="tr-sr">
-                  {`${week.week}: planned ${week.planned}${week.actual !== undefined ? `, delivered ${week.actual}` : ", not recorded"}${week.tournament ? ", tournament week" : ""}`}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <BarChart
+            categoryHeader="Week"
+            label="Planned and delivered load by week"
+            max={100}
+            series={weeklyLoadSeries(insights.weeklyLoad)}
+          />
           <p className="tr-quiet">
-            Planned / delivered. Delivered load comes from after-practice
-            records.
+            Delivered load comes from after-practice records; a week without one
+            has no delivered bar. Tournament weeks are marked in the numbers.
           </p>
         </div>
       ) : null}

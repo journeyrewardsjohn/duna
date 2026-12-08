@@ -206,6 +206,8 @@ describe("Tideline stylesheet rules", () => {
         "td-celebrate-draw",
         "td-celebrate-card",
         "td-celebrate-letter",
+        // A chart's and a sparkline's fade in (once; the bars tween in SVG).
+        "td-chart-reveal",
       ]),
     );
     const marker = "@media (prefers-reduced-motion: reduce)";

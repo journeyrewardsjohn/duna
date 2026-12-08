@@ -13,6 +13,7 @@ import {
   wallTimeToInstant,
   weekdayOfDate,
 } from "@duna/scheduling";
+import type { ChartSeries, ChartTone } from "@duna/ui/tideline";
 import type { z } from "zod";
 
 /**
@@ -647,6 +648,86 @@ export const phaseLabels: Record<
   recover: "Recover",
   break: "Break",
 };
+
+type Phase = TrainingProgramsProgram["weeks"][number]["phase"];
+
+/** Each phase's chart tone; the phase is also said in words beside it. */
+export const phaseTones: Record<Phase, ChartTone> = {
+  build: "ink",
+  maintain: "haze",
+  taper: "hardwood",
+  recover: "dune",
+  break: "dusk",
+};
+
+/**
+ * The season's planned load by week, one bar per week in its phase's tone.
+ * The phase (and the week's note) is the bar's detail, so the tooltip and
+ * the table say it in words.
+ */
+export function seasonLoadSeries(
+  weeks: TrainingProgramsProgram["weeks"],
+): ChartSeries {
+  return {
+    id: "planned",
+    label: "Planned load",
+    data: weeks.map((week) => ({
+      key: String(week.weekNumber),
+      label: `Week ${week.weekNumber}`,
+      value: week.plannedLoad,
+      detail: week.note
+        ? `${phaseLabels[week.phase]} · ${week.note}`
+        : phaseLabels[week.phase],
+      tone: phaseTones[week.phase],
+    })),
+  };
+}
+
+/** The phases the season uses, in order of first appearance, as a legend. */
+export function seasonLegend(
+  weeks: TrainingProgramsProgram["weeks"],
+): { readonly label: string; readonly tone: ChartTone }[] {
+  return [...new Set(weeks.map((week) => week.phase))].map((phase) => ({
+    label: phaseLabels[phase],
+    tone: phaseTones[phase],
+  }));
+}
+
+/**
+ * Planned against delivered load by week, as two series. A week with no
+ * after-practice record has no delivered value (a gap, never a zero).
+ */
+export function weeklyLoadSeries(
+  weeks: readonly {
+    readonly week: string;
+    readonly planned: number;
+    readonly actual?: number;
+    readonly tournament: boolean;
+  }[],
+): ChartSeries[] {
+  return [
+    {
+      id: "planned",
+      label: "Planned",
+      data: weeks.map((week) => ({
+        key: week.week,
+        label: week.week,
+        value: week.planned,
+        ...(week.tournament ? { detail: "Tournament week" } : {}),
+      })),
+    },
+    {
+      id: "delivered",
+      label: "Delivered",
+      tone: "hardwood",
+      data: weeks.map((week) => ({
+        key: week.week,
+        label: week.week,
+        value: week.actual ?? null,
+      })),
+    },
+  ];
+}
 
 /** "Week 3 of 12", or the state when it isn't running. */
 export function weekWords(

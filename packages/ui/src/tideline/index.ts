@@ -44,3 +44,4 @@ export * from "./training-scene";
 export * from "./site";
 export * from "./event-day";
 export * from "./outcome";
+export * from "./chart";

@@ -1,5 +1,5 @@
 import { hqHref } from "@duna/core/hq-routes";
-import { Button, Chip } from "@duna/ui/tideline";
+import { BarChart, Button, Chip } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,7 +12,8 @@ import {
   activationWords,
   exceptionKindLabels,
   exceptionWords,
-  phaseLabels,
+  seasonLegend,
+  seasonLoadSeries,
   sessionPlanWords,
   sessionWhen,
 } from "@/components/training/program-model";
@@ -63,7 +64,6 @@ export default async function ProgramOverviewPage({
           .slice(0, 5)
       : [];
   const activation = activationWords({ program, now: context.now });
-  const maxLoad = Math.max(1, ...program.weeks.map((week) => week.plannedLoad));
   const openConflicts =
     conflicts.state === "ok"
       ? conflicts.data.items.filter((item) => item.status === "open").length
@@ -134,33 +134,13 @@ export default async function ProgramOverviewPage({
           id="season"
           title="The season at a glance"
         >
-          <ol
-            aria-label="Planned load by week (estimates)"
-            className="tr-weeks"
-          >
-            {program.weeks.map((week) => (
-              <li className="tr-week" key={week.weekNumber}>
-                <span
-                  aria-hidden="true"
-                  className="tr-week__bar"
-                  data-phase={week.phase}
-                  style={{
-                    blockSize: `${Math.max(4, (week.plannedLoad / maxLoad) * 100)}%`,
-                  }}
-                />
-                <span className="tr-week__load">
-                  {week.plannedLoad > 0 ? week.plannedLoad : "–"}
-                </span>
-                <span className="tr-week__label">{`Week ${week.weekNumber}`}</span>
-                <span className="tr-week__phase">
-                  {phaseLabels[week.phase]}
-                </span>
-                <span className="tr-sr">
-                  {`Week ${week.weekNumber}, ${phaseLabels[week.phase]}, planned load ${week.plannedLoad}`}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <BarChart
+            categoryHeader="Week"
+            label="Planned load by week (estimates)"
+            legend={seasonLegend(program.weeks)}
+            max={100}
+            series={[seasonLoadSeries(program.weeks)]}
+          />
         </PageSection>
       ) : null}
 

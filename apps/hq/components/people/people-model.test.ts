@@ -10,6 +10,10 @@ import {
   findDuplicatePairs,
   findDuplicates,
   guessMapping,
+  HEALTH_TRENDS,
+  healthDayLabel,
+  healthTrend,
+  recordedValues,
   listHref,
   listStateFromParams,
   importFieldLabels,
@@ -731,5 +735,42 @@ describe("windowing", () => {
         count: 0,
       }),
     ).toEqual({ start: 0, end: 0 });
+  });
+});
+
+describe("health trends", () => {
+  const daily = [
+    { date: "2026-11-05", steps: 9100, sleepHours: 7.2 },
+    { date: "2026-11-04", sleepHours: 6.8 },
+    { date: "2026-11-03", steps: 7400, activeEnergyKcal: 520 },
+  ];
+
+  it("charts the most recent days oldest first, a missing day as a gap", () => {
+    expect(healthTrend(daily, "steps", "Steps")).toEqual({
+      id: "steps",
+      label: "Steps",
+      data: [
+        { key: "2026-11-03", label: "Nov 3", value: 7400 },
+        { key: "2026-11-04", label: "Nov 4", value: null },
+        { key: "2026-11-05", label: "Nov 5", value: 9100 },
+      ],
+    });
+    expect(healthTrend(daily, "sleepHours", "Sleep", 2).data).toHaveLength(2);
+    expect(recordedValues(healthTrend(daily, "steps", "Steps"))).toEqual([
+      7400, 9100,
+    ]);
+  });
+
+  it("labels a calendar day without a time zone moving it", () => {
+    expect(healthDayLabel("2026-11-01")).toBe("Nov 1");
+    expect(healthDayLabel("2026-11-30T00:00:00.000Z")).toBe("Nov 30");
+  });
+
+  it("charts steps, active energy and sleep, each with its unit", () => {
+    expect(HEALTH_TRENDS.map((trend) => [trend.label, trend.format])).toEqual([
+      ["Steps", { kind: "number" }],
+      ["Active energy", { kind: "number", unit: "kcal" }],
+      ["Sleep", { kind: "number", digits: 1, unit: "h" }],
+    ]);
   });
 });
