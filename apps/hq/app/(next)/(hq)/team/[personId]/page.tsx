@@ -5,10 +5,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageSection } from "@/components/shell/page-header";
 import { MemberDetails } from "@/components/team/member-details";
+import { MemberProfilePreview } from "@/components/team/member-profile";
 import {
   glanceOf,
   loadAvailability,
   loadCompensation,
+  loadShowcase,
 } from "@/components/team/team-data";
 import {
   compensationSentence,
@@ -20,9 +22,10 @@ import { MemberScreen, memberPage } from "@/components/team/team-screen";
 export const metadata: Metadata = { title: "Team member" };
 
 /**
- * A team member › Overview: when they are free (the shared rule, in
- * words), how busy they are, how they are paid (for whoever may see it),
- * what is missing, and their details for managers.
+ * A team member › Overview: their profile at a glance (photo, player
+ * profile, gallery), when they are free (the shared rule, in words), how
+ * busy they are, how they are paid (for whoever may see it), what is
+ * missing, and their details for managers.
  */
 export default async function TeamMemberPage({
   params,
@@ -35,9 +38,10 @@ export default async function TeamMemberPage({
   if (found.kind === "state") return found.node;
   const { page } = found;
   const { member, context, isSelf } = page;
-  const [availability, pay] = await Promise.all([
+  const [availability, pay, showcase] = await Promise.all([
     loadAvailability(member.id),
     isSelf || context.canSeePay ? loadCompensation(member.id) : undefined,
+    loadShowcase(member.personId),
   ]);
   const glance = glanceOf(availability, context);
   const missing = missingForMember(
@@ -85,6 +89,14 @@ export default async function TeamMemberPage({
           <dd className="team-num">{glance.timeOffAsked}</dd>
         </div>
       </dl>
+
+      {showcase.state === "ok" ? (
+        <MemberProfilePreview
+          name={member.displayName}
+          personId={member.personId}
+          showcase={showcase.data}
+        />
+      ) : null}
 
       <PageSection id="member-summary" title="In short">
         <ul className="team-facts">

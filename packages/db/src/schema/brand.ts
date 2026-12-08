@@ -4,10 +4,13 @@
  * inspiration, and its generated membership card backgrounds
  * (docs/product/club-brand.md).
  *
- * - `organization_brand_assets`: every file a club gave Duna for its brand.
- *   A row is never deleted: removing it stamps `removed_at`. Card background
- *   requests name rows of this table by id, so a club can only ever use
- *   media it uploaded.
+ * - `organization_brand_assets`: every file a club gave Duna for its brand,
+ *   and its media library (`library-image`, `library-video`: photos and
+ *   short clips the club can reuse on its site and offerings, each tagged
+ *   with the team member it shows). A row is never deleted: removing it
+ *   stamps `removed_at`, and the file stays where it is, so a page already
+ *   using its address keeps working. Card background requests name rows of
+ *   this table by id, so a club can only ever use media it uploaded.
  * - `organization_logo_versions`: one saved logo (which original it came
  *   from, the two shapes with their grounds, the sizes Duna made). One
  *   active version per club; older versions stay so the original can be
@@ -32,7 +35,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { organizations, people } from "../schema";
+import { organizationStaffProfiles, organizations, people } from "../schema";
 import { at, createdAtColumn, oneOf, updatedAtColumn } from "./_columns";
 
 export const brandAssetKinds = [
@@ -40,6 +43,8 @@ export const brandAssetKinds = [
   "logo-improved",
   "inspiration-image",
   "inspiration-video",
+  "library-image",
+  "library-video",
 ] as const;
 
 export const organizationBrandAssets = pgTable(
@@ -62,6 +67,15 @@ export const organizationBrandAssets = pgTable(
     uploadedByPersonId: uuid("uploaded_by_person_id").references(
       () => people.id,
     ),
+    /** Library media: the team member it shows (a coach's gallery). */
+    subjectStaffProfileId: uuid("subject_staff_profile_id").references(
+      () => organizationStaffProfiles.id,
+      { onDelete: "set null" },
+    ),
+    caption: text("caption"),
+    altText: text("alt_text"),
+    /** Juniors appear in it: never put on a public page. */
+    showsMinors: boolean("shows_minors").notNull().default(false),
     createdAt: createdAtColumn(),
     removedAt: at("removed_at"),
   },
@@ -70,6 +84,10 @@ export const organizationBrandAssets = pgTable(
       table.organizationId,
       table.kind,
       table.createdAt,
+    ),
+    index("organization_brand_assets_subject_idx").on(
+      table.organizationId,
+      table.subjectStaffProfileId,
     ),
     check(
       "organization_brand_assets_kind_check",

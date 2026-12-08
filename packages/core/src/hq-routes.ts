@@ -46,6 +46,8 @@ export const hqRoutes = {
   teamPay: "/team/pay",
   teamPayRun: "/team/pay/[payRunId]",
   teamMember: "/team/[personId]",
+  /** A member's photo, gallery (club media library) and player profile. */
+  teamMemberProfile: "/team/[personId]/profile",
   teamMemberAvailability: "/team/[personId]/availability",
   teamMemberSessions: "/team/[personId]/sessions",
   teamMemberPay: "/team/[personId]/pay",

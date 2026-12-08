@@ -95,10 +95,17 @@ export default async function CoachRoute({
     getServerContext(),
     pageViewer(),
   ]);
-  const [profiles, storefront] = await Promise.all([
+  const [profiles, storefront, showcase] = await Promise.all([
     caller.public.coaches().catch(() => [coach]),
     caller.public
       .organizationStorefront({ slug: coach.organizationSlug })
+      .catch(() => undefined),
+    // The photo and gallery the coach chose; the page stands without them.
+    caller.public.staffProfiles
+      .coachShowcase({
+        handle: coach.handle,
+        organizationSlug: coach.organizationSlug,
+      })
       .catch(() => undefined),
   ]);
   const clubs = coachClubs([
@@ -128,6 +135,7 @@ export default async function CoachRoute({
         coach={coach}
         now={context.now}
         offerings={offerings}
+        showcase={showcase}
         signedIn={viewer.signedIn}
       />
     </>

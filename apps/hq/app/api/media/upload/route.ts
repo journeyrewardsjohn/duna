@@ -6,7 +6,9 @@ import {
   assertCourtMediaPath,
   assertEventMediaPath,
   assertProductMediaPath,
+  assertStaffMediaPath,
   assertVenueMediaPath,
+  STAFF_VIDEO_MAX_BYTES,
   validateEventMediaInput,
 } from "@/lib/media-storage";
 
@@ -15,7 +17,10 @@ interface MediaClientPayload {
   readonly fileName: string;
   readonly contentType: string;
   readonly size: number;
-  readonly purpose?: "brand" | "court" | "event" | "product" | "venue";
+  readonly purpose?:
+    "brand" | "court" | "event" | "product" | "staff" | "venue";
+  /** For `staff`: whose photo or gallery it is. */
+  readonly personId?: string;
 }
 
 function parseClientPayload(value: string | null): MediaClientPayload {
@@ -34,16 +39,19 @@ function parseClientPayload(value: string | null): MediaClientPayload {
     fileName: parsed.fileName,
     contentType: parsed.contentType,
     size: parsed.size,
+    personId: typeof parsed.personId === "string" ? parsed.personId : undefined,
     purpose:
-      parsed.purpose === "brand"
-        ? "brand"
-        : parsed.purpose === "product"
-          ? "product"
-          : parsed.purpose === "venue"
-            ? "venue"
-            : parsed.purpose === "court"
-              ? "court"
-              : "event",
+      parsed.purpose === "staff"
+        ? "staff"
+        : parsed.purpose === "brand"
+          ? "brand"
+          : parsed.purpose === "product"
+            ? "product"
+            : parsed.purpose === "venue"
+              ? "venue"
+              : parsed.purpose === "court"
+                ? "court"
+                : "event",
   };
 }
 
@@ -55,8 +63,43 @@ export async function POST(request: Request) {
       request,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         const caller = await getServerCaller();
-        const context = await caller.operator.eventMediaUploadContext();
         const payload = parseClientPayload(clientPayload);
+        if (payload.purpose === "staff") {
+          // A team member's photo or gallery: the member themselves, or an
+          // owner or manager (checked by the API), into their own folder.
+          if (!payload.personId) throw new Error("Choose a team member.");
+          const staff = await caller.operator.staffProfiles.uploadContext({
+            personId: payload.personId,
+          });
+          if (payload.organizationId !== staff.organizationId) {
+            throw new Error("Media must stay inside your organization.");
+          }
+          const media = validateEventMediaInput(payload);
+          if (media.kind === "video" && payload.size > STAFF_VIDEO_MAX_BYTES) {
+            throw new Error("Clips must be smaller than 100 MB.");
+          }
+          assertStaffMediaPath(
+            pathname,
+            staff.organizationId,
+            staff.staffProfileId,
+            media.extension,
+          );
+          return {
+            addRandomSuffix: false,
+            allowOverwrite: false,
+            allowedContentTypes: [media.contentType],
+            cacheControlMaxAge: 31_536_000,
+            maximumSizeInBytes:
+              media.kind === "video" ? STAFF_VIDEO_MAX_BYTES : media.maxBytes,
+            tokenPayload: JSON.stringify({
+              organizationId: staff.organizationId,
+              kind: media.kind,
+              pathname,
+            }),
+            validUntil: Date.now() + 10 * 60_000,
+          };
+        }
+        const context = await caller.operator.eventMediaUploadContext();
         if (payload.organizationId !== context.organizationId) {
           throw new Error("Media must stay inside your organization.");
         }
