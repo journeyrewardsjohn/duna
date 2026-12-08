@@ -26,6 +26,7 @@ import {
 import { and, eq, inArray } from "drizzle-orm";
 import { stableHash } from "../../canonical";
 import type { ApiActor } from "../../context";
+import { recordOwnBirthDate } from "../../identity";
 import { assertProfileSubjectAuthority } from "../../profile-onboarding";
 import { cachedInstagramProfile, normalizeInstagramHandle } from "./instagram";
 import { universityById } from "./universities";
@@ -80,6 +81,7 @@ function subjectAnswers(person: PersonRow, self: boolean) {
     legalGivenName: person.legalGivenName,
     legalFamilyName: person.legalFamilyName,
     hasBirthDate: Boolean(person.birthDate),
+    birthDate: person.birthDate,
   };
 }
 
@@ -303,6 +305,57 @@ export async function saveDunaRatingProfile(input: {
     }),
   ]);
   return { personId: subject.id, status, jobId };
+}
+
+/**
+ * "About you": the player's own legal name and, once, their date of birth.
+ * The date of birth goes through `recordOwnBirthDate`, which recomputes
+ * `is_minor` and `age_band` and locks it.
+ */
+export async function saveOwnIdentity(input: {
+  readonly actor: ApiActor;
+  readonly legalGivenName: string;
+  readonly legalFamilyName: string;
+  readonly birthDate?: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}) {
+  const subject = await assertProfileSubjectAuthority({ actor: input.actor });
+  const given = input.legalGivenName.trim();
+  const family = input.legalFamilyName.trim();
+  if (given !== subject.legalGivenName || family !== subject.legalFamilyName) {
+    await getDatabase()
+      .update(people)
+      .set({
+        legalGivenName: given,
+        legalFamilyName: family,
+        updatedAt: input.now,
+      })
+      .where(eq(people.id, subject.id));
+  }
+  if (!input.birthDate && !subject.birthDate) {
+    throw new RatingOnboardingError(
+      "BAD_REQUEST",
+      "Add your date of birth. It keeps matches age-appropriate and juniors safe.",
+    );
+  }
+  const age =
+    input.birthDate && input.birthDate !== subject.birthDate
+      ? await recordOwnBirthDate({
+          actor: input.actor,
+          birthDate: input.birthDate,
+          requestId: input.requestId,
+          ipAddress: input.ipAddress,
+          now: input.now,
+        })
+      : { isMinor: subject.isMinor, ageBand: subject.ageBand };
+  return {
+    personId: subject.id,
+    isMinor: age.isMinor,
+    ageBand: age.ageBand,
+    birthDate: input.birthDate ?? subject.birthDate,
+  };
 }
 
 /**

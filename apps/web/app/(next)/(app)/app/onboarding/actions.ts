@@ -81,6 +81,21 @@ export async function claimPlayingHistoryAction(input: {
   }
 }
 
+export async function saveIdentityAction(input: {
+  readonly legalGivenName: string;
+  readonly legalFamilyName: string;
+  readonly birthDate?: string;
+}) {
+  try {
+    const caller = await getServerCaller();
+    const result = await caller.player.ratingOnboarding.saveIdentity(input);
+    revalidatePath("/app", "layout");
+    return { ok: true as const, result };
+  } catch (error) {
+    return failed(error, "Your details couldn’t be saved.");
+  }
+}
+
 export async function saveDunaRatingAction(input: {
   readonly subjectPersonId?: string;
   readonly level:

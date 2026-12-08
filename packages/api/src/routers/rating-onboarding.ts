@@ -12,6 +12,8 @@
  *                        a snapshot of their results (read-only)
  *   claimPlayingHistory  one reviewed claim for every profile picked;
  *                        never links
+ *   saveIdentity     "About you": legal name and, once, date of birth
+ *                    (recomputes is_minor / age_band)
  *   save             writes the answers, queues `rating.profile-prior`
  *   skip             stops the flow opening by itself; saves nothing
  *
@@ -37,6 +39,7 @@ import {
   playingHistoryCandidateSchema,
   playingHistoryQuerySchema,
   publicCompetitionSchema,
+  ratingOnboardingIdentityInputSchema,
   ratingOnboardingSaveInputSchema,
   ratingOnboardingStateSchema,
   universitySchema,
@@ -60,6 +63,7 @@ import {
   loadPublicCompetition,
   loadRatingOnboardingState,
   saveDunaRatingProfile,
+  saveOwnIdentity,
   skipDunaRatingOnboarding,
 } from "../services/rating-onboarding/service";
 import { searchUniversities } from "../services/rating-onboarding/universities";
@@ -130,6 +134,7 @@ function demoState(actor: ApiActor) {
         legalGivenName: null,
         legalFamilyName: null,
         hasBirthDate: false,
+        birthDate: null,
       },
     ],
   };
@@ -247,7 +252,9 @@ export const ratingOnboardingPlayerRouter = router({
     .output(
       z.object({
         status: z.literal("review-required"),
+        jobId: z.string(),
         targetHandles: z.array(z.string()),
+        identityVerification: z.enum(["unverified", "not-required"]),
       }),
     )
     .mutation(({ input, ctx }) =>
@@ -255,7 +262,9 @@ export const ratingOnboardingPlayerRouter = router({
         if (usesDemoData()) {
           return {
             status: "review-required" as const,
+            jobId: input.idempotencyKey,
             targetHandles: input.targetHandles,
+            identityVerification: "not-required" as const,
           };
         }
         const { result } = await executeIdempotent({
@@ -276,8 +285,42 @@ export const ratingOnboardingPlayerRouter = router({
         });
         return {
           status: "review-required" as const,
+          jobId: result.jobId,
           targetHandles: result.targetHandles,
+          identityVerification: result.identityVerification,
         };
+      }),
+    ),
+
+  saveIdentity: protectedProcedure
+    .use(requireScope("profile:write"))
+    .use(writes)
+    .input(ratingOnboardingIdentityInputSchema)
+    .output(
+      z.object({
+        personId: z.string().uuid(),
+        isMinor: z.boolean(),
+        ageBand: z.string(),
+        birthDate: z.string().nullable(),
+      }),
+    )
+    .mutation(({ input, ctx }) =>
+      guarded(async () => {
+        if (usesDemoData()) {
+          return {
+            personId: ctx.actor.personId,
+            isMinor: false,
+            ageBand: "adult",
+            birthDate: input.birthDate ?? null,
+          };
+        }
+        return saveOwnIdentity({
+          actor: ctx.actor,
+          ...input,
+          requestId: ctx.requestId,
+          ipAddress: ctx.ipAddress,
+          now: ctx.now,
+        });
       }),
     ),
 

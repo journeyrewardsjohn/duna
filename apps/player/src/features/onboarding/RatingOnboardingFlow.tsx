@@ -69,10 +69,13 @@ import { GlassIconButton } from "../../app/BrandBand";
 import { displayError } from "../../shared/display-error";
 import {
   firstName,
+  formatBirthDate,
   hasBackgroundQuestion,
   onboardingSteps,
+  parseBirthDate,
   rangeAccuracy,
   rangeWords,
+  type BirthDateParts,
   type OnboardingStep,
 } from "./onboarding-model";
 import {
@@ -85,6 +88,7 @@ import {
   useFlowArrangement,
 } from "./parts";
 import { CollegePicker, InstagramLookup, TourPicker } from "./pickers";
+import { BirthDateFields, EMPTY_BIRTH_DATE } from "./identity-fields";
 import { LevelTiles, RangeGauge, YearsWheel } from "./onboarding-art";
 import { HISTORY_SENT_COPY, usePlayingHistoryStep } from "./playing-history";
 import type { RatingOnboardingController } from "./rating-onboarding-context";
@@ -203,13 +207,29 @@ function FlowBody({
   const advance = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(advance.current), []);
 
-  const showInstagram = !subject.isMinor;
+  // About you: asked once, early, for the player themself, and only for
+  // what Duna doesn't already hold (a junior's date of birth comes from the
+  // guardian flow). It can't be skipped.
+  const askIdentity =
+    subject.self &&
+    (!subject.legalGivenName ||
+      !subject.legalFamilyName ||
+      !subject.hasBirthDate);
+  const [identity, setIdentity] = useState({
+    given: subject.legalGivenName ?? "",
+    family: subject.legalFamilyName ?? "",
+    birthDate: subject.birthDate,
+    isMinor: subject.isMinor,
+  });
+  const identityRequired = askIdentity && !identity.birthDate;
+  const showInstagram = !identity.isMinor;
   const showBackground = hasBackgroundQuestion(level);
-  const lookForHistory = subject.self && !subject.isMinor;
+  const lookForHistory = subject.self && !identity.isMinor;
   const steps = onboardingSteps({
     level,
-    isMinor: subject.isMinor,
+    isMinor: identity.isMinor,
     history: lookForHistory && history.length > 0,
+    identity: askIdentity,
   });
   const index = step === "done" ? steps.length : steps.indexOf(step);
   const go = (to: Step, way: "forward" | "back" = "forward") => {
@@ -242,6 +262,7 @@ function FlowBody({
   const searching =
     lookForHistory &&
     (step === "intro" ||
+      step === "you" ||
       step === "level" ||
       step === "years" ||
       step === "background");
@@ -275,11 +296,54 @@ function FlowBody({
   const historyStep = usePlayingHistoryStep({
     client,
     candidates: history,
-    subject,
+    identity: {
+      displayName: subject.displayName,
+      legalGivenName: identity.given || null,
+      legalFamilyName: identity.family || null,
+      birthDate: identity.birthDate,
+    },
     sent: historySent,
     onSent: (handles) => setHistorySent((current) => [...current, ...handles]),
     onFinish: next,
   });
+
+  const [identityDraft, setIdentityDraft] = useState({
+    given: identity.given,
+    family: identity.family,
+  });
+  const [birth, setBirth] = useState<BirthDateParts>(EMPTY_BIRTH_DATE);
+  const parsedBirth = parseBirthDate(birth);
+  const identityReady =
+    identityDraft.given.trim().length > 0 &&
+    identityDraft.family.trim().length > 0 &&
+    (Boolean(identity.birthDate) || parsedBirth.ok);
+  const saveIdentity = async () => {
+    setBusy("save");
+    setError(undefined);
+    try {
+      const saved = await client.player.ratingOnboarding.saveIdentity.mutate({
+        legalGivenName: identityDraft.given.trim(),
+        legalFamilyName: identityDraft.family.trim(),
+        ...(!identity.birthDate && parsedBirth.ok
+          ? { birthDate: parsedBirth.value }
+          : {}),
+      });
+      haptics.confirmed(1);
+      setIdentity({
+        given: identityDraft.given.trim(),
+        family: identityDraft.family.trim(),
+        birthDate: saved.birthDate,
+        isMinor: saved.isMinor,
+      });
+      next();
+    } catch (reason) {
+      haptics.refused();
+      report(reason, { event: "player.rating_onboarding.identity_failed" });
+      setError(displayError(reason));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   // Android's back: a step back, or the skip question from the first one.
   useEffect(() => {
@@ -287,7 +351,7 @@ function FlowBody({
       if (step === "done") controller.close();
       else if (askingSkip) setAskingSkip(false);
       else if (index > 0) back();
-      else setAskingSkip(true);
+      else if (!identityRequired) setAskingSkip(true);
     };
   });
 
@@ -428,7 +492,7 @@ function FlowBody({
               ? `Let’s set ${who}’s starting Duna Rating`
               : "Let’s set your starting Duna Rating",
           )}
-          {lead("Four quick questions, about a minute.")}
+          {lead("A few quick questions, about a minute.")}
         </>
       ),
       controls: (
@@ -462,6 +526,9 @@ function FlowBody({
           <Glass>
             <View style={{ gap: tokens.space["4"] }}>
               <Rally>
+                {askIdentity ? (
+                  <AskedLine icon="you" text="Your name and date of birth" />
+                ) : null}
                 <AskedLine icon="level" text="The level you compete at" />
                 <AskedLine icon="clock" text="How long you’ve played" />
                 <AskedLine
@@ -481,6 +548,40 @@ function FlowBody({
           label="Start"
           onPress={next}
           testID="rating-onboarding-start"
+        />
+      ),
+    };
+  } else if (step === "you") {
+    view = {
+      stage: (
+        <>
+          {question("About you")}
+          {lead("We ask for age-appropriate matches and safety.")}
+        </>
+      ),
+      controls: (
+        <AboutYouFields
+          birth={birth}
+          birthDate={identity.birthDate}
+          family={identityDraft.family}
+          given={identityDraft.given}
+          onBirth={setBirth}
+          onFamily={(family) =>
+            setIdentityDraft((current) => ({ ...current, family }))
+          }
+          onGiven={(given) =>
+            setIdentityDraft((current) => ({ ...current, given }))
+          }
+          error={error}
+        />
+      ),
+      footer: (
+        <ActionButton
+          busy={busy === "save"}
+          disabled={!identityReady}
+          label="Continue"
+          onPress={() => void saveIdentity()}
+          testID="rating-onboarding-identity"
         />
       ),
     };
@@ -750,10 +851,10 @@ function FlowBody({
           <View />
         )}
         <View style={[styles.headerSide, styles.headerEnd]}>
-          {askingSkip ? null : (
+          {askingSkip || identityRequired ? null : (
             <ActionButton
               kind="text"
-              label="Skip for now"
+              label="Skip"
               onPress={() => setAskingSkip(true)}
               testID="rating-onboarding-skip"
             />
@@ -955,6 +1056,81 @@ function AskedLine({
 }
 
 /** The starting range, large: "6.6–7.4", how sure it is, and the Pro note. */
+/** About you: legal name with name autofill, and a typed date of birth. */
+function AboutYouFields({
+  given,
+  family,
+  birthDate,
+  birth,
+  onGiven,
+  onFamily,
+  onBirth,
+  error,
+}: {
+  readonly given: string;
+  readonly family: string;
+  readonly birthDate: string | null;
+  readonly birth: BirthDateParts;
+  readonly onGiven: (value: string) => void;
+  readonly onFamily: (value: string) => void;
+  readonly onBirth: (value: BirthDateParts) => void;
+  readonly error?: string;
+}) {
+  const { colors, tokens } = useTheme();
+  return (
+    <View style={{ gap: tokens.space["4"] }}>
+      <GlassField
+        autoCapitalize="words"
+        autoComplete="given-name"
+        label="Legal first name"
+        onChangeText={onGiven}
+        returnKeyType="next"
+        textContentType="givenName"
+        value={given}
+      />
+      <GlassField
+        autoCapitalize="words"
+        autoComplete="family-name"
+        label="Legal last name"
+        onChangeText={onFamily}
+        returnKeyType="next"
+        textContentType="familyName"
+        value={family}
+      />
+      {birthDate ? (
+        <Glass variant="compact">
+          <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
+            Date of birth
+          </Text>
+          <Text
+            style={{ color: colors["on-sf"] }}
+            variant="phone-body"
+            weight={600}
+          >
+            {formatBirthDate(birthDate)}
+          </Text>
+        </Glass>
+      ) : (
+        <View style={{ gap: tokens.space["2"] }}>
+          <Text
+            style={{ color: colors["on-sf"] }}
+            variant="phone-body"
+            weight={600}
+          >
+            Date of birth
+          </Text>
+          <BirthDateFields onChange={onBirth} value={birth} />
+        </View>
+      )}
+      {error ? (
+        <Note icon="alert" live tone="strong">
+          {error}
+        </Note>
+      ) : null}
+    </View>
+  );
+}
+
 function RangeCard({
   low,
   high,

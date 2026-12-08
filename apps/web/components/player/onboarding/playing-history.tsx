@@ -2,23 +2,28 @@
 
 /**
  * "Is this your playing history?": unclaimed profiles Duna built from
- * imported results that may be the player's, as compact white cards in a
- * row that peeks sideways so the swipe is obvious. A card: name, region and
- * years on one header line; events, matches and best finish as three big
- * figures; the two most recent events; an avatar stack of usual partners;
- * "That's me" full width and "Not me" as a link. Picking moves to one line
- * of confirmation (legal name side by side on wider screens, the browser's
- * own date picker), then one request goes for review with every profile
- * picked, and a small powder burst marks it sent. Nothing names where the
- * results came from, and nothing is linked until Duna has reviewed it.
+ * imported results that may be the player's.
  *
- * The whole step (question, answers, actions) so the onboarding and
- * Settings → Find my playing history show the same thing.
+ *   reveal   "We found your playing history" (or "your pro profile"): a
+ *            powder burst in Duna's colours, the best finish and the big
+ *            numbers counting up. A moment, not a form.
+ *   cards    compact white cards in a row that peeks sideways: name, region
+ *            and years on one line; events, matches and best finish; the
+ *            two most recent events; a partner stack; "That's me" full
+ *            width, "Not me" as a link.
+ *   confirm  what we already hold, read-only (legal name, date of birth),
+ *            with "Edit" for the name; only what is missing is asked.
+ *   sent     the second beat: a powder burst and "That's you". A pro claim
+ *            goes straight on to "Verify it's you".
+ *   verify   pro claims only: "Verify my ID" through
+ *            `verifyProClaimIdentity`; skipped or unavailable, the claim is
+ *            still reviewed, marked unverified.
+ *
+ * Nothing names where the results came from, and nothing is linked until
+ * Duna has reviewed it. Used by the onboarding and Settings → Find my
+ * playing history.
  */
-import type {
-  PlayingHistoryCandidate,
-  RatingOnboardingSubject,
-} from "@duna/api";
+import type { PlayingHistoryCandidate } from "@duna/api";
 import { report } from "@duna/observability";
 import {
   Avatar,
@@ -32,15 +37,27 @@ import {
 import { useState } from "react";
 import { claimPlayingHistoryAction } from "@/app/(next)/(app)/app/onboarding/actions";
 import { ActionError } from "../action-result";
+import {
+  BirthDateInput,
+  EMPTY_BIRTH_DATE,
+  formatBirthDate,
+  parseBirthDate,
+  useCountUp,
+  verifyProClaimIdentity,
+  type BirthDateParts,
+} from "./identity-fields";
 import "./onboarding.css";
 
 export const HISTORY_SENT_COPY =
   "Your results count once we’ve confirmed it’s you.";
 
-type ClaimSubject = Pick<
-  RatingOnboardingSubject,
-  "displayName" | "legalGivenName" | "legalFamilyName" | "hasBirthDate"
->;
+/** What Duna already holds about the player claiming. */
+export interface ClaimIdentity {
+  readonly displayName: string;
+  readonly legalGivenName: string | null;
+  readonly legalFamilyName: string | null;
+  readonly birthDate: string | null;
+}
 
 function yearSpan(snapshot: PlayingHistoryCandidate["snapshot"]) {
   const { firstYear, lastYear } = snapshot;
@@ -59,32 +76,39 @@ function settled<T>(
   return answer;
 }
 
+type Phase = "reveal" | "cards" | "confirm" | "sent" | "verify";
+
 export function PlayingHistoryStep({
   candidates,
-  subject,
+  identity,
   sent,
   onSent,
   onFinish,
   finishLabel = "Continue",
 }: {
   readonly candidates: readonly PlayingHistoryCandidate[];
-  readonly subject: ClaimSubject;
+  readonly identity: ClaimIdentity;
   readonly sent: readonly string[];
   readonly onSent: (handles: readonly string[]) => void;
   readonly onFinish: () => void;
   readonly finishLabel?: string;
 }) {
-  const [phase, setPhase] = useState<"cards" | "confirm" | "sent">(
-    sent.length > 0 ? "sent" : "cards",
+  const [phase, setPhase] = useState<Phase>(
+    candidates.length > 0 ? "reveal" : "cards",
   );
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [dismissed, setDismissed] = useState<readonly string[]>([]);
+  const [claim, setClaim] = useState<{
+    readonly jobId: string;
+    readonly professional: boolean;
+  }>();
   const shown = candidates.filter(
     (candidate) => !dismissed.includes(candidate.handle),
   );
   const open = shown.filter(
     (candidate) => !candidate.requested && !sent.includes(candidate.handle),
   );
+  const pro = candidates.some((candidate) => candidate.professional);
 
   const pick = (handle: string) => {
     const nextPicked = picked.includes(handle)
@@ -100,20 +124,34 @@ export function PlayingHistoryStep({
     }
   };
 
+  if (phase === "reveal" && candidates[0]) {
+    return (
+      <HistoryReveal
+        candidate={candidates[0]}
+        onNext={() => setPhase("cards")}
+        pro={pro}
+      />
+    );
+  }
+
   if (phase === "confirm") {
+    const chosen = candidates.filter((candidate) =>
+      picked.includes(candidate.handle),
+    );
     return (
       <HistoryConfirm
-        candidates={candidates.filter((candidate) =>
-          picked.includes(candidate.handle),
-        )}
-        handles={picked}
+        candidates={chosen}
+        identity={identity}
         onBack={() => setPhase("cards")}
-        onSent={() => {
+        onSent={(result) => {
           onSent(picked);
+          setClaim({
+            jobId: result.jobId,
+            professional: result.identityVerification === "unverified",
+          });
           setPicked([]);
           setPhase("sent");
         }}
-        subject={subject}
       />
     );
   }
@@ -123,25 +161,49 @@ export function PlayingHistoryStep({
       <div className="ro-pane">
         <div className="ro-head">
           <h1 className="ro-question" id="ro-question">
-            Sent for review
+            That’s you
           </h1>
-          <p className="ro-lead">{HISTORY_SENT_COPY}</p>
+          <p className="ro-lead">
+            {claim?.professional
+              ? "One more step: verify your ID."
+              : HISTORY_SENT_COPY}
+          </p>
         </div>
         <div className="ro-controls ro-sent">
-          <PowderBurst className="ro-sent__powder" size={320} tone="golden" />
+          <PowderBurst className="ro-sent__powder" size={340} tone="golden" />
           <span className="ro-sent__mark" aria-hidden="true">
             <Icon name="verified" size="nav" />
           </span>
           <p className="ro-sent__line">
-            We’ll let you know when it’s done. Nothing changes until then.
+            Sent for review. We’ll let you know when it’s done.
           </p>
         </div>
         <div className="ro-actions">
-          <Button onClick={onFinish} size="lg" variant="light">
-            {finishLabel}
-          </Button>
+          {claim?.professional ? (
+            <Button
+              onClick={() => setPhase("verify")}
+              size="lg"
+              variant="light"
+            >
+              Verify it’s you
+            </Button>
+          ) : (
+            <Button onClick={onFinish} size="lg" variant="light">
+              {finishLabel}
+            </Button>
+          )}
         </div>
       </div>
+    );
+  }
+
+  if (phase === "verify" && claim) {
+    return (
+      <VerifyIdentity
+        claimJobId={claim.jobId}
+        finishLabel={finishLabel}
+        onFinish={onFinish}
+      />
     );
   }
 
@@ -205,6 +267,155 @@ export function PlayingHistoryStep({
           <Button onClick={onFinish} size="lg" variant="ghost">
             {shown.length === 0 ? finishLabel : "None of these are me"}
           </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The reveal: a powder burst and the numbers counting up. */
+function HistoryReveal({
+  candidate,
+  pro,
+  onNext,
+}: {
+  readonly candidate: PlayingHistoryCandidate;
+  readonly pro: boolean;
+  readonly onNext: () => void;
+}) {
+  const { snapshot } = candidate;
+  const events = useCountUp(snapshot.events);
+  const matches = useCountUp(snapshot.matches, 1100);
+  const span = yearSpan(snapshot);
+  return (
+    <div className="ro-pane">
+      <div className="ro-head">
+        <h1 className="ro-question" id="ro-question">
+          {pro ? "We found your pro profile" : "We found your playing history"}
+        </h1>
+        <p className="ro-lead">
+          {[candidate.displayName, candidate.region, span]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
+      <div className="ro-controls ro-reveal">
+        <PowderBurst className="ro-reveal__powder" size={380} tone="golden" />
+        {snapshot.bestFinish ? (
+          <div className="ro-reveal__best">
+            <span className="ro-reveal__medal" aria-hidden="true">
+              <Icon name="medal" size="nav" />
+            </span>
+            <span className="ro-reveal__place">
+              {snapshot.bestFinish.label}
+            </span>
+            <span className="ro-reveal__event">
+              Best finish · {snapshot.bestFinish.event}
+              {snapshot.bestFinish.year ? `, ${snapshot.bestFinish.year}` : ""}
+            </span>
+          </div>
+        ) : null}
+        <dl className="ro-reveal__stats">
+          <div>
+            <dd aria-hidden="true">{events}</dd>
+            <dt>events</dt>
+            <dd className="ro-sr">{snapshot.events}</dd>
+          </div>
+          <div>
+            <dd aria-hidden="true">{matches}</dd>
+            <dt>matches</dt>
+            <dd className="ro-sr">{snapshot.matches}</dd>
+          </div>
+        </dl>
+      </div>
+      <div className="ro-actions">
+        <Button onClick={onNext} size="lg" variant="light">
+          Take a look
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Pro claims: "Verify it's you", through the one identity seam. */
+function VerifyIdentity({
+  claimJobId,
+  finishLabel,
+  onFinish,
+}: {
+  readonly claimJobId: string;
+  readonly finishLabel: string;
+  readonly onFinish: () => void;
+}) {
+  const [message, setMessage] = useState<string>();
+  const [done, setDone] = useState(false);
+  const verify = useAction(
+    async () => {
+      const outcome = await verifyProClaimIdentity({ claimJobId });
+      if (outcome.status === "verified") setDone(true);
+      else if (outcome.status === "unavailable") setMessage(outcome.message);
+      else
+        setMessage("No problem. Duna reviews your claim without an ID check.");
+      return outcome;
+    },
+    {
+      report: (error) =>
+        report(error, { event: "web.onboarding.identity_check_failed" }),
+    },
+  );
+  return (
+    <div className="ro-pane">
+      <div className="ro-head">
+        <h1 className="ro-question" id="ro-question">
+          Verify it’s you
+        </h1>
+        <p className="ro-lead">
+          Pro profiles are checked against a photo ID. It takes a minute.
+        </p>
+      </div>
+      <div className="ro-controls ro-verify">
+        <span className="ro-verify__mark" aria-hidden="true">
+          <Icon name="verified" size="nav" />
+        </span>
+        {done ? (
+          <p className="ro-sent__line" aria-live="polite">
+            Verified. Duna reviews your claim next.
+          </p>
+        ) : message ? (
+          <p className="ro-note" aria-live="polite">
+            <Icon name="info" size="inline" /> {message}
+          </p>
+        ) : (
+          <ul className="ro-asked">
+            <li>
+              <Icon name="member-card" size="control" /> A passport or driver’s
+              licence
+            </li>
+            <li>
+              <Icon name="you" size="control" /> A quick selfie to match it
+            </li>
+          </ul>
+        )}
+      </div>
+      <div className="ro-actions">
+        {done || message ? (
+          <Button onClick={onFinish} size="lg" variant="light">
+            {finishLabel}
+          </Button>
+        ) : (
+          <>
+            <Button
+              loading={verify.showPending}
+              onClick={() => void verify.run()}
+              size="lg"
+              variant="light"
+            >
+              Verify my ID
+            </Button>
+            <Button onClick={onFinish} variant="ghost">
+              Not now
+            </Button>
+          </>
         )}
       </div>
     </div>
@@ -351,35 +562,48 @@ function HistoryCard({
 
 function HistoryConfirm({
   candidates,
-  handles,
-  subject,
+  identity,
   onSent,
   onBack,
 }: {
   readonly candidates: readonly PlayingHistoryCandidate[];
-  readonly handles: readonly string[];
-  readonly subject: ClaimSubject;
-  readonly onSent: () => void;
+  readonly identity: ClaimIdentity;
+  readonly onSent: (result: {
+    readonly jobId: string;
+    readonly identityVerification: "unverified" | "not-required";
+  }) => void;
   readonly onBack: () => void;
 }) {
-  const parts = subject.displayName.trim().split(/\s+/);
-  const [given, setGiven] = useState(subject.legalGivenName ?? parts[0] ?? "");
-  const [family, setFamily] = useState(
-    subject.legalFamilyName ?? parts.slice(1).join(" "),
+  const parts = identity.displayName.trim().split(/\s+/);
+  const knownName = Boolean(
+    identity.legalGivenName && identity.legalFamilyName,
   );
-  const [birthDate, setBirthDate] = useState("");
+  const [editing, setEditing] = useState(!knownName);
+  const [given, setGiven] = useState(identity.legalGivenName ?? parts[0] ?? "");
+  const [family, setFamily] = useState(
+    identity.legalFamilyName ?? parts.slice(1).join(" "),
+  );
+  const [birth, setBirth] = useState<BirthDateParts>(EMPTY_BIRTH_DATE);
+  const parsedBirth = parseBirthDate(birth);
+  const ready =
+    given.trim().length > 0 &&
+    family.trim().length > 0 &&
+    (Boolean(identity.birthDate) || parsedBirth.ok);
   const claim = useAction(
     async () =>
       settled(
         await claimPlayingHistoryAction({
-          targetHandles: handles,
-          legalGivenName: given.trim(),
-          legalFamilyName: family.trim(),
-          ...(birthDate ? { birthDate } : {}),
+          targetHandles: candidates.map((candidate) => candidate.handle),
+          ...(editing || !knownName
+            ? { legalGivenName: given.trim(), legalFamilyName: family.trim() }
+            : {}),
+          ...(!identity.birthDate && parsedBirth.ok
+            ? { birthDate: parsedBirth.value }
+            : {}),
         }),
       ),
     {
-      onSuccess: onSent,
+      onSuccess: (answer) => onSent(answer.result),
       report: (error) =>
         report(error, { event: "web.onboarding.history_claim_failed" }),
     },
@@ -389,7 +613,7 @@ function HistoryConfirm({
       className="ro-pane"
       onSubmit={(event) => {
         event.preventDefault();
-        void claim.run();
+        if (ready) void claim.run();
       }}
     >
       <div className="ro-head">
@@ -421,45 +645,72 @@ function HistoryConfirm({
             </span>
           </p>
         ))}
-        <div className="ro-confirm">
-          <Field label="Legal first name">
-            <Input
-              autoComplete="given-name"
-              onValueChange={(v) => setGiven(String(v ?? ""))}
-              required
-              value={given}
-            />
-          </Field>
-          <Field label="Legal last name">
-            <Input
-              autoComplete="family-name"
-              onValueChange={(v) => setFamily(String(v ?? ""))}
-              required
-              value={family}
-            />
-          </Field>
-          {subject.hasBirthDate ? null : (
-            <Field className="ro-confirm__wide" label="Date of birth">
+        <dl className="ro-known">
+          {editing ? null : (
+            <div>
+              <dt>Legal name</dt>
+              <dd>
+                {given} {family}
+                <button
+                  className="ro-text-link"
+                  onClick={() => setEditing(true)}
+                  type="button"
+                >
+                  Edit
+                </button>
+              </dd>
+            </div>
+          )}
+          {identity.birthDate ? (
+            <div>
+              <dt>Date of birth</dt>
+              <dd>{formatBirthDate(identity.birthDate)}</dd>
+            </div>
+          ) : null}
+        </dl>
+        {editing ? (
+          <div className="ro-confirm">
+            <Field label="Legal first name">
               <Input
-                autoComplete="bday"
-                onValueChange={(v) => setBirthDate(String(v ?? ""))}
+                autoComplete="given-name"
+                onValueChange={(v) => setGiven(String(v ?? ""))}
                 required
-                type="date"
-                value={birthDate}
+                value={given}
               />
             </Field>
-          )}
-        </div>
+            <Field label="Legal last name">
+              <Input
+                autoComplete="family-name"
+                onValueChange={(v) => setFamily(String(v ?? ""))}
+                required
+                value={family}
+              />
+            </Field>
+          </div>
+        ) : null}
+        {identity.birthDate ? null : (
+          <div className="ro-confirm__dob">
+            <p className="ro-field-label" id="ro-claim-dob">
+              Date of birth
+            </p>
+            <BirthDateInput
+              labelId="ro-claim-dob"
+              onChange={setBirth}
+              value={birth}
+            />
+          </div>
+        )}
       </div>
       <div className="ro-actions">
         <Button
+          disabled={!ready}
           loading={claim.showPending}
           size="lg"
           type="submit"
           variant="light"
         >
-          {handles.length > 1
-            ? `Send ${handles.length} for review`
+          {candidates.length > 1
+            ? `Send ${candidates.length} for review`
             : "Send for review"}
         </Button>
         <Button onClick={onBack} variant="ghost">

@@ -12,6 +12,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
+import type { TextInputInstance } from "react-native";
 import {
   Icon,
   Text,
@@ -22,7 +23,7 @@ import {
 } from "@duna/ui/native";
 import { useLayout } from "@duna/ui/native/layout";
 import { DunaTextInput } from "../score/duna-text";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 const PRESSED: ViewStyle = { opacity: 0.86, transform: [{ scale: 0.98 }] };
 
@@ -288,8 +289,10 @@ export function GlassField({
   style,
   leading,
   multiline,
+  inputRef,
   ...props
 }: Omit<TextInputProps, "style"> & {
+  readonly inputRef?: Ref<TextInputInstance>;
   readonly label: string;
   readonly hideLabel?: boolean;
   readonly style?: StyleProp<ViewStyle>;
@@ -325,6 +328,7 @@ export function GlassField({
         ) : null}
         <DunaTextInput
           accessibilityLabel={label}
+          ref={inputRef}
           keyboardAppearance="dark"
           multiline={multiline}
           placeholderTextColor={colors["on-sf-muted"]}

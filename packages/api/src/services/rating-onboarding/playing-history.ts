@@ -23,6 +23,7 @@ import {
   importedMatches,
   importSources,
   people,
+  ratings,
   workflowJobs,
 } from "@duna/db";
 import { and, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
@@ -347,7 +348,12 @@ export interface PlayingHistoryCandidate {
   readonly requested: boolean;
   readonly snapshot: PlayingHistorySnapshot;
   readonly eventTitles: readonly string[];
+  /** The candidate's current Duna Rating, when it has one. */
+  readonly rating?: number | null;
 }
+
+/** The Duna Rating from which a history counts as professional. */
+export const PRO_RATING = 6;
 
 function words(value: string | null | undefined): Set<string> {
   return new Set(
@@ -615,6 +621,12 @@ export async function findPlayingHistory(input: {
 
   const ids = shortlist.map((candidate) => candidate.personId);
   // `participants @> [{"personId": …}]` uses the jsonb_path_ops index.
+  const ratingRows = await database
+    .select({ personId: ratings.personId, display: ratings.display })
+    .from(ratings)
+    .where(
+      and(inArray(ratings.personId, ids), eq(ratings.discipline, "beach-2s")),
+    );
   const matchRows = await database
     .select({
       sourceId: importedMatches.sourceId,
@@ -654,6 +666,9 @@ export async function findPlayingHistory(input: {
       ...candidate,
       snapshot: playingHistorySnapshot(candidate.personId, rowsFor),
       eventTitles: [...new Set(rowsFor.map((row) => row.title))],
+      rating:
+        ratingRows.find((row) => row.personId === candidate.personId)
+          ?.display ?? null,
     };
   });
   const ranked = rankPlayingHistory({
@@ -672,6 +687,8 @@ export async function findPlayingHistory(input: {
       region: candidate.hometown ?? candidate.countryCode ?? null,
       snapshot: candidate.snapshot,
       requested: candidate.requested,
+      professional:
+        candidate.tourIds.length > 0 || (candidate.rating ?? 0) >= PRO_RATING,
       strength:
         candidate.score >= 90 ? ("strong" as const) : ("possible" as const),
     })),

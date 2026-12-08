@@ -1,30 +1,32 @@
 /**
  * "Is this your playing history?" on native (the web's is
- * `apps/web/components/player/onboarding/playing-history.tsx`), mobile
- * first: compact glass cards in a row that pages sideways and peeks the
- * next card so the swipe is obvious. A card: name, region and years on one
- * header line; events, matches and best finish (with a medal) as three big
- * figures; the two most recent events; an avatar stack of usual partners;
- * "That's me" full width and "Not me" as a text button. Picking moves to
- * one line of confirmation (legal names side by side on wider windows, the
- * system date picker), then one request goes for review with every profile
- * picked; it lands with a confirming haptic and a small powder burst.
- * Choices tick with a selection haptic; cards rise in once (a fade with
- * reduced motion). Nothing names where the results came from, and nothing
- * is linked until Duna has reviewed it.
+ * `apps/web/components/player/onboarding/playing-history.tsx`):
  *
- * `usePlayingHistoryStep` returns the step's title, line, answers and
- * actions, so the onboarding and Profile → Find my playing history lay it
- * out the same way.
+ *   reveal   "We found your playing history" (or "your pro profile"): a
+ *            powder bloom in Duna's colours, the best finish rising in and
+ *            the big numbers counting up, with a confirming haptic.
+ *   cards    compact glass cards in a row that pages sideways and peeks the
+ *            next card; "That's me" full width, "Not me" as text.
+ *   confirm  what Duna holds, read-only (legal name with "Edit", date of
+ *            birth); only what is missing is asked, with system autofill.
+ *   sent     "That's you": a second powder burst and a success haptic. A
+ *            pro claim goes straight on to "Verify it's you".
+ *   verify   pro claims only, through `verifyProClaimIdentity`; skipped or
+ *            unavailable, the claim is still reviewed, marked unverified.
+ *
+ * Nothing names where the results came from, and nothing is linked until
+ * Duna has reviewed it. `usePlayingHistoryStep` returns the step's title,
+ * line, answers and actions, so the onboarding and Profile → Find my
+ * playing history (an adaptive native sheet) lay it out the same way.
  */
-import { Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
-import { DateTimePicker } from "@expo/ui/community/datetime-picker";
+import { ScrollView, StyleSheet, View } from "react-native";
 import type {
   PlayingHistoryCandidate,
   RatingOnboardingSubject,
 } from "@duna/api";
 import { report } from "@duna/observability";
 import {
+  AdaptiveSheet,
   Icon,
   Numerals,
   PowderBurst,
@@ -34,24 +36,38 @@ import {
   Title,
   useHaptics,
   useTheme,
+  type GlyphName,
 } from "@duna/ui/native";
 import * as Crypto from "expo-crypto";
-import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { DunaApiClient } from "../../../mobile-api";
 import { GlassIconButton } from "../../app/BrandBand";
 import { displayError } from "../../shared/display-error";
 import { PersonAvatar } from "../../shared/PersonAvatar";
+import {
+  BirthDateFields,
+  EMPTY_BIRTH_DATE,
+  useCountUp,
+  verifyProClaimIdentity,
+} from "./identity-fields";
+import {
+  formatBirthDate,
+  parseBirthDate,
+  type BirthDateParts,
+} from "./onboarding-model";
 import { ActionButton, GlassField, GlassPanel, Note } from "./parts";
 
 export const HISTORY_SENT_COPY =
   "Your results count once we’ve confirmed it’s you.";
 
-type ClaimSubject = Pick<
-  RatingOnboardingSubject,
-  "displayName" | "legalGivenName" | "legalFamilyName" | "hasBirthDate"
->;
+/** What Duna already holds about the player claiming. */
+export interface ClaimIdentity {
+  readonly displayName: string;
+  readonly legalGivenName: string | null;
+  readonly legalFamilyName: string | null;
+  readonly birthDate: string | null;
+}
 
 function yearSpan(snapshot: PlayingHistoryCandidate["snapshot"]) {
   const { firstYear, lastYear } = snapshot;
@@ -61,11 +77,6 @@ function yearSpan(snapshot: PlayingHistoryCandidate["snapshot"]) {
     : String(firstYear);
 }
 
-function isoDay(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 export interface HistoryStepView {
   readonly title: string;
   readonly lead: string;
@@ -73,10 +84,17 @@ export interface HistoryStepView {
   readonly footer: ReactNode;
 }
 
+type Phase = "reveal" | "cards" | "confirm" | "sent" | "verify";
+
+/**
+ * The step's phases (see the file comment): reveal → cards → confirm →
+ * sent (→ verify for a pro claim). The caller lays out title, line, body
+ * and footer, so the onboarding and the Profile sheet match.
+ */
 export function usePlayingHistoryStep({
   client,
   candidates,
-  subject,
+  identity,
   sent,
   onSent,
   onFinish,
@@ -84,7 +102,7 @@ export function usePlayingHistoryStep({
 }: {
   readonly client: DunaApiClient;
   readonly candidates: readonly PlayingHistoryCandidate[];
-  readonly subject: ClaimSubject;
+  readonly identity: ClaimIdentity;
   readonly sent: readonly string[];
   readonly onSent: (handles: readonly string[]) => void;
   readonly onFinish: () => void;
@@ -92,18 +110,28 @@ export function usePlayingHistoryStep({
 }): HistoryStepView {
   const { colors, tokens } = useTheme();
   const haptics = useHaptics();
-  const [phase, setPhase] = useState<"cards" | "confirm" | "sent">("cards");
+  const [phase, setPhase] = useState<Phase>("reveal");
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [dismissed, setDismissed] = useState<readonly string[]>([]);
   const [width, setWidth] = useState(0);
-  const parts = subject.displayName.trim().split(/\s+/);
-  const [given, setGiven] = useState(subject.legalGivenName ?? parts[0] ?? "");
-  const [family, setFamily] = useState(
-    subject.legalFamilyName ?? parts.slice(1).join(" "),
+  const parts = identity.displayName.trim().split(/\s+/);
+  const knownName = Boolean(
+    identity.legalGivenName && identity.legalFamilyName,
   );
-  const [birthDate, setBirthDate] = useState<Date | null>(null);
+  const [editingName, setEditingName] = useState(!knownName);
+  const [given, setGiven] = useState(identity.legalGivenName ?? parts[0] ?? "");
+  const [family, setFamily] = useState(
+    identity.legalFamilyName ?? parts.slice(1).join(" "),
+  );
+  const [birth, setBirth] = useState<BirthDateParts>(EMPTY_BIRTH_DATE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [claim, setClaim] = useState<{
+    readonly jobId: string;
+    readonly professional: boolean;
+  }>();
+  const [verifyNote, setVerifyNote] = useState<string>();
+  const [verified, setVerified] = useState(false);
   const key = useRef(Crypto.randomUUID());
 
   const shown = candidates.filter(
@@ -112,11 +140,26 @@ export function usePlayingHistoryStep({
   const open = shown.filter(
     (candidate) => !candidate.requested && !sent.includes(candidate.handle),
   );
-  const needsBirthDate = !subject.hasBirthDate;
+  const pro = candidates.some((candidate) => candidate.professional);
+  const top = candidates[0];
+  const events = useCountUp(
+    phase === "reveal" ? (top?.snapshot.events ?? 0) : 0,
+  );
+  const matches = useCountUp(
+    phase === "reveal" ? (top?.snapshot.matches ?? 0) : 0,
+    1100,
+  );
+  const parsedBirth = parseBirthDate(birth);
   const ready =
     given.trim().length > 0 &&
     family.trim().length > 0 &&
-    (!needsBirthDate || birthDate !== null);
+    (Boolean(identity.birthDate) || parsedBirth.ok);
+
+  // The reveal lands with a confirming tick.
+  const revealed = phase === "reveal" && Boolean(top);
+  useEffect(() => {
+    if (revealed) haptics.confirmed(0);
+  }, [revealed, haptics]);
 
   const pick = (handle: string) => {
     const next = picked.includes(handle)
@@ -136,17 +179,23 @@ export function usePlayingHistoryStep({
     setBusy(true);
     setError(undefined);
     try {
-      await client.player.ratingOnboarding.claimPlayingHistory.mutate({
-        targetHandles: [...picked],
-        legalGivenName: given.trim(),
-        legalFamilyName: family.trim(),
-        ...(needsBirthDate && birthDate
-          ? { birthDate: isoDay(birthDate) }
-          : {}),
-        idempotencyKey: key.current,
-      });
-      haptics.confirmed(1);
+      const result =
+        await client.player.ratingOnboarding.claimPlayingHistory.mutate({
+          targetHandles: [...picked],
+          ...(editingName || !knownName
+            ? { legalGivenName: given.trim(), legalFamilyName: family.trim() }
+            : {}),
+          ...(!identity.birthDate && parsedBirth.ok
+            ? { birthDate: parsedBirth.value }
+            : {}),
+          idempotencyKey: key.current,
+        });
+      haptics.confirmed(2);
       onSent(picked);
+      setClaim({
+        jobId: result.jobId,
+        professional: result.identityVerification === "unverified",
+      });
       setPicked([]);
       setPhase("sent");
     } catch (reason) {
@@ -161,29 +210,182 @@ export function usePlayingHistoryStep({
     }
   };
 
-  if (phase === "sent") {
+  const verify = async () => {
+    if (!claim) return;
+    setBusy(true);
+    try {
+      const outcome = await verifyProClaimIdentity({ claimJobId: claim.jobId });
+      if (outcome.status === "verified") {
+        haptics.confirmed(2);
+        setVerified(true);
+      } else if (outcome.status === "unavailable") {
+        setVerifyNote(outcome.message);
+      } else {
+        setVerifyNote(
+          "No problem. Duna reviews your claim without an ID check.",
+        );
+      }
+    } catch (reason) {
+      report(reason, { event: "player.rating_onboarding.identity_failed" });
+      setVerifyNote("No problem. Duna reviews your claim without an ID check.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const celebration = (mark: GlyphName, line: string) => (
+    <View style={[styles.sent, { gap: tokens.space["4"] }]}>
+      <PowderBurst amount="burst" style={styles.powder} tone="golden" />
+      <View style={[styles.mark, { backgroundColor: tokens.brand.dune }]}>
+        <Icon color={tokens.brand["night-court"]} name={mark} size="nav" />
+      </View>
+      <Text
+        style={{ color: colors["on-sf"], textAlign: "center" }}
+        variant="phone-body"
+      >
+        {line}
+      </Text>
+    </View>
+  );
+
+  if (phase === "reveal" && top) {
+    const best = top.snapshot.bestFinish;
     return {
-      title: "Sent for review",
-      lead: HISTORY_SENT_COPY,
+      title: pro
+        ? "We found your pro profile"
+        : "We found your playing history",
+      lead: [top.displayName, top.region, yearSpan(top.snapshot)]
+        .filter(Boolean)
+        .join(" · "),
       body: (
-        <View style={[styles.sent, { gap: tokens.space["4"] }]}>
-          <PowderBurst amount="puff" style={styles.powder} tone="golden" />
-          <View style={[styles.mark, { backgroundColor: tokens.brand.dune }]}>
-            <Icon
-              color={tokens.brand["night-court"]}
-              name="verified"
-              size="nav"
-            />
-          </View>
-          <Text
-            style={{ color: colors["on-sf"], textAlign: "center" }}
-            variant="phone-body"
-          >
-            We’ll let you know when it’s done. Nothing changes until then.
-          </Text>
+        <View style={[styles.sent, { gap: tokens.space["5"] }]}>
+          <PowderBurst amount="bloom" style={styles.powder} tone="golden" />
+          {best ? (
+            <Rise>
+              <View style={[styles.center, { gap: tokens.space["1"] }]}>
+                <View
+                  style={[styles.mark, { backgroundColor: tokens.brand.dune }]}
+                >
+                  <Icon
+                    color={tokens.brand["night-court"]}
+                    name="medal"
+                    size="nav"
+                  />
+                </View>
+                <Numerals
+                  family="ui"
+                  style={{ color: colors["on-sf"] }}
+                  variant="figure-xl"
+                  weight={600}
+                >
+                  {best.label}
+                </Numerals>
+                <Text
+                  style={{ color: colors["on-sf-muted"], textAlign: "center" }}
+                  variant="phone-meta"
+                >
+                  {`Best finish · ${best.event}${best.year ? `, ${best.year}` : ""}`}
+                </Text>
+              </View>
+            </Rise>
+          ) : null}
+          <Rise delay={160}>
+            <View style={[styles.row, { gap: tokens.space["8"] }]}>
+              {(
+                [
+                  ["events", events, top.snapshot.events],
+                  ["matches", matches, top.snapshot.matches],
+                ] as const
+              ).map(([label, shownValue, total]) => (
+                <View
+                  accessibilityLabel={`${total} ${label}`}
+                  accessible
+                  key={label}
+                  style={styles.center}
+                >
+                  <Numerals
+                    family="ui"
+                    style={{ color: colors["on-sf"] }}
+                    variant="figure"
+                    weight={600}
+                  >
+                    {String(shownValue)}
+                  </Numerals>
+                  <Text
+                    style={{ color: colors["on-sf-muted"] }}
+                    variant="micro"
+                  >
+                    {label.toUpperCase()}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </Rise>
         </View>
       ),
-      footer: <ActionButton label={finishLabel} onPress={onFinish} />,
+      footer: (
+        <ActionButton label="Take a look" onPress={() => setPhase("cards")} />
+      ),
+    };
+  }
+
+  if (phase === "sent") {
+    return {
+      title: "That’s you",
+      lead: claim?.professional
+        ? "One more step: verify your ID."
+        : HISTORY_SENT_COPY,
+      body: celebration(
+        "verified",
+        "Sent for review. We’ll let you know when it’s done.",
+      ),
+      footer: claim?.professional ? (
+        <ActionButton
+          label="Verify it’s you"
+          onPress={() => setPhase("verify")}
+        />
+      ) : (
+        <ActionButton label={finishLabel} onPress={onFinish} />
+      ),
+    };
+  }
+
+  if (phase === "verify") {
+    return {
+      title: "Verify it’s you",
+      lead: "Pro profiles are checked against a photo ID. It takes a minute.",
+      body: verified ? (
+        celebration("verified", "Verified. Duna reviews your claim next.")
+      ) : verifyNote ? (
+        <Note icon="info" live tone="strong">
+          {verifyNote}
+        </Note>
+      ) : (
+        <GlassPanel>
+          <View style={{ gap: tokens.space["3"] }}>
+            <Note icon="member-card" tone="strong">
+              A passport or driver’s licence
+            </Note>
+            <Note icon="you" tone="strong">
+              A quick selfie to match it
+            </Note>
+          </View>
+        </GlassPanel>
+      ),
+      footer:
+        verified || verifyNote ? (
+          <ActionButton label={finishLabel} onPress={onFinish} />
+        ) : (
+          <>
+            <ActionButton
+              busy={busy}
+              icon="verified"
+              label="Verify my ID"
+              onPress={() => void verify()}
+            />
+            <ActionButton kind="text" label="Not now" onPress={onFinish} />
+          </>
+        ),
     };
   }
 
@@ -234,54 +436,46 @@ export function usePlayingHistoryStep({
               </View>
             </GlassPanel>
           ))}
-          <View
-            style={
-              sideBySide
-                ? [styles.row, { gap: tokens.space["3"] }]
-                : { gap: tokens.space["3"] }
-            }
-          >
-            <GlassField
-              autoComplete="given-name"
-              label="Legal first name"
-              onChangeText={setGiven}
-              style={sideBySide ? styles.fill : undefined}
-              textContentType="givenName"
-              value={given}
-            />
-            <GlassField
-              autoComplete="family-name"
-              label="Legal last name"
-              onChangeText={setFamily}
-              style={sideBySide ? styles.fill : undefined}
-              textContentType="familyName"
-              value={family}
-            />
-          </View>
-          {needsBirthDate ? (
-            <View style={[styles.row, { gap: tokens.space["3"] }]}>
-              <Text
-                style={[styles.fill, { color: colors["on-sf"] }]}
-                variant="phone-body"
-                weight={600}
-              >
-                Date of birth
-              </Text>
-              <DateTimePicker
-                accentColor={tokens.brand.dune}
-                display={Platform.OS === "ios" ? "compact" : "default"}
-                maximumDate={new Date()}
-                mode="date"
-                onValueChange={(_event, date) => {
-                  haptics.selection();
-                  setBirthDate(date);
-                }}
-                presentation="inline"
-                themeVariant="dark"
-                value={birthDate ?? new Date(2000, 0, 1)}
+          {editingName ? (
+            <View
+              style={
+                sideBySide
+                  ? [styles.row, { gap: tokens.space["3"] }]
+                  : { gap: tokens.space["3"] }
+              }
+            >
+              <GlassField
+                autoComplete="given-name"
+                label="Legal first name"
+                onChangeText={setGiven}
+                style={sideBySide ? styles.fill : undefined}
+                textContentType="givenName"
+                value={given}
+              />
+              <GlassField
+                autoComplete="family-name"
+                label="Legal last name"
+                onChangeText={setFamily}
+                style={sideBySide ? styles.fill : undefined}
+                textContentType="familyName"
+                value={family}
               />
             </View>
-          ) : null}
+          ) : (
+            <KnownRow
+              action={{ label: "Edit", onPress: () => setEditingName(true) }}
+              label="Legal name"
+              value={`${given} ${family}`}
+            />
+          )}
+          {identity.birthDate ? (
+            <KnownRow
+              label="Date of birth"
+              value={formatBirthDate(identity.birthDate)}
+            />
+          ) : (
+            <BirthDateFields onChange={setBirth} value={birth} />
+          )}
           {error ? (
             <Note icon="alert" live tone="strong">
               {error}
@@ -379,6 +573,44 @@ export function usePlayingHistoryStep({
         />
       ),
   };
+}
+
+/** Something Duna already holds, shown rather than asked again. */
+function KnownRow({
+  label,
+  value,
+  action,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly action?: { readonly label: string; readonly onPress: () => void };
+}) {
+  const { colors, tokens } = useTheme();
+  return (
+    <GlassPanel compact>
+      <View style={[styles.row, { gap: tokens.space["3"] }]}>
+        <View style={styles.fill}>
+          <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
+            {label}
+          </Text>
+          <Text
+            style={{ color: colors["on-sf"] }}
+            variant="phone-body"
+            weight={600}
+          >
+            {value}
+          </Text>
+        </View>
+        {action ? (
+          <ActionButton
+            kind="text"
+            label={action.label}
+            onPress={action.onPress}
+          />
+        ) : null}
+      </View>
+    </GlassPanel>
+  );
 }
 
 function HistoryCard({
@@ -623,7 +855,12 @@ export function PlayingHistorySheet({
   const step = usePlayingHistoryStep({
     client,
     candidates: found ?? [],
-    subject,
+    identity: {
+      displayName: subject.displayName,
+      legalGivenName: subject.legalGivenName,
+      legalFamilyName: subject.legalFamilyName,
+      birthDate: subject.birthDate,
+    },
     sent,
     onSent: (handles) => setSent((current) => [...current, ...handles]),
     onFinish: onClose,
@@ -632,20 +869,18 @@ export function PlayingHistorySheet({
   const empty = found !== undefined && found.length === 0;
 
   return (
-    <Modal
-      animationType="slide"
-      onRequestClose={onClose}
-      presentationStyle="fullScreen"
-      statusBarTranslucent
+    <AdaptiveSheet
+      accessibilityLabel="Find my playing history"
+      kind="dialog"
+      onClose={onClose}
       visible={visible}
     >
-      <StatusBar style="light" />
       <Surface radius="none" style={styles.fillScreen} variant="night-court">
         <View
           style={[
             styles.sheetHeader,
             {
-              paddingTop: insets.top + tokens.space["2"],
+              paddingTop: tokens.space["3"],
               paddingHorizontal: tokens.space["4"],
             },
           ]}
@@ -694,7 +929,7 @@ export function PlayingHistorySheet({
           )}
         </View>
       </Surface>
-    </Modal>
+    </AdaptiveSheet>
   );
 }
 
@@ -702,6 +937,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   fillScreen: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center" },
+  center: { alignItems: "center" },
   sheetHeader: { flexDirection: "row", justifyContent: "flex-end" },
   stats: {
     flexDirection: "row",

@@ -3789,6 +3789,10 @@ export async function loadSandDataOverview() {
           }),
           nameMatched: evidence.nameMatched === true,
           nameClose: evidence.nameClose === true,
+          identityVerification:
+            typeof claim.payload.identityVerification === "string"
+              ? claim.payload.identityVerification
+              : "not-recorded",
           birthDateMatched: evidence.birthDateMatched === true,
           birthDateEvidenceAvailable:
             evidence.birthDateEvidenceAvailable === true,
@@ -11977,6 +11981,11 @@ export async function requestProfileClaim(input: {
       targetPersonId: primary.target.id,
       targetHandle: primary.target.handle,
       targetHandles: targets.map(({ target }) => target.handle),
+      identityVerification:
+        unknownRecord(existingRequest.payload).identityVerification ===
+        "unverified"
+          ? ("unverified" as const)
+          : ("not-required" as const),
     };
   }
 
@@ -11994,6 +12003,11 @@ export async function requestProfileClaim(input: {
   const anyProfessional = targets.some(
     ({ evidence }) => evidence.professionalClaim,
   );
+  // A pro claim asks for an identity check next; until one is recorded the
+  // claim is reviewed as unverified (a Super Admin may still approve it).
+  const identityVerification = anyProfessional
+    ? ("unverified" as const)
+    : ("not-required" as const);
   await database.batch([
     database.insert(workflowJobs).values({
       id: jobId,
@@ -12011,6 +12025,7 @@ export async function requestProfileClaim(input: {
           handle: target.handle,
           evidence,
         })),
+        identityVerification,
         requestId: input.requestId,
       },
       status: "review-required",
@@ -12056,6 +12071,7 @@ export async function requestProfileClaim(input: {
     targetPersonId: primary.target.id,
     targetHandle: primary.target.handle,
     targetHandles: targets.map(({ target }) => target.handle),
+    identityVerification,
   };
 }
 

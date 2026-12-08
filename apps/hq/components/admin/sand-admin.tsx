@@ -1229,6 +1229,16 @@ function ProfileClaimReview({
                 : "Not matched"}
           </Chip>
         </span>
+        {claim.identityVerification === "unverified" ? (
+          <span>
+            ID check{" "}
+            <Chip tone="warning">Unverified, may still be approved</Chip>
+          </span>
+        ) : claim.identityVerification === "verified" ? (
+          <span>
+            ID check <Chip tone="positive">Verified</Chip>
+          </span>
+        ) : null}
         {claim.birthDateMatched ? (
           <span>Birth date matched</span>
         ) : (

@@ -33,8 +33,13 @@ export function FindPlayingHistory({
           finishLabel="Back to Settings"
           onFinish={done}
           onSent={(handles) => setSent((current) => [...current, ...handles])}
+          identity={{
+            displayName: subject.displayName,
+            legalGivenName: subject.legalGivenName,
+            legalFamilyName: subject.legalFamilyName,
+            birthDate: subject.birthDate,
+          }}
           sent={sent}
-          subject={subject}
         />
       ) : (
         <Pane

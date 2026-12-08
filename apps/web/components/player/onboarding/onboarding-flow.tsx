@@ -8,6 +8,9 @@
  * question, one line under it, the answers and the action.
  *
  *   intro (who it is for, when a guardian answers for juniors)
+ *   → about you (legal name and a typed date of birth, the player
+ *     themself, only what Duna doesn't hold; it can't be skipped: it keeps
+ *     matches age-appropriate and juniors safe)
  *   → level (four illustrated tiles, 2 × 2 on phones; choosing moves on)
  *   → years (a big numeral and a slider)
  *   → background (college search, and Beach / Indoor tour chips)
@@ -57,12 +60,20 @@ import {
   lookupInstagramAction,
   playingHistoryAction,
   saveDunaRatingAction,
+  saveIdentityAction,
   searchUniversitiesAction,
   skipDunaRatingAction,
 } from "@/app/(next)/(app)/app/onboarding/actions";
 import { createGuardianInvitationAction } from "@/app/(next)/(app)/app/settings/actions";
 import { AppLink } from "@/components/app-shell/navigation";
 import { ActionError } from "../action-result";
+import {
+  BirthDateInput,
+  EMPTY_BIRTH_DATE,
+  formatBirthDate,
+  parseBirthDate,
+  type BirthDateParts,
+} from "./identity-fields";
 import { LevelArt, RangeGauge } from "./onboarding-art";
 import { HISTORY_SENT_COPY, PlayingHistoryStep } from "./playing-history";
 import { VoiceStory } from "./voice-story";
@@ -70,6 +81,7 @@ import "./onboarding.css";
 
 type Step =
   | "intro"
+  | "you"
   | "level"
   | "years"
   | "background"
@@ -258,12 +270,29 @@ export function OnboardingFlow({
     "complete" | "guardian-required"
   >();
 
-  const showInstagram = !subject.isMinor;
+  // About you: asked once, early, for the player themself, and only for
+  // what Duna doesn't already hold. A junior's date of birth comes from the
+  // guardian flow instead.
+  const askIdentity =
+    subject.self &&
+    (!subject.legalGivenName ||
+      !subject.legalFamilyName ||
+      !subject.hasBirthDate);
+  const [identity, setIdentity] = useState({
+    given: subject.legalGivenName ?? "",
+    family: subject.legalFamilyName ?? "",
+    birthDate: subject.birthDate,
+    isMinor: subject.isMinor,
+  });
+  const identityRequired = askIdentity && !identity.birthDate;
+  const isMinor = identity.isMinor;
+  const showInstagram = !isMinor;
   const showBackground = level === "collegiate" || level === "professional";
-  const lookForHistory = subject.self && !subject.isMinor;
+  const lookForHistory = subject.self && !isMinor;
   const showHistory = lookForHistory && history.length > 0;
   const steps: Step[] = [
     "intro",
+    ...(askIdentity ? (["you"] as const) : []),
     "level",
     "years",
     ...(showBackground ? (["background"] as const) : []),
@@ -285,6 +314,7 @@ export function OnboardingFlow({
   const searching =
     lookForHistory &&
     (step === "intro" ||
+      step === "you" ||
       step === "level" ||
       step === "years" ||
       step === "background");
@@ -408,7 +438,7 @@ export function OnboardingFlow({
             Start
           </Button>
         }
-        lead="Four quick questions, about a minute."
+        lead="A few quick questions, about a minute."
         question={
           who
             ? `Let’s set ${who}’s starting Duna Rating`
@@ -446,6 +476,11 @@ export function OnboardingFlow({
           </div>
         ) : null}
         <ul className="ro-asked">
+          {askIdentity ? (
+            <li>
+              <Icon name="you" size="control" /> Your name and date of birth
+            </li>
+          ) : null}
           <li>
             <Icon name="level" size="control" /> The level you compete at
           </li>
@@ -457,7 +492,8 @@ export function OnboardingFlow({
           </li>
           {showInstagram ? (
             <li>
-              <Icon name="you" size="control" /> Your Instagram, if you like
+              <Icon name="highlight" size="control" /> Your Instagram, if you
+              like
             </li>
           ) : null}
         </ul>
@@ -468,6 +504,16 @@ export function OnboardingFlow({
           </p>
         ) : null}
       </Pane>
+    );
+  } else if (step === "you") {
+    pane = (
+      <AboutYou
+        identity={identity}
+        onSaved={(saved) => {
+          setIdentity(saved);
+          next();
+        }}
+      />
     );
   } else if (step === "level") {
     pane = (
@@ -601,12 +647,17 @@ export function OnboardingFlow({
     pane = (
       <PlayingHistoryStep
         candidates={history}
+        identity={{
+          displayName: subject.displayName,
+          legalGivenName: identity.given || null,
+          legalFamilyName: identity.family || null,
+          birthDate: identity.birthDate,
+        }}
         onFinish={next}
         onSent={(handles) =>
           setHistorySent((current) => [...current, ...handles])
         }
         sent={historySent}
-        subject={subject}
       />
     );
   } else if (step === "instagram") {
@@ -691,13 +742,140 @@ export function OnboardingFlow({
         !askingSkip && step !== "intro" && step !== "done" ? back : undefined
       }
       onSkip={
-        !askingSkip && step !== "done" ? () => setAskingSkip(true) : undefined
+        !askingSkip && step !== "done" && !identityRequired
+          ? () => setAskingSkip(true)
+          : undefined
       }
       {...(progress === undefined || askingSkip ? {} : { progress })}
       transitionKey={askingSkip ? "skip" : `${subject.personId}:${step}`}
     >
       {pane}
     </Stage>
+  );
+}
+
+/**
+ * About you: the legal name (for claims and payouts) and a typed date of
+ * birth. Only what Duna doesn't hold is asked; a recorded date of birth is
+ * shown, not asked again. It can't be skipped.
+ */
+function AboutYou({
+  identity,
+  onSaved,
+}: {
+  readonly identity: {
+    readonly given: string;
+    readonly family: string;
+    readonly birthDate: string | null;
+    readonly isMinor: boolean;
+  };
+  readonly onSaved: (identity: {
+    readonly given: string;
+    readonly family: string;
+    readonly birthDate: string | null;
+    readonly isMinor: boolean;
+  }) => void;
+}) {
+  const [given, setGiven] = useState(identity.given);
+  const [family, setFamily] = useState(identity.family);
+  const [birth, setBirth] = useState<BirthDateParts>(EMPTY_BIRTH_DATE);
+  const parsed = parseBirthDate(birth);
+  const ready =
+    given.trim().length > 0 &&
+    family.trim().length > 0 &&
+    (Boolean(identity.birthDate) || parsed.ok);
+  const save = useAction(
+    async () =>
+      settled(
+        await saveIdentityAction({
+          legalGivenName: given.trim(),
+          legalFamilyName: family.trim(),
+          ...(!identity.birthDate && parsed.ok
+            ? { birthDate: parsed.value }
+            : {}),
+        }),
+      ),
+    {
+      onSuccess: (answer) =>
+        onSaved({
+          given: given.trim(),
+          family: family.trim(),
+          birthDate: answer.result.birthDate,
+          isMinor: answer.result.isMinor,
+        }),
+      report: (error) =>
+        report(error, { event: "web.onboarding.identity_failed" }),
+    },
+  );
+  return (
+    <form
+      className="ro-pane"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready) void save.run();
+      }}
+    >
+      <div className="ro-head">
+        <h1 className="ro-question" id="ro-question">
+          About you
+        </h1>
+        <p className="ro-lead">
+          We ask for age-appropriate matches and safety.
+        </p>
+      </div>
+      <div className="ro-controls">
+        <div className="ro-confirm">
+          <Field label="Legal first name">
+            <Input
+              autoComplete="given-name"
+              name="given-name"
+              onValueChange={(v) => setGiven(String(v ?? ""))}
+              required
+              value={given}
+            />
+          </Field>
+          <Field label="Legal last name">
+            <Input
+              autoComplete="family-name"
+              name="family-name"
+              onValueChange={(v) => setFamily(String(v ?? ""))}
+              required
+              value={family}
+            />
+          </Field>
+        </div>
+        {identity.birthDate ? (
+          <dl className="ro-known">
+            <div>
+              <dt>Date of birth</dt>
+              <dd>{formatBirthDate(identity.birthDate)}</dd>
+            </div>
+          </dl>
+        ) : (
+          <div className="ro-confirm__dob">
+            <p className="ro-field-label" id="ro-dob-label">
+              Date of birth
+            </p>
+            <BirthDateInput
+              labelId="ro-dob-label"
+              onChange={setBirth}
+              value={birth}
+            />
+          </div>
+        )}
+      </div>
+      <div className="ro-actions">
+        <Button
+          disabled={!ready}
+          loading={save.showPending}
+          size="lg"
+          type="submit"
+          variant="light"
+        >
+          Continue
+        </Button>
+      </div>
+    </form>
   );
 }
 

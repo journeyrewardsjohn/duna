@@ -57,6 +57,19 @@ export const ratingOnboardingSubjectSchema = z.object({
   legalGivenName: z.string().nullable(),
   legalFamilyName: z.string().nullable(),
   hasBirthDate: z.boolean(),
+  /** The subject's own date of birth (YYYY-MM-DD) when Duna holds it. */
+  birthDate: z.string().nullable(),
+});
+
+/**
+ * "About you", asked early: the legal name (for claims and payouts) and the
+ * date of birth (for age-appropriate matches and junior safety). A date of
+ * birth is locked once recorded.
+ */
+export const ratingOnboardingIdentityInputSchema = z.object({
+  legalGivenName: z.string().trim().min(1).max(80),
+  legalFamilyName: z.string().trim().min(1).max(80),
+  birthDate: z.iso.date().optional(),
 });
 
 export const ratingOnboardingStateSchema = z.object({
@@ -133,6 +146,8 @@ export const playingHistoryCandidateSchema = z.object({
   }),
   /** This player already asked for it; it is waiting for review. */
   requested: z.boolean(),
+  /** Pro-tour history or a Duna Rating of 6 or more: a pro claim. */
+  professional: z.boolean(),
   strength: z.enum(["strong", "possible"]),
 });
 

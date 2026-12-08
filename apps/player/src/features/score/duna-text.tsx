@@ -4,10 +4,18 @@
  * `@duna/ui/native` has no input yet; this is the candidate to move there
  * (the readable-type check allows native text layers named `duna-text`).
  */
-import { TextInput, type TextInputProps } from "react-native";
+import {
+  TextInput,
+  type TextInputInstance,
+  type TextInputProps,
+} from "react-native";
+import type { Ref } from "react";
 import { textStyleFor, useTheme } from "@duna/ui/native";
 
-export function DunaTextInput({ style, ...props }: TextInputProps) {
+export function DunaTextInput({
+  style,
+  ...props
+}: TextInputProps & { readonly ref?: Ref<TextInputInstance> }) {
   const { colors } = useTheme();
   return (
     <TextInput
