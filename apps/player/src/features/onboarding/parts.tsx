@@ -8,6 +8,7 @@
 import {
   Pressable,
   StyleSheet,
+  Switch,
   View,
   type StyleProp,
   type TextInputProps,
@@ -336,6 +337,45 @@ export function AnswerCard({
         </View>
       </Panel>
     </Pressable>
+  );
+}
+
+/** A yes / no answer as a row: its words and a switch on the action colour. */
+export function SwitchRow({
+  title,
+  value,
+  onChange,
+  testID,
+}: {
+  readonly title: string;
+  readonly value: boolean;
+  readonly onChange: (value: boolean) => void;
+  readonly testID?: string;
+}) {
+  const { colors, tokens } = useTheme();
+  const haptics = useHaptics();
+  return (
+    <Panel compact>
+      <View style={[styles.row, { gap: tokens.space["3"] }]}>
+        <Text
+          style={[styles.fill, { color: colors.text }]}
+          variant="phone-body"
+          weight={600}
+        >
+          {title}
+        </Text>
+        <Switch
+          accessibilityLabel={title}
+          onValueChange={(next) => {
+            haptics.selection();
+            onChange(next);
+          }}
+          testID={testID}
+          trackColor={{ false: colors["line-strong"], true: colors.action }}
+          value={value}
+        />
+      </View>
+    </Panel>
   );
 }
 

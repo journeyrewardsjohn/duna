@@ -135,17 +135,14 @@ export function SearchField({
         <UiInputClear aria-label={text.clear} className="td-search__clear">
           <Icon name="close" size="sm" />
         </UiInputClear>
+        {loader === "line" && busy ? (
+          // Inside the field's bottom edge, only while a search runs; the
+          // status line below says "Searching".
+          <span aria-hidden="true" className="td-updating td-search__line">
+            <span className="td-updating__line" />
+          </span>
+        ) : null}
       </UiInputGroup>
-      {loader === "line" ? (
-        // The status line below says "Searching"; this only draws the wait.
-        <span
-          aria-hidden="true"
-          className="td-updating td-search__line"
-          data-active={busy ? "" : undefined}
-        >
-          {busy ? <span className="td-updating__line" /> : null}
-        </span>
-      ) : null}
       <div className="td-search__status">
         <p className="td-search__message" id={statusId} role="status">
           {message}

@@ -31,7 +31,9 @@
       --td-focus-color: var(--td-action);
       --td-focus-ring: 0 0 0 2px var(--td-ground), 0 0 0 4px var(--td-action);
       --td-selected: var(--td-action-soft);
+      --td-on-selected: var(--td-on-action-soft);
       --td-selected-ring: var(--td-action);
+      --td-link: var(--td-action);
     }
 
     .ro-top {
@@ -171,8 +173,8 @@
       gap: var(--td-space-3);
       min-block-size: 0;
       overflow-y: auto;
-      padding: 2px;
-      margin: -2px;
+      padding: 4px;
+      margin: -4px;
     }
 
     .ro-actions {
@@ -333,6 +335,7 @@
     /* ---------- Years: a Geist numeral and a slider ---------- */
 
     .ro-years {
+      --ro-thumb: 28px;
       display: grid;
       gap: var(--td-space-4);
       padding-block: var(--td-space-6);
@@ -401,28 +404,35 @@
       }
     }
 
+    /* Each mark sits under the thumb's centre at that value. */
     .ro-slider__scale {
-      display: flex;
-      justify-content: space-between;
+      position: relative;
+      block-size: 1rem;
       color: var(--td-text-3);
       font-family: var(--td-font-mono);
       font-size: 12px;
       font-variant-numeric: tabular-nums;
+
+      span {
+        position: absolute;
+        inset-inline-start: calc(
+          var(--ro-thumb, 28px) / 2 + (100% - var(--ro-thumb, 28px)) *
+            var(--ro-at)
+        );
+        translate: -50% 0;
+      }
     }
 
     /* ---------- Background: college search, tours ---------- */
 
-    .ro-check {
-      display: flex;
-      gap: var(--td-space-3);
-      align-items: center;
-      min-block-size: 48px;
-      font: var(--td-type-body);
+    /* A Tideline Switch as a row on the ground. */
+    .ro-switch {
+      padding-block: var(--td-space-3);
 
-      input {
-        inline-size: 20px;
-        block-size: 20px;
-        accent-color: var(--td-action);
+      .td-switch__row {
+        justify-content: space-between;
+        flex-direction: row-reverse;
+        inline-size: 100%;
       }
     }
 
@@ -433,14 +443,9 @@
       margin: 0;
     }
 
-    .ro-picked__name {
-      flex: 1;
-      min-inline-size: 0;
-      font: var(--td-type-label);
-    }
-
     .ro-picked__text {
       display: grid;
+      flex: 1;
       min-inline-size: 0;
 
       span {
@@ -467,9 +472,13 @@
 
     .ro-result {
       display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: var(--td-space-3);
+      row-gap: 2px;
+      align-items: center;
       inline-size: 100%;
-      min-block-size: 56px;
-      padding: var(--td-space-2) var(--td-space-4);
+      min-block-size: 60px;
+      padding: var(--td-space-3) var(--td-space-4);
       border: 0;
       background: none;
       color: var(--td-text);
@@ -481,29 +490,188 @@
       }
 
       &:focus-visible {
-        outline: 2px solid var(--td-focus);
-        outline-offset: -2px;
+        outline: none;
+        box-shadow: inset 0 0 0 2px var(--td-focus-color);
       }
     }
 
     .ro-result__name {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: var(--td-space-2);
+      align-items: baseline;
+      min-inline-size: 0;
       font: var(--td-type-label);
     }
 
     .ro-result__meta {
+      grid-column: 1;
+      overflow: hidden;
       color: var(--td-text-2);
       font: var(--td-type-meta);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ro-result__program {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      white-space: nowrap;
+    }
+
+    /* The matched letters: ink weight on a Dune wash, never colour alone. */
+    .ro-mark {
+      border-radius: 3px;
+      background: color-mix(in srgb, var(--td-brand-dune) 45%, transparent);
+      color: inherit;
+      font-weight: 600;
     }
 
     .ro-tours {
       display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .ro-tours__summary {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .ro-tours__groups {
+      display: grid;
       gap: var(--td-space-4);
     }
 
-    .ro-chips {
+    .ro-tours__group {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .ro-tours__title {
+      margin: 0;
+      color: var(--td-text-2);
+      font-family: var(--td-font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .ro-tours__rows {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface-raised);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+      list-style: none;
+    }
+
+    .ro-tour {
+      position: relative;
+
+      &:not(:last-child) {
+        box-shadow: inset 0 -1px 0 var(--td-line);
+      }
+
+      /* Picked: the ink ring and the check. */
+      &[data-picked] {
+        z-index: 1;
+        box-shadow: inset 0 0 0 2px var(--td-text);
+        border-radius: var(--td-radius-field);
+      }
+    }
+
+    .ro-tour__button {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      column-gap: var(--td-space-3);
+      row-gap: var(--td-space-2);
+      align-items: center;
+      inline-size: 100%;
+      min-block-size: 64px;
+      margin: 0;
+      padding: var(--td-space-3) var(--td-space-4);
+      border: 0;
+      background: none;
+      color: var(--td-text);
+      text-align: start;
+
+      &:is(button) {
+        cursor: pointer;
+      }
+
+      &:is(button):focus-visible {
+        outline: none;
+        box-shadow: inset 0 0 0 2px var(--td-focus-color);
+        border-radius: var(--td-radius-field);
+      }
+    }
+
+    .ro-tour__region {
+      display: inline-grid;
+      place-items: center;
+      min-inline-size: 2.5rem;
+      padding: 4px 6px;
+      border-radius: var(--td-radius-sm);
+      background: var(--td-surface-sunken);
+      color: var(--td-text-2);
+      font-family: var(--td-font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .ro-tour__words {
+      display: grid;
+      gap: 2px;
+      min-inline-size: 0;
+    }
+
+    .ro-tour__name {
       display: flex;
       flex-wrap: wrap;
+      column-gap: var(--td-space-2);
+      align-items: baseline;
+      font: var(--td-type-label);
+    }
+
+    .ro-tour__short {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .ro-tour__context {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    /* The tier, as a word: Elite, Pro, Development. */
+    .ro-tour__tier {
+      color: var(--td-text);
+      font-weight: 600;
+    }
+
+    .ro-tour .ro-choice__tick {
+      opacity: 0;
+    }
+
+    .ro-tour[data-picked] .ro-choice__tick {
+      opacity: 1;
+    }
+
+    .ro-tour__choices {
+      display: flex;
+      flex-wrap: wrap;
+      grid-column: 2 / -1;
       gap: var(--td-space-2);
+    }
+
+    .ro-tour__choice-tier {
+      color: var(--td-text-3);
+      font-size: 12px;
     }
 
     /* ---------- About you and the claim: fields in a card ---------- */

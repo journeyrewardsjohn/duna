@@ -5,12 +5,39 @@
  * `limit` rows, never the list.
  */
 import { UNIVERSITIES_TSV } from "./universities-data";
+import {
+  programLabel,
+  searchVolleyballSchools,
+  volleyballSchoolById,
+  type VolleyballSchool,
+} from "./volleyball-programs";
 
 export interface University {
   readonly id: string;
   readonly name: string;
   readonly country: string;
   readonly state?: string;
+  /** Known for the schools with a volleyball program. */
+  readonly city?: string;
+  /** "D1 · Beach & Indoor": the school's volleyball program. */
+  readonly program?: string;
+  /** The common name the search matched ("Cal", "Long Beach State"). */
+  readonly shortName?: string;
+}
+
+function fromProgram(
+  school: VolleyballSchool,
+  shortName: string | null = null,
+): University {
+  return {
+    id: school.id,
+    name: school.name,
+    country: "US",
+    ...(school.state ? { state: school.state } : {}),
+    ...(school.city ? { city: school.city } : {}),
+    program: programLabel(school),
+    ...(shortName ? { shortName } : {}),
+  };
 }
 
 interface Indexed extends University {
@@ -52,6 +79,8 @@ function load(): readonly Indexed[] {
 }
 
 export function universityById(id: string): University | undefined {
+  const school = volleyballSchoolById(id);
+  if (school) return fromProgram(school);
   load();
   const row = byId?.get(id);
   return row ? strip(row) : undefined;
@@ -107,11 +136,31 @@ function tokenScore(token: string, words: readonly string[]): number {
 }
 
 /**
+ * Schools with a volleyball program first (by common name, then name; see
+ * ./volleyball-programs.ts), then the rest of the world's universities as
+ * the long tail, without repeating a school.
+ */
+export function searchUniversities(input: {
+  readonly query: string;
+  readonly limit?: number;
+}): University[] {
+  const limit = Math.max(1, Math.min(50, input.limit ?? 20));
+  const programs = searchVolleyballSchools(input.query, Math.min(8, limit)).map(
+    (match) => fromProgram(match.school, match.matchedAlias),
+  );
+  const seen = new Set(programs.map((row) => row.id));
+  const rest = searchAllUniversities({ ...input, limit }).filter(
+    (row) => !seen.has(row.id),
+  );
+  return [...programs, ...rest].slice(0, limit);
+}
+
+/**
  * Prefix and typo-tolerant search. Every query word must match a word of the
  * name; whole-name prefix matches rank first, then the closest matches. US
  * universities come before the rest of the world at the same quality.
  */
-export function searchUniversities(input: {
+function searchAllUniversities(input: {
   readonly query: string;
   readonly limit?: number;
 }): University[] {

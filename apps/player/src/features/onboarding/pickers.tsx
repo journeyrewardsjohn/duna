@@ -4,7 +4,12 @@
  * ./playing-history.
  */
 import { Pressable, StyleSheet, View } from "react-native";
-import { PRO_TOURS, proTourById, type ProTourDiscipline } from "@duna/core";
+import {
+  proTourById,
+  proTourGroups,
+  proTourSelectionSummary,
+  type ProTourDiscipline,
+} from "@duna/core";
 import type { InstagramLookupResult, UniversityResult } from "@duna/api";
 import { report } from "@duna/observability";
 import {
@@ -32,7 +37,7 @@ import {
   instagramLookupAllowed,
   instagramLookupKey,
 } from "./onboarding-model";
-import { ActionButton, Field, Note, Panel, ToggleChip } from "./parts";
+import { ActionButton, Field, Note, Panel, Tick, ToggleChip } from "./parts";
 
 export function CollegePicker({
   client,
@@ -88,13 +93,25 @@ export function CollegePicker({
       <Panel compact selected>
         <View style={[styles.row, { gap: tokens.space["3"] }]}>
           <Icon color={colors.text} name="college" size="control" />
-          <Text
-            style={[styles.fill, { color: colors.text }]}
-            variant="phone-body"
-            weight={600}
-          >
-            {college.name}
-          </Text>
+          <View style={[styles.fill, { gap: 2 }]}>
+            <Text
+              style={{ color: colors.text }}
+              variant="phone-body"
+              weight={600}
+            >
+              {college.shortName ?? college.name}
+            </Text>
+            {college.city || college.program ? (
+              <Text style={{ color: colors["text-2"] }} variant="phone-meta">
+                {[
+                  [college.city, college.state].filter(Boolean).join(", "),
+                  college.program,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            ) : null}
+          </View>
           <ActionButton
             kind="text"
             label="Change"
@@ -138,8 +155,17 @@ export function CollegePicker({
           accessibilityLabel="Colleges"
           style={{ gap: tokens.space["2"], opacity: searching ? 0.55 : 1 }}
         >
-          {results.slice(0, 5).map((row) => (
+          {results.slice(0, 6).map((row) => (
             <Pressable
+              accessibilityLabel={[
+                row.shortName,
+                row.name,
+                row.city,
+                row.state,
+                row.program,
+              ]
+                .filter(Boolean)
+                .join(", ")}
               accessibilityRole="button"
               key={row.id}
               onPress={() => {
@@ -149,16 +175,53 @@ export function CollegePicker({
               style={({ pressed }) => [pressed ? styles.pressed : null]}
             >
               <Panel compact>
-                <Text
-                  style={{ color: colors.text }}
-                  variant="phone-body"
-                  weight={600}
-                >
-                  {row.name}
-                </Text>
-                <Text style={{ color: colors["text-2"] }} variant="phone-meta">
-                  {[row.state, row.country].filter(Boolean).join(", ")}
-                </Text>
+                <View style={[styles.row, { gap: tokens.space["3"] }]}>
+                  <View style={[styles.fill, { gap: 2 }]}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ color: colors.text }}
+                      variant="phone-body"
+                      weight={600}
+                    >
+                      <Highlighted
+                        query={query}
+                        text={row.shortName ?? row.name}
+                      />
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={{ color: colors["text-2"] }}
+                      variant="phone-meta"
+                    >
+                      {[
+                        [row.city, row.state].filter(Boolean).join(", ") ||
+                          (row.program ? null : row.country),
+                        row.shortName ? row.name : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                  </View>
+                  {row.program ? (
+                    <View
+                      style={[
+                        styles.badge,
+                        {
+                          borderRadius: tokens.radius.pill,
+                          borderColor: colors["line-strong"],
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{ color: colors["text-2"] }}
+                        variant="phone-meta"
+                        weight={600}
+                      >
+                        {row.program}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
               </Panel>
             </Pressable>
           ))}
@@ -170,6 +233,12 @@ export function CollegePicker({
   );
 }
 
+/**
+ * Pro tours and leagues by where they are played, the US first: a row each
+ * with its region code, name, tier and a line of context, and the Beach Pro
+ * Tour's three levels as choices on one row (`proTourGroups` in
+ * @duna/core). No tour logos: trademarks Duna has no licence for.
+ */
 export function TourPicker({
   selected,
   onChange,
@@ -177,11 +246,18 @@ export function TourPicker({
   readonly selected: readonly string[];
   readonly onChange: (tours: string[]) => void;
 }) {
-  const { tokens } = useTheme();
+  const { colors, tokens } = useTheme();
+  const haptics = useHaptics();
   const [discipline, setDiscipline] = useState<ProTourDiscipline>(
     proTourById(selected[0] ?? "")?.discipline ?? "beach",
   );
-  const tours = PRO_TOURS.filter((tour) => tour.discipline === discipline);
+  const toggle = (tourId: string, on: boolean) =>
+    onChange(
+      on
+        ? [...selected.filter((id) => id !== tourId), tourId]
+        : selected.filter((id) => id !== tourId),
+    );
+  const summary = proTourSelectionSummary(selected);
   return (
     <View style={{ gap: tokens.space["3"] }}>
       <SurfaceSwitch<ProTourDiscipline>
@@ -195,32 +271,181 @@ export function TourPicker({
         testID="rating-onboarding-surface"
         value={discipline}
       />
+      <Text
+        accessibilityLiveRegion="polite"
+        style={{ color: colors["text-2"] }}
+        variant="phone-meta"
+      >
+        {summary ?? "Choose any that apply."}
+      </Text>
       <Cross crossKey={discipline}>
-        <View
-          accessibilityLabel="Tours"
-          style={[styles.wrap, { gap: tokens.space["2"] }]}
-        >
-          {tours.map((tour) => {
-            const on = selected.includes(tour.id);
-            return (
-              <ToggleChip
-                accessibilityLabel={tour.name}
-                key={tour.id}
-                label={tour.shortName}
-                onPress={() =>
-                  onChange(
-                    on
-                      ? selected.filter((id) => id !== tour.id)
-                      : [...selected, tour.id],
-                  )
-                }
-                selected={on}
-              />
-            );
-          })}
+        <View style={{ gap: tokens.space["4"] }}>
+          {proTourGroups(discipline).map((group) => (
+            <View
+              accessibilityLabel={group.title}
+              key={group.title}
+              style={{ gap: tokens.space["2"] }}
+            >
+              <Numerals
+                family="mono"
+                style={[styles.groupTitle, { color: colors["text-2"] }]}
+                variant="code"
+              >
+                {group.title.toUpperCase()}
+              </Numerals>
+              {group.rows.map((row) => {
+                const picked = row.choices.some((choice) =>
+                  selected.includes(choice.tourId),
+                );
+                const single = row.choices.length === 1 ? row.choices[0] : null;
+                const body = (
+                  <View style={[styles.row, { gap: tokens.space["3"] }]}>
+                    <View
+                      style={[
+                        styles.region,
+                        {
+                          borderRadius: tokens.radius.sm,
+                          backgroundColor: colors["surface-sunken"],
+                        },
+                      ]}
+                    >
+                      <Numerals
+                        family="mono"
+                        style={{ color: colors["text-2"] }}
+                        variant="code"
+                        weight={600}
+                      >
+                        {row.region}
+                      </Numerals>
+                    </View>
+                    <View style={[styles.fill, { gap: 2 }]}>
+                      <Text
+                        style={{ color: colors.text }}
+                        variant="phone-body"
+                        weight={600}
+                      >
+                        {row.name}
+                        {row.shortName ? (
+                          <Text
+                            style={{ color: colors["text-2"] }}
+                            variant="phone-meta"
+                          >
+                            {`  ${row.shortName}`}
+                          </Text>
+                        ) : null}
+                      </Text>
+                      <Text
+                        style={{ color: colors["text-2"] }}
+                        variant="phone-meta"
+                      >
+                        {single ? (
+                          <Text
+                            style={{ color: colors.text }}
+                            variant="phone-meta"
+                            weight={600}
+                          >
+                            {`${row.tier} · `}
+                          </Text>
+                        ) : null}
+                        {row.context}
+                      </Text>
+                    </View>
+                    <Tick selected={picked} />
+                  </View>
+                );
+                return single ? (
+                  <Pressable
+                    accessibilityLabel={`${row.name}, ${row.tier}`}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: picked }}
+                    key={row.key}
+                    onPress={() => {
+                      haptics.selection();
+                      toggle(single.tourId, !picked);
+                    }}
+                    style={({ pressed }) => [pressed ? styles.pressed : null]}
+                  >
+                    <Panel compact selected={picked}>
+                      {body}
+                    </Panel>
+                  </Pressable>
+                ) : (
+                  <Panel compact key={row.key} selected={picked}>
+                    <View style={{ gap: tokens.space["3"] }}>
+                      {body}
+                      <View
+                        accessibilityLabel={row.name}
+                        style={[styles.wrap, { gap: tokens.space["2"] }]}
+                      >
+                        {row.choices.map((choice) => (
+                          <ToggleChip
+                            accessibilityLabel={`${choice.label}, ${choice.tier}`}
+                            key={choice.tourId}
+                            label={`${choice.label} · ${choice.tier}`}
+                            onPress={() =>
+                              toggle(
+                                choice.tourId,
+                                !selected.includes(choice.tourId),
+                              )
+                            }
+                            selected={selected.includes(choice.tourId)}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                  </Panel>
+                );
+              })}
+            </View>
+          ))}
         </View>
       </Cross>
     </View>
+  );
+}
+
+/** The query marked in a name, ignoring case, accents and apostrophes. */
+function Highlighted({
+  text,
+  query,
+}: {
+  readonly text: string;
+  readonly query: string;
+}) {
+  const { colors } = useTheme();
+  const skip = /[ʻ'’]/;
+  const fold = (value: string) =>
+    value
+      .normalize("NFKD")
+      .replaceAll(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  const chars = [...text];
+  let folded = "";
+  const from: number[] = [];
+  chars.forEach((char, index) => {
+    if (skip.test(char)) return;
+    folded += fold(char).charAt(0) || char;
+    from.push(index);
+  });
+  const term = fold(
+    [...query.trim()].filter((char) => !skip.test(char)).join(""),
+  );
+  const at = term ? folded.indexOf(term) : -1;
+  if (at < 0) return <>{text}</>;
+  const start = from[at] ?? 0;
+  const end = (from[at + term.length - 1] ?? start) + 1;
+  return (
+    <>
+      {chars.slice(0, start).join("")}
+      <Text
+        style={{ backgroundColor: colors["action-soft"] }}
+        variant="phone-body"
+        weight={700}
+      >
+        {chars.slice(start, end).join("")}
+      </Text>
+      {chars.slice(end).join("")}
+    </>
   );
 }
 
@@ -568,6 +793,18 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
   pressed: { opacity: 0.8 },
   switch: { alignSelf: "stretch" },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  region: {
+    minWidth: 40,
+    alignItems: "center",
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  groupTitle: { letterSpacing: 0.8 },
   example: { opacity: 0.55 },
   exampleLabel: {
     paddingHorizontal: 8,

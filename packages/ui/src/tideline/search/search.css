@@ -9,11 +9,17 @@
       min-width: 0;
     }
 
-    /* The brand wait: a line that grows under the box (loader="line"). */
+    /*
+     * The brand wait (loader="line"): a line that grows along the inside of
+     * the field's bottom edge, clear of its rounded corners.
+     */
     .td-search__line {
-      margin-block-start: calc(var(--td-space-2) * -1 + 2px);
+      position: absolute;
+      inset-inline: var(--td-radius-md);
+      inset-block-end: 1px;
       border-radius: var(--td-radius-pill);
       color: var(--td-text-2);
+      pointer-events: none;
     }
 
     .td-search__box {
@@ -30,10 +36,12 @@
       box-shadow: inset 0 0 0 1px var(--td-line-strong);
       transition: box-shadow var(--td-duration-quick) var(--td-ease-ui);
 
+      /*
+       * One ring on the field's own radius, drawn inside it so no scrolling
+       * or clipping parent can cut it.
+       */
       &:has(.td-search__input:focus-visible) {
-        outline: 2px solid var(--td-focus-color);
-        outline-offset: 2px;
-        box-shadow: inset 0 0 0 1px var(--td-focus);
+        box-shadow: inset 0 0 0 2px var(--td-focus-color);
       }
     }
 

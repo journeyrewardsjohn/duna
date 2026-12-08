@@ -87,6 +87,7 @@ import {
   HeroCard,
   Note,
   Panel,
+  SwitchRow,
   ToggleChip,
   useFlowArrangement,
 } from "./parts";
@@ -661,12 +662,10 @@ function FlowBody({
             college={college}
             onChange={setCollege}
           />
-          <AnswerCard
-            compact
-            onPress={() => setTouredInCollege((current) => !current)}
-            role="checkbox"
-            selected={touredInCollege}
+          <SwitchRow
+            onChange={setTouredInCollege}
             title="I’ve also played on a pro tour or in a pro league"
+            value={touredInCollege}
           />
           {touredInCollege ? (
             <TourPicker onChange={setTours} selected={tours} />
@@ -687,12 +686,10 @@ function FlowBody({
       controls: (
         <>
           <TourPicker onChange={setTours} selected={tours} />
-          <AnswerCard
-            compact
-            onPress={() => setCollegeToo((current) => !current)}
-            role="checkbox"
-            selected={collegeToo}
+          <SwitchRow
+            onChange={setCollegeToo}
             title="Played in college too?"
+            value={collegeToo}
           />
           {collegeToo ? (
             <CollegePicker

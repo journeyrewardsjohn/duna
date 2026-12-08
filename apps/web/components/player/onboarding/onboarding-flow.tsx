@@ -27,11 +27,12 @@
  */
 import {
   COMPETITION_LEVELS,
-  PRO_TOURS,
   dunaRatingStartingRange,
   isDunaRatingPro,
   proTourStartingInputs,
   proTourById,
+  proTourGroups,
+  proTourSelectionSummary,
   type CompetitionLevel,
   type ProTourDiscipline,
 } from "@duna/core";
@@ -46,6 +47,7 @@ import {
   Button,
   CrossingLoader,
   Field,
+  Chip,
   FilterChip,
   Icon,
   Input,
@@ -57,6 +59,7 @@ import {
   SearchField,
   Segmented,
   SurfaceSwitch,
+  Switch,
   Textarea,
   UpdatingLine,
   rallyStyle,
@@ -554,11 +557,11 @@ export function OnboardingFlow({
             value={Math.min(years ?? 0, MAX_YEARS)}
           />
           <div aria-hidden="true" className="ro-slider__scale">
-            <span>0</span>
-            <span>10</span>
-            <span>20</span>
-            <span>30</span>
-            <span>40+</span>
+            {[0, 10, 20, 30, 40].map((mark) => (
+              <span key={mark} style={{ "--ro-at": mark / MAX_YEARS } as never}>
+                {mark === MAX_YEARS ? `${mark}+` : mark}
+              </span>
+            ))}
           </div>
         </div>
         {historyNote}
@@ -572,16 +575,12 @@ export function OnboardingFlow({
         question="Where did you play in college?"
       >
         <CollegePicker college={college} onChange={setCollege} />
-        <label className="ro-check">
-          <input
-            checked={touredInCollege}
-            onChange={(event) =>
-              setTouredInCollege(event.currentTarget.checked)
-            }
-            type="checkbox"
-          />
-          I’ve also played a pro tour or league
-        </label>
+        <Switch
+          checked={touredInCollege}
+          className="ro-card ro-switch"
+          label="I’ve also played a pro tour or league"
+          onCheckedChange={(checked) => setTouredInCollege(checked)}
+        />
         {touredInCollege ? (
           <TourPicker onChange={setTours} selected={tours} />
         ) : null}
@@ -894,7 +893,7 @@ function CollegePicker({
     search: async (term) => {
       const answer = await searchUniversitiesAction(term);
       if (!answer.ok) throw new ActionError(answer.error);
-      return answer.result.slice(0, 5);
+      return answer.result.slice(0, 6);
     },
   });
 
@@ -902,7 +901,19 @@ function CollegePicker({
     return (
       <div className="ro-card ro-picked">
         <Icon name="college" size="control" />
-        <span className="ro-picked__name">{college.name}</span>
+        <span className="ro-picked__text">
+          <strong>{college.shortName ?? college.name}</strong>
+          {college.city || college.program ? (
+            <span>
+              {[
+                [college.city, college.state].filter(Boolean).join(", "),
+                college.program,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          ) : null}
+        </span>
         <Button onClick={() => onChange(null)} size="sm" variant="ghost">
           Change
         </Button>
@@ -934,10 +945,26 @@ function CollegePicker({
               onClick={() => onChange(row)}
               type="button"
             >
-              <span className="ro-result__name">{row.name}</span>
-              <span className="ro-result__meta">
-                {[row.state, row.country].filter(Boolean).join(", ")}
+              <span className="ro-result__name">
+                <Highlight
+                  query={search.query}
+                  text={row.shortName ?? row.name}
+                />
               </span>
+              <span className="ro-result__meta">
+                {[
+                  [row.city, row.state].filter(Boolean).join(", ") ||
+                    (row.program ? null : row.country),
+                  row.shortName ? row.name : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              {row.program ? (
+                <Chip className="ro-result__program" kind="taxonomy">
+                  {row.program}
+                </Chip>
+              ) : null}
             </button>
           </li>
         ))}
@@ -946,6 +973,13 @@ function CollegePicker({
   );
 }
 
+/**
+ * Pro tours and leagues by where they are played, the US first: each a row
+ * with its full name, a region code, its tier and a line of context, and
+ * the Beach Pro Tour's three levels as choices on one row
+ * (`proTourGroups` in @duna/core). Selected rows take the ink ring and a
+ * check. No tour logos: they are trademarks Duna has no licence for.
+ */
 function TourPicker({
   selected,
   onChange,
@@ -956,7 +990,13 @@ function TourPicker({
   const [discipline, setDiscipline] = useState<ProTourDiscipline>(
     proTourById(selected[0] ?? "")?.discipline ?? "beach",
   );
-  const tours = PRO_TOURS.filter((tour) => tour.discipline === discipline);
+  const toggle = (tourId: string, on: boolean) =>
+    onChange(
+      on
+        ? [...selected.filter((id) => id !== tourId), tourId]
+        : selected.filter((id) => id !== tourId),
+    );
+  const summary = proTourSelectionSummary(selected);
   return (
     <div className="ro-tours">
       <SurfaceSwitch
@@ -969,35 +1009,151 @@ function TourPicker({
         ]}
         value={discipline}
       />
+      <p aria-live="polite" className="ro-tours__summary">
+        {summary ?? "Choose any that apply."}
+      </p>
       <PaneTransition
-        className="ro-tour-chips"
+        className="ro-tours__groups"
         direction={discipline === "indoor" ? "forward" : "back"}
         transitionKey={discipline}
       >
-        <div aria-label="Tours" className="ro-chips" role="group">
-          {tours.map((tour) => {
-            const on = selected.includes(tour.id);
-            return (
-              <FilterChip
-                key={tour.id}
-                onPressedChange={(pressed) =>
-                  onChange(
-                    pressed
-                      ? [...selected, tour.id]
-                      : selected.filter((id) => id !== tour.id),
-                  )
-                }
-                pressed={on}
-                title={tour.name}
-              >
-                {on ? <Icon name="check" size="chip" /> : null}
-                {tour.shortName}
-              </FilterChip>
-            );
-          })}
-        </div>
+        {proTourGroups(discipline).map((group) => (
+          <section
+            aria-label={group.title}
+            className="ro-tours__group"
+            key={group.title}
+          >
+            <h2 className="ro-tours__title">{group.title}</h2>
+            <ul className="ro-tours__rows">
+              {group.rows.map((row, at) => {
+                const picked = row.choices.filter((choice) =>
+                  selected.includes(choice.tourId),
+                );
+                const single = row.choices.length === 1 ? row.choices[0] : null;
+                const body = (
+                  <>
+                    <span className="ro-tour__region">{row.region}</span>
+                    <span className="ro-tour__words">
+                      <span className="ro-tour__name">
+                        {row.name}
+                        {row.shortName ? (
+                          <span className="ro-tour__short">
+                            {row.shortName}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="ro-tour__context">
+                        {single ? (
+                          <>
+                            <span className="ro-tour__tier">{row.tier}</span>
+                            {" · "}
+                          </>
+                        ) : null}
+                        {row.context}
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className="ro-choice__tick">
+                      <Icon name="check" size="inline" />
+                    </span>
+                  </>
+                );
+                return (
+                  <li
+                    className={riseClassName({}, "ro-tour")}
+                    data-picked={picked.length > 0 ? "" : undefined}
+                    key={row.key}
+                    style={rallyStyle(at)}
+                  >
+                    {single ? (
+                      <button
+                        aria-pressed={picked.length > 0}
+                        className="ro-tour__button"
+                        onClick={() =>
+                          toggle(single.tourId, picked.length === 0)
+                        }
+                        type="button"
+                      >
+                        {body}
+                      </button>
+                    ) : (
+                      <div
+                        className="ro-tour__button"
+                        role="group"
+                        aria-label={row.name}
+                      >
+                        {body}
+                        <span className="ro-tour__choices">
+                          {row.choices.map((choice) => (
+                            <FilterChip
+                              key={choice.tourId}
+                              onPressedChange={(pressed) =>
+                                toggle(choice.tourId, pressed)
+                              }
+                              pressed={selected.includes(choice.tourId)}
+                            >
+                              {selected.includes(choice.tourId) ? (
+                                <Icon name="check" size="chip" />
+                              ) : null}
+                              {choice.label}
+                              <span className="ro-tour__choice-tier">
+                                {choice.tier}
+                              </span>
+                            </FilterChip>
+                          ))}
+                        </span>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
       </PaneTransition>
     </div>
+  );
+}
+
+/**
+ * The query marked in a name, ignoring case, accents and apostrophes
+ * ("hawaii" marks "Hawaiʻi").
+ */
+function Highlight({
+  text,
+  query,
+}: {
+  readonly text: string;
+  readonly query: string;
+}) {
+  const skip = /[ʻ'’]/;
+  const fold = (value: string) =>
+    value
+      .normalize("NFKD")
+      .replaceAll(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  const chars = [...text];
+  // The folded name, and for each folded letter the index of its character.
+  let folded = "";
+  const from: number[] = [];
+  chars.forEach((char, index) => {
+    if (skip.test(char)) return;
+    const letter = fold(char).charAt(0) || char;
+    folded += letter;
+    from.push(index);
+  });
+  const term = fold(
+    [...query.trim()].filter((char) => !skip.test(char)).join(""),
+  );
+  const at = term ? folded.indexOf(term) : -1;
+  if (at < 0) return <>{text}</>;
+  const start = from[at] ?? 0;
+  const end = (from[at + term.length - 1] ?? start) + 1;
+  return (
+    <>
+      {chars.slice(0, start).join("")}
+      <mark className="ro-mark">{chars.slice(start, end).join("")}</mark>
+      {chars.slice(end).join("")}
+    </>
   );
 }
 
