@@ -1,24 +1,35 @@
 import type { ReportsKind, ReportsOverview } from "@duna/api";
 import { hqHref } from "@duna/core/hq-routes";
-import { buttonClassName, Notice } from "@duna/ui/tideline";
+import {
+  BarChart,
+  buttonClassName,
+  Notice,
+  StatTile,
+  TrendChart,
+} from "@duna/ui/tideline";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageSection } from "../shell/page-header";
-import { HorizontalBars, WeeklyColumns } from "./charts";
 import {
   activityHeadline,
   attendanceLine,
+  bookingsByWeek,
   changeVersus,
   dayText,
-  EARNING_SOURCE_LABELS,
+  earningsBySourceSeries,
+  earningsByWeek,
   earningsHeadline,
   fillBySeries,
+  fillChartSeries,
   fillingHeadline,
+  longerPeriod,
   moneyShort,
   newPeopleHeadline,
   percentText,
   plural,
   previousLabel,
+  REPORT_PERIODS,
+  showsWeeks,
   slippingHeadline,
 } from "./reports-model";
 
@@ -48,33 +59,20 @@ function RowsLink({
   );
 }
 
-/** One figure: what it counts, the number, how it compares, and its rows. */
-function Figure({
-  label,
-  value,
-  note,
-  href,
-  id,
-}: {
-  readonly label: string;
-  readonly value: string;
-  readonly note?: string;
-  readonly href: string;
-  readonly id: string;
-}) {
+/**
+ * One week is not a trend: say so and offer the next longer period, so the
+ * section never ends at a single bar.
+ */
+function LongerPeriodNote({ report }: { readonly report: ReportsOverview }) {
+  const next = longerPeriod(report.period.key);
+  const label = REPORT_PERIODS.find((period) => period.key === next)!.label;
   return (
-    <Link
-      aria-describedby={`${id}-note`}
-      className="rp-figure"
-      href={href}
-      id={id}
-    >
-      <span className="rp-figure__label">{label}</span>
-      <span className="rp-figure__value">{value}</span>
-      <span className="rp-figure__note" id={`${id}-note`}>
-        {note || " "}
-      </span>
-    </Link>
+    <p className="rp-note">
+      Week by week shows once a period spans two weeks.{" "}
+      <Link className="rp-link" href={`${hqHref("reports")}?period=${next}`}>
+        {`See ${label.toLowerCase()}`}
+      </Link>
+    </p>
   );
 }
 
@@ -85,27 +83,35 @@ export function ReportFigures({
 }) {
   const against = previousLabel(report.period);
   const { activity, filling, newPeople, earnings, period } = report;
+  const collected = earningsByWeek(report);
   return (
     <div
       aria-label="This period at a glance"
       className="rp-figures"
       role="group"
     >
-      <Figure
+      <StatTile
         href={reportHref("activity", period.key)}
         id="rp-figure-bookings"
         label="Places booked"
+        linkComponent={Link}
         note={changeVersus(
           activity.bookings,
           activity.previousBookings,
           against,
         )}
+        trend={
+          showsWeeks(activity.weekly)
+            ? { series: bookingsByWeek(report) }
+            : undefined
+        }
         value={activity.bookings.toLocaleString("en-US")}
       />
-      <Figure
+      <StatTile
         href={reportHref("filling", period.key)}
         id="rp-figure-fill"
         label="Places filled"
+        linkComponent={Link}
         note={
           filling.fillPercent === undefined
             ? "No sessions with places"
@@ -113,30 +119,41 @@ export function ReportFigures({
         }
         value={percentText(filling.fillPercent)}
       />
-      <Figure
+      <StatTile
         href={reportHref("new-people", period.key)}
         id="rp-figure-new"
         label="New people"
+        linkComponent={Link}
         note={changeVersus(newPeople.count, newPeople.previousCount, against)}
         value={newPeople.count.toLocaleString("en-US")}
       />
       {earnings ? (
-        <Figure
+        <StatTile
           href={reportHref("earnings", period.key)}
           id="rp-figure-earned"
           label="Collected"
+          linkComponent={Link}
           note={changeVersus(
             earnings.collectedMinor,
             earnings.previousCollectedMinor,
             against,
           ).replace("fewer", "less")}
+          trend={
+            collected && showsWeeks(collected.data)
+              ? {
+                  series: collected,
+                  format: { kind: "money", currency: earnings.currency },
+                }
+              : undefined
+          }
           value={moneyShort(earnings.collectedMinor, earnings.currency)}
         />
       ) : (
-        <Figure
+        <StatTile
           href={reportHref("slipping", period.key)}
           id="rp-figure-slipping"
           label="Slipping away"
+          linkComponent={Link}
           note="Quiet three weeks or more"
           value={report.slipping.count.toLocaleString("en-US")}
         />
@@ -150,13 +167,13 @@ export function ActivitySection({
 }: {
   readonly report: ReportsOverview;
 }) {
-  const zone = report.period.timeZone;
+  const { activity } = report;
   return (
     <PageSection
       aside={
-        report.activity.sessions > 0 ? (
+        activity.sessions > 0 ? (
           <RowsLink kind="activity" report={report}>
-            {`See the ${plural(report.activity.sessions, "session", "sessions")}`}
+            {`See the ${plural(activity.sessions, "session", "sessions")}`}
           </RowsLink>
         ) : null
       }
@@ -164,29 +181,27 @@ export function ActivitySection({
       title="How busy were we?"
     >
       <p className="rp-headline">{activityHeadline(report)}</p>
-      {report.activity.sessions > 0 ? (
+      {activity.sessions === 0 ? (
+        <p className="rp-note">
+          Bookings show here once sessions are on the schedule.{" "}
+          <Link className="rp-link" href={hqHref("schedule")}>
+            Open the schedule
+          </Link>
+        </p>
+      ) : (
         <>
-          <WeeklyColumns
-            axisFormat={(value) => value.toLocaleString("en-US")}
-            data={report.activity.weekly.map((week) => ({
-              key: week.startsAt,
-              // A week that began before the period is labelled from its first day.
-              label: dayText(
-                week.startsAt < report.period.startsAt
-                  ? report.period.startsAt
-                  : week.startsAt,
-                zone,
-              ),
-              value: week.bookings,
-              valueText: week.bookings.toLocaleString("en-US"),
-            }))}
-            id="rp-activity-chart"
-            summary={`Places booked each week, ${report.period.label}.`}
-            valueHeader="Places booked"
-          />
+          {showsWeeks(activity.weekly) ? (
+            <BarChart
+              categoryHeader="Week starting"
+              label="Places booked each week"
+              series={[bookingsByWeek(report)]}
+            />
+          ) : (
+            <LongerPeriodNote report={report} />
+          )}
           <p className="rp-note">{attendanceLine(report)}</p>
         </>
-      ) : null}
+      )}
     </PageSection>
   );
 }
@@ -212,25 +227,23 @@ export function FillingSection({
     >
       <p className="rp-headline">{fillingHeadline(report)}</p>
       {shown.length > 0 ? (
-        <HorizontalBars
-          axisFormat={(value) => `${value}%`}
-          data={shown.map((entry) => ({
-            key: entry.title,
-            label: entry.title,
-            detail: `${plural(entry.sessions, "session", "sessions")} · ${entry.booked} of ${entry.capacity} places`,
-            value: entry.percent,
-            valueText: `${entry.percent}%`,
-          }))}
-          id="rp-filling-chart"
-          labelHeader="Session"
+        <BarChart
+          categoryHeader="Session"
+          format={{ kind: "percent" }}
+          label="How full each kind of session was"
           max={100}
+          orientation="horizontal"
+          series={[fillChartSeries(shown)]}
           summary={`How full each kind of session was, ${report.period.label}, fullest first.`}
-          valueHeader="Places filled"
         />
       ) : null}
       {series.length > shown.length ? (
         <p className="rp-note">
-          {`${plural(series.length - shown.length, "more kind", "more kinds")} of session in the full list.`}
+          {`${plural(series.length - shown.length, "more kind", "more kinds")} of session in `}
+          <RowsLink kind="filling" report={report}>
+            the full list
+          </RowsLink>
+          .
         </p>
       ) : null}
     </PageSection>
@@ -382,6 +395,9 @@ export function EarningsSection({
   const earnings = report.earnings;
   if (!earnings) return null;
   const headline = earningsHeadline(report);
+  const money = { kind: "money", currency: earnings.currency } as const;
+  const weekly = earningsByWeek(report);
+  const weeks = weekly && showsWeeks(weekly.data) ? weekly : undefined;
   return (
     <PageSection
       aside={
@@ -418,21 +434,32 @@ export function EarningsSection({
         </Notice>
       ) : null}
       <p className="rp-headline">{headline}</p>
-      {earnings.bySource.length > 0 ? (
-        <HorizontalBars
-          axisFormat={(value) => moneyShort(value, earnings.currency)}
-          data={earnings.bySource.map((entry) => ({
-            key: entry.source,
-            label: EARNING_SOURCE_LABELS[entry.source],
-            detail: plural(entry.sales, "sale", "sales"),
-            value: entry.amountMinor,
-            valueText: moneyShort(entry.amountMinor, earnings.currency),
-          }))}
-          id="rp-earnings-chart"
-          labelHeader="From"
-          summary={`What the club collected by what was sold, ${report.period.label}.`}
-          valueHeader="Collected"
-        />
+      {earnings.collectedMinor > 0 ? (
+        <div className="rp-pair">
+          {weeks ? (
+            <div className="rp-pair__item">
+              <h3 className="rp-subhead">Each week</h3>
+              <TrendChart
+                categoryHeader="Week starting"
+                format={money}
+                label="Collected each week"
+                series={[weeks]}
+              />
+            </div>
+          ) : null}
+          {earnings.bySource.length > 0 ? (
+            <div className="rp-pair__item">
+              <h3 className="rp-subhead">By what was sold</h3>
+              <BarChart
+                categoryHeader="From"
+                format={money}
+                label="Collected by what was sold"
+                orientation="horizontal"
+                series={[earningsBySourceSeries(earnings)]}
+              />
+            </div>
+          ) : null}
+        </div>
       ) : null}
       <p className="rp-note">
         Paid orders, before refunds.{" "}

@@ -1,6 +1,6 @@
 /**
  * Reports (H-REPORTS): pure helpers for the screens. Headlines in plain
- * words, the period switch, chart scales, and the CSV for each report.
+ * words, the period switch, chart series, and the CSV for each report.
  *
  * Nothing here invents a figure. A number the answer does not carry (fill
  * with no sessions, attendance nobody recorded, money for someone who may
@@ -13,6 +13,7 @@ import type {
   ReportsSessionRow,
 } from "@duna/api";
 import { formatMoney } from "@duna/core";
+import type { ChartSeries } from "@duna/ui/tideline";
 
 export const REPORT_PERIODS: readonly {
   readonly key: ReportsPeriodKey;
@@ -169,20 +170,91 @@ export function dateTimeText(iso: string, timeZone: string): string {
   }).format(new Date(iso));
 }
 
-/** A tidy axis: 0 and up to four even steps that cover `max`. */
-export function niceTicks(max: number): number[] {
-  if (max <= 0) return [0, 1];
-  const rough = max / 4;
-  const magnitude = 10 ** Math.floor(Math.log10(rough));
-  const step =
-    [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= rough) ??
-    10 * magnitude;
-  const ticks: number[] = [];
-  for (let value = 0; value < max + step; value += step) {
-    ticks.push(Math.round(value * 100) / 100);
-    if (value >= max) break;
-  }
-  return ticks;
+// --------------------------------------------------------------- charts
+
+/** A week's axis label; a week that began before the period starts at its first day. */
+export function weekLabel(
+  weekStartsAt: string,
+  period: ReportsOverview["period"],
+): string {
+  return dayText(
+    weekStartsAt < period.startsAt ? period.startsAt : weekStartsAt,
+    period.timeZone,
+  );
+}
+
+/** Week by week only means something with two weeks or more. */
+export function showsWeeks(weeks: readonly unknown[]): boolean {
+  return weeks.length >= 2;
+}
+
+/** The longer period to suggest when this one is too short for a trend. */
+export function longerPeriod(key: ReportsPeriodKey): ReportsPeriodKey {
+  return key === "this-week" ? "this-month" : "last-90-days";
+}
+
+/** Places booked each week, as a chart series. */
+export function bookingsByWeek(report: ReportsOverview): ChartSeries {
+  return {
+    id: "bookings",
+    label: "Places booked",
+    data: report.activity.weekly.map((week) => ({
+      key: week.startsAt,
+      label: weekLabel(week.startsAt, report.period),
+      value: week.bookings,
+    })),
+  };
+}
+
+/** Money collected each week (minor units); absent without money access. */
+export function earningsByWeek(
+  report: ReportsOverview,
+): ChartSeries | undefined {
+  const earnings = report.earnings;
+  if (!earnings) return undefined;
+  return {
+    id: "collected",
+    label: "Collected",
+    tone: "hardwood",
+    data: earnings.weekly.map((week) => ({
+      key: week.startsAt,
+      label: weekLabel(week.startsAt, report.period),
+      value: week.amountMinor,
+    })),
+  };
+}
+
+/** How full each kind of session was (percent), fullest first. */
+export function fillChartSeries(series: readonly SeriesFill[]): ChartSeries {
+  return {
+    id: "filled",
+    label: "Places filled",
+    data: series.map((entry) => ({
+      key: entry.title,
+      label: entry.title,
+      value: entry.percent,
+      detail: `${plural(entry.sessions, "session", "sessions")} · ${entry.booked} of ${entry.capacity} places`,
+    })),
+  };
+}
+
+/** What was collected from each kind of sale (minor units), largest first. */
+export function earningsBySourceSeries(
+  earnings: NonNullable<ReportsOverview["earnings"]>,
+): ChartSeries {
+  return {
+    id: "by-source",
+    label: "Collected",
+    tone: "hardwood",
+    data: [...earnings.bySource]
+      .sort((a, b) => b.amountMinor - a.amountMinor)
+      .map((entry) => ({
+        key: entry.source,
+        label: EARNING_SOURCE_LABELS[entry.source],
+        value: entry.amountMinor,
+        detail: plural(entry.sales, "sale", "sales"),
+      })),
+  };
 }
 
 export interface SeriesFill {

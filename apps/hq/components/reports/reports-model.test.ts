@@ -3,13 +3,18 @@ import { describe, expect, it } from "vitest";
 import {
   activityHeadline,
   attendanceLine,
+  bookingsByWeek,
   changeVersus,
+  earningsBySourceSeries,
+  earningsByWeek,
   earningsHeadline,
   fillBySeries,
+  fillChartSeries,
   fillingHeadline,
-  niceTicks,
+  longerPeriod,
   periodFrom,
   reportTable,
+  showsWeeks,
   slippingHeadline,
   toCsv,
 } from "./reports-model";
@@ -116,10 +121,68 @@ describe("reports model", () => {
     ]);
   });
 
-  it("makes even axis ticks that cover the largest value", () => {
-    expect(niceTicks(47)).toEqual([0, 20, 40, 60]);
-    expect(niceTicks(100)).toEqual([0, 25, 50, 75, 100]);
-    expect(niceTicks(0)).toEqual([0, 1]);
+  it("maps weekly bookings to a chart series, labelled from the period", () => {
+    const weekly = report({
+      activity: {
+        ...report().activity,
+        weekly: [
+          // Monday Oct 27 starts before the November period: labelled Nov 1.
+          { startsAt: "2026-10-27T07:00:00.000Z", bookings: 4 },
+          { startsAt: "2026-11-03T08:00:00.000Z", bookings: 0 },
+        ],
+      },
+    });
+    expect(bookingsByWeek(weekly)).toEqual({
+      id: "bookings",
+      label: "Places booked",
+      data: [
+        { key: "2026-10-27T07:00:00.000Z", label: "Nov 1", value: 4 },
+        { key: "2026-11-03T08:00:00.000Z", label: "Nov 3", value: 0 },
+      ],
+    });
+    expect(showsWeeks(weekly.activity.weekly)).toBe(true);
+    // One week is not a trend: the screen offers a longer period instead.
+    expect(showsWeeks(report().activity.weekly)).toBe(false);
+    expect(longerPeriod("this-week")).toBe("this-month");
+    expect(longerPeriod("this-month")).toBe("last-90-days");
+  });
+
+  it("maps fill and earnings to chart series with their detail", () => {
+    expect(fillChartSeries(fillBySeries(report().filling.rows)).data).toEqual([
+      {
+        key: "Clinic",
+        label: "Clinic",
+        value: 90,
+        detail: "1 session · 9 of 10 places",
+      },
+      {
+        key: "Juniors",
+        label: "Juniors",
+        value: 30,
+        detail: "1 session · 3 of 10 places",
+      },
+    ]);
+    // No money for this viewer: no earnings series at all, never a zero line.
+    expect(earningsByWeek(report())).toBeUndefined();
+    const earnings: NonNullable<ReportsOverview["earnings"]> = {
+      currency: "USD",
+      collectedMinor: 9_000,
+      previousCollectedMinor: 0,
+      bySource: [
+        { source: "shop", amountMinor: 1_000, sales: 1 },
+        { source: "courts", amountMinor: 8_000, sales: 4 },
+      ],
+      weekly: [{ startsAt: "2026-11-09T08:00:00.000Z", amountMinor: 9_000 }],
+      rows: [],
+      truncated: false,
+    };
+    expect(earningsBySourceSeries(earnings).data).toEqual([
+      { key: "courts", label: "Court hire", value: 8_000, detail: "4 sales" },
+      { key: "shop", label: "Shop", value: 1_000, detail: "1 sale" },
+    ]);
+    expect(earningsByWeek(report({ earnings }))!.data).toEqual([
+      { key: "2026-11-09T08:00:00.000Z", label: "Nov 9", value: 9_000 },
+    ]);
   });
 
   it("builds CSV only from rows the answer carries, safe for spreadsheets", () => {
