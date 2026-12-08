@@ -16,6 +16,7 @@ import {
   Notice,
   NumberInput,
   PaneTransition,
+  PersonLine,
   RallyOnChange,
   Segmented,
   Select,
@@ -135,7 +136,13 @@ export function SessionCoaches({
             return (
               <li className="tr-row" key={coach.personId}>
                 <div className="tr-row__main">
-                  <span className="tr-row__name">{coach.displayName}</span>
+                  <span className="tr-row__name">
+                    <PersonLine
+                      avatarUrl={coach.avatarUrl}
+                      name={coach.displayName}
+                      size="sm"
+                    />
+                  </span>
                   <span className="tr-quiet">
                     {[
                       coach.role === "lead"
@@ -206,7 +213,12 @@ export function SessionCoaches({
                     <Checkbox
                       checked={Boolean(role)}
                       description={`${verdict.free ? "Free" : "Not free"}: ${verdict.words}`}
-                      label={verdict.displayName}
+                      label={
+                        <PersonLine
+                          avatarUrl={verdict.avatarUrl}
+                          name={verdict.displayName}
+                        />
+                      }
                       onCheckedChange={(checked) =>
                         setChosen((current) => {
                           const next = { ...current };

@@ -290,6 +290,7 @@ export interface CoachOption {
   readonly personId: string;
   readonly staffProfileId: string;
   readonly displayName: string;
+  readonly avatarUrl?: string;
   readonly role: string;
 }
 
@@ -308,6 +309,7 @@ export const loadCoaches = cache(async (): Promise<CoachOption[]> => {
       personId: member.personId,
       staffProfileId: member.id,
       displayName: member.displayName,
+      ...(member.avatarUrl ? { avatarUrl: member.avatarUrl } : {}),
       role: member.role,
     }));
 });
@@ -315,6 +317,7 @@ export const loadCoaches = cache(async (): Promise<CoachOption[]> => {
 export interface CoachVerdict {
   readonly personId: string;
   readonly displayName: string;
+  readonly avatarUrl?: string;
   readonly free: boolean;
   /** The shared availability rule's answer in words. */
   readonly words: string;
@@ -350,6 +353,7 @@ export async function coachVerdicts(
         return {
           personId: coach.personId,
           displayName: coach.displayName,
+          ...(coach.avatarUrl ? { avatarUrl: coach.avatarUrl } : {}),
           free: false,
           words: "availability can't be read right now",
         };
@@ -377,6 +381,7 @@ export async function coachVerdicts(
       return {
         personId: coach.personId,
         displayName: coach.displayName,
+        ...(coach.avatarUrl ? { avatarUrl: coach.avatarUrl } : {}),
         free: result.busy.length === 0,
         words: reason ? busyWords[reason] : "free for the whole practice",
       };

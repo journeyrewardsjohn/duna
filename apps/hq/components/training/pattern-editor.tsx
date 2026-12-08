@@ -1,7 +1,15 @@
 "use client";
 
 import { Icon } from "@duna/ui/icons";
-import { Button, Field, IconButton, Input, Select } from "@duna/ui/tideline";
+import {
+  Avatar,
+  Button,
+  Field,
+  IconButton,
+  Input,
+  PersonLine,
+  Select,
+} from "@duna/ui/tideline";
 import {
   type DraftException,
   type DraftSlot,
@@ -241,6 +249,7 @@ export function ExceptionRows({
 export interface CoachChoice {
   readonly personId: string;
   readonly displayName: string;
+  readonly avatarUrl?: string;
 }
 
 /** Coaches on the program: one lead, assistants optionally on some days. */
@@ -265,9 +274,10 @@ export function CoachRows({
   ) => void;
   readonly disabled?: boolean;
 }) {
+  const optionOf = (personId: string) =>
+    options.find((option) => option.personId === personId);
   const nameOf = (personId: string) =>
-    options.find((option) => option.personId === personId)?.displayName ??
-    "A coach";
+    optionOf(personId)?.displayName ?? "A coach";
   const unused = options.filter(
     (option) => !coaches.some((coach) => coach.personId === option.personId),
   );
@@ -279,7 +289,13 @@ export function CoachRows({
         <ul aria-label="Coaches" className="tr-slots">
           {coaches.map((coach, index) => (
             <li className="tr-slot tr-slot--coach" key={coach.personId}>
-              <span className="tr-row__name">{nameOf(coach.personId)}</span>
+              <span className="tr-row__name">
+                <PersonLine
+                  avatarUrl={optionOf(coach.personId)?.avatarUrl}
+                  name={nameOf(coach.personId)}
+                  size="sm"
+                />
+              </span>
               <Field label="Role">
                 <Select
                   aria-label={`${nameOf(coach.personId)}'s role`}
@@ -321,7 +337,14 @@ export function CoachRows({
           {unused.map((option) => (
             <Button
               disabled={disabled}
-              icon={<Icon name="plus" />}
+              icon={
+                <Avatar
+                  decorative
+                  name={option.displayName}
+                  size="xs"
+                  src={option.avatarUrl}
+                />
+              }
               key={option.personId}
               onClick={() =>
                 onChange([

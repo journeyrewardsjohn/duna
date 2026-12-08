@@ -24,6 +24,7 @@ export * from "./calendar";
 export * from "./time";
 export * from "./booking";
 export * from "./avatar";
+export * from "./person";
 export * from "./add-players";
 export * from "./interactions";
 export * from "./search";
