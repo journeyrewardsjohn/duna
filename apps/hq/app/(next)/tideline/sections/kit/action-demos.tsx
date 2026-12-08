@@ -98,7 +98,9 @@ export function LatestSearchDemo() {
                   )
                   .map((player) => player.name),
               }),
-            slow ? lab.latency + 1200 : lab.latency,
+            // Slow enough that a busy test runner still sees the newer
+            // answer land first, then the stale one dropped.
+            slow ? lab.latency + 2400 : lab.latency,
           ),
         ),
     );

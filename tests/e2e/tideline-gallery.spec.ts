@@ -838,7 +838,7 @@ test.describe("Tideline gallery, interaction kit", () => {
     await input.pressSequentially("sa", { delay: 30 });
     await expect(counts).toHaveText("Requests: 1 · stale answers ignored: 0");
     // A second burst while it is in flight: one more request, answered fast.
-    await input.pressSequentially("m rivera", { delay: 30 });
+    await input.pressSequentially("m rivera", { delay: 10 });
     await expect(results).toHaveText("Results for “sam rivera”: Sam Rivera");
     await expect(counts).toHaveText("Requests: 2 · stale answers ignored: 0");
     // The first answer arrives late and is dropped: the results stay.
