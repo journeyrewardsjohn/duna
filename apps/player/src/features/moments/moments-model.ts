@@ -309,9 +309,47 @@ export function stillFor(input: {
 }
 
 /**
+ * The whole level a moment marks (`rating-milestone:whole:5` is 5), or null.
+ * A level-up is celebrated by the RatingRing itself where the rating shows
+ * (Home, the Duna Rating, a result), so the host never lays it over the app.
+ */
+export function ringLevel(moment: Pick<Moment, "key">): number | null {
+  const whole = /^rating-milestone:whole:(\d{1,2})$/.exec(moment.key)?.[1];
+  return whole ? Number(whole) : null;
+}
+
+/** A level the ring celebrates: the highest unseen one and every key it settles. */
+export interface RingLevelUp {
+  readonly level: number;
+  readonly moment: Moment;
+  readonly keys: readonly string[];
+}
+
+/**
+ * The level-up the ring plays: the highest whole level in the server's
+ * pending moments (the once-only `moment_views` ledger) that this device has
+ * not shown. Two levels crossed in one stretch are one celebration.
+ */
+export function ringLevelUp(
+  pending: readonly Moment[],
+  seen: ReadonlySet<string>,
+): RingLevelUp | null {
+  const levels = pending
+    .filter((moment) => !seen.has(moment.key))
+    .flatMap((moment) => {
+      const level = ringLevel(moment);
+      return level === null ? [] : [{ moment, level }];
+    })
+    .sort((left, right) => right.level - left.level);
+  const top = levels[0];
+  return top ? { ...top, keys: levels.map((entry) => entry.moment.key) } : null;
+}
+
+/**
  * The newest moment the host may present: not seen on this device, not an
- * everyday puff (those are drawn where they happen) and one the Player
- * draws. Once presented it is seen, so it never comes back.
+ * everyday puff (those are drawn where they happen), not a level-up (the
+ * ring plays those) and one the Player draws. Once presented it is seen, so
+ * it never comes back.
  */
 export function nextMoment(
   pending: readonly Moment[],
@@ -323,6 +361,7 @@ export function nextMoment(
       (moment) =>
         !seen.has(moment.key) &&
         !isEveryday(moment.kind) &&
+        ringLevel(moment) === null &&
         momentPlan(moment) !== null,
     );
 }

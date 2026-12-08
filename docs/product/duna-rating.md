@@ -207,13 +207,58 @@ verified guardians get an in-app message and a push with the old score, the
 new one and how their Duna Rating moved. A Duna Live match goes through the
 event's own corrections. `previewEdit` shows the effect before saving.
 
+## The ring
+
+The Duna Rating is drawn as two rings (`RatingRing`, web and native; the
+model is `packages/tideline-core/src/rating-ring.ts`). Owner direction
+2026-12-08.
+
+- **The outer arc is progress to the next level.** It fills through the
+  current whole level: a 4.62 is 62% of the way from level 4 to level 5. The
+  tick at the top marks the next level. The chip says what is left, "0.38 to
+  level 5"; from 6.0 the Pro badge sits on its own line above the label
+  ("Duna Rating · Pro") and the chip still counts to the next level ("0.80 to
+  level 7"). At 8.0 the top of the scale is reached: a full arc and "Top
+  level". Below about 180 px the chip sits under the ring.
+- **The inner band is accuracy.** Three segments for how sure the number is:
+  one is early (Provisional), two is settling (Developing), three is settled
+  (Reliable or Locked). It never carries meaning alone: the caption under a
+  large ring, the tooltip on the web and the text alternative say it in
+  words, "Accuracy: settling, 12 confirmed results".
+- **Provisional** is a dotted ring and a dash, with the matches still needed.
+- **Motion** (Rise, Rally, Cross only; nothing bounces). On first view the
+  arc Rises from the start of the level and the accuracy segments fill in
+  sequence. After a match (`rise="change"`) it Rises from the old value.
+  Reduced motion shows the end state at once.
+- Ratings are Geist 600 with tabular figures.
+
 ## Level-ups
 
 Crossing 3, 4, 5, 6 or 7 upward is recorded once per level in
 `rating_level_ups` and pushed when the rating moves; never on a drop. Crossing
-6 reads "You're a Pro". The celebration is the `rating-milestone` moment
-(`docs/product/moments.md`). Quiet hours hold the push back; demo clubs and
+6 reads "You're a Pro". Quiet hours hold the push back; demo clubs and
 reserved addresses get nothing; juniors' moments are not shareable.
+
+The celebration plays in the ring, where the player sees their rating: the
+result after a confirmed match, Home, and Results / Profile (the Duna Rating
+screen on the Player app). The previous value was below N and the current is
+at or above it; the arc completes the old level, the ring Rallies with a
+Golden hour powder burst (inside its card), the number counts up, the chip
+reads "Level N reached" ("You're a Pro" at 6), then the ring Crosses into the
+new level with the arc from 0. A success haptic marks the Rally on the
+Player app.
+
+Once per level per person: the ring reads the person's `rating-milestone:whole:N`
+moments (`player.moments.pending` with the `rating` subject; the moments
+are derived from the rating's history and the `moment_views` ledger says
+what was seen). It plays the highest unseen level and, when it starts, marks
+every unseen whole-level key seen on the server (`markSeen`) and on the
+device, so it never replays on another page view or another device. A result
+screen plays only the level that result crossed. It waits while a
+full-screen moment (the win) is up, and the full-screen layer never shows a
+level-up itself. Juniors get the celebration with no sharing; adults are
+offered Share when it finishes. A provisional rating shows no number, so its
+level-up is not played until the number shows (the moment lasts 14 days).
 
 ## Tuning closeness and main draws (December 2026)
 

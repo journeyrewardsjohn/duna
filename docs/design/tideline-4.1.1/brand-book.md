@@ -137,6 +137,10 @@ inside the inner band at every size. Geometry on a 220-unit square scaled to
 | 60–119   | Number (0.3 × size) and arc only, arc stroke 14 |
 | < 60     | Arc only; the number sits beside the ring       |
 
+> **Superseded 2026-12-08** (owner): the arc is progress through the current
+> whole level to the next, the chip says what is left ("0.38 to level 5"), and
+> a level reached is celebrated in the ring. See `docs/product/duna-rating.md`.
+
 | State (_Proposed_) | Arc                                    | Band        | Chip                                                               |
 | ------------------ | -------------------------------------- | ----------- | ------------------------------------------------------------------ |
 | Up                 | Grows to the new value                 | Reliability | ▲ +0.08, green                                                     |

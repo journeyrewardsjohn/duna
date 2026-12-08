@@ -51,13 +51,17 @@ for (const theme of themes) {
       // Nothing in these sections reaches past the viewport at any width.
       const past = await section.evaluate((root) => {
         const width = document.documentElement.clientWidth;
-        return [...root.querySelectorAll<HTMLElement>("*")]
-          .filter((node) => {
-            const rect = node.getBoundingClientRect();
-            return rect.width > 0 && rect.right > width + 1;
-          })
-          .filter((node) => !node.closest("[style*='width']"))
-          .map((node) => node.className.toString());
+        return (
+          [...root.querySelectorAll<HTMLElement>("*")]
+            .filter((node) => {
+              const rect = node.getBoundingClientRect();
+              return rect.width > 0 && rect.right > width + 1;
+            })
+            .filter((node) => !node.closest("[style*='width']"))
+            // A level-up's powder is decorative and clipped by its card.
+            .filter((node) => !node.closest(".td-powder"))
+            .map((node) => node.className.toString())
+        );
       });
       expect(past).toEqual([]);
 

@@ -49,6 +49,8 @@ import {
   everydayKey,
   momentPlan,
   nextMoment,
+  ringLevelUp,
+  type RingLevelUp,
   stillFor,
   takesScreen,
   type EverydayKind,
@@ -88,6 +90,12 @@ export interface MomentsApi {
    * again, for the gallery and for screenshots. Nothing is recorded.
    */
   readonly preview: (kind: string, options?: PreviewOptions) => void;
+  /** The level the person's RatingRing celebrates next, once. */
+  readonly levelUp: RingLevelUp | null;
+  /** The ring started its level-up: seen here and on the server, never again. */
+  readonly levelUpShown: (keys: readonly string[]) => void;
+  /** A full-screen moment is over the app: a ring holds its level-up. */
+  readonly momentShowing: boolean;
 }
 
 export interface PreviewOptions {
@@ -108,6 +116,9 @@ const idle: MomentsApi = {
   share: () => undefined,
   still: false,
   preview: () => undefined,
+  levelUp: null,
+  levelUpShown: () => undefined,
+  momentShowing: false,
 };
 const MomentsContext = createContext<MomentsApi>(idle);
 
@@ -209,6 +220,7 @@ export function MomentsHost({ children }: { readonly children: ReactNode }) {
   const lastAppCheck = useRef(0);
   const card = useRef<CardBox | null>(null);
   const [forcedStill, setForcedStill] = useState(false);
+  const [levelUp, setLevelUp] = useState<RingLevelUp | null>(null);
 
   useEffect(() => {
     void hydrateMoments();
@@ -251,6 +263,20 @@ export function MomentsHost({ children }: { readonly children: ReactNode }) {
           pending = await readPending(runtimeRef.current, subject);
         } catch {
           return;
+        }
+        // A level-up is the ring's to play: read the person's own rating
+        // moments (the whole list stops at five, newest first).
+        const personId = runtimeRef.current.dashboard?.player.id;
+        if (!subject && personId) {
+          try {
+            const rating = await readPending(runtimeRef.current, {
+              type: "rating",
+              id: personId,
+            });
+            setLevelUp(ringLevelUp(rating, seenMoments()));
+          } catch {
+            // The ring just shows the rating.
+          }
         }
         if (heldRef.current) return;
         const moment = nextMoment(pending, seenMoments());
@@ -342,8 +368,16 @@ export function MomentsHost({ children }: { readonly children: ReactNode }) {
       },
       still,
       preview,
+      levelUp,
+      levelUpShown: (keys) => {
+        setLevelUp(null);
+        if (!momentsHydrated() || keys.length === 0) return;
+        rememberMoments(keys);
+        flush();
+      },
+      momentShowing: held !== undefined && takesScreen(held.plan),
     }),
-    [check, flush, preview, still],
+    [check, flush, held, levelUp, preview, still],
   );
   const host = useMemo<HostState>(
     () => ({

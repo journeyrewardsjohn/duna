@@ -371,7 +371,6 @@ export function PersonListRow({
       </View>
       {large ? null : (
         <RatingRing
-          animate={false}
           reliability={row.rating.reliability}
           size="inline"
           value={row.rating.value}

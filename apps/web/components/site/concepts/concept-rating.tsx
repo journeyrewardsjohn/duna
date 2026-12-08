@@ -48,6 +48,7 @@ function Card({
     >
       <div className="site-concept-rating__ring">
         <RatingRing
+          rise="change"
           animate={animate}
           delta={Number((to - from).toFixed(2))}
           key={playKey}

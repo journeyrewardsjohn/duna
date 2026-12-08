@@ -80,6 +80,11 @@ celebrated once per level; crossing 6 reads "You're a Pro". The push for a
 level-up is sent when the rating moves (`services/duna-rating/level-ups.ts`,
 once per level in `rating_level_ups`); a recalibration records levels
 already held without a push.
+A level-up is presented by the `RatingRing` where the rating shows, not by
+the full-screen layer: the ring asks for the person's rating moments
+(`pending` with the `rating` subject), plays the highest unseen whole level
+and marks every unseen whole-level key seen when it starts
+(`docs/product/duna-rating.md`, "The ring").
 A new personal best is celebrated at most once in seven days, and only from
 the sixth rated match, when the rating has settled. Never on a drop. A
 junior's rating moment cannot be shared.

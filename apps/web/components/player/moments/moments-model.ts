@@ -77,10 +77,51 @@ export function presentMoment(moment: MomentsMoment): MomentPresentation {
   };
 }
 
+/**
+ * The whole level a moment marks (`rating-milestone:whole:5` is 5), or null.
+ * A level-up is celebrated by the RatingRing itself, where the rating is
+ * shown (Home, a result, Results, Profile), so the layer leaves it alone and
+ * it never plays twice.
+ */
+export function ringLevel(moment: Pick<MomentsMoment, "key">): number | null {
+  const whole = /^rating-milestone:whole:(\d{1,2})$/.exec(moment.key)?.[1];
+  return whole ? Number(whole) : null;
+}
+
 /** The one moment to show now: the newest, never one already shown here. */
 export function nextMoment(
   moments: readonly MomentsMoment[],
   shown: ReadonlySet<string>,
 ): MomentsMoment | undefined {
-  return moments.find((moment) => !shown.has(moment.key));
+  return moments.find(
+    (moment) => !shown.has(moment.key) && ringLevel(moment) === null,
+  );
+}
+
+/** A level the ring celebrates: the highest unseen one, and every key it settles. */
+export interface RingLevelUp {
+  readonly moment: MomentsMoment;
+  readonly level: number;
+  /** Every unseen whole-level key: one celebration marks them all seen. */
+  readonly keys: readonly string[];
+}
+
+/**
+ * The level-up the ring plays, from the server's pending moments (the
+ * once-only ledger, `moment_views`): the highest whole level not seen yet.
+ * Two levels crossed in one stretch are one celebration, of the higher.
+ */
+export function ringLevelUp(
+  moments: readonly MomentsMoment[],
+  shown: ReadonlySet<string> = new Set(),
+): RingLevelUp | null {
+  const levels = moments
+    .filter((moment) => !shown.has(moment.key))
+    .flatMap((moment) => {
+      const level = ringLevel(moment);
+      return level === null ? [] : [{ moment, level }];
+    })
+    .sort((left, right) => right.level - left.level);
+  const top = levels[0];
+  return top ? { ...top, keys: levels.map((entry) => entry.moment.key) } : null;
 }
