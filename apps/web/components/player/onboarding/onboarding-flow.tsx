@@ -91,7 +91,7 @@ import {
   type BirthDateParts,
 } from "./identity-fields";
 import { EXAMPLE_INSTAGRAM, InstagramCard } from "./instagram-card";
-import { Pane, Stage } from "./stage";
+import { MeshHero, Pane, Stage } from "./stage";
 import { HISTORY_SENT_COPY, PlayingHistoryStep } from "./playing-history";
 import { VoiceStory } from "./voice-story";
 import "./onboarding.css";
@@ -638,16 +638,28 @@ export function OnboardingFlow({
             Save my answers
           </Button>
         }
-        lead="It settles as you play confirmed matches."
-        question="Your starting Duna Rating"
-        visual={
-          <RangeCard
-            accuracy={`${rangeWords(level, range.low, range.high)} · ±${((range.high - range.low) / 2).toFixed(1)}`}
-            centre={range.centre}
-            high={range.high}
-            low={range.low}
-            pro={isDunaRatingPro(range.high)}
-            reliability={startReliability(level, range.low, range.high)}
+        hero={
+          <MeshHero
+            chip={
+              isDunaRatingPro(range.high) ? (
+                <span className="ro-mesh__pro">
+                  <ProBadge force size="sm" /> The Pro badge shows from 6.0
+                </span>
+              ) : (
+                rangeWords(level, range.low, range.high)
+              )
+            }
+            eyebrow="Duna Rating"
+            figure={<RangeFigure high={range.high} low={range.low} />}
+            line="It settles as you play confirmed matches."
+            panel={
+              <RangeCard
+                accuracy={`${rangeWords(level, range.low, range.high)} · ±${((range.high - range.low) / 2).toFixed(1)}`}
+                centre={range.centre}
+                reliability={startReliability(level, range.low, range.high)}
+              />
+            }
+            title="Your starting Duna Rating"
           />
         }
       >
@@ -835,20 +847,32 @@ function AboutYou({
   );
 }
 
-/** The starting range on the two-ring Duna Rating, with its accuracy in words. */
-function RangeCard({
+/** The starting range as the hero's figure: Geist Mono, never Jost. */
+function RangeFigure({
   low,
   high,
-  centre,
-  accuracy,
-  pro,
-  reliability,
 }: {
   readonly low: number;
   readonly high: number;
+}) {
+  return (
+    <span className="ro-range__figure">
+      <span>{low.toFixed(1)}</span>
+      <span aria-hidden="true">–</span>
+      <span className="ro-sr"> to </span>
+      <span>{high.toFixed(1)}</span>
+    </span>
+  );
+}
+
+/** The two-ring Duna Rating at the start, with its accuracy in words. */
+function RangeCard({
+  centre,
+  accuracy,
+  reliability,
+}: {
   readonly centre: number;
   readonly accuracy: string;
-  readonly pro: boolean;
   readonly reliability: number;
 }) {
   return (
@@ -858,24 +882,10 @@ function RangeCard({
         goal={Math.floor(centre * 2) / 2 + 0.5}
         label="Starting"
         reliability={reliability}
-        size={124}
+        size={128}
         value={centre}
       />
-      <div className="ro-range__words">
-        <p className="ro-range__figure">
-          <span>{low.toFixed(1)}</span>
-          <span aria-hidden="true"> – </span>
-          <span className="ro-sr"> to </span>
-          <span>{high.toFixed(1)}</span>
-        </p>
-        <p className="ro-range__accuracy">{accuracy}</p>
-        {pro ? (
-          <p className="ro-range__pro">
-            <ProBadge force size="md" />
-            <span>The Pro badge shows from 6.0</span>
-          </p>
-        ) : null}
-      </div>
+      <p className="ro-range__accuracy">{accuracy}</p>
     </div>
   );
 }
@@ -1408,18 +1418,32 @@ function Done({
           </AppLink>
         </>
       }
-      lead="It settles as you play confirmed matches."
-      question={
-        subject.self ? "You’re set" : `${firstName(subject.displayName)} is set`
-      }
-      visual={
-        <RangeCard
-          accuracy="Your starting range"
-          centre={range.centre}
-          high={range.high}
-          low={range.low}
-          pro={isDunaRatingPro(range.high)}
-          reliability={reliability}
+      hero={
+        <MeshHero
+          chip={
+            isDunaRatingPro(range.high) ? (
+              <span className="ro-mesh__pro">
+                <ProBadge force size="sm" /> The Pro badge shows from 6.0
+              </span>
+            ) : (
+              "Your starting range"
+            )
+          }
+          eyebrow="Saved"
+          figure={<RangeFigure high={range.high} low={range.low} />}
+          line="It settles as you play confirmed matches."
+          panel={
+            <RangeCard
+              accuracy="Your starting range"
+              centre={range.centre}
+              reliability={reliability}
+            />
+          }
+          title={
+            subject.self
+              ? "You’re set"
+              : `${firstName(subject.displayName)} is set`
+          }
         />
       }
     >

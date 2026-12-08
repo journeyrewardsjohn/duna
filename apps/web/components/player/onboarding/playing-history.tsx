@@ -56,7 +56,7 @@ import {
   PRO_IDENTITY_WHY,
   useProIdentityCheck,
 } from "../identity/use-pro-identity-check";
-import { Pane } from "./stage";
+import { MeshHero, Pane } from "./stage";
 
 export const HISTORY_SENT_COPY =
   "Your results count once we’ve confirmed it’s you.";
@@ -185,21 +185,27 @@ export function PlayingHistoryStep({
             </Button>
           )
         }
-        heroDetail={
-          <p className="ro-hero__note">
-            <Icon name="verified" size="inline" />{" "}
-            {claim?.professional
-              ? "It goes to review once you’ve verified your ID."
-              : "Sent for review. We’ll let you know when it’s done."}
-          </p>
+        hero={
+          <MeshHero
+            chip={claim?.professional ? "ID check next" : "In review"}
+            eyebrow="Playing history"
+            figure={<OutcomeMoment kind="rally" powder="golden" size="md" />}
+            line={
+              claim?.professional
+                ? "One more step: verify your ID."
+                : HISTORY_SENT_COPY
+            }
+            panel={
+              <p className="ro-mesh__note">
+                <Icon name="verified" size="control" />
+                {claim?.professional
+                  ? "It goes to review once you’ve verified your ID."
+                  : "Sent for review. We’ll let you know when it’s done."}
+              </p>
+            }
+            title="That’s you"
+          />
         }
-        lead={
-          claim?.professional
-            ? "One more step: verify your ID."
-            : HISTORY_SENT_COPY
-        }
-        moment={<OutcomeMoment kind="rally" powder="golden" size="md" />}
-        question="That’s you"
       />
     );
   }
@@ -293,6 +299,7 @@ function HistoryReveal({
   const events = useCountUp(snapshot.events, { ...count, duration: 900 });
   const matches = useCountUp(snapshot.matches, { ...count, duration: 1100 });
   const span = yearSpan(snapshot);
+  const recent = snapshot.recentEvents[0];
   return (
     <Pane
       actions={
@@ -300,42 +307,46 @@ function HistoryReveal({
           Take a look
         </Button>
       }
-      heroDetail={
-        <div className="ro-reveal">
-          {snapshot.bestFinish ? (
-            <p className="ro-reveal__best">
-              <Icon name="medal" size="nav" />
-              <span className="ro-reveal__place">
-                {snapshot.bestFinish.label}
-              </span>
-              <span className="ro-reveal__event">
-                Best finish · {snapshot.bestFinish.event}
-                {snapshot.bestFinish.year
-                  ? `, ${snapshot.bestFinish.year}`
-                  : ""}
-              </span>
-            </p>
-          ) : null}
-          <dl className="ro-reveal__stats">
-            <div>
-              <dd aria-hidden="true">{events}</dd>
-              <dt>events</dt>
-              <dd className="ro-sr">{snapshot.events}</dd>
+      hero={
+        <MeshHero
+          chip={[span, candidate.region].filter(Boolean).join(" · ") || null}
+          eyebrow={candidate.displayName}
+          figure={snapshot.bestFinish?.label ?? null}
+          line={
+            snapshot.bestFinish
+              ? `Best finish · ${snapshot.bestFinish.event}${snapshot.bestFinish.year ? `, ${snapshot.bestFinish.year}` : ""}`
+              : null
+          }
+          moment={<OutcomeMoment kind="rally" powder="golden" size="sm" />}
+          panel={
+            <div className="ro-reveal">
+              <dl className="ro-reveal__stats">
+                <div>
+                  <dd aria-hidden="true">{events}</dd>
+                  <dt>events</dt>
+                  <dd className="ro-sr">{snapshot.events}</dd>
+                </div>
+                <div>
+                  <dd aria-hidden="true">{matches}</dd>
+                  <dt>matches</dt>
+                  <dd className="ro-sr">{snapshot.matches}</dd>
+                </div>
+              </dl>
+              {recent ? (
+                <p className="ro-reveal__recent">
+                  <span>
+                    <span className="ro-reveal__recent-label">Most recent</span>
+                    {recent.name}
+                  </span>
+                  {recent.finish ? <strong>{recent.finish}</strong> : null}
+                </p>
+              ) : null}
             </div>
-            <div>
-              <dd aria-hidden="true">{matches}</dd>
-              <dt>matches</dt>
-              <dd className="ro-sr">{snapshot.matches}</dd>
-            </div>
-          </dl>
-        </div>
-      }
-      lead={[candidate.displayName, candidate.region, span]
-        .filter(Boolean)
-        .join(" · ")}
-      moment={<OutcomeMoment kind="rally" powder="golden" size="md" />}
-      question={
-        pro ? "We found your pro profile" : "We found your playing history"
+          }
+          title={
+            pro ? "We found your pro profile" : "We found your playing history"
+          }
+        />
       }
     />
   );

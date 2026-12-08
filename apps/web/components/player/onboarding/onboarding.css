@@ -100,28 +100,13 @@
       gap: var(--td-space-4);
     }
 
+    /* The question: the page's own header, nothing behind it. */
     .ro-hero {
       display: grid;
       align-content: end;
       gap: var(--td-space-3);
-      min-block-size: 10.5rem;
-      padding: var(--td-space-5);
-      overflow: hidden;
-    }
-
-    /* A surface holding a moment centres it; otherwise the words sit low. */
-    .ro-hero:has(.ro-hero__moment) {
-      align-content: center;
-    }
-
-    .ro-hero__visual {
-      margin-block-start: var(--td-space-1);
-    }
-
-    .ro-hero__moment {
-      display: grid;
-      place-items: center;
-      padding-block: var(--td-space-4);
+      min-block-size: 0;
+      padding-block-start: var(--td-space-2);
     }
 
     .ro-hero__head {
@@ -139,7 +124,7 @@
 
     .ro-question {
       margin: 0;
-      color: var(--td-on-sf);
+      color: var(--td-text);
       font-family: var(--td-font-brand);
       font-size: clamp(26px, 7.2vw, 34px);
       font-weight: var(--td-type-brand-weight);
@@ -150,7 +135,7 @@
 
     .ro-lead {
       margin: 0;
-      color: var(--td-on-sf-muted);
+      color: var(--td-text-2);
       font: var(--td-type-body);
     }
 
@@ -163,8 +148,92 @@
       gap: var(--td-space-2);
       align-items: center;
       margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .ro-hero__visual {
+      margin-block-start: var(--td-space-2);
+    }
+
+    /* ---------- The mesh hero: Duna Live's "Your next match" ---------- */
+
+    .ro-mesh {
+      position: relative;
+      display: grid;
+      gap: var(--td-space-2);
+      padding: var(--td-space-5);
+      overflow: hidden;
+      color: var(--td-on-sf);
+    }
+
+    .ro-mesh__moment {
+      position: absolute;
+      inset-block-start: var(--td-space-4);
+      inset-inline-end: var(--td-space-4);
+    }
+
+    /* Room for a celebration's mark in the corner. */
+    .ro-mesh:has(.ro-mesh__moment) :is(.ro-mesh__eyebrow, .ro-mesh__title) {
+      padding-inline-end: 64px;
+    }
+
+    .ro-mesh__eyebrow {
+      margin: 0;
       color: var(--td-on-sf-muted);
       font: var(--td-type-meta);
+    }
+
+    .ro-mesh__title {
+      color: var(--td-on-sf);
+      font-size: 26px;
+    }
+
+    .ro-mesh__figure {
+      margin: var(--td-space-1) 0 0;
+      color: var(--td-on-sf);
+      font-family: var(--td-font-numeric);
+      font-size: 56px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1;
+
+      .ro-range__figure {
+        display: inline-flex;
+        gap: 0.12em;
+        font-family: var(--td-font-mono);
+        font-size: 44px;
+      }
+    }
+
+    .ro-mesh__line {
+      margin: 0;
+      color: var(--td-on-sf);
+      font: var(--td-type-body);
+    }
+
+    .ro-mesh__chip {
+      justify-self: start;
+      margin-block-start: var(--td-space-1);
+    }
+
+    .ro-mesh__pro {
+      display: inline-flex;
+      gap: var(--td-space-2);
+      align-items: center;
+    }
+
+    .ro-mesh__panel {
+      margin-block-start: var(--td-space-3);
+    }
+
+    .ro-mesh__note {
+      display: flex;
+      gap: var(--td-space-2);
+      align-items: center;
+      margin: 0;
+      font: var(--td-type-body);
     }
 
     .ro-controls {
@@ -830,7 +899,7 @@
       align-items: center;
     }
 
-    /* ---------- The starting range on the RatingRing ---------- */
+    /* ---------- The starting range, in the hero's glass panel ---------- */
 
     .ro-range {
       display: grid;
@@ -839,34 +908,10 @@
       align-items: center;
     }
 
-    .ro-range__words {
-      display: grid;
-      gap: var(--td-space-2);
-    }
-
-    .ro-range__figure {
-      margin: 0;
-      font-family: var(--td-font-mono);
-      font-size: 20px;
-      white-space: nowrap;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-
     .ro-range__accuracy {
       margin: 0;
-      color: var(--td-text-2);
-      font: var(--td-type-meta);
-    }
-
-    .ro-range__pro {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--td-space-2);
-      align-items: center;
-      margin: 0;
-      color: var(--td-text-2);
-      font: var(--td-type-meta);
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-body);
     }
 
     .ro-story {
@@ -894,31 +939,8 @@
 
     .ro-reveal {
       display: grid;
-      gap: var(--td-space-4);
+      gap: var(--td-space-3);
       color: var(--td-on-sf);
-    }
-
-    .ro-reveal__best {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      column-gap: var(--td-space-3);
-      align-items: center;
-      margin: 0;
-
-      svg {
-        grid-row: span 2;
-        color: var(--td-brand-dune);
-      }
-    }
-
-    .ro-reveal__place {
-      font: var(--td-type-label);
-      font-size: 17px;
-    }
-
-    .ro-reveal__event {
-      color: var(--td-on-sf-muted);
-      font: var(--td-type-meta);
     }
 
     .ro-reveal__stats {
@@ -926,9 +948,6 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--td-space-3);
       margin: 0;
-      padding-block-start: var(--td-space-3);
-      box-shadow: inset 0 1px 0
-        color-mix(in srgb, var(--td-on-sf) 22%, transparent);
 
       div {
         display: grid;
@@ -937,7 +956,7 @@
       dd {
         margin: 0;
         font-family: var(--td-font-numeric);
-        font-size: 44px;
+        font-size: 40px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         line-height: 1.05;
@@ -947,6 +966,32 @@
         color: var(--td-on-sf-muted);
         font: var(--td-type-meta);
       }
+    }
+
+    .ro-reveal__recent {
+      display: flex;
+      gap: var(--td-space-3);
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 0;
+      padding-block-start: var(--td-space-3);
+      box-shadow: inset 0 1px 0
+        color-mix(in srgb, var(--td-on-sf) 22%, transparent);
+      font: var(--td-type-body);
+
+      > span {
+        display: grid;
+      }
+
+      strong {
+        font-family: var(--td-font-numeric);
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    .ro-reveal__recent-label {
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-meta);
     }
 
     /* ---------- Playing history: the cards, peeking sideways ---------- */

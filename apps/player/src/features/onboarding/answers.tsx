@@ -258,7 +258,10 @@ export function RatingCard({
   reliability,
   accuracy,
   pro = false,
+  bare = false,
 }: {
+  /** Inside the mesh hero's glass panel: no card of its own, glass inks. */
+  readonly bare?: boolean;
   readonly low: number;
   readonly high: number;
   readonly centre: number;
@@ -268,6 +271,28 @@ export function RatingCard({
 }) {
   const { colors, tokens } = useTheme();
   const words = `${low.toFixed(1)} to ${high.toFixed(1)}`;
+  if (bare) {
+    return (
+      <View style={[styles.row, { gap: tokens.space["4"] }]}>
+        <RatingRing
+          label="Starting"
+          reliability={reliability}
+          size={120}
+          testID="rating-onboarding-ring"
+          value={centre}
+        />
+        {accuracy ? (
+          <Text
+            accessibilityLabel={`Starting range ${words}. ${accuracy}`}
+            style={[styles.fill, { color: colors["on-sf-muted"] }]}
+            variant="phone-body"
+          >
+            {accuracy}
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <Panel>
       <View style={[styles.row, { gap: tokens.space["4"] }]}>

@@ -56,6 +56,7 @@ import {
   Icon,
   Rally,
   Text,
+  ThemeOverride,
   TitleRegion,
   useHaptics,
   useTheme,
@@ -85,6 +86,7 @@ import {
   Field,
   FlowTopRow,
   HeroCard,
+  MeshHero,
   Note,
   Panel,
   SwitchRow,
@@ -142,23 +144,27 @@ export function RatingOnboardingFlow({
       visible={ready}
     >
       {client && subjects?.length ? (
-        <TitleRegion name="rating-onboarding">
-          <FlowBody
-            client={client}
-            controller={controller}
-            key={session}
-            onViewProfile={onViewProfile}
-            requestClose={requestClose}
-            subjects={subjects}
-          />
-        </TitleRegion>
+        // Always dark (owner, 8 December 2026), whatever the app's theme;
+        // FlowBody's status bar follows the forced scheme, so it is light.
+        <ThemeOverride theme="dark">
+          <TitleRegion name="rating-onboarding">
+            <FlowBody
+              client={client}
+              controller={controller}
+              key={session}
+              onViewProfile={onViewProfile}
+              requestClose={requestClose}
+              subjects={subjects}
+            />
+          </TitleRegion>
+        </ThemeOverride>
       ) : null}
     </Modal>
   );
 }
 
 interface StepView {
-  /** The question: its Night court hero card (or a celebration's own). */
+  /** The question's header, or a rich moment's mesh hero. */
   readonly stage: ReactNode;
   /** The answers. */
   readonly controls?: ReactNode;
@@ -728,20 +734,33 @@ function FlowBody({
     };
   } else if (step === "summary") {
     view = {
-      stage: hero(
-        "Your starting Duna Rating",
-        "It settles as you play confirmed matches.",
+      stage: (
+        <MeshHero
+          chip={
+            isDunaRatingPro(range.high)
+              ? "The Pro badge shows from 6.0"
+              : rangeWords(level, range.low, range.high)
+          }
+          pro={isDunaRatingPro(range.high)}
+          eyebrow="Duna Rating"
+          figure={`${range.low.toFixed(1)}–${range.high.toFixed(1)}`}
+          figureLabel={`Starting range ${range.low.toFixed(1)} to ${range.high.toFixed(1)}`}
+          line="It settles as you play confirmed matches."
+          panel={
+            <RatingCard
+              accuracy={`${rangeWords(level, range.low, range.high)} · ${rangeAccuracy(range.low, range.high)}`}
+              bare
+              centre={range.centre}
+              high={range.high}
+              low={range.low}
+              reliability={startingReliability(level, range.low, range.high)}
+            />
+          }
+          title="Your starting Duna Rating"
+        />
       ),
       controls: (
         <>
-          <RatingCard
-            accuracy={`${rangeWords(level, range.low, range.high)} · ${rangeAccuracy(range.low, range.high)}`}
-            centre={range.centre}
-            high={range.high}
-            low={range.low}
-            pro={isDunaRatingPro(range.high)}
-            reliability={startingReliability(level, range.low, range.high)}
-          />
           <AnswerCard
             compact
             onPress={() => setStoryOpen((current) => !current)}
@@ -777,20 +796,33 @@ function FlowBody({
     };
   } else {
     view = {
-      stage: hero(
-        who ? `${who} is set` : "You’re set",
-        "It settles as you play confirmed matches.",
+      stage: (
+        <MeshHero
+          chip={
+            isDunaRatingPro(range.high)
+              ? "The Pro badge shows from 6.0"
+              : "Your starting range"
+          }
+          pro={isDunaRatingPro(range.high)}
+          eyebrow="Saved"
+          figure={`${range.low.toFixed(1)}–${range.high.toFixed(1)}`}
+          figureLabel={`Starting range ${range.low.toFixed(1)} to ${range.high.toFixed(1)}`}
+          line="It settles as you play confirmed matches."
+          panel={
+            <RatingCard
+              accuracy="Your starting range"
+              bare
+              centre={range.centre}
+              high={range.high}
+              low={range.low}
+              reliability={startingReliability(level, range.low, range.high)}
+            />
+          }
+          title={who ? `${who} is set` : "You’re set"}
+        />
       ),
       controls: (
         <>
-          <RatingCard
-            accuracy="Your starting range"
-            centre={range.centre}
-            high={range.high}
-            low={range.low}
-            pro={isDunaRatingPro(range.high)}
-            reliability={startingReliability(level, range.low, range.high)}
-          />
           {historySent.length > 0 ? (
             <Note icon="verified" tone="strong">
               {`Playing history sent. ${HISTORY_SENT_COPY}`}

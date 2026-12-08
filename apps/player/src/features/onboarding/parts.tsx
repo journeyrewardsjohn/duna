@@ -1,6 +1,6 @@
 /**
  * The Duna Rating onboarding's parts, in Duna Live's language (Tideline 5):
- * the question on a Night court `Surface` hero card, the answers on the
+ * the question as a plain header on the (always dark) ground, the answers on the
  * ground as white cards with a hairline (the chosen one wears a 2 pt ink
  * ring), one dark button per view, white fields and short notes. Every tap
  * gives a selection tick; every target is at least 48 pt (actions 56).
@@ -19,7 +19,9 @@ import {
   BackControl,
   ButtonLoader,
   CrestSteps,
+  Glass,
   Icon,
+  Numerals,
   Surface,
   Text,
   Title,
@@ -28,6 +30,7 @@ import {
   useTheme,
   type GlyphName,
 } from "@duna/ui/native";
+import { ProBadge } from "@duna/ui/native/identity";
 import { useLayout } from "@duna/ui/native/layout";
 import { DunaTextInput } from "../score/duna-text";
 import type { ReactNode, Ref } from "react";
@@ -142,9 +145,9 @@ export function FlowTopRow({
 }
 
 /**
- * The question: a Night court hero card holding the screen's one Jost
- * title and its line, like Duna Live's "Your next match". `accessory` sits
- * beside the title (Instagram's glyph); `children` sit under the line.
+ * The question: the screen's own header, its one Jost title and its line on
+ * the ground with nothing behind them. `accessory` sits beside the title
+ * (Instagram's glyph); `children` sit under the line.
  */
 export function HeroCard({
   title,
@@ -159,24 +162,102 @@ export function HeroCard({
 }) {
   const { colors, tokens } = useTheme();
   return (
+    <View style={{ gap: tokens.space["2"], paddingTop: tokens.space["2"] }}>
+      <View style={[styles.row, { gap: tokens.space["3"] }]}>
+        <Title
+          nativeID="rating-onboarding-question"
+          size={28}
+          style={[styles.fill, { color: colors.text }]}
+        >
+          {title}
+        </Title>
+        {accessory}
+      </View>
+      {lead ? (
+        <Text style={{ color: colors["text-2"] }} variant="phone-body">
+          {lead}
+        </Text>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+/**
+ * The Night court mesh hero, Duna Live's "Your next match" card, kept for a
+ * rich moment (the starting rating, done) and never as a backdrop behind a
+ * question: a small eyebrow, the screen's Jost title, a big figure, one
+ * supporting line, a glass chip and the step's picture in a glass panel.
+ */
+export function MeshHero({
+  eyebrow,
+  title,
+  figure,
+  figureLabel,
+  line,
+  chip,
+  pro = false,
+  panel,
+}: {
+  readonly eyebrow?: string;
+  readonly title: string;
+  readonly figure?: string;
+  readonly figureLabel?: string;
+  readonly line?: string;
+  readonly chip?: string;
+  /** Shows the Pro badge in the chip. */
+  readonly pro?: boolean;
+  readonly panel?: ReactNode;
+}) {
+  const { colors, tokens } = useTheme();
+  return (
     <Surface radius="panel" variant="night-court">
       <View style={{ padding: tokens.space["5"], gap: tokens.space["2"] }}>
-        <View style={[styles.row, { gap: tokens.space["3"] }]}>
-          <Title
-            nativeID="rating-onboarding-question"
-            size={28}
-            style={[styles.fill, { color: colors["on-sf"] }]}
-          >
-            {title}
-          </Title>
-          {accessory}
-        </View>
-        {lead ? (
-          <Text style={{ color: colors["on-sf-muted"] }} variant="phone-body">
-            {lead}
+        {eyebrow ? (
+          <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
+            {eyebrow}
           </Text>
         ) : null}
-        {children}
+        <Title
+          nativeID="rating-onboarding-question"
+          size={26}
+          style={{ color: colors["on-sf"] }}
+        >
+          {title}
+        </Title>
+        {figure ? (
+          <Numerals
+            accessibilityLabel={figureLabel}
+            family="mono"
+            style={{ color: colors["on-sf"], fontSize: 44, lineHeight: 52 }}
+            variant="figure-xl"
+            weight={600}
+          >
+            {figure}
+          </Numerals>
+        ) : null}
+        {line ? (
+          <Text style={{ color: colors["on-sf"] }} variant="phone-body">
+            {line}
+          </Text>
+        ) : null}
+        {chip ? (
+          <Glass style={{ alignSelf: "flex-start" }} variant="compact">
+            <View style={[styles.row, { gap: tokens.space["2"] }]}>
+              {pro ? <ProBadge force size="sm" /> : null}
+              <Text
+                style={{ color: colors["on-sf"] }}
+                variant="phone-meta"
+                weight={600}
+              >
+                {chip}
+              </Text>
+            </View>
+          </Glass>
+        ) : null}
+        {panel ? (
+          <Glass style={{ marginTop: tokens.space["2"] }}>{panel}</Glass>
+        ) : null}
       </View>
     </Surface>
   );

@@ -31,6 +31,7 @@ import type {
   RatingOnboardingSubject,
 } from "@duna/api";
 import { report } from "@duna/observability";
+import { StatusBar } from "expo-status-bar";
 import {
   AdaptiveSheet,
   CloseControl,
@@ -43,6 +44,7 @@ import {
   Rise,
   StatusChip,
   Text,
+  ThemeOverride,
   Title,
   useCountUp,
   useHaptics,
@@ -320,13 +322,18 @@ export function usePlayingHistoryStep({
                 <View style={[styles.row, { gap: tokens.space["3"] }]}>
                   <Icon color={tokens.brand.dune} name="medal" size="nav" />
                   <View style={styles.fill}>
-                    <Text
-                      style={{ color: colors["on-sf"] }}
-                      variant="phone-body"
+                    <Numerals
+                      family="mono"
+                      style={{
+                        color: colors["on-sf"],
+                        fontSize: 40,
+                        lineHeight: 46,
+                      }}
+                      variant="figure-xl"
                       weight={600}
                     >
                       {best.label}
-                    </Text>
+                    </Numerals>
                     <Text
                       style={{ color: colors["on-sf-muted"] }}
                       variant="phone-meta"
@@ -902,17 +909,29 @@ function HistoryCard({
  * for a player who skipped it or wants to look again. Ranked with the
  * answers already saved.
  */
-export function PlayingHistorySheet({
-  client,
-  subject,
-  visible,
-  onClose,
-}: {
+interface PlayingHistorySheetProps {
   readonly client: DunaApiClient;
   readonly subject: RatingOnboardingSubject;
   readonly visible: boolean;
   readonly onClose: () => void;
-}) {
+}
+
+/** Always dark, like the onboarding it belongs to, with a light status bar. */
+export function PlayingHistorySheet(props: PlayingHistorySheetProps) {
+  return (
+    <ThemeOverride theme="dark">
+      {props.visible ? <StatusBar style="light" /> : null}
+      <PlayingHistorySheetBody {...props} />
+    </ThemeOverride>
+  );
+}
+
+function PlayingHistorySheetBody({
+  client,
+  subject,
+  visible,
+  onClose,
+}: PlayingHistorySheetProps) {
   const { colors, tokens } = useTheme();
   const insets = useSafeAreaInsets();
   const [found, setFound] = useState<
