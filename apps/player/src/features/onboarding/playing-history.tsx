@@ -353,7 +353,7 @@ export function usePlayingHistoryStep({
   if (phase === "verify") {
     return {
       title: "Verify it’s you",
-      lead: "Pro profiles are checked against a photo ID. It takes a minute.",
+      lead: "Pro profiles are checked against a photo ID.",
       body: verified ? (
         celebration("verified", "Verified. Duna reviews your claim next.")
       ) : verifyNote ? (

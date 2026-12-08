@@ -215,9 +215,15 @@ function FlowBody({
     (!subject.legalGivenName ||
       !subject.legalFamilyName ||
       !subject.hasBirthDate);
+  // A missing legal name starts from the display name, to correct.
   const [identity, setIdentity] = useState({
-    given: subject.legalGivenName ?? "",
-    family: subject.legalFamilyName ?? "",
+    given:
+      subject.legalGivenName ??
+      subject.displayName.trim().split(/\s+/)[0] ??
+      "",
+    family:
+      subject.legalFamilyName ??
+      subject.displayName.trim().split(/\s+/).slice(1).join(" "),
     birthDate: subject.birthDate,
     isMinor: subject.isMinor,
   });

@@ -1116,6 +1116,12 @@
     }
 
     .ro-reveal,
+    .ro-verify,
+    .ro-sent {
+      min-height: 20rem;
+    }
+
+    .ro-reveal,
     .ro-verify {
       position: relative;
       justify-items: center;

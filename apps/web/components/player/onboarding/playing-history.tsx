@@ -369,9 +369,7 @@ function VerifyIdentity({
         <h1 className="ro-question" id="ro-question">
           Verify it’s you
         </h1>
-        <p className="ro-lead">
-          Pro profiles are checked against a photo ID. It takes a minute.
-        </p>
+        <p className="ro-lead">Pro profiles are checked against a photo ID.</p>
       </div>
       <div className="ro-controls ro-verify">
         <span className="ro-verify__mark" aria-hidden="true">
