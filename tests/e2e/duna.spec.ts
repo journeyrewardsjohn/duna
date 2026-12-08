@@ -142,11 +142,11 @@ test("public rankings and rating evidence stay open and responsive", async ({
   await expect(
     page
       .getByRole("navigation", { name: "Ranking system" })
-      .getByRole("link", { name: "Sand Rating", exact: true }),
+      .getByRole("link", { name: "Duna Rating", exact: true }),
   ).toHaveAttribute("href", "/rankings?view=duna&gender=women");
   await expectNoHorizontalOverflow(page);
 
-  await page.goto("/sand-rating");
+  await page.goto("/duna-rating");
   await expect(
     page.getByRole("heading", {
       name: "Predict first. Learn second. Prove every gain.",

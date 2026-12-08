@@ -128,6 +128,7 @@ export function PlayersStep({ host }: { readonly host: PickupHost }) {
                     name={candidate.person.displayName}
                     note={candidate.note ?? undefined}
                     photoUrl={candidate.person.avatarUrl}
+                    rating={candidate.person.rating.display}
                     trailing={
                       <RowAction
                         accessibilityLabel={
@@ -161,10 +162,11 @@ export function PlayersStep({ host }: { readonly host: PickupHost }) {
               meta={
                 index === 0
                   ? "Host"
-                  : `${player.homeMarket} · Sand Rating ${player.rating.display.toFixed(2)}`
+                  : `${player.homeMarket} · Duna Rating ${player.rating.display.toFixed(2)}`
               }
               name={player.displayName}
               photoUrl={player.avatarUrl}
+              rating={player.rating.display}
               trailing={
                 index > 0 ? (
                   <RowAction

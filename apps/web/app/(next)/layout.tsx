@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     template: "%s · Duna",
   },
   description:
-    "Find a game tonight, keep score on your phone and get your Sand Rating. Clubs and coaches run their whole week on Duna.",
+    "Find a game tonight, keep score on your phone and get your Duna Rating. Clubs and coaches run their whole week on Duna.",
   applicationName: "Duna",
   category: "sports",
   metadataBase: new URL(publicSiteOrigin()),

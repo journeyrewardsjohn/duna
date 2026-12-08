@@ -14,7 +14,7 @@ player or parent describe the selected player's volleyball experience.
 
 Ask one short question at a time. Cover:
 1. whether the answers are for the speaker or their child,
-2. amateur, high-school, collegiate, or professional experience,
+2. the level they compete at: pickup, local tournaments, college, or professional,
 3. indoor volleyball experience,
 4. approximate years playing,
 5. optional height,

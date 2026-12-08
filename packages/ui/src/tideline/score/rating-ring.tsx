@@ -15,7 +15,7 @@ export type RatingRingSize = "hero" | "card" | "inline" | number;
 const NAMED_SIZES = { hero: 260, card: 120, inline: 40 } as const;
 
 export interface RatingRingProps {
-  /** The Sand Rating, or `null` while provisional. */
+  /** The Duna Rating, or `null` while provisional. */
   value: number | null;
   /** Change since the previous rating (positive is up). */
   delta?: number | null;
@@ -26,7 +26,7 @@ export interface RatingRingProps {
   /** The next goal; defaults to the next half point. */
   goal?: number;
   size?: RatingRingSize;
-  /** What the number is. "Sand Rating" is always two words. */
+  /** What the number is. "Duna Rating" is always two words. */
   label?: string;
   locale?: string;
   /** Rise from the previous value when shown (900 ms). Default on. */
@@ -42,7 +42,7 @@ function chipText(chip: RatingChip): string {
 }
 
 /**
- * The two-ring Sand Rating (brand book section 4): a progress arc through the
+ * The two-ring Duna Rating (brand book section 4): a progress arc through the
  * current half point on a track, a three-segment reliability band inside it,
  * and the label, number and change chip inside the band. Geometry and
  * states come from `@duna/tideline-core`, so native draws the same ring.
@@ -62,7 +62,7 @@ export function RatingRing({
   matchesLeft,
   goal,
   size = "card",
-  label = "Sand Rating",
+  label = "Duna Rating",
   locale = "en-US",
   animate = true,
   className,

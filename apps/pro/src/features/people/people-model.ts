@@ -1,7 +1,7 @@
 /**
  * The Pro roster and a person's page, as data (M-R4, owner's point 10).
  * Pure and unit-tested (`people-model.test.ts`): what each row says, which
- * segment it falls in, how a Sand Rating is drawn, and the next best action
+ * segment it falls in, how a Duna Rating is drawn, and the next best action
  * on a person's page. Screens only lay this out.
  *
  * Sources: `operator.members` (names, handles, roles, ratings, avatars),
@@ -92,7 +92,7 @@ export interface RosterRow {
   readonly factTone: "text-2" | "attention";
   /** A small status chip, only when it says something (never "Active"). */
   readonly chip: { readonly label: string; readonly tone: ChipTone } | null;
-  /** The Sand Rating as the kit draws it: null is provisional (a dash). */
+  /** The Duna Rating as the kit draws it: null is provisional (a dash). */
   readonly rating: {
     readonly value: number | null;
     readonly reliability: number;
@@ -112,7 +112,7 @@ const RELIABILITY: Readonly<
   Record<MemberInput["rating"]["confidence"], number>
 > = { Provisional: 0, Developing: 1, Reliable: 2, Locked: 3 };
 
-/** The Sand Rating for the kit's ring: provisional has no number. */
+/** The Duna Rating for the kit's ring: provisional has no number. */
 export function ratingFor(rating: MemberInput["rating"]): RosterRow["rating"] {
   return {
     value: rating.confidence === "Provisional" ? null : rating.display,
@@ -266,8 +266,8 @@ export function rosterRow(
       chip?.label,
       fact,
       rating.value === null
-        ? "Sand Rating provisional"
-        : `Sand Rating ${rating.value.toFixed(2)}`,
+        ? "Duna Rating provisional"
+        : `Duna Rating ${rating.value.toFixed(2)}`,
     ]
       .filter(Boolean)
       .join(". "),

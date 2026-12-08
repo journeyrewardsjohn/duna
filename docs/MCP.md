@@ -51,10 +51,10 @@ requests use JSON-RPC errors.
 | ------------------------ | ------------------------------------------------------------ |
 | `search_events`          | Filtered public events and canonical registration URLs       |
 | `get_event`              | One public event with schedule and eligibility context       |
-| `search_players`         | Public player identities and Sand Rating context             |
+| `search_players`         | Public player identities and Duna Rating context             |
 | `get_player`             | Public profile, match/rating history, sources, and claim URL |
 | `get_world_rankings`     | Official or Duna top 200, by men/women                       |
-| `get_rating_methodology` | Latest audited model comparison and curves                   |
+| `get_rating_methodology` | How the Duna Rating works, plus the audited backtest         |
 | `find_coaches`           | Public coach options                                         |
 | `get_coach`              | One coach profile                                            |
 | `find_booking_options`   | Events, lessons, venues, and action URLs                     |
@@ -72,14 +72,26 @@ reports from non-participants. Agents should supply and reuse an
 
 ## Super-admin repair tools
 
-| Tool                      | Safety boundary                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------ |
-| `list_data_issues`        | Read-only queues for mappings, matches, disputes, and claims                         |
-| `inspect_player_identity` | Read-only canonical/source candidate inspection                                      |
-| `resolve_player_identity` | Requires ≥0.98 confidence, at least one evidence URL, exact IDs, and an audit reason |
-| `review_profile_claim`    | Professional approval requires official-profile attestation                          |
-| `review_match_issue`      | Audited decision followed by rating replay                                           |
-| `run_rating_backtest`     | Persists a new audited walk-forward run; does not promote a model                    |
+| Tool                             | Safety boundary                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------ |
+| `list_data_issues`               | Read-only queues for mappings, matches, disputes, and claims                         |
+| `inspect_player_identity`        | Read-only canonical/source candidate inspection                                      |
+| `resolve_player_identity`        | Requires ≥0.98 confidence, at least one evidence URL, exact IDs, and an audit reason |
+| `review_profile_claim`           | Professional approval requires official-profile attestation or a matched ID check    |
+| `request_profile_claim_id_check` | Super Admin; asks the player for a Stripe ID check (in-app and push), never a junior |
+| `review_match_issue`             | Audited decision followed by rating replay                                           |
+| `run_rating_backtest`            | Persists a new audited walk-forward run; does not promote a model                    |
+| `find_matches`                   | Read-only: matches by id or player name, with scores and correction state            |
+| `preview_match_result_edit`      | Read-only: each participant's Duna Rating now and after a proposed edit or void      |
+| `edit_match_result`              | Super Admin; confirm with the person first. Audited before/after, replay, notices    |
+| `void_match_result`              | Super Admin; confirm with the person first. The match leaves every record; replay    |
+
+`edit_match_result` and `void_match_result` are destructive (risk tier
+`confirm-always`): an agent previews the effect, shows it, and calls them only
+after a person confirms. Reuse the same `idempotencyKey` when retrying. A Duna
+Live tournament match is corrected through the event's own corrections, so its
+bracket stays consistent. The method is described in
+[`product/duna-rating.md`](product/duna-rating.md).
 
 The server derives admin authority from the WorkOS actor attached to the bearer
 token. A client cannot unlock admin tools by declaring a role in tool arguments.

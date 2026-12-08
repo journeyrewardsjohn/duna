@@ -204,7 +204,7 @@ function previewThreads(me: MessagingPrincipal, now: Date): PreviewThread[] {
     }),
     message(now, ids.openMatch, 3, dunaAgent, 60, {
       kind: "system",
-      body: "Leo Marin asked to join. His Sand Rating is outside this match's range, so the host, or two players, can approve.",
+      body: "Leo Marin asked to join. His Duna Rating is outside this match's range, so the host, or two players, can approve.",
     }),
   ];
   const participant = (

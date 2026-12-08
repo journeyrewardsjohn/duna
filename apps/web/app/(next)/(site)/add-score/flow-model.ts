@@ -86,8 +86,8 @@ export function resultSentence(preview: AddScorePreview): string {
   const what = preview.whatItWouldDo;
   if (!preview.counts || !what) {
     return preview.reason === "friendly"
-      ? "Nothing to your Sand Rating: friendly matches are kept in your history but don’t move it."
-      : "Nothing to your Sand Rating yet: only competitive two-on-two matches move it for now. This one is kept in your history.";
+      ? "Nothing to your Duna Rating: friendly matches are kept in your history but don’t move it."
+      : "Nothing to your Duna Rating yet: only competitive two-on-two matches move it for now. This one is kept in your history.";
   }
   const verb = preview.result === "won" ? "win" : "loss";
   return `If the other side confirms it, a ${verb} like this moves a player new to Duna from ${what.startingPoint.toFixed(2)} to ${what.afterThisMatch.toFixed(2)} (${signed(what.change)}).`;

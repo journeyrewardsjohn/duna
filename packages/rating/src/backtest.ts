@@ -1,13 +1,23 @@
 import {
-  createInitialRating,
   performanceEvidenceFromSetScores,
   rateDoublesPerformance,
   resetWeeklyGain,
   type RatingState,
   type SetScore,
 } from "./index";
+import { ageRating } from "./ageing";
+import {
+  applyMainDrawAppearance,
+  createMainDrawTracker,
+  type ProEventResult,
+} from "./pro-experience";
+import {
+  ratingForUnknownEntry,
+  ratingForVerifiedLevel,
+  type CompetitionLevel,
+} from "./levels";
 
-export const ratingBacktestMethodologyVersion = "walk-forward-1.0";
+export const ratingBacktestMethodologyVersion = "walk-forward-2.2";
 
 export const ratingBacktestModelIds = [
   "even-prior",
@@ -27,6 +37,10 @@ export interface RatingBacktestMatch {
   readonly teamB: readonly [string, string];
   readonly setScores: readonly SetScore[];
   readonly verificationWeight?: number;
+  /** The verified level of the event, when the result was imported. */
+  readonly competitionLevel?: CompetitionLevel;
+  /** The professional event and draw it was played in, when known. */
+  readonly proEvent?: ProEventResult;
 }
 
 export interface BacktestCalibrationBucket {
@@ -173,10 +187,13 @@ function updateElo(input: {
 function getDunaState(
   ratings: Map<string, RatingState>,
   playerId: string,
+  level?: CompetitionLevel,
 ): RatingState {
   const existing = ratings.get(playerId);
   if (existing) return existing;
-  const created = createInitialRating({ playerId });
+  const created = level
+    ? ratingForVerifiedLevel({ playerId, level })
+    : ratingForUnknownEntry(playerId);
   ratings.set(playerId, created);
   return created;
 }
@@ -209,6 +226,30 @@ function resetDunaWeekIfNeeded(input: {
       );
     }
     input.weekByPlayer.set(playerId, input.week);
+  }
+}
+
+/** Each player's first main-draw appearance at an event steps them up once. */
+function applyMainDraw(input: {
+  readonly states: Map<string, RatingState>;
+  readonly awarded: Map<string, { total: number; events: Set<string> }>;
+  readonly match: RatingBacktestMatch;
+}) {
+  const eventKey = input.match.proEvent!.eventKey;
+  for (const playerId of [...input.match.teamA, ...input.match.teamB]) {
+    const record = input.awarded.get(playerId) ?? {
+      total: 0,
+      events: new Set<string>(),
+    };
+    input.awarded.set(playerId, record);
+    if (record.events.has(eventKey)) continue;
+    record.events.add(eventKey);
+    const next = applyMainDrawAppearance({
+      state: getDunaState(input.states, playerId, input.match.competitionLevel),
+      awarded: record.total,
+    });
+    input.states.set(playerId, next.state);
+    record.total = next.awarded;
   }
 }
 
@@ -249,15 +290,16 @@ function dunaPrediction(input: {
   readonly marginMultiplier: number;
   readonly previousPairMeetingsInWindow: number;
 }) {
+  const level = input.match.competitionLevel;
   const result = rateDoublesPerformance({
     teamA: input.match.teamA.map((playerId) => ({
-      state: getDunaState(input.states, playerId),
+      state: getDunaState(input.states, playerId, level),
     })) as unknown as readonly [
       { readonly state: RatingState },
       { readonly state: RatingState },
     ],
     teamB: input.match.teamB.map((playerId) => ({
-      state: getDunaState(input.states, playerId),
+      state: getDunaState(input.states, playerId, level),
     })) as unknown as readonly [
       { readonly state: RatingState },
       { readonly state: RatingState },
@@ -465,9 +507,19 @@ export function runRatingBacktest(
   const weakLinkElo = new Map<string, number>();
   const scoreAwareDuna = new Map<string, RatingState>();
   const winOnlyDuna = new Map<string, RatingState>();
+  const lastPlayed = new Map<string, Date>();
   const scoreAwareWeeks = new Map<string, string>();
   const winOnlyWeeks = new Map<string, string>();
   const matchupHistory = new Map<string, number[]>();
+  const mainDraw = createMainDrawTracker();
+  const scoreAwareAwards = new Map<
+    string,
+    { total: number; events: Set<string> }
+  >();
+  const winOnlyAwards = new Map<
+    string,
+    { total: number; events: Set<string> }
+  >();
   const logWeights = new Map<
     Exclude<RatingBacktestModelId, "adaptive-ensemble">,
     number
@@ -495,6 +547,36 @@ export function runRatingBacktest(
       playerIds: allPlayers,
       week,
     });
+    // Time away since a player's last result ages their rating first.
+    for (const playerId of allPlayers) {
+      const last = lastPlayed.get(playerId);
+      if (!last) continue;
+      for (const states of [scoreAwareDuna, winOnlyDuna]) {
+        const state = states.get(playerId);
+        if (state) {
+          states.set(
+            playerId,
+            ageRating(state, { lastResultAt: last, at: date }),
+          );
+        }
+      }
+    }
+    // Reaching a professional main draw is known before the match is played.
+    if (
+      mainDraw.isMainDraw({
+        event: match.proEvent,
+        occurredAt: date,
+        teamA: match.teamA,
+        teamB: match.teamB,
+      })
+    ) {
+      applyMainDraw({
+        states: scoreAwareDuna,
+        awarded: scoreAwareAwards,
+        match,
+      });
+      applyMainDraw({ states: winOnlyDuna, awarded: winOnlyAwards, match });
+    }
 
     const averageProbability = probabilityFromDifference(
       teamAverage(averageElo, match.teamA) -
@@ -511,15 +593,20 @@ export function runRatingBacktest(
     );
     const dunaPreMatchRatings = {
       teamA: match.teamA.map(
-        (playerId) => getDunaState(scoreAwareDuna, playerId).display,
+        (playerId) =>
+          getDunaState(scoreAwareDuna, playerId, match.competitionLevel)
+            .display,
       ) as unknown as readonly [number, number],
       teamB: match.teamB.map(
-        (playerId) => getDunaState(scoreAwareDuna, playerId).display,
+        (playerId) =>
+          getDunaState(scoreAwareDuna, playerId, match.competitionLevel)
+            .display,
       ) as unknown as readonly [number, number],
       players: Object.fromEntries(
         allPlayers.map((playerId) => [
           playerId,
-          getDunaState(scoreAwareDuna, playerId).display,
+          getDunaState(scoreAwareDuna, playerId, match.competitionLevel)
+            .display,
         ]),
       ),
     };
@@ -568,6 +655,7 @@ export function runRatingBacktest(
       dunaPreMatchRatings,
     });
 
+    for (const playerId of allPlayers) lastPlayed.set(playerId, date);
     updateElo({
       ratings: averageElo,
       teamA: match.teamA,

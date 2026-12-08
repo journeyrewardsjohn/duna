@@ -7,6 +7,7 @@ import {
   isProvisional,
   movements,
   ratingFigure,
+  ratingLastPlayed,
   ratingRingProps,
   reliabilityOf,
   trendPoints,
@@ -43,14 +44,14 @@ const rating = (
   ...(delta !== undefined ? { delta } : {}),
 });
 
-describe("the Sand Rating ring", () => {
+describe("the Duna Rating ring", () => {
   it("is never a number while provisional: an em dash", () => {
     const props = ratingRingProps({ rating: rating("Provisional", 3.18) });
     expect(props.value).toBeNull();
     const view = ratingRingView({ ...props, px: 260, locale: "en-US" });
     expect(view.model.state).toBe("provisional");
     expect(view.model.label.number).toBeNull();
-    expect(view.accessibilityLabel).toContain("Sand Rating provisional");
+    expect(view.accessibilityLabel).toContain("Duna Rating provisional");
     expect(isProvisional(undefined)).toBe(true);
   });
 
@@ -162,8 +163,10 @@ describe("recent matches and the trend", () => {
     expect(list[2]).toMatchObject({
       won: true,
       change: "+0.08",
+      detail: "+0.08 · 3.34 → 3.42",
       opponents: "Theo / Jamie",
     });
+    expect(list[1]!.detail).toBeNull();
   });
 
   it("draws no trend until there are two rated matches", () => {
@@ -179,7 +182,7 @@ describe("recent matches and the trend", () => {
   });
 });
 
-describe("ratingFigure (M-P8: the Improve hub and the Sand Rating agree)", () => {
+describe("ratingFigure (M-P8: the Improve hub and the Duna Rating agree)", () => {
   it("writes an established rating to two decimals", () => {
     expect(ratingFigure(demoPlayer.rating)).toBe("4.62");
   });
@@ -205,5 +208,23 @@ describe("ratingFigure (M-P8: the Improve hub and the Sand Rating agree)", () =>
       expect(ring === null ? null : ring!.toFixed(2)).toBe(figure);
       expect(home === null ? null : home.toFixed(2)).toBe(figure);
     }
+  });
+});
+
+describe("ratingLastPlayed", () => {
+  const now = new Date("2026-12-07T00:00:00Z");
+  it("shows nothing without a last result", () => {
+    expect(ratingLastPlayed(undefined, now)).toBeNull();
+  });
+  it("marks 24 months as inactive", () => {
+    expect(
+      ratingLastPlayed({ lastResultAt: "2025-03-15T12:00:00Z" }, now)?.inactive,
+    ).toBe(false);
+    expect(
+      ratingLastPlayed({ lastResultAt: "2024-12-07T00:00:00Z" }, now),
+    ).toEqual({
+      text: "Last played Dec 2024",
+      inactive: true,
+    });
   });
 });

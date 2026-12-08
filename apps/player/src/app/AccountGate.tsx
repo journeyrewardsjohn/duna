@@ -142,7 +142,7 @@ export function SignedOutGate({
       >
         <Title>Play more beach</Title>
         <Text tone="text-2" variant="phone-body">
-          Find games near you, book courts and lessons, track your Sand Rating
+          Find games near you, book courts and lessons, track your Duna Rating
           and study your film.
         </Text>
         {error ? (

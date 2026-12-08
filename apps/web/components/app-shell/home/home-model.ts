@@ -14,7 +14,7 @@ import {
   participationToken,
   type BookingSummary,
   type EventSummary,
-  type SandRating,
+  type DunaRating,
 } from "@duna/core";
 
 /** The slice of a catalog session booking Home reads (`player.catalogSessionBookings`). */
@@ -104,7 +104,7 @@ export interface HomePerson {
   readonly id: string;
   readonly displayName: string;
   readonly firstName: string;
-  readonly rating: SandRating;
+  readonly rating: DunaRating;
 }
 
 export interface HomeDependent {
@@ -209,7 +209,7 @@ const BOOKING_STATE: Readonly<
   "needs-action": { label: "Needs you", tone: "attention" },
 };
 
-const RELIABILITY: Readonly<Record<SandRating["confidence"], number>> = {
+const RELIABILITY: Readonly<Record<DunaRating["confidence"], number>> = {
   Provisional: 1,
   Developing: 2,
   Reliable: 3,
@@ -548,7 +548,7 @@ function itemsFor(
 }
 
 export function ratingSnapshot(
-  rating: SandRating,
+  rating: DunaRating,
   matches: readonly HomeMatch[],
   personId: string,
 ): HomeRating {
@@ -561,7 +561,7 @@ export function ratingSnapshot(
   const latest = matches[0];
   const summary =
     matches.length === 0
-      ? "Play and confirm your first match to start your Sand Rating."
+      ? "Play and confirm your first match to start your Duna Rating."
       : provisional
         ? "Provisional: a few more confirmed results settle it."
         : latest && delta !== null && delta !== 0

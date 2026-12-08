@@ -475,6 +475,8 @@ export const leagueMySeasonsSchema = z.object({
   ),
 });
 
+export type LeagueMySeasons = z.infer<typeof leagueMySeasonsSchema>;
+
 export const leagueJoinOutputSchema = z.object({
   registrationId: id,
   teamId: id.nullable(),

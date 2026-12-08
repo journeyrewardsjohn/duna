@@ -35,6 +35,7 @@ import {
   workflowJobs,
 } from "@duna/db";
 import {
+  ageRating,
   defaultRatingConfig,
   evaluatePredictions,
   performanceEvidenceFromSetScores,
@@ -42,7 +43,18 @@ import {
   worldRankingSignal,
   type RatingBacktestMatch,
 } from "@duna/rating";
-import { playerIdFromPublicIdentifier, publicPlayerPath } from "@duna/core";
+import { createHash } from "node:crypto";
+import {
+  existingResultFor,
+  loadRatedResults,
+  resultKey,
+  sameOccasion,
+} from "../services/duna-rating/duplicates";
+import {
+  isDunaRatingInactive,
+  playerIdFromPublicIdentifier,
+  publicPlayerPath,
+} from "@duna/core";
 import { log } from "@duna/observability";
 import {
   and,
@@ -53,6 +65,7 @@ import {
   gte,
   inArray,
   isNotNull,
+  isNull,
   lt,
   lte,
   ne,
@@ -66,9 +79,15 @@ import { venueWallTimeToUtc } from "../court-checkout";
 import { publishImportedProfessionalActivities } from "../live-activities";
 import {
   applyApprovedImportedMatchRating,
-  rebuildSandRatingProjection,
+  rebuildDunaRatingProjection,
 } from "../match-service";
 import { assertProfileSubjectAuthority } from "../profile-onboarding";
+import {
+  CLAIM_IDENTITY_PENDING_STATUS,
+  claimIdentityRecord,
+  loadClaimIdentityReviews,
+  profileClaimIdentityGate,
+} from "../services/profile-claim-identity/service";
 import { avpExternalPlayerId, importAvpLeague } from "./avp";
 import { avpTournamentEventNumber } from "./avp-cadence";
 import { importAvpTournaments } from "./avp-tournaments";
@@ -91,6 +110,7 @@ import {
   crossSourceMatchFingerprint,
   matchMappingConfidence,
   normalizePersonName,
+  personNamesClose,
   safeExternalHandle,
   sourceMatchFingerprint,
 } from "./normalize";
@@ -3503,7 +3523,7 @@ export async function loadSandDataOverview() {
       .select({
         personId: externalPlayerProfiles.personId,
         playerName: externalPlayerProfiles.displayName,
-        sandRating: ratings.display,
+        dunaRating: ratings.display,
         truVolleyRating: externalPlayerProfiles.externalRating,
         truVolleyConfidence: externalPlayerProfiles.externalRatingConfidence,
         truVolleyMatches: externalPlayerProfiles.externalMatchCount,
@@ -3586,7 +3606,7 @@ export async function loadSandDataOverview() {
           {
             personId: row.personId!,
             playerName: row.playerName,
-            sandRating: row.sandRating,
+            dunaRating: row.dunaRating,
             truVolleyRating: row.truVolleyRating,
             confidence: row.truVolleyConfidence ?? undefined,
             matches: row.truVolleyMatches ?? undefined,
@@ -3597,19 +3617,19 @@ export async function loadSandDataOverview() {
   const mean = (values: readonly number[]) =>
     values.reduce((total, value) => total + value, 0) /
     Math.max(1, values.length);
-  const sandMean = mean(benchmarkPairs.map((pair) => pair.sandRating));
+  const dunaMean = mean(benchmarkPairs.map((pair) => pair.dunaRating));
   const truVolleyMean = mean(
     benchmarkPairs.map((pair) => pair.truVolleyRating),
   );
   const covariance = benchmarkPairs.reduce(
     (total, pair) =>
       total +
-      (pair.sandRating - sandMean) * (pair.truVolleyRating - truVolleyMean),
+      (pair.dunaRating - dunaMean) * (pair.truVolleyRating - truVolleyMean),
     0,
   );
   const sandSpread = Math.sqrt(
     benchmarkPairs.reduce(
-      (total, pair) => total + (pair.sandRating - sandMean) ** 2,
+      (total, pair) => total + (pair.dunaRating - dunaMean) ** 2,
       0,
     ),
   );
@@ -3627,7 +3647,7 @@ export async function loadSandDataOverview() {
     sampleSize > 0
       ? mean(
           benchmarkPairs.map((pair) =>
-            Math.abs(pair.sandRating - pair.truVolleyRating),
+            Math.abs(pair.dunaRating - pair.truVolleyRating),
           ),
         )
       : undefined;
@@ -3657,14 +3677,23 @@ export async function loadSandDataOverview() {
         typeof payload.targetPersonId === "string"
           ? payload.targetPersonId
           : undefined,
+      additionalTargetIds: (Array.isArray(payload.additionalTargets)
+        ? payload.additionalTargets
+        : []
+      ).flatMap((value) => {
+        const personId = unknownRecord(value).personId;
+        return typeof personId === "string" ? [personId] : [];
+      }),
     };
   });
   const claimPersonIds = [
     ...new Set(
       claimIdentities.flatMap((claim) =>
-        [claim.subjectPersonId, claim.targetPersonId].filter(
-          (personId): personId is string => Boolean(personId),
-        ),
+        [
+          claim.subjectPersonId,
+          claim.targetPersonId,
+          ...claim.additionalTargetIds,
+        ].filter((personId): personId is string => Boolean(personId)),
       ),
     ),
   ];
@@ -3683,6 +3712,7 @@ export async function loadSandDataOverview() {
   const claimPersonById = new Map(
     claimPeople.map((person) => [person.id, person]),
   );
+  const claimIdentityById = await loadClaimIdentityReviews(claimReviewRows);
   return {
     sources: sources.map((source) => ({
       id: source.id,
@@ -3925,7 +3955,16 @@ export async function loadSandDataOverview() {
           jobId: claim.job.id,
           subject,
           target,
+          additionalTargets: claim.additionalTargetIds.flatMap((personId) => {
+            const person = claimPersonById.get(personId);
+            return person ? [person] : [];
+          }),
           nameMatched: evidence.nameMatched === true,
+          nameClose: evidence.nameClose === true,
+          identityVerification:
+            typeof claim.payload.identityVerification === "string"
+              ? claim.payload.identityVerification
+              : "not-recorded",
           birthDateMatched: evidence.birthDateMatched === true,
           birthDateEvidenceAvailable:
             evidence.birthDateEvidenceAvailable === true,
@@ -3934,24 +3973,33 @@ export async function loadSandDataOverview() {
             typeof evidence.verificationTier === "string"
               ? evidence.verificationTier
               : "standard-manual",
-          officialSourceProfiles: Array.isArray(evidence.officialSourceProfiles)
-            ? evidence.officialSourceProfiles.flatMap((value) => {
-                const source = unknownRecord(value);
-                return typeof source.profileUrl === "string" &&
-                  typeof source.sourceName === "string"
-                  ? [
-                      {
-                        sourceName: source.sourceName,
-                        profileUrl: source.profileUrl,
-                        displayName:
-                          typeof source.displayName === "string"
-                            ? source.displayName
-                            : target.displayName,
-                      },
-                    ]
-                  : [];
-              })
-            : [],
+          officialSourceProfiles: [
+            evidence.officialSourceProfiles,
+            ...(Array.isArray(claim.payload.additionalTargets)
+              ? claim.payload.additionalTargets.map(
+                  (value) =>
+                    unknownRecord(unknownRecord(value).evidence)
+                      .officialSourceProfiles,
+                )
+              : []),
+          ]
+            .flatMap((list) => (Array.isArray(list) ? list : []))
+            .flatMap((value) => {
+              const source = unknownRecord(value);
+              return typeof source.profileUrl === "string" &&
+                typeof source.sourceName === "string"
+                ? [
+                    {
+                      sourceName: source.sourceName,
+                      profileUrl: source.profileUrl,
+                      displayName:
+                        typeof source.displayName === "string"
+                          ? source.displayName
+                          : target.displayName,
+                    },
+                  ]
+                : [];
+            }),
           worldRanking: (() => {
             const ranking = unknownRecord(evidence.worldRanking);
             return typeof ranking.rank === "number" &&
@@ -3966,6 +4014,8 @@ export async function loadSandDataOverview() {
                 }
               : undefined;
           })(),
+          // The Stripe ID check behind the record above (status, match).
+          identityCheck: claimIdentityById.get(claim.job.id),
           createdAt: claim.job.createdAt.toISOString(),
         },
       ];
@@ -3986,8 +4036,8 @@ export async function loadSandDataOverview() {
       players: benchmarkPairs
         .sort(
           (a, b) =>
-            Math.abs(b.sandRating - b.truVolleyRating) -
-            Math.abs(a.sandRating - a.truVolleyRating),
+            Math.abs(b.dunaRating - b.truVolleyRating) -
+            Math.abs(a.dunaRating - a.truVolleyRating),
         )
         .slice(0, 25),
     },
@@ -4157,6 +4207,20 @@ export async function refreshMatchMappingStates(
   }
 }
 
+/** A stable UUID for a row created from one import record. */
+function importedMatchUuid(importedMatchId: string, part: string): string {
+  const hex = createHash("sha256")
+    .update(`duna:imported-match:${importedMatchId}:${part}`)
+    .digest("hex");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `8${hex.slice(13, 16)}`,
+    `${((parseInt(hex.slice(16, 18), 16) & 0x3f) | 0x80).toString(16)}${hex.slice(18, 20)}`,
+    hex.slice(20, 32),
+  ].join("-");
+}
+
 export async function approveImportedMatch(input: {
   readonly actor: ApiActor;
   readonly importedMatchId: string;
@@ -4207,6 +4271,45 @@ export async function approveImportedMatch(input: {
       "Resolve all four players, a source date, a complete score, and duplicates before approval.",
     );
   }
+  // The same match from another source (or this one approved before) is
+  // already rated: record this one as its duplicate instead of rating twice.
+  const existing = await existingResultFor({
+    teamA: peopleA,
+    teamB: peopleB,
+    sets: imported.sets,
+    playedAt: imported.playedAt,
+  });
+  if (existing) {
+    await database.batch([
+      database
+        .update(importedMatches)
+        .set({
+          importState: "duplicate",
+          possibleDuplicateOfId: existing.importedMatchId ?? null,
+          exclusionReason:
+            "The same four players and set scores as a result already rated.",
+          updatedAt: now,
+        })
+        .where(eq(importedMatches.id, imported.id)),
+      database.insert(auditLog).values({
+        actorPersonId: input.actor.personId,
+        actorType: "person",
+        action: "sand-data.match.duplicate",
+        entityType: "imported-match",
+        entityId: imported.id,
+        afterHash: stableHash({ duplicateOfMatchId: existing.matchId }),
+        reason: input.reason,
+        traceId: input.requestId,
+        ipAddress: input.ipAddress,
+        createdAt: now,
+      }),
+    ]);
+    return {
+      importedMatchId: imported.id,
+      canonicalMatchId: existing.matchId,
+      status: "duplicate" as const,
+    };
+  }
   const source = await database.query.importSources.findFirst({
     where: eq(importSources.id, imported.sourceId),
   });
@@ -4214,71 +4317,90 @@ export async function approveImportedMatch(input: {
     source?.slug === "bvbinfo" ||
     source?.slug === "fivb-12ndr" ||
     source?.slug === "avp-league";
-  const teamAId = crypto.randomUUID();
-  const teamBId = crypto.randomUUID();
-  const matchId = crypto.randomUUID();
+  // Ids derived from the import record: approving the same record twice
+  // (a bulk backfill racing a player's claim) creates one match, not two.
+  const teamAId = importedMatchUuid(imported.id, "team-a");
+  const teamBId = importedMatchUuid(imported.id, "team-b");
+  const matchId = importedMatchUuid(imported.id, "match");
   const teamName = (side: "A" | "B") =>
     imported.participants
       .filter((participant) => participant.side === side)
       .map((participant) => participant.name.split(/\s+/)[0])
       .join(" / ");
   await database.batch([
-    database.insert(teams).values({
-      id: teamAId,
-      name: teamName("A"),
-      status: "active",
-      createdAt: now,
-      updatedAt: now,
-    }),
-    database.insert(teams).values({
-      id: teamBId,
-      name: teamName("B"),
-      status: "active",
-      createdAt: now,
-      updatedAt: now,
-    }),
+    database
+      .insert(teams)
+      .values({
+        id: teamAId,
+        name: teamName("A"),
+        status: "active",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing(),
+    database
+      .insert(teams)
+      .values({
+        id: teamBId,
+        name: teamName("B"),
+        status: "active",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing(),
     ...peopleA.map((personId) =>
-      database.insert(teamMembers).values({
-        teamId: teamAId,
-        personId,
-        role: "player",
-        joinedAt: now,
-      }),
+      database
+        .insert(teamMembers)
+        .values({
+          teamId: teamAId,
+          personId,
+          role: "player",
+          joinedAt: now,
+        })
+        .onConflictDoNothing(),
     ),
     ...peopleB.map((personId) =>
-      database.insert(teamMembers).values({
-        teamId: teamBId,
-        personId,
-        role: "player",
-        joinedAt: now,
-      }),
+      database
+        .insert(teamMembers)
+        .values({
+          teamId: teamBId,
+          personId,
+          role: "player",
+          joinedAt: now,
+        })
+        .onConflictDoNothing(),
     ),
-    database.insert(matches).values({
-      id: matchId,
-      teamAId,
-      teamBId,
-      createdByPersonId: input.actor.personId,
-      status: "pending-verification",
-      scheduledAt: imported.playedAt,
-      startedAt: imported.playedAt,
-      completedAt: imported.playedAt,
-      format: {
-        sport: "beach-volleyball",
-        teamSize: 2,
-        scoringSystem: "rally",
-        bestOf: imported.sets.length,
-        source: source?.slug,
-        sourceUrl: imported.sourceUrl,
-        importedMatchId: imported.id,
-        sets: imported.sets,
-      },
-      verification: professional ? "imported-professional" : "imported-amateur",
-      verificationWeightBps: professional ? 10_000 : 9_000,
-      winnerTeamId: imported.winnerSide === "A" ? teamAId : teamBId,
-      ratingEligible: true,
-      createdAt: now,
-      updatedAt: now,
-    }),
+    database
+      .insert(matches)
+      .values({
+        id: matchId,
+        teamAId,
+        teamBId,
+        createdByPersonId: input.actor.personId,
+        status: "pending-verification",
+        scheduledAt: imported.playedAt,
+        startedAt: imported.playedAt,
+        completedAt: imported.playedAt,
+        format: {
+          sport: "beach-volleyball",
+          teamSize: 2,
+          scoringSystem: "rally",
+          bestOf: imported.sets.length,
+          source: source?.slug,
+          sourceUrl: imported.sourceUrl,
+          importedMatchId: imported.id,
+          sets: imported.sets,
+        },
+        verification: professional
+          ? "imported-professional"
+          : "imported-amateur",
+        verificationWeightBps: professional ? 10_000 : 9_000,
+        winnerTeamId: imported.winnerSide === "A" ? teamAId : teamBId,
+        ratingEligible: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing(),
   ]);
   await applyApprovedImportedMatchRating({
     actor: input.actor,
@@ -4377,6 +4499,10 @@ export async function approveReadyImportedMatches(input: {
     readonly matchRow: typeof matches.$inferInsert;
   }[] = [];
   let skipped = 0;
+  // Results already rated, and those prepared in this run, so the same
+  // match from another source is recorded as a duplicate, not rated twice.
+  const known = await loadRatedResults();
+  const duplicates: { importedMatchId: string; of?: string }[] = [];
 
   for (const imported of readyMatches) {
     const peopleA = imported.participants
@@ -4409,9 +4535,36 @@ export async function approveReadyImportedMatches(input: {
       skipped += 1;
       continue;
     }
-    const teamAId = crypto.randomUUID();
-    const teamBId = crypto.randomUUID();
-    const canonicalMatchId = crypto.randomUUID();
+    const candidate = {
+      teamA: peopleA,
+      teamB: peopleB,
+      sets: imported.sets,
+    };
+    const key = resultKey(candidate);
+    const already = known.find(
+      (result) =>
+        resultKey(result) === key &&
+        sameOccasion(result.occurredAt, imported.playedAt!),
+    );
+    if (already) {
+      duplicates.push({
+        importedMatchId: imported.id,
+        ...(already.importedMatchId ? { of: already.importedMatchId } : {}),
+      });
+      continue;
+    }
+    // Ids derived from the import record, so a second approval of the same
+    // record (a race with a player's claim) creates nothing new.
+    const teamAId = importedMatchUuid(imported.id, "team-a");
+    const teamBId = importedMatchUuid(imported.id, "team-b");
+    const canonicalMatchId = importedMatchUuid(imported.id, "match");
+    known.push({
+      matchId: canonicalMatchId,
+      occurredAt: imported.playedAt,
+      ...candidate,
+      importedMatchId: imported.id,
+      source: source.slug,
+    });
     const teamName = (side: "A" | "B") =>
       imported.participants
         .filter((participant) => participant.side === side)
@@ -4487,11 +4640,18 @@ export async function approveReadyImportedMatches(input: {
   for (let offset = 0; offset < prepared.length; offset += 40) {
     const chunk = prepared.slice(offset, offset + 40);
     await database.batch([
-      database.insert(teams).values(chunk.flatMap((match) => match.teamRows)),
+      database
+        .insert(teams)
+        .values(chunk.flatMap((match) => match.teamRows))
+        .onConflictDoNothing(),
       database
         .insert(teamMembers)
-        .values(chunk.flatMap((match) => match.memberRows)),
-      database.insert(matches).values(chunk.map((match) => match.matchRow)),
+        .values(chunk.flatMap((match) => match.memberRows))
+        .onConflictDoNothing(),
+      database
+        .insert(matches)
+        .values(chunk.map((match) => match.matchRow))
+        .onConflictDoNothing(),
       ...chunk.map((match) =>
         database
           .update(importedMatches)
@@ -4512,7 +4672,24 @@ export async function approveReadyImportedMatches(input: {
     ]);
   }
 
-  const replay = await rebuildSandRatingProjection({
+  for (const duplicate of duplicates) {
+    await database
+      .update(importedMatches)
+      .set({
+        importState: "duplicate",
+        possibleDuplicateOfId: duplicate.of ?? null,
+        exclusionReason:
+          "The same four players and set scores as a result already rated.",
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(importedMatches.id, duplicate.importedMatchId),
+          eq(importedMatches.importState, "ready"),
+        ),
+      );
+  }
+  const replay = await rebuildDunaRatingProjection({
     actor: input.actor,
     reason: `${source.name} match history was approved and replayed in chronological order.`,
     requestId: input.requestId,
@@ -4530,6 +4707,7 @@ export async function approveReadyImportedMatches(input: {
       subjectPersonId: input.subjectPersonId,
       approved: prepared.length,
       skipped,
+      duplicates: duplicates.length,
       replay,
     }),
     reason: input.reason,
@@ -4542,6 +4720,7 @@ export async function approveReadyImportedMatches(input: {
     subjectPersonId: input.subjectPersonId,
     approved: prepared.length,
     skipped,
+    duplicates: duplicates.length,
     replay,
   };
 }
@@ -4642,10 +4821,10 @@ export async function repairApprovedLegacyMatchDates(input: {
   if (repairs.length === 0) {
     return { repaired: 0, replay: undefined };
   }
-  const replay = await rebuildSandRatingProjection({
+  const replay = await rebuildDunaRatingProjection({
     actor: input.actor,
     reason:
-      "Corrected partner source dates were replayed chronologically so displayed history and Sand Ratings remain aligned.",
+      "Corrected partner source dates were replayed chronologically so displayed history and Duna Ratings remain aligned.",
     requestId: input.requestId,
     ipAddress: input.ipAddress,
     now,
@@ -5648,9 +5827,9 @@ export async function mergeUnclaimedProfile(input: {
   });
 
   try {
-    const ratingReplay = await rebuildSandRatingProjection({
+    const ratingReplay = await rebuildDunaRatingProjection({
       actor: input.actor,
-      reason: `${input.reason} All consolidated match evidence was de-duplicated and the Sand Rating projection was rebuilt chronologically.`,
+      reason: `${input.reason} All consolidated match evidence was de-duplicated and the Duna Rating projection was rebuilt chronologically.`,
       requestId,
       ipAddress: input.ipAddress,
       now,
@@ -5705,7 +5884,7 @@ async function ensureRatingConfiguration(actor: ApiActor, now: Date) {
   const [created] = await database
     .insert(ratingConfigurations)
     .values({
-      name: "Duna Sand Rating",
+      name: "Duna Rating",
       version: 1,
       algorithmVersion: "duna-1.0",
       active: true,
@@ -6087,7 +6266,7 @@ export async function searchPublicPlayers(input: {
       homeMarket: people.homeMarket,
       isProfessional: people.isProfessional,
       profileClaimStatus: people.profileClaimStatus,
-      sandRating: ratings.display,
+      dunaRating: ratings.display,
       confidence: ratings.confidence,
       ratedMatches: ratings.ratedMatches,
     })
@@ -6177,7 +6356,7 @@ export async function loadPublicWorldRankings() {
             profileVisibility: people.profileVisibility,
             personStatus: people.status,
             isMinor: people.isMinor,
-            sandRating: ratings.display,
+            dunaRating: ratings.display,
             ratedMatches: ratings.ratedMatches,
             rawPayload: worldRankings.rawPayload,
           })
@@ -6230,9 +6409,13 @@ export async function loadPublicWorldRankings() {
       profileClaimStatus: people.profileClaimStatus,
       avatarUrl: people.avatarUrl,
       genderCategory: people.genderCategory,
-      sandRating: ratings.display,
+      dunaRating: ratings.display,
+      mu: ratings.mu,
+      phi: ratings.phi,
+      sigma: ratings.sigma,
       confidence: ratings.confidence,
       ratedMatches: ratings.ratedMatches,
+      lastResultAt: ratings.lastResultAt,
     })
     .from(ratings)
     .innerJoin(people, eq(ratings.personId, people.id))
@@ -6244,10 +6427,42 @@ export async function loadPublicWorldRankings() {
         eq(people.isMinor, false),
         inArray(people.genderCategory, genders),
       ),
-    )
-    .orderBy(desc(ratings.display), desc(ratings.ratedMatches), asc(people.id));
+    );
+  // Everyone with a Duna Rating is ranked, at the rating as it reads today:
+  // time away since the last result applies (ageRating), so the order
+  // reflects it. Inactive players stay in the list, marked as such.
+  const rankedAt = new Date();
+  const agedDunaRows = dunaRows
+    .map((row) => {
+      const aged = ageRating(
+        {
+          playerId: row.personId,
+          mu: row.mu,
+          phi: row.phi,
+          sigma: row.sigma,
+          display: row.dunaRating,
+          confidence: row.confidence,
+          ratedMatches: row.ratedMatches,
+          weeklyPositiveDisplayGain: 0,
+        },
+        { lastResultAt: row.lastResultAt, at: rankedAt },
+      );
+      return {
+        ...row,
+        dunaRating: aged.display,
+        confidence: aged.confidence,
+        lastResultAt: row.lastResultAt?.toISOString(),
+        inactive: isDunaRatingInactive(row.lastResultAt, rankedAt),
+      };
+    })
+    .sort(
+      (left, right) =>
+        right.dunaRating - left.dunaRating ||
+        right.ratedMatches - left.ratedMatches ||
+        left.personId.localeCompare(right.personId),
+    );
   const dunaFor = (genderCategory: (typeof genders)[number]) =>
-    dunaRows
+    agedDunaRows
       .filter((row) => row.genderCategory === genderCategory)
       .slice(0, 200)
       .map((row, index) => {
@@ -6271,9 +6486,11 @@ export async function loadPublicWorldRankings() {
           }),
           avatarUrl: row.avatarUrl ?? undefined,
           countryCode: worldRanking?.countryCode,
-          sandRating: row.sandRating,
+          dunaRating: row.dunaRating,
           confidence: row.confidence,
           ratedMatches: row.ratedMatches,
+          ...(row.lastResultAt ? { lastResultAt: row.lastResultAt } : {}),
+          inactive: row.inactive,
           worldRanking,
         };
       });
@@ -6321,7 +6538,7 @@ export async function loadPublicWorldRankings() {
             : ("ranking" as const),
           publicPath,
           avatarUrl: publicProfile ? (row.avatarUrl ?? undefined) : undefined,
-          sandRating: row.sandRating ?? undefined,
+          dunaRating: row.dunaRating ?? undefined,
           ratedMatches: row.ratedMatches ?? undefined,
         };
       });
@@ -6359,7 +6576,7 @@ export async function loadPublicWorldRankingPlayer(identifier: string) {
       profileVisibility: people.profileVisibility,
       personStatus: people.status,
       isMinor: people.isMinor,
-      sandRating: ratings.display,
+      dunaRating: ratings.display,
       ratedMatches: ratings.ratedMatches,
       rawPayload: worldRankings.rawPayload,
     })
@@ -6442,7 +6659,7 @@ export async function loadPublicWorldRankingPlayer(identifier: string) {
       genderCategory: row.genderCategory,
       displayName: row.displayName,
       countryCode: row.countryCode ?? undefined,
-      sandRating: connected.sandRating ?? undefined,
+      dunaRating: connected.dunaRating ?? undefined,
       ratedMatches: connected.ratedMatches ?? undefined,
     },
     team: {
@@ -6894,7 +7111,7 @@ type PublicProMatch = {
     readonly teamA: number;
     readonly teamB: number;
     readonly favorite: "A" | "B" | "even";
-    readonly basis: "SandRating" | "Even prior";
+    readonly basis: "DunaRating" | "Even prior";
     readonly outcome?: "predicted" | "upset" | "even";
   };
   readonly communityPrediction: {
@@ -9624,7 +9841,7 @@ export async function loadPublicProEvent(
           teamA: teamAChance,
           teamB: Math.round((100 - teamAChance) * 10) / 10,
           favorite,
-          basis: hasRatings ? "SandRating" : "Even prior",
+          basis: hasRatings ? "DunaRating" : "Even prior",
           ...(winnerSide
             ? {
                 outcome:
@@ -10777,7 +10994,7 @@ export async function loadPublicPlayerPerformance(personId: string) {
               profileClaimStatus: people.profileClaimStatus,
               isProfessional: people.isProfessional,
               countryCode: playerPublicProfiles.countryCode,
-              sandRating: ratings.display,
+              dunaRating: ratings.display,
               ratedMatches: ratings.ratedMatches,
             })
             .from(people)
@@ -11132,7 +11349,7 @@ export async function loadPublicPlayerPerformance(personId: string) {
         homeMarket: profile.homeMarket ?? undefined,
         countryCode,
         isProfessional: profile.isProfessional,
-        sandRating: profile.sandRating ?? undefined,
+        dunaRating: profile.dunaRating ?? undefined,
         ratedMatches: profile.ratedMatches ?? undefined,
       };
     }),
@@ -11305,7 +11522,7 @@ export async function loadPublicProfessionalTeam(teamNo: number) {
             homeMarket: people.homeMarket,
             profileClaimStatus: people.profileClaimStatus,
             countryCode: playerPublicProfiles.countryCode,
-            sandRating: ratings.display,
+            dunaRating: ratings.display,
           })
           .from(people)
           .leftJoin(
@@ -11362,8 +11579,8 @@ export async function loadPublicProfessionalTeam(teamNo: number) {
                   "claimed" | "unclaimed" | "claim-pending" | "merged",
               }),
               ...(player.avatarUrl ? { avatarUrl: player.avatarUrl } : {}),
-              ...(player.sandRating !== null
-                ? { sandRating: player.sandRating }
+              ...(player.dunaRating !== null
+                ? { dunaRating: player.dunaRating }
                 : {}),
             }
           : {}),
@@ -11742,53 +11959,18 @@ function personNameVariants(
   );
 }
 
-export async function requestProfileClaim(input: {
-  readonly actor: ApiActor;
-  readonly subjectPersonId?: string;
-  readonly targetHandle: string;
-  readonly idempotencyKey: string;
-  readonly requestId: string;
-  readonly ipAddress?: string;
-  readonly now: Date;
-}) {
-  requireDatabase();
+/**
+ * The evidence a reviewer sees for one claimed profile, and whether it is
+ * enough to send the claim for review at all. Imported playing history
+ * (a profile Duna built from imported results) may go to review on a close
+ * name without a source birth date, as the "imported-history-manual" tier:
+ * the Super Admin compares the source pages. Nothing here links anything.
+ */
+async function profileClaimEvidence(
+  subject: typeof people.$inferSelect,
+  target: typeof people.$inferSelect,
+) {
   const database = getDatabase();
-  const subject = await assertProfileSubjectAuthority({
-    actor: input.actor,
-    subjectPersonId: input.subjectPersonId,
-  });
-  const target = await database.query.people.findFirst({
-    where: and(
-      eq(people.handle, input.targetHandle),
-      eq(people.status, "active"),
-      eq(people.isMinor, false),
-    ),
-  });
-  if (!target) {
-    throw new SandDataServiceError(
-      "PLAYER_NOT_FOUND",
-      "That public player profile is no longer available.",
-    );
-  }
-  if (target.id === subject.id) {
-    throw new SandDataServiceError(
-      "CLAIM_CONFLICT",
-      "This profile is already connected to your account.",
-    );
-  }
-  if (target.profileClaimStatus === "claimed") {
-    throw new SandDataServiceError(
-      "CLAIM_CONFLICT",
-      "This player profile already has an owner. Use account recovery or ask Duna support to review it.",
-    );
-  }
-  if (target.profileClaimStatus === "merged") {
-    throw new SandDataServiceError(
-      "CLAIM_CONFLICT",
-      "This player profile has already been consolidated into another profile.",
-    );
-  }
-
   const [targetSources, targetRanking] = await Promise.all([
     database
       .select({
@@ -11837,6 +12019,11 @@ export async function requestProfileClaim(input: {
     if (normalized) targetNames.add(normalized);
   }
   const nameMatched = [...subjectNames].some((name) => targetNames.has(name));
+  const nameClose =
+    nameMatched ||
+    [...subjectNames].some((name) =>
+      [...targetNames].some((theirs) => personNamesClose(name, theirs)),
+    );
   const targetBirthDates = new Set(
     [
       target.birthDate,
@@ -11850,18 +12037,14 @@ export async function requestProfileClaim(input: {
     target.isProfessional ||
     targetSources.some((source) => source.isProfessional) ||
     targetRanking.length > 0;
+  const importedHistory =
+    target.profileClaimStatus !== "claimed" && targetSources.length > 0;
   const birthDateConflict = birthDateEvidenceAvailable && !birthDateMatched;
-  if (
-    !nameMatched ||
-    !subject.birthDate ||
-    birthDateConflict ||
-    (!professionalClaim && !birthDateMatched)
-  ) {
-    throw new SandDataServiceError(
-      "CLAIM_CONFLICT",
-      "We could not verify the required legal-name and birth-date evidence. Check your player details or send this profile to Duna support for a manual review.",
-    );
-  }
+  const sufficient =
+    Boolean(subject.birthDate) &&
+    !birthDateConflict &&
+    (nameMatched || (importedHistory && nameClose)) &&
+    (professionalClaim || birthDateMatched || importedHistory);
   const officialSourceProfiles = targetSources.flatMap((source) =>
     source.profileUrl
       ? [
@@ -11874,98 +12057,234 @@ export async function requestProfileClaim(input: {
         ]
       : [],
   );
+  const verificationTier = professionalClaim
+    ? "professional-manual"
+    : importedHistory && !birthDateMatched
+      ? "imported-history-manual"
+      : "standard-manual";
+  return {
+    sufficient,
+    evidence: {
+      nameMatched,
+      nameClose,
+      birthDateMatched,
+      birthDateEvidenceAvailable,
+      verificationTier,
+      professionalClaim,
+      importedHistory,
+      officialSourceProfiles,
+      worldRanking: targetRanking[0],
+    },
+  };
+}
+
+/**
+ * Starts the reviewed claim of one or more unclaimed profiles. Several
+ * targets are the same player imported more than once: they travel as one
+ * request (`targetPersonId` plus `additionalTargets`) so a Super Admin
+ * reviews them together and an approval merges every one into the
+ * claimant. It never links anything by itself.
+ */
+export async function requestProfileClaim(input: {
+  readonly actor: ApiActor;
+  readonly subjectPersonId?: string;
+  readonly targetHandle: string;
+  readonly additionalTargetHandles?: readonly string[];
+  readonly idempotencyKey: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}) {
+  requireDatabase();
+  const database = getDatabase();
+  const subject = await assertProfileSubjectAuthority({
+    actor: input.actor,
+    subjectPersonId: input.subjectPersonId,
+  });
+  const handles = [
+    ...new Set([input.targetHandle, ...(input.additionalTargetHandles ?? [])]),
+  ];
+  const targets = [];
+  for (const handle of handles) {
+    const target = await database.query.people.findFirst({
+      where: and(
+        eq(people.handle, handle),
+        eq(people.status, "active"),
+        eq(people.isMinor, false),
+        isNull(people.demoOrganizationId),
+      ),
+    });
+    if (!target) {
+      throw new SandDataServiceError(
+        "PLAYER_NOT_FOUND",
+        "That public player profile is no longer available.",
+      );
+    }
+    if (target.id === subject.id) {
+      throw new SandDataServiceError(
+        "CLAIM_CONFLICT",
+        "This profile is already connected to your account.",
+      );
+    }
+    if (target.profileClaimStatus === "claimed") {
+      throw new SandDataServiceError(
+        "CLAIM_CONFLICT",
+        "This player profile already has an owner. Use account recovery or ask Duna support to review it.",
+      );
+    }
+    if (target.profileClaimStatus === "merged") {
+      throw new SandDataServiceError(
+        "CLAIM_CONFLICT",
+        "This player profile has already been consolidated into another profile.",
+      );
+    }
+    const { sufficient, evidence } = await profileClaimEvidence(
+      subject,
+      target,
+    );
+    if (!sufficient) {
+      throw new SandDataServiceError(
+        "CLAIM_CONFLICT",
+        "We could not verify the required legal-name and birth-date evidence. Check your player details or send this profile to Duna support for a manual review.",
+      );
+    }
+    targets.push({ target, evidence });
+  }
+  const [primary, ...additional] = targets;
+  if (!primary) {
+    throw new SandDataServiceError(
+      "PLAYER_NOT_FOUND",
+      "That public player profile is no longer available.",
+    );
+  }
 
   const existingRequest = await database.query.workflowJobs.findFirst({
     where: and(
       eq(workflowJobs.kind, "sand.profile-claim-review"),
-      inArray(workflowJobs.status, ["queued", "review-required", "running"]),
+      inArray(workflowJobs.status, [
+        "queued",
+        "review-required",
+        "running",
+        CLAIM_IDENTITY_PENDING_STATUS,
+      ]),
       sql`${workflowJobs.payload} ->> 'subjectPersonId' = ${subject.id}`,
-      sql`${workflowJobs.payload} ->> 'targetPersonId' = ${target.id}`,
+      sql`${workflowJobs.payload} ->> 'targetPersonId' = ${primary.target.id}`,
     ),
   });
   if (existingRequest) {
     return {
       jobId: existingRequest.id,
-      status: "review-required" as const,
-      targetPersonId: target.id,
-      targetHandle: target.handle,
+      status:
+        existingRequest.status === CLAIM_IDENTITY_PENDING_STATUS
+          ? ("identity-required" as const)
+          : ("review-required" as const),
+      targetPersonId: primary.target.id,
+      targetHandle: primary.target.handle,
+      targetHandles: targets.map(({ target }) => target.handle),
+      identityVerification: claimIdentityRecord(existingRequest.payload),
     };
   }
 
   const evidenceHash = stableHash({
     subjectPersonId: subject.id,
-    targetPersonId: target.id,
-    nameMatched,
-    birthDateMatched,
-    birthDateEvidenceAvailable,
-    professionalClaim,
-    officialSourceProfiles,
-    worldRanking: targetRanking[0],
+    targetPersonId: primary.target.id,
+    ...primary.evidence,
+    additionalTargets: additional.map(({ target, evidence }) => ({
+      personId: target.id,
+      ...evidence,
+    })),
   });
   const jobId = crypto.randomUUID();
+  const targetIds = targets.map(({ target }) => target.id);
+  const anyProfessional = targets.some(
+    ({ evidence }) => evidence.professionalClaim,
+  );
+  // A professional claim (pro-tour history, a world ranking or a Duna
+  // Rating of 6.0+; never a minor's) waits for the player's Stripe ID check,
+  // recorded "unverified" until it is verified. It reaches review when the
+  // check verifies or the player sends it without one; a Super Admin may
+  // still approve an unverified claim.
+  const identity = await profileClaimIdentityGate({
+    subject,
+    targetPersonIds: targetIds,
+    professionalEvidence: anyProfessional,
+    now: input.now,
+  });
+  const identityVerification = identity.record;
   await database.batch([
     database.insert(workflowJobs).values({
       id: jobId,
       kind: "sand.profile-claim-review",
-      idempotencyKey: `sand-profile-claim:${subject.id}:${target.id}:${input.idempotencyKey}`,
+      idempotencyKey: `sand-profile-claim:${subject.id}:${targetIds.join("+")}:${input.idempotencyKey}`,
       personId: subject.id,
       payload: {
         requestedByPersonId: input.actor.personId,
         subjectPersonId: subject.id,
-        targetPersonId: target.id,
-        targetHandle: target.handle,
-        evidence: {
-          nameMatched,
-          birthDateMatched,
-          birthDateEvidenceAvailable,
-          verificationTier: professionalClaim
-            ? "professional-manual"
-            : "standard-manual",
-          professionalClaim,
-          officialSourceProfiles,
-          worldRanking: targetRanking[0],
-          evidenceHash,
-        },
+        targetPersonId: primary.target.id,
+        targetHandle: primary.target.handle,
+        evidence: { ...primary.evidence, evidenceHash },
+        additionalTargets: additional.map(({ target, evidence }) => ({
+          personId: target.id,
+          handle: target.handle,
+          evidence,
+        })),
+        identityVerification,
+        identityCheck: identity.check,
         requestId: input.requestId,
       },
-      status: "review-required",
+      status: identity.pending
+        ? CLAIM_IDENTITY_PENDING_STATUS
+        : "review-required",
       maximumAttempts: 1,
       traceId: input.requestId,
       createdAt: input.now,
       updatedAt: input.now,
     }),
-    database
-      .update(people)
-      .set({
-        profileClaimStatus: "claim-pending",
-        updatedAt: input.now,
-      })
-      .where(
-        and(
-          eq(people.id, target.id),
-          eq(people.profileClaimStatus, "unclaimed"),
-        ),
-      ),
-    database.insert(auditLog).values({
-      actorPersonId: input.actor.personId,
-      actorType: "person",
-      action: "sand-data.profile-claim.requested",
-      entityType: "person",
-      entityId: target.id,
-      afterHash: evidenceHash,
-      reason: professionalClaim
-        ? "A professional player requested a claim after exact legal-name and birth-date matching; official source pages require super-admin comparison before approval."
-        : "A signed-in player requested an identity-reviewed claim after exact legal-name and birth-date matching.",
-      traceId: input.requestId,
-      ipAddress: input.ipAddress,
-      createdAt: input.now,
-    }),
+    // A claim waiting for its ID check leaves the profiles open.
+    ...(identity.pending
+      ? []
+      : [
+          database
+            .update(people)
+            .set({
+              profileClaimStatus: "claim-pending",
+              updatedAt: input.now,
+            })
+            .where(
+              and(
+                inArray(people.id, targetIds),
+                eq(people.profileClaimStatus, "unclaimed"),
+              ),
+            ),
+        ]),
+    ...targets.map(({ target }) =>
+      database.insert(auditLog).values({
+        actorPersonId: input.actor.personId,
+        actorType: "person",
+        action: "sand-data.profile-claim.requested",
+        entityType: "person",
+        entityId: target.id,
+        afterHash: evidenceHash,
+        reason: anyProfessional
+          ? "A professional player requested a claim after legal-name and birth-date checks; official source pages require super-admin comparison before approval."
+          : targets.length > 1
+            ? "A signed-in player requested one identity-reviewed claim of several imported profiles of the same playing history."
+            : "A signed-in player requested an identity-reviewed claim after legal-name and birth-date checks.",
+        traceId: input.requestId,
+        ipAddress: input.ipAddress,
+        createdAt: input.now,
+      }),
+    ),
   ]);
   return {
     jobId,
-    status: "review-required" as const,
-    targetPersonId: target.id,
-    targetHandle: target.handle,
+    status: identity.pending
+      ? ("identity-required" as const)
+      : ("review-required" as const),
+    targetPersonId: primary.target.id,
+    targetHandle: primary.target.handle,
+    targetHandles: targets.map(({ target }) => target.handle),
+    identityVerification,
   };
 }
 
@@ -12012,14 +12331,47 @@ export async function reviewProfileClaim(input: {
       "The profile claim is missing its identity subjects.",
     );
   }
-  const professionalClaim = evidence.professionalClaim === true;
-  const officialSourceProfiles = Array.isArray(evidence.officialSourceProfiles)
-    ? evidence.officialSourceProfiles
-    : [];
+  // One claim can carry several imported profiles of the same player.
+  const additionalTargets = (
+    Array.isArray(payload.additionalTargets) ? payload.additionalTargets : []
+  ).flatMap((value) => {
+    const target = unknownRecord(value);
+    return typeof target.personId === "string"
+      ? [
+          {
+            personId: target.personId,
+            evidence: unknownRecord(target.evidence),
+          },
+        ]
+      : [];
+  });
+  const targetPersonIds = [
+    targetPersonId,
+    ...additionalTargets.map((target) => target.personId),
+  ];
+  const everyEvidence = [
+    evidence,
+    ...additionalTargets.map((target) => target.evidence),
+  ];
+  const professionalClaim = everyEvidence.some(
+    (each) => each.professionalClaim === true,
+  );
+  const officialSourceProfiles = everyEvidence.flatMap((each) =>
+    Array.isArray(each.officialSourceProfiles)
+      ? each.officialSourceProfiles
+      : [],
+  );
+  // A Stripe ID check whose verified name and date of birth match the
+  // profile stands in for the reviewer's own page comparison (one-click
+  // approval). Unverified claims can still be approved the usual way.
+  const identity = (await loadClaimIdentityReviews([job])).get(job.id);
+  const identityMatched =
+    identity?.status === "verified" && identity.match === "matched";
   if (
     input.decision === "approved" &&
     professionalClaim &&
-    (!input.officialProfileMatched || officialSourceProfiles.length === 0)
+    ((!input.officialProfileMatched && !identityMatched) ||
+      officialSourceProfiles.length === 0)
   ) {
     throw new SandDataServiceError(
       "CLAIM_CONFLICT",
@@ -12027,18 +12379,23 @@ export async function reviewProfileClaim(input: {
     );
   }
 
-  const merge =
-    input.decision === "approved"
-      ? await mergeUnclaimedProfile({
+  const merges = [];
+  if (input.decision === "approved") {
+    for (const sourcePersonId of targetPersonIds) {
+      merges.push(
+        await mergeUnclaimedProfile({
           actor: input.actor,
-          sourcePersonId: targetPersonId,
+          sourcePersonId,
           targetPersonId: subjectPersonId,
           reason: input.reason,
           requestId: input.requestId,
           ipAddress: input.ipAddress,
           now: input.now,
-        })
-      : undefined;
+        }),
+      );
+    }
+  }
+  const merge = merges[0];
   await database.batch([
     database
       .update(workflowJobs)
@@ -12049,6 +12406,9 @@ export async function reviewProfileClaim(input: {
           review: {
             decision: input.decision,
             officialProfileMatched: input.officialProfileMatched,
+            identityVerification: identity
+              ? { status: identity.status, match: identity.match }
+              : undefined,
             reviewedByPersonId: input.actor.personId,
             reason: input.reason,
             reviewedAt: input.now.toISOString(),
@@ -12070,7 +12430,7 @@ export async function reviewProfileClaim(input: {
             .set({ profileClaimStatus: "unclaimed", updatedAt: input.now })
             .where(
               and(
-                eq(people.id, targetPersonId),
+                inArray(people.id, targetPersonIds),
                 eq(people.profileClaimStatus, "claim-pending"),
               ),
             ),
@@ -12086,7 +12446,7 @@ export async function reviewProfileClaim(input: {
       afterHash: stableHash({
         decision: input.decision,
         officialProfileMatched: input.officialProfileMatched,
-        merge,
+        merges,
       }),
       reason: input.reason,
       traceId: input.requestId,
@@ -12094,7 +12454,13 @@ export async function reviewProfileClaim(input: {
       createdAt: input.now,
     }),
   ]);
-  return { jobId: job.id, decision: input.decision, merge };
+  return {
+    jobId: job.id,
+    decision: input.decision,
+    merge,
+    merges,
+    identityVerification: identity,
+  };
 }
 
 export async function processPlayerSourceConnection(

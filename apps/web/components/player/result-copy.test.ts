@@ -19,6 +19,7 @@ import {
   movementChange,
   movementNote,
   NOT_COUNTED,
+  ratingLastPlayed,
   RESULT_STATE_COPY,
   resultModel,
   resultSentence,
@@ -198,7 +199,7 @@ describe("parity with the Player app (word for word)", () => {
       "If the other side confirms it, a win like this moves a player new to Duna from 3.00 to 3.09 (+0.09).",
     );
     expect(NOT_COUNTED.friendly).toBe(
-      "Nothing to your Sand Rating: friendly matches are kept in your history but don’t move it.",
+      "Nothing to your Duna Rating: friendly matches are kept in your history but don’t move it.",
     );
   });
 });
@@ -259,7 +260,7 @@ describe("the result page's model", () => {
   it("confirmed: the rating movement, and history rows say what moved", () => {
     const confirmed = match({
       status: "verified",
-      ratingImpact: "sand-rating",
+      ratingImpact: "duna-rating",
       ratingDelta: 0.06,
       ratingBefore: 4.62,
       ratingAfter: 4.68,
@@ -313,6 +314,30 @@ describe("the result page's model", () => {
       value: 4.3,
       delta: 0.1,
       reliability: 3,
+    });
+  });
+});
+
+describe("ratingLastPlayed", () => {
+  const now = new Date("2026-12-07T00:00:00Z");
+  it("shows nothing without a last result", () => {
+    expect(ratingLastPlayed(undefined, now)).toBeNull();
+    expect(ratingLastPlayed({}, now)).toBeNull();
+  });
+  it("shows the month and year, not inactive under 24 months", () => {
+    expect(
+      ratingLastPlayed({ lastResultAt: "2025-03-15T12:00:00Z" }, now),
+    ).toEqual({
+      text: "Last played Mar 2025",
+      inactive: false,
+    });
+  });
+  it("is inactive at 24 months", () => {
+    expect(
+      ratingLastPlayed({ lastResultAt: "2024-12-07T00:00:00Z" }, now),
+    ).toEqual({
+      text: "Last played Dec 2024",
+      inactive: true,
     });
   });
 });

@@ -11,7 +11,7 @@
  *   person who asked, an approval is a moment (the Outcome mark, a haptic)
  *   that leads straight on to confirming their place, and a decline is said
  *   kindly with a way to other games.
- * - `RequestToJoinSheet`: instead of a dead end when a Sand Rating is
+ * - `RequestToJoinSheet`: instead of a dead end when a Duna Rating is
  *   outside a match's range: one optional note, then the request.
  */
 import { Linking, ScrollView, StyleSheet, View } from "react-native";

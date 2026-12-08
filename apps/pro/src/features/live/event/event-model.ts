@@ -426,7 +426,7 @@ export function correctionWords(
     })),
     notes: [
       ...(preview.ratingWillBeRecomputed
-        ? ["Sand Rating is worked out again for this match."]
+        ? ["Duna Rating is worked out again for this match."]
         : []),
       ...(unchanged ? ["No later match and no pool table changes."] : []),
     ],
@@ -514,7 +514,7 @@ export function correctionDoneWords(answer: CorrectionAnswer): string {
         ]
       : []),
     `${noticeWords(answer.notices)}.`,
-    ...(answer.ratingRecomputed ? ["Sand Rating was worked out again."] : []),
+    ...(answer.ratingRecomputed ? ["Duna Rating was worked out again."] : []),
     ...(answer.predictionsResettled
       ? [`${plural(answer.predictionsResettled, "prediction")} settled again.`]
       : []),
@@ -556,7 +556,7 @@ export function correctionLogRows(
           ? [`${plural(stood, "later match", "later matches")} left to stand`]
           : []),
         `${plural(entry.teamsAffected, "team")} affected`,
-        ...(entry.ratingRecomputed ? ["Sand Rating worked out again"] : []),
+        ...(entry.ratingRecomputed ? ["Duna Rating worked out again"] : []),
         ...(entry.predictionsResettled
           ? [
               `${plural(entry.predictionsResettled, "prediction")} settled again`,

@@ -24,7 +24,7 @@ rating replays remain in force.
 | Procedure                  | Input                                 | Purpose                                                                        |
 | -------------------------- | ------------------------------------- | ------------------------------------------------------------------------------ |
 | `public.searchPlayers`     | `query`, `limit`                      | Public, adult, active player search only                                       |
-| `public.playerProfile`     | `handle`                              | Public identity and current Sand Rating                                        |
+| `public.playerProfile`     | `handle`                              | Public identity and current Duna Rating                                        |
 | `public.playerPerformance` | `handle`                              | Chronological rating history, match evidence, partners, sources, world ranking |
 | `public.worldRankings`     | none                                  | Top 200 official and Duna rankings for men and women                           |
 | `public.ratingLab`         | none                                  | Latest completed walk-forward backtest and model diagnostics                   |
@@ -599,7 +599,7 @@ no-store`, no CORS): `authorization_code` (60 s, single use, hashed) and
 - Only complete doubles teams with four distinct people enter the backtest.
 - Forecasts are immutable pre-match artifacts; do not overwrite them with a
   post-match rating.
-- World ranking points and Sand Rating are separate signals.
+- World ranking points and Duna Rating are separate signals.
 - AI may propose challenger models; it cannot activate parameters or merge
   identities without the existing super-admin gates.
 - Booking/discovery reads may return action URLs. Purchasing, registering,

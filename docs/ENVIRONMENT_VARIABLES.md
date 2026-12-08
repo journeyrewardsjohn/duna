@@ -182,6 +182,7 @@ be mixed in source.
 | `HF_CREDENTIALS`                       | Server/tool secret     | Higgsfield product-media generation credentials                                                               |
 | `HIGGSFIELD_BIN`                       | Tool config            | Optional local Higgsfield CLI path override                                                                   |
 | `HIGGSFIELD_CARD_VIDEO_MODEL`          | HQ server              | Optional video model name for club card backgrounds (default `seedance1_5`); see `docs/product/club-brand.md` |
+| `SERP_API_KEY`                         | Server secret          | Instagram profile lookup on Duna Rating onboarding; without it the handle still saves, with no photo          |
 
 Gateway model selectors (server config, provider-qualified values):
 

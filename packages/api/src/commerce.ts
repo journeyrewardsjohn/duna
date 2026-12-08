@@ -522,7 +522,7 @@ export async function evaluatePickupParticipant(input: {
             inArray(pickupParticipants.status, ["confirmed", "checked-in"]),
           ),
         });
-  // A request to join from outside the Sand Rating range that the owner (or
+  // A request to join from outside the Duna Rating range that the owner (or
   // two confirmed players) approved lets that person in, on a private match
   // too (docs/product/shared-bookings.md, section B).
   const { hasApprovedJoinRequest } =
@@ -578,12 +578,12 @@ export async function evaluatePickupParticipant(input: {
   const reasons: string[] = [];
   if (pickup.ratingMinimum !== null && display < pickup.ratingMinimum) {
     reasons.push(
-      `A ${pickup.ratingMinimum.toFixed(2)} minimum Sand Rating is required.`,
+      `A ${pickup.ratingMinimum.toFixed(2)} minimum Duna Rating is required.`,
     );
   }
   if (pickup.ratingMaximum !== null && display > pickup.ratingMaximum) {
     reasons.push(
-      `A ${pickup.ratingMaximum.toFixed(2)} maximum Sand Rating applies.`,
+      `A ${pickup.ratingMaximum.toFixed(2)} maximum Duna Rating applies.`,
     );
   }
   if (reasons.length > 0 && !approvedToJoin) {

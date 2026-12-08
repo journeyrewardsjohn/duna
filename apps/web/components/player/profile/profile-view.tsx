@@ -1,5 +1,10 @@
-import type { MomentsShelfOutput } from "@duna/api";
-import type { MatchSummary, PersonSummary } from "@duna/core";
+import type { MomentsShelfOutput, RatingOnboardingSubject } from "@duna/api";
+import {
+  competitionLevelLabel,
+  proTourById,
+  type MatchSummary,
+  type PersonSummary,
+} from "@duna/core";
 import {
   Avatar,
   Button,
@@ -10,6 +15,7 @@ import {
   RatingRing,
   assignWalletArt,
   clubSummaryCard,
+  ProBadge,
 } from "@duna/ui/tideline";
 import { AppLink } from "@/components/app-shell/navigation";
 import type { AppSession } from "@/components/app-shell/session-types";
@@ -44,6 +50,7 @@ export function ProfileView({
   matches,
   timeZone,
   shelf,
+  ratingAnswers,
 }: {
   readonly session: AppSession;
   readonly me: PersonSummary;
@@ -53,7 +60,25 @@ export function ProfileView({
   readonly timeZone: string;
   /** The person's medals; absent when the read failed. */
   readonly shelf?: MomentsShelfOutput | null;
+  /** My Duna Rating onboarding answers (no Instagram for a junior). */
+  readonly ratingAnswers?: RatingOnboardingSubject | null;
 }) {
+  const background = ratingAnswers?.level
+    ? [
+        competitionLevelLabel(ratingAnswers.level),
+        ratingAnswers.proTours
+          .map(({ tourId }) => proTourById(tourId)?.shortName)
+          .filter(Boolean)
+          .join(", ") || null,
+        ratingAnswers.collegeName,
+        typeof ratingAnswers.yearsPlaying === "number"
+          ? `${ratingAnswers.yearsPlaying} ${ratingAnswers.yearsPlaying === 1 ? "year" : "years"} playing`
+          : null,
+      ].filter((part): part is string => Boolean(part))
+    : [];
+  const instagram = settings.profile.person.isMinor
+    ? null
+    : ratingAnswers?.instagram;
   const ring = ringProps({ rating: me.rating });
   const provisional = me.rating.confidence === "Provisional";
   const profile = settings.profile;
@@ -75,10 +100,34 @@ export function ProfileView({
           {...(me.avatarUrl ? { src: me.avatarUrl } : {})}
         />
         <div className="pp-head__text">
-          <h1 className="td-display pp-title">{me.displayName}</h1>
+          <h1 className="td-display pp-title pp-title--badged">
+            {me.displayName}
+            <ProBadge rating={me.rating.display} size="lg" />
+          </h1>
           <p className="td-lead">
             @{me.handle}
             {me.homeMarket ? ` · ${me.homeMarket}` : ""}
+          </p>
+          <p className="td-meta">
+            {background.length ? (
+              background.join(" · ")
+            ) : (
+              <AppLink href="/app/onboarding">
+                Answer a few questions to set your starting Duna Rating
+              </AppLink>
+            )}
+            {instagram ? (
+              <>
+                {" · "}
+                <a
+                  href={`https://instagram.com/${instagram.handle}`}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  @{instagram.handle} on Instagram
+                </a>
+              </>
+            ) : null}
           </p>
           <p className="pp-chips">
             <Chip kind="status" tone="neutral">
@@ -103,7 +152,7 @@ export function ProfileView({
       <section aria-labelledby="pp-rating" className="pp-split">
         <Card className="pp-rating">
           <RatingRing
-            label="Sand Rating"
+            label="Duna Rating"
             reliability={ring.reliability}
             size="card"
             value={ring.value}
@@ -111,7 +160,7 @@ export function ProfileView({
           />
           <div className="pp-rating__text">
             <h2 className="pp-h2" id="pp-rating">
-              Sand Rating
+              Duna Rating
             </h2>
             <p className="td-meta">
               {provisional

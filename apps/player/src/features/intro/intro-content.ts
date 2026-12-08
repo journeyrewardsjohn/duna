@@ -80,8 +80,8 @@ export const INTROS: readonly Intro[] = [
   },
   {
     key: "rating",
-    goLabel: "Open Sand Rating",
-    title: "Your Sand Rating",
+    goLabel: "Open Duna Rating",
+    title: "Your Duna Rating",
     lead: "One number for your level, built from confirmed results.",
     points: [
       {
@@ -130,7 +130,7 @@ export const INTROS: readonly Intro[] = [
     points: [
       {
         title: "Your game",
-        body: "Sand Rating, film, health and training in one place.",
+        body: "Duna Rating, film, health and training in one place.",
       },
       {
         title: "Money and clubs",

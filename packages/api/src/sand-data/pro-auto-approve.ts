@@ -33,7 +33,8 @@ export type AutoApprovalBlocker =
   | "no-winner"
   | "invalid-sets"
   | "no-date"
-  | "future-date";
+  | "future-date"
+  | "already-rated";
 
 export interface AutoApprovalParticipant {
   readonly externalPersonId: string;
@@ -256,6 +257,8 @@ export const blockerLabels: Readonly<Record<AutoApprovalBlocker, string>> = {
   "no-winner": "No winner",
   "invalid-sets": "Set scores do not add up",
   "no-date": "No match date",
+  "already-rated":
+    "The same result is already rated (another source or an earlier entry)",
   "future-date": "Dated in the future",
 };
 

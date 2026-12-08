@@ -543,7 +543,7 @@ export function ProLiveStats() {
                         {player?.name ?? stat.name}
                         <span className="site-meta">
                           {player?.rating !== undefined
-                            ? `Sand Rating ${player.rating.toFixed(2)}`
+                            ? `Duna Rating ${player.rating.toFixed(2)}`
                             : team.label}
                         </span>
                       </th>

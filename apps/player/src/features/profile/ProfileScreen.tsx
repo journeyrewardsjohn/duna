@@ -2,15 +2,22 @@
  * The profile, rebuilt for discoverability (owner feedback 28 Nov, point 6:
  * "a ton of functionality, but it's not clear all the things that are in
  * there"). The person first, on a Night Court card: their photo or mark,
- * name, handle, home and Sand Rating, with Edit at the top right. Then four
+ * name, handle, home and Duna Rating, with Edit at the top right. Then four
  * named sections, each with its own brand-ground mark and one line saying
  * what is inside: Your game; Money and clubs; Settings and privacy; Get to
  * know Duna. Everything the old hub reached is still here: profile details
- * and artwork, wallet, predictions, health, Sand Rating and film, your
+ * and artwork, wallet, predictions, health, Duna Rating and film, your
  * organisations, memberships and billing, notifications, data use, the web
  * settings (privacy, language, account) and sign out.
  */
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { demoPlayer } from "@duna/core/demo";
 import {
   Icon,
@@ -23,10 +30,12 @@ import {
   useTheme,
   type GlyphName,
 } from "@duna/ui/native";
+import { ProBadge } from "@duna/ui/native/identity";
 import { report } from "@duna/observability";
 import * as WebBrowser from "expo-web-browser";
 import { useState, type ReactNode } from "react";
 import { dunaWebUrl } from "../../../mobile-api";
+import { ratingLastPlayed } from "../rating/rating-model";
 import { usePlayerRuntime } from "../../../runtime";
 import { ProfileVideoSection } from "../../../video-studio";
 import { BrandBand } from "../../app/BrandBand";
@@ -41,6 +50,13 @@ import {
   SubscriptionsSheet,
 } from "./ProfileSheets";
 import { MedalShelf } from "../moments/MedalShelf";
+import {
+  backgroundLine,
+  instagramUrl,
+  profileInstagram,
+} from "../onboarding/onboarding-model";
+import { PlayingHistorySheet } from "../onboarding/playing-history";
+import { useRatingOnboarding } from "../onboarding/rating-onboarding-context";
 import { PROFILE_SECTIONS, type ProfileSectionKey } from "./profile-sections";
 
 function money(minor: number) {
@@ -92,18 +108,23 @@ function HeroButton({
   icon,
   kind,
   onPress,
+  accessibilityLabel,
+  accessibilityRole = "button",
 }: {
   readonly label: string;
   readonly icon?: GlyphName;
   readonly kind: "primary" | "quiet";
   readonly onPress: () => void;
+  readonly accessibilityLabel?: string;
+  readonly accessibilityRole?: "button" | "link";
 }) {
   const { tokens } = useTheme();
   const haptics = useHaptics();
   const primary = kind === "primary";
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole={accessibilityRole}
       hitSlop={4}
       onPress={() => {
         haptics.confirmed(0);
@@ -155,12 +176,26 @@ export function ProfileScreen() {
     wallet,
   } = runtime;
   const player = dashboard?.player ?? demoPlayer;
+  const lastPlayed = ratingLastPlayed(player.rating);
   const preview = mode === "preview";
   const [sheet, setSheet] = useState<
-    "notifications" | "data" | "subscriptions" | null
+    "notifications" | "data" | "subscriptions" | "history" | null
   >(null);
   const [failure, setFailure] = useState<string | null>(null);
   const detailsDone = settings?.profile.onboardingStatus === "complete";
+  // Duna Rating answers (`player.ratingOnboarding.state`): the background
+  // line and Instagram (never a minor's), and the way back into the flow.
+  const ratingOnboarding = useRatingOnboarding();
+  const ratingSelf = ratingOnboarding?.subjects?.find(
+    (subject) => subject.self,
+  );
+  const playingLine = ratingSelf ? backgroundLine(ratingSelf) : "";
+  const instagram = profileInstagram(ratingSelf);
+  const canAnswer = !preview && Boolean(ratingOnboarding?.subjects?.length);
+  // Find my playing history: the player themself, never a minor.
+  const historyClient = ratingOnboarding?.client;
+  const canFindHistory =
+    !preview && Boolean(historyClient && ratingSelf && !ratingSelf.isMinor);
 
   const openWeb = (anchor: string) =>
     void WebBrowser.openBrowserAsync(`${dunaWebUrl}/app/settings${anchor}`);
@@ -223,9 +258,16 @@ export function ProfileScreen() {
             />
           </View>
           <View style={{ gap: tokens.space["1"] }}>
-            <Title style={{ color: tokens.brand.salt }}>
-              {player.displayName}
-            </Title>
+            <View style={[styles.nameRow, { gap: tokens.space["2"] }]}>
+              <Title style={[styles.shrink, { color: tokens.brand.salt }]}>
+                {player.displayName}
+              </Title>
+              <ProBadge
+                rating={player.rating.display}
+                size="md"
+                testID="profile-pro-badge"
+              />
+            </View>
             <Text
               numberOfLines={1}
               style={{ color: tokens.brand.dune }}
@@ -233,10 +275,19 @@ export function ProfileScreen() {
             >
               {`@${player.handle} · ${player.homeMarket}`}
             </Text>
+            {playingLine ? (
+              <Text
+                style={{ color: tokens.brand.salt }}
+                testID="profile-playing-line"
+                variant="phone-meta"
+              >
+                {playingLine}
+              </Text>
+            ) : null}
           </View>
           <View style={styles.heroFacts}>
             <Pressable
-              accessibilityLabel={`Sand Rating ${player.rating.display.toFixed(2)}. Opens your Sand Rating`}
+              accessibilityLabel={`Duna Rating ${player.rating.display.toFixed(2)}. Opens your Duna Rating`}
               accessibilityRole="button"
               onPress={() => {
                 haptics.confirmed(0);
@@ -255,8 +306,15 @@ export function ProfileScreen() {
                 variant="phone-meta"
                 weight={600}
               >
-                Sand Rating
+                Duna Rating
               </Text>
+              {lastPlayed ? (
+                <Text style={{ color: tokens.brand.dune }} variant="phone-meta">
+                  {lastPlayed.inactive
+                    ? `${lastPlayed.text} · Inactive`
+                    : lastPlayed.text}
+                </Text>
+              ) : null}
             </Pressable>
             <View
               style={[
@@ -295,6 +353,20 @@ export function ProfileScreen() {
               label="Artwork"
               onPress={shell.openArtwork}
             />
+            {instagram ? (
+              <HeroButton
+                accessibilityLabel={`Instagram @${instagram}. Opens Instagram`}
+                accessibilityRole="link"
+                icon="you"
+                kind="quiet"
+                label={`@${instagram}`}
+                onPress={() =>
+                  void Linking.openURL(instagramUrl(instagram)).catch(
+                    () => undefined,
+                  )
+                }
+              />
+            ) : null}
             {!detailsDone ? (
               <HeroButton
                 icon="check"
@@ -324,8 +396,29 @@ export function ProfileScreen() {
               icon="rating"
               onPress={() => shell.open("performance")}
               summary={`${player.rating.display.toFixed(2)} now · what counts`}
-              title="Sand Rating"
+              title="Duna Rating"
             />
+            <Row
+              icon="tournament"
+              onPress={canAnswer ? ratingOnboarding?.open : undefined}
+              summary={
+                preview
+                  ? "Off in this preview build"
+                  : playingLine ||
+                    "Your level, years and where you’ve played set where your Duna Rating starts"
+              }
+              testID="profile-rating-answers"
+              title="Your Duna Rating answers"
+            />
+            {canFindHistory ? (
+              <Row
+                icon="podium"
+                onPress={() => setSheet("history")}
+                summary="Results Duna already has that may be yours"
+                testID="profile-find-history"
+                title="Find my playing history"
+              />
+            ) : null}
             <Row
               icon="level"
               onPress={() => shell.open("insights")}
@@ -516,6 +609,14 @@ export function ProfileScreen() {
         visible={sheet === "notifications"}
       />
       <DataUseSheet onClose={() => setSheet(null)} visible={sheet === "data"} />
+      {canFindHistory && historyClient && ratingSelf ? (
+        <PlayingHistorySheet
+          client={historyClient}
+          onClose={() => setSheet(null)}
+          subject={ratingSelf}
+          visible={sheet === "history"}
+        />
+      ) : null}
     </>
   );
 }
@@ -575,6 +676,8 @@ const styles = StyleSheet.create({
     gap: 6,
     borderWidth: 1,
   },
+  nameRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
+  shrink: { flexShrink: 1 },
   heroFacts: { flexDirection: "row", alignItems: "stretch", gap: 16 },
   fact: { flex: 1, gap: 2, minHeight: 44 },
   factRule: { width: StyleSheet.hairlineWidth },

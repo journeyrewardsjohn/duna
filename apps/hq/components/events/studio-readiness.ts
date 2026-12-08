@@ -96,7 +96,7 @@ function worded(
         };
       case "rating":
         return {
-          words: `${name} limits Sand Rating but the range isn't complete: finish it.`,
+          words: `${name} limits Duna Rating but the range isn't complete: finish it.`,
           fix: go("Finish the range"),
         };
       case "age":

@@ -1,6 +1,6 @@
 /**
  * Improve's root in the Duna Live look (M-LOOK): one Night court surface
- * carrying the Jost title, the player's Sand Rating on glass (the figure
+ * carrying the Jost title, the player's Duna Rating on glass (the figure
  * rising in, what moved it, the last three results, bars that grow on
  * arrival; it rolls when a new result changes it), then a glass door for
  * every other Improve destination with its Tideline icon, one line, and one
@@ -84,11 +84,11 @@ function RatingHero({ selected }: { readonly selected: boolean }) {
   const { model } = useHomeModel();
   const rated = useRatedPlayer();
   const rating = model?.rating;
-  // The same player and the same rule as the Sand Rating's ring.
+  // The same player and the same rule as the Duna Rating's ring.
   const figure = ratingFigure(rated.player?.rating);
   const form = (rating?.form ?? []).slice(0, TREND);
   const label = [
-    "Sand Rating",
+    "Duna Rating",
     figure ?? (rated.loading ? "Loading" : "Not rated yet"),
     rating?.summary,
     form.length
@@ -100,7 +100,7 @@ function RatingHero({ selected }: { readonly selected: boolean }) {
   return (
     <Rise delay={80}>
       <Pressable
-        accessibilityHint="Opens your Sand Rating"
+        accessibilityHint="Opens your Duna Rating"
         accessibilityLabel={label}
         accessibilityRole="button"
         accessibilityState={{ selected }}
@@ -124,12 +124,12 @@ function RatingHero({ selected }: { readonly selected: boolean }) {
                 variant="phone-meta"
                 weight={600}
               >
-                Sand Rating
+                Duna Rating
               </Text>
               {figure ? (
                 <Rise delay={160}>
                   <NumberRoll
-                    label="Sand Rating"
+                    label="Duna Rating"
                     style={{ color: colors["on-sf"] }}
                     value={figure}
                     variant="figure"
@@ -276,7 +276,7 @@ export function ImproveHub({
           <View style={{ gap: tokens.space["1"] }}>
             <Title style={{ color: colors["on-sf"] }}>Improve</Title>
             <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
-              Sand Rating, film, health and training
+              Duna Rating, film, health and training
             </Text>
           </View>
         </Rise>

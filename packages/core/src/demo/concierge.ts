@@ -142,7 +142,7 @@ export const conciergeDemoThreads = [
     participantCount: 1,
     unreadCount: 0,
     minorPresent: false,
-    lastMessagePreview: "Your Sand Rating moved from 3.34 to 3.42.",
+    lastMessagePreview: "Your Duna Rating moved from 3.34 to 3.42.",
     lastMessageAt: "2026-11-24T10:00:00.000Z",
   },
   {

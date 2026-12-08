@@ -55,6 +55,8 @@ const ALLOWED_OUTSIDE = [
   "tideline/outcome/celebration-core",
   // The medal's drawing as data, shared with the web and the share card.
   "tideline/outcome/medal-art",
+  // The Pro badge's shield as data, shared with the web.
+  "tideline/identity/pro-badge-art",
   // The legacy native palette the layout primitives default to (no DOM).
   "mobile",
 ];
@@ -66,6 +68,10 @@ const ALLOWED_OUTSIDE = [
  */
 const PURE_IMPORTS: Record<string, readonly string[]> = {
   "tideline/outcome/medal-art": ["../tokens/tokens"],
+  "tideline/identity/pro-badge-art": [
+    "../../brand/geometry",
+    "../tokens/tokens",
+  ],
 };
 
 describe("native boundary", () => {

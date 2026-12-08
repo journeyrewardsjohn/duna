@@ -112,10 +112,10 @@ export function CasualStart({
     new Set([...teamAIds, ...teamBIds]).size === teamSize * 2;
   const ratingImpact =
     matchType === "competitive" && teamSize === 2
-      ? "This result can move Sand Rating after one player from the other side confirms it."
+      ? "This result can move Duna Rating after one player from the other side confirms it."
       : matchType === "friendly"
-        ? "This stays in everyone’s match history and does not move Sand Rating."
-        : "This competitive result stays in match history. Sand Rating support for this team size is coming.";
+        ? "This stays in everyone’s match history and does not move Duna Rating."
+        : "This competitive result stays in match history. Duna Rating support for this team size is coming.";
 
   const start = useAction(
     async () => {

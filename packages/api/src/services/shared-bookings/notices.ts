@@ -180,7 +180,7 @@ export function sharedNoticeCopy(input: {
     case "join-requested":
       return {
         title: `${text(data.requesterName, "A player")} asked to join your match`,
-        body: `Sand Rating ${text(data.rating)} is outside the match's ${text(data.range)} range. The owner, or two players, can approve.`,
+        body: `Duna Rating ${text(data.rating)} is outside the match's ${text(data.range)} range. The owner, or two players, can approve.`,
       };
     case "join-approved":
       return {
@@ -190,7 +190,7 @@ export function sharedNoticeCopy(input: {
     case "join-declined":
       return {
         title: "Not this match, this time",
-        body: `${text(data.matchTitle, "The match")} is keeping to its Sand Rating range. There are other games near your level.`,
+        body: `${text(data.matchTitle, "The match")} is keeping to its Duna Rating range. There are other games near your level.`,
       };
     case "join-expired":
       return {

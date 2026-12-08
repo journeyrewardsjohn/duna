@@ -3,54 +3,42 @@ import "@/components/player/player.css";
 import type { Metadata } from "next";
 import { getServerCaller } from "@/lib/api";
 import { OnboardingFlow } from "@/components/player/onboarding/onboarding-flow";
-import { loadSettingsPage } from "@/components/player/settings/settings-data";
 import { ReadFailed } from "@/components/player/states";
 
-export const metadata: Metadata = { title: "Set up your profile" };
-export const maxDuration = 300;
+export const metadata: Metadata = { title: "Your starting Duna Rating" };
 
 /**
- * Set up your profile (`/app/onboarding`, P-WEB-1): who it is for, the
- * playing story, then the details. `?claimProfile=handle` starts a claim of
- * an existing unclaimed profile (when it is still claimable).
+ * Duna Rating onboarding (`/app/onboarding`): the few questions that set a
+ * new player's starting Duna Rating. Opens by itself after sign-up (Home
+ * sends a player here while it is not started); every question and the
+ * whole flow can be skipped. `?claimProfile=handle` starts a claim of an
+ * existing unclaimed profile.
  */
 export default async function OnboardingPage({
   searchParams,
 }: {
   readonly searchParams: Promise<{ readonly claimProfile?: string }>;
 }) {
-  const [{ claimProfile }, loaded] = await Promise.all([
-    searchParams,
-    loadSettingsPage(),
-  ]);
-  const head = (
-    <header className="pp-head">
-      <div className="pp-head__text">
-        <h1 className="td-display pp-title">Set up your profile</h1>
-        <p className="td-lead">
-          Three short steps. Each one can wait: you can finish later from
-          Settings.
-        </p>
-      </div>
-    </header>
-  );
-  if (!loaded.ok) {
+  const { claimProfile } = await searchParams;
+  const caller = await getServerCaller();
+  const state = await caller.player.ratingOnboarding
+    .state()
+    .then((value) => ({ ok: true as const, value }))
+    .catch(() => ({ ok: false as const }));
+  if (!state.ok || state.value.subjects.length === 0) {
     return (
-      <div className="pp">
-        {head}
+      <div className="pp pp--narrow">
         <ReadFailed
-          busy={loaded.busy}
-          reference={loaded.reference}
-          what="Setup"
+          busy={false}
+          reference="duna-rating-onboarding"
+          what="Your Duna Rating setup"
         />
       </div>
     );
   }
   let claimHandle: string | undefined;
   if (claimProfile) {
-    const candidate = await (
-      await getServerCaller()
-    ).public
+    const candidate = await caller.public
       .playerProfile({ handle: claimProfile })
       .catch(() => undefined);
     if (
@@ -63,10 +51,14 @@ export default async function OnboardingPage({
   }
   return (
     <div className="pp pp--narrow">
-      {head}
       <OnboardingFlow
         {...(claimHandle ? { claimHandle } : {})}
-        settings={loaded.value.settings}
+        subjects={state.value.subjects}
+        voiceConfigured={Boolean(
+          process.env.LIVEKIT_URL &&
+          process.env.LIVEKIT_API_KEY &&
+          process.env.LIVEKIT_API_SECRET,
+        )}
       />
     </div>
   );

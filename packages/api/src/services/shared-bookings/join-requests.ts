@@ -1,5 +1,5 @@
 /**
- * Requests to join a match from outside its Sand Rating range
+ * Requests to join a match from outside its Duna Rating range
  * (docs/product/shared-bookings.md, section B).
  *
  * - A person outside the range asks, with one optional short note.
@@ -137,7 +137,7 @@ export async function requestToJoinMatch(input: {
   ) {
     throw new SharedBookingError(
       "NOT_AVAILABLE",
-      "Your Sand Rating is inside this match's range, so you can join it directly.",
+      "Your Duna Rating is inside this match's range, so you can join it directly.",
     );
   }
   const note = input.note?.trim().slice(0, JOIN_REQUEST_NOTE_MAX) || null;
@@ -197,7 +197,7 @@ export async function requestToJoinMatch(input: {
     action: "match.join_requested",
     entityType: "match-join-request",
     entityId: created.id,
-    reason: "A player outside the match's Sand Rating range asked to join.",
+    reason: "A player outside the match's Duna Rating range asked to join.",
     traceId: input.traceId,
     ipAddress: input.ipAddress,
     createdAt: input.now,
@@ -209,7 +209,7 @@ export async function requestToJoinMatch(input: {
     pickup,
     confirmed: state.confirmed,
     clientMessageId: created.id,
-    body: `${requesterName} asked to join. Sand Rating ${display.toFixed(1)} is outside this match's ${rangeLabel(pickup)} range.${note ? ` "${note}"` : ""} The owner, or two players, can approve or decline here.`,
+    body: `${requesterName} asked to join. Duna Rating ${display.toFixed(1)} is outside this match's ${rangeLabel(pickup)} range.${note ? ` "${note}"` : ""} The owner, or two players, can approve or decline here.`,
     traceId: input.traceId,
     now: input.now,
   });
@@ -360,8 +360,8 @@ export async function voteOnJoinRequest(input: {
         entityId: request.id,
         reason:
           decision.decidedBy === "owner"
-            ? `The match's owner ${decision.outcome} a request to join from outside the Sand Rating range.`
-            : `Two confirmed players ${decision.outcome} a request to join from outside the Sand Rating range.`,
+            ? `The match's owner ${decision.outcome} a request to join from outside the Duna Rating range.`
+            : `Two confirmed players ${decision.outcome} a request to join from outside the Duna Rating range.`,
         traceId: input.traceId,
         ipAddress: input.ipAddress,
         createdAt: input.now,

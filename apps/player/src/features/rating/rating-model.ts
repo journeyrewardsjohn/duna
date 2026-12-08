@@ -1,12 +1,17 @@
 /**
- * The Sand Rating home's data (M-P4a). Pure; tested.
+ * The Duna Rating home's data (M-P4a). Pure; tested.
  *
  * Brand book section 4: a provisional rating is never a number. It shows
  * an em dash and "N more matches" (the count needs the API: until then the
  * ring shows the em dash alone). Reliability is the engine's confidence:
  * Provisional 1, Developing 2, Reliable and Locked 3.
  */
-import type { MatchSummary, PersonSummary } from "@duna/core";
+import {
+  dunaRatingLastPlayed,
+  isDunaRatingInactive,
+  type MatchSummary,
+  type PersonSummary,
+} from "@duna/core";
 import type { RatingRingProps } from "@duna/ui/native/score";
 
 type Rating = PersonSummary["rating"];
@@ -27,10 +32,10 @@ export function isProvisional(rating: Rating | undefined): boolean {
 }
 
 /**
- * The Sand Rating as it is written everywhere it appears (the Improve hub,
+ * The Duna Rating as it is written everywhere it appears (the Improve hub,
  * this screen's ring, VoiceOver): two decimals, or null while there is no
  * rating to show (none yet, or provisional). One function, so the hub and
- * the Sand Rating can never disagree again (M-P8: the hub read the preview
+ * the Duna Rating can never disagree again (M-P8: the hub read the preview
  * player and showed 4.62 while this screen read no player and showed a
  * dash). Pure.
  */
@@ -69,6 +74,8 @@ export interface Movement {
   readonly won: boolean;
   /** "+0.08", "−0.04", or null when it did not move the rating. */
   readonly change: string | null;
+  /** "+0.12 · 4.31 → 4.43", or null when it did not move the rating. */
+  readonly detail: string | null;
   readonly before?: number;
   readonly after?: number;
   /** Why it did not move: awaiting, disputed, friendly, other formats. */
@@ -78,6 +85,30 @@ export interface Movement {
 function signed(value: number): string {
   const fixed = Math.abs(value).toFixed(2);
   return value >= 0 ? `+${fixed}` : `−${fixed}`;
+}
+
+/** "Reliable · 34 confirmed results": how sure the Duna Rating is. */
+export function ratingSureness(
+  rating: PersonSummary["rating"] | undefined,
+): string | null {
+  if (!rating) return null;
+  const count = rating.ratedMatches;
+  return count === undefined
+    ? rating.confidence
+    : `${rating.confidence} · ${count} confirmed ${count === 1 ? "result" : "results"}`;
+}
+
+/**
+ * "Last played Mar 2023" and whether the profile is inactive (24 months with
+ * no confirmed result). Null without a last result: show nothing.
+ */
+export function ratingLastPlayed(
+  rating: { readonly lastResultAt?: string } | undefined,
+  now: Date = new Date(),
+): { readonly text: string; readonly inactive: boolean } | null {
+  const text = dunaRatingLastPlayed(rating?.lastResultAt);
+  if (!text) return null;
+  return { text, inactive: isDunaRatingInactive(rating?.lastResultAt, now) };
 }
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -115,6 +146,8 @@ export function movements(
                   ? "Friendly: history only"
                   : "History only"
                 : null;
+      const change =
+        rated && match.ratingDelta !== 0 ? signed(match.ratingDelta) : null;
       return {
         matchId: match.id,
         playedAt: match.playedAt,
@@ -122,8 +155,13 @@ export function movements(
           .map((person) => first(person.displayName))
           .join(" / "),
         won: match.winner === mine,
-        change:
-          rated && match.ratingDelta !== 0 ? signed(match.ratingDelta) : null,
+        change,
+        detail:
+          change !== null &&
+          match.ratingBefore !== undefined &&
+          match.ratingAfter !== undefined
+            ? `${change} · ${match.ratingBefore.toFixed(2)} → ${match.ratingAfter.toFixed(2)}`
+            : change,
         ...(match.ratingBefore !== undefined
           ? { before: match.ratingBefore }
           : {}),
@@ -162,6 +200,6 @@ export function trendSummary(points: readonly number[]): string | null {
 }
 
 export const WHAT_COUNTS = [
-  "Competitive two-on-two matches move your Sand Rating once someone on the other side confirms them and everyone in the match has a Duna profile.",
+  "Competitive two-on-two matches move your Duna Rating once someone on the other side confirms them and everyone in the match has a Duna profile.",
   "Friendly matches, other formats and results awaiting confirmation are kept in your history without moving it.",
 ] as const;

@@ -9,7 +9,7 @@
  *     there is never set aside silently: the director chooses per match to
  *     replay it or let it stand, and the apply is refused if the division
  *     moved since the preview.
- * Sand Rating is reversed and re-applied (correcting twice equals
+ * Duna Rating is reversed and re-applied (correcting twice equals
  * correcting once to the final value), predictions are settled again, and
  * each person hears once per correction.
  */
@@ -44,7 +44,7 @@ import {
   createCatalogTestDatabase,
 } from "../../catalog-booking.test-support";
 import type { ApiActor } from "../../context";
-import { rebuildSandRatingProjection } from "../../match-service";
+import { rebuildDunaRatingProjection } from "../../match-service";
 import {
   callerFor,
   key,
@@ -708,7 +708,7 @@ describe("2c. a later match already played or in play", () => {
   });
 });
 
-describe("2d. Sand Rating and predictions follow the corrected result", () => {
+describe("2d. Duna Rating and predictions follow the corrected result", () => {
   const ratingsOf = (teamIds: (string | null)[]) =>
     t.rows<{
       person_id: string;
@@ -742,7 +742,7 @@ describe("2d. Sand Rating and predictions follow the corrected result", () => {
         }),
       ],
     );
-    await rebuildSandRatingProjection({
+    await rebuildDunaRatingProjection({
       actor: staffActor(live.owner, "owner"),
       reason: "Test baseline",
       requestId: "baseline",

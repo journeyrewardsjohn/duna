@@ -549,7 +549,8 @@
     }
 
     .pp-result__change {
-      font: 600 13px/16px var(--td-font-mono);
+      font: 600 13px/16px var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
     }
 
     .pp-match {
@@ -956,5 +957,14 @@
     color: var(--td-text);
     font: var(--td-type-heading-18);
     overflow-wrap: anywhere;
+  }
+}
+
+@layer app {
+  .td .pp-title--badged {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--td-space-3);
   }
 }

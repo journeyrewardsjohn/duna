@@ -119,7 +119,8 @@ are checkable; the essentials:
   the environment's keys, which the owner controls.
 - Product copy never names infrastructure vendors: say "Duna Hosting" and
   "Duna Database", never Vercel or Neon. "Stripe" appears only where Duna Pay
-  explains verification. Required attributions (Mapbox, weather credit) stay.
+  or the ID check on a professional profile claim explains verification.
+  Required attributions (Mapbox, weather credit) stay.
 
 ## Shared implementation rules
 
@@ -144,7 +145,7 @@ are checkable; the essentials:
   status, taxonomy, identity, and metrics as undifferentiated badges.
 - Do not render misleading empty data such as `0/0`, `0–0`, undifferentiated
   `50% / 50%`, or podium treatment before competition has begun.
-- “Sand Rating” is always two words in user-facing copy.
+- “Duna Rating” is always two words in user-facing copy.
 - `pnpm verify:design-system` enforces the contract through per-surface files
   in `scripts/design-contracts/`. Add the paths of a rebuilt screen to that
   file's `migrated` list so the Tideline guard protects them. Legacy styles

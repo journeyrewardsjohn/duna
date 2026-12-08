@@ -399,7 +399,7 @@ cache age and change tracking. SuperAdmin can inspect and change those policies
 in HQ. Official Volleyball World live transport is separate from scraping: its
 WebSocket feed and REST fallback record freshness, latency, and failure state
 in the same control plane. Complete, decisive, mapped matches still require an
-explicit approval before entering the chronological Duna Sand Rating projection.
+explicit approval before entering the chronological Duna Rating projection.
 
 AVP professional coverage has two five-minute refreshes: the tournament feed
 and the AVP League page. The League import uses Firecrawl to wait for the

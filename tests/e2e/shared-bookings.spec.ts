@@ -694,15 +694,15 @@ test.describe(BOTH_WIDTHS, () => {
       .click();
 
     // A range the wrong way round is said, and nothing is created.
-    const lowest = step.getByRole("textbox", { name: "Lowest Sand Rating" });
-    const highest = step.getByRole("textbox", { name: "Highest Sand Rating" });
+    const lowest = step.getByRole("textbox", { name: "Lowest Duna Rating" });
+    const highest = step.getByRole("textbox", { name: "Highest Duna Rating" });
     await lowest.fill("4.5");
     await highest.fill("3.0");
     const create = review.getByTestId("court-pay");
     await expect(create).toHaveText("Create the open match");
     await (await inSheet(create)).click();
     await expect(review.getByRole("alert")).toHaveText(
-      "Put the lowest Sand Rating first",
+      "Put the lowest Duna Rating first",
     );
     await expect(page).toHaveURL(/\/app\/venues\//);
     await lowest.fill("3.0");
@@ -755,7 +755,7 @@ test.describe(BOTH_WIDTHS, () => {
     });
     const card = thread.getByTestId("join-request");
     await expect(card).toContainText("Leo Marin");
-    await expect(card).toContainText("Sand Rating 2.4");
+    await expect(card).toContainText("Duna Rating 2.4");
     await expect(card).toContainText("Played up all summer");
     // The card follows the message that announced the request.
     const order = await thread.evaluate((log) =>

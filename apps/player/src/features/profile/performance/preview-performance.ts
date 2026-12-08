@@ -77,7 +77,7 @@ const previewRatings = new Map(
   demoPeople.map((person) => [person.id, person.rating.display] as const),
 );
 
-/** A demo person's Sand Rating, for a card that has no profile for them. */
+/** A demo person's Duna Rating, for a card that has no profile for them. */
 export function previewRatingOf(personId: string): number | undefined {
   return previewRatings.get(personId);
 }

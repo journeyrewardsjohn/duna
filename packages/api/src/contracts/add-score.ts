@@ -235,7 +235,7 @@ export const addScoreReadResultSchema = z.discriminatedUnion("state", [
 ]);
 export type AddScoreReadResult = z.infer<typeof addScoreReadResultSchema>;
 
-/** Why a result would or would not move a Sand Rating. */
+/** Why a result would or would not move a Duna Rating. */
 export const addScoreCountsReasonSchema = z.enum([
   "competitive-doubles",
   "friendly",
@@ -248,7 +248,7 @@ export const addScorePreviewSchema = z.object({
     you: z.number().int().nonnegative(),
     them: z.number().int().nonnegative(),
   }),
-  /** Only competitive two-on-two matches move a Sand Rating. */
+  /** Only competitive two-on-two matches move a Duna Rating. */
   counts: z.boolean(),
   reason: addScoreCountsReasonSchema,
   /**
@@ -262,7 +262,7 @@ export const addScorePreviewSchema = z.object({
       /** The engine's figure after this one result, if confirmed. */
       afterThisMatch: z.number(),
       change: z.number(),
-      /** Confirmed matches before a Sand Rating shows (this one included). */
+      /** Confirmed matches before a Duna Rating shows (this one included). */
       matchesUntilShown: z.number().int().positive(),
     })
     .optional(),

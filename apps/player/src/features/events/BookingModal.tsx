@@ -121,7 +121,7 @@ export function BookingModal({
   const billing = useBillingAddressStep();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  // A join refused for Sand Rating that the server says may be asked for:
+  // A join refused for Duna Rating that the server says may be asked for:
   // "Request to join" stands where the error would (SPLIT).
   const [joinRefusal, setJoinRefusal] = useState<string>();
   const [requestOpen, setRequestOpen] = useState(false);
@@ -814,7 +814,7 @@ export function BookingModal({
                         </Text>
                         {selectedEvent.ratingRange && (
                           <Text style={styles.hostedReviewMeta}>
-                            Sand Rating{" "}
+                            Duna Rating{" "}
                             {selectedEvent.ratingRange[0].toFixed(2)}–
                             {selectedEvent.ratingRange[1].toFixed(2)}
                           </Text>

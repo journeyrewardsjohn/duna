@@ -1,7 +1,14 @@
 import "../pages.css";
 
 import type { PublicWorldRankings } from "@duna/api";
-import { Icon, SectionHeadline, Surface } from "@duna/ui/tideline";
+import { dunaRatingLastPlayed } from "@duna/core/volleyball/duna-rating";
+import {
+  Icon,
+  ProBadge,
+  SectionHeadline,
+  StatusChip,
+  Surface,
+} from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { ArrowLink, LinkButton } from "@/components/site/link-button";
@@ -13,9 +20,9 @@ import { countryName } from "@/lib/country-flag";
 import { absolutePublicUrl, serializeJsonLd } from "@/lib/pro-seo";
 
 export const metadata: Metadata = {
-  title: "Beach volleyball world and Sand Rating rankings",
+  title: "Beach volleyball world and Duna Rating rankings",
   description:
-    "Explore the top 200 men's and women's beach volleyball players by official world ranking and Duna Sand Rating, with verified player profiles and match evidence.",
+    "Explore the top 200 men's and women's beach volleyball players by official world ranking and Duna Rating, with verified player profiles and match evidence.",
   alternates: {
     canonical: "/rankings",
     types: { "text/markdown": "/rankings.md" },
@@ -23,7 +30,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Beach volleyball player rankings · Duna",
     description:
-      "Official world tour points and Duna's evidence-based Sand Rating in one player index.",
+      "Official world tour points and Duna's evidence-based Duna Rating in one player index.",
     type: "website",
     url: "/rankings",
     siteName: "Duna",
@@ -32,7 +39,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Beach volleyball player rankings · Duna",
     description:
-      "Official world tour points and Duna's evidence-based Sand Rating in one player index.",
+      "Official world tour points and Duna's evidence-based Duna Rating in one player index.",
   },
 };
 
@@ -110,7 +117,7 @@ export default async function RankingsPage({
     : filteredDunaRows.slice(0, 25);
   const profilePages = activeRows.filter((row) => row.publicPath).length;
   const sandRated = activeRows.filter(
-    (row) => typeof row.sandRating === "number",
+    (row) => typeof row.dunaRating === "number",
   ).length;
   const selectedCountryName = country
     ? (countryName(country) ?? country)
@@ -142,7 +149,7 @@ export default async function RankingsPage({
         "@type": "CollectionPage",
         "@id": `${absolutePublicUrl("/rankings")}#page`,
         url: absolutePublicUrl(rankingHref(view, gender, country)),
-        name: `${gender === "men" ? "Men's" : "Women's"} beach volleyball ${view === "world" ? "world rankings" : "Sand Rating rankings"}`,
+        name: `${gender === "men" ? "Men's" : "Women's"} beach volleyball ${view === "world" ? "world rankings" : "Duna Rating rankings"}`,
         description: metadata.description,
         mainEntity: { "@id": `${absolutePublicUrl("/rankings")}#list` },
       },
@@ -170,18 +177,18 @@ export default async function RankingsPage({
         "@type": "Dataset",
         name: "Duna beach volleyball ranking index",
         description:
-          "A connected snapshot of official world tour points and Duna Sand Rating evidence.",
+          "A connected snapshot of official world tour points and Duna Rating evidence.",
         creator: { "@type": "Organization", name: "Duna" },
         dateModified: rankings?.latestDates[gender],
         measurementTechnique:
           view === "world"
             ? "Official governing tour ranking points"
-            : "Duna Sand Rating methodology",
+            : "Duna Rating methodology",
       },
     ],
   };
 
-  const lens = view === "world" ? "World ranking" : "Sand Rating";
+  const lens = view === "world" ? "World ranking" : "Duna Rating";
   const shown = Math.min(showAll ? activeRows.length : 25, activeRows.length);
   return (
     <main className="site-page-main" id="main" tabIndex={-1}>
@@ -191,7 +198,7 @@ export default async function RankingsPage({
       />
       <PageHero
         id="rankings-title"
-        lead="Official tour points show who has earned position. Sand Rating estimates current playing strength from approved results. Read both, then open the matches behind each player."
+        lead="Official tour points show who has earned position. Duna Rating estimates current playing strength from approved results. Read both, then open the matches behind each player."
         title="The players shaping beach volleyball now."
       />
 
@@ -214,7 +221,7 @@ export default async function RankingsPage({
               href={rankingHref("duna", gender, country)}
               scroll={false}
             >
-              Sand Rating
+              Duna Rating
             </Link>
           </nav>
           <nav aria-label="Gender category" className="site-seglinks">
@@ -267,7 +274,7 @@ export default async function RankingsPage({
           </h2>
           <p className="site-meta td-num">
             Showing {shown} of {activeRows.length} players. {profilePages} with
-            a player page, {sandRated} with a Sand Rating.{" "}
+            a player page, {sandRated} with a Duna Rating.{" "}
             {view === "world"
               ? rankings?.latestDates[gender]
                 ? `Tour snapshot ${rankings.latestDates[gender]}.`
@@ -285,7 +292,9 @@ export default async function RankingsPage({
                     row={row}
                   >
                     <span className="site-rank__who">
-                      <b>{row.displayName}</b>
+                      <b>
+                        {row.displayName} <ProBadge rating={row.dunaRating} />
+                      </b>
                       <small className="td-num">
                         {row.countryCode
                           ? `${row.countryCode.toUpperCase()}, `
@@ -294,9 +303,9 @@ export default async function RankingsPage({
                       </small>
                     </span>
                     <span className="site-rank__fig">
-                      <small>Sand Rating</small>
+                      <small>Duna Rating</small>
                       <span className="td-num">
-                        {row.sandRating?.toFixed(2) ?? "Not rated"}
+                        {row.dunaRating?.toFixed(2) ?? "Not rated"}
                       </span>
                     </span>
                     <Movement value={movement(row)} />
@@ -305,18 +314,26 @@ export default async function RankingsPage({
               : visibleDunaRows.map((row) => (
                   <RankingRow key={row.personId} row={row}>
                     <span className="site-rank__who">
-                      <b>{row.displayName}</b>
+                      <b>
+                        {row.displayName} <ProBadge rating={row.dunaRating} />
+                      </b>
                       <small className="td-num">
                         {row.countryCode
                           ? `${row.countryCode.toUpperCase()}, `
                           : ""}
                         {row.ratedMatches} rated matches, {row.confidence}
                       </small>
+                      {row.inactive && row.lastResultAt ? (
+                        <small className="td-num">
+                          <StatusChip>Inactive</StatusChip>{" "}
+                          {dunaRatingLastPlayed(row.lastResultAt)}
+                        </small>
+                      ) : null}
                     </span>
                     <span className="site-rank__fig">
-                      <small>Sand Rating</small>
+                      <small>Duna Rating</small>
                       <span className="td-num">
-                        {row.sandRating.toFixed(2)}
+                        {row.dunaRating.toFixed(2)}
                       </span>
                     </span>
                     <span className="site-rank__move td-num">
@@ -364,13 +381,13 @@ export default async function RankingsPage({
               eligibility and expiration rules. Duna preserves that snapshot.
             </p>
             <p className="site-lead">
-              Sand Rating uses approved outcomes, opponent strength, partner
+              Duna Rating uses approved outcomes, opponent strength, partner
               composition, score margin, uncertainty and evidence quality to
               estimate the form a player brings to the next match.
             </p>
             <div className="site-actions">
               <LinkButton href={siteLinks.ratingMethod} variant="secondary">
-                How Sand Rating works
+                How Duna Rating works
               </LinkButton>
             </div>
           </div>

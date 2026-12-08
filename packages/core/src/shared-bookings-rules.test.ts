@@ -37,7 +37,7 @@ describe("the public rules", () => {
     expect(custom).toContain("still not full 2 hours before the start");
   });
 
-  it("cover every part of the rule set and write Sand Rating as two words", () => {
+  it("cover every part of the rule set and write Duna Rating as two words", () => {
     expect(sharedBookingRules().map((section) => section.id)).toEqual([
       "shared-payment",
       "reminders",
@@ -46,7 +46,7 @@ describe("the public rules", () => {
       "join-requests",
       "open-matches",
     ]);
-    expect(sharedBookingRulesKnowledge()).toContain("Sand Rating");
-    expect(sharedBookingRulesKnowledge()).not.toMatch(/SandRating|sand rating/);
+    expect(sharedBookingRulesKnowledge()).toContain("Duna Rating");
+    expect(sharedBookingRulesKnowledge()).not.toMatch(/DunaRating|duna rating/);
   });
 });

@@ -17,7 +17,7 @@
  *     play").
  *
  * `applyCorrection` carries those choices and the hash of the reviewed
- * preview; it is refused if the division moved since. Sand Rating and
+ * preview; it is refused if the division moved since. Duna Rating and
  * predictions follow the corrected result. Everyone affected gets one
  * notice per correction.
  */
@@ -442,7 +442,7 @@ function describePlan(plan: Plan) {
         ...(entry.expectedTeamBId ? { teamBId: entry.expectedTeamBId } : {}),
       }),
     })),
-    /** Sand Rating moved on the earlier result: it is reversed and re-applied. */
+    /** Duna Rating moved on the earlier result: it is reversed and re-applied. */
     ratingWillBeRecomputed: plan.match.ratingApplied === true,
     resultsConfirmed: Boolean(plan.event.resultsConfirmedAt),
     canApply: plan.needsChoice.length === 0 && !plan.event.resultsConfirmedAt,
@@ -581,7 +581,7 @@ export interface AppliedCorrection {
 
 /**
  * Apply the reviewed correction: the result, the choices, the re-seating,
- * Sand Rating, predictions and one notice per person. Refused if the
+ * Duna Rating, predictions and one notice per person. Refused if the
  * division moved since the preview, if a later match still needs a choice,
  * or once the results are confirmed (reopen them first).
  */

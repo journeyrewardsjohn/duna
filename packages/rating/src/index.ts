@@ -24,6 +24,11 @@ export interface RatingPlayerInput {
 
 export interface RatingExplanation {
   readonly expectedWinProbability: number;
+  /**
+   * What the ratings expected, in the same units as `actualResult`: the
+   * win probability and the expected closeness, weighted like the result.
+   */
+  readonly expectedResult: number;
   readonly actualResult: number;
   readonly pointShare: number;
   readonly marginMultiplier: number;
@@ -35,6 +40,8 @@ export interface RatingExplanation {
   readonly appliedMuDelta: number;
   readonly displayDelta: number;
   readonly cappedByWeeklyGain: boolean;
+  /** How far the player's own uncertainty scaled this match's movement. */
+  readonly uncertaintyWeight: number;
 }
 
 export interface RatingUpdate {
@@ -53,9 +60,30 @@ export interface MatchRatingResult {
 
 export interface RatingConfig {
   readonly weakLinkAlpha: number;
+  /** Movement for a player at the reference uncertainty. */
   readonly baseK: number;
+  /** A player at this phi moves exactly baseK; movement scales with phi². */
+  readonly referencePhi: number;
+  readonly minimumUncertaintyWeight: number;
+  readonly maximumUncertaintyWeight: number;
   readonly weeklyDisplayGainCap: number;
+  /** The weekly gain cap applies only once phi has settled to this. */
+  readonly settledPhi: number;
+  readonly minimumPhi: number;
   readonly repeatOpponentWindowDays: number;
+  /** Share of the result that is the win itself; the rest is the point share. */
+  readonly winWeight: number;
+  /**
+   * How much a lopsided score adds to a match's movement: the multiplier is
+   * 1 + this × the point margin (twice the point share's distance from half).
+   */
+  readonly marginWeight: number;
+  /**
+   * Expected point share above one half per display point of rating gap
+   * between the teams, so a result is compared with an expectation in its
+   * own units.
+   */
+  readonly expectedPointShareSlope: number;
 }
 
 export interface RatingPrediction {
@@ -87,9 +115,22 @@ export interface ExternalRatingPrior {
 
 export const defaultRatingConfig: RatingConfig = {
   weakLinkAlpha: 0.62,
-  baseK: 42,
+  baseK: 56,
+  referencePhi: 100,
+  minimumUncertaintyWeight: 0.5,
+  maximumUncertaintyWeight: 3,
   weeklyDisplayGainCap: 0.35,
+  settledPhi: 130,
+  minimumPhi: 45,
   repeatOpponentWindowDays: 30,
+  // Half the result is the win, half the share of points won, compared
+  // with an expectation in the same units: the win probability and the
+  // point share teams this far apart usually take (fitted on settled
+  // professional results: about 0.09 per display point of gap). Tuned on
+  // the walk-forward backtest (docs/product/duna-rating.md).
+  winWeight: 0.5,
+  marginWeight: 1.5,
+  expectedPointShareSlope: 0.09,
 };
 
 const DISPLAY_MIN = 1;
@@ -121,6 +162,9 @@ export function displayFromMu(mu: number): number {
     2,
   );
 }
+
+/** Glicko's scale factor: ln(10) / 400. */
+const GLICKO_Q = Math.log(10) / 400;
 
 export function confidenceFromPhi(phi: number): RatingConfidence {
   if (phi > 220) return "Provisional";
@@ -161,7 +205,24 @@ function teamStrength(
     throw new Error("weakLinkAlpha must be greater than 0.5 and below 1");
   }
   const [first, second] = team;
-  const firstIsWeaker = first.state.mu <= second.state.mu;
+  const synergyMu =
+    ((first.partnershipSynergyMu ?? 0) + (second.partnershipSynergyMu ?? 0)) /
+    2;
+  if (first.state.mu === second.state.mu) {
+    // Equal partners share the result equally, whichever is listed first:
+    // nothing about a rating may depend on listing order.
+    const spread = weakLinkAlpha ** 2 + (1 - weakLinkAlpha) ** 2;
+    return {
+      mu: round(first.state.mu + synergyMu),
+      phi: round(
+        Math.sqrt(
+          ((first.state.phi ** 2 + second.state.phi ** 2) / 2) * spread,
+        ),
+      ),
+      responsibility: [0.5, 0.5],
+    };
+  }
+  const firstIsWeaker = first.state.mu < second.state.mu;
   const weak = firstIsWeaker ? first : second;
   const strong = firstIsWeaker ? second : first;
   const synergy =
@@ -197,7 +258,13 @@ function expectedScore(
   return 1 / (1 + 10 ** ((-g(opponentPhi) * (teamMu - opponentMu)) / 400));
 }
 
-function deriveResult(setScores: readonly SetScore[]): {
+function deriveResult(
+  setScores: readonly SetScore[],
+  config: Pick<
+    RatingConfig,
+    "winWeight" | "marginWeight"
+  > = defaultRatingConfig,
+): {
   readonly winnerA: boolean;
   readonly actualA: number;
   readonly pointShareA: number;
@@ -233,8 +300,12 @@ function deriveResult(setScores: readonly SetScore[]): {
   const winnerA = setsA > setsB;
   const binary = winnerA ? 1 : 0;
   const marginSignal = clamp((pointShareA - 0.5) * 2, -1, 1);
-  const actualA = clamp(binary * 0.8 + (0.5 + marginSignal / 2) * 0.2, 0, 1);
-  const marginMultiplier = 1 + Math.min(0.35, Math.abs(marginSignal) * 0.35);
+  const actualA = clamp(
+    binary * config.winWeight + pointShareA * (1 - config.winWeight),
+    0,
+    1,
+  );
+  const marginMultiplier = 1 + Math.abs(marginSignal) * config.marginWeight;
   return {
     winnerA,
     actualA: round(actualA),
@@ -243,14 +314,38 @@ function deriveResult(setScores: readonly SetScore[]): {
   };
 }
 
+/**
+ * The expected result in the units of the actual one: the win weighted by
+ * the win probability, and the point share teams this far apart usually
+ * take (half when even, more for the stronger team the wider the gap).
+ */
+export function expectedResult(input: {
+  readonly winProbability: number;
+  /** Team strength minus opponent strength, in display points. */
+  readonly ratingGap: number;
+  readonly config?: Partial<RatingConfig>;
+}): number {
+  const config = { ...defaultRatingConfig, ...input.config };
+  const pointShare = clamp(
+    0.5 + config.expectedPointShareSlope * input.ratingGap,
+    0.05,
+    0.95,
+  );
+  return (
+    input.winProbability * config.winWeight +
+    pointShare * (1 - config.winWeight)
+  );
+}
+
 export function performanceEvidenceFromSetScores(
   setScores: readonly SetScore[],
+  config?: Partial<RatingConfig>,
 ): {
   readonly actualTeamA: number;
   readonly pointShareTeamA: number;
   readonly marginMultiplier: number;
 } {
-  const result = deriveResult(setScores);
+  const result = deriveResult(setScores, { ...defaultRatingConfig, ...config });
   return {
     actualTeamA: result.actualA,
     pointShareTeamA: result.pointShareA,
@@ -258,10 +353,27 @@ export function performanceEvidenceFromSetScores(
   };
 }
 
-function nextPhi(phi: number, ratedMatches: number): number {
-  const contraction =
-    ratedMatches < 10 ? 0.9 : ratedMatches < 30 ? 0.94 : 0.975;
-  return round(clamp(phi * contraction, 35, 350), 4);
+/**
+ * Glicko's information update: one result shrinks uncertainty by how much a
+ * match between these strengths can tell us, so early matches settle a
+ * rating quickly and later ones refine it.
+ */
+function nextPhi(input: {
+  readonly phi: number;
+  readonly opponentPhi: number;
+  readonly expected: number;
+  readonly evidenceWeight: number;
+  readonly minimumPhi: number;
+}): number {
+  const gOpponent = g(input.opponentPhi);
+  const information =
+    GLICKO_Q ** 2 *
+    gOpponent ** 2 *
+    input.expected *
+    (1 - input.expected) *
+    clamp(input.evidenceWeight, 0, 1);
+  const precision = 1 / input.phi ** 2 + information;
+  return round(clamp(1 / Math.sqrt(precision), input.minimumPhi, 350), 4);
 }
 
 function applyPlayerUpdate(input: {
@@ -269,28 +381,50 @@ function applyPlayerUpdate(input: {
   readonly responsibilityWeight: number;
   readonly teamDeltaMu: number;
   readonly expectedWinProbability: number;
+  readonly expectedResult: number;
   readonly actualResult: number;
   readonly pointShare: number;
   readonly marginMultiplier: number;
   readonly verificationWeight: number;
   readonly repeatOpponentWeight: number;
+  readonly opponentPhi: number;
   readonly config: RatingConfig;
 }): RatingUpdate {
   const before = input.player.state;
   const normalizedResponsibility = input.responsibilityWeight * 2;
-  const rawMuDelta = input.teamDeltaMu * normalizedResponsibility;
-  const rawDisplayDelta = rawMuDelta / MU_PER_DISPLAY_POINT;
-  const remainingPositiveGain = Math.max(
-    0,
-    input.config.weeklyDisplayGainCap - before.weeklyPositiveDisplayGain,
+  const uncertaintyWeight = clamp(
+    (before.phi / input.config.referencePhi) ** 2,
+    input.config.minimumUncertaintyWeight,
+    input.config.maximumUncertaintyWeight,
   );
+  const rawMuDelta =
+    input.teamDeltaMu * normalizedResponsibility * uncertaintyWeight;
+  const rawDisplayDelta = rawMuDelta / MU_PER_DISPLAY_POINT;
+  // A provisional rating is still finding its level: only a settled one is
+  // held to the weekly gain cap.
+  const capped = before.phi <= input.config.settledPhi;
+  const remainingPositiveGain = capped
+    ? Math.max(
+        0,
+        input.config.weeklyDisplayGainCap - before.weeklyPositiveDisplayGain,
+      )
+    : Infinity;
   const appliedDisplayDelta =
     rawDisplayDelta > 0
       ? Math.min(rawDisplayDelta, remainingPositiveGain)
       : rawDisplayDelta;
-  const appliedMuDelta = appliedDisplayDelta * MU_PER_DISPLAY_POINT;
-  const mu = round(before.mu + appliedMuDelta, 5);
-  const phi = nextPhi(before.phi, before.ratedMatches);
+  const mu = round(before.mu + appliedDisplayDelta * MU_PER_DISPLAY_POINT, 5);
+  const appliedMuDelta = mu - before.mu;
+  const phi =
+    input.verificationWeight * input.repeatOpponentWeight > 0
+      ? nextPhi({
+          phi: before.phi,
+          opponentPhi: input.opponentPhi,
+          expected: input.expectedWinProbability,
+          evidenceWeight: input.verificationWeight * input.repeatOpponentWeight,
+          minimumPhi: input.config.minimumPhi,
+        })
+      : before.phi;
   const display = displayFromMu(mu);
   const displayDelta = round(display - before.display, 2);
   const after: RatingState = {
@@ -311,6 +445,7 @@ function applyPlayerUpdate(input: {
     after,
     explanation: {
       expectedWinProbability: round(input.expectedWinProbability, 5),
+      expectedResult: round(input.expectedResult, 5),
       actualResult: round(input.actualResult, 5),
       pointShare: round(input.pointShare, 5),
       marginMultiplier: round(input.marginMultiplier, 5),
@@ -323,6 +458,7 @@ function applyPlayerUpdate(input: {
       displayDelta,
       cappedByWeeklyGain:
         rawDisplayDelta > 0 && appliedDisplayDelta < rawDisplayDelta,
+      uncertaintyWeight: round(uncertaintyWeight, 5),
     },
   };
 }
@@ -351,41 +487,45 @@ export function rateDoublesPerformance(input: {
     throw new Error("Match performance values are outside their valid range");
   }
   const config = { ...defaultRatingConfig, ...input.config };
-  const strengthA = teamStrength(input.teamA, config.weakLinkAlpha);
-  const strengthB = teamStrength(input.teamB, config.weakLinkAlpha);
+  const { teamA, teamB } = input;
+  const strengthA = teamStrength(teamA, config.weakLinkAlpha);
+  const strengthB = teamStrength(teamB, config.weakLinkAlpha);
   const expectedA = expectedScore(strengthA.mu, strengthB.mu, strengthB.phi);
   const meetingNumber = (input.previousPairMeetingsInWindow ?? 0) + 1;
   const repeatOpponentWeight =
     input.repeatOpponentWeight ?? 1 / Math.sqrt(meetingNumber);
-  const uncertaintyMultiplier = clamp(
-    (strengthA.phi + strengthB.phi) / 300,
-    0.55,
-    1.75,
-  );
+  const expectedResultA = expectedResult({
+    winProbability: expectedA,
+    ratingGap: (strengthA.mu - strengthB.mu) / MU_PER_DISPLAY_POINT,
+    config,
+  });
   const teamDeltaMu =
     config.baseK *
-    uncertaintyMultiplier *
-    (input.actualTeamA - expectedA) *
+    (input.actualTeamA - expectedResultA) *
     input.marginMultiplier *
     input.verificationWeight *
     repeatOpponentWeight;
 
   const commonA = {
     expectedWinProbability: expectedA,
+    expectedResult: expectedResultA,
     actualResult: input.actualTeamA,
     pointShare: input.pointShareTeamA,
     marginMultiplier: input.marginMultiplier,
     verificationWeight: input.verificationWeight,
     repeatOpponentWeight,
+    opponentPhi: strengthB.phi,
     config,
   };
   const commonB = {
     expectedWinProbability: 1 - expectedA,
+    expectedResult: 1 - expectedResultA,
     actualResult: 1 - input.actualTeamA,
     pointShare: 1 - input.pointShareTeamA,
     marginMultiplier: input.marginMultiplier,
     verificationWeight: input.verificationWeight,
     repeatOpponentWeight,
+    opponentPhi: strengthA.phi,
     config,
   };
   return {
@@ -394,25 +534,25 @@ export function rateDoublesPerformance(input: {
     teamStrengthB: strengthB.mu,
     updates: [
       applyPlayerUpdate({
-        player: input.teamA[0],
+        player: teamA[0],
         responsibilityWeight: strengthA.responsibility[0],
         teamDeltaMu,
         ...commonA,
       }),
       applyPlayerUpdate({
-        player: input.teamA[1],
+        player: teamA[1],
         responsibilityWeight: strengthA.responsibility[1],
         teamDeltaMu,
         ...commonA,
       }),
       applyPlayerUpdate({
-        player: input.teamB[0],
+        player: teamB[0],
         responsibilityWeight: strengthB.responsibility[0],
         teamDeltaMu: -teamDeltaMu,
         ...commonB,
       }),
       applyPlayerUpdate({
-        player: input.teamB[1],
+        player: teamB[1],
         responsibilityWeight: strengthB.responsibility[1],
         teamDeltaMu: -teamDeltaMu,
         ...commonB,
@@ -429,7 +569,10 @@ export function rateDoublesMatch(input: {
   readonly previousPairMeetingsInWindow?: number;
   readonly config?: Partial<RatingConfig>;
 }): MatchRatingResult {
-  const result = deriveResult(input.setScores);
+  const result = deriveResult(input.setScores, {
+    ...defaultRatingConfig,
+    ...input.config,
+  });
   return rateDoublesPerformance({
     teamA: input.teamA,
     teamB: input.teamB,
@@ -446,25 +589,8 @@ export function resetWeeklyGain(state: RatingState): RatingState {
   return { ...state, weeklyPositiveDisplayGain: 0 };
 }
 
-export function warmStartFromDiscipline(input: {
-  readonly playerId: string;
-  readonly source: RatingState;
-  readonly correlation: number;
-}): RatingState {
-  const correlation = clamp(input.correlation, 0, 1);
-  const mu =
-    RECREATIONAL_ANCHOR_MU +
-    (input.source.mu - RECREATIONAL_ANCHOR_MU) * correlation;
-  const phi = clamp(
-    input.source.phi + (1 - correlation) * 160,
-    input.source.phi,
-    350,
-  );
-  return createInitialRating({ playerId: input.playerId, mu, phi });
-}
-
 /**
- * Converts a public 1–8 Sand Rating into the internal mean. External ratings
+ * Converts a public 1–8 Duna Rating into the internal mean. External ratings
  * are always treated as priors; imported match evidence remains authoritative.
  */
 export function muFromDisplay(display: number): number {
@@ -517,37 +643,10 @@ export function blendExternalPrior(input: {
   };
 }
 
-/**
- * Produces a conservative initial prior for professional imports. World rank
- * is deliberately not added to the canonical rating; it is a separate badge.
- */
-export function professionalSeed(input: {
-  readonly playerId: string;
-  readonly source: "bvbinfo" | "fivb";
-  readonly seed?: number;
-  readonly finish?: number;
-}): RatingState {
-  const seedSignal =
-    input.seed && input.seed > 0 ? clamp((65 - input.seed) / 64, 0, 1) : 0.35;
-  const finishSignal =
-    input.finish && input.finish > 0
-      ? clamp((65 - input.finish) / 64, 0, 1)
-      : 0.35;
-  const sourceFloor = input.source === "fivb" ? 6.2 : 5.7;
-  const display = clamp(
-    sourceFloor + seedSignal * 0.45 + finishSignal * 0.55,
-    5.5,
-    7.65,
-  );
-  return createInitialRating({
-    playerId: input.playerId,
-    mu: muFromDisplay(display),
-    phi: 210,
-  });
-}
+export * from "./levels";
 
 /**
- * A display-only signal used alongside a player's Sand Rating. It never
+ * A display-only signal used alongside a player's Duna Rating. It never
  * mutates rating state and therefore cannot double-count professional form.
  */
 export function worldRankingSignal(rank: number): number {
@@ -632,3 +731,5 @@ export function evaluatePredictions(
 }
 
 export * from "./backtest";
+export * from "./ageing";
+export * from "./pro-experience";

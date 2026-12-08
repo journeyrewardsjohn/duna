@@ -64,7 +64,7 @@ export function LiveScore({
             {live
               ? "The score updates by itself as points are called."
               : "Play has finished on this match."}{" "}
-            A Sand Rating moves only after both sides confirm the result.
+            A Duna Rating moves only after both sides confirm the result.
           </p>
           {canShare ? (
             <div className="site-actions">

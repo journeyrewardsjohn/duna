@@ -166,7 +166,7 @@ describe("the words", () => {
     });
     expect(matchSides(history[0]!, "nobody").opponent).toBe("Main Beach match");
     expect(matchSentence(history[1]!, "me")).toBe(
-      "Lost versus Dee Chen / Eli Park. 19 to 21, 17 to 21. Sand Rating −0.06",
+      "Lost versus Dee Chen / Eli Park. 19 to 21, 17 to 21. Duna Rating −0.06",
     );
   });
 

@@ -9,7 +9,7 @@
  * Everything the legacy modal did, on the same procedures: the person's own
  * quote (member rate and Duna Plus wording from the backend), pay everything
  * or pay your part (shares from the backend's quote), the roster from Duna
- * players (Sand Rating, reliability) and people outside Duna, the venue's
+ * players (Duna Rating, reliability) and people outside Duna, the venue's
  * cancellation policy (read, to the end when required), Apple Pay or card
  * through the existing payment sheet, an open match with invitations, the
  * checkout status polled to the end, and errors with a reference. Open
@@ -1369,7 +1369,7 @@ function PlayersStep({
       </Card>
       <View style={{ gap: tokens.space["2"] }}>
         <ActionRow
-          detail="Frequent partners first, with Sand Rating and reliability"
+          detail="Frequent partners first, with Duna Rating and reliability"
           icon="users"
           onPress={onChoosePlayers}
           selected={duna > 0}
@@ -1838,7 +1838,7 @@ function OpenMatchCard({
           value={choices.matchType}
         />
         <View style={{ gap: tokens.space["2"] }}>
-          <Label>Sand Rating range (optional)</Label>
+          <Label>Duna Rating range (optional)</Label>
           <View style={[styles.ratingRow, { gap: tokens.space["3"] }]}>
             <View style={styles.ratingField}>
               <TextField

@@ -183,7 +183,7 @@ export function startIsPast(start: Date, now: number): boolean {
   return Number.isFinite(start.getTime()) && start.getTime() <= now;
 }
 
-/** The Sand Rating range a competitive match publishes, or why it cannot. */
+/** The Duna Rating range a competitive match publishes, or why it cannot. */
 export function ratingRange(input: {
   readonly enabled: boolean;
   readonly matchType: PickupMatchType;
@@ -204,7 +204,7 @@ export function ratingRange(input: {
   )
     return {
       ok: false,
-      error: "Choose a Sand Rating range from 1.00 to 8.00.",
+      error: "Choose a Duna Rating range from 1.00 to 8.00.",
     };
   return { ok: true, minimum, maximum };
 }
@@ -255,7 +255,7 @@ export function courtWhenText(startsAt: string): string {
   });
 }
 
-/** A looking-to-play candidate's line: their Sand Rating and reliability. */
+/** A looking-to-play candidate's line: their Duna Rating and reliability. */
 export function candidateLine(input: {
   readonly rating: number;
   readonly reliabilityScore?: number;
@@ -265,7 +265,7 @@ export function candidateLine(input: {
     input.reliabilityScore !== undefined
       ? `${input.reliabilityScore}% reliability`
       : input.reliabilityLabel.replaceAll("-", " ");
-  return `Sand Rating ${input.rating.toFixed(2)} · ${reliability}`;
+  return `Duna Rating ${input.rating.toFixed(2)} · ${reliability}`;
 }
 
 export interface PickupReceiptRow {

@@ -65,7 +65,7 @@ describe("public Markdown representations", () => {
   it("describes the home page for both audiences in its Markdown companion", () => {
     const home = renderStaticPageMarkdown("/");
     expect(home).toContain("Beach and indoor volleyball near you");
-    expect(home).toContain("Sand Rating");
+    expect(home).toContain("Duna Rating");
     expect(home).toContain("For clubs and coaches");
     // The player landing page redirects home (proxy.ts), so it has no page.
     expect(
@@ -159,8 +159,8 @@ describe("public Markdown representations", () => {
     );
   });
 
-  it("explains the Sand Rating and its method at its new address", () => {
-    const markdown = renderStaticPageMarkdown("/sand-rating");
+  it("explains the Duna Rating and its method at its new address", () => {
+    const markdown = renderStaticPageMarkdown("/duna-rating");
     expect(markdown).toContain("confirms it and nobody disputes it");
     expect(markdown).toContain("Provisional, Developing, Reliable, Locked");
   });

@@ -205,7 +205,7 @@ export interface MomentsMatchInput {
 }
 
 /**
- * The chance the repo's match pages already show ("Sand Rating" prediction
+ * The chance the repo's match pages already show ("Duna Rating" prediction
  * in database-repository.ts): a logistic curve on the rating gap.
  */
 export function momentsWinChance(own: number, opponents: number): number {
@@ -574,18 +574,24 @@ export function momentsForRatingHistory(
     if (!(event.after > event.before)) return;
     const at = Date.parse(event.at);
     const whole = Math.floor(event.after);
+    // A level-up: crossing a whole level from 3 to 7 on the way up. Six is
+    // professional level.
     const crossing =
-      whole > Math.floor(event.before) && event.after > previousBest;
+      whole >= 3 &&
+      whole <= 7 &&
+      whole > Math.floor(event.before) &&
+      event.after > previousBest;
     const delta = event.after - event.before;
     if (crossing && !crossed.has(whole)) {
       crossed.add(whole);
       lastShown = at;
+      const now = `Your Duna Rating is now ${rating(event.after)}, up ${rating(delta)}.`;
       moments.push(
         moment({
           key: `rating-milestone:whole:${whole}`,
           kind: "rating-milestone",
-          title: `You reached ${whole}.0`,
-          detail: `Your rating is now ${rating(event.after)}, up ${rating(delta)}.`,
+          title: whole === 6 ? "You're a Pro" : `Level ${whole} reached`,
+          detail: whole === 6 ? `That's professional level. ${now}` : now,
           subject: { type: "rating", id: options.personId },
           occurredAt: event.at,
           share,

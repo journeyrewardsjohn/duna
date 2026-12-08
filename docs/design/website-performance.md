@@ -6,7 +6,7 @@ again. Read with `docs/design/website.md` §6 (the design budgets) and `docs/des
 
 ## 1. Why `load` hung in CI (`site-pages.spec.ts`, 28 November 2026)
 
-Symptom: `page.goto("/sand-rating")` (other runs: `/pro`, `/apps`) and the accessibility scan's
+Symptom: `page.goto("/duna-rating")` (other runs: `/pro`, `/apps`) and the accessibility scan's
 `page.reload()` timed out after 90 s "waiting until load", on `main` and on every pull request.
 
 Evidence (CI run 46138891590, artifact `browser-qa`, trace of the failing test):
@@ -14,7 +14,7 @@ Evidence (CI run 46138891590, artifact `browser-qa`, trace of the failing test):
 - The page itself was fine: the document answered 200 in 14 ms, the h1, banner, footer and canonical
   link all passed, and every script, sheet and font finished.
 - Exactly one request never finished: `/_next/image?url=…partners-lowfive….webp&w=384&q=75`, the
-  375 px variant of the Sand Rating hero photograph. The hero is `priority` (eager, `fetchpriority=high`
+  375 px variant of the Duna Rating hero photograph. The hero is `priority` (eager, `fetchpriority=high`
   and a `<link rel="preload" imagesrcset>`), so the document's `load` event waited for it forever.
 - The test did `setViewportSize(375)` on the already loaded 1440 px page and then navigated at once.
   The resize makes the browser request the 384 w source; the navigation abandons that request.
@@ -37,7 +37,7 @@ Mechanism, read in `next@16.2.12` (`dist/server/next-server.js`, `image-optimize
    other runs failed on `/pro` or `/apps`: whichever hero address another spec abandoned first.
 
 Production on duna.coach is not affected: Vercel serves `/_next/image` from its own optimiser
-(`server: Vercel`, `x-vercel-cache`), and the live `/sand-rating` fires `load` at 0.55 s with nothing
+(`server: Vercel`, `x-vercel-cache`), and the live `/duna-rating` fires `load` at 0.55 s with nothing
 pending. A self-hosted `next start` behind real users would be: a visitor who leaves while a
 photograph is still on its first request can stall that address for everyone until a restart. This
 is an upstream Next.js defect worth reporting with the trace above.
@@ -49,7 +49,7 @@ What changed so CI is honest and stable (no timeout was raised):
 - Each width gets a fresh page sized before it loads (no resize-then-navigate), and the spec lets a
   page's photographs finish (bounded, 5 s) before leaving it, so it no longer abandons first
   requests and stalls addresses for itself or other specs.
-- A new test per page (`/`, `/run-your-club`, `/coaches`, `/pricing`, `/apps`, `/sand-rating`, `/pro`),
+- A new test per page (`/`, `/run-your-club`, `/coaches`, `/pricing`, `/apps`, `/duna-rating`, `/pro`),
   at 375 and 1440 px, catches this defect class directly. Five seconds after the h1 is visible:
   - no request is still open except video (a stream, a poll, an event source or an image that never
     ends fails, naming the address); no WebSocket is opened;
@@ -78,7 +78,7 @@ Brotli where Vercel served it. Single runs: treat ±10 points and ±0.5 s as noi
 | `/run-your-club` | 81    | 5.16 s | 0.000 | 46 ms  | 1,141 KiB | 65       | hero photo `img.site-photo__image` (huddle) |
 | `/pricing`       | 77    | 6.35 s | 0.000 | 45 ms  | 1,014 KiB | 61       | `h1#pricing-title` (text)                   |
 | `/apps`          | 78    | 4.79 s | 0.000 | 248 ms | 1,118 KiB | 64       | hero photo (friends walk)                   |
-| `/sand-rating`   | 89    | 3.60 s | 0.000 | 87 ms  | 1,023 KiB | 54       | hero photo (partners low five)              |
+| `/duna-rating`   | 89    | 3.60 s | 0.000 | 87 ms  | 1,023 KiB | 54       | hero photo (partners low five)              |
 | `/pro`           | 78    | 5.00 s | 0.000 | 3 ms   | 1,070 KiB | 65       | hero photo (beach attack)                   |
 | `/add-score`     | 85    | 4.42 s | 0.000 | 45 ms  | 744 KiB   | 41       | `div.as-note > p` (text)                    |
 | `/discover`      | 51    | 5.24 s | 0.000 | 872 ms | 2,555 KiB | 83       | `h1` in `discover-v2-hero` (text)           |
@@ -91,7 +91,7 @@ Three heaviest requests per page (mobile):
 | `/run-your-club` | JS `0qgs…`, 190 KiB                       | JS `1ssn…`, 189 KiB (²)                           | legacy CSS `2e7t…`, 120 KiB (³)    |
 | `/pricing`       | JS `0qgs…`, 190 KiB                       | JS `1ssn…`, 189 KiB                               | legacy CSS `2e7t…`, 120 KiB        |
 | `/apps`          | JS `0qgs…`, 190 KiB                       | JS `1ssn…`, 189 KiB                               | legacy CSS `2e7t…`, 120 KiB        |
-| `/sand-rating`   | JS `0qgs…`, 190 KiB                       | JS `1ssn…`, 189 KiB                               | legacy CSS `2e7t…`, 120 KiB        |
+| `/duna-rating`   | JS `0qgs…`, 190 KiB                       | JS `1ssn…`, 189 KiB                               | legacy CSS `2e7t…`, 120 KiB        |
 | `/pro`           | JS `0qgs…`, 190 KiB                       | JS `1ssn…`, 189 KiB                               | legacy CSS `2e7t…`, 120 KiB        |
 | `/add-score`     | JS `0qgs…`, 190 KiB                       | JS `1ssn…`, 189 KiB                               | JS `07wo…` (React, Sentry), 74 KiB |
 | `/discover`      | JS `2qbn…`, 501 KiB                       | event photo from blob storage, 448 KiB, unresized | JS `0qgs…`, 190 KiB                |
@@ -102,7 +102,7 @@ Three heaviest requests per page (mobile):
 | -------------- | ----- | ------ | ----- | ---- | --------- | -------- | --------------------- |
 | `/`            | 99    | 1.04 s | 0.000 | 4 ms | 1,655 KiB | 95       | hero photo (portrait) |
 | `/apps`        | 99    | 0.95 s | 0.000 | 0 ms | 1,204 KiB | 84       | hero photo            |
-| `/sand-rating` | 99    | 0.89 s | 0.000 | 0 ms | 1,086 KiB | 73       | hero photo            |
+| `/duna-rating` | 99    | 0.89 s | 0.000 | 0 ms | 1,086 KiB | 73       | hero photo            |
 | `/pro`         | 95    | 0.97 s | 0.000 | 0 ms | 1,146 KiB | 104      | hero photo            |
 
 Desktop `/` also downloads both video loops' posters as full-size originals (258 KiB + 67 KiB) and
@@ -165,7 +165,7 @@ Proposed per page, Lighthouse mobile preset (the design targets from `website.md
 | `/coaches`       | ≤ 3.0 s (2.0) | ≤ 0.05 | ≤ 450 KiB (90)          | hero photo ≤ 60 KiB                                       |
 | `/pricing`       | ≤ 2.5 s (2.0) | ≤ 0.05 | ≤ 450 KiB (90)          | none                                                      |
 | `/apps`          | ≤ 3.0 s (2.0) | ≤ 0.05 | ≤ 450 KiB (90)          | hero photo ≤ 60 KiB                                       |
-| `/sand-rating`   | ≤ 3.0 s (2.0) | ≤ 0.05 | ≤ 450 KiB (90)          | hero photo ≤ 60 KiB                                       |
+| `/duna-rating`   | ≤ 3.0 s (2.0) | ≤ 0.05 | ≤ 450 KiB (90)          | hero photo ≤ 60 KiB                                       |
 | `/pro`           | ≤ 3.0 s (2.0) | ≤ 0.05 | ≤ 450 KiB (90)          | hero photo ≤ 60 KiB                                       |
 | `/add-score`     | ≤ 2.5 s (2.0) | ≤ 0.05 | ≤ 400 KiB (90)          | none                                                      |
 | `/discover`      | ≤ 3.0 s (2.0) | ≤ 0.05 | ≤ 500 KiB               | result photos resized, ≤ 200 KiB                          |
@@ -198,12 +198,12 @@ fixed; the text-LCP row is explained in §7.4.
 Run one at a time from any directory (nothing is installed in the repository):
 
 ```sh
-for p in "" run-your-club pricing apps sand-rating pro add-score discover; do
+for p in "" run-your-club pricing apps duna-rating pro add-score discover; do
   npx --yes lighthouse@12 "https://duna.coach/$p" --only-categories=performance \
     --output=json --output-path="./lh-mobile-${p:-home}.json" \
     --chrome-flags="--headless=new" --quiet
 done
-for p in "" apps sand-rating pro; do
+for p in "" apps duna-rating pro; do
   npx --yes lighthouse@12 "https://duna.coach/$p" --preset=desktop --only-categories=performance \
     --output=json --output-path="./lh-desktop-${p:-home}.json" \
     --chrome-flags="--headless=new" --quiet
@@ -241,7 +241,7 @@ lands in `apps/web/.next/diagnostics/analyze`).
 | `/pricing`       | 77           | 92          | 6.31 s     | 3.36 s    | 661 → 208 KiB         | 661 → 399    |
 | `/run-your-club` | 76           | 87          | 7.00 s     | 3.90 s    | 665 → 187 KiB         | 665 → 368    |
 | `/apps`          | 78 (live)    | 85          | 4.8 (live) | 4.27 s    | → 254 KiB             | → 341        |
-| `/sand-rating`   | 89 (live)    | 90          | 3.6 (live) | 3.51 s    | → 189 KiB             | → 299        |
+| `/duna-rating`   | 89 (live)    | 90          | 3.6 (live) | 3.51 s    | → 189 KiB             | → 299        |
 | `/pro`           | 78 (live)    | 89          | 5.0 (live) | 3.66 s    | → 211 KiB             | → 293        |
 | `/add-score`     | 85 (live)    | 88          | 4.4 (live) | 3.92 s    | → 312 KiB             | → 393        |
 

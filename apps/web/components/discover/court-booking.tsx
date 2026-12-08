@@ -676,10 +676,10 @@ export function CourtBooking({
     ? [
         {
           id: "rating",
-          name: "the Sand Rating range",
+          name: "the Duna Rating range",
           kind: "choice" as const,
           prompt: ratingRange.ok
-            ? "Set the Sand Rating range to continue"
+            ? "Set the Duna Rating range to continue"
             : ratingRange.message,
           satisfied: ratingRange.ok,
         },
@@ -1103,7 +1103,7 @@ export function CourtBooking({
                           : "Casual"}{" "}
                         · {match.format} · hosted by {match.host.displayName}
                         {match.ratingRange
-                          ? ` · Sand Rating ${match.ratingRange[0].toFixed(1)} to ${match.ratingRange[1].toFixed(1)}`
+                          ? ` · Duna Rating ${match.ratingRange[0].toFixed(1)} to ${match.ratingRange[1].toFixed(1)}`
                           : ""}
                         {" · "}
                         <span className="td-num">
@@ -1510,18 +1510,18 @@ export function CourtBooking({
                     {...pointedProps("rating")}
                   >
                     <legend className="site-label">
-                      Sand Rating range (optional)
+                      Duna Rating range (optional)
                     </legend>
                     <div className="vn-open__inputs">
                       <Input
-                        aria-label="Lowest Sand Rating"
+                        aria-label="Lowest Duna Rating"
                         inputMode="decimal"
                         onChange={(event) => setRatingLow(event.target.value)}
                         placeholder="Lowest, e.g. 3.0"
                         value={ratingLow}
                       />
                       <Input
-                        aria-label="Highest Sand Rating"
+                        aria-label="Highest Duna Rating"
                         inputMode="decimal"
                         onChange={(event) => setRatingHigh(event.target.value)}
                         placeholder="Highest, e.g. 4.0"

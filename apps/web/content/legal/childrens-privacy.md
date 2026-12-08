@@ -33,13 +33,13 @@ This notice explains how Beach Elite LLC, doing business as Duna, [confirm legal
 
 ## 3. What we collect about a Child
 
-From the Guardian or Organization: name, birth date, the Guardian link, Bookings, waivers the Guardian signs, emergency contact flag, attendance, match results, Sand Rating, and photos or video the Guardian or Organization uploads.
+From the Guardian or Organization: name, birth date, the Guardian link, Bookings, waivers the Guardian signs, emergency contact flag, attendance, match results, Duna Rating, and photos or video the Guardian or Organization uploads.
 
 We do not collect information directly from a Child today. Features that would (such as the Child's own sign-in, messaging, voice or video features used by the Child, or Duna Health) stay off for Children until the Guardian has given verifiable parental consent for them.
 
 ## 4. How we use it
 
-To manage the Child's Bookings and participation, calculate private results and Sand Rating, keep the Child safe (for example, keeping the Guardian in every conversation with a coach), and to comply with law. We do not use it for advertising, sell it, or use it to train AI models.
+To manage the Child's Bookings and participation, calculate private results and Duna Rating, keep the Child safe (for example, keeping the Guardian in every conversation with a coach), and to comply with law. We do not use it for advertising, sell it, or use it to train AI models.
 
 ## 5. Who we share it with
 

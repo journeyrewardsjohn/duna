@@ -2,7 +2,7 @@
  * The drawn art at the top of each intro (owner feedback 28 Nov: "beautiful
  * animations", "no stock icons"). Each piece is built from the brand's own
  * shapes on its ground: court lines and the Crest for Find and Play, rising
- * bars for the Sand Rating, fanned club cards for the wallet, the person and
+ * bars for the Duna Rating, fanned club cards for the wallet, the person and
  * their three sections for the profile. Everything enters once on the Rise
  * curve, staggered like Rally, through `runWithWatchdog`; the art only
  * decorates (VoiceOver skips it) and the words beside it never wait on it.

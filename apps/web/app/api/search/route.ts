@@ -139,7 +139,7 @@ export async function GET(request: Request) {
       results.push({
         id: `player-${player.id}`,
         title: player.displayName,
-        subtitle: `${player.homeMarket || "Duna player"}${player.sandRating ? ` · ${player.sandRating.toFixed(2)} Sand Rating` : ""}`,
+        subtitle: `${player.homeMarket || "Duna player"}${player.dunaRating ? ` · ${player.dunaRating.toFixed(2)} Duna Rating` : ""}`,
         href: player.publicPath,
         category: "Players",
         kind: "person",

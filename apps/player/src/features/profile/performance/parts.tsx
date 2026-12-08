@@ -16,6 +16,7 @@ import {
   Text,
   useTheme,
 } from "@duna/ui/native";
+import { ProBadge } from "@duna/ui/native/identity";
 import { Card } from "../../../app/ui";
 import { useShell } from "../../../app/ShellContext";
 import { PersonAvatar } from "../../../shared/PersonAvatar";
@@ -144,7 +145,7 @@ export function RatingHistoryCard({
       </View>
       <FactGrid facts={facts} />
       <View
-        accessibilityLabel={`Sand Rating changed from ${ratingText(summary.startRating ?? summary.currentRating)} to ${ratingText(summary.currentRating)} across ${chart.matches.length} recent ${chart.matches.length === 1 ? "result" : "results"}.`}
+        accessibilityLabel={`Duna Rating changed from ${ratingText(summary.startRating ?? summary.currentRating)} to ${ratingText(summary.currentRating)} across ${chart.matches.length} recent ${chart.matches.length === 1 ? "result" : "results"}.`}
         accessibilityRole="image"
         accessible
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
@@ -448,7 +449,7 @@ function TeamRow({
           const rating =
             participant.personId === personId
               ? match.beforeDisplay
-              : (profile?.sandRating ??
+              : (profile?.dunaRating ??
                 (participant.personId
                   ? previewRatingOf(participant.personId)
                   : undefined));
@@ -471,6 +472,7 @@ function TeamRow({
                   ? resultRosterName(participant.name)
                   : participant.name}
               </Text>
+              <ProBadge rating={rating} />
               {rating !== undefined ? (
                 <Numerals family="ui" tone="text-2" variant="micro">
                   {ratingText(rating)}
@@ -497,7 +499,7 @@ function TeamRow({
 }
 
 /**
- * A rated match: won or lost, the recap, what it did to the Sand Rating, and
+ * A rated match: won or lost, the recap, what it did to the Duna Rating, and
  * the two teams over a hairline net. Opens the match.
  */
 export function RatedMatchCard({
@@ -541,7 +543,7 @@ export function RatedMatchCard({
             {signedRating(match.delta)}
           </Numerals>
           <Text tone="text-2" variant="micro">
-            Sand Rating
+            Duna Rating
           </Text>
         </View>
       </View>

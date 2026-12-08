@@ -2190,7 +2190,7 @@ export async function dispatchPlayerFollowNotifications(input: {
               channel: "in-app",
               kind: "player-follow-result",
               subject: `${row.displayName} ${won ? "won" : "finished"} a match`,
-              body: `${row.displayName} ${won ? "defeated" : "played"} ${opponents || "their latest opponents"}${score ? `, ${score}` : ""}. Open Duna for the set scores and Sand Rating impact.`,
+              body: `${row.displayName} ${won ? "defeated" : "played"} ${opponents || "their latest opponents"}${score ? `, ${score}` : ""}. Open Duna for the set scores and Duna Rating impact.`,
               status: "queued",
               scheduledAt: now,
               createdAt: now,

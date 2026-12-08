@@ -797,7 +797,7 @@
       }
     }
 
-    /* An open match's optional Sand Rating range. */
+    /* An open match's optional Duna Rating range. */
     .vn-open__range {
       display: grid;
       min-width: 0;

@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * The playing profile (Settings and onboarding): legal name, level, years,
- * indoor, height, college and the playing story; drafting it from the story
- * (`inferPlayingExperience`); linking public match history (VolleyballLife,
- * BVBInfo) and answering "This is me"; claiming an existing profile;
+ * The playing details in Settings: legal name, height and the playing story;
+ * the Duna Rating answers (level, years, college or pro tours, Instagram) as
+ * a summary that opens Duna Rating onboarding to change them; linking public
+ * match history (VolleyballLife, BVBInfo) and answering "This is me";
  * identity verification for payouts; a guardian link for a junior.
  */
+import { competitionLevelLabel } from "@duna/core";
 import { report } from "@duna/observability";
 import {
   Button,
@@ -18,8 +19,6 @@ import {
   NumberInput,
   Progress,
   Segmented,
-  Select,
-  Switch,
   Textarea,
   useAction,
 } from "@duna/ui/tideline";
@@ -28,24 +27,14 @@ import { useEffect, useState } from "react";
 import {
   connectPlayerSourceAction,
   createGuardianInvitationAction,
-  inferPlayingExperienceAction,
-  requestProfileClaimAction,
   retryPlayerSourceAction,
   reviewPlayerSourceAction,
   startIdentityVerificationAction,
   updatePlayingProfileAction,
 } from "@/app/(next)/(app)/app/settings/actions";
+import { AppLink } from "@/components/app-shell/navigation";
 import type { PlayerSettingsData } from "../api-types";
 import { settled } from "./sections-a";
-
-type Experience = "amateur" | "high-school" | "collegiate" | "professional";
-
-const LEVELS = [
-  { value: "amateur", label: "Recreational or amateur" },
-  { value: "high-school", label: "High school" },
-  { value: "collegiate", label: "College" },
-  { value: "professional", label: "Professional" },
-] as const;
 
 type Source = PlayerSettingsData["sourceConnections"][number];
 
@@ -196,8 +185,6 @@ export function PlayingProfileForm({
   subject,
   onSaved,
   saveLabel = "Save playing profile",
-  initialStory,
-  initialClaimHandle,
 }: {
   readonly settings: PlayerSettingsData;
   /** A junior's person id when a guardian fills it in for them. */
@@ -207,10 +194,6 @@ export function PlayingProfileForm({
   };
   readonly onSaved?: () => void;
   readonly saveLabel?: string;
-  /** A story told earlier (onboarding's voice or typed step). */
-  readonly initialStory?: string;
-  /** A profile to claim (`/app/onboarding?claimProfile=handle`). */
-  readonly initialClaimHandle?: string;
 }) {
   const router = useRouter();
   const profile = settings.profile;
@@ -228,20 +211,12 @@ export function PlayingProfileForm({
       self && profile.heightMillimeters
         ? Math.round(profile.heightMillimeters / 10)
         : null,
-    playingExperience: (self && profile.playingExperience !== "not-set"
-      ? profile.playingExperience
-      : "amateur") as Experience,
-    playedIndoorPrior: (self ? profile.playedIndoorPrior : undefined) ?? false,
-    yearsPlaying: (self ? profile.yearsPlaying : undefined) ?? 0,
-    collegeName: (self ? profile.collegeName : undefined) ?? "",
-    experienceSummary:
-      initialStory ?? (self ? profile.experienceSummary : undefined) ?? "",
+    experienceSummary: (self ? profile.experienceSummary : undefined) ?? "",
   });
   const [link, setLink] = useState({
     source: "volleyball-life" as Source["source"],
     url: "",
   });
-  const [claimHandle, setClaimHandle] = useState(initialClaimHandle ?? "");
   const [guardianUrl, setGuardianUrl] = useState<string>();
   const importing = settings.sourceConnections.some(
     (source) => source.status === "queued" || source.status === "syncing",
@@ -252,41 +227,6 @@ export function PlayingProfileForm({
     return () => window.clearInterval(timer);
   }, [importing, router]);
 
-  const draft = useAction(
-    async () =>
-      settled(await inferPlayingExperienceAction(form.experienceSummary)),
-    {
-      messages: { success: "Drafted from your story. Check it, then save." },
-      onSuccess: (answer) => {
-        const result = answer.result as {
-          playingExperience?: Experience;
-          yearsPlaying?: number;
-          playedIndoorPrior?: boolean;
-          collegeName?: string;
-          heightMillimeters?: number;
-          summary?: string;
-        };
-        setForm((current) => ({
-          ...current,
-          ...(result.playingExperience
-            ? { playingExperience: result.playingExperience }
-            : {}),
-          ...(typeof result.yearsPlaying === "number"
-            ? { yearsPlaying: result.yearsPlaying }
-            : {}),
-          ...(typeof result.playedIndoorPrior === "boolean"
-            ? { playedIndoorPrior: result.playedIndoorPrior }
-            : {}),
-          ...(result.collegeName ? { collegeName: result.collegeName } : {}),
-          ...(result.heightMillimeters
-            ? { heightCm: Math.round(result.heightMillimeters / 10) }
-            : {}),
-          ...(result.summary ? { experienceSummary: result.summary } : {}),
-        }));
-      },
-      report: (error) => report(error, { event: "web.settings.infer_failed" }),
-    },
-  );
   const save = useAction(
     async () => {
       const answer = settled(
@@ -298,12 +238,6 @@ export function PlayingProfileForm({
             : {}),
           legalFamilyName: form.legalFamilyName.trim(),
           ...(form.heightCm ? { heightMillimeters: form.heightCm * 10 } : {}),
-          playingExperience: form.playingExperience,
-          playedIndoorPrior: form.playedIndoorPrior,
-          yearsPlaying: form.yearsPlaying,
-          ...(form.collegeName.trim()
-            ? { collegeName: form.collegeName.trim() }
-            : {}),
           ...(form.experienceSummary.trim()
             ? { experienceSummary: form.experienceSummary.trim() }
             : {}),
@@ -318,27 +252,16 @@ export function PlayingProfileForm({
           }),
         );
       }
-      if (claimHandle.trim()) {
-        settled(
-          await requestProfileClaimAction({
-            ...(subject ? { subjectPersonId: subject.personId } : {}),
-            targetHandle: claimHandle.trim().replace(/^@/, ""),
-          }),
-        );
-      }
       return answer;
     },
     {
       messages: {
-        success: claimHandle.trim()
-          ? "Saved. Your claim is in review; the existing history is kept while Duna checks it."
-          : link.url.trim()
-            ? "Saved. The match history import is queued."
-            : "Playing profile saved",
+        success: link.url.trim()
+          ? "Saved. The match history import is queued."
+          : "Playing profile saved",
       },
       onSuccess: () => {
         setLink((current) => ({ ...current, url: "" }));
-        setClaimHandle("");
         router.refresh();
         onSaved?.();
       },
@@ -388,7 +311,7 @@ export function PlayingProfileForm({
       }}
     >
       <Field
-        hint="In your own words: where you play, how long, the level you reached. Duna can fill in the answers below from it."
+        hint="In your own words: where you play, how long, what you’re working on."
         label="Your playing story"
         optional
       >
@@ -401,19 +324,6 @@ export function PlayingProfileForm({
           value={form.experienceSummary}
         />
       </Field>
-      {settings.voiceOnboarding.aiConfigured ? (
-        <div>
-          <Button
-            disabled={form.experienceSummary.trim().length < 20}
-            loading={draft.showPending}
-            onClick={() => void draft.run()}
-            size="sm"
-            variant="secondary"
-          >
-            Fill in from my story
-          </Button>
-        </div>
-      ) : null}
       <div className="pp-fieldrow">
         <Field label="Legal first name">
           <Input
@@ -436,46 +346,59 @@ export function PlayingProfileForm({
           />
         </Field>
       </div>
-      <div className="pp-fieldrow">
-        <Field label="Highest level played">
-          <Select
-            onValueChange={(value) => value && set("playingExperience")(value)}
-            options={LEVELS}
-            value={form.playingExperience}
-          />
-        </Field>
-        <Field label="Years playing">
-          <NumberInput
-            max={80}
-            min={0}
-            onValueChange={(value) => set("yearsPlaying")(Number(value ?? 0))}
-            value={form.yearsPlaying}
-          />
-        </Field>
-        <Field hint="Centimetres" label="Height" optional>
-          <NumberInput
-            max={260}
-            min={60}
-            onValueChange={(value) =>
-              set("heightCm")(value === null ? null : Number(value))
-            }
-            value={form.heightCm}
-          />
-        </Field>
-      </div>
-      {form.playingExperience === "collegiate" ||
-      form.playingExperience === "professional" ? (
-        <Field label="College" optional>
-          <Input onValueChange={set("collegeName")} value={form.collegeName} />
-        </Field>
+      <Field hint="Centimetres" label="Height" optional>
+        <NumberInput
+          max={260}
+          min={60}
+          onValueChange={(value) =>
+            set("heightCm")(value === null ? null : Number(value))
+          }
+          value={form.heightCm}
+        />
+      </Field>
+      <Card className="pp-linkcard" variant="flat">
+        <div>
+          <p className="pp-label">Your Duna Rating answers</p>
+          <p className="td-meta">
+            {self && profile.playingExperience !== "not-set"
+              ? [
+                  competitionLevelLabel(profile.playingExperience),
+                  typeof profile.yearsPlaying === "number"
+                    ? `${profile.yearsPlaying} ${profile.yearsPlaying === 1 ? "year" : "years"}`
+                    : null,
+                  profile.collegeName ?? null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : "Not answered yet. A few questions set your starting Duna Rating."}
+          </p>
+        </div>
+        <AppLink
+          className="td-btn td-btn--secondary td-btn--sm"
+          href="/app/onboarding"
+        >
+          {self && profile.playingExperience !== "not-set"
+            ? "Update"
+            : "Answer"}
+        </AppLink>
+      </Card>
+      {self && !minor ? (
+        <Card className="pp-linkcard" variant="flat">
+          <div>
+            <p className="pp-label">Find my playing history</p>
+            <p className="td-meta">
+              See whether Duna already has your tournament results. Once we
+              confirm they’re yours, they count toward your Duna Rating.
+            </p>
+          </div>
+          <AppLink
+            className="td-btn td-btn--secondary td-btn--sm"
+            href="/app/settings/playing-history"
+          >
+            Find
+          </AppLink>
+        </Card>
       ) : null}
-      <Switch
-        checked={form.playedIndoorPrior}
-        label="Played indoor before"
-        onCheckedChange={(checked) =>
-          set("playedIndoorPrior")(checked === true)
-        }
-      />
 
       <Card className="pp-stack" variant="flat">
         <p className="pp-label">Match history from elsewhere</p>
@@ -517,17 +440,6 @@ export function PlayingProfileForm({
             />
           </Field>
         </div>
-        <Field
-          hint="If Duna already has a profile with your results, ask to make it yours."
-          label="Claim an existing profile"
-          optional
-        >
-          <Input
-            onValueChange={(value) => setClaimHandle(String(value ?? ""))}
-            placeholder="@handle"
-            value={claimHandle}
-          />
-        </Field>
       </Card>
 
       <div className="pp-row-actions">

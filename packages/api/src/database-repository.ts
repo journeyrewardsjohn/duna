@@ -1,3 +1,4 @@
+import { ageRating } from "@duna/rating";
 import {
   activityAttendance,
   auditLog,
@@ -349,14 +350,34 @@ export async function loadPeople(
           person.profileClaimStatus as PersonSummary["profileClaimStatus"],
         isProfessional: person.isProfessional,
         rating: rating
-          ? {
-              display: rating.display,
-              mu: rating.mu,
-              phi: rating.phi,
-              sigma: rating.sigma,
-              confidence: rating.confidence,
-              discipline: rating.discipline,
-            }
+          ? (() => {
+              // Stored as of the last result; time away applies on read.
+              const aged = ageRating(
+                {
+                  playerId: person.id,
+                  mu: rating.mu,
+                  phi: rating.phi,
+                  sigma: rating.sigma,
+                  display: rating.display,
+                  confidence: rating.confidence,
+                  ratedMatches: rating.ratedMatches,
+                  weeklyPositiveDisplayGain: rating.weeklyPositiveDisplayGain,
+                },
+                { lastResultAt: rating.lastResultAt, at: new Date() },
+              );
+              return {
+                display: aged.display,
+                mu: aged.mu,
+                phi: aged.phi,
+                sigma: aged.sigma,
+                confidence: aged.confidence,
+                discipline: rating.discipline,
+                ratedMatches: rating.ratedMatches,
+                ...(rating.lastResultAt
+                  ? { lastResultAt: rating.lastResultAt.toISOString() }
+                  : {}),
+              };
+            })()
           : {
               display: 3,
               mu: 1_500,
@@ -840,7 +861,7 @@ async function loadMatchHistory(personId: string): Promise<MatchSummary[]> {
                     : winner === favorite
                       ? ("predicted" as const)
                       : ("upset" as const),
-                basis: "Sand Rating" as const,
+                basis: "Duna Rating" as const,
               },
             }
           : {}),
@@ -852,7 +873,7 @@ async function loadMatchHistory(personId: string): Promise<MatchSummary[]> {
         ratingImpact:
           matchType === "friendly" || teamSize !== 2
             ? "history-only"
-            : "sand-rating",
+            : "duna-rating",
         dispute: dispute
           ? {
               status:
@@ -1970,8 +1991,8 @@ function playingExperience(
 ): PlayerSettings["profile"]["playingExperience"] {
   return [
     "not-set",
-    "amateur",
-    "high-school",
+    "pickup",
+    "local-tournaments",
     "collegiate",
     "professional",
   ].includes(value)
@@ -4118,7 +4139,7 @@ export const databaseRepository = {
       if (!player) throw new Error("Player profile was not found");
       const metrics: Metric[] = [
         {
-          label: "Sand Rating",
+          label: "Duna Rating",
           value: player.rating.display.toFixed(2),
           change: player.rating.confidence,
         },

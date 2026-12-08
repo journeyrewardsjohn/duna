@@ -95,7 +95,7 @@ Data: `player.dashboard`, `player.settings`, `player.catalogSessionBookings`
 organisation and an offering); the full participation copy on
 `catalogSessionBookings` (it carries the state, not the session's rule, so the
 "confirms Thu 6 PM if 2 more join" line is not shown); an occurrence id on
-those bookings (to ask `participation.quote`); a junior's Sand Rating and
+those bookings (to ask `participation.quote`); a junior's Duna Rating and
 sessions readable by their guardian; sunrise / sunset for a booking's place on
 the web; a demo junior booking fixture.
 

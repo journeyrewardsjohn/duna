@@ -24,7 +24,7 @@ const NAMED_SIZES = { hero: 260, card: 120, inline: 40 } as const;
 export const RATING_RING_RISE_MS = 900;
 
 export interface RatingRingProps {
-  /** The Sand Rating, or `null` while provisional. */
+  /** The Duna Rating, or `null` while provisional. */
   readonly value: number | null;
   /** Change since the previous rating (positive is up). */
   readonly delta?: number | null;
@@ -35,7 +35,7 @@ export interface RatingRingProps {
   /** The next goal; defaults to the next half point. */
   readonly goal?: number;
   readonly size?: RatingRingSize;
-  /** What the number is. "Sand Rating" is always two words. */
+  /** What the number is. "Duna Rating" is always two words. */
   readonly label?: string;
   readonly locale?: string;
   /** Rise from the previous value on first show. Default on; off under reduced motion. */
@@ -89,21 +89,21 @@ export function ratingRingView(
     model,
     layout: ratingRingLayout(props.px),
     accessibilityLabel: ratingRingLabel(model, {
-      label: props.label ?? "Sand Rating",
+      label: props.label ?? "Duna Rating",
       locale: props.locale,
     }),
   };
 }
 
 /**
- * The two-ring Sand Rating for React Native (brand book section 4): the
+ * The two-ring Duna Rating for React Native (brand book section 4): the
  * progress arc on its track, the three-segment reliability band inside it,
  * and the number and change chip. Geometry, states and the spoken label come
  * from `@duna/tideline-core`, so it draws exactly what the web ring draws.
  *
  * The goal tick is a neutral line, not Solar (Solar is for live states; the
  * brand book's Solar tick is an open owner question). The ring is one image
- * to VoiceOver with the full sentence ("Sand Rating 3.42, up 0.08. 84% of the
+ * to VoiceOver with the full sentence ("Duna Rating 3.42, up 0.08. 84% of the
  * way to 3.50. Reliability 3 of 3."). The arc Rises from its previous value
  * once; reduced motion shows the end state.
  */
@@ -114,7 +114,7 @@ export function RatingRing({
   matchesLeft,
   goal,
   size = "card",
-  label = "Sand Rating",
+  label = "Duna Rating",
   locale = "en-US",
   animate = true,
   testID,

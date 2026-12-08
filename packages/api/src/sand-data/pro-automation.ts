@@ -46,7 +46,13 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { stableHash } from "../canonical";
 import type { ApiActor } from "../context";
 import { isFeatureEnabled } from "../feature-flag-evaluator";
-import { rebuildSandRatingProjection } from "../match-service";
+import { rebuildDunaRatingProjection } from "../match-service";
+import {
+  loadRatedResults,
+  resultKey as ratedResultKey,
+  sameOccasion,
+  type ResultCandidate,
+} from "../services/duna-rating/duplicates";
 import {
   comparablePersonName,
   normalizePersonName,
@@ -913,10 +919,15 @@ export async function autoApproveProMatches(input: {
     )
     .orderBy(asc(importedMatches.playedAt), asc(importedMatches.id));
   if (ready.length === 0) return none;
-  const [links, admitted] = await Promise.all([
+  const [links, admitted, rated] = await Promise.all([
     linkLookup(sourceIds),
     admittedResultKeys(),
+    loadRatedResults(),
   ]);
+  // Every rated result, from any path, so the same match is rated once
+  // (the guard approveReadyImportedMatches uses: same four players and
+  // sets, within three days or the same bare year).
+  const known: ResultCandidate[] = [...rated];
   const held: Partial<Record<AutoApprovalBlocker, number>> = {};
   const approvals: {
     readonly row: (typeof ready)[number];
@@ -948,6 +959,30 @@ export async function autoApproveProMatches(input: {
         held[blocker] = (held[blocker] ?? 0) + 1;
       }
       continue;
+    }
+    const candidate = {
+      teamA: verdict.evidence.seats
+        .filter((seat) => seat.side === "A")
+        .map((seat) => seat.personId),
+      teamB: verdict.evidence.seats
+        .filter((seat) => seat.side === "B")
+        .map((seat) => seat.personId),
+      sets: row.sets,
+    };
+    const key = ratedResultKey(candidate);
+    if (
+      row.playedAt &&
+      known.some(
+        (result) =>
+          ratedResultKey(result) === key &&
+          sameOccasion(result.occurredAt, row.playedAt!),
+      )
+    ) {
+      held["already-rated"] = (held["already-rated"] ?? 0) + 1;
+      continue;
+    }
+    if (row.playedAt) {
+      known.push({ matchId: row.id, occurredAt: row.playedAt, ...candidate });
     }
     admitted.add(verdict.evidence.resultKey);
     approvals.push({ row, evidence: verdict.evidence });
@@ -1087,7 +1122,7 @@ export async function autoApproveProMatches(input: {
   }
   let ratingsReplayed = false;
   if (approvedIds.length > 0) {
-    await rebuildSandRatingProjection({
+    await rebuildDunaRatingProjection({
       actor: input.actor,
       reason: `${approvedIds.length} professional results were approved automatically and ratings were replayed in date order.`,
       requestId: input.requestId ?? crypto.randomUUID(),
@@ -1762,7 +1797,7 @@ export async function undoAutoApproval(input: {
     });
     return { importedMatchId: imported.id, canonicalMatchId };
   });
-  await rebuildSandRatingProjection({
+  await rebuildDunaRatingProjection({
     actor,
     reason: "An automatic pro result approval was undone; ratings replayed.",
     requestId: input.requestId,

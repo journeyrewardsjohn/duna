@@ -224,7 +224,7 @@ Five tabs, glass bar, thumb-anchored. Labels always visible — icon-only tab ba
 - **Today** — your day, your bookings, your people
 - **Play** — discover courts, pickups, clinics, leagues (the current `/app/discover`)
 - **Score** — center position, elevated. Record or resume a match. This is the app's verb.
-- **Rating** — your Sand Rating, history, why it moved
+- **Rating** — your Duna Rating, history, why it moved
 - **Tour** — pro tour, live matches, rankings
 
 **Score sits center and slightly raised** — a 56pt circle in `--ink` with a white net-line glyph. It's the one thing that produces data, and data is what makes the rating real. Everything else in the product is downstream of someone scoring a match.
@@ -238,7 +238,7 @@ The web homepage's signature is a live ticker on the fog line. The app's signatu
 1. A match you are currently scoring → `● Scoring · Set 2 · 14–11` (flare dot, tap to resume)
 2. A session starting within 3 hours → `Golden Hour 4s · Hermosa Pier · in 2h 14m`
 3. A pro match live involving a player you follow → `● Live · Åhman/Hellvig · 18–16`
-4. Your most recent rating movement, for 24h after → `Sand Rating 3.14 · ▲ 0.14`
+4. Your most recent rating movement, for 24h after → `Duna Rating 3.14 · ▲ 0.14`
 5. Nothing → the Strand hides entirely. It never shows filler.
 
 Glass at 72%, full radius, one line, Archivo for the number, Fellix 500 for the label, a chevron at the right. **Tap expands it to full screen; the expansion is a shared-element transition, not a modal.** Swipe it down to dismiss for the session.
@@ -247,7 +247,7 @@ This one component gives the app a heartbeat, keeps the live product one thumb a
 
 ## 14. Screen direction
 
-**Today** — dusk wash. Header: avatar, `Hi, welcome back` / name, bell with flare badge. Then the week rail (7 date pills, active fill `--dusk-deep`). Then today's sessions as white cards with time in Archivo `wdth 74`, title Fellix 600, venue 400, and a `--signal` dot for confirmed. Below: `Sand Rating` compact card with the value in Archivo Expanded and its delta. Bottom: one contextual suggestion in a flare-bordered container when there's a real reason — _"Two courts are open at Hermosa at 6."_ No suggestion is better than a manufactured one.
+**Today** — dusk wash. Header: avatar, `Hi, welcome back` / name, bell with flare badge. Then the week rail (7 date pills, active fill `--dusk-deep`). Then today's sessions as white cards with time in Archivo `wdth 74`, title Fellix 600, venue 400, and a `--signal` dot for confirmed. Below: `Duna Rating` compact card with the value in Archivo Expanded and its delta. Bottom: one contextual suggestion in a flare-bordered container when there's a real reason — _"Two courts are open at Hermosa at 6."_ No suggestion is better than a manufactured one.
 
 **Play (Discover)** — fog ground. A filter row of Class B chips (`Pickup` `Clinic` `League` `Tournament` · `Tonight` `This week`), then a list of session cards using the strict card anatomy from the design system: `[Status] [Tier]` top-left, Fellix 600 title, venue line, then a footer with price left and a Class C metric chip right that turns flare at ≤3 spots. Map view is a toggle, not a separate tab.
 
@@ -264,7 +264,7 @@ This one component gives the app a heartbeat, keeps the live product one thumb a
 ## 15. Beyond the app shell
 
 - **Live Activity / Dynamic Island** is the highest-leverage thing this app can ship. A live match on the lock screen: team abbreviations, set score in Archivo tabular, a flare dot, and set progress. In the compact Dynamic Island: `LOR 14 · TII 13`. This is a beach volleyball product's perfect use case and almost nobody in the sport has it.
-- **Home screen widgets:** small — Sand Rating value and delta. Medium — next session with venue and countdown. Large — today's sessions plus one live pro match.
+- **Home screen widgets:** small — Duna Rating value and delta. Medium — next session with venue and countdown. Large — today's sessions plus one live pro match.
 - **Watch:** score entry only. Two tap zones, undo via crown. Nothing else.
 - **Notifications** (Players voice — warm, brief, never pushy): _"Golden Hour 4s starts in 1 hour. Hermosa Pier."_ · _"Your rating moved to 3.14 after last night's match."_ · _"Erik added you to Saturday's team."_ Never: streak guilt, "we miss you," or anything with an exclamation mark. Cap at two per day unless a match is live.
 
@@ -362,7 +362,7 @@ Launch screen: `--ink`, gold ridge, no spinner.
 
 A coach is also a player. Handle it explicitly rather than making them maintain two identities.
 
-- **One Duna account, two app installs.** Same credentials, same profile, same Sand Rating.
+- **One Duna account, two app installs.** Same credentials, same profile, same Duna Rating.
 - Duna Pro shows a `Your game` row in settings that deep-links into Duna Players, and Players shows `Duna Pro` in settings for anyone with an operator role.
 - **Never mirror operator data into Players.** A coach's takings do not belong on a screen they might hand to a player at the net. Separation of the two apps is a privacy feature, and it's worth saying so in the settings copy.
 - Deep-link scheme: `duna://player/...` and `dunapro://...`. Universal links from email and web must route to the correct app and fall back to web when the app isn't installed.

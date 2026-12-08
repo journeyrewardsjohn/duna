@@ -16,7 +16,7 @@ export interface RankingIdentityRow {
   readonly personStatus?: string | null;
   readonly isMinor?: boolean | null;
   readonly avatarUrl?: string | null;
-  readonly sandRating?: number | null;
+  readonly dunaRating?: number | null;
   readonly ratedMatches?: number | null;
   readonly rawPayload?: unknown;
 }
@@ -92,7 +92,7 @@ function quality(row: RankingIdentityRow): number {
   const normalized = normalizePersonName(row.displayName);
   return (
     (row.personId ? 10_000 : 0) +
-    (typeof row.sandRating === "number" ? 1_000 : 0) +
+    (typeof row.dunaRating === "number" ? 1_000 : 0) +
     (typeof row.ratedMatches === "number"
       ? Math.min(row.ratedMatches, 500)
       : 0) +
@@ -114,7 +114,7 @@ function preferred<T extends RankingIdentityRow>(left: T, right: T): T {
 /**
  * Connects a fresh official-ranking row to an already reviewed identity from a
  * mapped ranking snapshot. Volleyball World commonly publishes abbreviated
- * display names, while the mapped Sand Rating snapshot retains that exact
+ * display names, while the mapped Duna Rating snapshot retains that exact
  * source alias alongside the canonical player. We only bridge a unique
  * gender/country/alias match; ambiguous names stay unresolved.
  */
@@ -166,7 +166,7 @@ export function connectRankingIdentities<T extends RankingIdentityRow>(
       personStatus: reference.personStatus,
       isMinor: reference.isMinor,
       avatarUrl: reference.avatarUrl,
-      sandRating: reference.sandRating,
+      dunaRating: reference.dunaRating,
       ratedMatches: reference.ratedMatches,
     } as T;
   });

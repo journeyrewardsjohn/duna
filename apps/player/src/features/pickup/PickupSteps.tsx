@@ -93,7 +93,7 @@ export function MatchStep({ host }: { readonly host: PickupHost }) {
             <ChoiceCard
               body={
                 option === "competitive"
-                  ? "Verified results can affect Sand Rating."
+                  ? "Verified results can affect Duna Rating."
                   : "Social play without rating impact."
               }
               key={option}
@@ -395,7 +395,7 @@ export function AccessStep({ host }: { readonly host: PickupHost }) {
             <ToggleRow
               body="Keep the level clear for everyone."
               onChange={host.setRatingEnabled}
-              title="Sand Rating range"
+              title="Duna Rating range"
               value={host.ratingEnabled}
             />
             {host.ratingEnabled ? (

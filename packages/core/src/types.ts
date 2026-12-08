@@ -23,7 +23,7 @@ export type PersonRole =
   | "admin"
   | "super-admin";
 
-export interface SandRating {
+export interface DunaRating {
   readonly display: number;
   readonly mu: number;
   readonly phi: number;
@@ -32,6 +32,10 @@ export interface SandRating {
   readonly discipline: Discipline;
   readonly delta?: number;
   readonly percentile?: number;
+  /** Confirmed results behind the rating (the "how sure" count). */
+  readonly ratedMatches?: number;
+  /** When the last confirmed result was played (ISO 8601). */
+  readonly lastResultAt?: string;
 }
 
 export interface PersonSummary {
@@ -41,7 +45,7 @@ export interface PersonSummary {
   readonly publicPath?: string;
   readonly initials: string;
   readonly homeMarket: string;
-  readonly rating: SandRating;
+  readonly rating: DunaRating;
   readonly roles: readonly PersonRole[];
   readonly isMinor?: boolean;
   readonly guardianIds?: readonly string[];
@@ -109,9 +113,9 @@ export type TournamentFormat =
 
 export type EventSeedingMethod =
   | "first-come"
-  | "sand-rating-score"
-  | "sand-rating-best-8"
-  | "sand-rating-ttm"
+  | "duna-rating-score"
+  | "duna-rating-best-8"
+  | "duna-rating-ttm"
   | "manual";
 
 export interface EventMedia {
@@ -446,14 +450,14 @@ export interface MatchSummary {
     readonly teamB: number;
     readonly favorite: "A" | "B" | "even";
     readonly outcome: "predicted" | "upset" | "even";
-    readonly basis: "Sand Rating";
+    readonly basis: "Duna Rating";
   };
   readonly origin?: "imported" | "self-reported" | "live-scored";
   readonly ratingEligibility?: "eligible" | "held";
   readonly matchType?: "competitive" | "friendly";
   readonly teamSize?: number;
   readonly recordingMode?: "completed" | "live";
-  readonly ratingImpact?: "sand-rating" | "history-only";
+  readonly ratingImpact?: "duna-rating" | "history-only";
   readonly dispute?: {
     readonly status: "pending" | "upheld" | "rejected" | "withdrawn";
     readonly reasonCode: string;

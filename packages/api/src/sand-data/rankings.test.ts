@@ -22,7 +22,7 @@ describe("world-ranking identity deduplication", () => {
         ...base,
         externalPersonId: "rebecca:bra",
         personId: "298868b3-3c08-486c-a253-8d6fa465b1d6",
-        sandRating: 6.55,
+        dunaRating: 6.55,
       },
     ]);
 
@@ -30,7 +30,7 @@ describe("world-ranking identity deduplication", () => {
     expect(rows[0]).toMatchObject({
       externalPersonId: "rebecca:bra",
       personId: "298868b3-3c08-486c-a253-8d6fa465b1d6",
-      sandRating: 6.55,
+      dunaRating: 6.55,
     });
   });
 
@@ -188,7 +188,7 @@ describe("world-ranking identity connection", () => {
           countryCode: "SWE",
           personId: "a517b22e-25ff-4f70-b91e-f68a4e3eb176",
           handle: "sandrating-588",
-          sandRating: 6.6,
+          dunaRating: 6.6,
           ratedMatches: 58,
           rawPayload: { sourcePlayerName: "Andersson, E" },
         },
@@ -199,7 +199,7 @@ describe("world-ranking identity connection", () => {
       displayName: "Andersson, E",
       personId: "a517b22e-25ff-4f70-b91e-f68a4e3eb176",
       handle: "sandrating-588",
-      sandRating: 6.6,
+      dunaRating: 6.6,
       ratedMatches: 58,
     });
   });

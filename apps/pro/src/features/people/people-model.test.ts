@@ -61,7 +61,7 @@ describe("roster rows", () => {
     expect(longSession.fact.startsWith("Sun 9:00 AM · Advanced")).toBe(true);
   });
 
-  it("a provisional Sand Rating is a dash, never '3.00 Provisional'", () => {
+  it("a provisional Duna Rating is a dash, never '3.00 Provisional'", () => {
     expect(ratingFor({ display: 3, confidence: "Provisional" })).toEqual({
       value: null,
       reliability: 0,
@@ -72,7 +72,7 @@ describe("roster rows", () => {
     });
     const riley = rows.find((row) => row.name === "Riley Moss")!;
     expect(riley.rating.value).toBeNull();
-    expect(riley.accessibilityLabel).toContain("Sand Rating provisional");
+    expect(riley.accessibilityLabel).toContain("Duna Rating provisional");
     expect(riley.accessibilityLabel).not.toContain("3.00");
   });
 

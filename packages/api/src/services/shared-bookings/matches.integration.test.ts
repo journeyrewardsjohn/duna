@@ -1,5 +1,5 @@
 /**
- * Join requests from outside a match's Sand Rating range and open-match
+ * Join requests from outside a match's Duna Rating range and open-match
  * court holds (docs/product/shared-bookings.md, sections B and C) against
  * an in-memory Postgres with all migrations, the processor faked, and a
  * clock the test controls.
@@ -203,7 +203,7 @@ afterAll(async () => {
   await pg.close();
 });
 
-describe("B: requests to join outside the Sand Rating range", () => {
+describe("B: requests to join outside the Duna Rating range", () => {
   const request = (pickupSessionId: string, person = asker, note?: string) =>
     requestToJoinMatch({
       actor: testActor(person),
@@ -276,7 +276,7 @@ describe("B: requests to join outside the Sand Rating range", () => {
     );
     expect(thread).toHaveLength(1);
     expect(thread[0]).toMatchObject({ kind: "system", id: view!.messageId });
-    expect(thread[0]!.body).toContain("asked to join. Sand Rating 2.4");
+    expect(thread[0]!.body).toContain("asked to join. Duna Rating 2.4");
     expect(
       (
         await rows<{ principal_id: string }>(

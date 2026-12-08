@@ -227,7 +227,7 @@ describe("find a game: results", () => {
     expect(full.group?.words).toBe("Full");
     const free = run({}).days[1]!.rows[0]!;
     expect(free.price?.label).toBe("Free");
-    expect(free.level).toBe("Sand Rating 2.5–3.5");
+    expect(free.level).toBe("Duna Rating 2.5–3.5");
   });
 
   it("uses the shared participation helper, never its own words", () => {

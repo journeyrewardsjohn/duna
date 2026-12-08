@@ -583,7 +583,7 @@ export const liveResultPreviewSchema = z.object({
       reason: z.enum(["started", "decided"]),
     }),
   ),
-  /** Sand Rating changes from the earlier result are not reversed. */
+  /** Duna Rating changes from the earlier result are not reversed. */
   ratingAlreadyApplied: z.boolean(),
   canConfirm: z.boolean(),
   /** Pass back to confirm exactly what was reviewed. */

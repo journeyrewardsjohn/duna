@@ -3,7 +3,7 @@
 /**
  * Someone reported a match with a guest in it and sent the guest this link
  * (`/join/match/[inviteToken]`): the score, where, what joining does to the
- * Sand Rating, then "which guest are you" and one action.
+ * Duna Rating, then "which guest are you" and one action.
  */
 import { report } from "@duna/observability";
 import {
@@ -116,8 +116,8 @@ export function MatchInvitation({
         },
         {
           icon: "policy",
-          title: "Sand Rating stays protected",
-          text: "This match will not affect Sand Rating until every required player joins Duna and the result is confirmed.",
+          title: "Duna Rating stays protected",
+          text: "This match will not affect Duna Rating until every required player joins Duna and the result is confirmed.",
         },
       ]}
       from={`Match reported by ${invitation.reporterName}`}

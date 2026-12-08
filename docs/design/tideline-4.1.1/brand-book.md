@@ -116,7 +116,7 @@ live text uses `live-ink`.
 
 ## 4. Rating ring
 
-Replaces the single-arc ring wherever the Sand Rating is shown. Everything sits
+Replaces the single-arc ring wherever the Duna Rating is shown. Everything sits
 inside the inner band at every size. Geometry on a 220-unit square scaled to
 `size`:
 
@@ -126,7 +126,7 @@ inside the inner band at every size. Geometry on a 220-unit square scaled to
 | Progress arc     | Same circle, `action` (Dune in dark), starts at 12 o'clock, length = `progress`                                             |
 | Reliability band | Circle r 84, stroke 3, three equal segments with an 8-unit gap; Dune filled, track empty                                    |
 | Goal tick        | Line y 2 → 20 at 12 o'clock, stroke 2.5, `live` (Solar): the named exception (open)                                         |
-| Label            | "Sand Rating", Geist Mono uppercase, 0.042 × size, min 9 px (12 px repo floor applies to text: hide the label below 240 px) |
+| Label            | "Duna Rating", Geist Mono uppercase, 0.042 × size, min 9 px (12 px repo floor applies to text: hide the label below 240 px) |
 | Number           | Geist 600 tabular, 0.235 × size, two decimals                                                                               |
 | Change chip      | 0.055 × size, min 10 px (repo floor 12 px); positive wash up, danger wash down                                              |
 
@@ -275,4 +275,4 @@ Improve. Connect." · "Every court. Every coast." · "There's a game near you." 
 words, name the thing ("Book a court", not "Reserve your experience"). One
 tagline per surface where a tagline belongs (launch, website hero, empty
 states that invite play, Concierge welcome sign-off). Numbers are facts:
-"3.42, up 0.08". "Sand Rating" is always two words.
+"3.42, up 0.08". "Duna Rating" is always two words.

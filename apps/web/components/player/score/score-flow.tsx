@@ -375,10 +375,10 @@ export function ScoreFlow({
         </div>
         <p className="td-meta">
           {matchType === "competitive" && format === 2
-            ? "Competitive doubles matches count toward a Sand Rating."
+            ? "Competitive doubles matches count toward a Duna Rating."
             : matchType === "friendly"
-              ? "Friendly matches are saved to your history but don’t move a Sand Rating."
-              : "Only two-on-two matches move a Sand Rating for now. This one is saved to your history."}
+              ? "Friendly matches are saved to your history but don’t move a Duna Rating."
+              : "Only two-on-two matches move a Duna Rating for now. This one is saved to your history."}
         </p>
         <fieldset className="pp-sets">
           <legend className="pp-label">Sets</legend>

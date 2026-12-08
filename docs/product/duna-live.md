@@ -77,7 +77,7 @@ already started with the teams from the earlier result…"). Every result is
 kept: results are numbered, the highest number stands, and each change is in
 the audit log with its reason.
 
-A result entered at the desk does not move Sand Rating. If Sand Rating
+A result entered at the desk does not move Duna Rating. If Duna Rating
 already moved on the earlier result, the preview says so
 (`ratingAlreadyApplied`); correcting it with `correctMatchResult` reverses
 it and applies the new result (see "Correcting a past match").
@@ -867,7 +867,7 @@ again."). Scope: `matches:score` and `sessions:write`.
 | A match of an earlier draw                                                                        | `CONFLICT`            |
 | A reason shorter than 3 or longer than 280 characters                                             | `BAD_REQUEST`         |
 
-**Sand Rating.** Where the corrected match had moved Sand Rating (both teams
+**Duna Rating.** Where the corrected match had moved Duna Rating (both teams
 confirmed it), the old rated result is reversed and the new one applied: the
 match's rating evidence is rewritten to the corrected sets and the projection
 is replayed from the evidence (`reapplyCorrectedMatchRating`, the same replay
@@ -902,7 +902,7 @@ The words are built when the notice is sent, from the event as it stands
 and its activity line says `result-corrected`: public pages show a small
 "corrected" mark with the time, **never the reason**. Staff read the reasons
 in `operator.live.corrections({ sessionId })` (the correction log: match,
-before, after, reason, choices, teams affected, whether Sand Rating was
+before, after, reason, choices, teams affected, whether Duna Rating was
 recomputed, predictions settled again, who, when); a scorer is refused.
 
 The older `recordMatchResult` still enters a first result (and still refuses
@@ -1271,7 +1271,7 @@ Each is one constant or one small function; the owner can change any of them.
 | "Let it stand"                                          | A score correction only: the bracket's flow behind the standing match is pinned               |
 | A replay's court and time                               | None: it goes back in the queue                                                               |
 | The correction's version check                          | The division (every match's status, teams and result), not the whole event                    |
-| Sand Rating on a corrected forfeit or a set-aside match | The match no longer counts                                                                    |
+| Duna Rating on a corrected forfeit or a set-aside match | The match no longer counts                                                                    |
 | Prediction credits already spent                        | Not chased: a balance never goes below zero                                                   |
 | A correction notice and quiet hours                     | Operational: sent in quiet hours                                                              |
 | Which membership counts                                 | Active or trialing, in period, not paused                                                     |

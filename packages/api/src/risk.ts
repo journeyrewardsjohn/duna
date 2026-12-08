@@ -29,7 +29,8 @@ export const toolRiskRegistry = {
   "messages.send": "confirm-always",
   "events.publish": "confirm-always",
   "prices.change": "confirm-always",
-  "ratings.override": "confirm-always",
+  "matches.editResult": "confirm-always",
+  "matches.voidResult": "confirm-always",
 } as const satisfies Readonly<Record<string, AgentRiskTier>>;
 
 export type RegisteredToolName = keyof typeof toolRiskRegistry;

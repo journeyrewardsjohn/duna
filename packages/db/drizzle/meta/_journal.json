@@ -1037,6 +1037,69 @@
       "when": 1796609699552,
       "tag": "0147_league_seasons",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1796645104784,
+      "tag": "0148_rating_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1796646373990,
+      "tag": "0149_duna_rating_calibration",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796653648926,
+      "tag": "0150_duna_rating_ageing",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1796653708926,
+      "tag": "0151_duna_rating_seeding_values",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1796664193601,
+      "tag": "0152_duna_rating_data_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796667673831,
+      "tag": "0153_duna_rating_duplicate_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796671273831,
+      "tag": "0154_duna_rating_pro_signals",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796681536619,
+      "tag": "0155_playing_history_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796690279963,
+      "tag": "0156_profile_claim_identity",
+      "breakpoints": true
     }
   ]
 }

@@ -255,10 +255,10 @@ export async function approveImportedBackfillAction(
     refreshSandAdmin();
     return {
       status: "success",
-      message: `${result.approved} partner matches approved; ${result.replay.players} Duna Sand Ratings rebuilt from ${result.replay.matches} matches.`,
+      message: `${result.approved} partner matches approved; ${result.replay.players} Duna Ratings rebuilt from ${result.replay.matches} matches.`,
     };
   } catch (error) {
-    return failure(error, "The Sand Rating backfill could not be approved.");
+    return failure(error, "The Duna Rating backfill could not be approved.");
   }
 }
 
@@ -876,6 +876,32 @@ export async function reviewProfileClaimAction(
     };
   } catch (error) {
     return failure(error, "The profile claim review could not be completed.");
+  }
+}
+
+/** Asks the player on a claim for a Stripe ID check (in-app and push). */
+export async function requestProfileClaimIdCheckAction(
+  _previous: SandActionState,
+  formData: FormData,
+): Promise<SandActionState> {
+  const claimId = String(formData.get("jobId") ?? "").trim();
+  if (!claimId) {
+    return { status: "error", message: "Choose a claim first." };
+  }
+  try {
+    const caller = await getServerCaller();
+    const result = await caller.admin.profileClaimIdentity.requestCheck({
+      claimId,
+    });
+    refreshSandAdmin();
+    return {
+      status: "success",
+      message: result.notified
+        ? "The player was asked to verify their ID, in Duna and by push."
+        : "An ID check was already requested on this claim.",
+    };
+  } catch (error) {
+    return failure(error, "The ID check could not be requested.");
   }
 }
 

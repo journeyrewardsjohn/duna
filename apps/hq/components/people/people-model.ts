@@ -43,6 +43,8 @@ export interface WorkspacePerson {
   /** Absent for roles without payments:read (PRIV-2). */
   readonly lifetimeSpendMinor?: number;
   readonly upcomingCount: number;
+  /** Duna Rating (beach doubles), for the Pro badge. */
+  readonly dunaRating?: number;
   readonly churnRisk: {
     readonly level: ChurnLevel;
     readonly reasons: readonly string[];
@@ -77,6 +79,8 @@ export interface PersonRow {
   readonly isJunior: boolean;
   readonly isGuardian: boolean;
   readonly isPlayer: boolean;
+  /** Duna Rating, for the Pro badge beside the name. */
+  readonly rating?: number;
   readonly status: "active" | "inactive" | "pending";
   /** Adults only. */
   readonly email?: string;
@@ -318,6 +322,7 @@ export function toPersonRow(
     name: person.displayName,
     avatarUrl: person.avatarUrl,
     isPlayer: person.roles.includes("player"),
+    rating: person.dunaRating,
     // A junior's contact is the guardian: never carried for the child.
     email: isJunior ? undefined : person.email,
     phone: isJunior ? undefined : person.phoneE164,

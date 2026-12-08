@@ -149,6 +149,22 @@ export default async function EventRoute({
     loadEvent(slug),
     pageViewer(),
   ]);
+  // A retired single-session league now lives as a league season.
+  if (
+    event.status === "missing" ||
+    (event.status === "ok" && event.value.kind === "league")
+  ) {
+    const season = await (
+      await getServerCaller()
+    ).public.leagues
+      .legacy({ sessionSlug: slug })
+      .catch(() => null);
+    if (season) {
+      redirect(
+        `/clubs/${season.organizationSlug}/leagues/${season.seasonSlug}`,
+      );
+    }
+  }
   if (event.status !== "ok") {
     if (proEvent) {
       return (

@@ -11,9 +11,9 @@ import { siteOgImage } from "@/components/site/og";
 import { getServerCaller, getServerContext } from "@/lib/api";
 import { AddScoreFlow } from "./add-score-flow";
 
-const title = "Add a score and see your Sand Rating";
+const title = "Add a score and see your Duna Rating";
 const description =
-  "Add a match and where you played, no account needed. See what the result would do for your Sand Rating, then save it to your name.";
+  "Add a match and where you played, no account needed. See what the result would do for your Duna Rating, then save it to your name.";
 const ogImage = siteOgImage({
   title: "Played somewhere? Add the court and your score.",
   eyebrow: "No account needed",
@@ -84,7 +84,7 @@ export default async function AddScorePage({
         </SectionHeadline>
         <p className="site-lead td-rise">
           Tell us where you played and how it went. See what the result would do
-          for your Sand Rating, then save it to your name.
+          for your Duna Rating, then save it to your name.
         </p>
       </section>
       <section aria-label="Add a score" className="site-wrap as-body">

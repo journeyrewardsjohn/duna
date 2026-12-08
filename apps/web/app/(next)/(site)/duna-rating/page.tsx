@@ -1,6 +1,7 @@
 import "../pages.css";
 import "./rating.css";
 
+import { dunaRatingLevelPriors } from "@duna/core/volleyball/duna-rating";
 import { log } from "@duna/observability";
 import { RatingRing, SectionHeadline, Surface } from "@duna/ui/tideline";
 import type { Metadata } from "next";
@@ -21,12 +22,12 @@ import { LaterRatingStory } from "@/components/site/deferred";
 /** The published evidence changes when a new audited run completes. */
 export const revalidate = 3_600;
 
-const title = "Sand Rating";
+const title = "Duna Rating";
 const description =
-  "How the Sand Rating works: what moves it, why a result counts only when both sides confirm it, provisional and established ratings, and the evidence behind it.";
+  "How the Duna Rating works: what moves it, why a result counts only when both sides confirm it, provisional and established ratings, and the evidence behind it.";
 const ogImage = siteOgImage({
   title: "One number for your level, earned on the sand.",
-  eyebrow: "Sand Rating",
+  eyebrow: "Duna Rating",
   concept: "rating",
 });
 
@@ -34,13 +35,13 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: {
-    canonical: "/sand-rating",
-    types: { "text/markdown": "/sand-rating.md" },
+    canonical: "/duna-rating",
+    types: { "text/markdown": "/duna-rating.md" },
   },
   openGraph: {
     title: `${title} · Duna`,
     description,
-    url: "/sand-rating",
+    url: "/duna-rating",
     siteName: "Duna",
     type: "article",
     images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
@@ -62,7 +63,7 @@ async function loadLab(): Promise<RatingLab | undefined> {
     return await createPublicCaller().public.ratingLab();
   } catch (error) {
     // The method section shows its pending state; the page still renders.
-    log.warn("site.sandRating.lab.unavailable", {
+    log.warn("site.dunaRating.lab.unavailable", {
       error: error instanceof Error ? error.name : "unknown",
     });
     return undefined;
@@ -90,7 +91,11 @@ const MOVES = [
   },
   {
     title: "The score, not only the win",
-    body: "Points won count, so a close loss is not the same as a heavy one.",
+    body: "Half of a result is the win, half the share of points you took. Both are compared with what was expected: teams a level apart usually split the points about 59 to 41, so taking more points than that counts for you even in a loss, and a lopsided score moves a rating more than a close one.",
+  },
+  {
+    title: "Professional main draws",
+    body: "Reaching the main draw of a professional event is evidence too: each new main draw adds 0.05, once per event, 0.3 at most. Qualifiers add nothing beyond their results. It is a step, not a floor: results move you from there either way.",
   },
   {
     title: "Your partner",
@@ -98,11 +103,54 @@ const MOVES = [
   },
   {
     title: "How sure Duna is",
-    body: "A new rating moves quickly and settles as matches add up. Playing the same pair again and again counts for less.",
+    body: "Every Duna Rating carries how sure it is. Early matches move it most; it settles as confirmed results add up. Playing the same pair again and again counts for less.",
+  },
+  {
+    title: "Time away",
+    body: "For a year after your last confirmed result nothing changes. From one to three years your number stays but grows less certain, so your first matches back count for more. After three years it eases down slowly, at most 0.6 in all. After two years without a result you are marked inactive; you keep your profile and your place in the rankings, at your rating as it reads today.",
   },
   {
     title: "A cap on quick gains",
-    body: "Gains in a week are capped; losses are not. A hot weekend cannot inflate a number.",
+    body: "Once a rating has settled, gains in a week are capped; losses are not. A new rating is free to find its level first.",
+  },
+] as const;
+
+/** Where a Duna Rating starts, from the one table the engine uses. */
+const LEVELS = [
+  {
+    name: "Elite professional",
+    value: dunaRatingLevelPriors.elite.display,
+    body: "Elite16, world championships, Olympics, an AVP main draw.",
+  },
+  {
+    name: "Professional tour",
+    value: dunaRatingLevelPriors.pro.display,
+    body: "Challenge events, qualifiers, other world tour stops.",
+  },
+  {
+    name: "Semi-pro or national tour",
+    value: dunaRatingLevelPriors["semi-pro"].display,
+    body: "Futures, AVP Next.",
+  },
+  {
+    name: "Collegiate",
+    value: dunaRatingLevelPriors.collegiate.display,
+    body: "Between 4 and 6 by years played.",
+  },
+  {
+    name: "Local tournaments",
+    value: dunaRatingLevelPriors["local-tournament"].display,
+    body: "Club and regional events.",
+  },
+  {
+    name: "Pickup",
+    value: dunaRatingLevelPriors.pickup.display,
+    body: "Regular games with friends.",
+  },
+  {
+    name: "New to the game",
+    value: dunaRatingLevelPriors.new.display,
+    body: "Everyone starts somewhere.",
   },
 ] as const;
 
@@ -120,7 +168,7 @@ const CONFIDENCE = [
 ] as const;
 
 function structuredData() {
-  const page = absolutePublicUrl("/sand-rating");
+  const page = absolutePublicUrl("/duna-rating");
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -128,7 +176,7 @@ function structuredData() {
         "@type": "Article",
         "@id": `${page}#article`,
         url: page,
-        headline: "How the Sand Rating works",
+        headline: "How the Duna Rating works",
         description,
         inLanguage: "en-US",
         isPartOf: { "@id": `${absolutePublicUrl("/")}#website` },
@@ -136,7 +184,7 @@ function structuredData() {
         encoding: {
           "@type": "MediaObject",
           encodingFormat: "text/markdown",
-          contentUrl: absolutePublicUrl("/sand-rating.md"),
+          contentUrl: absolutePublicUrl("/duna-rating.md"),
         },
       },
       {
@@ -148,7 +196,7 @@ function structuredData() {
             name: "Duna",
             item: absolutePublicUrl("/"),
           },
-          { "@type": "ListItem", position: 2, name: "Sand Rating", item: page },
+          { "@type": "ListItem", position: 2, name: "Duna Rating", item: page },
         ],
       },
     ],
@@ -156,13 +204,13 @@ function structuredData() {
 }
 
 /**
- * Sand Rating (`/sand-rating`, absorbs `/methodology`): one example match
+ * Duna Rating (`/duna-rating`, absorbs `/methodology`): one example match
  * told with the real NetScore and RatingRing, what moves the number, what
  * "confirmed by both sides" means, provisional versus established (the
  * provisional ring shows an em dash, brand book §4), and the published
  * walk-forward evidence. Links into search and the signed-in score entry.
  */
-export default async function SandRatingPage() {
+export default async function DunaRatingPage() {
   const lab = await loadLab();
   const champion = lab?.models.find(
     (model) => model.modelId === lab.championModelId,
@@ -247,6 +295,30 @@ export default async function SandRatingPage() {
       </section>
 
       <section
+        aria-labelledby="levels-title"
+        className="site-wrap site-section"
+        id="levels"
+      >
+        <SectionHead
+          id="levels-title"
+          row
+          lead="Before any result, a Duna Rating starts from the level you compete at, with wide uncertainty. Verified tournament results then spread everyone out, so the best players in the world reach 7 to 8 through their results. A level is only where you start: results alone decide where you end up."
+          title="Where everyone starts."
+        />
+        <Reveal as="ol" className="sr-moves" rally>
+          {LEVELS.map((level) => (
+            <li key={level.name}>
+              <span className="td-num sr-moves__n">
+                {level.value.toFixed(1)}
+              </span>
+              <h3 className="site-h4">{level.name}</h3>
+              <p className="site-meta">{level.body}</p>
+            </li>
+          ))}
+        </Reveal>
+      </section>
+
+      <section
         aria-labelledby="confirm-title"
         className="site-wrap site-section"
         id="confirmed"
@@ -273,6 +345,11 @@ export default async function SandRatingPage() {
                 claimed profile.
               </li>
               <li>Then, and only then, every player’s rating moves.</li>
+              <li>
+                If a result is corrected later, every rating is replayed from
+                the corrected history, and everyone in the match is told how
+                their Duna Rating moved.
+              </li>
             </ul>
           </Reveal>
           <Reveal className="sr-ladder">

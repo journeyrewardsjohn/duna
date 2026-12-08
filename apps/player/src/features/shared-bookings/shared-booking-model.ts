@@ -361,7 +361,7 @@ export function requestView(request: JoinRequest): {
   const name = request.viewerIsRequester
     ? "Your request"
     : request.requester.displayName;
-  const rating = `Sand Rating ${request.rating.toFixed(2)}`;
+  const rating = `Duna Rating ${request.rating.toFixed(2)}`;
   const range = request.ratingRange
     ? `match is ${request.ratingRange[0].toFixed(2)} to ${request.ratingRange[1].toFixed(2)}`
     : undefined;

@@ -578,7 +578,7 @@ export function divisionFromTemplate(
   };
 }
 
-/** A division's limits in a few words: "Sand Rating 3 to 6 · ages 0 to 18", or "Anyone". */
+/** A division's limits in a few words: "Duna Rating 3 to 6 · ages 0 to 18", or "Anyone". */
 export function limitsWords(
   division: Pick<StudioDivision, "rating" | "age">,
 ): string {
@@ -586,8 +586,8 @@ export function limitsWords(
   if (division.rating.enabled) {
     parts.push(
       division.rating.minimum !== null && division.rating.maximum !== null
-        ? `Sand Rating ${division.rating.minimum} to ${division.rating.maximum}`
-        : "Sand Rating range to finish",
+        ? `Duna Rating ${division.rating.minimum} to ${division.rating.maximum}`
+        : "Duna Rating range to finish",
     );
   }
   if (division.age.enabled) {

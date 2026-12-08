@@ -199,13 +199,13 @@ describe("split maths come from the backend's quote", () => {
 });
 
 describe("Duna player suggestions", () => {
-  it("shows a provisional Sand Rating as a dash", async () => {
-    const { sandRatingText } = await import("./roster");
-    expect(sandRatingText({ display: 4.214, confidence: "Reliable" })).toBe(
+  it("shows a provisional Duna Rating as a dash", async () => {
+    const { dunaRatingText } = await import("./roster");
+    expect(dunaRatingText({ display: 4.214, confidence: "Reliable" })).toBe(
       "4.21",
     );
-    expect(sandRatingText({ display: 3, confidence: "Provisional" })).toBe("–");
-    expect(sandRatingText(undefined)).toBe("–");
+    expect(dunaRatingText({ display: 3, confidence: "Provisional" })).toBe("–");
+    expect(dunaRatingText(undefined)).toBe("–");
   });
   it("puts frequent partners first, then connections, then by shared teams", async () => {
     const { suggestionOrder } = await import("./roster");

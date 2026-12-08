@@ -302,3 +302,23 @@ export function matchMappingConfidence(input: {
   }
   return externalLast === candidateLast ? 5_000 : 0;
 }
+
+/**
+ * Two normalized names that plausibly belong to one person: the same last
+ * name and a first name that agrees (equal, one a 3+ letter prefix of the
+ * other such as "mike" and "michael", or the same initial when either is
+ * only an initial). Evidence for a reviewer, never a reason to link.
+ */
+export function personNamesClose(left: string, right: string): boolean {
+  const a = normalizePersonName(left).split(" ");
+  const b = normalizePersonName(right).split(" ");
+  if (a.length < 2 || b.length < 2) return false;
+  if (a.at(-1) !== b.at(-1)) return false;
+  const first = a[0]!;
+  const other = b[0]!;
+  if (first === other) return true;
+  if (first.length === 1 || other.length === 1) return first[0] === other[0];
+  const [short, long] =
+    first.length <= other.length ? [first, other] : [other, first];
+  return short.length >= 3 && long.startsWith(short);
+}

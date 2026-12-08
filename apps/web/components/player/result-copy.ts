@@ -11,7 +11,11 @@
  * `@duna/tideline-core` (or `@duna/core`) removes the copies.
  */
 import type { AddScorePreview } from "@duna/api";
-import type { MatchSummary } from "@duna/core";
+import {
+  dunaRatingLastPlayed,
+  isDunaRatingInactive,
+  type MatchSummary,
+} from "@duna/core";
 import {
   netScoreState,
   parseNetScoreStatus,
@@ -131,9 +135,9 @@ export const NOT_COUNTED: Readonly<
   Record<Exclude<CountsReason, "competitive-doubles">, string>
 > = {
   friendly:
-    "Nothing to your Sand Rating: friendly matches are kept in your history but don’t move it.",
+    "Nothing to your Duna Rating: friendly matches are kept in your history but don’t move it.",
   "not-doubles":
-    "Nothing to your Sand Rating yet: only competitive two-on-two matches move it for now. This one is kept in your history.",
+    "Nothing to your Duna Rating yet: only competitive two-on-two matches move it for now. This one is kept in your history.",
 };
 
 /** `/add-score`'s `resultSentence`, word for word. */
@@ -152,7 +156,7 @@ export function resultSentence(preview: AddScorePreview): string {
 export const MOVES_WHEN_CONFIRMED =
   "It moves only when someone on the other side confirms, and everyone in the match has a Duna profile.";
 
-/** Why a match does or does not move a Sand Rating. */
+/** Why a match does or does not move a Duna Rating. */
 export function countsReason(input: {
   readonly teamSize?: number;
   readonly matchType?: "competitive" | "friendly";
@@ -205,7 +209,7 @@ export const RESULT_STATE_COPY: Readonly<
 > = {
   awaiting: {
     chip: "Awaiting confirmation",
-    line: "Sand Ratings stay as they are until someone on the other side confirms.",
+    line: "Duna Ratings stay as they are until someone on the other side confirms.",
   },
   confirmed: {
     chip: "Confirmed",
@@ -213,7 +217,7 @@ export const RESULT_STATE_COPY: Readonly<
   },
   disputed: {
     chip: "Disputed",
-    line: "Not counted toward anyone’s Sand Rating until you agree.",
+    line: "Not counted toward anyone’s Duna Rating until you agree.",
   },
   expired: {
     chip: "Claim links expired",
@@ -262,7 +266,7 @@ export const CONFIRM_OUTCOME = {
   verified: "Confirmed.",
   waiting: "Confirmed for your side. Waiting on the other side.",
   flagged:
-    "Sent to Duna. It doesn’t count toward a Sand Rating while it is reviewed.",
+    "Sent to Duna. It doesn’t count toward a Duna Rating while it is reviewed.",
 } as const;
 
 /** What the match service needs to answer a match (`matchScoringState`), as read. */
@@ -461,9 +465,42 @@ export function movementChange(match: MatchSummary): string | null {
   return rated && match.ratingDelta !== 0 ? signed(match.ratingDelta) : null;
 }
 
+/** "+0.12 · 4.31 → 4.43": the change with before and after, when known. */
+export function movementDetail(match: MatchSummary): string | null {
+  const change = movementChange(match);
+  if (change === null) return null;
+  return match.ratingBefore !== undefined && match.ratingAfter !== undefined
+    ? `${change} · ${match.ratingBefore.toFixed(2)} → ${match.ratingAfter.toFixed(2)}`
+    : change;
+}
+
+/** "Reliable · 34 confirmed results": how sure the Duna Rating is. */
+export function ratingSureness(
+  rating: MatchSummary["teamA"][number]["rating"] | undefined,
+): string | null {
+  if (!rating) return null;
+  const count = rating.ratedMatches;
+  return count === undefined
+    ? rating.confidence
+    : `${rating.confidence} · ${count} confirmed ${count === 1 ? "result" : "results"}`;
+}
+
+/**
+ * "Last played Mar 2023" and whether the profile is inactive (24 months with
+ * no confirmed result). Null without a last result: show nothing.
+ */
+export function ratingLastPlayed(
+  rating: { readonly lastResultAt?: string } | undefined,
+  now: Date = new Date(),
+): { readonly text: string; readonly inactive: boolean } | null {
+  const text = dunaRatingLastPlayed(rating?.lastResultAt);
+  if (!text) return null;
+  return { text, inactive: isDunaRatingInactive(rating?.lastResultAt, now) };
+}
+
 /** The two sentences on what counts (the app's `WHAT_COUNTS`). */
 export const WHAT_COUNTS = [
-  "Competitive two-on-two matches move your Sand Rating once someone on the other side confirms them and everyone in the match has a Duna profile.",
+  "Competitive two-on-two matches move your Duna Rating once someone on the other side confirms them and everyone in the match has a Duna profile.",
   "Friendly matches, other formats and results awaiting confirmation are kept in your history without moving it.",
 ] as const;
 

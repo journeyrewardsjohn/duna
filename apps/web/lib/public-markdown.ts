@@ -44,6 +44,7 @@ import {
   SHARED_BOOKING_RULES_PATH,
   SHARED_BOOKING_RULES_TITLE,
   sharedBookingRules,
+  dunaRatingLastPlayed,
 } from "@duna/core";
 import { clubFeatures } from "./club-features";
 import { absolutePublicUrl } from "./pro-seo";
@@ -88,7 +89,7 @@ export const staticPublicPages = [
       "Book a court by the light: each court shows its free hours and when golden hour starts.",
       "Three ways onto the sand: join a game, book a court, or train with a coach.",
       "Follow events live: on event day a tournament page updates scores, courts and brackets as points are called.",
-      "Played somewhere Duna doesn't know yet? Add the court and your score at /add-score, no account needed, and see where your Sand Rating starts (how it works: /sand-rating).",
+      "Played somewhere Duna doesn't know yet? Add the court and your score at /add-score, no account needed, and see where your Duna Rating starts (how it works: /duna-rating).",
       "For clubs and coaches: bookings, programs, memberships and payments in one place. See /run-your-club, Duna Pro for coaches at /coaches, and the plans at /pricing.",
     ],
   },
@@ -104,13 +105,13 @@ export const staticPublicPages = [
   },
   {
     path: "/add-score",
-    title: "Add a score and see your Sand Rating",
+    title: "Add a score and see your Duna Rating",
     description:
-      "Add a match and where you played, no account needed. See what the result would do for your Sand Rating, then save it to your name.",
+      "Add a match and where you played, no account needed. See what the result would do for your Duna Rating, then save it to your name.",
     sections: [
       "Four steps: where you played (a court on Duna, a place on the map, or a new court you describe), the score set by set, who played (first names or initials), and what the result would do.",
       "No account is needed to add a score. The draft is kept in this browser for 7 days and then deleted; nobody else sees it.",
-      "A result moves a Sand Rating only after it is saved to an account and someone on the other side confirms it, it is a competitive two-on-two match, and every player has a Duna profile.",
+      "A result moves a Duna Rating only after it is saved to an account and someone on the other side confirms it, it is a competitive two-on-two match, and every player has a Duna profile.",
       "New courts are checked by Duna before they are listed for everyone.",
     ],
   },
@@ -147,7 +148,7 @@ export const staticPublicPages = [
     path: "/rankings",
     title: "Beach volleyball rankings",
     description:
-      "Official world ranking snapshots and Duna Sand Rating tables for professional beach volleyball players.",
+      "Official world ranking snapshots and Duna Rating tables for professional beach volleyball players.",
     sections: [],
   },
   {
@@ -156,7 +157,7 @@ export const staticPublicPages = [
     description:
       "Duna connects every side of beach volleyball through one player network and operating system.",
     sections: [
-      "Players discover games, build a verified competition record, and carry one Sand Rating.",
+      "Players discover games, build a verified competition record, and carry one Duna Rating.",
       "Fans follow professional events, athletes, teams, scores, results, and watch information.",
       "Clubs and coaches publish programs, take registrations, operate courts, and serve members.",
     ],
@@ -167,7 +168,7 @@ export const staticPublicPages = [
     description:
       "Find a match, keep score, book a court and enter a tournament. With your club: the schedule, coach feedback, film and health. On iPhone, iPad and Apple Watch.",
     sections: [
-      "Duna (players and parents): find a match or host one, book a court with the light for each free hour, keep score with one hand, get your Sand Rating, and carry every club card in the app and your phone's wallet.",
+      "Duna (players and parents): find a match or host one, book a court with the light for each free hour, keep score with one hand, get your Duna Rating, and carry every club card in the app and your phone's wallet.",
       "Tournaments in Duna: pick a division, add your partner, sign the waiver and pay in the app. On the day the app shows your next court and time and calls you when you are up; pools and brackets fill in as scores are called, and verified results go to your record.",
       "With your club in Duna: the sessions and events you are booked into in one list; your coach's notes on the rallies that matter, each opening at that moment on film; film of a match with your heart rate and every rally over the video; and sleep, resting heart rate and readiness from your watch, private to you unless you choose to share it.",
       "Duna Pro (coaches and club staff): the day with the conditions for each court, practice plans and drills, the roster, the scorer, and getting paid.",
@@ -177,15 +178,18 @@ export const staticPublicPages = [
     ],
   },
   {
-    path: "/sand-rating",
-    title: "Sand Rating",
+    path: "/duna-rating",
+    title: "Duna Rating",
     description:
-      "How the Sand Rating works: what moves it, why a result counts only when both sides confirm it, provisional and established ratings, and the evidence behind it.",
+      "How the Duna Rating works: what moves it, why a result counts only when both sides confirm it, provisional and established ratings, and the evidence behind it.",
     sections: [
-      "The Sand Rating is a number from 1.00 to 8.00. It moves only on results both sides agree on, and it shows how sure it is.",
+      "The Duna Rating is a number from 1.00 to 8.00. It moves only on results both sides agree on, and it shows how sure it is.",
       "A saved match waits for confirmation. It counts when a player on each side confirms it and nobody disputes it, it is a competitive two-on-two match, and every player has a claimed profile.",
-      "What moves it: the result against the pre-match expectation, the score margin, the partner (team strength weights the weaker partner more), how certain the rating already is, repeat opponents counting for less, and a weekly cap on gains (losses are not capped).",
-      "Provisional ratings show a dash instead of a number until enough matches are played. Confidence goes Provisional, Developing, Reliable, Locked.",
+      "Where everyone starts (the Duna Rating): before any result, a rating starts from the level a player competes at: elite professional 7, professional tour 6.5, semi-pro or national tour 6, collegiate about 5, local tournaments about 3.5, pickup about 2.5, new to the game about 1.5. Imported tournament results carry the level of their event, so the best players in the world reach 7 to 8 through their results, not by assignment. A level is only a starting point: results alone decide.",
+      "Time away: for 12 months after a player's last confirmed result nothing changes; from 12 to 36 months the number stays but the rating grows less certain, so the first matches back move it more; from 36 months it also eases down by 0.1 a year, at most 0.6. A player with no confirmed result in 24 months is marked inactive; they keep their profile and their place in the Duna rankings, ranked at their rating as it reads today.",
+      "What moves it: the result against the pre-match expectation, in the same units: half the win against the chance of winning, half the share of points won against the share teams that far apart usually take (about 59 to 41 for a level's gap); a lopsided score moves a rating more than a close one. Each new professional main draw adds 0.05, once per event and 0.3 at most (qualifiers add nothing beyond their results; it is a step, not a floor). Also the partner (team strength weights the weaker partner more), how certain the rating already is (early matches move it most), repeat opponents counting for less, and, once a rating has settled, a weekly cap on gains (losses are not capped).",
+      "Provisional ratings show a dash instead of a number until enough matches are played. Confidence goes Provisional, Developing, Reliable, Locked, shown with the number of confirmed results.",
+      "Corrections: when a result is changed after the fact, every rating is replayed from the corrected history and everyone in the match is told the old score, the new score and how their Duna Rating moved.",
       "Method: Duna replays volleyball history in order; each model publishes its probability before it sees the result and is compared on accuracy, Brier score, log loss and calibration. A person approves any change to the live rating.",
     ],
   },
@@ -406,7 +410,7 @@ function renderPlayerReference(player: {
   const rating =
     player.rating === undefined
       ? ""
-      : ` — Sand Rating ${player.rating.toFixed(2)}`;
+      : ` — Duna Rating ${player.rating.toFixed(2)}`;
   return `${path ? markdownLink(name, path) : clean(name)}${rating}`;
 }
 
@@ -545,7 +549,7 @@ export function renderConsumerEventMarkdown(
 
   if (event.ratingRange) {
     lines.push(
-      `- Sand Rating range: ${event.ratingRange[0].toFixed(1)}–${event.ratingRange[1].toFixed(1)}`,
+      `- Duna Rating range: ${event.ratingRange[0].toFixed(1)}–${event.ratingRange[1].toFixed(1)}`,
     );
   }
   if (event.divisions?.length) {
@@ -768,7 +772,7 @@ export function renderProfessionalMatchMarkdown(
   if (match.prediction) {
     lines.push(
       "",
-      "## Sand Rating forecast",
+      "## Duna Rating forecast",
       "",
       `- ${clean(match.teamA.label)}: ${match.prediction.teamA}%`,
       `- ${clean(match.teamB.label)}: ${match.prediction.teamB}%`,
@@ -827,7 +831,7 @@ export function renderMatchMarkdown(match: MatchSummary): string {
     `- Set scores: ${match.score.map(([a, b]) => `${a}–${b}`).join(", ")}`,
     `- Winner: ${match.winner === "A" ? teamA : teamB}`,
     `- Verification: ${clean(match.verification)}`,
-    `- Sand Rating movement: ${match.ratingDelta >= 0 ? "+" : ""}${match.ratingDelta.toFixed(2)}`,
+    `- Duna Rating movement: ${match.ratingDelta >= 0 ? "+" : ""}${match.ratingDelta.toFixed(2)}`,
   ];
   if (match.prediction) {
     lines.push(
@@ -853,7 +857,7 @@ export function renderPlayerMarkdown(input: {
   const profile = intelligence?.profile;
   const description =
     profile?.shortBio ??
-    `${player.displayName} beach volleyball profile, Sand Rating, verified match record, ranking, partners, and upcoming events.`;
+    `${player.displayName} beach volleyball profile, Duna Rating, verified match record, ranking, partners, and upcoming events.`;
   const lines = [
     documentHeader({
       title: player.displayName,
@@ -870,7 +874,7 @@ export function renderPlayerMarkdown(input: {
     `- Country: ${clean(profile?.countryCode ?? performance?.worldRanking?.countryCode ?? "Not published")}`,
     `- Professional: ${player.isProfessional ? "Yes" : "Not marked as professional"}`,
     `- Profile status: ${clean(player.profileClaimStatus ?? "claimed")}`,
-    `- Sand Rating: ${player.rating.display.toFixed(2)}`,
+    `- Duna Rating: ${player.rating.display.toFixed(2)}`,
     `- Rating confidence: ${clean(player.rating.confidence)}`,
     `- Discipline: ${clean(player.rating.discipline)}`,
   ];
@@ -932,7 +936,7 @@ export function renderPlayerMarkdown(input: {
     "",
     "## Data ownership",
     "",
-    "Players may manage expressive identity such as biography, image, and links. Duna owns verified match evidence, scores, rankings, and Sand Rating history.",
+    "Players may manage expressive identity such as biography, image, and links. Duna owns verified match evidence, scores, rankings, and Duna Rating history.",
   );
   return `${lines.join("\n")}\n`;
 }
@@ -960,7 +964,7 @@ export function renderProfessionalTeamMarkdown(
     "",
     ...team.players.map(
       (player) =>
-        `- ${renderPlayerReference({ ...player, rating: player.sandRating })}`,
+        `- ${renderPlayerReference({ ...player, rating: player.dunaRating })}`,
     ),
   ];
   if (team.statistics) {
@@ -1219,15 +1223,17 @@ function rankingTable(
     readonly publicPath?: string;
     readonly countryCode?: string;
     readonly points?: number;
-    readonly sandRating?: number;
+    readonly dunaRating?: number;
+    readonly inactive?: boolean;
+    readonly lastResultAt?: string;
   }[],
 ): string[] {
   return [
-    "| Rank | Player | Country | Points | Sand Rating |",
+    "| Rank | Player | Country | Points | Duna Rating |",
     "| ---: | --- | --- | ---: | ---: |",
     ...rows.map(
       (player) =>
-        `| ${player.rank} | ${player.publicPath ? markdownLink(player.displayName, player.publicPath) : clean(player.displayName)} | ${clean(player.countryCode ?? "—")} | ${player.points?.toFixed(0) ?? "—"} | ${player.sandRating?.toFixed(2) ?? "—"} |`,
+        `| ${player.rank} | ${player.publicPath ? markdownLink(player.displayName, player.publicPath) : clean(player.displayName)} | ${clean(player.countryCode ?? "—")} | ${player.points?.toFixed(0) ?? "—"} | ${player.dunaRating?.toFixed(2) ?? "—"}${player.inactive && player.lastResultAt ? ` (Inactive · ${clean(dunaRatingLastPlayed(player.lastResultAt) ?? "")})` : ""} |`,
     ),
   ];
 }
@@ -1237,7 +1243,7 @@ export function renderRankingsMarkdown(rankings: PublicWorldRankings): string {
     documentHeader({
       title: "Beach volleyball rankings",
       description:
-        "Official world ranking snapshots and Duna Sand Rating tables for men's and women's professional beach volleyball.",
+        "Official world ranking snapshots and Duna Rating tables for men's and women's professional beach volleyball.",
       canonicalPath: "/rankings",
       entityType: "dataset",
       lastModified:
@@ -1247,8 +1253,8 @@ export function renderRankingsMarkdown(rankings: PublicWorldRankings): string {
   for (const [label, rows] of [
     ["Men's official world ranking", rankings.world.men],
     ["Women's official world ranking", rankings.world.women],
-    ["Men's Duna Sand Rating", rankings.duna.men],
-    ["Women's Duna Sand Rating", rankings.duna.women],
+    ["Men's Duna Rating", rankings.duna.men],
+    ["Women's Duna Rating", rankings.duna.women],
   ] as const) {
     lines.push("", `## ${label}`, "", ...rankingTable(rows));
   }
@@ -1256,7 +1262,7 @@ export function renderRankingsMarkdown(rankings: PublicWorldRankings): string {
     "",
     "## Interpretation",
     "",
-    "Official world ranking points and Duna Sand Rating measure different things and are not expected to match. A missing value means the signal has not been connected or verified.",
+    "Official world ranking points and Duna Rating measure different things and are not expected to match. A missing value means the signal has not been connected or verified.",
   );
   return `${lines.join("\n")}\n`;
 }
@@ -1462,8 +1468,8 @@ export function renderAgentsGuide(): string {
 - MCP Streamable HTTP endpoint: ${internal("/api/mcp")}
 - Public discovery hub: ${internal("/discover")}
 - Professional tour hub: ${internal("/pro")}
-- Player and Sand Rating rankings: ${internal("/rankings")}
-- How the Sand Rating works, and its method: ${internal("/sand-rating")}
+- Player and Duna Rating rankings: ${internal("/rankings")}
+- How the Duna Rating works, and its method: ${internal("/duna-rating")}
 - For clubs: ${internal("/run-your-club")}; for coaches: ${internal("/coaches")}; pricing: ${internal("/pricing")}; the apps: ${internal("/apps")}
 
 ## Markdown page convention
@@ -1499,8 +1505,8 @@ Use the event or match \`Where to watch\` section, or call MCP \`find_where_to_w
 
 1. Use ${internal("/rankings.md")} or MCP \`search_players\`.
 2. Prefer a linked canonical Duna player identity over a source-only name.
-3. The player page contains biography, verified links, Sand Rating, official world rank when connected, upcoming events, and verified match history.
-4. World ranking and Sand Rating are distinct signals. Do not combine or substitute them.
+3. The player page contains biography, verified links, Duna Rating, official world rank when connected, upcoming events, and verified match history.
+4. World ranking and Duna Rating are distinct signals. Do not combine or substitute them.
 
 ### Teams and partnerships
 
@@ -1512,7 +1518,7 @@ Event Markdown pages expose the verified venue name, formatted address, event ti
 
 ### Shared court bookings, join requests, and open matches
 
-Duna's rules are at ${internal(`${SHARED_BOOKING_RULES_PATH}.md`)}: the booking owner pays their own share and is charged any share still unpaid two hours after the booking's scheduled end (up to the amount they agreed to); a player outside a match's Sand Rating range can request to join, approved by the owner or two confirmed players; an open match's court is held only while enough players are in and enough time remains, and the match is cancelled with full refunds if it cannot be played. Times marked as defaults can be changed by a club. A specific booking's deadline, shares and court state are live state: send the user to the booking or match in Duna.
+Duna's rules are at ${internal(`${SHARED_BOOKING_RULES_PATH}.md`)}: the booking owner pays their own share and is charged any share still unpaid two hours after the booking's scheduled end (up to the amount they agreed to); a player outside a match's Duna Rating range can request to join, approved by the owner or two confirmed players; an open match's court is held only while enough players are in and enough time remains, and the match is cancelled with full refunds if it cannot be played. Times marked as defaults can be changed by a club. A specific booking's deadline, shares and court state are live state: send the user to the booking or match in Duna.
 
 ### Clinics, open play, leagues, lessons, rentals, and registration
 
@@ -1532,7 +1538,7 @@ Coach pages use \`/coaches/{handle}\` and list the coach's public organization, 
 - Public professional facts may update frequently while an event is live.
 - A missing value means it has not been verified. Do not invent a venue, broadcast, identity, result, ranking, price, or availability.
 - AI-researched biographies and generated media are not public until reviewed and published by Duna.
-- Players control expressive identity. Duna controls verified scores, results, rankings, and Sand Rating history.
+- Players control expressive identity. Duna controls verified scores, results, rankings, and Duna Rating history.
 - Prediction probabilities are forecasts, not guarantees or betting advice.
 - Public data is open to read and cite. Registration, booking, tickets, purchases, claims, and account actions must return the user to the canonical Duna flow.
 

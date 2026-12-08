@@ -105,6 +105,11 @@ import { demoRouter } from "./routers/demo";
 import { flagsPublicRouter } from "./routers/flags";
 import { readinessAdminRouter } from "./routers/readiness";
 import { videoServiceAdminRouter } from "./routers/platform-secrets";
+import { adminMatchesRouter } from "./routers/admin-matches";
+import {
+  profileClaimIdentityAdminRouter,
+  profileClaimIdentityPlayerRouter,
+} from "./routers/profile-claim-identity";
 import { streamHostsAdminRouter } from "./routers/stream-hosts";
 import { premiumIapPlayerRouter } from "./routers/premium-iap";
 import { loadAppleEntitlementSafely } from "./services/premium-iap";
@@ -193,6 +198,10 @@ import {
 } from "./routers/conditions";
 import { feesOperatorRouter, feesPlayerRouter } from "./routers/fees";
 import { householdsPlayerRouter } from "./routers/households";
+import {
+  ratingOnboardingPlayerRouter,
+  ratingOnboardingPublicRouter,
+} from "./routers/rating-onboarding";
 import { demoViewAsRouter } from "./routers/demo-view-as";
 import {
   legalOperatorRouter,
@@ -823,7 +832,6 @@ import {
   createGuardianInvitation,
   loadGuardianInvitation,
   ProfileOnboardingError,
-  synthesizePlayingExperienceNarrative,
   updatePlayingProfile,
 } from "./profile-onboarding";
 import {
@@ -1115,9 +1123,9 @@ const eventDraftDivisionSchema = z
     }),
     seeding: z.enum([
       "first-come",
-      "sand-rating-score",
-      "sand-rating-best-8",
-      "sand-rating-ttm",
+      "duna-rating-score",
+      "duna-rating-best-8",
+      "duna-rating-ttm",
       "manual",
     ]),
   })
@@ -2989,6 +2997,8 @@ const publicRouter = router({
   // MOMENTS: a share link's stored card, by its token.
   moments: momentsPublicRouter,
   leagues: leaguesPublicRouter,
+  // RATING-ONBOARDING: competition background on a public profile.
+  ratingOnboarding: ratingOnboardingPublicRouter,
 });
 
 const playerRouter = router({
@@ -6724,31 +6734,6 @@ const playerRouter = router({
         },
       }),
     ),
-  inferPlayingExperience: protectedProcedure
-    .input(
-      z.object({
-        narrative: z.string().trim().min(12).max(1_500),
-      }),
-    )
-    .output(
-      z.object({
-        playingExperience: z
-          .enum(["amateur", "high-school", "collegiate", "professional"])
-          .optional(),
-        playedIndoorPrior: z.boolean().optional(),
-        yearsPlaying: z.number().int().min(0).max(100).optional(),
-        heightMillimeters: z.number().int().min(600).max(2600).optional(),
-        collegeName: z.string().max(120).optional(),
-        summary: z.string(),
-        confidence: z.enum(["low", "medium", "high"]),
-        learnedFacts: z.array(z.string()).readonly(),
-        missingFields: z.array(z.string()).readonly(),
-        modelUsed: z.enum(["openai", "guided-fallback"]),
-      }),
-    )
-    .mutation(({ input, ctx }) =>
-      synthesizePlayingExperienceNarrative(input.narrative, ctx.now),
-    ),
   updatePlayingProfile: protectedProcedure
     .use(requireScope("profile:write"))
     .use(
@@ -6771,26 +6756,11 @@ const playerRouter = router({
           .max(2600)
           .nullable()
           .optional(),
-        playingExperience: z.enum([
-          "amateur",
-          "high-school",
-          "collegiate",
-          "professional",
-        ]),
-        playedIndoorPrior: z.boolean(),
-        yearsPlaying: z.number().int().min(0).max(100),
-        collegeName: z.string().trim().max(120).nullable().optional(),
         experienceSummary: z.string().trim().max(1_500).nullable().optional(),
         idempotencyKey: z.string().uuid(),
       }),
     )
-    .output(
-      z.object({
-        personId: z.string().uuid(),
-        status: z.enum(["complete", "guardian-required"]),
-        guardianRequired: z.boolean(),
-      }),
-    )
+    .output(z.object({ personId: z.string().uuid() }))
     .mutation(({ input, ctx }) =>
       runIdempotentMutation({
         key: input.idempotencyKey,
@@ -7015,7 +6985,7 @@ const playerRouter = router({
     .output(
       z.object({
         jobId: z.string().uuid(),
-        status: z.literal("review-required"),
+        status: z.enum(["review-required", "identity-required"]),
         targetPersonId: z.string().uuid(),
         targetHandle: z.string(),
       }),
@@ -9053,6 +9023,11 @@ const playerRouter = router({
   // website may read about its member (./routers/connect.ts).
   connect: connectPlayerRouter,
   siteProfile: siteProfileProcedure,
+  // RATING-ONBOARDING: the answers that set a starting Duna Rating.
+  ratingOnboarding: ratingOnboardingPlayerRouter,
+  // CLAIM-ID: Stripe Identity checks on professional profile claims
+  // (./routers/profile-claim-identity.ts).
+  profileClaimIdentity: profileClaimIdentityPlayerRouter,
 });
 
 const operatorRouter = router({
@@ -9158,7 +9133,7 @@ const operatorRouter = router({
               homeMarket: z.string().optional(),
               isMinor: z.boolean(),
               roles: z.array(z.enum(["player", "member", "parent"])).readonly(),
-              sandRating: z.number().optional(),
+              dunaRating: z.number().optional(),
             }),
           )
           .readonly(),
@@ -17185,6 +17160,11 @@ const adminRouter = router({
   streamHosts: streamHostsAdminRouter,
   // VAULT: the video generation service's pasted connection (./routers/platform-secrets.ts).
   videoService: videoServiceAdminRouter,
+  // Duna Rating: Super Admin match result edits (./routers/admin-matches.ts).
+  matches: adminMatchesRouter,
+  // CLAIM-ID: request an ID check on a profile claim
+  // (./routers/profile-claim-identity.ts).
+  profileClaimIdentity: profileClaimIdentityAdminRouter,
 });
 
 /*

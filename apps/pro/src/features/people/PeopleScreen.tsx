@@ -4,7 +4,7 @@
  * A real list: avatar (photo or a designed initials mark), the name on one
  * line, the one fact that matters next on the second (needs attention, the
  * next session, the plan and credits), a small status chip only when it
- * says something, and the Sand Rating as the kit's inline ring (a dash
+ * says something, and the Duna Rating as the kit's inline ring (a dash
  * while provisional). "Add person" sits top right under the top bar; search
  * and the segments scroll edge to edge without clipping.
  *
@@ -304,7 +304,7 @@ export function PersonListRow({
   const haptics = useHaptics();
   const chip = row.chip ? CHIP_TONES[row.chip.tone] : null;
   // Accessibility text sizes: names and facts wrap instead of truncating,
-  // and the Sand Rating moves under them as words.
+  // and the Duna Rating moves under them as words.
   const large = useWindowDimensions().fontScale >= 1.5;
   return (
     <Pressable
@@ -365,7 +365,7 @@ export function PersonListRow({
         </Text>
         {large ? (
           <Text tabular tone="text-2" variant="phone-meta">
-            {`Sand Rating ${row.rating.value === null ? "—" : row.rating.value.toFixed(2)}`}
+            {`Duna Rating ${row.rating.value === null ? "—" : row.rating.value.toFixed(2)}`}
           </Text>
         ) : null}
       </View>

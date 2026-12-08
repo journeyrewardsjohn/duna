@@ -6,10 +6,16 @@ import {
   EmptyState,
   Notice,
   RatingRing,
+  StatusChip,
   type TidelineTone,
 } from "@duna/ui/tideline";
 import { AppLink } from "@/components/app-shell/navigation";
-import { ringProps, WHAT_COUNTS } from "../result-copy";
+import {
+  ratingLastPlayed,
+  ratingSureness,
+  ringProps,
+  WHAT_COUNTS,
+} from "../result-copy";
 import type { HistoryModel, HistoryRow } from "./history-model";
 
 const CHIP_TONE: Readonly<
@@ -21,6 +27,26 @@ const CHIP_TONE: Readonly<
   expired: "warning",
   history: "neutral",
 };
+
+function LastPlayed({
+  rating,
+}: {
+  readonly rating: Parameters<typeof ratingLastPlayed>[0];
+}) {
+  const last = ratingLastPlayed(rating);
+  if (!last) return null;
+  return (
+    <p className="td-meta td-num">
+      {last.text}
+      {last.inactive ? (
+        <>
+          {" "}
+          <StatusChip>Inactive</StatusChip>
+        </>
+      ) : null}
+    </p>
+  );
+}
 
 function Row({ row }: { readonly row: HistoryRow }) {
   const label = `${row.won === null ? "" : row.won ? "Won" : "Lost"} against ${row.opponents || "the other side"}, ${row.day}`;
@@ -47,7 +73,9 @@ function Row({ row }: { readonly row: HistoryRow }) {
             {row.chip}
           </Chip>
           {row.change ? (
-            <span className="pp-result__change td-num">{row.change}</span>
+            <span className="pp-result__change td-num">
+              {row.detail ?? row.change}
+            </span>
           ) : row.note && row.note !== row.chip ? (
             <span className="td-meta">{row.note}</span>
           ) : null}
@@ -82,7 +110,7 @@ export function MatchesView({
       <section aria-labelledby="pp-rating" className="pp-split">
         <Card className="pp-rating">
           <RatingRing
-            label="Sand Rating"
+            label="Duna Rating"
             reliability={ring.reliability}
             size="card"
             value={ring.value}
@@ -90,8 +118,12 @@ export function MatchesView({
           />
           <div className="pp-rating__text">
             <h2 className="pp-h2" id="pp-rating">
-              Your Sand Rating
+              Your Duna Rating
             </h2>
+            {ratingSureness(me.rating) ? (
+              <p className="td-meta td-num">{ratingSureness(me.rating)}</p>
+            ) : null}
+            <LastPlayed rating={me.rating} />
             {WHAT_COUNTS.map((sentence) => (
               <p className="td-meta" key={sentence}>
                 {sentence}
@@ -169,7 +201,7 @@ export function MatchesView({
                 Add a result
               </Button>
             }
-            description="Add a match you played. Once the other side confirms it, it counts toward your Sand Rating."
+            description="Add a match you played. Once the other side confirms it, it counts toward your Duna Rating."
             icon="score"
             title="No results yet"
           />

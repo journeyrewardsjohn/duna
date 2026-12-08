@@ -4,16 +4,18 @@ import type {
   PublicWorldRankingPlayer,
   VideoSummary,
 } from "@duna/api";
-import type { PersonSummary } from "@duna/core";
+import type { PublicCompetition } from "@duna/api";
+import { competitionLevelLabel, type PersonSummary } from "@duna/core";
 import {
   Chip,
   Icon,
+  ProBadge,
   RatingRing,
   SectionHeadline,
   StatusChip,
   Surface,
 } from "@duna/ui/tideline";
-import { ringProps } from "@/components/player/result-copy";
+import { ratingLastPlayed, ringProps } from "@/components/player/result-copy";
 import { LaterAvatar } from "@/components/site/kit/later";
 import { ArrowLink } from "@/components/site/link-button";
 import Link from "@/components/site/site-link";
@@ -71,7 +73,7 @@ function Figures({
 
 /**
  * A Duna player's public profile in the site's language: the portrait small
- * beside one line, the name as the page's one headline, the Sand Rating
+ * beside one line, the name as the page's one headline, the Duna Rating
  * ring, then the record in sections, each with one light headline. Only
  * what the server returns is shown; a missing fact is left out, never zero.
  */
@@ -84,6 +86,7 @@ export function PlayerProfile({
   videos,
   editorial,
   followState,
+  competition,
 }: {
   readonly player: PersonSummary;
   readonly canonicalPath: string;
@@ -93,8 +96,20 @@ export function PlayerProfile({
   readonly videos: readonly VideoSummary[];
   readonly editorial?: string;
   readonly followState?: Parameters<typeof FollowButton>[0]["initialState"];
+  /** Competition background and Instagram (adults with a public profile). */
+  readonly competition?: PublicCompetition | null;
 }) {
   const enrichment = intelligence?.profile;
+  const background = competition
+    ? [
+        competitionLevelLabel(competition.level),
+        competition.proTours.map((tour) => tour.shortName).join(", ") || null,
+        competition.collegeName,
+        typeof competition.yearsPlaying === "number"
+          ? `${competition.yearsPlaying} ${competition.yearsPlaying === 1 ? "year" : "years"} playing`
+          : null,
+      ].filter((part): part is string => Boolean(part))
+    : [];
   const worldRanking = performance?.worldRanking;
   const statistics = performance?.professionalStatistics;
   const countryCode = enrichment?.countryCode ?? worldRanking?.countryCode;
@@ -103,6 +118,7 @@ export function PlayerProfile({
   const firstName = player.displayName.split(" ")[0] ?? player.displayName;
   const { history, recent } = facts;
   const ring = ringProps({ rating: player.rating });
+  const lastPlayed = ratingLastPlayed(player.rating);
   const line = player.isProfessional
     ? [
         "Professional beach player",
@@ -131,7 +147,7 @@ export function PlayerProfile({
       value: event.afterDisplay,
       before: event.beforeDisplay,
       result,
-      label: `${formatDay(event.occurredAt)}: ${resultWords(result).toLowerCase()} against ${opponents || "an unconfirmed team"}, Sand Rating ${event.afterDisplay.toFixed(2)} (${signed(event.delta)}).`,
+      label: `${formatDay(event.occurredAt)}: ${resultWords(result).toLowerCase()} against ${opponents || "an unconfirmed team"}, Duna Rating ${event.afterDisplay.toFixed(2)} (${signed(event.delta)}).`,
     };
   });
   const careerStats = enrichment?.careerStats ?? {};
@@ -180,10 +196,26 @@ export function PlayerProfile({
               <LaterAvatar decorative name={player.displayName} size="lg" />
             )}
             <span>{line}</span>
+            <ProBadge rating={player.rating.display} size="lg" />
           </p>
           <SectionHeadline id="player-title" level={1}>
             {player.displayName}
           </SectionHeadline>
+          {background.length || competition?.instagramHandle ? (
+            <p className="site-meta pub-background">
+              {background.join(" · ")}
+              {background.length && competition?.instagramHandle ? " · " : null}
+              {competition?.instagramHandle ? (
+                <a
+                  href={`https://instagram.com/${competition.instagramHandle}`}
+                  rel="noopener noreferrer me"
+                  target="_blank"
+                >
+                  @{competition.instagramHandle}
+                </a>
+              ) : null}
+            </p>
+          ) : null}
           {enrichment?.shortBio ? (
             <p className="site-lead">{enrichment.shortBio}</p>
           ) : null}
@@ -210,7 +242,7 @@ export function PlayerProfile({
         <div className="pub-hero__side td-rise">
           <RatingRing
             animate={false}
-            label="Sand Rating"
+            label="Duna Rating"
             reliability={ring.reliability}
             size={200}
             value={ring.value}
@@ -222,10 +254,21 @@ export function PlayerProfile({
             {history.length
               ? `${player.rating.confidence} rating from ${history.length} verified ${history.length === 1 ? "result" : "results"}.`
               : "No verified results on Duna yet."}{" "}
-            <Link href="/sand-rating" prefetch={false}>
+            <Link href="/duna-rating" prefetch={false}>
               How it works
             </Link>
           </p>
+          {lastPlayed ? (
+            <p className="site-meta pub-hero__note td-num">
+              {lastPlayed.text}
+              {lastPlayed.inactive ? (
+                <>
+                  {" "}
+                  <StatusChip>Inactive</StatusChip>
+                </>
+              ) : null}
+            </p>
+          ) : null}
         </div>
       </section>
 
@@ -448,7 +491,9 @@ export function PlayerProfile({
                     src={partner.avatarUrl}
                   />
                   <span className="pub-row__main">
-                    <b>{partner.name}</b>
+                    <b>
+                      {partner.name} <ProBadge rating={partner.dunaRating} />
+                    </b>
                     <span className="site-meta td-num">
                       {partner.matches}{" "}
                       {partner.matches === 1 ? "match" : "matches"} together,{" "}
@@ -460,11 +505,11 @@ export function PlayerProfile({
                     <small>Together</small>
                     <span className="td-num">{signed(partner.movement)}</span>
                   </span>
-                  {partner.sandRating !== undefined ? (
+                  {partner.dunaRating !== undefined ? (
                     <span className="pub-row__fig pub-wide">
-                      <small>Sand Rating</small>
+                      <small>Duna Rating</small>
                       <span className="td-num">
-                        {partner.sandRating.toFixed(2)}
+                        {partner.dunaRating.toFixed(2)}
                       </span>
                     </span>
                   ) : null}
@@ -482,7 +527,7 @@ export function PlayerProfile({
           lead="Each step is a verified result, on the day it was played."
           title="Rating trend"
         >
-          <TrendLine name="Sand Rating" points={trend} />
+          <TrendLine name="Duna Rating" points={trend} />
           <Figures
             items={[
               {
@@ -732,7 +777,7 @@ export function PlayerProfile({
               Imported results are never accepted silently.
             </p>
           </div>
-          <ArrowLink href="/sand-rating">How Sand Rating works</ArrowLink>
+          <ArrowLink href="/duna-rating">How Duna Rating works</ArrowLink>
         </Surface>
       </section>
     </main>
@@ -810,7 +855,7 @@ function ResultRows({
 /**
  * A world-ranked athlete whose Duna identity is still connecting: the
  * official ranking snapshot exactly as the tour publishes it, and nothing
- * Duna has not verified (no Sand Rating is derived from tour points).
+ * Duna has not verified (no Duna Rating is derived from tour points).
  */
 export function RankedPlayerProfile({
   profile,
@@ -870,7 +915,7 @@ export function RankedPlayerProfile({
           </ul>
           <div className="site-actions">
             <ArrowLink href={rankingsHref}>Back to rankings</ArrowLink>
-            <ArrowLink href="/sand-rating">How Sand Rating works</ArrowLink>
+            <ArrowLink href="/duna-rating">How Duna Rating works</ArrowLink>
           </div>
         </div>
         <div className="pub-hero__side td-rise">
@@ -977,11 +1022,11 @@ export function RankedPlayerProfile({
             windows and team results. This page keeps that source exactly.
           </p>
           <p className="site-body">
-            A Sand Rating appears only after approved match evidence resolves to
+            A Duna Rating appears only after approved match evidence resolves to
             this athlete. Duna never derives one from ranking points.
           </p>
         </div>
-        <ArrowLink href="/sand-rating">How Sand Rating works</ArrowLink>
+        <ArrowLink href="/duna-rating">How Duna Rating works</ArrowLink>
       </section>
     </main>
   );

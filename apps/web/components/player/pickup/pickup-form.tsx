@@ -391,7 +391,7 @@ export function PickupForm(props: PickupFormProps) {
                   <Chip kind="taxonomy">
                     {anyLevel
                       ? "Any level"
-                      : `Sand Rating ${ratingMin.toFixed(1)}–${ratingMax.toFixed(1)}`}
+                      : `Duna Rating ${ratingMin.toFixed(1)}–${ratingMax.toFixed(1)}`}
                   </Chip>
                 </>
               ) : null}
@@ -492,8 +492,8 @@ export function PickupForm(props: PickupFormProps) {
             </div>
             <p className="td-meta">
               {matchType === "competitive"
-                ? "Competitive results can move Sand Ratings once both sides confirm."
-                : "Casual games are for fun: results stay out of Sand Ratings."}
+                ? "Competitive results can move Duna Ratings once both sides confirm."
+                : "Casual games are for fun: results stay out of Duna Ratings."}
             </p>
           </>
         ) : null}
@@ -574,7 +574,7 @@ export function PickupForm(props: PickupFormProps) {
           />
           {!anyLevel ? (
             <div className="pp-fieldrow">
-              <Field label="Lowest Sand Rating">
+              <Field label="Lowest Duna Rating">
                 <NumberInput
                   max={7}
                   min={1}
@@ -583,7 +583,7 @@ export function PickupForm(props: PickupFormProps) {
                   value={ratingMin}
                 />
               </Field>
-              <Field error={errors.level} label="Highest Sand Rating">
+              <Field error={errors.level} label="Highest Duna Rating">
                 <NumberInput
                   max={7}
                   min={1}

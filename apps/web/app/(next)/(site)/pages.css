@@ -1,6 +1,6 @@
 /*
  * The marketing pages beyond the home page (SITE-2): clubs, coaches,
- * pricing, apps, Sand Rating and the Pro Tour (docs/design/website.md
+ * pricing, apps, Duna Rating and the Pro Tour (docs/design/website.md
  * sections 2.6–2.8, 3.4–3.7). Imported by each of those pages only, after
  * the design system and the shell's site.css, so home and legal never load
  * it.
@@ -1585,7 +1585,7 @@
       font-weight: 600;
     }
 
-    /* ---------- Sand Rating ---------- */
+    /* ---------- Duna Rating ---------- */
 
     .site-story-rating {
       display: grid;

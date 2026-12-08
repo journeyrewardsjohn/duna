@@ -202,9 +202,10 @@ function AddPlayers({ pickup, manage, primary }: Omit<Props, "booking">) {
             {index > 0 ? <Hairline /> : null}
             <PersonRow
               badge={selected ? { icon: "check", tone: "positive" } : undefined}
-              meta={`Sand Rating ${result.person.rating.display.toFixed(2)}`}
+              meta={`Duna Rating ${result.person.rating.display.toFixed(2)}`}
               name={result.person.displayName}
               photoUrl={result.person.avatarUrl}
+              rating={result.person.rating.display}
               trailing={
                 <RowAction
                   accessibilityLabel={`${selected ? "Remove" : "Add"} ${result.person.displayName}`}

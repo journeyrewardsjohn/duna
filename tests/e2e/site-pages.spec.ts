@@ -17,7 +17,7 @@ import { expectAccessible } from "./personas/support/a11y";
 /**
  * The marketing pages in Tideline 5 (SITE-V2, the approved site board;
  * docs/design/tideline-5.md): clubs, coaches, pricing, the
- * apps, Sand Rating and the Pro Tour. Each renders with one h1 at desktop and
+ * apps, Duna Rating and the Pro Tour. Each renders with one h1 at desktop and
  * 375 px with no sideways scroll and no legacy stylesheet; reduced motion
  * shows end states; the pricing page prints exactly the plan tables; every
  * Pro Tour address still resolves; moved addresses answer 301.
@@ -91,7 +91,7 @@ const PAGES: readonly FirstScreen[] = [
             .getByRole("link", { name: "Find a game", exact: true }),
   },
   {
-    path: "/sand-rating",
+    path: "/duna-rating",
     h1: "One number for your level, earned on the sand.",
     cta: (page: Page) =>
       page.getByRole("main").getByRole("link", { name: "Add a score" }).first(),
@@ -514,8 +514,8 @@ test.describe("Marketing pages in the new shell", () => {
       );
       expect(longest, path).toBeLessThanOrEqual(200);
     }
-    // The Sand Rating story rests on its last step: the rating has moved.
-    await open(page, "/sand-rating");
+    // The Duna Rating story rests on its last step: the rating has moved.
+    await open(page, "/duna-rating");
     await expect(
       page.getByText("Confirmed by both sides. Counted."),
     ).toBeVisible();
@@ -616,7 +616,7 @@ test.describe("Marketing pages in the new shell", () => {
     request,
   }) => {
     for (const [from, to] of [
-      ["/methodology", "/sand-rating"],
+      ["/methodology", "/duna-rating"],
       ["/run-your-club/training", "/coaches"],
       ["/run-your-club/training-os", "/coaches"],
       ["/run-your-club/features", "/run-your-club"],
@@ -624,6 +624,22 @@ test.describe("Marketing pages in the new shell", () => {
     ] as const) {
       const response = await request.get(from, { maxRedirects: 0 });
       expect(response.status(), from).toBe(301);
+      expect(
+        new URL(response.headers().location!, "http://localhost").pathname,
+        from,
+      ).toBe(to);
+    }
+  });
+
+  test("the old Sand Rating address redirects permanently to Duna Rating", async ({
+    request,
+  }) => {
+    for (const [from, to] of [
+      ["/sand-rating", "/duna-rating"],
+      ["/sand-rating.md", "/duna-rating.md"],
+    ] as const) {
+      const response = await request.get(from, { maxRedirects: 0 });
+      expect(response.status(), from).toBe(308);
       expect(
         new URL(response.headers().location!, "http://localhost").pathname,
         from,

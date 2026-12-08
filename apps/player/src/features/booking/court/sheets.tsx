@@ -4,7 +4,7 @@
  *
  * - `DunaPlayersSheet`: "Choose Duna players". Suggestions first (frequent
  *   partners, then connections and nearby players), each with their photo,
- *   Sand Rating (a dash while provisional) and reliability, and a one-tap
+ *   Duna Rating (a dash while provisional) and reliability, and a one-tap
  *   Add; then search everyone on Duna.
  * - `InviteSheet`: "Invite someone" outside Duna. Pick from the phone's
  *   contacts (the permission is asked here, after saying why, and only the
@@ -33,6 +33,7 @@ import {
   useHaptics,
   useTheme,
 } from "@duna/ui/native";
+import { ProBadge } from "@duna/ui/native/identity";
 import { AdaptiveSheet } from "@duna/ui/native/layout";
 import * as Contacts from "expo-contacts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -50,7 +51,7 @@ import {
   contactRoutes,
   contactToGuest,
   manualGuest,
-  sandRatingText,
+  dunaRatingText,
   suggestionOrder,
   type ContactRoute,
 } from "./roster";
@@ -377,6 +378,13 @@ function AddButton({
   );
 }
 
+/** A settled rating for the Pro badge; a provisional one shows none. */
+function settledRating(
+  rating: { readonly display: number; readonly confidence: string } | undefined,
+): number | null {
+  return rating && rating.confidence !== "Provisional" ? rating.display : null;
+}
+
 function SuggestionCard({
   entry,
   added,
@@ -409,14 +417,17 @@ function SuggestionCard({
         photoUrl={person.avatarUrl}
         size={64}
       />
-      <Text
-        numberOfLines={1}
-        style={styles.center}
-        variant="phone-body"
-        weight={600}
-      >
-        {person.displayName}
-      </Text>
+      <View style={[styles.nameLine, { gap: tokens.space["1"] }]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.center, styles.shrink]}
+          variant="phone-body"
+          weight={600}
+        >
+          {person.displayName}
+        </Text>
+        <ProBadge rating={settledRating(person.rating)} />
+      </View>
       <Text
         numberOfLines={1}
         style={styles.center}
@@ -432,12 +443,12 @@ function SuggestionCard({
               : person.homeMarket}
       </Text>
       <Text
-        accessibilityLabel={`Sand Rating ${sandRatingText(person.rating) === "–" ? "provisional" : sandRatingText(person.rating)}`}
+        accessibilityLabel={`Duna Rating ${dunaRatingText(person.rating) === "–" ? "provisional" : dunaRatingText(person.rating)}`}
         tabular
         variant="phone-meta"
         weight={600}
       >
-        {`Sand Rating ${sandRatingText(person.rating)}`}
+        {`Duna Rating ${dunaRatingText(person.rating)}`}
       </Text>
       <AddButton added={added} name={person.displayName} onPress={onToggle} />
     </View>
@@ -463,11 +474,21 @@ function PlayerRow({
         size={44}
       />
       <View style={styles.fill}>
-        <Text numberOfLines={1} variant="phone-body" weight={600}>
-          {person.displayName}
-        </Text>
+        <View
+          style={[styles.nameLine, styles.start, { gap: tokens.space["1"] }]}
+        >
+          <Text
+            numberOfLines={1}
+            style={styles.shrink}
+            variant="phone-body"
+            weight={600}
+          >
+            {person.displayName}
+          </Text>
+          <ProBadge rating={settledRating(person.rating)} />
+        </View>
         <Text numberOfLines={1} tone="text-2" variant="phone-meta">
-          {`Sand Rating ${sandRatingText(person.rating)} · ${RELIABILITY_WORDS[entry.reliability.label] ?? "New to Duna"}`}
+          {`Duna Rating ${dunaRatingText(person.rating)} · ${RELIABILITY_WORDS[entry.reliability.label] ?? "New to Duna"}`}
         </Text>
       </View>
       <AddButton added={added} name={person.displayName} onPress={onToggle} />
@@ -927,6 +948,13 @@ export function PolicySheet({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { textAlign: "center" },
+  shrink: { flexShrink: 1 },
+  start: { justifyContent: "flex-start" },
+  nameLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   header: { flexDirection: "row", alignItems: "center", minHeight: 56, gap: 8 },
   search: { flexDirection: "row", alignItems: "center", minHeight: 48 },
   card: { alignItems: "center" },

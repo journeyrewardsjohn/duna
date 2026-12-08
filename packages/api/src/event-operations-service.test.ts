@@ -91,9 +91,9 @@ describe("planDivisionSelection", () => {
     ]);
   });
 
-  it("uses a frozen Sand Rating score and keeps unpaid teams pending", () => {
+  it("uses a frozen Duna Rating score and keeps unpaid teams pending", () => {
     const plan = planDivisionSelection({
-      method: "sand-rating-score",
+      method: "duna-rating-score",
       maximumTeams: 1,
       teams: [
         {
@@ -144,7 +144,7 @@ describe("planDivisionSelection", () => {
 
   it("honors locked organizer choices while filling the remaining field", () => {
     const plan = planDivisionSelection({
-      method: "sand-rating-score",
+      method: "duna-rating-score",
       maximumTeams: 2,
       teams: [
         {

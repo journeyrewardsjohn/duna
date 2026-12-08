@@ -159,7 +159,7 @@ describe("readiness catches each missing thing, with one fix each", () => {
     const item = only(
       withDivision({ rating: { enabled: true, minimum: 4, maximum: null } }),
     );
-    expect(item.words).toContain("Sand Rating");
+    expect(item.words).toContain("Duna Rating");
     expect(item.fix!.field).toBe("divisions.0.rating");
   });
 

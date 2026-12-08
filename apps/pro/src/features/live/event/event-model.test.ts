@@ -122,7 +122,7 @@ describe("a correction preview in words", () => {
     );
     expect(words.replaces).toContain("21-18, 21-19");
     expect(words.notes).toContain(
-      "Sand Rating is worked out again for this match.",
+      "Duna Rating is worked out again for this match.",
     );
     const kept = correctionWords(previewCorrectionPreview(semi, same, []), TZ);
     expect(kept.winnerChanged).toBeUndefined();
@@ -234,7 +234,7 @@ describe("a correction preview in words", () => {
         notices: { sent: 6, notConfigured: 0, skipped: 1 },
       }),
     ).toBe(
-      "Semi-final 1 corrected to 18-21, 19-21. 1 match will be played again. 6 people told, 1 not sent (blocked or no guardian). Sand Rating was worked out again. 2 predictions settled again.",
+      "Semi-final 1 corrected to 18-21, 19-21. 1 match will be played again. 6 people told, 1 not sent (blocked or no guardian). Duna Rating was worked out again. 2 predictions settled again.",
     );
   });
 
@@ -246,7 +246,7 @@ describe("a correction preview in words", () => {
           "Open Pool A, match 2 · Noa Williams / Kai Ortega v Ana Lim / Lena Brooks",
         change: "12-21, 14-21 → 21-12, 21-14",
         reason: "Teams swapped on the score sheet.",
-        details: ["4 teams affected", "Sand Rating worked out again"],
+        details: ["4 teams affected", "Duna Rating worked out again"],
         by: "Dana Cole, Dec 1, 3:32 PM",
       },
     ]);
@@ -641,9 +641,9 @@ describe("copy", () => {
     }
   });
 
-  it("writes Sand Rating as two words and never calls prize money a payout", () => {
+  it("writes Duna Rating as two words and never calls prize money a payout", () => {
     for (const text of strings) {
-      expect(text).not.toMatch(/sandrating|sand-rating/i);
+      expect(text).not.toMatch(/sandrating|sand-rating|duna-rating/i);
       expect(text).not.toMatch(/payout/i);
       expect(text).not.toMatch(/Duna (will )?pays?\b/);
     }

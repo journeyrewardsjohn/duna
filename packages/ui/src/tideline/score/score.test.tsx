@@ -237,7 +237,7 @@ describe("RatingRing", () => {
     );
     const img = renderer.root.find((node) => node.props.role === "img");
     expect(img.props["aria-label"]).toBe(
-      "Sand Rating 3.42, up 0.08. 84% of the way to 3.50. Reliability 3 of 3.",
+      "Duna Rating 3.42, up 0.08. 84% of the way to 3.50. Reliability 3 of 3.",
     );
     const classes = classesOf(renderer);
     expect(classes).toContain("td-ring__tick");

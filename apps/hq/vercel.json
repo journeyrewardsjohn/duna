@@ -1,6 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then pnpm --filter @duna/db migrate; fi && pnpm build",
+  "git": {
+    "deploymentEnabled": {
+      "codex/*": false
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/workflows",

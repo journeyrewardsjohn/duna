@@ -38,7 +38,7 @@ export async function generateMetadata({
   const { match } = await loadMatch(matchId);
   if (!match) return { title: "Beach volleyball match · Duna" };
   const title = `${teamLabel(match.teamA, true)} vs ${teamLabel(match.teamB, true)}`;
-  const description = `${title} at ${match.eventName ?? match.venueName}. View the set scores, players, and Duna Sand Rating model context.`;
+  const description = `${title} at ${match.eventName ?? match.venueName}. View the set scores, players, and Duna Rating model context.`;
   const socialImage = professionalOgImageUrl({
     title,
     eyebrow: match.eventName ?? "Beach volleyball match",

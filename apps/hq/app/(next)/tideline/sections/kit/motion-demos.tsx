@@ -251,7 +251,7 @@ export function NumberChangeDemo() {
           <NumberChange value={home} /> – <NumberChange value={away} />
         </span>
         <span className="td-num">
-          Sand Rating{" "}
+          Duna Rating{" "}
           <NumberChange
             format={(value) => (Number(value) / 100).toFixed(2)}
             value={rating}

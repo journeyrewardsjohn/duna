@@ -160,7 +160,7 @@ How every surface in the product resolves. This is the reference table for imple
 | ----------------------------- | ----------- | ------------------------------- | ----------------------------------------- |
 | Homepage hero                 | editorial   | Fog, full imagery, fog dissolve | Warm black, imagery + veil, warm dissolve |
 | Marine block (/pro tour band) | editorial   | `#B5CCD3`                       | `#16232A`                                 |
-| Sand block (Sand Rating)      | editorial   | `#EFE6D3`                       | `#1E1A14`                                 |
+| Sand block (Duna Rating)      | editorial   | `#EFE6D3`                       | `#1E1A14`                                 |
 | Live match card               | performance | `#22343B`                       | `#0D1114` + edge-light                    |
 | /pro hero                     | performance | Marine-900                      | `#0D1114`                                 |
 | /pro browsing body            | editorial   | Fog                             | Warm black                                |

@@ -172,6 +172,24 @@ export const APP_ROUTES = {
     { listed: false, rebuilt: true },
   ),
 
+  // League seasons: this week's match, the schedule, the table, the team.
+  leagues: route(
+    "/app/leagues",
+    "play",
+    "My leagues",
+    "league",
+    "This week's match, the schedule and the table",
+    { rebuilt: true },
+  ),
+  league: route(
+    "/app/leagues/[seasonId]",
+    "play",
+    "My league",
+    "league",
+    "Your team, your matches and the standings",
+    { listed: false, rebuilt: true },
+  ),
+
   // Tryouts and teams (TEAMS-WEB): sign up, open the result, meet the team.
   teams: route(
     "/app/teams",
@@ -219,7 +237,7 @@ export const APP_ROUTES = {
   performance: route(
     "/app/matches",
     "improve",
-    "Sand Rating and results",
+    "Duna Rating and results",
     "rating",
     "Your rating, form and recent matches",
     { rebuilt: true },
@@ -309,10 +327,26 @@ export const APP_ROUTES = {
   onboarding: route(
     "/app/onboarding",
     "connect",
-    "Set up your profile",
+    "Your Duna Rating",
     "player",
-    "Who you are and how you play",
+    "A few questions that set your starting Duna Rating",
     { listed: false, rebuilt: true },
+  ),
+  playingHistory: route(
+    "/app/settings/playing-history",
+    "connect",
+    "Find my playing history",
+    "podium",
+    "Results Duna already has that may be yours",
+    { listed: false, adultOnly: true, rebuilt: true },
+  ),
+  identityCheck: route(
+    "/app/identity-check",
+    "connect",
+    "Verify it’s you",
+    "verified",
+    "The ID check on a professional profile claim",
+    { listed: false, rebuilt: true, adultOnly: true },
   ),
   teamClaim: route(
     "/app/team/claim/[token]",
@@ -356,7 +390,7 @@ export const APP_VERBS: readonly AppVerbDefinition[] = [
     title: "Improve",
     icon: "improve",
     root: "performance",
-    summary: "Sand Rating, film, health and your profile",
+    summary: "Duna Rating, film, health and your profile",
   },
   {
     key: "connect",

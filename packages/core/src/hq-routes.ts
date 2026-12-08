@@ -202,6 +202,8 @@ export const hqRoutes = {
   adminOrganizations: "/admin/organizations",
   adminTrust: "/admin/trust",
   adminRatings: "/admin/ratings",
+  /** Change or void a match result, with the Duna Rating effect (Super Admin). */
+  adminMatchResults: "/admin/match-results",
   adminPayments: "/admin/payments",
   adminAudit: "/admin/audit",
   adminHealth: "/admin/health",

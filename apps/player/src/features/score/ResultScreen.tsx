@@ -3,7 +3,7 @@
  * P-Result-Rating): the match card, its state (awaiting confirmation,
  * confirmed, disputed, claim links expired), who still has to confirm,
  * "what this result would do" in the web's words, and after confirmation
- * the Sand Rating ring Rising to its new value (reduced motion: a fade).
+ * the Duna Rating ring Rising to its new value (reduced motion: a fade).
  *
  * For the other side: Confirm, or "Something's wrong" with a reason. For
  * the side that added it: ask them to confirm with a message the person
@@ -350,7 +350,7 @@ export function ResultScreen() {
         setSheet(null);
         setNotice({
           tone: "positive",
-          text: "Sent to Duna. It doesn’t count toward a Sand Rating while it is reviewed.",
+          text: "Sent to Duna. It doesn’t count toward a Duna Rating while it is reviewed.",
         });
         void refresh();
       })
@@ -421,11 +421,11 @@ export function ResultScreen() {
                 })}
               />
               <View style={styles.flex}>
-                <Text variant="phone-heading">Sand Rating</Text>
+                <Text variant="phone-heading">Duna Rating</Text>
                 <Text tone="text-2" variant="phone-meta">
                   {justConfirmed
                     ? "Moved with this match."
-                    : "What this match did to your Sand Rating."}
+                    : "What this match did to your Duna Rating."}
                 </Text>
               </View>
             </View>
@@ -447,7 +447,7 @@ export function ResultScreen() {
             tone="warning"
             title={model.waiting ?? undefined}
           >
-            Is this right? Sand Ratings move once your side confirms.
+            Is this right? Duna Ratings move once your side confirms.
           </Notice>
           <ActionButton
             busy={busy === "confirmed"}
@@ -471,7 +471,7 @@ export function ResultScreen() {
         <View style={{ gap: tokens.space["2"] }}>
           {model.waitingFor === "them" && model.waiting ? (
             <Notice icon="clock" tone="warning" title={model.waiting}>
-              Sand Ratings stay as they are until one of them confirms.
+              Duna Ratings stay as they are until one of them confirms.
             </Notice>
           ) : null}
           {model.waitingFor === "no-profile" && model.waiting ? (
@@ -667,7 +667,7 @@ export function ResultScreen() {
             <>
               <Text tone="text-2" variant="phone-meta">
                 Say what the score should be. The result won’t count toward
-                anyone’s Sand Rating until you agree.
+                anyone’s Duna Rating until you agree.
               </Text>
               <Field
                 error={
@@ -688,7 +688,7 @@ export function ResultScreen() {
                 onPress={() =>
                   Alert.alert(
                     "Send this to the other side?",
-                    "The result stays out of everyone’s Sand Rating until you agree.",
+                    "The result stays out of everyone’s Duna Rating until you agree.",
                     [
                       { text: "Not yet", style: "cancel" },
                       { text: "Send", onPress: () => confirmMatch("disputed") },

@@ -1,8 +1,8 @@
 /**
- * The signed-in player and their recent matches as every Sand Rating surface
+ * The signed-in player and their recent matches as every Duna Rating surface
  * reads them (M-P8). Live: the dashboard's player, or none while it loads.
  * Preview: the preview player and matches, the same ones Home and the Improve
- * hub show. Before M-P8 the Sand Rating read the dashboard only, so a
+ * hub show. Before M-P8 the Duna Rating read the dashboard only, so a
  * preview build showed a dash there and 4.62 on the hub.
  */
 import type { MatchSummary, PersonSummary } from "@duna/core";

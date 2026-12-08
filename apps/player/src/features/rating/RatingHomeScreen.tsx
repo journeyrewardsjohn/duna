@@ -1,5 +1,5 @@
 /**
- * Improve → Sand Rating (M-P4a): the ring (provisional and established
+ * Improve → Duna Rating (M-P4a): the ring (provisional and established
  * exactly per the brand book), the trend, recent matches and what each did,
  * what counts in two sentences, ways to add a score, and the rankings and
  * the deeper performance analysis (both still the earlier screens).
@@ -26,13 +26,15 @@ import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
 import { BrandBand } from "../../app/BrandBand";
 import { useShell } from "../../app/ShellContext";
-import { Card, Row, SectionHead, usePaneEdges } from "../../app/ui";
+import { Card, Row, SectionHead, StatusChip, usePaneEdges } from "../../app/ui";
 import { rememberSummary } from "../score/match-cache";
 import { useReadableInset } from "../score/parts";
 import {
   isProvisional,
   movements,
+  ratingLastPlayed,
   ratingRingProps,
+  ratingSureness,
   trendPoints,
   trendSummary,
   WHAT_COUNTS,
@@ -57,6 +59,7 @@ export function RatingHomeScreen() {
   const points = trendPoints(list);
   const summary = trendSummary(points);
   const provisional = isProvisional(player?.rating);
+  const lastPlayed = ratingLastPlayed(player?.rating);
 
   return (
     <ScrollView
@@ -98,11 +101,19 @@ export function RatingHomeScreen() {
           variant="phone-meta"
         >
           {loading
-            ? "Loading your Sand Rating."
+            ? "Loading your Duna Rating."
             : provisional
-              ? "Your Sand Rating shows as a dash until a few confirmed matches give it enough to go on."
-              : `${player?.rating.confidence ?? ""} · beach doubles`}
+              ? "Your Duna Rating shows as a dash until a few confirmed matches give it enough to go on."
+              : `${ratingSureness(player?.rating) ?? ""} · beach doubles`}
         </Text>
+        {lastPlayed ? (
+          <View style={styles.lastPlayed}>
+            <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
+              {lastPlayed.text}
+            </Text>
+            {lastPlayed.inactive ? <StatusChip label="Inactive" /> : null}
+          </View>
+        ) : null}
       </BrandBand>
 
       <View style={{ gap: tokens.space["2"] }}>
@@ -129,7 +140,7 @@ export function RatingHomeScreen() {
         ) : (
           <Text tone="text-2" variant="phone-meta">
             No trend yet. It starts with your first confirmed competitive match
-            that moves your Sand Rating.
+            that moves your Duna Rating.
           </Text>
         )}
         {points.length >= 2 ? (
@@ -149,7 +160,7 @@ export function RatingHomeScreen() {
               onPress: () => shell.open("score"),
             }}
             compact
-            text="Matches you play and confirm appear here with what each did to your Sand Rating."
+            text="Matches you play and confirm appear here with what each did to your Duna Rating."
             title="No matches yet"
           />
         ) : (
@@ -158,7 +169,7 @@ export function RatingHomeScreen() {
               const match = matches.find((m) => m.id === movement.matchId);
               return (
                 <Card
-                  accessibilityLabel={`${movement.won ? "Won" : "Lost"} against ${movement.opponents}. ${movement.change ? `Sand Rating ${movement.change}` : (movement.note ?? "")}`}
+                  accessibilityLabel={`${movement.won ? "Won" : "Lost"} against ${movement.opponents}. ${movement.change ? `Duna Rating ${movement.detail ?? movement.change}` : (movement.note ?? "")}`}
                   key={movement.matchId}
                   onPress={() => {
                     if (match) rememberSummary(match);
@@ -189,7 +200,7 @@ export function RatingHomeScreen() {
                       variant="phone-body"
                       weight={600}
                     >
-                      {`${movement.change.startsWith("+") ? "▲" : "▼"} ${movement.change}`}
+                      {`${movement.change.startsWith("+") ? "▲" : "▼"} ${movement.detail ?? movement.change}`}
                     </Numerals>
                   ) : null}
                 </Card>
@@ -214,7 +225,7 @@ export function RatingHomeScreen() {
           onPress={() =>
             void WebBrowser.openBrowserAsync(`${dunaWebUrl}/rankings`)
           }
-          summary="Players and teams by Sand Rating"
+          summary="Players and teams by Duna Rating"
           title="Rankings"
         />
         <Row
@@ -230,6 +241,12 @@ export function RatingHomeScreen() {
 
 const styles = StyleSheet.create({
   hero: { alignItems: "center" },
+  lastPlayed: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
   center: { textAlign: "center", paddingHorizontal: 24 },
   flex: { flex: 1, gap: 2 },
   movement: { flexDirection: "row", alignItems: "center", gap: 12 },

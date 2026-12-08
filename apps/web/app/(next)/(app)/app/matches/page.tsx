@@ -11,7 +11,7 @@ import { ReadFailed } from "@/components/player/states";
 export const metadata: Metadata = { title: "Results" };
 
 /**
- * Results (`/app/matches`, P-WEB-1): the Sand Rating with the provisional
+ * Results (`/app/matches`, P-WEB-1): the Duna Rating with the provisional
  * rule, the form line, results waiting for a confirmation, then every result
  * by month with its state and what it did to the rating. `?date=YYYY-MM-DD`
  * shows one day (the old match calendar's links keep working).

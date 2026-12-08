@@ -438,7 +438,7 @@ export const liveCorrectionPreviewSchema = z.object({
       expected: teamPair,
     }),
   ),
-  /** Sand Rating moved on the earlier result: reversed and re-applied. */
+  /** Duna Rating moved on the earlier result: reversed and re-applied. */
   ratingWillBeRecomputed: z.boolean(),
   /** Confirmed results must be reopened before a correction. */
   resultsConfirmed: z.boolean(),

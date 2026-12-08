@@ -71,7 +71,7 @@ describe("hosting a pickup match", () => {
     expect(rosterFull(4, 1, 1)).toBe(false);
   });
 
-  it("publishes a Sand Rating range only for a competitive match", () => {
+  it("publishes a Duna Rating range only for a competitive match", () => {
     const range = { enabled: true, minimum: "2.50", maximum: "5.00" };
     expect(ratingRange({ ...range, matchType: "competitive" })).toEqual({
       ok: true,
@@ -85,7 +85,7 @@ describe("hosting a pickup match", () => {
       ratingRange({ ...range, matchType: "competitive", maximum: "9" }),
     ).toEqual({
       ok: false,
-      error: "Choose a Sand Rating range from 1.00 to 8.00.",
+      error: "Choose a Duna Rating range from 1.00 to 8.00.",
     });
   });
 
@@ -125,17 +125,17 @@ describe("hosting a pickup match", () => {
     expect(paid[3]?.value).toContain("24");
   });
 
-  it("says Sand Rating in two words and never a bare reliability number", () => {
+  it("says Duna Rating in two words and never a bare reliability number", () => {
     expect(
       candidateLine({
         rating: 4.5,
         reliabilityScore: 92,
         reliabilityLabel: "highly-reliable",
       }),
-    ).toBe("Sand Rating 4.50 · 92% reliability");
+    ).toBe("Duna Rating 4.50 · 92% reliability");
     expect(
       candidateLine({ rating: 3, reliabilityLabel: "needs-context" }),
-    ).toBe("Sand Rating 3.00 · needs context");
+    ).toBe("Duna Rating 3.00 · needs context");
   });
 
   it("reads the player preview as one sentence", () => {

@@ -14,7 +14,7 @@ export interface AppPerson {
   readonly initials: string;
   readonly avatarUrl?: string;
   readonly homeMarket: string;
-  /** The Sand Rating to two places, or null while it is provisional. */
+  /** The Duna Rating to two places, or null while it is provisional. */
   readonly rating: number | null;
 }
 

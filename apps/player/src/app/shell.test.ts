@@ -47,7 +47,7 @@ describe("route table", () => {
 
   it("keeps every pre-shell screen reachable (no function dropped)", () => {
     // Find (discover) was rebuilt by M-P1 and is no longer legacy; scoring,
-    // results and the Sand Rating home by M-P4a.
+    // results and the Duna Rating home by M-P4a.
     expect(ROUTES.discover.legacy).toBe(false);
     for (const key of ["score", "result", "live", "performance"] as const)
       expect(ROUTES[key].legacy).toBe(false);

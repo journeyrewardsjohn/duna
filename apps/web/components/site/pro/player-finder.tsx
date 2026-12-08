@@ -13,7 +13,7 @@ export interface ProFinderPlayer {
   readonly points: number;
   readonly countryCode?: string;
   readonly avatarUrl?: string;
-  readonly sandRating?: number;
+  readonly dunaRating?: number;
 }
 
 function searchText(player: ProFinderPlayer) {
@@ -40,10 +40,10 @@ function PlayerRow({ player }: { readonly player: ProFinderPlayer }) {
         </span>
       </span>
       <span className="pro-person__rating">
-        {player.sandRating !== undefined ? (
+        {player.dunaRating !== undefined ? (
           <>
-            <span className="site-meta">Sand Rating</span>
-            <b className="td-num">{player.sandRating.toFixed(2)}</b>
+            <span className="site-meta">Duna Rating</span>
+            <b className="td-num">{player.dunaRating.toFixed(2)}</b>
           </>
         ) : null}
       </span>

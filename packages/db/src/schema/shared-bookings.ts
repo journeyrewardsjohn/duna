@@ -16,7 +16,7 @@
  *   the app and by push. The dedupe key makes a repeat queue a no-op;
  *   delivery claims rows by status, so two passes send once.
  * - `match_join_requests` / `match_join_request_votes`: a request to join a
- *   match from outside its Sand Rating range, and who approved or declined.
+ *   match from outside its Duna Rating range, and who approved or declined.
  * - `open_match_courts`: the court state of an open match (not held, held
  *   until, released, locked, cancelled).
  *
@@ -360,7 +360,7 @@ export const matchJoinRequests = pgTable(
       .references(() => people.id, { onDelete: "cascade" }),
     status: varchar("status", { length: 16 }).notNull().default("requested"),
     note: varchar("note", { length: 140 }),
-    /** The requester's Sand Rating and the match's range when they asked. */
+    /** The requester's Duna Rating and the match's range when they asked. */
     ratingAtRequest: doublePrecision("rating_at_request").notNull(),
     ratingMinimum: doublePrecision("rating_minimum"),
     ratingMaximum: doublePrecision("rating_maximum"),

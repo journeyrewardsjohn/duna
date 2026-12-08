@@ -269,32 +269,12 @@ export async function addDependentAction(input: {
   }
 }
 
-export async function inferPlayingExperienceAction(narrative: string) {
-  try {
-    const caller = await getServerCaller();
-    const result = await caller.player.inferPlayingExperience({ narrative });
-    return { ok: true as const, result };
-  } catch (error) {
-    return {
-      ok: false as const,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Duna could not structure that playing history.",
-    };
-  }
-}
-
 export async function updatePlayingProfileAction(input: {
   subjectPersonId?: string;
   legalGivenName: string;
   legalMiddleName?: string;
   legalFamilyName: string;
   heightMillimeters?: number;
-  playingExperience: "amateur" | "high-school" | "collegiate" | "professional";
-  playedIndoorPrior: boolean;
-  yearsPlaying: number;
-  collegeName?: string;
   experienceSummary?: string;
 }) {
   try {
@@ -303,7 +283,6 @@ export async function updatePlayingProfileAction(input: {
       ...input,
       legalMiddleName: input.legalMiddleName?.trim() || null,
       heightMillimeters: input.heightMillimeters ?? null,
-      collegeName: input.collegeName?.trim() || null,
       experienceSummary: input.experienceSummary?.trim() || null,
       idempotencyKey: crypto.randomUUID(),
     });
@@ -396,31 +375,6 @@ export async function connectPlayerSourceAction(input: {
         error instanceof Error
           ? error.message
           : "The match-history import could not be queued.",
-    };
-  }
-}
-
-export async function requestProfileClaimAction(input: {
-  subjectPersonId?: string;
-  targetHandle: string;
-}) {
-  try {
-    const caller = await getServerCaller();
-    const result = await caller.player.requestProfileClaim({
-      ...input,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    revalidatePath("/app/onboarding");
-    revalidatePath("/app/settings");
-    revalidatePath(`/players/${result.targetHandle}`);
-    return { ok: true as const, result };
-  } catch (error) {
-    return {
-      ok: false as const,
-      error:
-        error instanceof Error
-          ? error.message
-          : "The profile claim could not be sent for review.",
     };
   }
 }

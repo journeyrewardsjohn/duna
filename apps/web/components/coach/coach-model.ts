@@ -15,8 +15,8 @@ import { upcoming, type Occurrence, type Offering } from "../club/offers";
  */
 
 const EXPERIENCE_WORDS: Readonly<Record<string, string>> = {
-  amateur: "Played at amateur level",
-  "high-school": "Played in high school",
+  pickup: "Plays pickup",
+  "local-tournaments": "Played local tournaments",
   collegiate: "Played in college",
   professional: "Played professionally",
 };

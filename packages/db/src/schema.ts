@@ -371,6 +371,34 @@ export const people = pgTable(
     playedIndoorPrior: boolean("played_indoor_prior"),
     yearsPlaying: integer("years_playing"),
     collegeName: text("college_name"),
+    // Stable id from the university catalog (Hipo university-domains-list),
+    // so a college survives renames of its display name.
+    collegeId: varchar("college_id", { length: 96 }),
+    // Professional tours the player says they compete on, from the pro-tour
+    // catalog in @duna/core. Self-reported; a claim review verifies it.
+    proTours: jsonb("pro_tours")
+      .notNull()
+      .default(sql`'[]'::jsonb`)
+      .$type<
+        readonly {
+          readonly tourId: string;
+          readonly discipline: "beach" | "indoor";
+        }[]
+      >(),
+    // Instagram handle without the @. The looked-up profile is a cache for
+    // the confirmation card; minors never get a lookup or a public display.
+    instagramHandle: varchar("instagram_handle", { length: 30 }),
+    instagramProfile: jsonb("instagram_profile").$type<{
+      readonly name: string | null;
+      readonly avatarUrl: string | null;
+      readonly followers: number | null;
+      readonly following: number | null;
+      readonly checkedAt: string;
+    }>(),
+    instagramConfirmedAt: timestamp("instagram_confirmed_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     experienceSummary: text("experience_summary"),
     profileOnboardingStatus: varchar("profile_onboarding_status", {
       length: 24,
@@ -427,7 +455,15 @@ export const people = pgTable(
     ),
     check(
       "people_playing_experience_valid",
-      sql`${table.playingExperience} IN ('not-set', 'amateur', 'high-school', 'collegiate', 'professional')`,
+      sql`${table.playingExperience} IN ('not-set', 'pickup', 'local-tournaments', 'collegiate', 'professional')`,
+    ),
+    check(
+      "people_pro_tours_array",
+      sql`jsonb_typeof(${table.proTours}) = 'array'`,
+    ),
+    check(
+      "people_instagram_handle_valid",
+      sql`${table.instagramHandle} IS NULL OR ${table.instagramHandle} ~ '^[a-z0-9._]{1,30}$'`,
     ),
     check(
       "people_years_playing_valid",
@@ -988,6 +1024,21 @@ export const identityVerificationSessions = pgTable(
       withTimezone: true,
       mode: "date",
     }),
+    // Profile claims (purpose 'profile-claim'): the claim this check is for,
+    // and only what Stripe verified that Duna compares. No document image,
+    // number or selfie is ever stored.
+    claimJobId: uuid("claim_job_id").references(() => workflowJobs.id, {
+      onDelete: "set null",
+    }),
+    claimTargetPersonId: uuid("claim_target_person_id").references(
+      () => people.id,
+      { onDelete: "set null" },
+    ),
+    verifiedGivenName: text("verified_given_name"),
+    verifiedFamilyName: text("verified_family_name"),
+    verifiedBirthDate: date("verified_birth_date", { mode: "string" }),
+    matchStatus: varchar("match_status", { length: 16 }),
+    mismatchReasons: jsonb("mismatch_reasons").$type<string[]>(),
     createdAt,
     updatedAt,
   },
@@ -997,13 +1048,18 @@ export const identityVerificationSessions = pgTable(
       table.status,
       table.createdAt,
     ),
+    index("identity_verification_claim_job_idx").on(table.claimJobId),
+    check(
+      "identity_verification_match_status_valid",
+      sql`${table.matchStatus} IS NULL OR ${table.matchStatus} IN ('matched', 'mismatched')`,
+    ),
     check(
       "identity_verification_provider_valid",
       sql`${table.provider} IN ('stripe')`,
     ),
     check(
       "identity_verification_purpose_valid",
-      sql`${table.purpose} IN ('payouts')`,
+      sql`${table.purpose} IN ('payouts', 'profile-claim')`,
     ),
     check(
       "identity_verification_status_valid",
@@ -3996,6 +4052,15 @@ export const matches = pgTable(
       withTimezone: true,
       mode: "date",
     }),
+    // Set when a Super Admin changed or voided the result after the fact
+    // (match_result_corrections holds the before and after).
+    correctedByPersonId: uuid("corrected_by_person_id").references(
+      (): AnyPgColumn => people.id,
+    ),
+    correctedAt: timestamp("corrected_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     createdAt,
     updatedAt,
   },
@@ -6177,12 +6242,107 @@ export const ratings = pgTable(
     })
       .notNull()
       .defaultNow(),
+    // Deprecated: verified floors were removed (results alone decide). No
+    // code reads or writes it; a later migration drops the column.
+    verifiedFloor: doublePrecision("verified_floor"),
+    // When the last confirmed result was played. Ratings are stored as of
+    // that result; time away is applied when they are read (ageRating).
+    lastResultAt: timestamp("last_result_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     updatedAt,
   },
   (table) => [
     primaryKey({ columns: [table.personId, table.discipline] }),
     index("rating_display_idx").on(table.discipline, table.display),
     check("rating_display_range", sql`${table.display} BETWEEN 1 AND 8`),
+    check(
+      "rating_verified_floor_range",
+      sql`${table.verifiedFloor} IS NULL OR ${table.verifiedFloor} BETWEEN 1 AND 8`,
+    ),
+  ],
+);
+
+/**
+ * Whole Duna Rating levels (3 to 7) a person has reached, once each. The
+ * primary key keeps each level to one celebration; `notifiedAt` is set when
+ * the level-up push went out, and stays empty for levels recorded by a
+ * recalibration (which never pushes).
+ */
+export const ratingLevelUps = pgTable(
+  "rating_level_ups",
+  {
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    discipline: disciplineEnum("discipline").notNull(),
+    level: integer("level").notNull(),
+    matchId: uuid("match_id").references(() => matches.id, {
+      onDelete: "set null",
+    }),
+    source: varchar("source", { length: 24 }).notNull(),
+    reachedAt: timestamp("reached_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    notifiedAt: timestamp("notified_at", { withTimezone: true, mode: "date" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.personId, table.discipline, table.level] }),
+    check("rating_level_up_level", sql`${table.level} BETWEEN 3 AND 7`),
+    check(
+      "rating_level_up_source",
+      sql`${table.source} IN ('match', 'correction', 'recalibration')`,
+    ),
+  ],
+);
+
+/**
+ * A Super Admin's change to a match result after the fact, with exactly
+ * what it was and what it became. Append-only; the idempotency key makes a
+ * retried request a no-op.
+ */
+export const matchResultCorrections = pgTable(
+  "match_result_corrections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id),
+    actorPersonId: uuid("actor_person_id")
+      .notNull()
+      .references(() => people.id),
+    action: varchar("action", { length: 16 }).notNull(),
+    reason: text("reason").notNull(),
+    idempotencyKey: varchar("idempotency_key", { length: 128 }).notNull(),
+    before: jsonb("before").notNull().$type<Record<string, unknown>>(),
+    after: jsonb("after").notNull().$type<Record<string, unknown>>(),
+    /** Each participant's Duna Rating before and after the replay. */
+    ratingEffect: jsonb("rating_effect")
+      .notNull()
+      .$type<
+        readonly {
+          readonly personId: string;
+          readonly before: number | null;
+          readonly after: number | null;
+        }[]
+      >()
+      .default(sql`'[]'::jsonb`),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex("match_result_correction_idempotency_unique").on(
+      table.actorPersonId,
+      table.idempotencyKey,
+    ),
+    index("match_result_correction_match_idx").on(
+      table.matchId,
+      table.createdAt,
+    ),
+    check(
+      "match_result_correction_action",
+      sql`${table.action} IN ('edit', 'void')`,
+    ),
   ],
 );
 
@@ -6404,6 +6564,11 @@ export const externalPlayerProfiles = pgTable(
       table.externalPersonId,
     ),
     index("external_player_normalized_name_idx").on(table.normalizedName),
+    // "Is this your playing history?" searches names by similarity.
+    index("external_player_normalized_name_trgm_idx").using(
+      "gin",
+      table.normalizedName.op("gin_trgm_ops"),
+    ),
     index("external_player_mapping_queue_idx").on(
       table.mappingState,
       table.mappingScoreBps,
@@ -6534,6 +6699,11 @@ export const importedMatches = pgTable(
       table.sourceFingerprint,
     ),
     index("imported_match_cross_source_idx").on(table.crossSourceFingerprint),
+    // A person's imported results: `participants @> [{"personId": …}]`.
+    index("imported_match_participants_idx").using(
+      "gin",
+      table.participants.op("jsonb_path_ops"),
+    ),
     index("imported_match_queue_idx").on(table.importState, table.playedAt),
     check(
       "imported_match_state_check",
@@ -13444,7 +13614,7 @@ export * from "./schema/connect";
 // TEAMS-A: tryouts, program teams, results (the reveal), changes, notices.
 export * from "./schema/training-teams";
 // SPLIT: shared court bookings (owner guarantee, settlement), join requests
-// outside a Sand Rating range, and open-match court holds.
+// outside a Duna Rating range, and open-match court holds.
 export * from "./schema/shared-bookings";
 // MOMENTS: the once-only ledger for celebrations, and share links.
 export * from "./schema/moments";
