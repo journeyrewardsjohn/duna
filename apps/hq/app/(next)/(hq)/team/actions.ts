@@ -12,6 +12,7 @@ import type {
 import { log } from "@duna/observability";
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
+import { hostedBrandStorage } from "@/components/brand/brand-storage";
 import type { MoneyActionResult } from "@/components/money/money-action-result";
 import { isNotConfigured } from "@/components/team/team-data";
 import { getServerCaller, getServerContext } from "@/lib/api";
@@ -465,5 +466,146 @@ export async function reloadPayRunAction(input: { readonly payRunId: string }) {
   return run("reloadPayRun", async () => {
     const caller = await getServerCaller();
     return caller.operator.teamPay.payRun(input);
+  });
+}
+
+/* ------------------------------------------ profile, gallery, player link */
+
+/**
+ * The file a person just uploaded, as Duna's own storage reports it (its
+ * real type and size), never as the browser claims. The API checks again
+ * that it sits in this club's and this member's folder.
+ */
+async function storedFile(url: string) {
+  const found = await hostedBrandStorage.head(url);
+  if (!found) {
+    throw Object.assign(
+      new Error("That upload wasn't found. Upload it again."),
+      { code: "BAD_REQUEST" },
+    );
+  }
+  return { url: found.url, contentType: found.contentType, bytes: found.size };
+}
+
+export async function setStaffPortraitAction(input: {
+  readonly personId: string;
+  readonly url: string;
+  readonly width?: number;
+  readonly height?: number;
+  readonly altText?: string;
+}) {
+  return run("setStaffPortrait", async () => {
+    const caller = await getServerCaller();
+    const file = await storedFile(input.url);
+    return caller.operator.staffProfiles.setPortrait({
+      personId: input.personId,
+      ...file,
+      width: input.width,
+      height: input.height,
+      altText: input.altText,
+    });
+  });
+}
+
+export async function removeStaffPortraitAction(input: {
+  readonly personId: string;
+}) {
+  return run("removeStaffPortrait", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.staffProfiles.removePortrait(input);
+  });
+}
+
+export async function addStaffMediaAction(input: {
+  readonly personId: string;
+  readonly url: string;
+  readonly width?: number;
+  readonly height?: number;
+  readonly kind: "playing" | "coaching" | "other";
+  readonly caption?: string;
+  readonly altText?: string;
+  readonly showOnProfile: boolean;
+  readonly showsMinors: boolean;
+}) {
+  return run("addStaffMedia", async () => {
+    const caller = await getServerCaller();
+    const file = await storedFile(input.url);
+    return caller.operator.staffProfiles.addMedia({
+      personId: input.personId,
+      ...file,
+      width: input.width,
+      height: input.height,
+      kind: input.kind,
+      caption: input.caption || undefined,
+      altText: input.altText || undefined,
+      showOnProfile: input.showOnProfile,
+      showsMinors: input.showsMinors,
+    });
+  });
+}
+
+export async function updateStaffMediaAction(input: {
+  readonly personId: string;
+  readonly mediaId: string;
+  readonly kind?: "playing" | "coaching" | "other";
+  readonly caption?: string | null;
+  readonly altText?: string | null;
+  readonly showOnProfile?: boolean;
+  readonly showsMinors?: boolean;
+}) {
+  return run("updateStaffMedia", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.staffProfiles.updateMedia(input);
+  });
+}
+
+export async function reorderStaffMediaAction(input: {
+  readonly personId: string;
+  readonly order: readonly string[];
+}) {
+  return run("reorderStaffMedia", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.staffProfiles.reorderMedia({
+      personId: input.personId,
+      order: [...input.order],
+    });
+  });
+}
+
+export async function removeStaffMediaAction(input: {
+  readonly personId: string;
+  readonly mediaId: string;
+}) {
+  return run("removeStaffMedia", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.staffProfiles.removeMedia(input);
+  });
+}
+
+export async function restoreStaffMediaAction(input: {
+  readonly personId: string;
+  readonly mediaId: string;
+}) {
+  return run("restoreStaffMedia", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.staffProfiles.restoreMedia(input);
+  });
+}
+
+/** Only the member themselves (the API refuses anyone else). */
+export async function startPlayerLinkAction(input: {
+  readonly personId: string;
+  readonly account: "same" | "other";
+}) {
+  return run("startPlayerLink", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.staffProfiles.startPlayerLink(input);
+  });
+}
+
+export async function unlinkPlayerAction(input: { readonly personId: string }) {
+  return run("unlinkPlayer", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.staffProfiles.unlinkPlayer(input);
   });
 }

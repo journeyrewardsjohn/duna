@@ -207,6 +207,48 @@ export function createProductMediaPath(
   return `products/${organizationId}/${identifier}.${configuration.extension}`;
 }
 
+/** A team member's photo or gallery file: `staff/<org>/<profile>/<uuid>.<ext>`. */
+export function createStaffMediaPath(
+  organizationId: string,
+  staffProfileId: string,
+  contentType: string,
+  identifier = crypto.randomUUID(),
+): string {
+  const configuration = mediaType(contentType);
+  if (
+    !configuration ||
+    !uuidPattern.test(organizationId) ||
+    !uuidPattern.test(staffProfileId) ||
+    !uuidPattern.test(identifier)
+  ) {
+    throw new Error("Duna could not create a safe staff media path.");
+  }
+  return `staff/${organizationId}/${staffProfileId}/${identifier}.${configuration.extension}`;
+}
+
+export function assertStaffMediaPath(
+  pathname: string,
+  organizationId: string,
+  staffProfileId: string,
+  extension: string,
+): void {
+  const prefix = `staff/${organizationId}/${staffProfileId}/`;
+  const identifier = pathname.slice(prefix.length, -(extension.length + 1));
+  if (
+    !uuidPattern.test(organizationId) ||
+    !uuidPattern.test(staffProfileId) ||
+    !pathname.startsWith(prefix) ||
+    !pathname.endsWith(`.${extension}`) ||
+    !uuidPattern.test(identifier) ||
+    pathname !== `${prefix}${identifier}.${extension}`
+  ) {
+    throw new Error("The team member media destination is invalid.");
+  }
+}
+
+/** Gallery clips are short: a smaller cap than event video. */
+export const STAFF_VIDEO_MAX_BYTES = 100_000_000;
+
 export function assertEventMediaPath(
   pathname: string,
   organizationId: string,

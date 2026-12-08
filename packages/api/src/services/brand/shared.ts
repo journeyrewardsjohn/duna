@@ -67,7 +67,18 @@ export function brandAudit(
 }
 
 export function assetOf(
-  row: typeof organizationBrandAssets.$inferSelect,
+  row: Pick<
+    typeof organizationBrandAssets.$inferSelect,
+    | "id"
+    | "kind"
+    | "url"
+    | "contentType"
+    | "bytes"
+    | "width"
+    | "height"
+    | "frameUrl"
+    | "createdAt"
+  >,
 ): BrandAsset {
   return {
     id: row.id,

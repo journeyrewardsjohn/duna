@@ -116,6 +116,11 @@ import { loadAppleEntitlementSafely } from "./services/premium-iap";
 import { appleSubscriptionCanStillBill } from "./services/premium-iap/double-billing";
 import { setupOperatorRouter } from "./routers/setup";
 import { brandOperatorRouter, brandPlayerRouter } from "./routers/brand";
+import {
+  staffProfilesOperatorRouter,
+  staffProfilesPlayerRouter,
+  staffProfilesPublicRouter,
+} from "./routers/staff-profiles";
 import { assertBrandEditor } from "./services/brand/shared";
 import { payOperatorRouter } from "./routers/pay";
 import { teamAvailabilityOperatorRouter } from "./routers/team-availability";
@@ -2990,6 +2995,8 @@ const publicRouter = router({
   leagues: leaguesPublicRouter,
   // RATING-ONBOARDING: competition background on a public profile.
   ratingOnboarding: ratingOnboardingPublicRouter,
+  // STAFF-PROFILE: a public coach's photo, chosen gallery and player card.
+  staffProfiles: staffProfilesPublicRouter,
 });
 
 const playerRouter = router({
@@ -8989,6 +8996,8 @@ const playerRouter = router({
   households: householdsPlayerRouter,
   // BRAND: published membership card backgrounds for a member's cards.
   brand: brandPlayerRouter,
+  // STAFF-PROFILE: a player account confirms a coach's link.
+  staffProfiles: staffProfilesPlayerRouter,
   legal: legalPlayerRouter,
   participation: participationPlayerRouter,
   lessons: lessonsPlayerRouter,
@@ -14619,6 +14628,8 @@ const operatorRouter = router({
   setup: setupOperatorRouter,
   // BRAND: the club's logo and membership card backgrounds.
   brand: brandOperatorRouter,
+  // STAFF-PROFILE: photo, gallery (club media library) and player link.
+  staffProfiles: staffProfilesOperatorRouter,
   pay: payOperatorRouter,
   teamAvailability: teamAvailabilityOperatorRouter,
   teamPay: teamPayOperatorRouter,
