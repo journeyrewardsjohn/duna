@@ -69,14 +69,16 @@
     /* ---------- SurfaceSwitch (Brand Book 2.0, section 8) ---------- */
 
     /*
-     * Two options either side of an ink net line that stands 7 px past the
-     * track. The selection is a crest: flat against the net (4 px), round on
-     * the outside (22 px); it mirrors as it Crosses.
+     * Two options either side of the net: a hairline that stands inside the
+     * track, from padding to padding. The selection is a crest with an even
+     * inset on every side, flat against the net (4 px) and round on the
+     * outside (22 px); it mirrors as it Crosses, covering the net as it
+     * passes.
      */
     .td-surfsw {
       --td-surfsw-h: 52px;
       --td-surfsw-pad: 4px;
-      --td-surfsw-net: 4px;
+      --td-surfsw-net: 2px;
       position: relative;
       display: inline-grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -84,7 +86,6 @@
       min-inline-size: 240px;
       max-inline-size: 100%;
       block-size: var(--td-surfsw-h);
-      margin-block: 7px;
       padding: var(--td-surfsw-pad);
       border-radius: var(--td-radius-pill);
       background: var(--td-surface-sunken);
@@ -98,21 +99,26 @@
 
     .td-surfsw__net {
       position: absolute;
-      inset-block: -7px;
+      inset-block: calc(var(--td-surfsw-pad) * 2);
       inset-inline-start: 50%;
       inline-size: var(--td-surfsw-net);
       margin-inline-start: calc(var(--td-surfsw-net) / -2);
-      background: var(--td-text);
+      border-radius: 1px;
+      background: var(--td-line-strong);
       pointer-events: none;
     }
 
+    /* Each half keeps the same inset from the track's edge and the net. */
     .td-surfsw__crest {
+      --td-surfsw-half: calc(50% - var(--td-surfsw-pad) * 2);
       position: absolute;
+      z-index: 1;
       inset-block: var(--td-surfsw-pad);
       inset-inline-start: var(--td-surfsw-pad);
-      inline-size: calc(50% - var(--td-surfsw-pad) - var(--td-surfsw-net));
+      inline-size: var(--td-surfsw-half);
       border-radius: 22px 4px 4px 22px;
       background: var(--td-action);
+      box-shadow: var(--td-shadow-xs);
       translate: 0 0;
       transition:
         translate var(--td-duration-cross) var(--td-ease-cross),
@@ -121,21 +127,22 @@
     }
 
     /*
-     * The crest Crosses to the end side. Its travel is scaled by --td-motion
-     * (0 under reduced motion), and its start makes up the rest, so a
-     * reduced-motion switch lands in place without moving.
+     * The crest Crosses to the end side: its own width plus the gap at the
+     * net. Travel is scaled by --td-motion (0 under reduced motion) and its
+     * start makes up the rest, so a reduced-motion switch lands in place.
      */
     .td-surfsw[data-side="end"] .td-surfsw__crest {
       inset-inline-start: calc(
         var(--td-surfsw-pad) + (1 - var(--td-motion)) *
-          (50% - var(--td-surfsw-pad) + var(--td-surfsw-net))
+          (var(--td-surfsw-half) + var(--td-surfsw-pad) * 2)
       );
-      translate: calc((100% + 2 * var(--td-surfsw-net)) * var(--td-motion)) 0;
+      translate: calc((100% + var(--td-surfsw-pad) * 2) * var(--td-motion)) 0;
       border-radius: 4px 22px 22px 4px;
     }
 
     .td-surfsw__opt {
       position: relative;
+      z-index: 2;
       display: inline-flex;
       gap: var(--td-space-2);
       align-items: center;

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RatingOnboardingSubject } from "@duna/api";
 import {
+  instagramLookupAllowed,
+  instagramLookupKey,
   onboardingSteps,
   parseBirthDate,
   shouldOpenOnLaunch,
@@ -57,5 +59,17 @@ describe("typed date of birth", () => {
     expect(
       parseBirthDate({ month: "02", day: "30", year: "1994" }, now).ok,
     ).toBe(false);
+  });
+});
+
+describe("instagramLookupAllowed", () => {
+  it("looks up only a well-formed handle of three or more, unless asked", () => {
+    expect(instagramLookupAllowed(instagramLookupKey("@Sa"))).toBe(false);
+    expect(instagramLookupAllowed(instagramLookupKey("@Sa"), true)).toBe(true);
+    expect(instagramLookupAllowed(instagramLookupKey("@Sandy.Setter"))).toBe(
+      true,
+    );
+    expect(instagramLookupAllowed("sandy..setter")).toBe(false);
+    expect(instagramLookupAllowed("sandy setter", true)).toBe(false);
   });
 });

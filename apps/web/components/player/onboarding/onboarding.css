@@ -88,13 +88,13 @@
     }
 
     /*
-     * The surface takes the room the answers leave, as Duna Live's top card
-     * does: the words sit low on it, the answers stay near the thumb, and
-     * long answers scroll inside their own row instead of pushing the
-     * actions off the phone.
+     * The surface is as tall as what it holds, as Duna Live's cards are: the
+     * question, its line and the step's picture. The answers follow on the
+     * ground, and long answers scroll inside their own row so the action
+     * never leaves the phone.
      */
     .ro-pane {
-      grid-template-rows: minmax(min-content, 1fr) minmax(0, auto) auto;
+      grid-template-rows: auto minmax(0, 1fr) auto;
       gap: var(--td-space-4);
     }
 
@@ -102,7 +102,7 @@
       display: grid;
       align-content: end;
       gap: var(--td-space-3);
-      min-block-size: 0;
+      min-block-size: 10.5rem;
       padding: var(--td-space-5);
       overflow: hidden;
     }
@@ -110,6 +110,10 @@
     /* A surface holding a moment centres it; otherwise the words sit low. */
     .ro-hero:has(.ro-hero__moment) {
       align-content: center;
+    }
+
+    .ro-hero__visual {
+      margin-block-start: var(--td-space-1);
     }
 
     .ro-hero__moment {
@@ -573,8 +577,8 @@
 
     .ro-insta__shown {
       display: grid;
-      min-block-size: 172px;
-      align-content: end;
+      min-block-size: 9.5rem;
+      align-content: center;
     }
 
     .ro-insta__form {
@@ -586,22 +590,15 @@
       margin-inline: var(--td-space-4);
     }
 
+    /* The card's chrome is the glass frame's white card around it. */
     .ro-insta-card {
       display: grid;
       gap: var(--td-space-4);
       margin: 0;
-      padding: var(--td-space-4);
-      border-radius: var(--td-radius-card);
-      background: var(--td-surface-raised);
-      box-shadow: inset 0 0 0 1px var(--td-line);
       transition: opacity var(--td-duration-cross) var(--td-ease-cross);
 
       &[data-example] {
         opacity: 0.55;
-      }
-
-      &[data-confirmed] {
-        box-shadow: inset 0 0 0 2px var(--td-text);
       }
     }
 
@@ -682,7 +679,8 @@
     .ro-range__figure {
       margin: 0;
       font-family: var(--td-font-mono);
-      font-size: 24px;
+      font-size: 20px;
+      white-space: nowrap;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
     }

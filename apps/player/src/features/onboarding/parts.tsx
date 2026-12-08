@@ -280,12 +280,6 @@ export function Panel({
   );
 }
 
-/**
- * The white card under its old name, for `features/identity/
- * ProIdentityCheck.tsx`, which still imports it from here.
- */
-export { Panel as GlassPanel };
-
 /** An answer as a white card (radio or checkbox) with an ink tick when chosen. */
 export function AnswerCard({
   title,

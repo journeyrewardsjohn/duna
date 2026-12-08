@@ -618,18 +618,12 @@ export function OnboardingFlow({
     );
   } else if (step === "instagram") {
     pane = (
-      <Pane
+      <InstagramStep
         actions={nav(Boolean(instagram.handle))}
-        lead="It shows on your profile so partners can find you."
-        mark={<InstagramGlyph className="ro-hero__mark" size={28} />}
-        question="What’s your Instagram?"
-      >
-        <InstagramLookup
-          confirmed={instagram.confirmed}
-          handle={instagram.handle}
-          onChange={(handle, confirmed) => setInstagram({ handle, confirmed })}
-        />
-      </Pane>
+        confirmed={instagram.confirmed}
+        handle={instagram.handle}
+        onChange={(handle, confirmed) => setInstagram({ handle, confirmed })}
+      />
     );
   } else if (step === "summary") {
     pane = (
@@ -647,15 +641,17 @@ export function OnboardingFlow({
         }
         lead="It settles as you play confirmed matches."
         question="Your starting Duna Rating"
+        visual={
+          <RangeCard
+            accuracy={`${rangeWords(level, range.low, range.high)} · ±${((range.high - range.low) / 2).toFixed(1)}`}
+            centre={range.centre}
+            high={range.high}
+            low={range.low}
+            pro={isDunaRatingPro(range.high)}
+            reliability={startReliability(level, range.low, range.high)}
+          />
+        }
       >
-        <RangeCard
-          accuracy={`${rangeWords(level, range.low, range.high)} · ±${((range.high - range.low) / 2).toFixed(1)}`}
-          centre={range.centre}
-          high={range.high}
-          low={range.low}
-          pro={isDunaRatingPro(range.high)}
-          reliability={startReliability(level, range.low, range.high)}
-        />
         {storyOpen ? (
           <div className="ro-story">
             <Field label="Anything else about how you play?" optional>
@@ -857,13 +853,13 @@ function RangeCard({
   readonly reliability: number;
 }) {
   return (
-    <div className={riseClassName({}, "ro-card ro-range")}>
+    <div className="ro-range">
       <RatingRing
         // The arc runs to the next half point; a start has reached nothing.
         goal={Math.floor(centre * 2) / 2 + 0.5}
         label="Starting"
         reliability={reliability}
-        size={148}
+        size={124}
         value={centre}
       />
       <div className="ro-range__words">
@@ -1006,31 +1002,64 @@ function TourPicker({
 }
 
 /**
- * The Instagram step: the example card first, then, as the player types,
- * the lookup (debounced, the line grows under the field while it runs) and
- * its answer in the same card.
+ * Every Instagram lookup is a paid call, so the step is frugal: it waits
+ * 700 ms after typing stops, looks up only a well-formed handle of three
+ * characters or more, and never asks twice for one handle in a session
+ * (the server keeps its own cache and rate limit too). Enter looks up at
+ * once.
  */
-function InstagramLookup({
+const INSTAGRAM_LOOKUP_DEBOUNCE_MS = 700;
+const INSTAGRAM_HANDLE = /^(?!\.)(?!.*\.\.)(?!.*\.$)[a-z0-9._]{1,30}$/;
+const lookedUp = new Map<string, InstagramLookupResult>();
+
+function instagramHandle(value: string) {
+  return value.trim().replace(/^@/, "").toLowerCase();
+}
+
+function worthLookingUp(handle: string) {
+  return handle.length >= 3 && INSTAGRAM_HANDLE.test(handle);
+}
+
+/**
+ * The Instagram step: the example card on the Night Court surface first,
+ * then, as the player types, the lookup (the line grows under the field
+ * while it runs) and its answer in the same card.
+ */
+function InstagramStep({
   handle,
   confirmed,
   onChange,
+  actions,
 }: {
   readonly handle: string;
   readonly confirmed: boolean;
   readonly onChange: (handle: string, confirmed: boolean) => void;
+  readonly actions: ReactNode;
 }) {
   const [value, setValue] = useState(handle ? `@${handle}` : "");
-  const [result, setResult] = useState<InstagramLookupResult>();
+  const [result, setResult] = useState<InstagramLookupResult | undefined>(() =>
+    handle ? lookedUp.get(handle) : undefined,
+  );
   const [error, setError] = useState<string>();
   const latest = useLatest();
-  const typed = value.replace(/^@/, "").trim();
-  const settledValue = useDebouncedValue(typed, SEARCH_DEBOUNCE_MS);
+  const typed = instagramHandle(value);
+  const settledValue = useDebouncedValue(typed, INSTAGRAM_LOOKUP_DEBOUNCE_MS);
 
-  const lookUp = async (term: string) => {
-    if (!term) {
+  const show = (found: InstagramLookupResult) => {
+    setError(undefined);
+    setResult(found);
+    onChange(
+      found.status === "found" ? found.profile.handle : found.handle,
+      false,
+    );
+  };
+
+  const lookUp = async (term: string, now = false) => {
+    if (!(now ? INSTAGRAM_HANDLE.test(term) : worthLookingUp(term))) return;
+    const known = lookedUp.get(term);
+    if (known) {
       latest.abort();
-      setResult(undefined);
-      setError(undefined);
+      show(known);
       return;
     }
     const answer = await latest.run(() => lookupInstagramAction(term));
@@ -1047,14 +1076,8 @@ function InstagramLookup({
       setResult(undefined);
       return;
     }
-    setError(undefined);
-    setResult(found.result);
-    onChange(
-      found.result.status === "found"
-        ? found.result.profile.handle
-        : found.result.handle,
-      false,
-    );
+    lookedUp.set(term, found.result);
+    show(found.result);
   };
 
   useEffect(() => {
@@ -1066,16 +1089,16 @@ function InstagramLookup({
 
   const profile = result?.status === "found" ? result.profile : undefined;
   const waiting =
-    latest.pending || (typed.length > 0 && typed !== settledValue);
-  const phase = !typed
-    ? "example"
-    : waiting
-      ? "loading"
-      : profile
-        ? "found"
-        : result || error
-          ? "message"
-          : "loading";
+    latest.pending ||
+    (worthLookingUp(typed) && typed !== settledValue && !result && !error);
+  const phase =
+    !typed || (!waiting && !result && !error)
+      ? "example"
+      : waiting
+        ? "loading"
+        : profile
+          ? "found"
+          : "message";
 
   let shown: ReactNode;
   if (phase === "example") {
@@ -1116,7 +1139,7 @@ function InstagramLookup({
     );
   } else if (result && result.status !== "found") {
     shown = (
-      <p className="ro-card ro-note">
+      <p className="ro-note">
         <Icon
           name={result.status === "not-configured" ? "key" : "info"}
           size="control"
@@ -1129,15 +1152,22 @@ function InstagramLookup({
   }
 
   return (
-    <div className="ro-insta">
-      <div aria-live="polite" className="ro-insta__shown">
-        <PaneTransition transitionKey={phase}>{shown}</PaneTransition>
-      </div>
+    <Pane
+      actions={actions}
+      lead="It shows on your profile so partners can find you."
+      mark={<InstagramGlyph className="ro-hero__mark" size={28} />}
+      question="What’s your Instagram?"
+      visual={
+        <div aria-live="polite" className="ro-insta__shown">
+          <PaneTransition transitionKey={phase}>{shown}</PaneTransition>
+        </div>
+      }
+    >
       <form
         className="ro-insta__form"
         onSubmit={(event) => {
           event.preventDefault();
-          void lookUp(typed);
+          void lookUp(typed, true);
         }}
       >
         <Input
@@ -1147,9 +1177,17 @@ function InstagramLookup({
           enterKeyHint="search"
           icon={<InstagramGlyph clearSpace={false} size={20} />}
           onValueChange={(next) => {
-            setValue(String(next ?? ""));
-            setResult(undefined);
+            const text = String(next ?? "");
+            setValue(text);
             setError(undefined);
+            // A handle already looked up answers at once, without a call.
+            const known = lookedUp.get(instagramHandle(text));
+            if (known) {
+              latest.abort();
+              show(known);
+              return;
+            }
+            setResult(undefined);
             onChange("", false);
           }}
           placeholder="@yourhandle"
@@ -1162,7 +1200,7 @@ function InstagramLookup({
           label={`Looking up @${typed}`}
         />
       </form>
-    </div>
+    </Pane>
   );
 }
 
@@ -1218,15 +1256,17 @@ function Done({
       question={
         subject.self ? "You’re set" : `${firstName(subject.displayName)} is set`
       }
+      visual={
+        <RangeCard
+          accuracy="Your starting range"
+          centre={range.centre}
+          high={range.high}
+          low={range.low}
+          pro={isDunaRatingPro(range.high)}
+          reliability={reliability}
+        />
+      }
     >
-      <RangeCard
-        accuracy="Your starting range"
-        centre={range.centre}
-        high={range.high}
-        low={range.low}
-        pro={isDunaRatingPro(range.high)}
-        reliability={reliability}
-      />
       {historySent > 0 ? (
         <p className="ro-card ro-note">
           <Icon name="verified" size="control" />

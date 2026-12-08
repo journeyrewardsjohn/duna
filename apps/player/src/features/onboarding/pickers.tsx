@@ -25,7 +25,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DunaApiClient } from "../../../mobile-api";
 import { displayError } from "../../shared/display-error";
 import { PersonAvatar } from "../../shared/PersonAvatar";
-import { cleanHandle, compactCount } from "./onboarding-model";
+import {
+  INSTAGRAM_LOOKUP_DEBOUNCE_MS,
+  cleanHandle,
+  compactCount,
+  instagramLookupAllowed,
+  instagramLookupKey,
+} from "./onboarding-model";
 import { ActionButton, Field, Note, Panel, ToggleChip } from "./parts";
 
 export function CollegePicker({
@@ -363,6 +369,9 @@ function InstagramCardLoading() {
   );
 }
 
+/** Handles looked up this session, so none is paid for twice. */
+const lookedUp = new Map<string, InstagramLookupResult>();
+
 type LookupView =
   | { readonly kind: "idle" }
   | { readonly kind: "example" }
@@ -402,7 +411,22 @@ export function InstagramLookup({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  const show = (answer: InstagramLookupResult) => {
+    setView({ kind: "result", result: answer });
+    onChange(
+      answer.status === "found" ? answer.profile.handle : answer.handle,
+      false,
+    );
+  };
+
   const lookup = async (typed: string) => {
+    const key = instagramLookupKey(typed);
+    const known = lookedUp.get(key);
+    if (known) {
+      sequence.current += 1;
+      show(known);
+      return;
+    }
     const mine = ++sequence.current;
     setView({ kind: "loading" });
     try {
@@ -411,11 +435,8 @@ export function InstagramLookup({
           handle: typed,
         });
       if (mine !== sequence.current) return;
-      setView({ kind: "result", result: answer });
-      onChange(
-        answer.status === "found" ? answer.profile.handle : answer.handle,
-        false,
-      );
+      lookedUp.set(key, answer);
+      show(answer);
       if (answer.status === "found") haptics.confirmed(0);
     } catch (reason) {
       if (mine !== sequence.current) return;
@@ -435,8 +456,22 @@ export function InstagramLookup({
       setView({ kind: "example" });
       return;
     }
+    const key = instagramLookupKey(typed);
+    const known = lookedUp.get(key);
+    if (known) {
+      // Already looked up this session: answer at once, without a call.
+      show(known);
+      return;
+    }
+    if (!instagramLookupAllowed(key)) {
+      setView({ kind: "example" });
+      return;
+    }
     setView({ kind: "loading" });
-    timer.current = setTimeout(() => void lookup(typed), SEARCH_DEBOUNCE_MS);
+    timer.current = setTimeout(
+      () => void lookup(typed),
+      INSTAGRAM_LOOKUP_DEBOUNCE_MS,
+    );
   };
 
   const profile =
@@ -506,7 +541,9 @@ export function InstagramLookup({
           onChangeText={typedNow}
           onSubmitEditing={() => {
             const typed = cleanHandle(value);
-            if (!typed) return;
+            if (!instagramLookupAllowed(instagramLookupKey(typed), true)) {
+              return;
+            }
             clearTimeout(timer.current);
             void lookup(typed);
           }}

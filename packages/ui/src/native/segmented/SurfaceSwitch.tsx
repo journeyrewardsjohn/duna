@@ -1,9 +1,9 @@
 /**
  * SurfaceSwitch on native (Brand Book 2.0, section 8; the web twin is
  * `packages/ui/src/tideline/segmented/surface-switch.tsx`): Indoor or Beach
- * either side of an ink net line that stands 7 pt past the track. The
- * selection is a crest, flat against the net (4) and round on the outside
- * (22); it mirrors and Crosses to the other side (320 ms on the native
+ * either side of the net, a hairline inside the track. The selection is a
+ * crest with an even inset on every side, flat against the net (4) and round
+ * on the outside (22); it mirrors and Crosses over the net to the other side (320 ms on the native
  * driver, no travel under reduced motion). A selection tick on change.
  *
  * One radio group of two. VoiceOver reads each option as a radio with its
@@ -57,8 +57,7 @@ export interface SurfaceSwitchProps<Value extends string = string> {
 export const SURFACE_SWITCH = {
   height: 52,
   pad: 4,
-  net: 4,
-  overhang: 7,
+  net: 2,
 } as const;
 
 const DEFAULT_ICONS: Readonly<Record<string, GlyphName>> = {
@@ -83,9 +82,10 @@ export function SurfaceSwitch<Value extends string = string>({
     options.findIndex((option) => option.value === value),
   );
   const side = surfaceSide(chosen);
-  const { pad, net } = SURFACE_SWITCH;
-  const crestWidth = Math.max(0, width / 2 - pad - net);
-  const travel = crestWidth + 2 * net;
+  const { pad } = SURFACE_SWITCH;
+  // Each half keeps the same inset from the track's edge and from the net.
+  const crestWidth = Math.max(0, width / 2 - 2 * pad);
+  const travel = crestWidth + 2 * pad;
   const offset = useRef(new Animated.Value(chosen)).current;
   const first = useRef(true);
 
@@ -148,6 +148,10 @@ export function SurfaceSwitch<Value extends string = string>({
       ]}
       testID={testID}
     >
+      <View
+        pointerEvents="none"
+        style={[styles.net, { backgroundColor: colors["line-strong"] }]}
+      />
       {width > 0 ? (
         <Animated.View
           pointerEvents="none"
@@ -170,10 +174,6 @@ export function SurfaceSwitch<Value extends string = string>({
           testID={testID ? `${testID}-crest` : undefined}
         />
       ) : null}
-      <View
-        pointerEvents="none"
-        style={[styles.net, { backgroundColor: colors.text }]}
-      />
       {options.map((option, index) => {
         const checked = index === chosen;
         const icon =
@@ -229,7 +229,6 @@ const styles = StyleSheet.create({
     alignItems: "stretch",
     height: SURFACE_SWITCH.height,
     minWidth: 240,
-    marginVertical: SURFACE_SWITCH.overhang,
     padding: SURFACE_SWITCH.pad,
     borderWidth: StyleSheet.hairlineWidth,
   },
@@ -241,8 +240,9 @@ const styles = StyleSheet.create({
   },
   net: {
     position: "absolute",
-    top: -SURFACE_SWITCH.overhang,
-    bottom: -SURFACE_SWITCH.overhang,
+    top: SURFACE_SWITCH.pad * 2,
+    bottom: SURFACE_SWITCH.pad * 2,
+    borderRadius: 1,
     left: "50%",
     width: SURFACE_SWITCH.net,
     marginLeft: -SURFACE_SWITCH.net / 2,

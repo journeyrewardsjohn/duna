@@ -94,6 +94,25 @@ export function cleanHandle(value: string): string {
 }
 
 /**
+ * Every Instagram lookup is a paid call, so the step is frugal: it waits
+ * 700 ms after typing stops, looks up only a well-formed handle of three
+ * characters or more, and never asks twice for one handle in a session.
+ * Return ("search") looks up at once.
+ */
+export const INSTAGRAM_LOOKUP_DEBOUNCE_MS = 700;
+const INSTAGRAM_HANDLE = /^(?!\.)(?!.*\.\.)(?!.*\.$)[a-z0-9._]{1,30}$/;
+
+/** The handle as a lookup key: no `@`, lower case. */
+export function instagramLookupKey(value: string): string {
+  return cleanHandle(value).toLowerCase();
+}
+
+/** Whether a handle may be looked up: `now` is the player pressing search. */
+export function instagramLookupAllowed(handle: string, now = false): boolean {
+  return (now || handle.length >= 3) && INSTAGRAM_HANDLE.test(handle);
+}
+
+/**
  * Whether the flow opens by itself at launch: the signed-in player's own
  * answers have never been started, and this device has not already seen
  * them saved or skipped (a server that does not keep the answers would

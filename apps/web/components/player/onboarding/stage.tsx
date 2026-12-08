@@ -10,6 +10,8 @@
 import {
   Button,
   CrestSteps,
+  Glass,
+  GlassCard,
   Icon,
   IconButton,
   PaneTransition,
@@ -32,6 +34,7 @@ export function Pane({
   moment,
   mark,
   heroDetail,
+  visual,
   children,
   actions,
 }: {
@@ -43,6 +46,12 @@ export function Pane({
   readonly mark?: ReactNode;
   /** More on the surface, under the lead. */
   readonly heroDetail?: ReactNode;
+  /**
+   * The step's picture, held on the surface as Duna Live holds its court
+   * map: a white card in a glass frame (the starting rating, the Instagram
+   * card).
+   */
+  readonly visual?: ReactNode;
   readonly children?: ReactNode;
   readonly actions: ReactNode;
 }) {
@@ -60,6 +69,11 @@ export function Pane({
           {mark}
         </div>
         {heroDetail}
+        {visual ? (
+          <Glass className="ro-hero__visual" variant="frame">
+            <GlassCard>{visual}</GlassCard>
+          </Glass>
+        ) : null}
       </Surface>
       <div className="ro-controls">{children}</div>
       <div className="ro-actions">{actions}</div>
