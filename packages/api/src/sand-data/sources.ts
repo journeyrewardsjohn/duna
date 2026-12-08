@@ -1,3 +1,4 @@
+import { log as logger } from "@duna/observability";
 import { hashValue, normalizePersonName, parseDate } from "./normalize";
 import { scrapeHtml, scrapeJson } from "./http";
 import {
@@ -938,9 +939,10 @@ async function volleyballLifeGet(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     log.failures.push({ url, message: message.slice(0, 500) });
-    console.warn(
-      `[sand-data] VolleyballLife request failed: ${url}: ${message}`,
-    );
+    logger.warn("sand.volleyball_life_request_failed", {
+      url,
+      message: message.slice(0, 300),
+    });
     return undefined;
   }
 }
@@ -1174,9 +1176,10 @@ export async function importVolleyballLifePlayer(
     });
   }
   if (rejectedDates > 0) {
-    console.warn(
-      `[sand-data] VolleyballLife player ${numericId}: ${rejectedDates} match dates were more than a year ahead or invalid and were replaced by the event day or dropped.`,
-    );
+    logger.warn("sand.volleyball_life_dates_rejected", {
+      playerId: numericId,
+      rejectedDates,
+    });
   }
 
   const allFailed =
