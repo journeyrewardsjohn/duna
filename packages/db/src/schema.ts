@@ -1024,6 +1024,21 @@ export const identityVerificationSessions = pgTable(
       withTimezone: true,
       mode: "date",
     }),
+    // Profile claims (purpose 'profile-claim'): the claim this check is for,
+    // and only what Stripe verified that Duna compares. No document image,
+    // number or selfie is ever stored.
+    claimJobId: uuid("claim_job_id").references(() => workflowJobs.id, {
+      onDelete: "set null",
+    }),
+    claimTargetPersonId: uuid("claim_target_person_id").references(
+      () => people.id,
+      { onDelete: "set null" },
+    ),
+    verifiedGivenName: text("verified_given_name"),
+    verifiedFamilyName: text("verified_family_name"),
+    verifiedBirthDate: date("verified_birth_date", { mode: "string" }),
+    matchStatus: varchar("match_status", { length: 16 }),
+    mismatchReasons: jsonb("mismatch_reasons").$type<string[]>(),
     createdAt,
     updatedAt,
   },
@@ -1033,13 +1048,18 @@ export const identityVerificationSessions = pgTable(
       table.status,
       table.createdAt,
     ),
+    index("identity_verification_claim_job_idx").on(table.claimJobId),
+    check(
+      "identity_verification_match_status_valid",
+      sql`${table.matchStatus} IS NULL OR ${table.matchStatus} IN ('matched', 'mismatched')`,
+    ),
     check(
       "identity_verification_provider_valid",
       sql`${table.provider} IN ('stripe')`,
     ),
     check(
       "identity_verification_purpose_valid",
-      sql`${table.purpose} IN ('payouts')`,
+      sql`${table.purpose} IN ('payouts', 'profile-claim')`,
     ),
     check(
       "identity_verification_status_valid",

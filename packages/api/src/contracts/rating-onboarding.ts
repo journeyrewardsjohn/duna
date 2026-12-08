@@ -153,6 +153,8 @@ export const playingHistoryCandidateSchema = z.object({
 
 export const playingHistoryQuerySchema = z.object({
   name: z.string().trim().max(120).optional(),
+  /** A `?claimProfile=handle` link: that profile is shown first if claimable. */
+  handle: z.string().trim().min(2).max(48).optional(),
   level: competitionLevelSchema.nullable().optional(),
   yearsPlaying: z.number().int().min(0).max(80).nullable().optional(),
   tourIds: z.array(z.string().max(64)).max(12).optional(),

@@ -1093,6 +1093,13 @@
       "when": 1796681536619,
       "tag": "0155_playing_history_search",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796690279963,
+      "tag": "0156_profile_claim_identity",
+      "breakpoints": true
     }
   ]
 }

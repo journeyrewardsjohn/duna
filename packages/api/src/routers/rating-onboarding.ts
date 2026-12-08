@@ -14,6 +14,9 @@
  *                        never links
  *   saveIdentity     "About you": legal name and, once, date of birth
  *                    (recomputes is_minor / age_band)
+ *   (pro claims answer `identity-required`, recorded
+ *   `identityVerification: "unverified"`, until the player's ID check:
+ *   ./profile-claim-identity.ts)
  *   save             writes the answers, queues `rating.profile-prior`
  *   skip             stops the flow opening by itself; saves nothing
  *
@@ -228,11 +231,12 @@ export const ratingOnboardingPlayerRouter = router({
     .output(z.object({ candidates: z.array(playingHistoryCandidateSchema) }))
     .query(({ input, ctx }) => {
       if (usesDemoData()) return { candidates: [] };
-      const { name, ...answers } = input;
+      const { name, handle, ...answers } = input;
       return guarded(() =>
         findPlayingHistory({
           actor: ctx.actor,
           ...(name ? { name } : {}),
+          ...(handle ? { handle } : {}),
           answers,
           now: ctx.now,
         }),
@@ -251,10 +255,17 @@ export const ratingOnboardingPlayerRouter = router({
     .input(claimPlayingHistoryInputSchema)
     .output(
       z.object({
-        status: z.literal("review-required"),
+        // identity-required: a professional claim waits for the player's
+        // ID check (player.profileClaimIdentity) or their choice to send it
+        // unverified; its record is identityVerification "unverified".
+        status: z.enum(["review-required", "identity-required"]),
         jobId: z.string(),
         targetHandles: z.array(z.string()),
-        identityVerification: z.enum(["unverified", "not-required"]),
+        identityVerification: z.enum([
+          "unverified",
+          "verified",
+          "not-required",
+        ]),
       }),
     )
     .mutation(({ input, ctx }) =>
@@ -284,7 +295,7 @@ export const ratingOnboardingPlayerRouter = router({
             }),
         });
         return {
-          status: "review-required" as const,
+          status: result.status,
           jobId: result.jobId,
           targetHandles: result.targetHandles,
           identityVerification: result.identityVerification,

@@ -138,3 +138,7 @@ export * from "./payment-schedules";
 export * from "./website-billing";
 export * from "./contracts/leagues";
 export * from "./contracts/rating-onboarding";
+export type {
+  ClaimIdentityReview,
+  ProfileClaimIdentityView,
+} from "./services/profile-claim-identity/service";

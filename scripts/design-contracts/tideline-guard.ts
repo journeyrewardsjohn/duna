@@ -57,7 +57,10 @@ const vendorPattern =
   /\b(?:Vercel|Neon|Upstash|Inngest|Cloudflare|Axiom|Sentry|Supabase|AWS)\b/;
 /** "Stripe" is allowed only where Duna Pay explains verification. */
 const stripePattern = /\bStripe\b/;
-const stripeAllowedPath = /(?:^|[/_-])(?:pay|money|payout|stripe|billing)/i;
+// Duna Pay, and the ID check on professional profile claims (owner
+// decision 2026-12-07: "Stripe checks your ID and a selfie").
+const stripeAllowedPath =
+  /(?:^|[/_-])(?:pay|money|payout|stripe|billing|identity)/i;
 
 /** Token sources define Solar and the published tracking values. */
 export function isTokenSource(path: string) {
@@ -306,6 +309,12 @@ export function selfTest(): string[] {
     "stripe in pay",
     "apps/hq/app/money/duna-pay.tsx",
     "<p>Stripe verifies your identity.</p>",
+    [],
+  );
+  expect(
+    "stripe in the ID check",
+    "apps/web/components/player/identity/pro-identity-check.tsx",
+    "<p>Stripe checks your ID and a selfie.</p>",
     [],
   );
   expect(

@@ -330,6 +330,8 @@ export function OnboardingFlow({
     const [lvl, yrs, tourKey, collegeName] = historyKey.split("|");
     const timer = window.setTimeout(async () => {
       const answer = await playingHistoryAction({
+        // A `?claimProfile` link's profile is always shown first.
+        ...(claimHandle ? { handle: claimHandle } : {}),
         level: (lvl || null) as CompetitionLevel | null,
         yearsPlaying: yrs ? Number(yrs) : null,
         tourIds: tourKey ? tourKey.split(",") : [],
@@ -341,7 +343,7 @@ export function OnboardingFlow({
       live = false;
       window.clearTimeout(timer);
     };
-  }, [historyKey, searching]);
+  }, [claimHandle, historyKey, searching]);
   const index = steps.indexOf(step);
   const go = (to: Step, way: "forward" | "back" = "forward") => {
     setDirection(way);

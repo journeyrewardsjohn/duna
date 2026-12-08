@@ -10,6 +10,10 @@ import type Stripe from "stripe";
 import { stableHash } from "./canonical";
 import type { ApiActor } from "./context";
 import { getStripeClient, isStripeConfigured } from "./payments";
+import {
+  CLAIM_IDENTITY_PURPOSE,
+  synchronizeProfileClaimIdentity,
+} from "./services/profile-claim-identity/service";
 
 export type IdentityVerificationStatus =
   "requires-input" | "processing" | "verified" | "canceled" | "redacted";
@@ -85,6 +89,7 @@ export async function startStripeIdentityVerification(input: {
   const current = await database.query.identityVerificationSessions.findFirst({
     where: and(
       eq(identityVerificationSessions.personId, person.id),
+      eq(identityVerificationSessions.purpose, "payouts"),
       inArray(identityVerificationSessions.status, [
         "requires-input",
         "processing",
@@ -205,7 +210,10 @@ export async function loadIdentityVerification(personId: string) {
     };
   }
   const row = await getDatabase().query.identityVerificationSessions.findFirst({
-    where: eq(identityVerificationSessions.personId, personId),
+    where: and(
+      eq(identityVerificationSessions.personId, personId),
+      eq(identityVerificationSessions.purpose, "payouts"),
+    ),
     orderBy: desc(identityVerificationSessions.createdAt),
   });
   return row
@@ -250,6 +258,17 @@ export async function synchronizeIdentityVerification(input: {
       "VERIFICATION_NOT_FOUND",
       "Stripe Identity session is not mapped to a Duna profile.",
     );
+  }
+  if (verification.purpose === CLAIM_IDENTITY_PURPOSE) {
+    // Profile claims: compared with the profile, never the payout wallet.
+    await synchronizeProfileClaimIdentity({
+      verificationId: verification.id,
+      object: input.object,
+      eventType: input.eventType,
+      occurredAt: input.occurredAt,
+      traceId: input.traceId,
+    });
+    return;
   }
   const rawStatus =
     typeof input.object.status === "string"

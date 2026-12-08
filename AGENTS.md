@@ -119,7 +119,8 @@ are checkable; the essentials:
   the environment's keys, which the owner controls.
 - Product copy never names infrastructure vendors: say "Duna Hosting" and
   "Duna Database", never Vercel or Neon. "Stripe" appears only where Duna Pay
-  explains verification. Required attributions (Mapbox, weather credit) stay.
+  or the ID check on a professional profile claim explains verification.
+  Required attributions (Mapbox, weather credit) stay.
 
 ## Shared implementation rules
 

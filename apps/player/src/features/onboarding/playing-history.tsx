@@ -11,8 +11,10 @@
  *            birth); only what is missing is asked, with system autofill.
  *   sent     "That's you": a second powder burst and a success haptic. A
  *            pro claim goes straight on to "Verify it's you".
- *   verify   pro claims only, through `verifyProClaimIdentity`; skipped or
- *            unavailable, the claim is still reviewed, marked unverified.
+ *   verify   pro claims only: Stripe's hosted check in the in-app browser
+ *            (`useProIdentityCheck`); the claim waits for it. "Not now"
+ *            sends it to review marked unverified, which a Super Admin may
+ *            still approve.
  *
  * Nothing names where the results came from, and nothing is linked until
  * Duna has reviewed it. `usePlayingHistoryStep` returns the step's title,
@@ -49,8 +51,11 @@ import {
   BirthDateFields,
   EMPTY_BIRTH_DATE,
   useCountUp,
-  verifyProClaimIdentity,
 } from "./identity-fields";
+import {
+  PRO_IDENTITY_WHY,
+  useProIdentityCheck,
+} from "../identity/use-pro-identity-check";
 import {
   formatBirthDate,
   parseBirthDate,
@@ -130,8 +135,6 @@ export function usePlayingHistoryStep({
     readonly jobId: string;
     readonly professional: boolean;
   }>();
-  const [verifyNote, setVerifyNote] = useState<string>();
-  const [verified, setVerified] = useState(false);
   const key = useRef(Crypto.randomUUID());
 
   const shown = candidates.filter(
@@ -210,27 +213,37 @@ export function usePlayingHistoryStep({
     }
   };
 
-  const verify = async () => {
-    if (!claim) return;
-    setBusy(true);
-    try {
-      const outcome = await verifyProClaimIdentity({ claimJobId: claim.jobId });
-      if (outcome.status === "verified") {
-        haptics.confirmed(2);
-        setVerified(true);
-      } else if (outcome.status === "unavailable") {
-        setVerifyNote(outcome.message);
-      } else {
-        setVerifyNote(
-          "No problem. Duna reviews your claim without an ID check.",
-        );
-      }
-    } catch (reason) {
-      report(reason, { event: "player.rating_onboarding.identity_failed" });
-      setVerifyNote("No problem. Duna reviews your claim without an ID check.");
-    } finally {
-      setBusy(false);
+  // The ID check on a pro claim; nothing is read until there is one.
+  const identityCheck = useProIdentityCheck({
+    claimId: claim?.professional ? claim.jobId : undefined,
+    client,
+  });
+  const verified = identityCheck.status === "verified";
+  const identityUnavailable = identityCheck.view?.configured === false;
+  const inReview = identityCheck.view?.claimStatus === "review-required";
+  const lastIdentityStatus = useRef(identityCheck.status);
+  useEffect(() => {
+    if (lastIdentityStatus.current === identityCheck.status) return;
+    lastIdentityStatus.current = identityCheck.status;
+    if (identityCheck.status === "verified") haptics.confirmed(2);
+    if (identityCheck.status === "needs-another-try") haptics.refused();
+  }, [identityCheck.status, haptics]);
+  const verifyNote = identityUnavailable
+    ? "ID checks aren’t switched on yet. Duna reviews your claim without one."
+    : identityCheck.status === "in-progress"
+      ? "Your ID is being checked. This usually takes a minute."
+      : identityCheck.status === "needs-another-try"
+        ? "That check didn’t go through. Try again in good light with your whole ID in view."
+        : inReview && !verified
+          ? "Duna reviews your claim without an ID check."
+          : identityCheck.error;
+  // "Not now" (or finishing without a check) sends the claim to review,
+  // marked unverified.
+  const finishVerify = async () => {
+    if (identityCheck.view?.claimStatus === "identity-required") {
+      if (!(await identityCheck.sendWithoutVerifying())) return;
     }
+    onFinish();
   };
 
   const celebration = (mark: GlyphName, line: string) => (
@@ -337,7 +350,9 @@ export function usePlayingHistoryStep({
         : HISTORY_SENT_COPY,
       body: celebration(
         "verified",
-        "Sent for review. We’ll let you know when it’s done.",
+        claim?.professional
+          ? "It goes to review once you’ve verified your ID."
+          : "Sent for review. We’ll let you know when it’s done.",
       ),
       footer: claim?.professional ? (
         <ActionButton
@@ -351,9 +366,10 @@ export function usePlayingHistoryStep({
   }
 
   if (phase === "verify") {
+    const settled = verified || inReview || identityUnavailable;
     return {
       title: "Verify it’s you",
-      lead: "Pro profiles are checked against a photo ID.",
+      lead: PRO_IDENTITY_WHY,
       body: verified ? (
         celebration("verified", "Verified. Duna reviews your claim next.")
       ) : verifyNote ? (
@@ -372,20 +388,34 @@ export function usePlayingHistoryStep({
           </View>
         </GlassPanel>
       ),
-      footer:
-        verified || verifyNote ? (
-          <ActionButton label={finishLabel} onPress={onFinish} />
-        ) : (
-          <>
-            <ActionButton
-              busy={busy}
-              icon="verified"
-              label="Verify my ID"
-              onPress={() => void verify()}
-            />
-            <ActionButton kind="text" label="Not now" onPress={onFinish} />
-          </>
-        ),
+      footer: settled ? (
+        <ActionButton
+          busy={identityCheck.busy}
+          label={finishLabel}
+          onPress={() => void finishVerify()}
+        />
+      ) : (
+        <>
+          <ActionButton
+            busy={identityCheck.busy}
+            icon="verified"
+            label={
+              identityCheck.status === "needs-another-try"
+                ? "Try again"
+                : identityCheck.status === "in-progress"
+                  ? "Continue the check"
+                  : "Verify my ID"
+            }
+            onPress={() => void identityCheck.start()}
+          />
+          <ActionButton
+            disabled={identityCheck.busy}
+            kind="text"
+            label="Not now"
+            onPress={() => void finishVerify()}
+          />
+        </>
+      ),
     };
   }
 

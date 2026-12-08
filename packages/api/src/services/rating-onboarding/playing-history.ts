@@ -381,6 +381,8 @@ export function rankPlayingHistory(input: {
   readonly candidates: readonly PlayingHistoryCandidate[];
   readonly now: Date;
   readonly limit?: number;
+  /** A `?claimProfile` link's profile: always kept, always first. */
+  readonly pinnedPersonId?: string;
 }): (PlayingHistoryCandidate & {
   readonly score: number;
   readonly tourIds: readonly string[];
@@ -393,8 +395,10 @@ export function rankPlayingHistory(input: {
     input.answers.yearsPlaying === undefined
       ? null
       : input.now.getUTCFullYear() - input.answers.yearsPlaying;
+  const pinned = (candidate: PlayingHistoryCandidate) =>
+    candidate.personId === input.pinnedPersonId;
   return input.candidates
-    .filter((candidate) => candidate.snapshot.matches > 0)
+    .filter((candidate) => pinned(candidate) || candidate.snapshot.matches > 0)
     .map((candidate) => {
       const named = nameScore(input.names, candidate.normalizedNames);
       const tourIds = [
@@ -422,9 +426,13 @@ export function rankPlayingHistory(input: {
         score: named === 0 ? 0 : Math.min(125, named + boost),
       };
     })
-    .filter((candidate) => candidate.score >= PLAYING_HISTORY_MIN_SCORE)
+    .filter(
+      (candidate) =>
+        pinned(candidate) || candidate.score >= PLAYING_HISTORY_MIN_SCORE,
+    )
     .sort(
       (a, b) =>
+        Number(pinned(b)) - Number(pinned(a)) ||
         b.score - a.score ||
         b.snapshot.matches - a.snapshot.matches ||
         a.displayName.localeCompare(b.displayName),
@@ -468,7 +476,13 @@ async function openClaimTargets(subjectId: string): Promise<Set<string>> {
     .where(
       and(
         eq(workflowJobs.kind, "sand.profile-claim-review"),
-        inArray(workflowJobs.status, ["queued", "review-required", "running"]),
+        inArray(workflowJobs.status, [
+          "queued",
+          "review-required",
+          "running",
+          // A pro claim waiting for the player's ID check.
+          "identity-required",
+        ]),
         sql`${workflowJobs.payload} ->> 'subjectPersonId' = ${subjectId}`,
       ),
     )
@@ -498,13 +512,18 @@ const ADULT_YEARS = 18;
 export async function findPlayingHistory(input: {
   readonly actor: ApiActor;
   readonly name?: string;
+  /**
+   * A `?claimProfile=handle` link: that exact profile is always shown,
+   * first, when it is claimable, whether or not the name search finds it.
+   */
+  readonly handle?: string;
   readonly answers?: PlayingHistoryAnswers;
   readonly now: Date;
 }) {
   const subject = await assertProfileSubjectAuthority({ actor: input.actor });
   if (subject.isMinor) return { candidates: [] };
   const names = subjectNames(subject, input.name);
-  if (names.length === 0) return { candidates: [] };
+  if (names.length === 0 && !input.handle) return { candidates: [] };
   const surnames = [
     ...new Set(
       names
@@ -528,55 +547,76 @@ export async function findPlayingHistory(input: {
         sql`${externalPlayerProfiles.normalizedName} LIKE ${`% ${surname}`}`,
     ),
   );
-  const rows = await database
-    .select({
-      personId: people.id,
-      handle: people.handle,
-      displayName: people.displayName,
-      avatarUrl: people.avatarUrl,
-      claimStatus: people.profileClaimStatus,
-      externalName: externalPlayerProfiles.normalizedName,
-      externalAvatar: externalPlayerProfiles.avatarUrl,
-      hometown: externalPlayerProfiles.hometown,
-      countryCode: externalPlayerProfiles.countryCode,
-      college: sql<
-        string | null
-      >`${externalPlayerProfiles.rawProfile} ->> 'college'`,
-      sourceSlug: importSources.slug,
-    })
-    .from(externalPlayerProfiles)
-    .innerJoin(people, eq(externalPlayerProfiles.personId, people.id))
-    .innerJoin(
-      importSources,
-      eq(externalPlayerProfiles.sourceId, importSources.id),
-    )
-    .where(
-      and(
-        nameFilter,
-        ne(people.id, subject.id),
-        eq(people.status, "active"),
-        eq(people.isMinor, false),
-        isNull(people.demoOrganizationId),
-        or(
-          eq(people.profileClaimStatus, "unclaimed"),
-          requested.size > 0
-            ? and(
-                eq(people.profileClaimStatus, "claim-pending"),
-                inArray(people.id, [...requested]),
-              )
-            : sql`false`,
-        ),
-        or(
-          isNull(externalPlayerProfiles.birthDate),
-          sql`${externalPlayerProfiles.birthDate} <= ${adultBorn.toISOString().slice(0, 10)}`,
-        ),
-        or(
-          isNull(people.birthDate),
-          sql`${people.birthDate} <= ${adultBorn.toISOString().slice(0, 10)}`,
-        ),
-      ),
-    )
-    .limit(150);
+  const columns = {
+    personId: people.id,
+    handle: people.handle,
+    displayName: people.displayName,
+    avatarUrl: people.avatarUrl,
+    claimStatus: people.profileClaimStatus,
+    externalName: externalPlayerProfiles.normalizedName,
+    externalAvatar: externalPlayerProfiles.avatarUrl,
+    hometown: externalPlayerProfiles.hometown,
+    countryCode: externalPlayerProfiles.countryCode,
+    college: sql<
+      string | null
+    >`${externalPlayerProfiles.rawProfile} ->> 'college'`,
+    sourceSlug: importSources.slug,
+  };
+  // Claimable: another active adult's profile, not a demo, unclaimed (or
+  // already requested by this player).
+  const claimable = and(
+    ne(people.id, subject.id),
+    eq(people.status, "active"),
+    eq(people.isMinor, false),
+    isNull(people.demoOrganizationId),
+    or(
+      eq(people.profileClaimStatus, "unclaimed"),
+      requested.size > 0
+        ? and(
+            eq(people.profileClaimStatus, "claim-pending"),
+            inArray(people.id, [...requested]),
+          )
+        : sql`false`,
+    ),
+    or(
+      isNull(externalPlayerProfiles.birthDate),
+      sql`${externalPlayerProfiles.birthDate} <= ${adultBorn.toISOString().slice(0, 10)}`,
+    ),
+    or(
+      isNull(people.birthDate),
+      sql`${people.birthDate} <= ${adultBorn.toISOString().slice(0, 10)}`,
+    ),
+  );
+  const searched =
+    names.length > 0
+      ? await database
+          .select(columns)
+          .from(externalPlayerProfiles)
+          .innerJoin(people, eq(externalPlayerProfiles.personId, people.id))
+          .innerJoin(
+            importSources,
+            eq(externalPlayerProfiles.sourceId, importSources.id),
+          )
+          .where(and(nameFilter, claimable))
+          .limit(150)
+      : [];
+  const linked = input.handle
+    ? await database
+        .select(columns)
+        .from(people)
+        .leftJoin(
+          externalPlayerProfiles,
+          eq(externalPlayerProfiles.personId, people.id),
+        )
+        .leftJoin(
+          importSources,
+          eq(externalPlayerProfiles.sourceId, importSources.id),
+        )
+        .where(and(eq(people.handle, input.handle), claimable))
+        .limit(10)
+    : [];
+  const pinnedId = linked[0]?.personId;
+  const rows = [...linked, ...searched];
 
   type Grouped = Omit<PlayingHistoryCandidate, "snapshot" | "eventTitles">;
   const grouped = new Map<string, Grouped>();
@@ -591,7 +631,7 @@ export async function findPlayingHistory(input: {
           ...(existing?.normalizedNames ?? [
             normalizePersonName(row.displayName),
           ]),
-          row.externalName,
+          ...(row.externalName ? [row.externalName] : []),
         ]),
       ],
       avatarUrl:
@@ -602,7 +642,10 @@ export async function findPlayingHistory(input: {
       countryCode: existing?.countryCode ?? row.countryCode,
       college: existing?.college ?? row.college,
       sourceSlugs: [
-        ...new Set([...(existing?.sourceSlugs ?? []), row.sourceSlug]),
+        ...new Set([
+          ...(existing?.sourceSlugs ?? []),
+          ...(row.sourceSlug ? [row.sourceSlug] : []),
+        ]),
       ],
       requested: requested.has(row.personId),
     });
@@ -613,8 +656,14 @@ export async function findPlayingHistory(input: {
       candidate,
       named: nameScore(names, candidate.normalizedNames),
     }))
-    .filter(({ named }) => named >= 40)
-    .sort((a, b) => b.named - a.named)
+    .filter(
+      ({ candidate, named }) => named >= 40 || candidate.personId === pinnedId,
+    )
+    .sort(
+      (a, b) =>
+        Number(b.candidate.personId === pinnedId) -
+          Number(a.candidate.personId === pinnedId) || b.named - a.named,
+    )
     .slice(0, 12)
     .map(({ candidate }) => candidate);
   if (shortlist.length === 0) return { candidates: [] };
@@ -672,6 +721,7 @@ export async function findPlayingHistory(input: {
     };
   });
   const ranked = rankPlayingHistory({
+    ...(pinnedId ? { pinnedPersonId: pinnedId } : {}),
     names,
     answers: input.answers ?? {},
     homeMarket: subject.homeMarket,

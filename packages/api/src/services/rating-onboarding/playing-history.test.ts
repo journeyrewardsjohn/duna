@@ -105,6 +105,47 @@ describe("findPlayingHistory", () => {
     expect(search).toContain(`"external_player_profiles"."birth_date" <=`);
   });
 
+  it("a claimProfile link always shows that claimable profile first", async () => {
+    const personId = "30000000-0000-4000-8000-000000000009";
+    // Open claims, the name search (no match), the linked profile, then
+    // its rating and its results (none: kept anyway).
+    selectResults.push(
+      [],
+      [],
+      [
+        {
+          personId,
+          handle: "s-rivera-pro",
+          displayName: "S. Rivera",
+          avatarUrl: null,
+          claimStatus: "unclaimed",
+          externalName: null,
+          externalAvatar: null,
+          hometown: null,
+          countryCode: null,
+          college: null,
+          sourceSlug: null,
+        },
+      ],
+      [],
+      [],
+    );
+    const { candidates } = await findPlayingHistory({
+      actor,
+      handle: "s-rivera-pro",
+      now,
+    });
+    expect(candidates.map((candidate) => candidate.handle)).toEqual([
+      "s-rivera-pro",
+    ]);
+    // The linked profile passes the same claimable rules as the search.
+    const query = new PgDialect().sqlToQuery(wheres[2]!);
+    expect(query.sql).toContain(`"people"."handle" = $`);
+    expect(query.sql).toContain(`"people"."demo_organization_id" is null`);
+    expect(query.sql).toContain(`"people"."is_minor" = $`);
+    expect(query.params).toContain("unclaimed");
+  });
+
   it("builds a snapshot without naming where the results came from", async () => {
     const personId = "30000000-0000-4000-8000-000000000001";
     const row = (round: string, won: boolean, fingerprint: string) => ({

@@ -1,0 +1,60 @@
+/*
+ * The ID check on a professional profile claim (`pid-*`): one glass card,
+ * the state in words beside a small icon (no colour stripe). Tokens only.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .pid {
+      display: grid;
+      gap: var(--td-space-3);
+      padding: var(--td-space-5);
+    }
+
+    .pid__head {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
+    .pid__title {
+      flex: 1;
+      margin: 0;
+      font-size: var(--td-type-heading-18-size);
+      font-weight: 600;
+    }
+
+    .pid__status {
+      padding: var(--td-space-1) var(--td-space-3);
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface-raised);
+      color: var(--td-text-2);
+      font-size: var(--td-type-meta-size);
+      white-space: nowrap;
+    }
+
+    .pid__lead,
+    .pid__note {
+      margin: 0;
+      color: var(--td-text-2);
+      font-size: var(--td-type-body-size);
+      line-height: var(--td-type-body-line);
+    }
+
+    .pid__lead {
+      color: var(--td-text);
+    }
+
+    .pid__error {
+      margin: 0;
+      color: var(--td-danger);
+    }
+
+    .pid__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-3);
+    }
+  }
+}
