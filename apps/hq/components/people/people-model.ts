@@ -8,6 +8,7 @@
  */
 
 import type { OperatorMemberProfile } from "@duna/api";
+import type { ChartFormat, ChartSeries } from "@duna/ui/tideline";
 
 // ---------------------------------------------------------------- privacy
 
@@ -21,6 +22,71 @@ import type { OperatorMemberProfile } from "@duna/api";
 /** The product's standing wording under any health figure. */
 export const HEALTH_DISCLAIMER =
   "Duna Readiness and Strain are individualized performance context, not medical advice, diagnosis, injury prediction, or a direction to train.";
+
+/** The daily metrics the Health tab charts, with their words and format. */
+export const HEALTH_TRENDS = [
+  { metric: "steps", label: "Steps", format: { kind: "number" } },
+  {
+    metric: "activeEnergyKcal",
+    label: "Active energy",
+    format: { kind: "number", unit: "kcal" },
+  },
+  {
+    metric: "sleepHours",
+    label: "Sleep",
+    format: { kind: "number", digits: 1, unit: "h" },
+  },
+] as const satisfies readonly {
+  readonly metric: string;
+  readonly label: string;
+  readonly format: ChartFormat;
+}[];
+
+export type HealthTrendMetric = (typeof HEALTH_TRENDS)[number]["metric"];
+
+type HealthDay = { readonly date: string } & {
+  readonly [metric in HealthTrendMetric]?: number;
+};
+
+/** "2026-11-03" as "Nov 3": a calendar day, so no time zone moves it. */
+export function healthDayLabel(date: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${date.slice(0, 10)}T12:00:00Z`));
+}
+
+/**
+ * One metric over the most recent shared days, oldest first (the service
+ * sends newest first). A day without the metric is a gap, never a zero.
+ */
+export function healthTrend(
+  daily: readonly HealthDay[],
+  metric: HealthTrendMetric,
+  label: string,
+  days = 14,
+): ChartSeries {
+  return {
+    id: metric,
+    label,
+    data: daily
+      .slice(0, days)
+      .toReversed()
+      .map((day) => ({
+        key: day.date,
+        label: healthDayLabel(day.date),
+        value: day[metric] ?? null,
+      })),
+  };
+}
+
+/** The values a series recorded, in order (gaps left out). */
+export function recordedValues(series: ChartSeries): number[] {
+  return series.data.flatMap((datum) =>
+    datum.value === null ? [] : [datum.value],
+  );
+}
 
 // ---------------------------------------------------------------- rows
 

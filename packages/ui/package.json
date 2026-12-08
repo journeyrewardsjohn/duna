@@ -60,6 +60,7 @@
     "@duna/expo-device-posture": "workspace:*",
     "@duna/observability": "workspace:*",
     "@duna/tideline-core": "workspace:*",
+    "@tanstack/charts": "1.5.0",
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/react": "0.1.0-beta.17",
     "react": "^19.2.8",

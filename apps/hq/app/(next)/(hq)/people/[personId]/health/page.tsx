@@ -1,3 +1,9 @@
+import {
+  formatChartValue,
+  TrendChart,
+  type ChartFormat,
+  type ChartSeries,
+} from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AccessDeniedState } from "@/lib/access-state";
@@ -6,6 +12,9 @@ import { loadHealthHistory } from "@/components/people/people-data";
 import {
   firstName,
   HEALTH_DISCLAIMER,
+  HEALTH_TRENDS,
+  healthTrend,
+  recordedValues,
   shortDate,
 } from "@/components/people/people-model";
 import {
@@ -22,48 +31,43 @@ function value(input: number | undefined, suffix = "", digits = 0): string {
   return `${Math.round(input * factor) / factor}${suffix}`;
 }
 
-/** A small trend with its words: the chart never carries meaning alone. */
-function Trend({
-  label,
-  values,
-  suffix = "",
+/**
+ * One daily metric: the latest shared value, the average in words, and the
+ * days as a chart with a tooltip per day and the numbers as a table. A day
+ * the person did not share is a gap, never a zero.
+ */
+function HealthTrend({
+  series,
+  format,
 }: {
-  readonly label: string;
-  readonly values: readonly number[];
-  readonly suffix?: string;
+  readonly series: ChartSeries;
+  readonly format: ChartFormat;
 }) {
+  const values = recordedValues(series);
   if (values.length < 2) {
     return (
       <div className="people-trend">
-        <p className="people-trend__label">{label}</p>
+        <h3 className="people-trend__label">{series.label}</h3>
         <p className="people-quiet">Not enough shared days yet</p>
       </div>
     );
   }
-  const max = Math.max(...values, 1);
-  const points = values
-    .map((entry, index) => {
-      const x = (index / (values.length - 1)) * 100;
-      const y = 36 - (entry / max) * 30;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
-  const first = Math.round(values[0]!);
-  const last = Math.round(values.at(-1)!);
-  const words = `${label}: from ${first}${suffix} to ${last}${suffix} over the last ${values.length} shared days`;
+  const average = values.reduce((sum, entry) => sum + entry, 0) / values.length;
   return (
     <div className="people-trend">
-      <p className="people-trend__label">{label}</p>
-      <p className="people-num">{`${last}${suffix}`}</p>
-      <svg
-        aria-label={words}
-        className="people-trend__chart"
-        role="img"
-        viewBox="0 0 100 40"
-      >
-        <path d="M0 36H100" />
-        <polyline fill="none" points={points} />
-      </svg>
+      <h3 className="people-trend__label">{series.label}</h3>
+      <p className="people-num">{formatChartValue(values.at(-1), format)}</p>
+      <p className="people-trend__note">
+        {`Latest day · averages ${formatChartValue(average, format)} over ${values.length} shared days`}
+      </p>
+      <TrendChart
+        categoryHeader="Day"
+        format={format}
+        height={140}
+        initialWidth={320}
+        label={`${series.label}, day by day`}
+        series={[series]}
+      />
     </div>
   );
 }
@@ -130,9 +134,6 @@ export default async function PersonHealthPage({
     heartRateVariabilityMs: detail.summary.heartRateVariabilityMs,
     sleepHours: detail.summary.lastSleepHours,
   };
-  const daily = detail.daily.slice(0, 14).toReversed();
-  const pick = (key: "steps" | "activeEnergyKcal" | "sleepHours") =>
-    daily.flatMap((day) => (day[key] === undefined ? [] : [day[key]!]));
   const figures: readonly [string, number | undefined, string, number][] = [
     ["Readiness", metrics.readinessScore, " / 10", 1],
     ["Strain", metrics.strainScore, " / 10", 1],
@@ -186,20 +187,26 @@ export default async function PersonHealthPage({
           </ul>
         ) : null}
       </PageSection>
-      <PageSection id="trends" title="Recent days">
-        <>
-          <div className="people-trends">
-            <Trend label="Steps" values={pick("steps")} />
-            <Trend
-              label="Active energy"
-              suffix=" kcal"
-              values={pick("activeEnergyKcal")}
+      <PageSection
+        aside={<span className="people-quiet">Up to 14 shared days</span>}
+        id="trends"
+        title="The last two weeks"
+      >
+        <div className="people-trends">
+          {HEALTH_TRENDS.map((trend) => (
+            <HealthTrend
+              format={trend.format}
+              key={trend.metric}
+              series={healthTrend(detail.daily, trend.metric, trend.label)}
             />
-            <Trend label="Sleep" suffix=" h" values={pick("sleepHours")} />
-          </div>
-          {history.data.timeline.length > 0 ? (
-            <ul className="people-timeline" aria-label="Shared timeline">
-              {history.data.timeline.slice(0, 24).map((entry) => (
+          ))}
+        </div>
+      </PageSection>
+      <PageSection id="timeline" title="Latest readings">
+        <>
+          {detail.timeline.length > 0 ? (
+            <ul className="people-timeline" aria-label="Latest readings">
+              {detail.timeline.slice(0, 24).map((entry) => (
                 <li key={entry.id}>
                   <span className="people-timeline__what">
                     <strong>{entry.metric.replaceAll("-", " ")}</strong>
@@ -215,8 +222,12 @@ export default async function PersonHealthPage({
                 </li>
               ))}
             </ul>
-          ) : null}
-          <p className="people-disclaimer">{history.data.disclaimer}</p>
+          ) : (
+            <p className="people-quiet">
+              {`Nothing shared recently. New readings appear here as ${first}'s Duna app syncs.`}
+            </p>
+          )}
+          <p className="people-disclaimer">{detail.disclaimer}</p>
         </>
       </PageSection>
     </PersonScreen>

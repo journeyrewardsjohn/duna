@@ -231,6 +231,15 @@ export async function loadRosterAvailability(
   );
 }
 
+/** A member's photo, gallery and player link, and what the viewer may change. */
+export const loadShowcase = cache(async (personId: string) => {
+  const caller = await getServerCaller();
+  return settle(
+    () => caller.operator.staffProfiles.showcase({ personId }),
+    "showcase",
+  );
+});
+
 export const loadCompensation = cache(async (staffProfileId: string) => {
   const caller = await getServerCaller();
   return settle(

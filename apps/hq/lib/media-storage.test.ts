@@ -4,11 +4,13 @@ import {
   assertCourtMediaPath,
   assertEventMediaPath,
   assertProfessionalEventMediaPath,
+  assertStaffMediaPath,
   assertVenueMediaPath,
   createBrandMediaPath,
   createCourtMediaPath,
   createEventMediaPath,
   createProfessionalEventMediaPath,
+  createStaffMediaPath,
   createVenueMediaPath,
   inferMediaKindFromUrl,
   validateEventMediaInput,
@@ -156,6 +158,34 @@ describe("event media storage", () => {
         `brand/${organizationId}/../outside.mp4`,
         organizationId,
         "mp4",
+      ),
+    ).toThrow("destination is invalid");
+  });
+
+  it("keeps a team member's media in their own folder at their club", () => {
+    const staffProfileId = "30000000-0000-4000-8000-000000000003";
+    const path = createStaffMediaPath(
+      organizationId,
+      staffProfileId,
+      "image/webp",
+      identifier,
+    );
+    expect(path).toBe(
+      `staff/${organizationId}/${staffProfileId}/${identifier}.webp`,
+    );
+    expect(() =>
+      assertStaffMediaPath(path, organizationId, staffProfileId, "webp"),
+    ).not.toThrow();
+    // Another member's folder, or another club's, is refused.
+    expect(() =>
+      assertStaffMediaPath(path, organizationId, identifier, "webp"),
+    ).toThrow("destination is invalid");
+    expect(() =>
+      assertStaffMediaPath(
+        `staff/${organizationId}/${staffProfileId}/../x.webp`,
+        organizationId,
+        staffProfileId,
+        "webp",
       ),
     ).toThrow("destination is invalid");
   });

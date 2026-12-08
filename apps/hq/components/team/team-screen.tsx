@@ -33,7 +33,7 @@ import { TeamSubNav } from "./team-subnav";
 
 export type TeamTab = "members" | "coverage" | "pay";
 export type MemberTab =
-  "overview" | "availability" | "sessions" | "pay" | "access";
+  "overview" | "profile" | "availability" | "sessions" | "pay" | "access";
 
 /** The honest states a Team block can be in. A block in one shows no figure. */
 export function TeamBlockState({
@@ -323,6 +323,11 @@ export function MemberScreen({
   const items: SubNavItem[] = [
     { id: "overview", label: "Overview", href: hqHref("teamMember", params) },
     {
+      id: "profile",
+      label: "Profile",
+      href: hqHref("teamMemberProfile", params),
+    },
+    {
       id: "availability",
       label: "Availability",
       href: hqHref("teamMemberAvailability", params),
@@ -340,6 +345,7 @@ export function MemberScreen({
   ];
   const tabWords: Record<MemberTab, string> = {
     overview: "",
+    profile: " profile and gallery",
     availability: " availability",
     sessions: " sessions",
     pay: " pay",

@@ -18,6 +18,7 @@ import {
   RallyOnChange,
   rallyStyle,
   riseClassName,
+  PersonSelect,
   Select,
   Textarea,
   useAction,
@@ -235,20 +236,23 @@ export function ConflictList({
                           </p>
                           {resolution === "ask-cover" && coaches.length > 0 ? (
                             <Field label="Who to ask" optional>
-                              <Select
+                              <PersonSelect
+                                leading={[
+                                  { value: "", label: "Let Duna suggest" },
+                                ]}
                                 onValueChange={(value) =>
                                   setSubstitute((current) => ({
                                     ...current,
                                     [conflict.id]: value ?? "",
                                   }))
                                 }
-                                options={[
-                                  { value: "", label: "Let Duna suggest" },
-                                  ...coaches.map((coach) => ({
-                                    value: coach.personId,
-                                    label: coach.displayName,
-                                  })),
-                                ]}
+                                people={coaches.map((coach) => ({
+                                  value: coach.personId,
+                                  name: coach.displayName,
+                                  ...(coach.avatarUrl
+                                    ? { avatarUrl: coach.avatarUrl }
+                                    : {}),
+                                }))}
                                 value={substitute[conflict.id] ?? ""}
                               />
                             </Field>

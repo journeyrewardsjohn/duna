@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonTable } from "@duna/ui/tideline";
+import { ChartSkeleton, Skeleton, SkeletonTable } from "@duna/ui/tideline";
 
 /** Reports while a period loads: the title, the figures row and two charts. */
 export function ReportsLoading({
@@ -23,16 +23,14 @@ export function ReportsLoading({
         <>
           <div className="rp-figures rp-skeleton">
             {Array.from({ length: 4 }, (_, index) => (
-              <div className="rp-figure" key={index}>
-                <Skeleton kind="lines" lines={2} />
-              </div>
+              <ChartSkeleton key={index} kind="stat" />
             ))}
           </div>
           <div className="rp-grid rp-skeleton">
             {Array.from({ length: 2 }, (_, index) => (
               <div className="hqs-section" key={index}>
                 <Skeleton kind="lines" lines={2} />
-                <Skeleton kind="card" />
+                <ChartSkeleton />
               </div>
             ))}
           </div>

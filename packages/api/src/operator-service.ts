@@ -109,6 +109,7 @@ import {
   retrieveMarketplaceTaxReadiness,
 } from "./payments";
 import { canonicalPublicWebUrl } from "./public-web-url";
+import { loadStaffPortraitUrls } from "./services/staff-profiles";
 import { isResendConfigured, sendTransactionalEmail } from "./resend";
 import { isSentConfigured, sendTemplateSms } from "./sent";
 import { loadWeatherForecast, resolveWeatherCoordinates } from "./weather";
@@ -1669,13 +1670,14 @@ export async function loadOperatorWorkspace(
   const minorParticipantIds = participantRows
     .filter((row) => row.isMinor)
     .map((row) => row.personId);
-  // Five independent reads that follow from the rows above, together.
+  // Independent reads that follow from the rows above, together.
   const [
     staffAvailabilityView,
     staffPayView,
     ownerRows,
     guardianRows,
     pendingGuardianRows,
+    staffPortraits,
   ] = await Promise.all([
     // B3a: availability comes from the named-schedule tables, shown in the
     // legacy shape this workspace has always returned.
@@ -1734,6 +1736,10 @@ export async function loadOperatorWorkspace(
             ),
           )
       : Promise.resolve([]),
+    // STAFF-PROFILE: a member's own club photo wins over their account's.
+    staffProfileRows.length > 0
+      ? loadStaffPortraitUrls(organizationId)
+      : Promise.resolve(new Map<string, string>()),
   ]);
   const activeOwnerPersonIds = new Set(ownerRows.map((row) => row.personId));
   const guardianCounts = new Map<string, number>();
@@ -2268,7 +2274,8 @@ export async function loadOperatorWorkspace(
         personId: row.profile.personId,
         displayName: row.displayName,
         handle: row.handle,
-        avatarUrl: row.avatarUrl ?? undefined,
+        avatarUrl:
+          staffPortraits.get(row.profile.id) ?? row.avatarUrl ?? undefined,
         email: row.email ?? undefined,
         phoneE164: row.phoneE164 ?? undefined,
         homeMarket: row.homeMarket ?? undefined,

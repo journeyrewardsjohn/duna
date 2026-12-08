@@ -457,6 +457,29 @@ Playwright spec is `tests/e2e/tideline-time-conditions.spec.ts`.
 | `Conditions`     | `NotConfigured` for the unconfigured state | Full panel: temperature, play call (icon, words, crests), readings, hourly, sun arc, wind on court; loading, no data, stale, not configured                                         |
 | `ConditionsLine` | UI SDK Popover (wide) / Drawer (phone)     | One line that never wraps (drops parts in the core's priority order); call only when caution or stop; stop announced; opens `Conditions`                                            |
 
+## Charts
+
+`chart/` is built on TanStack Charts (`@tanstack/charts`, its React adapter,
+SVG only). The components are client components that take plain data, so a
+Server Component passes `ChartSeries` (`{ id, label, data: [{ key, label,
+value, detail?, tone? }] }`) and a named `ChartFormat` (`number` with digits
+and unit, `percent`, or `money` in minor units through `formatMoney`), never a
+function. `null` is "not recorded": a gap, never a zero. Every chart has a
+name, a one-sentence description written from the data, keyboard focus on
+its points with a tooltip, a legend when it has several series, "Show the
+numbers" (the same data as a table) and an empty state. Paint is six chart
+tones, each a Tideline role (`--td-chart-ink`, `hardwood`, `haze`, `dune`,
+`sea`, `dusk`); no blue, never Solar. TanStack's SVG tween is skipped under
+reduced motion. Gallery: Charts and figures.
+
+| Component       | Use                                                                       |
+| --------------- | ------------------------------------------------------------------------- |
+| `BarChart`      | Columns over time or a horizontal ranking; one series, grouped or stacked |
+| `TrendChart`    | A trend over weeks or days: one area, or several lines                    |
+| `Sparkline`     | A small line with no axes or focus; its sentence is its accessible name   |
+| `StatTile`      | A figure: label, value, optional sparkline, note; a link with `href`      |
+| `ChartSkeleton` | A chart, a line or a stat tile while it loads, at its final height        |
+
 ## Not included yet
 
 - No existing screen has been refactored.
@@ -467,7 +490,7 @@ Playwright spec is `tests/e2e/tideline-time-conditions.spec.ts`.
 - From the 2.1 component list: MatchCard, ScoreTable, ScoreEntry, ResultCard,
   RatingCard, BottomActionBar, the labelled TabBar, SideNav, AppHeader,
   CourtSchedule, CalendarWeek, DayAgenda, Carousel, PriceDetails, SplitPay,
-  ShareLink, PassCard, charts, Table, PageHeader, PlanCard, ChoiceCard, Glass,
+  ShareLink, PassCard, Table, PageHeader, PlanCard, ChoiceCard, Glass,
   PullToRefresh and the recipes.
 - A full DataTable. Only the toolbar pattern (search, filter chips, sort) is
   shown, in the gallery.

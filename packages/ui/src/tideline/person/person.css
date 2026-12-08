@@ -1,0 +1,68 @@
+/* Tideline PersonLine, PersonSelect, PersonCombobox and PersonChecklist. Rules: see styles.css and docs/design/tideline-components.md. */
+@layer tideline {
+  .td {
+    .td-person {
+      display: inline-flex;
+      gap: var(--td-space-2);
+      align-items: center;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .td-person__text {
+      display: grid;
+      min-width: 0;
+    }
+
+    .td-person__name,
+    .td-person__detail {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .td-person__detail {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .td-option__label:has(.td-person) {
+      min-width: 0;
+    }
+
+    .td-select--person .td-select__value {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .td-combobox--person .td-combobox__input {
+      padding-inline-start: calc(var(--td-space-3) + 24px + var(--td-space-2));
+    }
+
+    .td-combobox__avatar {
+      position: absolute;
+      inset-inline-start: var(--td-space-3);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .td-personlist {
+      display: grid;
+      gap: var(--td-space-2);
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .td-personlist__legend {
+      padding: 0;
+      font: var(--td-type-label);
+    }
+
+    .td-personlist__summary {
+      justify-self: start;
+    }
+  }
+}

@@ -177,6 +177,53 @@
       }
     }
 
+    /* ---------- On court: the photos and clips the coach chose ---------- */
+
+    .co-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+      gap: var(--td-space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .co-gallery__item {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+    }
+
+    .co-gallery__media {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      border-radius: var(--td-radius-card);
+      object-fit: cover;
+      background: var(--td-surface-sunken);
+    }
+
+    .co-gallery__caption {
+      margin: 0;
+    }
+
+    .co-player {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: var(--td-space-4);
+      align-items: center;
+      padding-block: var(--td-space-4);
+      border-block: 1px solid var(--td-line);
+
+      @media (max-width: 599px) {
+        grid-template-columns: auto minmax(0, 1fr);
+
+        > :last-child {
+          grid-column: 1 / -1;
+        }
+      }
+    }
+
     /* ---------- Ways to train, hours, events, clubs: hairline rows ---------- */
 
     .co-rows {

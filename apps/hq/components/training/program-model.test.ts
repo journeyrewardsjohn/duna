@@ -13,8 +13,11 @@ import {
   previewSentence,
   type ProgramDraft,
   proposalPills,
+  seasonLegend,
+  seasonLoadSeries,
   sessionPlanWords,
   timeRangeWords,
+  weeklyLoadSeries,
 } from "./program-model";
 
 const draft = trainingProgramsDemoProposal.draft as unknown as ProgramDraft;
@@ -219,5 +222,56 @@ describe("activation and sessions in words", () => {
         loadEstimateSource: "assumed",
       }),
     ).toBe("Jump volume · load 50 (estimate) · focus and load only");
+  });
+});
+
+describe("the load charts' series", () => {
+  const weeks = [
+    { weekNumber: 1, startsOn: "2026-11-23", phase: "build", plannedLoad: 52 },
+    {
+      weekNumber: 2,
+      startsOn: "2026-11-30",
+      phase: "taper",
+      plannedLoad: 30,
+      note: "Regionals",
+    },
+    { weekNumber: 3, startsOn: "2026-12-07", phase: "break", plannedLoad: 0 },
+  ] as const;
+
+  it("paints each week in its phase and says the phase in words", () => {
+    expect(seasonLoadSeries([...weeks]).data).toEqual([
+      { key: "1", label: "Week 1", value: 52, detail: "Build", tone: "ink" },
+      {
+        key: "2",
+        label: "Week 2",
+        value: 30,
+        detail: "Taper · Regionals",
+        tone: "hardwood",
+      },
+      { key: "3", label: "Week 3", value: 0, detail: "Break", tone: "dusk" },
+    ]);
+    expect(seasonLegend([...weeks])).toEqual([
+      { label: "Build", tone: "ink" },
+      { label: "Taper", tone: "hardwood" },
+      { label: "Break", tone: "dusk" },
+    ]);
+  });
+
+  it("leaves an unrecorded week's delivered load as a gap, never zero", () => {
+    const [planned, delivered] = weeklyLoadSeries([
+      { week: "Nov 23", planned: 60, actual: 55, tournament: false },
+      { week: "Nov 30", planned: 40, tournament: true },
+    ]);
+    expect(planned!.data).toEqual([
+      { key: "Nov 23", label: "Nov 23", value: 60 },
+      {
+        key: "Nov 30",
+        label: "Nov 30",
+        value: 40,
+        detail: "Tournament week",
+      },
+    ]);
+    expect(delivered!.data.map((datum) => datum.value)).toEqual([55, null]);
+    expect(delivered!.tone).toBe("hardwood");
   });
 });

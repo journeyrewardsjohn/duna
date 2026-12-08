@@ -739,44 +739,38 @@
 
     /* ---------- Health ---------- */
 
+    /* Each daily metric: its name, the latest value, the average, a chart. */
     .people-trends {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-      gap: var(--td-space-4);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+      gap: var(--td-space-5);
     }
 
     .people-trend {
       display: grid;
+      align-content: start;
       gap: var(--td-space-1);
+      min-width: 0;
     }
 
     .people-trend__label {
       margin: 0;
-      color: var(--td-text-3);
-      font: var(--td-type-meta);
+      color: var(--td-text-2);
+      font: var(--td-type-label);
     }
 
     .people-trend > .people-num {
       margin: 0;
       color: var(--td-text);
-      font: var(--td-type-label);
-      font-family: var(--td-font-mono);
+      font: var(--td-type-heading-20);
+      font-family: var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
     }
 
-    .people-trend__chart {
-      width: 100%;
-      height: 48px;
-
-      & path {
-        stroke: var(--td-line);
-        stroke-width: 1;
-      }
-
-      & polyline {
-        stroke: var(--td-text-2);
-        stroke-width: 1.75;
-        vector-effect: non-scaling-stroke;
-      }
+    .people-trend__note {
+      margin: 0 0 var(--td-space-2);
+      color: var(--td-text-3);
+      font: var(--td-type-meta);
     }
 
     /* ---------- Import ---------- */

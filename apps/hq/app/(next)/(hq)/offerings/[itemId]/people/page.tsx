@@ -32,6 +32,7 @@ export default async function OfferingPeoplePage({
       ? activeCoaches(workspace.data).map((coach) => ({
           id: coach.personId,
           name: coach.displayName,
+          ...(coach.avatarUrl ? { avatarUrl: coach.avatarUrl } : {}),
         }))
       : [];
   const customers =

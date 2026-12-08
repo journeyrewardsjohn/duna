@@ -81,6 +81,7 @@ export default async function ProgramTeamsPage({
         coaches={coaches.map((coach) => ({
           personId: coach.personId,
           displayName: coach.displayName,
+          ...(coach.avatarUrl ? { avatarUrl: coach.avatarUrl } : {}),
         }))}
         initial={draft.data}
         nextPrograms={nextPrograms}

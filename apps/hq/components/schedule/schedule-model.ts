@@ -589,10 +589,23 @@ export interface CourtFacts {
   }[];
 }
 
-export interface CoachFacts {
-  /** Person id (what items carry). */
+/** A person a picker can name: id, name and their photo when they have one. */
+export interface PersonFacts {
   readonly id: string;
   readonly name: string;
+  readonly avatarUrl?: string;
+}
+
+/** The shape a Tideline person picker takes. */
+export function personOption(person: PersonFacts) {
+  return {
+    value: person.id,
+    name: person.name,
+    ...(person.avatarUrl ? { avatarUrl: person.avatarUrl } : {}),
+  };
+}
+
+export interface CoachFacts extends PersonFacts {
   readonly staffProfileId?: string;
   /** Loaded availability, or undefined when it could not be read. */
   readonly availability?: Omit<StaffAvailabilityInputs, "commitments">;

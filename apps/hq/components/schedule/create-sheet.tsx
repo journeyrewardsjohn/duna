@@ -5,7 +5,7 @@ import { addCalendarDays, localDateOf } from "@duna/scheduling";
 import {
   Button,
   Checkbox,
-  Combobox,
+  PersonCombobox,
   ConfirmSlot,
   DatePicker,
   Field,
@@ -47,6 +47,8 @@ import {
   placeDay,
   type CourtFacts,
   type ScheduleItem,
+  personOption,
+  type PersonFacts,
 } from "./schedule-model";
 import { act, reportError, useSheetSide } from "./schedule-parts";
 import { previewData, previewIsCurrent, usePreview } from "./use-preview";
@@ -97,7 +99,7 @@ export function CreateSheet({
   readonly onClose: () => void;
   readonly onCreated: () => void;
   readonly courts: readonly CourtFacts[];
-  readonly people: readonly { readonly id: string; readonly name: string }[];
+  readonly people: readonly PersonFacts[];
   readonly items: readonly ScheduleItem[];
   readonly timeZone: string;
   readonly nowMs: number;
@@ -156,7 +158,7 @@ function CreateForm({
   readonly permissions: CreatePermissions;
   readonly draft: CreateDraft;
   readonly courts: readonly CourtFacts[];
-  readonly people: readonly { readonly id: string; readonly name: string }[];
+  readonly people: readonly PersonFacts[];
   readonly items: readonly ScheduleItem[];
   readonly timeZone: string;
   readonly nowMs: number;
@@ -553,13 +555,10 @@ function CreateForm({
           </RadioGroup>
           {whoMode === "member" ? (
             <Field label="Booked for">
-              <Combobox
+              <PersonCombobox
                 emptyText="Nobody by that name. Add them as a walk-in."
                 onValueChange={(value) => setPersonId(value)}
-                options={people.map((person) => ({
-                  value: person.id,
-                  label: person.name,
-                }))}
+                people={people.map(personOption)}
                 placeholder="Search members"
                 value={personId}
               />

@@ -13620,3 +13620,5 @@ export * from "./schema/shared-bookings";
 export * from "./schema/moments";
 // League seasons (docs/product/leagues.md).
 export * from "./schema/leagues";
+// STAFF-PROFILE: a team member's photo, gallery and connected player profile.
+export * from "./schema/staff-profiles";

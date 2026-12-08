@@ -1,4 +1,4 @@
-import type { PublicCoach } from "@duna/api";
+import type { PublicCoach, PublicCoachShowcase } from "@duna/api";
 import { formatVenueTime } from "@duna/core";
 import { Icon, SectionHeadline, type IconName } from "@duna/ui/tideline";
 import Link from "@/components/site/site-link";
@@ -62,8 +62,11 @@ export function CoachPage({
   clubColors,
   now,
   signedIn,
+  showcase,
 }: {
   readonly coach: PublicCoach;
+  /** The photo, the gallery items the coach chose, their public player card. */
+  readonly showcase?: PublicCoachShowcase;
   readonly clubs: readonly CoachClub[];
   readonly offerings: readonly CoachOffering[];
   /** Each club's published colour, for its mark. */
@@ -119,6 +122,9 @@ export function CoachPage({
     (session) => Date.parse(session.endsAt) > now.getTime(),
   );
   const pills = [...kinds, ...credentials];
+  const portrait = showcase?.portraitUrl ?? coach.avatarUrl;
+  const gallery = showcase?.gallery ?? [];
+  const player = showcase?.player ?? undefined;
 
   return (
     <main
@@ -136,7 +142,7 @@ export function CoachPage({
               decorative
               name={coach.displayName}
               size="lg"
-              src={coach.avatarUrl}
+              src={portrait}
             />
             <span>
               {clubs.length || !coach.homeMarket
@@ -245,17 +251,78 @@ export function CoachPage({
           )}
         </aside>
 
-        {coach.avatarUrl ? (
+        {portrait && gallery.length === 0 ? (
           <div className="site-photo co-photo td-rise">
             <img
               alt={coach.displayName}
               className="site-photo__image"
               decoding="async"
-              src={coach.avatarUrl}
+              src={portrait}
             />
           </div>
         ) : null}
       </div>
+
+      {gallery.length ? (
+        <DetailSection id="on-court" title={`${firstName} on court`}>
+          <ul aria-label={`Photos of ${firstName}`} className="co-gallery">
+            {gallery.map((item) => (
+              <li className="co-gallery__item" key={item.id}>
+                {item.mediaType === "video" ? (
+                  <video
+                    aria-label={item.altText ?? item.caption ?? "Clip"}
+                    className="co-gallery__media"
+                    controls
+                    muted
+                    playsInline
+                    preload="metadata"
+                    src={item.url}
+                  />
+                ) : (
+                  <img
+                    alt={item.altText ?? item.caption ?? ""}
+                    className="co-gallery__media"
+                    decoding="async"
+                    loading="lazy"
+                    src={item.url}
+                  />
+                )}
+                {item.caption ? (
+                  <p className="site-meta co-gallery__caption">
+                    {item.caption}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </DetailSection>
+      ) : null}
+
+      {player ? (
+        <DetailSection id="as-a-player" title={`${firstName} as a player`}>
+          <div className="co-player">
+            <LaterAvatar
+              decorative
+              name={player.displayName}
+              size="lg"
+              src={player.avatarUrl ?? undefined}
+            />
+            <span className="co-way__what">
+              <strong className="site-h4">{player.displayName}</strong>
+              <span className="site-meta">
+                {player.rating
+                  ? `Duna Rating ${player.rating.display.toFixed(2)}, ${player.rating.ratedMatches} rated matches`
+                  : "No rated matches yet"}
+              </span>
+            </span>
+            {player.profileUrl ? (
+              <LinkButton href={player.profileUrl} variant="secondary">
+                Player page
+              </LinkButton>
+            ) : null}
+          </div>
+        </DetailSection>
+      ) : null}
 
       {offerings.length ? (
         <DetailSection id="training" title="Ways to train">
