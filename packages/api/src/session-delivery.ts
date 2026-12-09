@@ -134,13 +134,53 @@ function object(value: unknown): Readonly<Record<string, unknown>> | undefined {
     : undefined;
 }
 
+/**
+ * How a lesson without set dates is booked, as the offer builder saves it
+ * under `service` (older offers keep the same keys at the top level). An
+ * unsaved setting is absent, never a guessed default.
+ */
+export function lessonBookingRules(value: Readonly<Record<string, unknown>>): {
+  readonly style?: "coach-availability" | "request-to-book";
+  readonly leadHours: number;
+  readonly bufferMinutes: number;
+} {
+  const service = object(value.service) ?? {};
+  const style = value.schedulingStyle ?? service.schedulingStyle;
+  const whole = (entry: unknown) => {
+    const number = Number(entry ?? 0);
+    return Number.isSafeInteger(number) && number > 0 ? number : 0;
+  };
+  return {
+    ...(style === "coach-availability" || style === "request-to-book"
+      ? { style }
+      : {}),
+    leadHours: whole(value.bookingLeadHours ?? service.bookingLeadHours),
+    bufferMinutes: whole(
+      value.bookingBufferMinutes ?? service.bookingBufferMinutes,
+    ),
+  };
+}
+
+/**
+ * A lesson's delivery settings. The length is read from the top level or,
+ * for offers made in the offer builder, from `service`. A lesson with a
+ * saved booking style and no set dates is a flexible one in the club's time
+ * zone (`defaults.timezone`): that is how HQ shows it.
+ */
 export function parseSessionDeliveryConfiguration(
   value: Readonly<Record<string, unknown>>,
+  defaults: { readonly timezone?: string } = {},
 ): SessionDeliveryConfiguration | undefined {
-  const durationMinutes = Number(value.durationMinutes ?? 0);
+  const durationMinutes = Number(
+    value.durationMinutes ?? object(value.service)?.durationMinutes ?? 0,
+  );
   const deliveryMode = value.deliveryMode === "online" ? "online" : "venue";
   const scheduleResult = sessionScheduleConfigurationSchema.safeParse(
-    object(value.sessionSchedule),
+    value.sessionSchedule === undefined &&
+      defaults.timezone &&
+      lessonBookingRules(value).style
+      ? { mode: "flexible", timezone: defaults.timezone }
+      : object(value.sessionSchedule),
   );
   const virtualResult = virtualDeliveryConfigurationSchema.safeParse(
     object(value.virtualDelivery),

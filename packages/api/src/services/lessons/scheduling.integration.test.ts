@@ -72,6 +72,14 @@ function configure(configuration: Record<string, unknown>) {
   ]);
 }
 
+/** The offer exactly as saved: nothing filled in for it. */
+function save(configuration: Record<string, unknown>) {
+  return pg.query("update catalog_items set configuration = $1 where id = $2", [
+    JSON.stringify(configuration),
+    lesson,
+  ]);
+}
+
 beforeAll(async () => {
   await applyAllMigrations(pg);
 }, 120_000);
@@ -308,5 +316,71 @@ describe("a lesson bought without a time", () => {
         now,
       }),
     ).rejects.toThrow(/just taken/);
+  });
+
+  it("an offer saved by the offer builder, with its length and booking rules under `service` and no dates, is booked the same way", async () => {
+    // The shape of the live club's lessons: no top-level length or schedule.
+    await save({
+      source: "hq-offerings",
+      flowVersion: 4,
+      deliveryMode: "online",
+      coachAssignmentMode: "all",
+      requiredCoachCount: 1,
+      customerCoachSelection: true,
+      service: {
+        capacity: 1,
+        durationMinutes: 60,
+        schedulingStyle: "coach-availability",
+        bookingLeadHours: 12,
+        bookingBufferMinutes: 30,
+      },
+    });
+    const orderId = await buyLesson();
+    expect(
+      (await loadUnscheduledLessons({ actor: actor(buyer) })).map(
+        (entry) => entry.orderId,
+      ),
+    ).toEqual([orderId]);
+    const lessonToSchedule = await loadLessonToSchedule({
+      actor: actor(buyer),
+      orderId,
+      now,
+    });
+    expect(lessonToSchedule).toMatchObject({
+      mode: "pick",
+      durationMinutes: 60,
+    });
+    const starts = lessonToSchedule.times.map((time) => time.startsAt);
+    expect(starts.length).toBeGreaterThan(0);
+    // The club asks for twelve hours' notice.
+    expect(
+      starts.every(
+        (start) => Date.parse(start) >= now.getTime() + 12 * 3_600_000,
+      ),
+    ).toBe(true);
+    // Thirty minutes clear either side of the coach's 17:00 to 18:00 group.
+    expect(starts).toContain("2026-12-10T15:30:00.000Z");
+    expect(starts).not.toContain("2026-12-10T16:00:00.000Z");
+    expect(starts).not.toContain("2026-12-10T18:00:00.000Z");
+    expect(starts).toContain("2026-12-10T18:30:00.000Z");
+    const booking = await scheduleLesson({
+      actor: actor(buyer),
+      orderId,
+      startsAt: "2026-12-10T15:30:00.000Z",
+      requestId: "builder-shape",
+      now,
+    });
+    expect(booking.endsAt).toBe("2026-12-10T16:30:00.000Z");
+
+    // The same shape, with the club confirming times itself.
+    const second = await buyLesson(other);
+    await save({
+      deliveryMode: "online",
+      service: { durationMinutes: 30, schedulingStyle: "request-to-book" },
+    });
+    expect(
+      await loadLessonToSchedule({ actor: actor(other), orderId: second, now }),
+    ).toMatchObject({ mode: "club-arranges", durationMinutes: 30, times: [] });
+    expect(await loadUnscheduledLessons({ actor: actor(other) })).toEqual([]);
   });
 });

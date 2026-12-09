@@ -135,6 +135,8 @@ export async function loadSessionCoaches(input: {
   readonly organizationId: string;
   readonly itemConfiguration: Readonly<Record<string, unknown>>;
   readonly now: Date;
+  /** The club's time zone, for a lesson saved without set dates. */
+  readonly timezone?: string;
 }): Promise<
   | {
       readonly configuration: SessionDeliveryConfiguration & {
@@ -148,6 +150,7 @@ export async function loadSessionCoaches(input: {
 > {
   const configuration = parseSessionDeliveryConfiguration(
     input.itemConfiguration,
+    { timezone: input.timezone },
   );
   if (!configuration?.sessionSchedule) return undefined;
   const database = getDatabase();
