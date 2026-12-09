@@ -27,6 +27,7 @@ import {
   loadOffering,
   loadWorkspace,
 } from "@/components/offerings/offerings-data";
+import { offeringValidationMessage } from "@/components/offerings/save-problem";
 import { participationPreset, validateParticipationRuleV2 } from "@duna/core";
 import { storedRule } from "@/components/participation/rule-model";
 
@@ -97,13 +98,19 @@ async function run<T>(
       action,
       code: code ?? "unknown",
     });
-    // Catalog services answer plain sentences ("Add at least one image…").
-    const message =
-      error instanceof Error &&
-      error.message &&
-      (!code || plainCodes.has(code)) &&
-      error.message.length < 300 &&
-      !/database|sql|neon|vercel|stripe/i.test(error.message)
+    // A refused input names the part to fix; catalog services answer plain
+    // sentences ("Add at least one image…").
+    const invalid =
+      error instanceof Error
+        ? offeringValidationMessage(error.message)
+        : undefined;
+    const message = invalid
+      ? `${invalid} Nothing was changed.`
+      : error instanceof Error &&
+          error.message &&
+          (!code || plainCodes.has(code)) &&
+          error.message.length < 300 &&
+          !/database|sql|neon|vercel|stripe/i.test(error.message)
         ? `${error.message} Nothing was changed.`
         : "Something went wrong on our side. Nothing was changed; try again.";
     return { ok: false, code: "failed", message, reference: requestId };
