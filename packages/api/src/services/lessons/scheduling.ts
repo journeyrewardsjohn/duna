@@ -32,7 +32,11 @@ import type {
   LessonToSchedule,
   UnscheduledLesson,
 } from "../../contracts/lessons";
-import { generateBookableSessionOccurrences } from "../../session-delivery";
+import {
+  generateBookableSessionOccurrences,
+  lessonBookingRules,
+  parseSessionDeliveryConfiguration,
+} from "../../session-delivery";
 
 /** How far ahead times are offered, and the grid they are offered on. */
 const HORIZON_DAYS = 21;
@@ -75,16 +79,7 @@ function wallTime(minutes: number): string {
 function bookedByThePlayer(
   configuration: Readonly<Record<string, unknown>>,
 ): boolean {
-  const service =
-    configuration.service &&
-    typeof configuration.service === "object" &&
-    !Array.isArray(configuration.service)
-      ? (configuration.service as Readonly<Record<string, unknown>>)
-      : {};
-  return (
-    configuration.schedulingStyle !== "request-to-book" &&
-    service.schedulingStyle !== "request-to-book"
-  );
+  return lessonBookingRules(configuration).style !== "request-to-book";
 }
 
 interface OpenTime {
@@ -106,6 +101,8 @@ interface LessonOffer {
   readonly timezone: string;
   readonly requiredCoachCount: number;
   readonly chooseCoach: boolean;
+  /** Minutes a coach keeps clear either side of another session. */
+  readonly bufferMinutes: number;
   /** Times by the coaches' own availability, before other sessions. */
   readonly candidates: readonly OpenTime[];
 }
@@ -119,6 +116,8 @@ async function loadLessonOffer(input: {
   readonly organizationId: string;
   readonly catalogItemId: string;
   readonly itemConfiguration: Readonly<Record<string, unknown>>;
+  /** The club's time zone, for a lesson saved without set dates. */
+  readonly timezone: string;
   readonly now: Date;
 }): Promise<LessonOffer | undefined> {
   const loaded = await loadSessionCoaches(input);
@@ -130,6 +129,9 @@ async function loadLessonOffer(input: {
     return undefined;
   }
   const { configuration, coaches } = loaded;
+  const rules = lessonBookingRules(input.itemConfiguration);
+  // The club's notice: nothing sooner than this can be booked.
+  const earliest = input.now.getTime() + rules.leadHours * 3_600_000;
   const timezone = configuration.sessionSchedule.timezone;
   const today = localDateIn(timezone, input.now);
   const oneOff: { date: string; startsAt: string }[] = [];
@@ -165,14 +167,17 @@ async function loadLessonOffer(input: {
     timezone,
     requiredCoachCount: configuration.requiredCoachCount,
     chooseCoach: configuration.customerCoachSelection,
-    candidates: candidates.map((candidate) => ({
-      startsAt: candidate.startsAt,
-      endsAt: candidate.endsAt,
-      localDate: candidate.localDate,
-      localTime: candidate.localTime,
-      timezone,
-      coaches: candidate.availableCoaches,
-    })),
+    bufferMinutes: rules.bufferMinutes,
+    candidates: candidates
+      .filter((candidate) => Date.parse(candidate.startsAt) >= earliest)
+      .map((candidate) => ({
+        startsAt: candidate.startsAt,
+        endsAt: candidate.endsAt,
+        localDate: candidate.localDate,
+        localTime: candidate.localTime,
+        timezone,
+        coaches: candidate.availableCoaches,
+      })),
   };
 }
 
@@ -204,6 +209,7 @@ async function openLessonTimes(
         lt(catalogSessionOccurrences.startsAt, horizon),
       ),
     );
+  const buffer = offer.bufferMinutes * 60_000;
   const times: OpenTime[] = [];
   for (const candidate of offer.candidates) {
     const startsAt = Date.parse(candidate.startsAt);
@@ -222,8 +228,8 @@ async function openLessonTimes(
         .filter(
           (session) =>
             session.status === "scheduled" &&
-            session.startsAt.getTime() < endsAt &&
-            session.endsAt.getTime() > startsAt,
+            session.startsAt.getTime() < endsAt + buffer &&
+            session.endsAt.getTime() > startsAt - buffer,
         )
         .flatMap((session) => session.coachPersonIds),
     );
@@ -350,15 +356,15 @@ export async function loadLessonToSchedule(input: {
     organizationId: organization.id,
     catalogItemId: item.id,
     itemConfiguration: item.configuration,
+    timezone: organization.timezone,
     now: input.now,
   });
   if (!offer) {
     return {
       ...base,
-      durationMinutes: Math.max(
-        1,
-        Number(item.configuration.durationMinutes ?? 60) || 60,
-      ),
+      durationMinutes:
+        parseSessionDeliveryConfiguration(item.configuration)
+          ?.durationMinutes ?? 60,
       timezone: organization.timezone,
       mode: "club-arranges",
       chooseCoach: false,
@@ -441,6 +447,7 @@ export async function scheduleLesson(input: {
     organizationId: organization.id,
     catalogItemId: item.id,
     itemConfiguration: item.configuration,
+    timezone: organization.timezone,
     now: input.now,
   });
   if (!offer) {
@@ -564,6 +571,7 @@ export async function loadUnscheduledLessons(input: {
       organizationId: organizations.id,
       organizationSlug: organizations.slug,
       organizationName: organizations.name,
+      timezone: organizations.timezone,
     })
     .from(catalogFulfillments)
     .innerJoin(orders, eq(orders.id, catalogFulfillments.orderId))
@@ -587,8 +595,9 @@ export async function loadUnscheduledLessons(input: {
     .limit(50);
   return rows
     .filter((row) => {
-      const schedule = row.configuration.sessionSchedule as
-        { readonly mode?: unknown } | undefined;
+      const schedule = parseSessionDeliveryConfiguration(row.configuration, {
+        timezone: row.timezone,
+      })?.sessionSchedule;
       return (
         schedule?.mode === "flexible" &&
         bookedByThePlayer(row.configuration) &&

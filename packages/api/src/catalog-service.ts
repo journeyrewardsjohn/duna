@@ -2197,6 +2197,7 @@ export async function loadPublicOrganizationStorefront(
     catalog: itemRows.map((item) => {
       const deliveryConfiguration = parseSessionDeliveryConfiguration(
         item.configuration,
+        { timezone: organization.timezone },
       );
       const coaches: SessionCoachAvailability[] = lessonCoaches(
         staffRows,
