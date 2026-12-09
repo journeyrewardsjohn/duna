@@ -26,7 +26,6 @@ import {
   payments,
   organizationCreditGrants,
   organizationParticipants,
-  organizationStaffProfiles,
   organizationWallets,
   organizations,
   people,
@@ -118,6 +117,7 @@ import {
   type SessionCoachAvailability,
   type SessionDeliveryConfiguration,
 } from "./session-delivery";
+import { lessonCoaches, loadCoachingStaff } from "./coaching-staff";
 import { loadBookingAvailability } from "./services/team-availability";
 import {
   MARKETPLACE_TAX_POLICY_VERSION,
@@ -152,22 +152,7 @@ export async function loadSessionCoaches(input: {
   if (!configuration?.sessionSchedule) return undefined;
   const database = getDatabase();
   const [staff, busy] = await Promise.all([
-    database
-      .select({
-        personId: organizationStaffProfiles.personId,
-        displayName: people.displayName,
-        email: people.email,
-        availability: organizationStaffProfiles.availability,
-      })
-      .from(organizationStaffProfiles)
-      .innerJoin(people, eq(organizationStaffProfiles.personId, people.id))
-      .where(
-        and(
-          eq(organizationStaffProfiles.organizationId, input.organizationId),
-          eq(organizationStaffProfiles.staffRole, "coach"),
-          eq(organizationStaffProfiles.active, true),
-        ),
-      ),
+    loadCoachingStaff(input.organizationId),
     database
       .select({
         personId: calendarConnections.personId,
@@ -189,11 +174,8 @@ export async function loadSessionCoaches(input: {
       )
       .limit(10_000),
   ]);
-  const assignedCoachIds =
-    configuration.coachAssignmentMode === "selected" &&
-    configuration.coachPersonIds.length > 0
-      ? configuration.coachPersonIds
-      : staff.map((coach) => coach.personId);
+  const assigned = lessonCoaches(staff, configuration);
+  const assignedCoachIds = assigned.map((coach) => coach.personId);
   // B3a: schedules, blackouts and approved time off from the new tables.
   const staffAvailability = await loadBookingAvailability({
     organizationId: input.organizationId,
@@ -208,19 +190,19 @@ export async function loadSessionCoaches(input: {
       ...configuration,
       sessionSchedule: configuration.sessionSchedule,
     },
-    coaches: staff
-      .filter((coach) => assignedCoachIds.includes(coach.personId))
-      .map((coach) => ({
-        ...coach,
-        email: coach.email ?? undefined,
-        staffAvailability: staffAvailability.get(coach.personId),
-        busyRanges: busy
-          .filter((range) => range.personId === coach.personId)
-          .map((range) => ({
-            startsAt: range.startsAt.toISOString(),
-            endsAt: range.endsAt.toISOString(),
-          })),
-      })),
+    coaches: assigned.map((coach) => ({
+      personId: coach.personId,
+      displayName: coach.displayName,
+      availability: coach.availability,
+      email: coach.email ?? undefined,
+      staffAvailability: staffAvailability.get(coach.personId),
+      busyRanges: busy
+        .filter((range) => range.personId === coach.personId)
+        .map((range) => ({
+          startsAt: range.startsAt.toISOString(),
+          endsAt: range.endsAt.toISOString(),
+        })),
+    })),
   };
 }
 

@@ -135,11 +135,41 @@ export const loadDefaults = cache(
   },
 );
 
-/** The club's coaches (for the coach prerequisite and the People section). */
-export function activeCoaches(workspace: OperatorWorkspace) {
-  return workspace.staff.filter(
-    (person) => person.active && person.role === "coach",
-  );
+/**
+ * Active staff who can be put on a lesson: the club's coaches, plus directors
+ * and managers (who run a lesson only when it names them). `coaches` marks the
+ * people an "every coach" lesson counts.
+ */
+export function lessonStaff(workspace: OperatorWorkspace) {
+  return workspace.staff
+    .filter(
+      (person) =>
+        person.active &&
+        (person.role === "coach" ||
+          person.role === "director" ||
+          person.role === "manager"),
+    )
+    .map((person) => ({
+      id: person.personId,
+      name: person.displayName,
+      role: person.role,
+      coaches: person.coaches ?? person.role === "coach",
+    }));
+}
+
+/** How many people can run one offering today (the coach prerequisite). */
+export function coachCountFor(
+  configuration: Readonly<Record<string, unknown>>,
+  staff: ReturnType<typeof lessonStaff>,
+): number {
+  const chosen =
+    configuration.coachAssignmentMode === "selected" &&
+    Array.isArray(configuration.coachPersonIds)
+      ? configuration.coachPersonIds
+      : [];
+  return chosen.length > 0
+    ? staff.filter((person) => chosen.includes(person.id)).length
+    : staff.filter((person) => person.coaches).length;
 }
 
 /** An offering's sessions (or every offering's, without an id), as view models. */

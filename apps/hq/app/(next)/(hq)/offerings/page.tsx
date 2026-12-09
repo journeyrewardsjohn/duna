@@ -18,7 +18,8 @@ import {
   subtypeLabel,
 } from "@/components/offerings/offering-model";
 import {
-  activeCoaches,
+  coachCountFor,
+  lessonStaff,
   loadCatalog,
   loadDefaults,
   loadPublishGate,
@@ -50,8 +51,7 @@ export default async function OfferingsPage() {
     defaults.state === "ok"
       ? { rules: defaults.data.rules, appliesTo: defaults.data.appliesTo }
       : undefined;
-  const coachCount =
-    workspace.state === "ok" ? activeCoaches(workspace.data).length : 0;
+  const staff = workspace.state === "ok" ? lessonStaff(workspace.data) : [];
   const performance =
     workspace.state === "ok" ? workspace.data.productPerformance : [];
   const items = catalog.state === "ok" ? catalog.data : [];
@@ -70,7 +70,10 @@ export default async function OfferingsPage() {
           : gate?.state === "not-configured"
             ? "not-configured"
             : "unknown",
-      coachCount: context.demo ? Math.max(1, coachCount) : coachCount,
+      coachCount: Math.max(
+        context.demo ? 1 : 0,
+        coachCountFor(item.configuration, staff),
+      ),
       hasActiveMembership,
       rule,
     });

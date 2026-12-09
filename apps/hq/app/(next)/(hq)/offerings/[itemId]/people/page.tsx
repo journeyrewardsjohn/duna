@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CoachesForm } from "@/components/offerings/people-form";
 import {
-  activeCoaches,
+  lessonStaff,
   loadWorkspace,
 } from "@/components/offerings/offerings-data";
 import {
@@ -27,13 +27,7 @@ export default async function OfferingPeoplePage({
   if (result.state !== "ok") return <OfferingUnavailable result={result} />;
   const { item, context } = result.page;
   const workspace = await loadWorkspace();
-  const coaches =
-    workspace.state === "ok"
-      ? activeCoaches(workspace.data).map((coach) => ({
-          id: coach.personId,
-          name: coach.displayName,
-        }))
-      : [];
+  const coaches = workspace.state === "ok" ? lessonStaff(workspace.data) : [];
   const customers =
     workspace.state === "ok"
       ? workspace.data.productCustomers.filter(

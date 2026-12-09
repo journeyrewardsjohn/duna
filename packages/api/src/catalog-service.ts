@@ -130,6 +130,7 @@ import {
   legacyAvailabilityView,
   loadBookingAvailability,
 } from "./services/team-availability";
+import { lessonCoaches, loadCoachingStaff } from "./coaching-staff";
 import { resolveCatalogTaxCode } from "./tax-policy";
 import { notLeagueOffer } from "./services/leagues/offer";
 
@@ -1966,22 +1967,7 @@ export async function loadPublicOrganizationStorefront(
       .select({ id: courts.id, venueId: courts.venueId })
       .from(courts)
       .where(eq(courts.status, "active")),
-    database
-      .select({
-        personId: organizationStaffProfiles.personId,
-        displayName: people.displayName,
-        email: people.email,
-        availability: organizationStaffProfiles.availability,
-      })
-      .from(organizationStaffProfiles)
-      .innerJoin(people, eq(organizationStaffProfiles.personId, people.id))
-      .where(
-        and(
-          eq(organizationStaffProfiles.organizationId, organization.id),
-          eq(organizationStaffProfiles.staffRole, "coach"),
-          eq(organizationStaffProfiles.active, true),
-        ),
-      ),
+    loadCoachingStaff(organization.id),
     database
       .select({
         personId: calendarConnections.personId,
@@ -2212,26 +2198,22 @@ export async function loadPublicOrganizationStorefront(
       const deliveryConfiguration = parseSessionDeliveryConfiguration(
         item.configuration,
       );
-      const assignedCoachIds =
-        deliveryConfiguration?.coachAssignmentMode === "selected" &&
-        deliveryConfiguration.coachPersonIds.length > 0
-          ? deliveryConfiguration.coachPersonIds
-          : staffRows.map((coach) => coach.personId);
-      const coaches: SessionCoachAvailability[] = staffRows
-        .filter((coach) => assignedCoachIds.includes(coach.personId))
-        .map((coach) => ({
-          personId: coach.personId,
-          displayName: coach.displayName,
-          email: coach.email ?? undefined,
-          availability: coach.availability,
-          staffAvailability: staffAvailability.get(coach.personId),
-          busyRanges: coachBusyRows
-            .filter((range) => range.personId === coach.personId)
-            .map((range) => ({
-              startsAt: range.startsAt.toISOString(),
-              endsAt: range.endsAt.toISOString(),
-            })),
-        }));
+      const coaches: SessionCoachAvailability[] = lessonCoaches(
+        staffRows,
+        deliveryConfiguration,
+      ).map((coach) => ({
+        personId: coach.personId,
+        displayName: coach.displayName,
+        email: coach.email ?? undefined,
+        availability: coach.availability,
+        staffAvailability: staffAvailability.get(coach.personId),
+        busyRanges: coachBusyRows
+          .filter((range) => range.personId === coach.personId)
+          .map((range) => ({
+            startsAt: range.startsAt.toISOString(),
+            endsAt: range.endsAt.toISOString(),
+          })),
+      }));
       const generatedOccurrences = deliveryConfiguration
         ? generateBookableSessionOccurrences({
             configuration: deliveryConfiguration,
@@ -3548,33 +3530,13 @@ export async function createCatalogItem(
   let normalizedConfiguration: Readonly<Record<string, unknown>> =
     input.configuration;
   if (input.type === "event" || input.type === "service") {
-    const coachMemberships = await database
-      .select({ personId: organizationMemberships.personId })
-      .from(organizationMemberships)
-      .innerJoin(
-        organizationStaffProfiles,
-        and(
-          eq(
-            organizationStaffProfiles.organizationId,
-            organizationMemberships.organizationId,
-          ),
-          eq(
-            organizationStaffProfiles.personId,
-            organizationMemberships.personId,
-          ),
-          eq(organizationStaffProfiles.active, true),
-        ),
-      )
-      .where(
-        and(
-          eq(organizationMemberships.organizationId, organizationId),
-          eq(organizationMemberships.role, "coach"),
-          eq(organizationMemberships.active, true),
-        ),
-      );
-    const eligibleCoachIds = [
-      ...new Set(coachMemberships.map((row) => row.personId)),
-    ];
+    // "Every coach" means the club's coaches; a chosen list may also name a
+    // Director or Manager who runs this lesson.
+    const coachingStaff = await loadCoachingStaff(organizationId);
+    const eligibleCoachIds = coachingStaff
+      .filter((member) => member.coaches)
+      .map((member) => member.personId);
+    const selectableCoachIds = coachingStaff.map((member) => member.personId);
     const requestedMode =
       input.configuration.coachAssignmentMode === "selected"
         ? "selected"
@@ -3591,10 +3553,10 @@ export async function createCatalogItem(
     const coachPersonIds =
       requestedMode === "selected" ? requestedCoachIds : eligibleCoachIds;
     if (
-      coachPersonIds.some((personId) => !eligibleCoachIds.includes(personId))
+      coachPersonIds.some((personId) => !selectableCoachIds.includes(personId))
     ) {
       throw new Error(
-        "Every selected coach must be an active coach in this organization.",
+        "Every selected coach must be an active coach, director or manager in this organization.",
       );
     }
     if (requestedMode === "selected" && coachPersonIds.length === 0) {
@@ -4245,8 +4207,18 @@ export async function createCatalogItem(
  * coordinates match so inventory remains connected; retired variants and
  * prices are archived instead of deleted.
  */
+/**
+ * Saves a new version of an offer. A draft stays a draft. A live offer stays
+ * on sale when the edit meets the publishing rules, and is refused (nothing
+ * changes) when it does not, so an edit never takes an offer off sale by
+ * itself. `asDraft` is for restoring an old version, which is a draft by
+ * design.
+ */
 export async function replaceCatalogItem(
-  input: CreateCatalogItemInput & { readonly catalogItemId: string },
+  input: CreateCatalogItemInput & {
+    readonly catalogItemId: string;
+    readonly asDraft?: boolean;
+  },
 ): Promise<OperatorMutationResult> {
   requireDatabase();
   const organizationId = requireOrganization(input.actor);
@@ -4427,6 +4399,7 @@ export async function replaceCatalogItem(
     required: true,
     sortOrder,
   }));
+  const staysLive = item.status === "active" && !input.asDraft;
   const mediaRows = input.media.map((media, sortOrder) => {
     const variant =
       media.variantIndex === undefined
@@ -4466,9 +4439,30 @@ export async function replaceCatalogItem(
       previousConfiguration: item.configuration,
       now: input.now,
     }),
-    status: "draft" as const,
+    status: staysLive ? ("active" as const) : ("draft" as const),
     updatedAt: input.now,
   };
+  if (staysLive) {
+    try {
+      await assertCatalogItemCanBeOnSale({
+        organization,
+        itemId: item.id,
+        item: { ...values, type: item.type, subtype: item.subtype },
+        activeVariantCount: nextVariants.length,
+        prices: priceRows,
+        cardSetupRequired: !item.allowCard,
+      });
+    } catch (error) {
+      throw new Error(
+        `This product is on sale, so the change was not saved. ${
+          error instanceof Error
+            ? error.message
+            : "It no longer meets the publishing rules."
+        }`,
+        { cause: error },
+      );
+    }
+  }
   const versionId = crypto.randomUUID();
   const version = (versions[0]?.version ?? 0) + 1;
   const snapshot = {
@@ -4604,13 +4598,49 @@ export async function replaceCatalogItem(
       entityId: item.id,
       beforeHash: stableHash(item),
       afterHash: stableHash(snapshot),
-      reason: `Operator saved product version ${version} as a private draft.`,
+      reason: staysLive
+        ? `Operator saved product version ${version}; the product stayed on sale.`
+        : `Operator saved product version ${version} as a private draft.`,
       traceId: input.requestId,
       ipAddress: input.ipAddress,
       createdAt: input.now,
     }),
   ]);
-  return { id: item.id, entity: "catalog-item", status: "draft" };
+  if (staysLive && input.allowCard && clubTakesCards(organization)) {
+    // The edit replaced the card prices; give the new ones their payment
+    // records so card checkout keeps working.
+    const [liveItem, liveVariants, livePrices] = await Promise.all([
+      database.query.catalogItems.findFirst({
+        where: eq(catalogItems.id, item.id),
+      }),
+      database
+        .select()
+        .from(catalogVariants)
+        .where(
+          and(
+            eq(catalogVariants.catalogItemId, item.id),
+            eq(catalogVariants.status, "active"),
+          ),
+        ),
+      database
+        .select()
+        .from(catalogPrices)
+        .where(
+          and(
+            eq(catalogPrices.catalogItemId, item.id),
+            eq(catalogPrices.active, true),
+          ),
+        ),
+    ]);
+    await ensureCatalogStripeResources({
+      organizationId,
+      item: liveItem!,
+      variants: liveVariants,
+      prices: livePrices,
+      now: input.now,
+    });
+  }
+  return { id: item.id, entity: "catalog-item", status: values.status };
 }
 
 export async function loadCatalogItemVersions(input: {
@@ -4697,6 +4727,7 @@ export async function revertCatalogItemVersion(input: {
   );
   const creditPrice = prices.find((price) => price.paymentKind === "credit");
   return replaceCatalogItem({
+    asDraft: true,
     actor: input.actor,
     catalogItemId: input.catalogItemId,
     type: item.type as CatalogItemType,
@@ -4809,33 +4840,13 @@ export async function updateCatalogItem(input: {
     ...input.configuration,
   };
   if (item.type === "event" || item.type === "service") {
-    const coachMemberships = await database
-      .select({ personId: organizationMemberships.personId })
-      .from(organizationMemberships)
-      .innerJoin(
-        organizationStaffProfiles,
-        and(
-          eq(
-            organizationStaffProfiles.organizationId,
-            organizationMemberships.organizationId,
-          ),
-          eq(
-            organizationStaffProfiles.personId,
-            organizationMemberships.personId,
-          ),
-          eq(organizationStaffProfiles.active, true),
-        ),
-      )
-      .where(
-        and(
-          eq(organizationMemberships.organizationId, organizationId),
-          eq(organizationMemberships.role, "coach"),
-          eq(organizationMemberships.active, true),
-        ),
-      );
-    const eligibleCoachIds = [
-      ...new Set(coachMemberships.map((row) => row.personId)),
-    ];
+    // "Every coach" means the club's coaches; a chosen list may also name a
+    // Director or Manager who runs this lesson.
+    const coachingStaff = await loadCoachingStaff(organizationId);
+    const eligibleCoachIds = coachingStaff
+      .filter((member) => member.coaches)
+      .map((member) => member.personId);
+    const selectableCoachIds = coachingStaff.map((member) => member.personId);
     const requestedMode =
       normalizedConfiguration.coachAssignmentMode === "selected"
         ? "selected"
@@ -4854,10 +4865,10 @@ export async function updateCatalogItem(input: {
     const coachPersonIds =
       requestedMode === "selected" ? requestedCoachIds : eligibleCoachIds;
     if (
-      coachPersonIds.some((personId) => !eligibleCoachIds.includes(personId))
+      coachPersonIds.some((personId) => !selectableCoachIds.includes(personId))
     ) {
       throw new Error(
-        "Every selected coach must be an active coach in this organization.",
+        "Every selected coach must be an active coach, director or manager in this organization.",
       );
     }
     if (requestedMode === "selected" && coachPersonIds.length === 0) {
@@ -5352,6 +5363,145 @@ async function ensureCatalogStripeResources(input: {
   }
 }
 
+/** Card payments can be taken (a demo club's card checkouts are simulated). */
+function clubTakesCards(organization: typeof organizations.$inferSelect) {
+  return Boolean(
+    organization.demoKind ||
+    (organization.stripeAccountId && organization.stripeChargesEnabled),
+  );
+}
+
+/**
+ * The rules an offer meets to be on sale. Publishing checks the saved offer;
+ * an edit to a live offer checks the edit before it is written, so a change
+ * that fails leaves the live version on sale.
+ */
+async function assertCatalogItemCanBeOnSale(input: {
+  readonly organization: typeof organizations.$inferSelect;
+  readonly itemId: string;
+  readonly item: Pick<
+    typeof catalogItems.$inferSelect,
+    | "type"
+    | "subtype"
+    | "allowCard"
+    | "taxable"
+    | "visibility"
+    | "membershipRequired"
+    | "configuration"
+  >;
+  readonly activeVariantCount: number;
+  readonly prices: readonly {
+    readonly paymentKind: string;
+    readonly recurringInterval?: string | null;
+  }[];
+  /**
+   * Card payments must be set up first: on a first publish, and when a live
+   * edit turns card payments on. Otherwise an offer that has been on sale
+   * stays on sale (by credits or cash) and card checkout itself refuses until
+   * the club finishes payment setup.
+   */
+  readonly cardSetupRequired: boolean;
+}): Promise<void> {
+  const { organization, item, prices } = input;
+  const database = getDatabase();
+  if (
+    (item.membershipRequired || item.visibility === "members") &&
+    !(item.type === "plan" && item.subtype === "membership")
+  ) {
+    await requireActiveMembershipOffer(organization.id);
+  }
+  const entitlements = await database
+    .select()
+    .from(catalogEntitlements)
+    .where(eq(catalogEntitlements.planCatalogItemId, input.itemId));
+  if (item.type === "good" && item.configuration.saleEnabled === false) {
+    throw new Error(
+      "Turn on sales and set a customer price before publishing this inventory item.",
+    );
+  }
+  if (input.activeVariantCount === 0 || prices.length === 0) {
+    throw new Error("Add an active variant and price before publishing.");
+  }
+  if (
+    item.allowCard &&
+    input.cardSetupRequired &&
+    !clubTakesCards(organization)
+  ) {
+    throw new Error(
+      "Finish payment setup before publishing a product that accepts cards.",
+    );
+  }
+  const configuredVenueId =
+    typeof item.configuration.venueId === "string"
+      ? item.configuration.venueId
+      : undefined;
+  const taxVenue = configuredVenueId
+    ? await database.query.venues.findFirst({
+        where: and(
+          eq(venues.id, configuredVenueId),
+          eq(venues.organizationId, organization.id),
+        ),
+      })
+    : undefined;
+  if (item.configuration.deliveryMode === "venue" && !taxVenue) {
+    throw new Error(
+      "Choose an active organization venue before publishing this in-person product.",
+    );
+  }
+  const taxableLocation = taxVenue ?? organization;
+  if (
+    item.taxable &&
+    (!taxableLocation.addressLine1 ||
+      !taxableLocation.locality ||
+      !taxableLocation.administrativeArea ||
+      !taxableLocation.postalCode)
+  ) {
+    throw new Error(
+      taxVenue
+        ? "Complete the venue address before publishing this taxable product."
+        : "Complete the organization tax address before publishing a taxable product.",
+    );
+  }
+  if (
+    item.type === "plan" &&
+    item.subtype === "membership" &&
+    item.allowCard &&
+    (!prices.some((price) => price.paymentKind === "card") ||
+      prices
+        .filter((price) => price.paymentKind === "card")
+        .some(
+          (price) =>
+            price.recurringInterval !== "month" &&
+            price.recurringInterval !== "year",
+        ))
+  ) {
+    throw new Error(
+      "Every card price on a membership must bill monthly or annually.",
+    );
+  }
+  if (
+    item.type === "plan" &&
+    item.subtype === "credit-pack" &&
+    !entitlements.some(
+      (entitlement) =>
+        entitlement.kind === "credit-grant" && (entitlement.quantity ?? 0) > 0,
+    )
+  ) {
+    throw new Error("Set how many organization credits this pack grants.");
+  }
+  if (
+    item.type === "plan" &&
+    item.subtype === "bundle" &&
+    entitlements.filter(
+      (entitlement) =>
+        entitlement.kind === "included-item" &&
+        Boolean(entitlement.targetCatalogItemId),
+    ).length < 2
+  ) {
+    throw new Error("Choose at least two included offers for this bundle.");
+  }
+}
+
 export async function setCatalogItemStatus(input: {
   readonly actor: ApiActor;
   readonly catalogItemId: string;
@@ -5380,13 +5530,7 @@ export async function setCatalogItemStatus(input: {
   }
 
   if (input.status === "active") {
-    if (
-      (item.membershipRequired || item.visibility === "members") &&
-      !(item.type === "plan" && item.subtype === "membership")
-    ) {
-      await requireActiveMembershipOffer(organizationId);
-    }
-    const [variants, prices, entitlements] = await Promise.all([
+    const [variants, prices] = await Promise.all([
       database
         .select()
         .from(catalogVariants)
@@ -5405,100 +5549,16 @@ export async function setCatalogItemStatus(input: {
             eq(catalogPrices.active, true),
           ),
         ),
-      database
-        .select()
-        .from(catalogEntitlements)
-        .where(eq(catalogEntitlements.planCatalogItemId, item.id)),
     ]);
-    if (item.type === "good" && item.configuration.saleEnabled === false) {
-      throw new Error(
-        "Turn on sales and set a customer price before publishing this inventory item.",
-      );
-    }
-    if (variants.length === 0 || prices.length === 0) {
-      throw new Error("Add an active variant and price before publishing.");
-    }
-    if (
-      item.allowCard &&
-      // A demo club's card checkouts are simulated.
-      !organization.demoKind &&
-      (!organization.stripeAccountId || !organization.stripeChargesEnabled)
-    ) {
-      throw new Error(
-        "Finish payment setup before publishing a product that accepts cards.",
-      );
-    }
-    const configuredVenueId =
-      typeof item.configuration.venueId === "string"
-        ? item.configuration.venueId
-        : undefined;
-    const taxVenue = configuredVenueId
-      ? await database.query.venues.findFirst({
-          where: and(
-            eq(venues.id, configuredVenueId),
-            eq(venues.organizationId, organizationId),
-          ),
-        })
-      : undefined;
-    if (item.configuration.deliveryMode === "venue" && !taxVenue) {
-      throw new Error(
-        "Choose an active organization venue before publishing this in-person product.",
-      );
-    }
-    const taxableLocation = taxVenue ?? organization;
-    if (
-      item.taxable &&
-      (!taxableLocation.addressLine1 ||
-        !taxableLocation.locality ||
-        !taxableLocation.administrativeArea ||
-        !taxableLocation.postalCode)
-    ) {
-      throw new Error(
-        taxVenue
-          ? "Complete the venue address before publishing this taxable product."
-          : "Complete the organization tax address before publishing a taxable product.",
-      );
-    }
-    if (
-      item.type === "plan" &&
-      item.subtype === "membership" &&
-      item.allowCard &&
-      (!prices.some((price) => price.paymentKind === "card") ||
-        prices
-          .filter((price) => price.paymentKind === "card")
-          .some(
-            (price) =>
-              price.recurringInterval !== "month" &&
-              price.recurringInterval !== "year",
-          ))
-    ) {
-      throw new Error(
-        "Every card price on a membership must bill monthly or annually.",
-      );
-    }
-    if (
-      item.type === "plan" &&
-      item.subtype === "credit-pack" &&
-      !entitlements.some(
-        (entitlement) =>
-          entitlement.kind === "credit-grant" &&
-          (entitlement.quantity ?? 0) > 0,
-      )
-    ) {
-      throw new Error("Set how many organization credits this pack grants.");
-    }
-    if (
-      item.type === "plan" &&
-      item.subtype === "bundle" &&
-      entitlements.filter(
-        (entitlement) =>
-          entitlement.kind === "included-item" &&
-          Boolean(entitlement.targetCatalogItemId),
-      ).length < 2
-    ) {
-      throw new Error("Choose at least two included offers for this bundle.");
-    }
-    if (item.allowCard) {
+    await assertCatalogItemCanBeOnSale({
+      organization,
+      itemId: item.id,
+      item,
+      activeVariantCount: variants.length,
+      prices,
+      cardSetupRequired: !item.publishedAt,
+    });
+    if (item.allowCard && clubTakesCards(organization)) {
       await ensureCatalogStripeResources({
         organizationId,
         item,

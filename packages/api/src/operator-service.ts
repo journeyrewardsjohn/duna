@@ -61,6 +61,7 @@ import {
   saveFromLegacyEditor,
 } from "./services/team-availability";
 import { stableHash } from "./canonical";
+import { isClubCoach } from "./coaching-staff";
 import {
   canWriteMoney,
   copyLegacyCompensation,
@@ -1699,12 +1700,15 @@ export async function loadOperatorWorkspace(
       staffProfileRows.map((row) => row.profile),
     ),
     database
-      .select({ personId: organizationMemberships.personId })
+      .select({
+        personId: organizationMemberships.personId,
+        role: organizationMemberships.role,
+      })
       .from(organizationMemberships)
       .where(
         and(
           eq(organizationMemberships.organizationId, organizationId),
-          eq(organizationMemberships.role, "owner"),
+          inArray(organizationMemberships.role, ["owner", "coach"]),
           eq(organizationMemberships.active, true),
         ),
       ),
@@ -1735,7 +1739,12 @@ export async function loadOperatorWorkspace(
           )
       : Promise.resolve([]),
   ]);
-  const activeOwnerPersonIds = new Set(ownerRows.map((row) => row.personId));
+  const activeOwnerPersonIds = new Set(
+    ownerRows.filter((row) => row.role === "owner").map((row) => row.personId),
+  );
+  const coachMemberPersonIds = new Set(
+    ownerRows.filter((row) => row.role === "coach").map((row) => row.personId),
+  );
   const guardianCounts = new Map<string, number>();
   const guardianPendingCounts = new Map<string, number>();
   for (const row of guardianRows) {
@@ -2280,6 +2289,10 @@ export async function loadOperatorWorkspace(
             : "private",
         role: role as OperatorWorkspace["staff"][number]["role"],
         isOwner: activeOwnerPersonIds.has(row.profile.personId),
+        coaches: isClubCoach(
+          row.profile.staffRole,
+          coachMemberPersonIds.has(row.profile.personId),
+        ),
         workerClassification: staffPayView.get(row.profile.id)!
           .workerClassification,
         compensationModel: staffPayView.get(row.profile.id)!.compensationModel,

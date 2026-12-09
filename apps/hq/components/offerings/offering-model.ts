@@ -775,15 +775,15 @@ export function publishChecklist(
     list.push({
       id: "coach",
       label: "A coach who can run it",
-      todo: "invite a coach",
+      todo: "choose who runs it",
       done: context.coachCount > 0,
       blocking: false,
-      href: hqHref("teamInvite"),
-      fixLabel: "Invite a coach",
+      href: hqHref("offeringPeople", { itemId: id }),
+      fixLabel: "Choose a coach",
       detail:
         context.coachCount > 0
           ? undefined
-          : "No coach is on your team yet, so players can't pick a time.",
+          : "Nobody is set to run it, so players can't pick a time. Choose a coach, or a director or manager who coaches.",
     });
   }
   if (
