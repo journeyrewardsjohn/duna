@@ -242,7 +242,7 @@ export function trainingCapabilities(): TrainingCapabilities {
 }
 
 /**
- * "Describe a drill" here: its procedure, its kill switch and Duna's AI.
+ * The drill builder here: its procedure, its kill switch and Duna's AI.
  * `missing`: no procedure; `off`: switched off; `not-configured`: no AI.
  */
 export type DescribeState = "on" | "missing" | "off" | "not-configured";

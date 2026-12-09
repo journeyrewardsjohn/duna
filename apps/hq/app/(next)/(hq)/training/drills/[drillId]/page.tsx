@@ -11,7 +11,7 @@ import {
 } from "@/components/training/drill-actions";
 import { drillFacts, scopeLabels } from "@/components/training/drill-model";
 import { SceneSlot } from "@/components/training/scene-slot";
-import { tagsOf } from "@/components/training/scene-draft";
+import { tagsOf } from "@/components/training/scene-read";
 import {
   loadDrill,
   trainingCapabilities,

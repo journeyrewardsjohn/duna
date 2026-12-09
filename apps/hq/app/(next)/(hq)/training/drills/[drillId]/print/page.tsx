@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { drillFacts } from "@/components/training/drill-model";
 import { PrintButton } from "@/components/training/print-button";
-import { stepsOf } from "@/components/training/scene-draft";
+import { stepCountOf } from "@/components/training/scene-read";
 import {
   loadDrill,
   trainingContext,
@@ -36,7 +36,7 @@ export default async function DrillPrintPage({
   if (drill?.state === "not-found") notFound();
   const data = drill?.state === "ok" ? drill.data : undefined;
   const scene = data?.scene?.document;
-  const steps = scene ? stepsOf(scene).length : 0;
+  const steps = scene ? stepCountOf(scene) : 0;
   return (
     <TrainingScreen
       actions={

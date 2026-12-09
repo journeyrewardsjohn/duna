@@ -31,13 +31,20 @@ export {
   submitForReview,
 } from "./drills-service";
 export {
-  assumptionsFor,
-  type DescriptionReading,
-  demoInterpretation,
-  demoProposal,
-  describeDrill,
-  interpretDrill,
-  modelInputFor,
-  proposalFromDrill,
-  readDescription,
-} from "./describe";
+  buildDrill,
+  builtDrillFrom,
+  demoBuiltDrill,
+  designerInstructions,
+  DRILL_BUILD_MAX_REPAIRS,
+  type DrillDesign,
+  drillDesignSchema,
+  type DrillModel,
+  type DrillModelInput,
+  type DrillReading,
+  drillReadingSchema,
+  loadFrom,
+  markdownFor,
+  readerInstructions,
+  sceneFromDesign,
+} from "./build";
+export { createGatewayDrillModel, drillModelConfigured } from "./build-model";

@@ -1,7 +1,7 @@
 import { hqHref } from "@duna/core/hq-routes";
 import { redirect } from "next/navigation";
 
-/** The old advanced editor address: the drill editor draws on the court. */
+/** An old drill editor address: it opens the drill builder. */
 export default function AdvancedDrillEditorPage(): never {
   redirect(hqHref("trainingDrillCreate"));
 }

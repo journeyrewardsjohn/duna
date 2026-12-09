@@ -49,7 +49,7 @@ export function SceneProblem({
         <div className="td-scene__problem-body">
           <p className="td-scene__problem-title">This drawing has a problem</p>
           <p className="td-scene__problem-lead">
-            {`The drill can’t be drawn until ${shown.length === 1 ? "this is" : "these are"} fixed in the drill editor.`}
+            {`The drill can’t be drawn until ${shown.length === 1 ? "this is" : "these are"} fixed. Open the drill and tell Duna what to change.`}
           </p>
           <ul className="td-scene__problem-list">
             {shown.map((issue, index) => (

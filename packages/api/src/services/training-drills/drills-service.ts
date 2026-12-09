@@ -966,10 +966,15 @@ export async function saveVersion(
               derived.touchesPerRep !== undefined ||
               derived.jumpsPerRep !== undefined
             ) {
-              // Estimates from the scene: reps per drill ≈ one every 20 seconds of work.
+              // Estimates from the scene: the rep length the builder wrote
+              // (`meta.repSeconds`), or one rep every 20 seconds of work.
+              const repSeconds = Number(record(document.meta).repSeconds);
               const reps = Math.max(
                 1,
-                Math.round((input.durationMinutes * 60) / 20),
+                Math.round(
+                  (input.durationMinutes * 60) /
+                    (repSeconds >= 2 && repSeconds <= 240 ? repSeconds : 20),
+                ),
               );
               const touches = Math.round((derived.touchesPerRep ?? 0) * reps);
               await transaction
