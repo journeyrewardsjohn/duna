@@ -87,7 +87,15 @@ Conventions: Required-before-launch = RBL; Required-for-that-feature = RFF; Reco
 | Prod state              | Production has `AI_GATEWAY_API_KEY`. Missing in Production: `DUNA_AI_SESSION_SECRET` (falls back), all model selectors (code defaults apply).                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Hosting note            | Ask Duna runs "HQ + its Eve service, Node.js 24" (`.env.example`); the Vercel build Node version must match (inferred).                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
-### 1.6 OpenAI direct (Agents SDK, safety screening, LiveKit realtime)
+### 1.6 OpenAI direct (LiveKit realtime only)
+
+Since 9 December 2026 the messaging agents and youth-safety screening run through the AI Gateway
+(`DUNA_AI_MODEL`, `DUNA_SAFETY_MODEL`, default `openai/gpt-5.6-luna`), not `OPENAI_API_KEY`. Every
+model call resolves its credential, address, fallback models and `feature:` tag in
+`packages/core/src/ai-gateway.ts`; agents run only through `packages/api/src/ai-gateway.ts`. A
+message with a minor present is sent with the gateway's `zeroDataRetention` option on top of the
+attestation flag and parental consent. Optional: `AI_GATEWAY_FALLBACK_MODELS` (comma-separated ids,
+or `off`), `AI_GATEWAY_TAGS=off`.
 
 | Field      | Detail                                                                                                                                                                                                                         |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -406,7 +414,7 @@ Command: `vercel env ls production --scope suttonx --cwd <linked duna-web dir>` 
 ### AI Gateway / OpenAI
 
 30. [RBL] Confirm `AI_GATEWAY_API_KEY` (or OIDC) is set in `duna-hq` too, and set a spend budget in the Gateway.
-31. [RFF] Set `OPENAI_API_KEY` (messaging agents, safety, voice worker) and set `OPENAI_ZERO_DATA_RETENTION_CONFIRMED=true` only after OpenAI grants ZDR.
+31. [RFF] Set `OPENAI_API_KEY` for the voice worker only (messaging agents and safety screening use the AI Gateway) and set `OPENAI_ZERO_DATA_RETENTION_CONFIRMED=true` only after OpenAI grants ZDR.
 32. [REC] Verify `openai/gpt-4o-mini-transcribe` and `gpt_image_2` are valid in your Gateway/provider.
 
 ### Upstash / Cloudflare / Mux

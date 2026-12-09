@@ -3,14 +3,15 @@ import {
   SHARED_BOOKING_RULES_TITLE,
   sharedBookingRulesKnowledge,
 } from "@duna/core";
+import { Agent, setTracingDisabled, tool, user } from "@openai/agents";
 import {
-  Agent,
-  OpenAIProvider,
-  Runner,
-  setTracingDisabled,
-  tool,
-  user,
-} from "@openai/agents";
+  AI_GATEWAY_RESPONSES_URL,
+  aiGatewayBody,
+  AI_GATEWAY_TRANSCRIPTIONS_URL,
+  resolveAiGatewayCredential,
+  resolveAiGatewayCredentialSource,
+} from "@duna/core/ai-gateway";
+import { aiGatewayRunnerFor } from "./ai-gateway";
 import { redactMoney, redactMoneyMetrics } from "./money-visibility";
 import { z } from "zod";
 import type {
@@ -320,7 +321,6 @@ export interface MatchJournalSummaryResult {
 
 interface DunaAiRuntime {
   readonly credential: string;
-  readonly modelProvider: OpenAIProvider;
   readonly credentialSource: "api-key" | "oidc";
 }
 
@@ -454,43 +454,20 @@ interface WeatherSignal {
 export function resolveDunaAiGatewayCredentialSource(
   requestOidcToken?: string,
 ): "api-key" | "oidc" | undefined {
-  const oidc =
-    requestOidcToken?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
-  const apiKey =
-    process.env.VERCEL_AI_GATEWAY_API_KEY?.trim() ||
-    process.env.AI_GATEWAY_API_KEY?.trim();
-  // A scoped Gateway key is the durable production credential. Keep the
-  // request-scoped Vercel OIDC token as the zero-config fallback so a missing
-  // runtime header never disables local development or new deployments.
-  if (apiKey) return "api-key";
-  if (oidc) return "oidc";
-  return undefined;
+  return resolveAiGatewayCredentialSource(requestOidcToken);
 }
 
 export function resolveDunaAiGatewayCredential(
   requestOidcToken?: string,
 ): string | undefined {
-  return resolveDunaAiGatewayCredentialSource(requestOidcToken) === "oidc"
-    ? requestOidcToken?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim()
-    : process.env.VERCEL_AI_GATEWAY_API_KEY?.trim() ||
-        process.env.AI_GATEWAY_API_KEY?.trim();
+  return resolveAiGatewayCredential(requestOidcToken);
 }
 
 function dunaAiRuntime(requestOidcToken?: string): DunaAiRuntime | undefined {
-  const credentialSource =
-    resolveDunaAiGatewayCredentialSource(requestOidcToken);
-  const credential = resolveDunaAiGatewayCredential(requestOidcToken);
+  const credentialSource = resolveAiGatewayCredentialSource(requestOidcToken);
+  const credential = resolveAiGatewayCredential(requestOidcToken);
   if (!credentialSource || !credential) return undefined;
-  return {
-    credential,
-    credentialSource,
-    modelProvider: new OpenAIProvider({
-      apiKey: credential,
-      baseURL: "https://ai-gateway.vercel.sh/v1",
-      cacheResponsesWebSocketModels: false,
-      useResponses: true,
-    }),
-  };
+  return { credential, credentialSource };
 }
 
 export function hasDunaAiGatewayCredential(): boolean {
@@ -1812,7 +1789,7 @@ function providerErrorMessage(error: unknown): string {
   return error.message.replace(/\s+/g, " ").slice(0, 500);
 }
 
-const dunaAiGatewayResponsesUrl = "https://ai-gateway.vercel.sh/v1/responses";
+const dunaAiGatewayResponsesUrl = AI_GATEWAY_RESPONSES_URL;
 const retryableGatewayStatuses = new Set([
   408, 409, 425, 429, 500, 502, 503, 504,
 ]);
@@ -1869,37 +1846,39 @@ async function researchDunaQuestion(input: {
   const model = "openai/gpt-5.6-sol";
   const response = await fetchDunaAiGatewayWithRetry({
     credential: input.runtime.credential,
-    body: JSON.stringify({
-      model,
-      store: false,
-      ...(isKimiK3Model(model) ? {} : { reasoning: { effort: "high" } }),
-      max_output_tokens: 4_000,
-      max_tool_calls: 1,
-      tool_choice: "required",
-      tools: [{ type: "web_search", search_context_size: "high" }],
-      input: [
-        {
-          role: "system",
-          content: [
-            {
-              type: "input_text",
-              text: [
-                "Research the user's question as a rigorous, current research assistant.",
-                `The current time is ${input.now.toISOString()}.`,
-                "Lead with the direct answer. Prefer official primary sources, then strong corroborating sources.",
-                "Resolve name ambiguity, dates, conflicting claims, and second-order implications instead of stopping at the first plausible result.",
-                "Every time-sensitive claim must include a clickable Markdown source link. End with a short Sources list of the most important exact URLs.",
-                "If the answer cannot be verified, say exactly what remains unknown. Do not discuss Duna account data and do not propose or authorize actions.",
-              ].join("\n"),
-            },
-          ],
-        },
-        {
-          role: "user",
-          content: [{ type: "input_text", text: input.message }],
-        },
-      ],
-    }),
+    body: JSON.stringify(
+      aiGatewayBody("ask-duna-research", {
+        model,
+        store: false,
+        ...(isKimiK3Model(model) ? {} : { reasoning: { effort: "high" } }),
+        max_output_tokens: 4_000,
+        max_tool_calls: 1,
+        tool_choice: "required",
+        tools: [{ type: "web_search", search_context_size: "high" }],
+        input: [
+          {
+            role: "system",
+            content: [
+              {
+                type: "input_text",
+                text: [
+                  "Research the user's question as a rigorous, current research assistant.",
+                  `The current time is ${input.now.toISOString()}.`,
+                  "Lead with the direct answer. Prefer official primary sources, then strong corroborating sources.",
+                  "Resolve name ambiguity, dates, conflicting claims, and second-order implications instead of stopping at the first plausible result.",
+                  "Every time-sensitive claim must include a clickable Markdown source link. End with a short Sources list of the most important exact URLs.",
+                  "If the answer cannot be verified, say exactly what remains unknown. Do not discuss Duna account data and do not propose or authorize actions.",
+                ].join("\n"),
+              },
+            ],
+          },
+          {
+            role: "user",
+            content: [{ type: "input_text", text: input.message }],
+          },
+        ],
+      }),
+    ),
   });
   const payload = (await response.json()) as {
     error?: { message?: string };
@@ -2464,10 +2443,9 @@ export async function getDunaAiSuggestions(input: {
     ].join("\n"),
   });
   try {
-    const runner = new Runner({
-      modelProvider: runtime.modelProvider,
-      tracingDisabled: true,
-      traceIncludeSensitiveData: false,
+    const runner = aiGatewayRunnerFor(runtime.credential, {
+      feature: "ask-duna",
+      model: resolveDunaAiCopilotModel(),
     });
     const result = await runner.run(agent, JSON.stringify(snapshot), {
       maxTurns: 3,
@@ -2627,10 +2605,9 @@ export async function getDunaAiDashboardInsights(input: {
     ].join("\n"),
   });
   try {
-    const runner = new Runner({
-      modelProvider: runtime.modelProvider,
-      tracingDisabled: true,
-      traceIncludeSensitiveData: false,
+    const runner = aiGatewayRunnerFor(runtime.credential, {
+      feature: "ask-duna",
+      model: resolveDunaAiCopilotModel(),
     });
     const result = await runner.run(agent, JSON.stringify(snapshot), {
       maxTurns: 3,
@@ -3089,10 +3066,9 @@ export async function runDunaAiAgent(input: {
       ]
     : prompt;
   try {
-    const runner = new Runner({
-      modelProvider: runtime.modelProvider,
-      tracingDisabled: true,
-      traceIncludeSensitiveData: false,
+    const runner = aiGatewayRunnerFor(runtime.credential, {
+      feature: "ask-duna",
+      model: resolveDunaAiCopilotModel(),
     });
     const result = await runner.run(agent, agentInput, {
       maxTurns: researchRequested ? 8 : 6,
@@ -3178,10 +3154,9 @@ export async function summarizeMatchJournalFeedback(input: {
     ].join("\n"),
   });
   try {
-    const runner = new Runner({
-      modelProvider: runtime.modelProvider,
-      tracingDisabled: true,
-      traceIncludeSensitiveData: false,
+    const runner = aiGatewayRunnerFor(runtime.credential, {
+      feature: "ask-duna",
+      model: resolveDunaAiCopilotModel(),
     });
     const result = await runner.run(
       agent,
@@ -3241,7 +3216,7 @@ export async function transcribeDunaAiAudio(input: {
     "Beach volleyball and Duna product terminology. Preserve names, venues, ratings, sessions, and payment terms accurately.",
   );
   const response = await (input.fetchImpl ?? fetch)(
-    "https://ai-gateway.vercel.sh/v1/audio/transcriptions",
+    AI_GATEWAY_TRANSCRIPTIONS_URL,
     {
       method: "POST",
       headers: { Authorization: `Bearer ${credential}` },

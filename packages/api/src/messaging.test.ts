@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { canSendAt, enforceGuardianCopies } from "./messaging";
-import { canUseMinorAi, resolveDunaAiModel } from "./duna-ai-support";
+import { canUseMinorAi } from "./duna-ai-support";
 import {
   canUseOrganizationMessaging,
   hasActiveGuardianCoverage,
@@ -32,16 +32,6 @@ describe("messaging safety", () => {
         [{ personId: "coach-1" }, { personId: "director-1" }],
       ),
     ).toEqual(["player-1", "coach-1", "director-1"]);
-  });
-
-  it("qualifies OpenAI models only when routing through AI Gateway", () => {
-    expect(resolveDunaAiModel("gpt-5.6-luna", true)).toBe(
-      "openai/gpt-5.6-luna",
-    );
-    expect(resolveDunaAiModel("openai/gpt-5.6-luna", true)).toBe(
-      "openai/gpt-5.6-luna",
-    );
-    expect(resolveDunaAiModel("openai/gpt-5.6", false)).toBe("gpt-5.6");
   });
 
   it("adds every verified guardian at the server boundary", () => {

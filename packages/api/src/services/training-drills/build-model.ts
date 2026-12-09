@@ -4,9 +4,10 @@
  * travel only as a JSON data field in the user turn; the agents have no
  * tools and one turn; the schema is their only output.
  */
-import { Agent, OpenAIProvider, Runner } from "@openai/agents";
+import { Agent } from "@openai/agents";
+import { aiGatewayModelId } from "@duna/core/ai-gateway";
+import { createAiGatewayRunner } from "../../ai-gateway";
 import { resolveDunaAiGatewayCredential } from "../../duna-ai";
-import { resolveDunaAiModel } from "../../duna-ai-support";
 import { withProviderCall } from "../../observability";
 import {
   designerInstructions,
@@ -26,9 +27,8 @@ export function drillModelConfigured(): boolean {
 }
 
 function drillModelName(): string {
-  return resolveDunaAiModel(
+  return aiGatewayModelId(
     process.env.DUNA_TRAINING_MODEL?.trim() || "openai/gpt-5.6-sol",
-    true,
   );
 }
 
@@ -49,18 +49,11 @@ function message(task: string, input: DrillModelInput): string {
 
 /** The gateway-backed model. Throws when Duna's AI is not configured. */
 export function createGatewayDrillModel(): DrillModel {
-  const credential = resolveDunaAiGatewayCredential();
-  if (!credential) throw new Error("The AI gateway is not configured.");
-  const runner = new Runner({
-    modelProvider: new OpenAIProvider({
-      apiKey: credential,
-      baseURL: "https://ai-gateway.vercel.sh/v1",
-      useResponses: true,
-      cacheResponsesWebSocketModels: false,
-    }),
-    tracingDisabled: true,
-    traceIncludeSensitiveData: false,
+  const runner = createAiGatewayRunner({
+    feature: "drill-builder",
+    model: drillModelName(),
   });
+  if (!runner) throw new Error("The AI gateway is not configured.");
   const reader = new Agent({
     name: "Duna Drill Reader",
     model: drillModelName(),

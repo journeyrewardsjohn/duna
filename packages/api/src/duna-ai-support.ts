@@ -1,10 +1,9 @@
+import { Agent, setTracingDisabled, tool } from "@openai/agents";
 import {
-  Agent,
-  OpenAIProvider,
-  run,
-  setTracingDisabled,
-  tool,
-} from "@openai/agents";
+  aiGatewayModelId,
+  resolveAiGatewayCredential,
+} from "@duna/core/ai-gateway";
+import { createAiGatewayRunner } from "./ai-gateway";
 import {
   auditLog,
   conversationMessageAttachments,
@@ -136,51 +135,29 @@ function digest(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-interface DunaAiRuntime {
-  readonly gateway: boolean;
-  readonly modelProvider?: OpenAIProvider;
-}
-
-function dunaAiRuntime(): DunaAiRuntime | undefined {
-  if (process.env.OPENAI_API_KEY?.trim()) return { gateway: false };
-  const gatewayCredential =
-    process.env.AI_GATEWAY_API_KEY?.trim() ||
-    process.env.VERCEL_OIDC_TOKEN?.trim();
-  if (!gatewayCredential) return undefined;
-  return {
-    gateway: true,
-    modelProvider: new OpenAIProvider({
-      apiKey: gatewayCredential,
-      baseURL: "https://ai-gateway.vercel.sh/v1",
-      cacheResponsesWebSocketModels: false,
-      useResponses: true,
-    }),
-  };
-}
-
-export function resolveDunaAiModel(value: string, gateway: boolean): string {
-  if (gateway) return value.includes("/") ? value : `openai/${value}`;
-  return value.startsWith("openai/") ? value.slice("openai/".length) : value;
-}
-
-function supportModel(gateway = false): string {
-  return resolveDunaAiModel(
-    process.env.DUNA_AI_MODEL?.trim() ||
-      (gateway ? "openai/gpt-5.6-luna" : "gpt-5.6"),
-    gateway,
+function supportModel(): string {
+  return aiGatewayModelId(
+    process.env.DUNA_AI_MODEL?.trim() || "openai/gpt-5.6-luna",
   );
 }
 
-function safetyModel(gateway = false): string {
-  return resolveDunaAiModel(
-    process.env.DUNA_SAFETY_MODEL?.trim() || supportModel(gateway),
-    gateway,
+function safetyModel(): string {
+  return aiGatewayModelId(
+    process.env.DUNA_SAFETY_MODEL?.trim() || supportModel(),
   );
+}
+
+/** Every support and safety agent runs through the gateway, or not at all. */
+function supportRunner(
+  feature: string,
+  model: string,
+  zeroDataRetention = false,
+) {
+  return createAiGatewayRunner({ feature, model, zeroDataRetention });
 }
 
 function configuredSafetyModel(): string | undefined {
-  const runtime = dunaAiRuntime();
-  return runtime ? safetyModel(runtime.gateway) : undefined;
+  return resolveAiGatewayCredential() ? safetyModel() : undefined;
 }
 
 export function canUseMinorAi(input: {
@@ -438,7 +415,7 @@ export async function runDunaSupportAgent(input: {
       };
     }
   }
-  const runtime = dunaAiRuntime();
+  const runtime = supportRunner("member-support", supportModel());
   if (!runtime) {
     return {
       reply:
@@ -510,7 +487,7 @@ export async function runDunaSupportAgent(input: {
   });
   const agent = new Agent({
     name: "Duna Support",
-    model: supportModel(runtime.gateway),
+    model: supportModel(),
     instructions: [
       "You are Duna Support inside the Duna messaging product.",
       "Answer concisely, warmly, and directly using only verified tool data and the member's question.",
@@ -528,12 +505,9 @@ export async function runDunaSupportAgent(input: {
     ],
   });
   const runSupportAgent = () =>
-    run(agent, input.question, {
+    runtime.run(agent, input.question, {
       maxTurns: 8,
       stream: false,
-      ...(runtime.modelProvider
-        ? { modelProvider: runtime.modelProvider }
-        : {}),
     });
   let result: Awaited<ReturnType<typeof runSupportAgent>>;
   try {
@@ -542,7 +516,7 @@ export async function runDunaSupportAgent(input: {
     return {
       reply:
         "Duna Support has your message. A support person will take over because the AI connection is temporarily unavailable.",
-      model: supportModel(runtime.gateway),
+      model: supportModel(),
       toolsUsed: [...toolsUsed],
       handoff: true,
       handoffReason: "The AI provider did not complete the support response.",
@@ -555,7 +529,7 @@ export async function runDunaSupportAgent(input: {
   const handoff = /support person|human support|take over/i.test(reply);
   return {
     reply,
-    model: supportModel(runtime.gateway),
+    model: supportModel(),
     toolsUsed: [...toolsUsed],
     handoff,
     ...(handoff
@@ -711,7 +685,11 @@ async function screenWithDunaSafety(input: {
   readonly minorPresent: boolean;
   readonly minorParentalConsentComplete: boolean;
 }): Promise<SafetyDecision> {
-  const runtime = dunaAiRuntime();
+  const runtime = supportRunner(
+    "message-safety",
+    safetyModel(),
+    input.minorPresent,
+  );
   if (
     !runtime ||
     (input.minorPresent &&
@@ -733,7 +711,7 @@ async function screenWithDunaSafety(input: {
   }
   const agent = new Agent({
     name: "Duna SafeSport Message Screening",
-    model: safetyModel(runtime.gateway),
+    model: safetyModel(),
     outputType: safetyDecisionSchema,
     instructions: [
       "Screen a single Duna sports-platform message before it reaches a conversation containing a minor.",
@@ -746,7 +724,7 @@ async function screenWithDunaSafety(input: {
     ].join("\n"),
   });
   try {
-    const result = await run(
+    const result = await runtime.run(
       agent,
       JSON.stringify({
         recentConversation: input.recentConversation,
@@ -754,9 +732,6 @@ async function screenWithDunaSafety(input: {
       }),
       {
         maxTurns: 3,
-        ...(runtime.modelProvider
-          ? { modelProvider: runtime.modelProvider }
-          : {}),
       },
     );
     return safetyDecisionSchema.parse(result.finalOutput);
@@ -774,7 +749,7 @@ async function screenWithDunaSafety(input: {
 export async function screenPublicCommunityComment(
   body: string,
 ): Promise<CommunityModerationDecision> {
-  const runtime = dunaAiRuntime();
+  const runtime = supportRunner("comment-safety", safetyModel());
   if (!runtime) {
     return {
       decision: "review",
@@ -786,7 +761,7 @@ export async function screenPublicCommunityComment(
   }
   const agent = new Agent({
     name: "Duna Community Comment Screening",
-    model: safetyModel(runtime.gateway),
+    model: safetyModel(),
     outputType: safetyDecisionSchema,
     instructions: [
       "Screen one public comment on a beach-volleyball sports platform before publication.",
@@ -797,11 +772,8 @@ export async function screenPublicCommunityComment(
     ].join("\n"),
   });
   try {
-    const result = await run(agent, JSON.stringify({ comment: body }), {
+    const result = await runtime.run(agent, JSON.stringify({ comment: body }), {
       maxTurns: 2,
-      ...(runtime.modelProvider
-        ? { modelProvider: runtime.modelProvider }
-        : {}),
     });
     return safetyDecisionSchema.parse(result.finalOutput);
   } catch {

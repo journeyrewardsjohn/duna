@@ -1,7 +1,11 @@
+import {
+  AI_GATEWAY_RESPONSES_URL,
+  aiGatewayBody,
+  resolveAiGatewayCredential,
+} from "@duna/core/ai-gateway";
 import { z } from "zod";
 import type { TournamentStatistics } from "./tournament-analytics";
 
-const gatewayResponsesUrl = "https://ai-gateway.vercel.sh/v1/responses";
 const defaultModel = "openai/gpt-5.6-luna";
 
 const findingSchema = z.object({
@@ -107,60 +111,60 @@ export async function generateTournamentInsights(input: {
   readonly now?: Date;
   readonly fetchImpl?: typeof fetch;
 }): Promise<TournamentInsights | undefined> {
-  const credential =
-    process.env.AI_GATEWAY_API_KEY?.trim() ||
-    process.env.VERCEL_OIDC_TOKEN?.trim();
+  const credential = resolveAiGatewayCredential();
   if (!credential) return undefined;
   const model =
     process.env.AI_GATEWAY_TOURNAMENT_ANALYTICS_MODEL?.trim() || defaultModel;
-  const response = await (input.fetchImpl ?? fetch)(gatewayResponsesUrl, {
+  const response = await (input.fetchImpl ?? fetch)(AI_GATEWAY_RESPONSES_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${credential}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model,
-      store: false,
-      reasoning: { effort: "low" },
-      max_output_tokens: 1_800,
-      input: [
-        {
-          role: "system",
-          content: [
-            {
-              type: "input_text",
-              text: "You are Duna's beach-volleyball tournament analyst. Use only the supplied official aggregate statistics. Identify genuine standouts relative to this tournament field. Treat correlation as descriptive, never causal. Mention incomplete sample coverage when applicable. Never invent a stat, biography, tactical explanation, or result. Use concise, energetic language for knowledgeable fans.",
-            },
-          ],
+    body: JSON.stringify(
+      aiGatewayBody("tournament-insights", {
+        model,
+        store: false,
+        reasoning: { effort: "low" },
+        max_output_tokens: 1_800,
+        input: [
+          {
+            role: "system",
+            content: [
+              {
+                type: "input_text",
+                text: "You are Duna's beach-volleyball tournament analyst. Use only the supplied official aggregate statistics. Identify genuine standouts relative to this tournament field. Treat correlation as descriptive, never causal. Mention incomplete sample coverage when applicable. Never invent a stat, biography, tactical explanation, or result. Use concise, energetic language for knowledgeable fans.",
+              },
+            ],
+          },
+          {
+            role: "user",
+            content: [
+              {
+                type: "input_text",
+                text: JSON.stringify({
+                  eventName: input.eventName,
+                  coverage: input.statistics.coverage,
+                  averages: input.statistics.averages,
+                  standouts: input.statistics.standouts,
+                  correlation: input.statistics.correlations,
+                  topTeams: input.statistics.teams.slice(0, 12),
+                  topPlayers: input.statistics.players.slice(0, 16),
+                }),
+              },
+            ],
+          },
+        ],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "elite_tournament_insights",
+            strict: true,
+            schema: insightJsonSchema,
+          },
         },
-        {
-          role: "user",
-          content: [
-            {
-              type: "input_text",
-              text: JSON.stringify({
-                eventName: input.eventName,
-                coverage: input.statistics.coverage,
-                averages: input.statistics.averages,
-                standouts: input.statistics.standouts,
-                correlation: input.statistics.correlations,
-                topTeams: input.statistics.teams.slice(0, 12),
-                topPlayers: input.statistics.players.slice(0, 16),
-              }),
-            },
-          ],
-        },
-      ],
-      text: {
-        format: {
-          type: "json_schema",
-          name: "elite_tournament_insights",
-          strict: true,
-          schema: insightJsonSchema,
-        },
-      },
-    }),
+      }),
+    ),
   });
   if (!response.ok) {
     throw new Error(`Vercel AI Gateway returned HTTP ${response.status}.`);

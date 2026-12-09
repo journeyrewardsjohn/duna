@@ -11,9 +11,10 @@
  *   so even a model that obeyed a page could not add a fact the page does
  *   not state.
  */
-import { Agent, OpenAIProvider, Runner } from "@openai/agents";
+import { Agent } from "@openai/agents";
+import { aiGatewayModelId } from "@duna/core/ai-gateway";
+import { createAiGatewayRunner } from "../../ai-gateway";
 import { resolveDunaAiGatewayCredential } from "../../duna-ai";
-import { resolveDunaAiModel } from "../../duna-ai-support";
 import { withProviderCall } from "../../observability";
 import { providerStatus } from "../../provider-readiness";
 import {
@@ -52,11 +53,10 @@ export function isSetupModelConfigured(): boolean {
 }
 
 export function setupExtractionModel(): string {
-  return resolveDunaAiModel(
+  return aiGatewayModelId(
     process.env.DUNA_SETUP_MODEL?.trim() ||
       process.env.DUNA_AI_MODEL?.trim() ||
       "openai/gpt-5.6-luna",
-    true,
   );
 }
 
@@ -70,18 +70,11 @@ export function setupExtractionMessage(input: SetupExtractionInput): string {
 }
 
 export function createGatewaySetupExtractor(): SetupExtractor {
-  const credential = resolveDunaAiGatewayCredential();
-  if (!credential) throw new Error("The AI gateway is not configured.");
-  const runner = new Runner({
-    modelProvider: new OpenAIProvider({
-      apiKey: credential,
-      baseURL: "https://ai-gateway.vercel.sh/v1",
-      useResponses: true,
-      cacheResponsesWebSocketModels: false,
-    }),
-    tracingDisabled: true,
-    traceIncludeSensitiveData: false,
+  const runner = createAiGatewayRunner({
+    feature: "club-setup",
+    model: setupExtractionModel(),
   });
+  if (!runner) throw new Error("The AI gateway is not configured.");
   const agent = new Agent({
     name: "Duna Club Setup Reader",
     model: setupExtractionModel(),

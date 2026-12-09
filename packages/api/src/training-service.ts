@@ -1,9 +1,5 @@
-import {
-  Agent,
-  OpenAIProvider,
-  Runner,
-  setTracingDisabled,
-} from "@openai/agents";
+import { Agent, setTracingDisabled } from "@openai/agents";
+import { createAiGatewayRunner } from "./ai-gateway";
 import { Firecrawl } from "@mendable/firecrawl-js";
 import { demoOrganization } from "@duna/core/demo";
 import {
@@ -823,33 +819,14 @@ const aiAnimationDirectorSchema = z.object({
 });
 
 function trainingAiRuntime() {
-  const apiKey =
-    process.env.AI_GATEWAY_API_KEY?.trim() ||
-    process.env.VERCEL_OIDC_TOKEN?.trim();
-  if (!apiKey) return undefined;
+  const model = process.env.DUNA_TRAINING_MODEL?.trim() || "openai/gpt-5.6-sol";
+  const runner = createAiGatewayRunner({ feature: "training", model });
+  if (!runner) return undefined;
   return {
-    modelProvider: new OpenAIProvider({
-      apiKey,
-      baseURL: "https://ai-gateway.vercel.sh/v1",
-      cacheResponsesWebSocketModels: false,
-      useResponses: true,
-    }),
-    model: process.env.DUNA_TRAINING_MODEL?.trim() || "openai/gpt-5.6-sol",
+    runner,
+    model,
     imageModel: process.env.DUNA_TRAINING_IMAGE_MODEL?.trim() || "gpt_image_2",
   };
-}
-
-/**
- * String model names resolve through the Runner's provider. A provider passed
- * to a single `run()` call is ignored by the SDK, which then looks for an
- * OpenAI key and fails with "Missing credentials".
- */
-function gatewayRunner(runtime: { modelProvider: OpenAIProvider }): Runner {
-  return new Runner({
-    modelProvider: runtime.modelProvider,
-    tracingDisabled: true,
-    traceIncludeSensitiveData: false,
-  });
 }
 
 const aiTournamentImportSchema = z.object({
@@ -912,7 +889,7 @@ export async function importTrainingTournamentDetails(
       "Keep summary factual, coach-useful, and below 160 words. Do not copy long passages or marketing language.",
     ].join("\n"),
   });
-  const result = await gatewayRunner(runtime).run(
+  const result = await runtime.runner.run(
     agent,
     JSON.stringify({
       name: input.name,
@@ -971,11 +948,9 @@ async function methodologistDraft(
       "Do not copy named third-party drills or source language. Produce original Duna coaching content.",
     ].join("\n"),
   });
-  const result = await gatewayRunner(runtime).run(
-    agent,
-    JSON.stringify(input),
-    { maxTurns: 4 },
-  );
+  const result = await runtime.runner.run(agent, JSON.stringify(input), {
+    maxTurns: 4,
+  });
   const generated = aiDrillDraftSchema.parse(result.finalOutput);
   const estimate = estimateTrainingContacts({
     durationMinutes: input.durationMinutes,
@@ -1052,7 +1027,7 @@ export async function draftTrainingDrill(
       ].join("\n"),
     });
     try {
-      const animationResult = await gatewayRunner(runtime).run(
+      const animationResult = await runtime.runner.run(
         animationAgent,
         JSON.stringify({
           renderModel: runtime.imageModel,
@@ -1324,11 +1299,9 @@ export async function draftTrainingProgram(
     ].join("\n"),
   });
   try {
-    const result = await gatewayRunner(runtime).run(
-      agent,
-      JSON.stringify(input),
-      { maxTurns: 4 },
-    );
+    const result = await runtime.runner.run(agent, JSON.stringify(input), {
+      maxTurns: 4,
+    });
     const generated = aiProgramStrategySchema.parse(result.finalOutput);
     const phaseCount = generated.phases.length;
     const occurrences = fallback.occurrences.map((occurrence, index) => {
