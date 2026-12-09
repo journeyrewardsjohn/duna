@@ -421,8 +421,9 @@ export interface PriceChange {
 
 /**
  * Changes what an offering costs, its options or its photos. The catalog
- * saves these as a new version, which is a draft; when the offering was
- * live, the person confirmed keeping it live, so it is published again.
+ * saves these as a new version. A draft stays a draft; a live offering stays
+ * on sale, and a change that breaks a publishing rule is refused with the
+ * reason instead of taking it off sale.
  */
 export async function savePriceAction(input: {
   readonly itemId: string;
@@ -510,7 +511,9 @@ export async function savePriceAction(input: {
       confirmed: true,
       idempotencyKey: uuid(input.idempotencyKey),
     });
-    if (wasLive) {
+    // The catalog keeps a live offering on sale through the edit; this only
+    // runs against an older API that saved it as a draft.
+    if (wasLive && saved.status !== "active") {
       await caller.operator.setCatalogItemStatus({
         catalogItemId: item.id,
         status: "active",

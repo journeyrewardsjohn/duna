@@ -5607,6 +5607,11 @@ export const operatorStaffProfileSchema = z.object({
   profileVisibility: z.enum(["public", "members", "private"]),
   role: z.enum(["coach", "director", "manager", "front-desk", "accountant"]),
   isOwner: z.boolean(),
+  /**
+   * One of the club's coaches: the coach role, or a Director or Manager who
+   * also coaches (an active coach membership). Absent on older payloads.
+   */
+  coaches: z.boolean().optional(),
   workerClassification: z.enum(["not-set", "1099-contractor", "w2-employee"]),
   compensationModel: z.enum([
     "not-set",

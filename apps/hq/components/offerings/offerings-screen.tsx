@@ -16,7 +16,8 @@ import { PageHeader } from "../shell/page-header";
 import { ShellPage } from "../shell/shell-context";
 import { renderLink } from "../money/money-link";
 import {
-  activeCoaches,
+  coachCountFor,
+  lessonStaff,
   loadCatalog,
   loadDefaults,
   loadOffering,
@@ -207,8 +208,10 @@ export async function loadOfferingPage(itemId: string): Promise<
       ? { rules: defaults.data.rules, appliesTo: defaults.data.appliesTo }
       : undefined;
   const rule = offeringRule(item, clubDefaults);
-  const coachCount =
-    workspace.state === "ok" ? activeCoaches(workspace.data).length : 0;
+  const coachCount = coachCountFor(
+    item.configuration,
+    workspace.state === "ok" ? lessonStaff(workspace.data) : [],
+  );
   const hasActiveMembership =
     catalog.state === "ok" &&
     catalog.data.some(
