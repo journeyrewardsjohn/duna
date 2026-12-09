@@ -53,6 +53,8 @@ const contracts: readonly SurfaceContract[] = [
 const ignoredDirectories = new Set([
   ".expo",
   ".next",
+  ".output",
+  ".vercel",
   ".turbo",
   "build",
   "dist",
