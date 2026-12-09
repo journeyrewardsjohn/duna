@@ -286,13 +286,14 @@ export function TourPicker({
               key={group.title}
               style={{ gap: tokens.space["2"] }}
             >
-              <Numerals
-                family="mono"
-                style={[styles.groupTitle, { color: colors["text-2"] }]}
-                variant="code"
+              <Text
+                accessibilityRole="header"
+                style={{ color: colors["text-2"] }}
+                variant="phone-meta"
+                weight={600}
               >
-                {group.title.toUpperCase()}
-              </Numerals>
+                {group.title}
+              </Text>
               {group.rows.map((row) => {
                 const picked = row.choices.some((choice) =>
                   selected.includes(choice.tourId),
@@ -310,7 +311,7 @@ export function TourPicker({
                       ]}
                     >
                       <Numerals
-                        family="mono"
+                        family="ui"
                         style={{ color: colors["text-2"] }}
                         variant="code"
                         weight={600}
@@ -804,7 +805,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 4,
   },
-  groupTitle: { letterSpacing: 0.8 },
   example: { opacity: 0.55 },
   exampleLabel: {
     paddingHorizontal: 8,

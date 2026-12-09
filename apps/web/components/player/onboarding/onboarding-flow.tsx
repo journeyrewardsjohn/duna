@@ -1019,7 +1019,11 @@ function TourPicker({
         ]}
         value={discipline}
       />
-      <p aria-live="polite" className="ro-tours__summary">
+      <p
+        aria-live="polite"
+        className="ro-tours__summary"
+        data-count={summary ? "" : undefined}
+      >
         {summary ?? "Choose any that apply."}
       </p>
       <PaneTransition

@@ -216,9 +216,10 @@ export function YearsRuler({
                 />
                 {year % 10 === 0 ? (
                   <Numerals
-                    family="mono"
+                    family="ui"
                     style={[styles.tickLabel, { color: colors["text-2"] }]}
                     variant="code"
+                    weight={600}
                   >
                     {year === max ? `${max}+` : String(year)}
                   </Numerals>
@@ -309,7 +310,7 @@ export function RatingCard({
           </Text>
           <Numerals
             accessibilityLabel={`Starting range ${words}`}
-            family="mono"
+            family="ui"
             style={{ color: colors.text }}
             variant="figure"
             weight={600}

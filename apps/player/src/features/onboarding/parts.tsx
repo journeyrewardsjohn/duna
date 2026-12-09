@@ -228,7 +228,7 @@ export function MeshHero({
         {figure ? (
           <Numerals
             accessibilityLabel={figureLabel}
-            family="mono"
+            family="ui"
             style={{ color: colors["on-sf"], fontSize: 44, lineHeight: 52 }}
             variant="figure-xl"
             weight={600}

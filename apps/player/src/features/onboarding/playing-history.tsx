@@ -323,7 +323,7 @@ export function usePlayingHistoryStep({
                   <Icon color={tokens.brand.dune} name="medal" size="nav" />
                   <View style={styles.fill}>
                     <Numerals
-                      family="mono"
+                      family="ui"
                       style={{
                         color: colors["on-sf"],
                         fontSize: 40,

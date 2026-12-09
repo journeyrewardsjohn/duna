@@ -194,16 +194,14 @@
       color: var(--td-on-sf);
       font-family: var(--td-font-numeric);
       font-size: 56px;
-      font-weight: 500;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
       line-height: 1;
 
       .ro-range__figure {
         display: inline-flex;
         gap: 0.12em;
-        font-family: var(--td-font-mono);
-        font-size: 44px;
+        font-size: 48px;
       }
     }
 
@@ -477,9 +475,10 @@
     .ro-slider__scale {
       position: relative;
       block-size: 1rem;
-      color: var(--td-text-3);
-      font-family: var(--td-font-mono);
+      color: var(--td-text-2);
+      font-family: var(--td-font-numeric);
       font-size: 12px;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
 
       span {
@@ -526,20 +525,16 @@
 
     .ro-results {
       display: grid;
+      gap: var(--td-space-2);
       margin: 0;
       padding: 0;
-      overflow: hidden;
-      border-radius: var(--td-radius-card);
-      background: var(--td-surface-raised);
-      box-shadow: inset 0 0 0 1px var(--td-line);
       list-style: none;
-
-      li:not(:last-child) {
-        box-shadow: inset 0 -1px 0 var(--td-line);
-      }
     }
 
     .ro-result {
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface-raised);
+      box-shadow: inset 0 0 0 1px var(--td-line);
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       column-gap: var(--td-space-3);
@@ -605,6 +600,12 @@
       margin: 0;
       color: var(--td-text-2);
       font: var(--td-type-meta);
+
+      &[data-count] {
+        color: var(--td-text);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
     }
 
     .ro-tours__groups {
@@ -620,36 +621,30 @@
     .ro-tours__title {
       margin: 0;
       color: var(--td-text-2);
-      font-family: var(--td-font-mono);
-      font-size: 12px;
-      font-weight: 500;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+      font: var(--td-type-meta);
+      font-weight: 600;
     }
 
+    /*
+     * Each tour is its own card with a small gap, so a picked one's ring is
+     * whole: drawn inside the card (an inset shadow), never an outline a
+     * neighbour or a clipping parent can cover, and no divider beside it.
+     */
     .ro-tours__rows {
       display: grid;
+      gap: var(--td-space-2);
       margin: 0;
       padding: 0;
-      overflow: hidden;
-      border-radius: var(--td-radius-card);
-      background: var(--td-surface-raised);
-      box-shadow: inset 0 0 0 1px var(--td-line);
       list-style: none;
     }
 
     .ro-tour {
-      position: relative;
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface-raised);
+      box-shadow: inset 0 0 0 1px var(--td-line);
 
-      &:not(:last-child) {
-        box-shadow: inset 0 -1px 0 var(--td-line);
-      }
-
-      /* Picked: the ink ring and the check. */
       &[data-picked] {
-        z-index: 1;
         box-shadow: inset 0 0 0 2px var(--td-text);
-        border-radius: var(--td-radius-field);
       }
     }
 
@@ -672,10 +667,11 @@
         cursor: pointer;
       }
 
+      border-radius: inherit;
+
       &:is(button):focus-visible {
         outline: none;
         box-shadow: inset 0 0 0 2px var(--td-focus-color);
-        border-radius: var(--td-radius-field);
       }
     }
 
@@ -687,10 +683,10 @@
       border-radius: var(--td-radius-sm);
       background: var(--td-surface-sunken);
       color: var(--td-text-2);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-numeric);
       font-size: 12px;
       font-weight: 600;
-      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
     }
 
     .ro-tour__words {
