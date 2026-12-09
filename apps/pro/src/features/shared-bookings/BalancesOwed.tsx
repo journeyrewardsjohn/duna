@@ -135,9 +135,7 @@ export function BalancesOwed() {
               </Text>
             </View>
             <View style={styles.end}>
-              <Numerals family="mono" variant="phone-body" weight={600}>
-                {row.amount}
-              </Numerals>
+              <Numerals variant="phone-body">{row.amount}</Numerals>
               <View style={[styles.row, { gap: tokens.space["1"] }]}>
                 <Icon
                   name={row.status.tone === "warning" ? "alert" : "success"}

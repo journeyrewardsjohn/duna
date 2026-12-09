@@ -250,9 +250,7 @@ function GameRow({
   const weekday = new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     timeZone: event.timezone,
-  })
-    .format(start)
-    .toUpperCase();
+  }).format(start);
   const day = new Intl.DateTimeFormat("en-US", {
     day: "numeric",
     timeZone: event.timezone,

@@ -339,7 +339,7 @@
 }
 
 .hosted__error {
-  font-family: var(--td-font-mono);
+  font-family: var(--td-font-ui);
   font-size: 0.8125rem;
   margin: 0;
   opacity: 0.72;

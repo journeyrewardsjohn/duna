@@ -61,7 +61,7 @@ export function CorrectionsSheet({
               <Text variant="phone-body" weight={600}>
                 {row.title}
               </Text>
-              <Text family="mono" tabular variant="phone-body">
+              <Text figure variant="phone-body">
                 {row.change}
               </Text>
               <Text variant="phone-body">{`Reason: ${row.reason}`}</Text>

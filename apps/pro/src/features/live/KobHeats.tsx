@@ -307,12 +307,7 @@ export function KobHeats({
                     <Text tone="text-2" variant="phone-meta">
                       {`${player.wins} wins`}
                     </Text>
-                    <Text
-                      family="mono"
-                      tabular
-                      variant="phone-body"
-                      weight={600}
-                    >
+                    <Text figure variant="phone-body">
                       {String(player.points)}
                     </Text>
                   </View>

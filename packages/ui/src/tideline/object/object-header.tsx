@@ -6,9 +6,9 @@ import { plainLink, type RenderObjectLink } from "./link";
 
 export interface ObjectHeaderFact {
   readonly label: string;
-  /** Numbers and money: pass them already formatted; they set in Geist Mono. */
+  /** Numbers and money: pass them already formatted; they set in Geist 600. */
   readonly value: ReactNode;
-  /** Sets the value in the mono numeral face. */
+  /** Sets the value as a figure: Geist 600, tabular. */
   readonly numeric?: boolean;
 }
 

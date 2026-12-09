@@ -12,7 +12,7 @@ export const TOAST_MAX_VISIBLE = 3;
 
 /** What `Toaster` reads from a toast's `data`. */
 export interface TidelineToastData {
-  /** Shown as "Reference: …" in Geist Mono, for support to find the log. */
+  /** Shown as "Reference: …" in Geist 600 tabular, for support to find the log. */
   reference?: string;
   /** Draws a line that empties over this many ms (the Undo window). */
   countdownMs?: number;

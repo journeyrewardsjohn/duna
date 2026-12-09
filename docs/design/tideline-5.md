@@ -49,7 +49,7 @@ These rules are the difference.
 | Board                                        | Shipped                                                   | Why                                                                           |
 | -------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Headline tracking -0.035em                   | -0.03em                                                   | The contract's floor (`tracking` guard)                                       |
-| Times, court numbers and scores in Jost      | Geist, tabular (Geist Mono for scores)                    | Contract R2: Jost never sets a numeral                                        |
+| Times, court numbers and scores in Jost      | Geist 600, tabular (no mono face since 2026-12-08)        | Contract R2: Jost never sets a numeral                                        |
 | Text at 11 to 11.5 px (court tiles, meta)    | 12 px (`micro`)                                           | The 12 px floor                                                               |
 | Fixed white floating controls in both themes | `float-fill` and `surface-raised`, which follow the theme | The system has a dark theme; the boards drew light only                       |
 | Jost Light (300) headline                    | `font-weight: 300` on `--td-font-brand`                   | Only Jost Medium ships today; the headline shows Medium until Light is loaded |
@@ -291,8 +291,8 @@ parts, and the remaining public pages take the same shell, ground and type.
 - Headlines are `SectionHeadline`; `PageHero`, `SectionHead` and `Split`
   (`components/site/page-parts.tsx`) no longer take a label. Jost loads as the variable face in
   `apps/web/app/fonts.ts`, so Light 300 is real on the web.
-- Numbers on these pages are Geist with tabular numerals (not Geist Mono), for the reason in
-  `website-performance.md` §9.
+- Numbers on these pages are Geist 600 with tabular numerals, as everywhere since the owner
+  removed Geist Mono on 2026-12-08 (`website-performance.md` §9 has the earlier reason).
 - The header's menu mark is drawn in `components/site/menu-glyph.tsx`; the icon set has no menu
   glyph yet.
 

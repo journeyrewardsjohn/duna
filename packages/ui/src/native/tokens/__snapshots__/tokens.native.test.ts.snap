@@ -136,8 +136,8 @@ exports[`native tokens (generated) > matches the snapshot of the values componen
       600,
       700,
     ],
-    "mono": [
-      400,
+    "figure": [
+      600,
     ],
     "numeric": [
       600,
@@ -836,9 +836,9 @@ exports[`native tokens (generated) > matches the snapshot of the values componen
       "lineHeight": 20,
     },
     "code": {
-      "family": "mono",
+      "family": "figure",
       "fontSize": 13,
-      "fontWeight": 400,
+      "fontWeight": 600,
       "letterSpacing": 0,
       "lineHeight": 18,
     },

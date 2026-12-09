@@ -653,7 +653,7 @@ export function buildDrawing(
     for (const side of court.half ? (["A"] as const) : (["A", "B"] as const)) {
       const sign = side === "A" ? -1 : 1;
       const text = `Side ${side}`;
-      const w = textWidth(text.toUpperCase(), smallText) + 8;
+      const w = textWidth(text, smallText) + 8;
       const candidates = [
         { x: 0, y: sign * (hl - 0.7) },
         { x: sign * -(hw - 1.1), y: sign * (hl - 0.6) },

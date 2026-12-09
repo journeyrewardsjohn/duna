@@ -249,6 +249,21 @@ everyday UI. Celebrations are the exception the owner asked for:
   it only from the HQ origin and its parent frame, and re-reads the page.
   Pages may be framed by HQ only while viewing as someone.
 
+## No Geist Mono (8 December)
+
+- **Geist Mono is removed from every surface.** "Geist 600 looks way better",
+  and the mono spacing looks off. Figures (ratings, scores, times, counts,
+  prices, court numbers, seeds, ranks) and codes (region codes, join codes,
+  order numbers, QR fallback codes) are Geist 600 with tabular figures and
+  normal tracking: `--td-font-figure` and `.td-figure` on web, `<Numerals>`
+  and `<Text figure>` on native.
+- **No tracked capitals.** Labels and eyebrows that were mono or tracked
+  uppercase are Geist 500 or 600 at their size, in sentence case, with normal
+  tracking. Jost is unchanged.
+- **The one exception** is literal developer-facing code (JSON and code in
+  Super Admin), set in the platform `ui-monospace`, never Geist Mono. The
+  design guard fails on any other mono family or tracked capitals.
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup

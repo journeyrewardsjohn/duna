@@ -29,8 +29,6 @@
       margin: 0;
       color: var(--td-text-3);
       font: var(--td-type-micro);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
     }
 
     .of-lead {

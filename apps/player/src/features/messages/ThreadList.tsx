@@ -505,7 +505,7 @@ export function NoticeBar({
           {notice.message}
         </Text>
         {notice.reference ? (
-          <Text family="mono" tone="text-2" variant="micro">
+          <Text figure tone="text-2" variant="micro">
             {`Reference ${notice.reference}`}
           </Text>
         ) : null}

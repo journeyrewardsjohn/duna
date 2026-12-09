@@ -196,7 +196,7 @@ function Readout({
       </View>
       <Diagram layout={layout} />
       {Object.entries(report).map(([key, value]) => (
-        <Text key={key} selectable style={styles.mono}>
+        <Text key={key} selectable style={styles.figure}>
           {`${key}: ${Array.isArray(value) ? value.join("\n  ") || "none" : String(value)}`}
         </Text>
       ))}
@@ -253,7 +253,7 @@ function DetailForm({
     >
       <Text style={styles.title}>{title}</Text>
       <Text
-        style={styles.mono}
+        style={styles.figure}
       >{`pane ${round(pane.width)}×${round(pane.height)}${pane.stacked ? " (stacked)" : ""}`}</Text>
       <Text style={styles.body}>
         Type a note, then open, half-open or close the Duo:
@@ -266,9 +266,9 @@ function DetailForm({
         testID="layout-lab-note"
         value={note}
       />
-      <Text style={styles.mono}>{`kept: "${note}"`}</Text>
+      <Text style={styles.figure}>{`kept: "${note}"`}</Text>
       <Text
-        style={styles.mono}
+        style={styles.figure}
       >{`mounted #${mount.index} at ${mount.at} (a remount would show a new number)`}</Text>
     </ScrollView>
   );
@@ -349,10 +349,10 @@ function Watching() {
     <View style={[styles.watch, { paddingTop: pane.insets.top }]}>
       <Text style={styles.score}>21 – 19</Text>
       <Text
-        style={styles.mono}
+        style={styles.figure}
       >{`running ${seconds}s (resets only on remount)`}</Text>
       <Text
-        style={styles.mono}
+        style={styles.figure}
       >{`${pane.id} ${round(pane.width)}×${round(pane.height)}`}</Text>
     </View>
   );
@@ -364,7 +364,7 @@ function Controls() {
   return (
     <View style={[styles.controls, { paddingBottom: pane.insets.bottom + 56 }]}>
       <Text
-        style={styles.mono}
+        style={styles.figure}
       >{`${pane.id} ${round(pane.width)}×${round(pane.height)} · points ${points}`}</Text>
       <View style={styles.row}>
         <Pressable
@@ -408,7 +408,9 @@ function SheetDemo({
       primary={
         <View style={[styles.detail, { paddingTop: layout.safeArea.top + 12 }]}>
           <Text style={styles.title}>Sheets</Text>
-          <Text style={styles.mono}>{`width class ${layout.widthClass}`}</Text>
+          <Text
+            style={styles.figure}
+          >{`width class ${layout.widthClass}`}</Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => setPanelOpen(true)}
@@ -456,7 +458,7 @@ function SheetBody({
     <View style={styles.detail}>
       <Text style={styles.title}>{label}</Text>
       <Text
-        style={styles.mono}
+        style={styles.figure}
       >{`sheet ${round(pane.width)}×${round(pane.height)}`}</Text>
       <Pressable
         accessibilityRole="button"
@@ -556,7 +558,12 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 22, fontWeight: "600", color: ink },
   body: { fontSize: 16, color: ink },
-  mono: { fontSize: 13, color: ink, fontFamily: "Menlo" },
+  figure: {
+    fontSize: 13,
+    color: ink,
+    fontFamily: "Geist-SemiBold",
+    fontVariant: ["tabular-nums"],
+  },
   button: {
     minHeight: 44,
     paddingHorizontal: 14,

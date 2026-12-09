@@ -502,7 +502,7 @@ export function ReportSheet({
                     The report didn't send. Try again.
                   </Text>
                   {phase.reference ? (
-                    <Text family="mono" tone="text-2" variant="micro">
+                    <Text figure tone="text-2" variant="micro">
                       {`Reference ${phase.reference}`}
                     </Text>
                   ) : null}

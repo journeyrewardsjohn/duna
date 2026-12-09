@@ -68,7 +68,7 @@ export const hq: SurfaceContract = {
         "dunaFontClassName",
       ],
       message:
-        "apps/hq/app/(next)/layout.tsx must load Jost, Geist and Geist Mono through the brand font module (app/fonts.ts)",
+        "apps/hq/app/(next)/layout.tsx must load Jost and Geist through the brand font module (app/fonts.ts)",
     },
     {
       kind: "includes",
@@ -142,15 +142,13 @@ export const hq: SurfaceContract = {
         "next/font/google",
         "Jost({",
         "Geist({",
-        "Geist_Mono({",
         '"--duna-font-brand"',
         '"--duna-font-ui"',
-        '"--duna-font-mono"',
         'weight: "500"',
         'display: "swap"',
       ],
       message:
-        "apps/hq/app/fonts.ts must expose Jost 500, Geist and Geist Mono as the --duna-font-* variables the Tideline font tokens read",
+        "apps/hq/app/fonts.ts must expose Jost 500 and Geist as the --duna-font-* variables the Tideline font tokens read",
     },
   ],
 };

@@ -77,8 +77,8 @@ describe("Tideline token pipeline", () => {
   it("every scope's font tokens keep the faces the app loaded", () => {
     // A nested .td (dark, live, hq zone) must not swap a next/font face for
     // a literal family name that next/font does not serve.
-    for (const family of ["ui", "display", "numeric", "brand", "mono"]) {
-      const loaded = family === "brand" || family === "mono" ? family : "ui";
+    for (const family of ["ui", "display", "numeric", "figure", "brand"]) {
+      const loaded = family === "brand" ? family : "ui";
       expect(css).toMatch(
         new RegExp(`--td-font-${family}:\\s*var\\(\\s*--duna-font-${loaded},`),
       );
@@ -95,8 +95,10 @@ describe("Tideline token pipeline", () => {
       /--td-font-brand:\s*var\(\s*--duna-font-brand,\s*"Jost"/,
     );
     expect(root).toMatch(
-      /--td-font-mono:\s*var\(\s*--duna-font-mono,\s*"Geist Mono"/,
+      /--td-font-figure:\s*var\(\s*--duna-font-ui,\s*"Geist"/,
     );
+    // Owner, 2026-12-08: no mono face anywhere.
+    expect(root).not.toMatch(/--td-font-mono|Geist Mono/);
     const declarations = root.match(/^\s+[a-z-]+(?=:)/gm) ?? [];
     expect(declarations.length).toBeGreaterThan(200);
     expect(declarations.every((name) => name.trim().startsWith("--td-"))).toBe(
@@ -566,13 +568,18 @@ describe("Tideline type, icons and motion", () => {
   it("sets the brand title in Jost Medium 500 and everything else in Geist", () => {
     const font = tidelineTokens.font;
     expect(font.brand).toMatch(/^"Jost", "Geist",/);
-    for (const family of ["ui", "display", "numeric"] as const) {
+    for (const family of ["ui", "display", "numeric", "figure"] as const) {
       expect(font[family]).toMatch(/^"Geist",/);
     }
-    expect(font.mono).toMatch(/^"Geist Mono",/);
+    // Figures and codes are Geist 600 tabular; there is no mono family.
+    expect(Object.keys(font)).not.toContain("mono");
+    expect(tidelineTokens.type.code).toMatchObject({
+      family: "figure",
+      fontWeight: 600,
+    });
     // Generic families stay a failure fallback only, at the end.
     for (const stack of Object.values(font)) {
-      expect(stack).toMatch(/(sans-serif|monospace)$/);
+      expect(stack).toMatch(/sans-serif$/);
       // No serif anywhere (contract R2): `serif` only as part of `sans-serif`.
       expect(stack.replaceAll("sans-serif", "")).not.toMatch(/serif/);
     }

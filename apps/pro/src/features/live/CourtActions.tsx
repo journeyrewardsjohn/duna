@@ -110,7 +110,7 @@ export function CourtDetail({
                     {side.team?.name ?? side.awaiting ?? "Bye"}
                   </Text>
                   {match.score?.sets.length ? (
-                    <Text family="mono" tabular variant="heading-20">
+                    <Text figure variant="heading-20">
                       {String(match.score.sets.at(-1)![index])}
                     </Text>
                   ) : null}

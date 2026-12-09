@@ -199,7 +199,7 @@ const typeRoles: Array<{
   {
     className: "td-code",
     role: "Code",
-    spec: "Geist Mono 400, 13/18",
+    spec: "Geist 600, tabular figures, 13/18",
     sample: "DUNA-7Q4K-2M",
   },
 ];

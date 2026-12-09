@@ -46,8 +46,6 @@
       margin: 0;
       color: var(--td-text-3);
       font: var(--td-type-micro);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
 
     .ev-num {
@@ -211,8 +209,6 @@
       gap: var(--td-space-2);
       color: var(--td-brand-solar);
       font: var(--td-type-label);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
 
     .ev-live__dot {
@@ -545,8 +541,6 @@
     .ev-table thead th {
       color: var(--td-text-3);
       font: var(--td-type-micro);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
 
     .ev-rounds {

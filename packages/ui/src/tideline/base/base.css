@@ -203,6 +203,18 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /*
+     * Figures: ratings, scores, times, counts, prices, court numbers, seeds,
+     * ranks and codes. Geist 600, tabular, normal tracking at the size the
+     * context sets. There is no mono face (owner, 2026-12-08).
+     */
+    .td-figure {
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: normal;
+    }
+
     /* ---------- Icon ---------- */
 
     /*
@@ -264,7 +276,8 @@
 
     .td-code {
       font: var(--td-type-code);
-      letter-spacing: 0;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: normal;
     }
 
     .td-icon--sm {

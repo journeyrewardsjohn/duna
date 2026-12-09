@@ -177,8 +177,6 @@
       border-block-start: 0;
       color: var(--td-text-3);
       font: var(--td-type-micro);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
 
     .lg-table tbody th {

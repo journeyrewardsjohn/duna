@@ -1,5 +1,11 @@
 > **Superseded by Tideline 4.1.1** (the Duna Design System, 27 November 2026): see [the contract](tideline-4.1.1/README.md). Kept for history and for behaviour the contract does not change.
 
+> **2026-12-08: owner removed Geist Mono; figures are Geist 600 tabular.**
+> Figures and codes are Geist 600 with tabular figures and normal tracking
+> (`--td-font-figure`, `.td-figure`, native `<Numerals>` / `<Text figure>`);
+> labels are Geist in sentence case, never tracked capitals. No mono face is
+> loaded anywhere. Current rules: [`../typography.md`](../typography.md).
+
 # Duna Font Usage Guide
 
 **Status:** authoritative for every Duna surface. This guide supersedes earlier

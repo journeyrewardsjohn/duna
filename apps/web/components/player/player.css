@@ -86,9 +86,7 @@
     .pp-eyebrow {
       margin: 0;
       color: var(--td-text-3);
-      font: 600 12px/16px var(--td-font-mono);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+      font: 600 12px/16px var(--td-font-ui);
     }
 
     .pp-back {
@@ -290,9 +288,7 @@
       padding-block: var(--td-space-1);
       background: var(--td-ground);
       color: var(--td-text-2);
-      font: 600 12px/16px var(--td-font-mono);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+      font: 600 12px/16px var(--td-font-ui);
     }
 
     .pp-list {
@@ -473,7 +469,8 @@
       height: 32px;
       place-items: center;
       border-radius: var(--td-radius-sm);
-      font: 600 13px/1 var(--td-font-mono);
+      font: 600 13px/1 var(--td-font-figure);
+      font-variant-numeric: tabular-nums;
     }
 
     .pp-formline__item--won {
@@ -534,7 +531,8 @@
     }
 
     .pp-result__score {
-      font: 500 15px/20px var(--td-font-mono);
+      font: 600 15px/20px var(--td-font-figure);
+      font-variant-numeric: tabular-nums;
     }
 
     .pp-result__state {

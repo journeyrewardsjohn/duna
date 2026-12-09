@@ -163,12 +163,7 @@ function Row({
       {row.score ? (
         <View style={styles.scoreBox}>
           {row.score.split(", ").map((value, index) => (
-            <NumberRoll
-              family="mono"
-              key={index}
-              value={value}
-              variant="heading-20"
-            />
+            <NumberRoll key={index} value={value} variant="heading-20" />
           ))}
         </View>
       ) : null}

@@ -55,12 +55,12 @@ export function Tideline({
   );
 }
 
-/** Geist (product UI and headings) and Geist Mono (codes), both OFL on Google Fonts. */
+/** Geist (product UI, headings, figures and codes), OFL on Google Fonts. */
 export const TIDELINE_FONT_HREF =
-  "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap";
+  "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap";
 
 /**
- * Loads the two Tideline families. Render it once on a page that uses
+ * Loads Geist, the Tideline UI family. Render it once on a page that uses
  * Tideline; React hoists the links into `<head>`.
  */
 export function TidelineFonts() {

@@ -184,10 +184,9 @@ export function PeopleList({ selectedId }: { readonly selectedId?: string }) {
                 {item.label}
               </Text>
               <Text
-                family="mono"
+                figure
                 maxFontSizeMultiplier={1.6}
                 numberOfLines={1}
-                tabular
                 tone={on ? "on-action" : "text-3"}
                 variant="phone-meta"
               >

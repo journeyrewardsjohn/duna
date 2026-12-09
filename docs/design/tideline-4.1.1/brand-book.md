@@ -107,12 +107,13 @@ live text uses `live-ink`.
 - One brand family: **Jost**, weight 500, tracking −0.015em, for marketing
   headlines and one title per screen. Never below 22 px. **Owner**: never on
   numerals; club monograms are set in Jost.
-- Everything else is **Geist**. Numbers, times, scores and ratings are Geist
-  600 with tabular figures, never Jost. Tideline 4.1.1 sets NetScore numerals in
-  Geist Mono tabular.
-- Codes and small uppercase labels are **Geist Mono**.
+- Everything else is **Geist**. Numbers, times, scores, ratings and codes are
+  Geist 600 with tabular figures and normal tracking, never Jost.
+- **Owner, 2026-12-08**: Geist Mono is removed ("Geist 600 looks way
+  better"). NetScore numerals and codes are Geist 600 tabular; small labels
+  are Geist 500 or 600 in sentence case, never tracked capitals.
 - **Owner**: no serif anywhere. The handoff boards use DM Sans and DM Mono as
-  stand-ins for Geist and Geist Mono; ship Geist.
+  stand-ins for Geist; ship Geist.
 
 ## 4. Rating ring
 
@@ -120,15 +121,15 @@ Replaces the single-arc ring wherever the Duna Rating is shown. Everything sits
 inside the inner band at every size. Geometry on a 220-unit square scaled to
 `size`:
 
-| Layer            | Spec                                                                                                                        |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Track            | Circle r 96, stroke 10, `surface-sunken`                                                                                    |
-| Progress arc     | Same circle, `action` (Dune in dark), starts at 12 o'clock, length = `progress`                                             |
-| Reliability band | Circle r 84, stroke 3, three equal segments with an 8-unit gap; Dune filled, track empty                                    |
-| Goal tick        | Line y 2 → 20 at 12 o'clock, stroke 2.5, `live` (Solar): the named exception (open)                                         |
-| Label            | "Duna Rating", Geist Mono uppercase, 0.042 × size, min 9 px (12 px repo floor applies to text: hide the label below 240 px) |
-| Number           | Geist 600 tabular, 0.235 × size, two decimals                                                                               |
-| Change chip      | 0.055 × size, min 10 px (repo floor 12 px); positive wash up, danger wash down                                              |
+| Layer            | Spec                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Track            | Circle r 96, stroke 10, `surface-sunken`                                                                                        |
+| Progress arc     | Same circle, `action` (Dune in dark), starts at 12 o'clock, length = `progress`                                                 |
+| Reliability band | Circle r 84, stroke 3, three equal segments with an 8-unit gap; Dune filled, track empty                                        |
+| Goal tick        | Line y 2 → 20 at 12 o'clock, stroke 2.5, `live` (Solar): the named exception (open)                                             |
+| Label            | "Duna Rating", Geist 500, sentence case, 0.042 × size, min 9 px (12 px repo floor applies to text: hide the label below 240 px) |
+| Number           | Geist 600 tabular, 0.235 × size, two decimals                                                                                   |
+| Change chip      | 0.055 × size, min 10 px (repo floor 12 px); positive wash up, danger wash down                                                  |
 
 | Size     | Shows                                           |
 | -------- | ----------------------------------------------- |
@@ -249,7 +250,7 @@ targets. Full list with props and canvases: [`components.md`](components.md).
 | #   | Decision                                                                                                                                                                                                                                                  |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Tideline stays the product system. Orange retired. Solar for live only. HQ white / cool neutral, white sidebar with hairline                                                                                                                              |
-| 2   | Jost Medium 500: marketing headlines and one title per screen, ≥22 px, never numerals. Geist and Geist Mono for everything else. No serif. Club monograms in Jost                                                                                         |
+| 2   | Jost Medium 500: marketing headlines and one title per screen, ≥22 px, never numerals. Geist for everything else (no mono face since 2026-12-08). No serif. Club monograms in Jost                                                                        |
 | 3   | Logo components are `DunaMark` / `DunaLogo`                                                                                                                                                                                                               |
 | 4   | Icons: 24 grid, 1.75 stroke, square ends; 14 / 16 / 20 / 24 px; brand mark ≤24 px in a control; chips contain their content                                                                                                                               |
 | 5   | Motion verbs Rise, Rally, Cross; nothing bounces                                                                                                                                                                                                          |

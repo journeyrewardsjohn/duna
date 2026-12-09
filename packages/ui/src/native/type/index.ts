@@ -1,4 +1,4 @@
-/** `@duna/ui/native/type`: Title (Jost), Text (Geist), Numerals (Geist Mono). */
+/** `@duna/ui/native/type`: Title (Jost), Text (Geist), Numerals (Geist 600 tabular). */
 export { Text, textStyleFor, type TextProps } from "./Text";
 export {
   TITLE_DEFAULT_SIZE,

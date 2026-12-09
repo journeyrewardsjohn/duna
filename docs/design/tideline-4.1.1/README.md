@@ -53,9 +53,10 @@ your assumptions in the PR.
   source and SVG assets.
 - R2. Fonts: Jost Medium 500 (tracking −0.015em) for marketing headlines and
   **one** title per screen; never below 22 px; never on a numeral (no digit in a
-  Jost string). Geist for everything else; Geist 600 tabular for numbers, times,
-  scores and ratings; Geist Mono for codes, small uppercase labels and NetScore
-  numerals. No serif anywhere. Satoshi, Fellix, Archivo, Instrument and DM Mono
+  Jost string). Geist for everything else; Geist 600 tabular (normal tracking) for
+  numbers, times, scores, ratings and codes; labels in Geist, sentence case,
+  never tracked capitals. No mono face: the owner removed Geist Mono on
+  2026-12-08 (`--td-font-figure`, `.td-figure`). No serif anywhere. Satoshi, Fellix, Archivo, Instrument and DM Mono
   are legacy: do not add new uses.
 - R3. Readability floors are unchanged: 12 px minimum text (tab labels
   included), 16 px inputs on phones, AA contrast (4.5:1 text, 3:1 graphics) in

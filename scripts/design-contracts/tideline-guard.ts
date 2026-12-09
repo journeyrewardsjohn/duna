@@ -62,6 +62,53 @@ const stripePattern = /\bStripe\b/;
 const stripeAllowedPath =
   /(?:^|[/_-])(?:pay|money|payout|stripe|billing|identity)/i;
 
+/**
+ * Owner, 2026-12-08: Geist Mono is removed from every Duna product. Figures
+ * and codes are Geist 600 tabular (`--td-font-figure`, `.td-figure`, native
+ * `<Numerals>` / `<Text figure>`).
+ */
+const monoFacePattern =
+  /Geist[\s_+-]?Mono|--(?:td-|duna-|duna-web-)?font-mono\b|\bfamily=\{?["']mono["']|fontFace\(\s*["']mono["']|family:\s*["']mono["']/i;
+/** A font family declaration naming a monospace face. */
+const monoFamilyPattern =
+  /(?:font-family|fontFamily|\bfont)\s*:[^;\n]*(?:\bmonospace\b|ui-monospace|\bMenlo\b|SF Mono|Consolas|Courier)/i;
+/**
+ * The one exception: literal developer-facing code (JSON and code in Super
+ * Admin) may use the platform `ui-monospace` stack, never Geist Mono.
+ */
+export const literalCodeMonospaceFiles: readonly string[] = [
+  "apps/hq/components/admin/admin-tools.css",
+];
+
+/**
+ * Repository-wide: no product source loads or names a mono face. Token
+ * sources are generated (their own tests pin the families) and test files
+ * may assert the absence.
+ */
+export function checkMonoFace(path: string, source: string): GuardFinding[] {
+  if (isTokenSource(path) || isTestFile(path)) return [];
+  const findings: GuardFinding[] = [];
+  const allowPlatformMonospace = literalCodeMonospaceFiles.includes(path);
+  source.split("\n").forEach((text, index) => {
+    if (monoFacePattern.test(text)) {
+      findings.push({
+        rule: "mono-face",
+        line: index + 1,
+        message:
+          "reaches for Geist Mono or the mono font token; figures and codes are Geist 600 tabular (--td-font-figure, .td-figure, <Numerals>, <Text figure>)",
+      });
+    } else if (!allowPlatformMonospace && monoFamilyPattern.test(text)) {
+      findings.push({
+        rule: "mono-face",
+        line: index + 1,
+        message:
+          "sets a monospace font family; only literal JSON and code in Super Admin may (literalCodeMonospaceFiles)",
+      });
+    }
+  });
+  return findings;
+}
+
 /** Token sources define Solar and the published tracking values. */
 export function isTokenSource(path: string) {
   return /(?:^|\/)(?:tokens?(?:\.[a-z]+)*\.(?:json|css|ts)|token-build\.ts|tokens\/)/i.test(
@@ -180,6 +227,36 @@ export function checkTidelineSource(
       const tracking = text.match(/letter-spacing:\s*(-?\d*\.?\d+)em/);
       if (tracking?.[1] && Number(tracking[1]) < -0.03) {
         add("tracking", index + 1, "tracks tighter than -0.030em");
+      }
+      const spaced = text.match(/letter-spacing:\s*(\d*\.?\d+)(?:em|px|rem)/);
+      if (spaced?.[1] && Number(spaced[1]) > 0) {
+        add(
+          "tracked-caps",
+          index + 1,
+          "tracks letters apart; labels and figures keep normal tracking (owner, 2026-12-08)",
+        );
+      }
+    }
+    if (!tokenSource && (isCss || isScript)) {
+      if (
+        /text-transform:\s*uppercase|textTransform:\s*["']uppercase["']/.test(
+          text,
+        )
+      ) {
+        add(
+          "tracked-caps",
+          index + 1,
+          "sets capitals; labels and eyebrows are Geist in sentence case (owner, 2026-12-08)",
+        );
+      }
+      const nativeSpaced =
+        isScript && text.match(/letterSpacing:\s*(\d*\.?\d+)/);
+      if (nativeSpaced && nativeSpaced[1] && Number(nativeSpaced[1]) > 0) {
+        add(
+          "tracked-caps",
+          index + 1,
+          "tracks letters apart; labels and figures keep normal tracking (owner, 2026-12-08)",
+        );
       }
     }
   });
@@ -358,6 +435,68 @@ export function selfTest(): string[] {
     "apps/player/src/features/home/Hero.tsx",
     'export const Hero = () => <PhotoWash src={a} alt=""><Glass>Tonight</Glass></PhotoWash>;',
     [],
+  );
+  expect(
+    "tracked eyebrow",
+    "packages/ui/src/tideline/a.css",
+    ".td-eyebrow { font: var(--td-type-micro); letter-spacing: 0.06em; text-transform: uppercase; }",
+    ["tracked-caps"],
+  );
+  expect(
+    "tracked native label",
+    "apps/player/src/features/home/Label.tsx",
+    'const styles = { label: { letterSpacing: 1.2, textTransform: "uppercase" } };',
+    ["tracked-caps"],
+  );
+  expect(
+    "sentence-case label",
+    "packages/ui/src/tideline/a.css",
+    ".td-eyebrow { font: var(--td-type-micro); letter-spacing: normal; }\n.td-title { letter-spacing: -0.02em; }",
+    [],
+  );
+  const mono = (label: string, path: string, source: string, count: number) => {
+    const found = checkMonoFace(path, source).length;
+    if (found !== count) {
+      failures.push(
+        `Tideline guard self-test "${label}": expected ${count} mono finding(s), got ${found}`,
+      );
+    }
+  };
+  mono(
+    "geist mono",
+    "apps/web/app/fonts.ts",
+    'import { Geist_Mono } from "next/font/google";\nconst a = { fontFamily: "Geist Mono, Geist" };',
+    2,
+  );
+  mono(
+    "mono token",
+    "apps/hq/components/x.css",
+    ".x { font-family: var(--td-font-mono); }\n.y { font: 600 12px/16px var(--duna-font-mono); }",
+    2,
+  );
+  mono(
+    "native mono",
+    "apps/pro/src/features/x.tsx",
+    '<Text family="mono" variant="micro">1</Text>\nconst f = fontFace("mono", 600);\nconst s = { fontFamily: "Menlo" };',
+    3,
+  );
+  mono(
+    "platform monospace outside the exception",
+    "apps/web/components/x.css",
+    ".x code { font-family: ui-monospace, monospace; }",
+    1,
+  );
+  mono(
+    "platform monospace for literal code",
+    "apps/hq/components/admin/admin-tools.css",
+    '.adm-mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }',
+    0,
+  );
+  mono(
+    "figures",
+    "apps/web/components/x.css",
+    ".x { font-family: var(--td-font-figure); font-weight: 600; font-variant-numeric: tabular-nums; }\n.dp-mono { width: 40px; }",
+    0,
   );
   expect(
     "clean",

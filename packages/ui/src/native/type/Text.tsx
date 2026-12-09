@@ -23,8 +23,14 @@ export interface TextProps extends NativeTextProps {
   readonly tabular?: boolean;
   /** Overrides the style's weight; resolved to a shipped face. */
   readonly weight?: FontWeight;
-  /** `mono` sets Geist Mono (codes, small uppercase labels). */
-  readonly family?: "ui" | "mono";
+  /**
+   * A figure or a code: Geist 600, tabular, normal tracking. Ratings,
+   * scores, times, counts, prices, court numbers, seeds, ranks, join codes
+   * and references. Labels stay plain Text in sentence case.
+   */
+  readonly figure?: boolean;
+  /** Geist, the only family Text sets (the mono face was removed 2026-12-08). */
+  readonly family?: "ui";
 }
 
 function weightOf(value: TextStyle["fontWeight"]): number | undefined {
@@ -40,7 +46,7 @@ export function textStyleFor(
   options: {
     readonly color: string;
     readonly weight?: number;
-    readonly family?: "ui" | "mono";
+    readonly figure?: boolean;
     readonly fontSize?: number;
     readonly lineHeight?: number;
     readonly tabular?: boolean;
@@ -53,26 +59,29 @@ export function textStyleFor(
     (fontSize === role.fontSize
       ? role.lineHeight
       : Math.round((fontSize * role.lineHeight) / role.fontSize));
-  const tracking = role.letterSpacing / role.fontSize;
+  const figure = options.figure || role.family === "figure";
+  // Figures and codes keep normal tracking (owner, 2026-12-08).
+  const tracking = figure ? 0 : role.letterSpacing / role.fontSize;
   return {
     color: options.color,
     fontFamily: fontFace(
-      options.family ?? role.family,
-      options.weight ?? role.fontWeight,
+      role.family,
+      options.weight ?? (options.figure ? 600 : role.fontWeight),
     ),
     // The face carries the weight; asking iOS for one too can synthesize.
     fontWeight: "normal",
     fontSize,
     lineHeight,
     letterSpacing: Math.round(fontSize * tracking * 1000) / 1000,
-    ...(options.tabular || role.family === "numeric"
+    ...(options.tabular || figure || role.family === "numeric"
       ? { fontVariant: ["tabular-nums"] as TextStyle["fontVariant"] }
       : {}),
   };
 }
 
 /**
- * Text in Geist (or Geist Mono), on the Tideline type scale, coloured by role.
+ * Text in Geist, on the Tideline type scale, coloured by role; `figure` sets
+ * Geist 600 tabular for numbers and codes.
  * It scales with Dynamic Type up to the role's cap and never renders below
  * the 12 pt floor.
  */
@@ -81,7 +90,10 @@ export function Text({
   tone = "text",
   tabular,
   weight,
-  family,
+  figure,
+  // Geist is the only family; the prop is accepted, never forwarded.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  family: _family,
   style,
   maxFontSizeMultiplier,
   ...props
@@ -98,7 +110,7 @@ export function Text({
   const resolved = textStyleFor(variant, {
     color: colors[tone],
     weight: weight ?? weightOf(flat.fontWeight),
-    family,
+    figure,
     fontSize: requested,
     lineHeight:
       typeof flat.lineHeight === "number" ? flat.lineHeight : undefined,

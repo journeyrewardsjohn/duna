@@ -301,7 +301,10 @@ Type: `--td-font-brand` is Jost (falling back to Geist until the Jost files
 load, work package F3), with `--td-type-brand-weight` 500,
 `--td-type-brand-tracking` -0.015em and `--td-type-brand-min` 22px. The
 `.td-display` role, the one title per screen, uses it; every other role is
-Geist (`--td-font-ui`), numerals Geist 600 tabular, codes Geist Mono.
+Geist (`--td-font-ui`). Figures and codes are Geist 600 tabular with normal
+tracking (`--td-font-figure`, the `.td-figure` utility, `--td-type-code`);
+labels are Geist in sentence case, never tracked capitals. There is no mono
+face (owner, 2026-12-08).
 
 ### Themes and zones
 

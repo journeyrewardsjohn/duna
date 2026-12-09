@@ -51,8 +51,8 @@ function Eyebrow({
   return (
     <View style={[styles.eyebrow, { gap: tokens.space["1"] }]}>
       <Icon name={icon} size="chip" tone="text-2" />
-      <Text family="mono" tone="text-2" variant="micro">
-        {label.toUpperCase()}
+      <Text tone="text-2" variant="micro">
+        {label}
       </Text>
     </View>
   );

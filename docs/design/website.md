@@ -298,8 +298,8 @@ prototype computes processing on what the player pays.
   height, never across a face.
 - Grid: 12 columns, 1,360 px cap, 32 px gutters (16 px phones). Hero 5:7. Tiles 7:5 / 5:7.
 - Type: Jost 500 display 64/68 (40/44 phones), section 44/50 (30/36 phones), never on numerals. Geist for
-  everything else (24/32, 20/28, 18/26, 16/24, 15/23 body, 13/18 meta). Geist Mono 600 for scores,
-  ratings, prices, times; uppercase mono labels 12/16 with 0.08em tracking. One Jost title per product
+  everything else (24/32, 20/28, 18/26, 16/24, 15/23 body, 13/18 meta). Geist 600 tabular for scores,
+  ratings, prices, times (no mono face since 2026-12-08); labels 12/16 in sentence case, normal tracking. One Jost title per product
   screen (flows); marketing sections may each have a Jost headline.
 - Light is the default ground (Salt); dark is a full theme (Night Court ground), and both are designed.
   Solar appears only on Live chips and the rating goal tick.
