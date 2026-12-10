@@ -1,0 +1,791 @@
+[
+  {
+    "id": "plus-4",
+    "discipline": "beach",
+    "skill": "game-like / side-out (first-ball sideout)",
+    "level": "intermediate-advanced",
+    "players": {
+      "min": 4,
+      "ideal": 8,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Play 2v2 on one court with a serving pair and a receiving pair. The receiving pair earns +1 for a first-ball side out and loses 2 for an ace or an unforced hit error. First pair to +4 wins, then the winner stays and the loser rotates off.",
+    "notes": [
+      "Rotation: 2-way: winner of the rally stays on and receives; loser rotates off and the waiting pair comes on to serve. 1-way: each pair gets a full round of siding out against the serving pair; the serving pair can keep serving after winning or rotate every point.",
+      "Scoring: Receiving team: +1 for a first-ball side out; if they win the rally without a first-ball side out, no point. An ace or an unforced hitting error costs the team 2 points. If the serving team wins the rally the teams swap roles. Blocked attacks carry no penalty. Missed serves are replaced with a bowl or toss. Goal: reach +4. Pairs usually get there in 4-8 minutes (a 1-way round is about 5)."
+    ],
+    "inspiredBy": {
+      "name": "Plus 4",
+      "source": "Smarter Volley",
+      "url": "https://smartervolley.substack.com/p/plus-4"
+    }
+  },
+  {
+    "id": "8-ball",
+    "discipline": "beach",
+    "skill": "serving and serve receive in a game",
+    "level": "intermediate",
+    "players": {
+      "min": 4,
+      "ideal": 8,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Two pairs play a game to 8 where every player serves exactly twice in a fixed order and serves each opponent once. Missed serves are replaced with an easy bowl so everyone gets a side-out chance. Play 4-4 tiebreaks with rock-paper-scissors and rotate pairs on when a game ends.",
+    "notes": [
+      "Rotation: Fixed serving order, not tied to who won: A serves twice, B twice, then the opposing pair's C and D twice each. Missed serves are replaced with a bowl or easy serve so every player still gets a side-out try.",
+      "Scoring: Game to 8 points. At 4-4 play a 1-point tiebreaker (rock-paper-scissors, closest-to-target roll, or a 2-touch no-attack rally). A round takes about 3-4 minutes.",
+      "With more players: About 4 pairs per court, or run a multi-court workup where winning pairs move up; round length keeps courts turning over together. 15-point sets are possible but leave more players sitting out."
+    ],
+    "inspiredBy": {
+      "name": "8 Ball",
+      "source": "Smarter Volley",
+      "url": "https://smartervolley.substack.com/p/8-ball"
+    }
+  },
+  {
+    "id": "aceball",
+    "discipline": "beach",
+    "skill": "serving / serve receive",
+    "level": "intermediate-advanced",
+    "players": {
+      "min": 4,
+      "ideal": 4,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Play 2v2 where only aces score. If the serving team wins a rally without an ace they keep serving but get no point; if the receivers win the rally they take over serve. Play to 2 aces for advanced pairs, more for juniors.",
+    "notes": [
+      "Rotation: Serving team keeps serve if it wins the rally. Receiving team earns the chance to serve for an ace when it wins the rally. Missed serves are replaced by a coach free ball or a controlled standing serve from the next server.",
+      "Scoring: Only aces score. Serving team aces: 1 point and keeps serve. Serving team wins without an ace: no point, keeps serve. Receiving team wins the rally: no point, but they now serve for an ace. Play to a set score; the page suggests 2 aces for advanced NCAA-level beach teams and about 4 per set for juniors.",
+      "With more players: Use multiple courts; games end at unpredictable times, and waiting teams are used to add pressure on passers."
+    ],
+    "inspiredBy": {
+      "name": "Aceball",
+      "source": "Smarter Volley",
+      "url": "https://smartervolley.substack.com/p/beach-week-betsi-flint"
+    }
+  },
+  {
+    "id": "doghouse-aceball",
+    "discipline": "beach",
+    "skill": "serving and serve receive, big groups on one court",
+    "level": "intermediate",
+    "players": {
+      "min": 6,
+      "ideal": 8,
+      "max": 8
+    },
+    "coachFeeds": false,
+    "description": "One side of the court is the doghouse. Serving pairs stay there until they ace someone, and then they swap into the receiving side. Pairs that get aced go to the doghouse and receivers who lose a rally rotate off for a waiting pair.",
+    "notes": [
+      "Set-up: One side is the doghouse (always serving) with up to 2 pairs; the other side is always receiving. Max 4 pairs (8 players) per court; extras go to the receiving side.",
+      "Rotation: A pair leaves the doghouse only by serving an ace, then moves to the receiving side. The pair that was aced goes into the doghouse. Optional scoring: receiving side wins the rally = point and keeps receiving; receiving side loses without being aced = comes off and a waiting pair steps on; receiving side aced = goes to the serving side; serving side wins = no point, serves again; serving side loses = comes off and a waiting pair serves.",
+      "Scoring: Optional: points are scored only on the receiving side. Otherwise the goal is to escape the doghouse with an ace."
+    ],
+    "inspiredBy": {
+      "name": "Doghouse Aceball",
+      "source": "Smarter Volley",
+      "url": "https://smartervolley.substack.com/p/beach-week-betsi-flint"
+    }
+  },
+  {
+    "id": "plus-three-minus-three",
+    "discipline": "beach",
+    "skill": "serve receive (passing accuracy) and serving",
+    "level": "beginner-intermediate",
+    "players": {
+      "min": 3,
+      "ideal": 3,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Three players: a server, a passer and a catcher at net. Server serves, passer passes to the catcher, who must reach it in one big step. Score +1 for a good pass or a missed serve, -1 for a bad pass or getting aced; first to 3 wins.",
+    "notes": [
+      "Set-up: Passer in a receiving position; catcher at middle of net about 6 ft off it; server behind the line directly across the net.",
+      "Scoring: +1 for a pass the catcher reaches within one big step; +1 for a service error; -1 for a bad pass; -1 for being aced. First to 3 wins (the source does not say who gets the +1 for a service error)."
+    ],
+    "inspiredBy": {
+      "name": "Plus Three, Minus Three",
+      "source": "Better at Beach",
+      "url": "https://www.betteratbeach.com/beach-volleyball-drills"
+    }
+  },
+  {
+    "id": "3-ball-transition",
+    "discipline": "beach",
+    "skill": "transition and side-out under pressure",
+    "level": "advanced",
+    "players": {
+      "min": null,
+      "ideal": null,
+      "max": null
+    },
+    "coachFeeds": null,
+    "description": "Play 3-ball sequences: one serve then two free balls, each played out. The pair that must side out on all three loses a point to the defense if the defense wins two of the three; one each-way is a wash. Play to 7.",
+    "notes": [
+      "Rotation: After three side outs the other team serves; sequence is serve, serving team receives a ball, original receiving team gets the final free ball.",
+      "Scoring: The offense (receives 2 of 3 balls) must side out all three to avoid giving up a point. If the defense wins 2 of the 3, the defense scores. If the defense wins 1 and offense 2, it is a wash. First to 7 total points wins."
+    ],
+    "inspiredBy": {
+      "name": "3-Ball Transition",
+      "source": "Volleyball 1on1 (Pedro Brazao)",
+      "url": "https://www.volleyball1on1.com/3-ball-transition-beach-volleyball-drill-3-for-offense-2-for-defense-to-score-with-pedro-brazao-2-videos/"
+    }
+  },
+  {
+    "id": "triangle-setting",
+    "discipline": "beach",
+    "skill": "setting",
+    "level": "beginner-intermediate",
+    "players": {
+      "min": 3,
+      "ideal": 3,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Three players on one side: a tosser at the net, a passer, and a setter. Tosser feeds the passer, passer sends it to the middle, setter sets back to the tosser. Rotate after 10 reps.",
+    "notes": [
+      "Set-up: All three on the same side. Player 1 at the net in front of Player 2, who stands in serve-receive position. Player 3 stands in the other passing position next to Player 2.",
+      "Rotation: Switch positions after 10 reps. Switch sides after everyone has set.",
+      "Scoring: None on the page."
+    ],
+    "inspiredBy": {
+      "name": "Triangle Setting",
+      "source": "Better at Beach",
+      "url": "https://www.betteratbeach.com/blog/every-drill-beach-volleyball-setting"
+    }
+  },
+  {
+    "id": "dig-stay-set-leave-hit-leave",
+    "discipline": "beach",
+    "skill": "transition (dig, set, hit) with continuous rotation",
+    "level": "intermediate",
+    "players": {
+      "min": 6,
+      "ideal": 6,
+      "max": 6
+    },
+    "coachFeeds": false,
+    "description": "Six players, two per side positions: hitter, setter, defender. Hitter hits to the opposite defender, the digger digs, the setter sets the opposite hitter and everyone rotates roles. Keep hits controlled so the rally keeps going.",
+    "notes": [
+      "Set-up: Six players in two groups of three, west and east. Each group has one hitter near the net, one setter and one defender.",
+      "Scoring: None."
+    ],
+    "inspiredBy": {
+      "name": "Dig-Stay, Set-Leave, Hit-Leave",
+      "source": "Better at Beach",
+      "url": "https://www.betteratbeach.com/blog/every-drill-beach-volleyball-setting"
+    }
+  },
+  {
+    "id": "hand-dig-set-set",
+    "discipline": "beach",
+    "skill": "defense (hand digging) and setting",
+    "level": "intermediate-advanced",
+    "players": {
+      "min": 3,
+      "ideal": 3,
+      "max": null
+    },
+    "coachFeeds": null,
+    "description": "A feeder snaps hard balls at the defender's hands, the defender digs, the partner sets them, and they set the feeder back. Repeat so the defender gets multiple touches and retreats to the defense diagonal.",
+    "notes": [
+      "Set-up: A feeder (coach or third player) hits hard balls diagonally at the defender; a partner stands as setter.",
+      "Rotation: Not stated.",
+      "Scoring: None. The page notes it is good for conditioning, agility and speed."
+    ],
+    "inspiredBy": {
+      "name": "Hand Dig, Set, Set",
+      "source": "Better at Beach",
+      "url": "https://www.betteratbeach.com/blog/every-drill-beach-volleyball-setting"
+    }
+  },
+  {
+    "id": "best-two-person-hitting-drill-scored-corners",
+    "discipline": "beach",
+    "skill": "attacking / shot accuracy",
+    "level": "intermediate-advanced",
+    "players": {
+      "min": 2,
+      "ideal": 2,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Two players hit at each other with scored targets: sharp shots in the front two-thirds are worth 2, deep corners 1, errors -1. Start each rally from a different net corner and widen or narrow the boundaries to adjust difficulty.",
+    "notes": [
+      "Set-up: Mark sideline boundaries with about 2 ft of hitting space and deep-corner targets ending two steps from the baseline. Each rally starts from a different net corner.",
+      "Scoring: Sharp swings in the front two-thirds earn 2 points; deep corners earn 1 point; hitting errors cost -1.",
+      "With fewer players: Designed for 2."
+    ],
+    "inspiredBy": {
+      "name": "Best Two-Person Hitting Drill (scored corners)",
+      "source": "Better at Beach",
+      "url": "https://www.betteratbeach.com/blog/drillsforspikingavolleyball"
+    }
+  },
+  {
+    "id": "short-court",
+    "discipline": "beach",
+    "skill": "warm-up, ball control",
+    "level": "beginner",
+    "players": {
+      "min": 2,
+      "ideal": 2,
+      "max": 4
+    },
+    "coachFeeds": false,
+    "description": "Pairs on either side of a net pass and set to themselves, then roll shot to each other. Count how many crossings you can keep up without the ball touching the sand.",
+    "notes": [
+      "Set-up: Pairs face each other across the net.",
+      "Rotation: Alternate over the net.",
+      "Scoring: Count consecutive crossings without the ball touching the ground.",
+      "With fewer players: With three players, the setter moves under the net to the side with the ball. With four it becomes a mini 2v2.",
+      "With more players: Groups of 3-4 when balls are scarce; four becomes a mini 2v2."
+    ],
+    "inspiredBy": {
+      "name": "Short Court",
+      "source": "USA Volleyball",
+      "url": "https://usavolleyball.org/resource/hosting-a-successful-beach-clinic/"
+    }
+  },
+  {
+    "id": "beach-games-play-with-wash-scoring-and-rotating-courts",
+    "discipline": "beach",
+    "skill": "game-like / competitive for clinics or big groups",
+    "level": "all levels",
+    "players": {
+      "min": 4,
+      "ideal": 8,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Run doubles games on one court per four players, 3-5 minutes each, with one ball per two players. At the call one team stays and the others rotate to the next court; tied scores are settled by a single extra serve. Add a wash or transition-scoring variant for more intensity.",
+    "notes": [
+      "Set-up: Doubles teams, one court for every four players.",
+      "Rotation: Each team plays 3-5 minutes. At the rotate call one team stays in a corner while the others rotate to the next court. Tied at rotate call = one more serve decides.",
+      "Scoring: Track match wins. If time allows the top two teams play a championship to 11 (tie = 3-point tiebreak). Wash scoring (page mentions only briefly): one team sits out and throws the second ball in.",
+      "With more players: Add courts and rotate winners/losers by corner system."
+    ],
+    "inspiredBy": {
+      "name": "Beach Games Play with Wash Scoring and Rotating Courts",
+      "source": "USA Volleyball",
+      "url": "https://usavolleyball.org/resource/hosting-a-successful-beach-clinic/"
+    }
+  },
+  {
+    "id": "two-touch-low-net-front-row-game",
+    "discipline": "beach",
+    "skill": "first-ball attack / net play",
+    "level": "beginner-intermediate",
+    "players": {
+      "min": 4,
+      "ideal": 4,
+      "max": null
+    },
+    "coachFeeds": true,
+    "description": "Lower the net and play 2v2 in the first 10 feet only. A coach tosses in balls and each team gets two touches to put the ball away. Play first-to-X points.",
+    "notes": [
+      "Set-up: Two teams face each other at the net; play is limited to the first 10 ft behind the net.",
+      "Scoring: Win the point (no other detail given)."
+    ],
+    "inspiredBy": {
+      "name": "Two-Touch Low Net Front Row Game",
+      "source": "Better at Beach",
+      "url": "https://www.betteratbeach.com/beach-volleyball-drills"
+    }
+  },
+  {
+    "id": "dig-set-look-hit-coach-on-one",
+    "discipline": "beach",
+    "skill": "defense to attack with vision",
+    "level": "advanced",
+    "players": {
+      "min": 2,
+      "ideal": 3,
+      "max": null
+    },
+    "coachFeeds": true,
+    "description": "A coach stands in as a setter and tosses a ball anywhere. The defender digs, passes and sets themselves, reads the coach's target and attacks it. Hitting a serving target earns a turn, and a point is scored for hitting the called target.",
+    "notes": [
+      "Set-up: A player must hit a serving target to earn a turn on defense. Defender starts in the shaded middle, between dead middle and diagonal from the hitter.",
+      "Rotation: The defender takes the hitter role after earning the turn.",
+      "Scoring: One point for hitting the target.",
+      "With fewer players: Min 2 plus coach.",
+      "With more players: Add more players per side, and play as close to a game as possible."
+    ],
+    "inspiredBy": {
+      "name": "Dig, Set, Look, Hit (Coach on One)",
+      "source": "Better at Beach",
+      "url": "https://www.betteratbeach.com/blog/drillsforspikingavolleyball"
+    }
+  },
+  {
+    "id": "two-zone-blocking-drill",
+    "discipline": "beach",
+    "skill": "blocking and attack options",
+    "level": "intermediate",
+    "players": {
+      "min": 4,
+      "ideal": 4,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Play 2v2 where the blocker commits to line or cross before the set. The hitter has to attack the area the blocker left open. Rotate server and blocker roles.",
+    "notes": [
+      "Set-up: Two teams on court; server targets one hitter on the other side. Blocker lines up for a line or cross block.",
+      "Scoring: None given."
+    ],
+    "inspiredBy": {
+      "name": "Two-Zone Blocking Drill",
+      "source": "Better at Beach",
+      "url": "https://www.betteratbeach.com/beach-volleyball-drills"
+    }
+  },
+  {
+    "id": "dig-plus-one-arm-touch",
+    "discipline": "beach",
+    "skill": "defense / emergency ball control",
+    "level": "intermediate",
+    "players": {
+      "min": 3,
+      "ideal": 3,
+      "max": null
+    },
+    "coachFeeds": true,
+    "description": "Coach hits at the defender, who digs and then plays a one-arm control pass to the setter. The setter sets and a hitter attacks. Practice with both arms.",
+    "notes": [
+      "Set-up: Coach hits at the defender; setter and hitter wait to run the next phase.",
+      "Scoring: None."
+    ],
+    "inspiredBy": {
+      "name": "Dig Plus One-Arm Touch",
+      "source": "Better at Beach",
+      "url": "https://www.betteratbeach.com/beach-volleyball-drills"
+    }
+  },
+  {
+    "id": "high-line-challenge",
+    "discipline": "beach",
+    "skill": "attacking against a blocker",
+    "level": "advanced",
+    "players": {
+      "min": null,
+      "ideal": null,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Mark two high-line target boxes and stretch a cord over the net. Attackers hit high lines over the blocker; +1 for landing in a box, -1 for missing, first to four wins.",
+    "notes": [
+      "Set-up: Two high-line boxes are marked on the court. A cord stretched across the net forces the server to hit flatter, and attackers must clear the blocker to make the high line count.",
+      "Scoring: Plus-minus: +1 for hitting a box, -1 for missing it. Goal is four high lines."
+    ],
+    "inspiredBy": {
+      "name": "High Line Challenge",
+      "source": "Better at Beach",
+      "url": "https://www.betteratbeach.com/blog/drillsforspikingavolleyball"
+    }
+  },
+  {
+    "id": "21-down-serve-receive",
+    "discipline": "indoor",
+    "skill": "serve receive",
+    "level": "beginner-intermediate",
+    "players": {
+      "min": 8,
+      "ideal": 12,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Split into two sides with three passers each and everyone else serving. Start each team at 21 and subtract points for each pass based on its rating: 0 for a perfect pass, 3 for an ace. Rotate passers with servers after every pass and play until a team reaches zero.",
+    "notes": [
+      "Set-up: Two teams, one on each side. Each team has three passers in a straight line across the court (standard receive); everyone else is a server behind the endline.",
+      "Rotation: After each pass the passer swaps with a server who comes in from behind the line; play alternates side to side.",
+      "Scoring: Each team starts at 21 and loses points by pass quality (rated 3-point scale): 3-pass 0, 2-pass 1, 1-pass 2, ace 3. A serve miss gives the receiving team a point. Game ends when a team reaches zero.",
+      "With more players: Extra players join the server lines."
+    ],
+    "inspiredBy": {
+      "name": "21 Down Serve Receive",
+      "source": "The Art of Coaching Volleyball",
+      "url": "https://www.theartofcoachingvolleyball.com/21-down-serve-and-receive-drill/"
+    }
+  },
+  {
+    "id": "wave-serve-receive",
+    "discipline": "indoor",
+    "skill": "serve receive and serving accuracy",
+    "level": "intermediate",
+    "players": {
+      "min": 6,
+      "ideal": 12,
+      "max": 12
+    },
+    "coachFeeds": false,
+    "description": "Twelve players split into four teams of three, serving and receiving on both sides. Passers race to 10 good passes in two minutes; an overpass or floor ball resets to zero. Rotate passers after three good passes, and rotate teams every two minutes.",
+    "notes": [
+      "Set-up: Groups of 3: 12 players in four teams. On each side one team serves and one team receives. Servers stand behind the endline serving from various spots. Receivers form a 3-passer line. A target (player or coach) stands at net in the setter position and keeps score.",
+      "Rotation: After three good passes passers rotate within the line (left to right, right to middle, middle to left). After two minutes teams rotate: servers become passers, passers swap sides, and the opposite passers move back to serve.",
+      "Scoring: Passing team needs 10 good passes in 2 minutes, racing the other side; an overpass or floor ball resets to zero. If the passers fail to reach 10 they do sprints; a server who serves the same spot twice does a penalty (burpees/push-ups)."
+    ],
+    "inspiredBy": {
+      "name": "Wave Serve Receive",
+      "source": "The Art of Coaching Volleyball",
+      "url": "https://www.theartofcoachingvolleyball.com/wave-serve-receive-drill/"
+    }
+  },
+  {
+    "id": "3-2-big-point",
+    "discipline": "indoor",
+    "skill": "serving / side-out and break-point game",
+    "level": "intermediate-advanced",
+    "players": {
+      "min": 12,
+      "ideal": 12,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Play 6v6 from a set rotation with one team serving. The receiving team wins a big point by siding out three times in a row; the serving team wins one by scoring twice in a row. After a big point swap serving teams.",
+    "notes": [
+      "Set-up: Two teams of six; one serves and the other receives; both stay in a chosen rotation.",
+      "Rotation: After a big point the serving team becomes the receiving team and the drill resets. Teams stay in a rotation for a set amount of time before moving on.",
+      "Scoring: The receiving team wins a big point after the serving team sides out three times in a row. The serving team wins a big point after scoring two in a row."
+    ],
+    "inspiredBy": {
+      "name": "3-2 Big Point",
+      "source": "The Art of Coaching Volleyball (Christy Johnson-Lynch)",
+      "url": "https://www.theartofcoachingvolleyball.com/3-2-big-point-drill-with-christy-johnson-lynch/"
+    }
+  },
+  {
+    "id": "down-ball-with-a-serve-wash-drill",
+    "discipline": "indoor",
+    "skill": "serve receive and ball control",
+    "level": "intermediate",
+    "players": {
+      "min": 12,
+      "ideal": 12,
+      "max": null
+    },
+    "coachFeeds": true,
+    "description": "Two teams of six play out rallies started by a coach's hard down ball. The rally winner serves next and the coach then sends a down ball to the opposite side so both teams practice receiving.",
+    "notes": [
+      "Set-up: Six players per side; the coach hits hard down balls from near the service line.",
+      "Scoring: Not specified; the drill runs until the coach feels serve receive is stable and productive."
+    ],
+    "inspiredBy": {
+      "name": "Down Ball with a Serve (Wash Drill)",
+      "source": "The Art of Coaching Volleyball (Kevin Moore)",
+      "url": "https://www.theartofcoachingvolleyball.com/kevin-moore-down-ball-with-a-serve/"
+    }
+  },
+  {
+    "id": "10-ball-wash-drill",
+    "discipline": "indoor",
+    "skill": "serve, serve receive and transition",
+    "level": "intermediate-advanced",
+    "players": {
+      "min": 12,
+      "ideal": 12,
+      "max": null
+    },
+    "coachFeeds": true,
+    "description": "Run a 10-ball series from one side: five serves each paired with a coach-inserted second ball (free ball, left transition, right transition, chase ball). Switch sides, take a break, then reset the rotation.",
+    "notes": [
+      "Set-up: Side A and Side B, 6v6, each in the rotation or personnel you want to test.",
+      "Rotation: Side A runs the 10-ball series, then Side B runs it (20 balls total), then break and reset to a new rotation or personnel. Run all six rotations or fewer.",
+      "Scoring: The page does not describe scoring.",
+      "With more players: The page says it suits club teams sharing court time and high school teams with large rosters."
+    ],
+    "inspiredBy": {
+      "name": "10-Ball Wash Drill",
+      "source": "Coaches Insider (Nate Thompson via AVCA)",
+      "url": "https://coachesinsider.com/volleyball/10-ball-wash-drill"
+    }
+  },
+  {
+    "id": "wash-table-one-way",
+    "discipline": "indoor",
+    "skill": "side out and serve receive efficiency",
+    "level": "intermediate-advanced",
+    "players": {
+      "min": 12,
+      "ideal": 12,
+      "max": null
+    },
+    "coachFeeds": null,
+    "description": "Team A serves five times to Team B, each followed by a second free ball. Count each pair as O (won both), W (won one) or D (lost both). Rotate through all six rotations, then swap roles.",
+    "notes": [
+      "Set-up: 6v6; Team A serves to Team B.",
+      "Rotation: Six rotations; Team A plays rotations 3, 6, 4, 1, 5, 2 and Team B 2, 5, 1, 4, 6, 3.",
+      "Scoring: Receiving team only: O = wins both balls (20%), W = one (10%), D = none (0%). Five tallies per rotation; higher side-out efficiency wins the rotation and the team that wins more rotations wins."
+    ],
+    "inspiredBy": {
+      "name": "Wash Table (One-Way)",
+      "source": "Gold Medal Squared",
+      "url": "https://www.goldmedalsquared.com/volleyball-drills/wash-table---owd"
+    }
+  },
+  {
+    "id": "scramble-to-7",
+    "discipline": "indoor",
+    "skill": "transition offense and defense",
+    "level": "intermediate",
+    "players": {
+      "min": 12,
+      "ideal": 12,
+      "max": null
+    },
+    "coachFeeds": true,
+    "description": "Two teams of six play rallies to 7. After the opening serve, the coach tosses in a scramble ball (hard spike, deep toss, tip) to the team that won the last rally. Rotate and replay.",
+    "notes": [
+      "Set-up: 6v6 on a full court; first rally begins with a serve.",
+      "Rotation: Switch rotation after each game; six rotations take about 15 minutes.",
+      "Scoring: Each rally is one point; first to 7 rallies wins a rotation (about 2 minutes per game)."
+    ],
+    "inspiredBy": {
+      "name": "Scramble to 7",
+      "source": "Gold Medal Squared",
+      "url": "https://www.goldmedalsquared.com/volleyball-drills/scramble-to-7"
+    }
+  },
+  {
+    "id": "speed-demon-rally-drill",
+    "discipline": "indoor",
+    "skill": "serving speed and wash scoring",
+    "level": "advanced",
+    "players": {
+      "min": 12,
+      "ideal": 12,
+      "max": 12
+    },
+    "coachFeeds": true,
+    "description": "Play 6v6 where each team gets a serve rally then a coach free-ball rally. A team scores only if it wins both. Faster serves are worth more points.",
+    "notes": [
+      "Set-up: Full court, six per side.",
+      "Rotation: Not specified.",
+      "Scoring: A team scores only if it wins both rallies; winning one is a wash. Points at stake depend on serve speed: under 32 mph = 1 point, 32-35 mph = 2 points (the page does not give higher bands). Adjustable."
+    ],
+    "inspiredBy": {
+      "name": "Speed Demon Rally Drill",
+      "source": "The Art of Coaching Volleyball (Mark Barnard)",
+      "url": "https://www.theartofcoachingvolleyball.com/speed-demon-rally-drill/"
+    }
+  },
+  {
+    "id": "serving-ladder",
+    "discipline": "indoor",
+    "skill": "serving accuracy",
+    "level": "beginner-intermediate",
+    "players": {
+      "min": 4,
+      "ideal": 12,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Servers hit six balls: two each to zones 1, 6 and 5. Score 3 for the target zone, 1 for any other zone and 0 for a miss. Pairs rotate fast, with shaggers swapping ball baskets; run a playoff for the top four.",
+    "notes": [
+      "Set-up: Each side has six numbered zones. Pairs of server and feeder plus shaggers; two pairs wait in corners, a basket of balls is at the first pair at the service line.",
+      "Rotation: One pair plays at a time. When done the coach signals the next pair already on court and sends a new pair to the empty corner. Shaggers swap baskets; partners switch roles.",
+      "Scoring: 3 points for the correct zone, 1 for any other zone, 0 for a miss; one free miss. Higher scorer reports to the coach; players round-robin.",
+      "With more players: Round-robin with more pairs; playoff among top four finishers."
+    ],
+    "inspiredBy": {
+      "name": "Serving Ladder",
+      "source": "Coaches Insider",
+      "url": "https://coachesinsider.com/volleyball/serving-drills-article"
+    }
+  },
+  {
+    "id": "defense-to-100",
+    "discipline": "indoor",
+    "skill": "defense / digging",
+    "level": "beginner-advanced",
+    "players": {
+      "min": 8,
+      "ideal": 14,
+      "max": null
+    },
+    "coachFeeds": true,
+    "description": "Six defenders face two coaches hitting from boxes. Defenders dig balls at least a foot off the floor and clear them to a feeder. Every five successful digs, rotate the diggers. The whole team works toward 100 points.",
+    "notes": [
+      "Set-up: Two coaches or attackers on boxes at the outside-hitting positions on side A; six defenders on side B with multiple players per position; a feeder and ball supply near the net on side A; a scorekeeper counts successful digs.",
+      "Rotation: Each defensive position's players stay until the team digs five balls; the scorekeeper awards 5 points, then diggers rotate.",
+      "Scoring: Whole team works to 100 points.",
+      "With more players: Preassigned alternates rotate in."
+    ],
+    "inspiredBy": {
+      "name": "Defense to 100",
+      "source": "Coaches Insider",
+      "url": "https://coachesinsider.com/volleyball/defense-to-100-drill-article/"
+    }
+  },
+  {
+    "id": "ball-deflection-drill",
+    "discipline": "indoor",
+    "skill": "defense / transition behind the block",
+    "level": "advanced",
+    "players": {
+      "min": 8,
+      "ideal": 8,
+      "max": null
+    },
+    "coachFeeds": true,
+    "description": "Six defenders hold position while two coaches on boxes alternate hits, tips and balls deflected off the block. The team earns eight successful transitions to finish; add a Bosu ball for unpredictable deflections.",
+    "notes": [
+      "Set-up: Six defenders in position on one side; two coaches on boxes at the pins.",
+      "Rotation: Not specified.",
+      "Scoring: Players must complete 8 successful transitions to exit the drill (the page does not define a transition)."
+    ],
+    "inspiredBy": {
+      "name": "Ball Deflection Drill",
+      "source": "The Art of Coaching Volleyball (Mark Rosen)",
+      "url": "https://www.theartofcoachingvolleyball.com/ball-deflection-drill-to-work-on-defense/"
+    }
+  },
+  {
+    "id": "three-vs-six",
+    "discipline": "indoor",
+    "skill": "six-person defense and transition",
+    "level": "intermediate",
+    "players": {
+      "min": 10,
+      "ideal": 12,
+      "max": null
+    },
+    "coachFeeds": true,
+    "description": "Play five against six: Side A has a passer, setter and three hitters against a full defending team. Rally winner earns a point, first to 6. Groups of three rotate onto the court between games.",
+    "notes": [
+      "Set-up: Side A has one passer (covering left and middle back), three attackers and a setter; Side B has six defenders. A coach or tosser with a ball supply and feeder sits off court on Side B, and a scorekeeper stands near the net.",
+      "Rotation: Assign Side B substitutes. Substitute after every three tosser-initiated balls (or wait and use a full defender team). Groups of three rotate for new games: Side A front row moves to Side B front row, Side B front row to the back row, Side B back row to Side A front row.",
+      "Scoring: Rally winner earns 1 point; first to 6.",
+      "With more players: Plan teams for several games and rotate groups of three."
+    ],
+    "inspiredBy": {
+      "name": "Three vs Six",
+      "source": "Coaches Insider",
+      "url": "https://coachesinsider.com/volleyball/competitive-multiplayer-drill-three-vs-six"
+    }
+  },
+  {
+    "id": "controlled-transition-blocking-drill",
+    "discipline": "indoor",
+    "skill": "blocking and transition",
+    "level": "intermediate-advanced",
+    "players": {
+      "min": 12,
+      "ideal": 12,
+      "max": null
+    },
+    "coachFeeds": true,
+    "description": "Two full teams alternate between attacking and blocking. The coach tosses in a ball, the attacking team runs a set hit order (outside, back, middle) while the other team blocks, then they swap.",
+    "notes": [
+      "Set-up: Both teams in base; coach calls Base! to start each play.",
+      "Rotation: The page does not explain positional rotation.",
+      "Scoring: Not specified.",
+      "With fewer players: Only the 12-player minimum is given."
+    ],
+    "inspiredBy": {
+      "name": "Controlled Transition Blocking Drill",
+      "source": "The Art of Coaching Volleyball",
+      "url": "https://www.theartofcoachingvolleyball.com/blocking-controlled-transition-drill/"
+    }
+  },
+  {
+    "id": "dig-set-hit-small-group",
+    "discipline": "indoor",
+    "skill": "digging and setting ball control",
+    "level": "beginner-intermediate",
+    "players": {
+      "min": 4,
+      "ideal": 4,
+      "max": null
+    },
+    "coachFeeds": true,
+    "description": "Four players on a half court plus a coach. The coach hits to a back-row player, who digs to a center target; their partner sets to a net target. Switch roles after a few rounds.",
+    "notes": [
+      "Set-up: Half court with tape. Coach in middle front. Two back-row players (left back, right back). A tape X sits 2 ft from the 10-foot line. Two targets near the net.",
+      "Rotation: After a few rounds targets and back-row players swap roles.",
+      "Scoring: Not specified."
+    ],
+    "inspiredBy": {
+      "name": "Dig-Set-Hit Small Group",
+      "source": "The Art of Coaching Volleyball (Terry Liskevych)",
+      "url": "https://www.theartofcoachingvolleyball.com/small-group-drills-dig-set-hit/"
+    }
+  },
+  {
+    "id": "ball-control-digging-sequence-pepper-progression",
+    "discipline": "indoor",
+    "skill": "warm-up / ball control",
+    "level": "beginner-intermediate",
+    "players": {
+      "min": 2,
+      "ideal": null,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Pairs work through pepper steps: catch-and-toss, then continuous pepper, jump hits, overhand digs and a self dig-set-hit. Add a goal like ten perfect contacts in a row.",
+    "notes": [
+      "Set-up: Player 1 on the 10-foot line with their back to the net; Player 2 a few steps in from the endline.",
+      "Rotation: Switch positions so both practise each side.",
+      "Scoring: Rep target (e.g. 10 perfect contacts in a row) or time target (e.g. 15 seconds with no errors).",
+      "With fewer players: Two or more players in pairs.",
+      "With more players: Pairs spread across the full court."
+    ],
+    "inspiredBy": {
+      "name": "Ball Control Digging Sequence (Pepper Progression)",
+      "source": "The Art of Coaching Volleyball (Terry Liskevych)",
+      "url": "https://www.theartofcoachingvolleyball.com/ball-control-sequence/"
+    }
+  },
+  {
+    "id": "speedball-3s",
+    "discipline": "indoor",
+    "skill": "game-like play / transition",
+    "level": "intermediate",
+    "players": {
+      "min": 6,
+      "ideal": 12,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Four teams of three: two on court and two waiting with balls. The winner stays on, loser leaves and the next team serves in immediately.",
+    "notes": [
+      "Set-up: 12 players split into 4 teams of 3; teams on the court, off players wait in line holding a ball to serve.",
+      "Rotation: Team version: if team 1 serving loses, team 2 stays on, team 1 waves off, and one of team 3 serves in. If team 1 wins, team 2 waves off and team 4 serves in. Individual version: when a team loses, one player comes off and the next in line serves and enters.",
+      "Scoring: Basic drill has no scoring. Defensive variant is elimination (an error eliminates a player, and the waiting player replaces them).",
+      "With fewer players: Runs as 2s, 3s, 4s or 6s.",
+      "With more players: The page gives no more detail."
+    ],
+    "inspiredBy": {
+      "name": "Speedball 3s",
+      "source": "Smarter Volley",
+      "url": "https://smartervolley.substack.com/p/speedball-3s"
+    }
+  },
+  {
+    "id": "rotation-race",
+    "discipline": "indoor",
+    "skill": "serve receive through rotations",
+    "level": "intermediate",
+    "players": {
+      "min": 12,
+      "ideal": 12,
+      "max": null
+    },
+    "coachFeeds": false,
+    "description": "Side A always receives and rotates through all six rotations, Side B always serves. The receiving team must score 2 points per rotation. Play to 15 vs 12; extra players are assigned as subs.",
+    "notes": [
+      "Set-up: Side A always receives, side B always serves; extra players are pre-assigned as subs.",
+      "Rotation: Side A rotates through the receive rotations. Side B does not rotate: its three back-row players alternate serving.",
+      "Scoring: Rally winner earns 1 point. The receiving team must score 2 points in each rotation. The serving team tries to reach 12 before the opponent reaches 15. After three missed serves the receiving team scores for each further miss. The winner chooses to serve or receive next game.",
+      "With more players: Preassign substitutes."
+    ],
+    "inspiredBy": {
+      "name": "Rotation Race",
+      "source": "Coaches Insider",
+      "url": "https://coachesinsider.com/volleyball/team-scoring-drills-article/"
+    }
+  }
+]

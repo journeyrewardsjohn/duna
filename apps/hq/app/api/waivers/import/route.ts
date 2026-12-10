@@ -1,3 +1,8 @@
+import {
+  AI_GATEWAY_RESPONSES_URL,
+  aiGatewayBody,
+  resolveAiGatewayCredential,
+} from "@duna/core/ai-gateway";
 import { PDFParse } from "pdf-parse";
 import { extractRawText } from "mammoth";
 
@@ -64,9 +69,7 @@ async function identifySections(input: {
   readonly sections: readonly ProposedSection[];
   readonly modelUsed: "openai" | "guided-fallback";
 }> {
-  const credential =
-    process.env.AI_GATEWAY_API_KEY?.trim() ||
-    process.env.VERCEL_OIDC_TOKEN?.trim();
+  const credential = resolveAiGatewayCredential();
   if (!credential) {
     return {
       sections: fallbackSections(input.text),
@@ -76,66 +79,76 @@ async function identifySections(input: {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
-    const response = await fetch("https://ai-gateway.vercel.sh/v1/responses", {
+    const response = await fetch(AI_GATEWAY_RESPONSES_URL, {
       method: "POST",
       headers: {
         authorization: `Bearer ${credential}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({
-        model:
-          process.env.AI_GATEWAY_WAIVER_IMPORT_MODEL?.trim() ||
-          "openai/gpt-5.6-luna",
-        store: false,
-        input: [
-          {
-            role: "system",
-            content: [
-              {
-                type: "input_text",
-                text: "You are preparing a review-only waiver import. Never rewrite legal text, give legal advice, or claim enforceability. Identify up to eight important sections in the supplied document. Return the exact opening phrase of each section as anchor, plus whether a separate affirmative acknowledgement is worth offering. Prioritize assumption of risk, release/waiver, indemnity, arbitration, class action, medical authorization, photo/media, and cancellation terms when present.",
-              },
-            ],
-          },
-          {
-            role: "user",
-            content: [
-              {
-                type: "input_text",
-                text: `Document title: ${input.title}\n\n${input.text.slice(0, 100_000)}`,
-              },
-            ],
-          },
-        ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "waiver_import_sections",
-            strict: true,
-            schema: {
-              type: "object",
-              additionalProperties: false,
-              required: ["sections"],
-              properties: {
-                sections: {
-                  type: "array",
-                  maxItems: 8,
-                  items: {
-                    type: "object",
-                    additionalProperties: false,
-                    required: ["title", "anchor", "acknowledgementRecommended"],
-                    properties: {
-                      title: { type: "string", minLength: 1, maxLength: 160 },
-                      anchor: { type: "string", minLength: 1, maxLength: 240 },
-                      acknowledgementRecommended: { type: "boolean" },
+      body: JSON.stringify(
+        aiGatewayBody("waiver-import", {
+          model:
+            process.env.AI_GATEWAY_WAIVER_IMPORT_MODEL?.trim() ||
+            "openai/gpt-5.6-luna",
+          store: false,
+          input: [
+            {
+              role: "system",
+              content: [
+                {
+                  type: "input_text",
+                  text: "You are preparing a review-only waiver import. Never rewrite legal text, give legal advice, or claim enforceability. Identify up to eight important sections in the supplied document. Return the exact opening phrase of each section as anchor, plus whether a separate affirmative acknowledgement is worth offering. Prioritize assumption of risk, release/waiver, indemnity, arbitration, class action, medical authorization, photo/media, and cancellation terms when present.",
+                },
+              ],
+            },
+            {
+              role: "user",
+              content: [
+                {
+                  type: "input_text",
+                  text: `Document title: ${input.title}\n\n${input.text.slice(0, 100_000)}`,
+                },
+              ],
+            },
+          ],
+          text: {
+            format: {
+              type: "json_schema",
+              name: "waiver_import_sections",
+              strict: true,
+              schema: {
+                type: "object",
+                additionalProperties: false,
+                required: ["sections"],
+                properties: {
+                  sections: {
+                    type: "array",
+                    maxItems: 8,
+                    items: {
+                      type: "object",
+                      additionalProperties: false,
+                      required: [
+                        "title",
+                        "anchor",
+                        "acknowledgementRecommended",
+                      ],
+                      properties: {
+                        title: { type: "string", minLength: 1, maxLength: 160 },
+                        anchor: {
+                          type: "string",
+                          minLength: 1,
+                          maxLength: 240,
+                        },
+                        acknowledgementRecommended: { type: "boolean" },
+                      },
                     },
                   },
                 },
               },
             },
           },
-        },
-      }),
+        }),
+      ),
       signal: controller.signal,
     });
     if (!response.ok) throw new Error("AI import did not complete.");

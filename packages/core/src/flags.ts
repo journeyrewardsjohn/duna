@@ -87,7 +87,7 @@ export const featureFlagRegistry = {
   },
   "training.describeDrill": {
     description:
-      "Coaches may describe a drill in words and get Duna's proposed drawing to review. Off: the box says it is switched off and no model call is made. Nothing is saved until the coach saves the drill.",
+      "Coaches describe a drill in words and Duna builds it (questions first, then the full drill). Off: the builder says it is switched off and no model call is made. Nothing is saved until the coach saves the drill.",
     owner: "H-DRILL",
     defaultEnabled: true,
     clientVisible: true,

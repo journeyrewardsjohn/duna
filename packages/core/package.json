@@ -10,6 +10,7 @@
     "./eligibility": "./src/eligibility.ts",
     "./flags": "./src/flags.ts",
     "./providers": "./src/providers.ts",
+    "./ai-gateway": "./src/ai-gateway.ts",
     "./hq-routes": "./src/hq-routes.ts",
     "./stream-links": "./src/stream-links.ts",
     "./training-scene": "./src/training-scene/index.ts",

@@ -1,7 +1,11 @@
+import {
+  AI_GATEWAY_RESPONSES_URL,
+  aiGatewayBody,
+  resolveAiGatewayCredential,
+} from "@duna/core/ai-gateway";
 import { z } from "zod";
 
 const firecrawlSearchUrl = "https://api.firecrawl.dev/v2/search";
-const gatewayResponsesUrl = "https://ai-gateway.vercel.sh/v1/responses";
 const defaultResearchModel = "openai/gpt-5.6-luna";
 
 const claimFieldSchema = z.enum([
@@ -232,9 +236,7 @@ function credential(name: "firecrawl" | "gateway"): string | undefined {
     ? process.env.FIRECRAWL_API_KEY?.trim() ||
         process.env.FIRECRAWL_API?.trim() ||
         undefined
-    : process.env.AI_GATEWAY_API_KEY?.trim() ||
-        process.env.VERCEL_OIDC_TOKEN?.trim() ||
-        undefined;
+    : resolveAiGatewayCredential();
 }
 
 function validHttpUrl(value: string): string | undefined {
@@ -429,54 +431,56 @@ async function synthesize(
   const model =
     process.env.AI_GATEWAY_PLAYER_RESEARCH_MODEL?.trim() ||
     defaultResearchModel;
-  const response = await fetchImpl(gatewayResponsesUrl, {
+  const response = await fetchImpl(AI_GATEWAY_RESPONSES_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model,
-      store: false,
-      reasoning: { effort: "low" },
-      max_output_tokens: 10_000,
-      input: [
-        {
-          role: "system",
-          content: [
-            {
-              type: "input_text",
-              text: `Research one beach-volleyball player using only the supplied evidence. Every claim needs one or more exact evidence URLs from the supplied set. Return no claim when sources conflict or do not support it. Biography must be factual, current, under 220 words, and contain no quotes, injuries, relationship details, or speculation. shortBio is one sentence. countryCode is ISO alpha-2 or alpha-3. playingRole is only blocker, defender, or all-around when explicitly sourced. Money uses integer minor units with a three-letter currency. Distinguish event wins from match wins. News must be a genuine article about the player and use its own URL. Do not cite or mention Duna Rating; Duna calculates Duna Rating from its connected match archive.`,
-            },
-          ],
+    body: JSON.stringify(
+      aiGatewayBody("player-research", {
+        model,
+        store: false,
+        reasoning: { effort: "low" },
+        max_output_tokens: 10_000,
+        input: [
+          {
+            role: "system",
+            content: [
+              {
+                type: "input_text",
+                text: `Research one beach-volleyball player using only the supplied evidence. Every claim needs one or more exact evidence URLs from the supplied set. Return no claim when sources conflict or do not support it. Biography must be factual, current, under 220 words, and contain no quotes, injuries, relationship details, or speculation. shortBio is one sentence. countryCode is ISO alpha-2 or alpha-3. playingRole is only blocker, defender, or all-around when explicitly sourced. Money uses integer minor units with a three-letter currency. Distinguish event wins from match wins. News must be a genuine article about the player and use its own URL. Do not cite or mention Duna Rating; Duna calculates Duna Rating from its connected match archive.`,
+              },
+            ],
+          },
+          {
+            role: "user",
+            content: [
+              {
+                type: "input_text",
+                text: JSON.stringify({
+                  player: input,
+                  evidence: evidence.map((item) => ({
+                    title: item.title,
+                    url: item.url,
+                    description: item.description,
+                    markdown: item.markdown,
+                  })),
+                }),
+              },
+            ],
+          },
+        ],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "duna_player_research",
+            strict: true,
+            schema: gatewayJsonSchema,
+          },
         },
-        {
-          role: "user",
-          content: [
-            {
-              type: "input_text",
-              text: JSON.stringify({
-                player: input,
-                evidence: evidence.map((item) => ({
-                  title: item.title,
-                  url: item.url,
-                  description: item.description,
-                  markdown: item.markdown,
-                })),
-              }),
-            },
-          ],
-        },
-      ],
-      text: {
-        format: {
-          type: "json_schema",
-          name: "duna_player_research",
-          strict: true,
-          schema: gatewayJsonSchema,
-        },
-      },
-    }),
+      }),
+    ),
   });
   if (!response.ok) {
     throw await gatewayFailure(response);

@@ -1,4 +1,5 @@
-import { Agent, OpenAIProvider, run, setTracingDisabled } from "@openai/agents";
+import { Agent, setTracingDisabled } from "@openai/agents";
+import { createAiGatewayRunner } from "./ai-gateway";
 import { Firecrawl } from "@mendable/firecrawl-js";
 import { demoOrganization } from "@duna/core/demo";
 import {
@@ -27,10 +28,8 @@ import {
   trainingTags,
 } from "@duna/db";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
-import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { stableHash } from "./canonical";
-import { PROVIDER_NOT_CONFIGURED_MESSAGE } from "./observability/trpc";
 import type { ApiActor } from "./context";
 import {
   archiveTrainingPracticePlanInputSchema,
@@ -820,18 +819,12 @@ const aiAnimationDirectorSchema = z.object({
 });
 
 function trainingAiRuntime() {
-  const apiKey =
-    process.env.AI_GATEWAY_API_KEY?.trim() ||
-    process.env.VERCEL_OIDC_TOKEN?.trim();
-  if (!apiKey) return undefined;
+  const model = process.env.DUNA_TRAINING_MODEL?.trim() || "openai/gpt-5.6-sol";
+  const runner = createAiGatewayRunner({ feature: "training", model });
+  if (!runner) return undefined;
   return {
-    modelProvider: new OpenAIProvider({
-      apiKey,
-      baseURL: "https://ai-gateway.vercel.sh/v1",
-      cacheResponsesWebSocketModels: false,
-      useResponses: true,
-    }),
-    model: process.env.DUNA_TRAINING_MODEL?.trim() || "openai/gpt-5.6-sol",
+    runner,
+    model,
     imageModel: process.env.DUNA_TRAINING_IMAGE_MODEL?.trim() || "gpt_image_2",
   };
 }
@@ -896,7 +889,7 @@ export async function importTrainingTournamentDetails(
       "Keep summary factual, coach-useful, and below 160 words. Do not copy long passages or marketing language.",
     ].join("\n"),
   });
-  const result = await run(
+  const result = await runtime.runner.run(
     agent,
     JSON.stringify({
       name: input.name,
@@ -904,12 +897,7 @@ export async function importTrainingTournamentDetails(
       currentLocation: input.currentLocation,
       pageMarkdown: markdown.slice(0, 45_000),
     }),
-    {
-      maxTurns: 3,
-      ...(runtime.modelProvider
-        ? { modelProvider: runtime.modelProvider }
-        : {}),
-    },
+    { maxTurns: 3 },
   );
   const imported = aiTournamentImportSchema.parse(result.finalOutput);
   const date = (value: string): string | undefined => {
@@ -933,11 +921,6 @@ export async function importTrainingTournamentDetails(
 }
 
 type TrainingAiRuntime = NonNullable<ReturnType<typeof trainingAiRuntime>>;
-
-/** Whether Duna's AI for training drafts is configured here (no value is read out). */
-export function trainingModelConfigured(): boolean {
-  return Boolean(trainingAiRuntime());
-}
 
 /** The methodologist's draft. Throws when the model fails; never falls back. */
 async function methodologistDraft(
@@ -965,9 +948,8 @@ async function methodologistDraft(
       "Do not copy named third-party drills or source language. Produce original Duna coaching content.",
     ].join("\n"),
   });
-  const result = await run(agent, JSON.stringify(input), {
+  const result = await runtime.runner.run(agent, JSON.stringify(input), {
     maxTurns: 4,
-    ...(runtime.modelProvider ? { modelProvider: runtime.modelProvider } : {}),
   });
   const generated = aiDrillDraftSchema.parse(result.finalOutput);
   const estimate = estimateTrainingContacts({
@@ -1018,27 +1000,6 @@ async function methodologistDraft(
   });
 }
 
-/**
- * Duna's model alone (H-DRILL "Describe a drill"): no template fallback and
- * no storyboard. Throws PRECONDITION_FAILED when Duna's AI is not configured
- * and rethrows the model's failure, so a caller never mistakes a template for
- * the model's reading of the coach's words.
- */
-export async function draftTrainingDrillWithModel(
-  rawInput: DraftTrainingDrillInput,
-  now = new Date(),
-): Promise<TrainingDrill> {
-  const input = draftTrainingDrillInputSchema.parse(rawInput);
-  const runtime = trainingAiRuntime();
-  if (!runtime) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: PROVIDER_NOT_CONFIGURED_MESSAGE,
-    });
-  }
-  return methodologistDraft(input, runtime, buildFallbackDrill(input, now));
-}
-
 export async function draftTrainingDrill(
   rawInput: DraftTrainingDrillInput,
   now = new Date(),
@@ -1066,7 +1027,7 @@ export async function draftTrainingDrill(
       ].join("\n"),
     });
     try {
-      const animationResult = await run(
+      const animationResult = await runtime.runner.run(
         animationAgent,
         JSON.stringify({
           renderModel: runtime.imageModel,
@@ -1082,12 +1043,7 @@ export async function draftTrainingDrill(
             interpretation: interpreted.interpretation,
           },
         }),
-        {
-          maxTurns: 3,
-          ...(runtime.modelProvider
-            ? { modelProvider: runtime.modelProvider }
-            : {}),
-        },
+        { maxTurns: 3 },
       );
       const direction = aiAnimationDirectorSchema.parse(
         animationResult.finalOutput,
@@ -1343,11 +1299,8 @@ export async function draftTrainingProgram(
     ].join("\n"),
   });
   try {
-    const result = await run(agent, JSON.stringify(input), {
+    const result = await runtime.runner.run(agent, JSON.stringify(input), {
       maxTurns: 4,
-      ...(runtime.modelProvider
-        ? { modelProvider: runtime.modelProvider }
-        : {}),
     });
     const generated = aiProgramStrategySchema.parse(result.finalOutput);
     const phaseCount = generated.phases.length;

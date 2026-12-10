@@ -1,7 +1,11 @@
+import {
+  AI_GATEWAY_RESPONSES_URL,
+  aiGatewayBody,
+  resolveAiGatewayCredential,
+} from "@duna/core/ai-gateway";
 import { z } from "zod";
 
 const firecrawlSearchUrl = "https://api.firecrawl.dev/v2/search";
-const gatewayResponsesUrl = "https://ai-gateway.vercel.sh/v1/responses";
 const defaultResearchModel = "openai/gpt-5.6-luna";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -233,9 +237,7 @@ function credential(name: "firecrawl" | "gateway"): string | undefined {
     ? process.env.FIRECRAWL_API_KEY?.trim() ||
         process.env.FIRECRAWL_API?.trim() ||
         undefined
-    : process.env.AI_GATEWAY_API_KEY?.trim() ||
-        process.env.VERCEL_OIDC_TOKEN?.trim() ||
-        undefined;
+    : resolveAiGatewayCredential();
 }
 
 function outputText(value: unknown): string | undefined {
@@ -411,54 +413,56 @@ async function synthesize(
 ) {
   const model =
     process.env.AI_GATEWAY_EVENT_RESEARCH_MODEL?.trim() || defaultResearchModel;
-  const response = await fetchImpl(gatewayResponsesUrl, {
+  const response = await fetchImpl(AI_GATEWAY_RESPONSES_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${gatewayCredential}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model,
-      store: false,
-      reasoning: { effort: "low" },
-      max_output_tokens: 8_000,
-      input: [
-        {
-          role: "system",
-          content: [
-            {
-              type: "input_text",
-              text: `Research one specific professional beach-volleyball event in ${input.year}. Use only the supplied web evidence. Prefer the official tour, venue, broadcaster, and reputable ticketing pages. Never reuse a prior year's venue or schedule. Every non-empty field and every broadcast must have one or more exact evidence URLs from the supplied set. Return an empty string or empty array when evidence conflicts or is insufficient. Keep the overview factual and under 120 words. Dates use YYYY-MM-DD. Do not infer a timezone; Duna resolves it from the verified venue coordinates.`,
-            },
-          ],
+    body: JSON.stringify(
+      aiGatewayBody("event-research", {
+        model,
+        store: false,
+        reasoning: { effort: "low" },
+        max_output_tokens: 8_000,
+        input: [
+          {
+            role: "system",
+            content: [
+              {
+                type: "input_text",
+                text: `Research one specific professional beach-volleyball event in ${input.year}. Use only the supplied web evidence. Prefer the official tour, venue, broadcaster, and reputable ticketing pages. Never reuse a prior year's venue or schedule. Every non-empty field and every broadcast must have one or more exact evidence URLs from the supplied set. Return an empty string or empty array when evidence conflicts or is insufficient. Keep the overview factual and under 120 words. Dates use YYYY-MM-DD. Do not infer a timezone; Duna resolves it from the verified venue coordinates.`,
+              },
+            ],
+          },
+          {
+            role: "user",
+            content: [
+              {
+                type: "input_text",
+                text: JSON.stringify({
+                  event: input,
+                  evidence: evidence.map((item) => ({
+                    title: item.title,
+                    url: item.url,
+                    description: item.description,
+                    markdown: item.markdown,
+                  })),
+                }),
+              },
+            ],
+          },
+        ],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "professional_event_research",
+            strict: true,
+            schema: gatewayJsonSchema,
+          },
         },
-        {
-          role: "user",
-          content: [
-            {
-              type: "input_text",
-              text: JSON.stringify({
-                event: input,
-                evidence: evidence.map((item) => ({
-                  title: item.title,
-                  url: item.url,
-                  description: item.description,
-                  markdown: item.markdown,
-                })),
-              }),
-            },
-          ],
-        },
-      ],
-      text: {
-        format: {
-          type: "json_schema",
-          name: "professional_event_research",
-          strict: true,
-          schema: gatewayJsonSchema,
-        },
-      },
-    }),
+      }),
+    ),
   });
   if (!response.ok) {
     throw new Error(`Vercel AI Gateway returned HTTP ${response.status}.`);
