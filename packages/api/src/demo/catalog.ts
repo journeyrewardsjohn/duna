@@ -20,10 +20,12 @@ import {
   personId,
   seedRequest,
 } from "./context";
+import type { DemoProductKey } from "./profile";
 
 export interface DemoProducts {
   readonly adultMembership: DemoProduct;
-  readonly juniorMembership: DemoProduct;
+  /** Only for a club with juniors. */
+  readonly juniorMembership?: DemoProduct;
   readonly creditPack: DemoProduct;
   readonly lessonPack: DemoProduct;
   readonly membersPass: DemoProduct;
@@ -76,6 +78,15 @@ async function product(
   return { itemId: created.id, ...row };
 }
 
+function productText(context: DemoSeedContext, key: DemoProductKey) {
+  const product = context.profile.products[key];
+  return {
+    title: product.title,
+    shortSummary: product.shortSummary,
+    priceMinor: product.priceMinor,
+  };
+}
+
 const base = {
   visibility: "public",
   taxable: false,
@@ -92,41 +103,34 @@ export async function seedCatalog(
     ...base,
     type: "plan",
     subtype: "membership",
-    title: "Club membership",
-    shortSummary:
-      "Member court rates, two clinic credits a month and priority booking.",
-    priceMinor: 8_900,
+    ...productText(context, "adultMembership"),
     recurringInterval: "month",
     recurringIntervalCount: 1,
     configuration: { membership: { includedCreditsPerCycle: 2 } },
   });
-  const juniorMembership = await product(context, {
-    ...base,
-    type: "plan",
-    subtype: "membership",
-    title: "Junior academy membership",
-    shortSummary: "For players 6–17: weekly academy sessions at member rates.",
-    priceMinor: 5_900,
-    recurringInterval: "month",
-    recurringIntervalCount: 1,
-    configuration: { membership: { includedCreditsPerCycle: 1 } },
-  });
+  const juniorMembership = !context.profile.juniors
+    ? undefined
+    : await product(context, {
+        ...base,
+        type: "plan",
+        subtype: "membership",
+        ...productText(context, "juniorMembership"),
+        recurringInterval: "month",
+        recurringIntervalCount: 1,
+        configuration: { membership: { includedCreditsPerCycle: 1 } },
+      });
   const creditPack = await product(context, {
     ...base,
     type: "plan",
     subtype: "credit-pack",
-    title: "Ten-credit pack",
-    shortSummary: "Ten credits for clinics, open play and court time.",
-    priceMinor: 25_000,
+    ...productText(context, "creditPack"),
     configuration: { creditsGranted: 10, validityDays: 180 },
   });
   const lessonPack = await product(context, {
     ...base,
     type: "plan",
     subtype: "credit-pack",
-    title: "Five-lesson pack",
-    shortSummary: "Five private-lesson credits with any club coach.",
-    priceMinor: 42_500,
+    ...productText(context, "lessonPack"),
     configuration: { creditsGranted: 5, validityDays: 365 },
   });
   // Members only: a new member buys it with the membership, in one go.
@@ -134,15 +138,13 @@ export async function seedCatalog(
     ...base,
     type: "plan",
     subtype: "credit-pack",
-    title: "Members' four-clinic pass",
-    shortSummary: "Four clinic credits at the member price. Members only.",
+    ...productText(context, "membersPass"),
     membershipRequired: true,
-    priceMinor: 9_600,
     configuration: { creditsGranted: 4, validityDays: 60 },
   });
   return {
     adultMembership,
-    juniorMembership,
+    ...(juniorMembership ? { juniorMembership } : {}),
     creditPack,
     lessonPack,
     membersPass,
@@ -193,7 +195,7 @@ export async function seedPurchases(
     if (entry.membership === "adult") {
       await buy(context, entry.key, products.adultMembership, day);
       count(context, "memberships");
-    } else {
+    } else if (products.juniorMembership) {
       // A junior membership belongs to the junior (their guardian pays).
       await buy(context, entry.key, products.juniorMembership, day);
       count(context, "memberships");

@@ -2189,9 +2189,8 @@ export async function loadPublicOrganizationStorefront(
     name: organization.name,
     currency: organization.currency as PublicOrganizationStorefront["currency"],
     timezone: organization.timezone,
-    paymentsReady: Boolean(
-      organization.stripeAccountId && organization.stripeChargesEnabled,
-    ),
+    // A demo club's card checkouts complete as simulated payments.
+    paymentsReady: clubTakesCards(organization),
     ...(organization.demoKind ? { demo: true } : {}),
     theme,
     catalog: itemRows.map((item) => {
@@ -2855,6 +2854,7 @@ export async function loadPublicCoaches(
       isMinor: people.isMinor,
       profileVisibility: people.profileVisibility,
       profileClaimStatus: people.profileClaimStatus,
+      demoOrganizationId: people.demoOrganizationId,
       organizationId: organizations.id,
       organizationSlug: organizations.slug,
       organizationName: organizations.name,
@@ -2898,7 +2898,10 @@ export async function loadPublicCoaches(
   const visibleRows = coachRows.filter(
     (row) =>
       !row.isMinor &&
-      (row.profileVisibility === "public" ||
+      // A demo club's own coaches show on its own pages (asked by slug).
+      ((input.organizationSlug !== undefined &&
+        row.demoOrganizationId === row.organizationId) ||
+        row.profileVisibility === "public" ||
         row.profileClaimStatus === "unclaimed" ||
         row.profileClaimStatus === "claim-pending"),
   );

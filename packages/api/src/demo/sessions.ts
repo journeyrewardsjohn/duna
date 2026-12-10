@@ -18,6 +18,7 @@ import {
   personId,
   seedRequest,
 } from "./context";
+import { profileCoachName, profileSession } from "./profile";
 
 interface SessionPlan {
   readonly title: string;
@@ -51,7 +52,7 @@ async function seedSession(context: DemoSeedContext, plan: SessionPlan) {
     description: plan.description,
     kind: plan.kind,
     venueId: context.venueId!,
-    courtId: context.courtIds[plan.court],
+    courtId: context.courtIds[plan.court % context.courtIds.length],
     localStartsAt: plan.start.local,
     localEndsAt: localEndOf(plan.start, plan.minutes),
     capacity: plan.capacity,
@@ -140,7 +141,7 @@ export async function seedSessions(context: DemoSeedContext): Promise<void> {
     });
   }
   // The junior academy, Saturdays at 9:00.
-  for (const week of [-7, 0, 7, 14]) {
+  for (const week of context.profile.juniors ? [-7, 0, 7, 14] : []) {
     const offset = week + ((13 - weekdayOf(clock.today)) % 7);
     plans.push({
       title: "Junior academy (ages 8–13)",
@@ -170,7 +171,7 @@ export async function seedSessions(context: DemoSeedContext): Promise<void> {
       roster: ["nate", "kai", "hana", "theo", "camila", "ivy", "andre"],
     },
     {
-      title: "Private lesson with Maya Torres",
+      title: `Private lesson with ${profileCoachName(context.profile, 0)}`,
       description: "One-on-one: serve and serve receive.",
       kind: "private-lesson",
       start: clock.day(-3, 7),
@@ -181,7 +182,7 @@ export async function seedSessions(context: DemoSeedContext): Promise<void> {
       roster: ["noor"],
     },
     {
-      title: "Private lesson with Daniel Kim",
+      title: `Private lesson with ${profileCoachName(context.profile, 1)}`,
       description: "One-on-one: blocking footwork.",
       kind: "private-lesson",
       start: clock.day(1, 7, 30),
@@ -192,7 +193,7 @@ export async function seedSessions(context: DemoSeedContext): Promise<void> {
       roster: ["jordan"],
     },
     {
-      title: "Private lesson with Maya Torres",
+      title: `Private lesson with ${profileCoachName(context.profile, 0)}`,
       description: "Teen tournament prep: shot selection.",
       kind: "private-lesson",
       start: clock.day(4, 16),
@@ -215,7 +216,9 @@ export async function seedSessions(context: DemoSeedContext): Promise<void> {
       roster: ["mei", "ruth"],
     },
   );
-  for (const plan of plans) await seedSession(context, plan);
+  for (const plan of plans) {
+    await seedSession(context, profileSession(context.profile, plan));
+  }
 }
 
 /** 0 = Sunday, for a "YYYY-MM-DD" date. */

@@ -1272,13 +1272,27 @@ export const organizations = pgTable(
       withTimezone: true,
       mode: "date",
     }),
+    // A showcase demo (`demo_kind = 'showcase'`) is the demo copy of one real
+    // club: its brand and offerings, with sample people and activity. One per
+    // source club; deleted with it.
+    demoSourceOrganizationId: uuid("demo_source_organization_id").references(
+      (): AnyPgColumn => organizations.id,
+      { onDelete: "cascade" },
+    ),
     ...{ createdAt, updatedAt },
   },
   (table) => [
     check(
       "organization_demo_kind_valid",
-      sql`${table.demoKind} IS NULL OR ${table.demoKind} = 'instance'`,
+      sql`${table.demoKind} IS NULL OR ${table.demoKind} IN ('instance', 'showcase')`,
     ),
+    check(
+      "organization_demo_source_matches_kind",
+      sql`(${table.demoKind} IS NOT DISTINCT FROM 'showcase') = (${table.demoSourceOrganizationId} IS NOT NULL)`,
+    ),
+    uniqueIndex("organization_demo_source_unique")
+      .on(table.demoSourceOrganizationId)
+      .where(sql`${table.demoKind} = 'showcase'`),
     // A demo club can never hold a Stripe account, customer or subscription,
     // so no destination charge, payout or plan bill can ever reach Stripe.
     check(

@@ -27,6 +27,8 @@ export interface LeagueSeedContext {
   readonly now?: Date;
   readonly courtIds?: readonly string[];
   readonly venueId?: string;
+  /** A league, division or team name as this club calls it. */
+  readonly rename?: (name: string) => string;
 }
 
 export interface SeededLeagueSeasons {
@@ -92,6 +94,7 @@ export async function seedDemoLeagueSeasons(
     };
   };
   const courtIds = ctx.courtIds ?? [];
+  const named = ctx.rename ?? ((name: string) => name);
   const courts = [0, 1, 2].map((index) => ({
     label: `Court ${index + 1}`,
     ...(courtIds[index] ? { courtId: courtIds[index] } : {}),
@@ -128,7 +131,7 @@ export async function seedDemoLeagueSeasons(
       await addLeagueTeam(context("team"), {
         seasonId,
         divisionId,
-        name: TEAM_NAMES[index % TEAM_NAMES.length]!,
+        name: named(TEAM_NAMES[index % TEAM_NAMES.length]!),
         memberPersonIds: [people[index * 2]!, people[index * 2 + 1]!],
       });
     }
@@ -137,7 +140,7 @@ export async function seedDemoLeagueSeasons(
   // Registration open: starts in three weeks, players join through checkout.
   const open = await createSeason(context("create-open"), {
     ...base,
-    name: "Thursday Winter League",
+    name: named("Thursday Winter League"),
     summary:
       "Doubles on Thursday nights, 6–9 pm. Six weeks and a playoff night.",
     weeks: 6,
@@ -146,7 +149,7 @@ export async function seedDemoLeagueSeasons(
     courts: courts.slice(0, 2),
     priceMinor: 12_000,
     playoff: { teams: 4, thirdPlace: false },
-    divisions: [{ name: "Open", maxTeams: 8 }],
+    divisions: [{ name: named("Open"), maxTeams: 8 }],
   });
   await replaySeasonTo(context("open"), {
     seasonId: open.id,
@@ -185,7 +188,7 @@ export async function seedDemoLeagueSeasons(
   const tuesday = onOrBefore(today, 2);
   const running = await createSeason(context("create-running"), {
     ...base,
-    name: "Tuesday Night Coed League",
+    name: named("Tuesday Night Coed League"),
     summary:
       "Coed doubles, Tuesdays 6–9 pm. Eight weeks, top four to the playoffs.",
     weeks: 8,
@@ -194,7 +197,7 @@ export async function seedDemoLeagueSeasons(
     courts,
     priceMinor: 16_000,
     playoff: { teams: 4, thirdPlace: true },
-    divisions: [{ name: "Coed", maxTeams: 8 }],
+    divisions: [{ name: named("Coed"), maxTeams: 8 }],
   });
   await replaySeasonTo(context("running"), {
     seasonId: running.id,
@@ -211,7 +214,7 @@ export async function seedDemoLeagueSeasons(
   const monday = onOrBefore(today, 1);
   const playoffs = await createSeason(context("create-playoffs"), {
     ...base,
-    name: "Fall Doubles League",
+    name: named("Fall Doubles League"),
     summary: "Mondays 6–9 pm. The playoffs are this week.",
     weeks: 6,
     startsOn: addDays(monday, -42),
@@ -219,7 +222,7 @@ export async function seedDemoLeagueSeasons(
     courts: courts.slice(0, 2),
     priceMinor: 14_000,
     playoff: { teams: 4, thirdPlace: false },
-    divisions: [{ name: "Open", maxTeams: 6 }],
+    divisions: [{ name: named("Open"), maxTeams: 6 }],
   });
   await enterTeamsAfterOpen(playoffs.id, playoffs.divisionIds[0]!, teamsOf(6));
   await replaySeasonTo(context("playoffs"), {
@@ -231,7 +234,7 @@ export async function seedDemoLeagueSeasons(
   const sunday = onOrBefore(today, 0);
   const completed = await createSeason(context("create-completed"), {
     ...base,
-    name: "Summer Sand League",
+    name: named("Summer Sand League"),
     summary: "Sundays 6–9 pm. Four weeks and a final.",
     weeks: 4,
     startsOn: addDays(sunday, -70),
@@ -239,7 +242,7 @@ export async function seedDemoLeagueSeasons(
     courts: courts.slice(0, 2),
     priceMinor: 10_000,
     playoff: { teams: 2, thirdPlace: false },
-    divisions: [{ name: "Open", maxTeams: 6 }],
+    divisions: [{ name: named("Open"), maxTeams: 6 }],
   });
   await enterTeamsAfterOpen(
     completed.id,

@@ -223,6 +223,29 @@ everyday UI. Celebrations are the exception the owner asked for:
 - A demo club's purchase held for a required membership, and refunds when its
   event is cancelled, are simulated like its other payments. Split court
   shares and shared-booking terms are not simulated yet.
+- **Showcase demos (10 December).** A real club can have one demo copy of
+  itself (`demo_kind = 'showcase'`, `demo_source_organization_id`), so its
+  own website can show every Duna flow before the club runs it: the real
+  club's name, brand and place, with sample members, memberships, court
+  bookings, leagues with results, tournaments, and the club's two coaches
+  with public profiles and a bookable private lesson. Only the real club's
+  Owner or a Super Admin opens it (`demo.showcase.open`, which always
+  rebuilds it from empty under the same address); the names, prices, venue
+  and coaches are what that person supplies
+  (`packages/api/src/demo/profile.ts`), never invented. It is a demo club in
+  every other way: hidden from discovery, silent, simulated payments, and
+  deleted after 90 days unopened. Its storefront reports `paymentsReady`
+  because its card checkouts complete (simulated). Its coaches appear only
+  on its own pages (`public.coaches` by club slug).
+- **Sand vs Snow (10 December).** `public.conditions.weatherYear` gives a
+  club's year so far as two counts: days that reached 70°F and days with new
+  snow, from Tomorrow.io's historical data (about a week behind, so the
+  count runs through a week ago, and the first week of January shows the
+  whole previous year). Monthly counts are cached per location
+  (`conditions_month_tallies`): a finished month is fetched once, the
+  current month at most daily. Without the provider key it answers
+  "not-configured", never zero; the credit "Weather data: Tomorrow.io"
+  shows wherever the counts do.
 - **View as a demo member.** HQ › Demo members (`/demo/view-as`) lists the
   demo club's sample people: "Open as …" opens duna.coach as one of them in a
   new tab, "Preview" shows them in a phone frame docked beside HQ (the top

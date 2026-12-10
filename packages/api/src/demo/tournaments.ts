@@ -13,7 +13,8 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { startEventCheckout } from "../checkout";
 import { createApiContext } from "../context";
 import { createCaller } from "../router";
-import { DEMO_TIMEZONE, type DemoMoment } from "./clock";
+import type { DemoMoment } from "./clock";
+import { profileName } from "./profile";
 import {
   count,
   type DemoSeedContext,
@@ -70,18 +71,18 @@ export async function createTournament(
   createdAt: Date,
 ) {
   const created = await api(context, createdAt).operator.createEventDraft({
-    title: plan.title,
-    shortSummary: plan.summary,
+    title: profileName(context.profile, plan.title),
+    shortSummary: profileName(context.profile, plan.summary),
     kind: "tournament",
     media: [],
     location: {
       mode: "venue",
       venueId: context.venueId!,
-      venueName: "Harbor Sands Courts",
+      venueName: context.profile.venue.name,
       courtIds: context.courtIds.slice(0, 4),
       courtNames: ["Court 1", "Court 2", "Court 3", "Court 4"],
     },
-    timezone: DEMO_TIMEZONE,
+    timezone: context.clock.timezone,
     localStartsAt: plan.start.local,
     localEndsAt: addHours(plan.start.local, plan.hours),
     divisions: [
