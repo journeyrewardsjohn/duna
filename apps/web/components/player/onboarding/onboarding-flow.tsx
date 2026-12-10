@@ -3,33 +3,36 @@
 /**
  * Duna Rating onboarding (`/app/onboarding`): a few questions that set a new
  * player's starting Duna Rating, mobile first. Each step fits one phone
- * screen (390 × 844) without scrolling: a full-bleed Night Court mesh, a
- * thin progress bar with Skip top right, and one glass panel holding the
- * question, one line under it, the answers and the action.
+ * screen (390 × 844) without scrolling, in Duna Live's language: the page
+ * ground, Back / CrestSteps / Skip on top, the question on a Night Court
+ * Surface, the answers as white cards on the ground and one dark button.
  *
  *   intro (who it is for, when a guardian answers for juniors)
  *   → about you (legal name and a typed date of birth, the player
  *     themself, only what Duna doesn't hold; it can't be skipped: it keeps
  *     matches age-appropriate and juniors safe)
- *   → level (four illustrated tiles, 2 × 2 on phones; choosing moves on)
- *   → years (a big numeral and a slider)
- *   → background (college search, and Beach / Indoor tour chips)
+ *   → level (four cards with the icon set's podium, college, bracket and
+ *     court; choosing moves on)
+ *   → years (a big Geist numeral and a slider)
+ *   → background (college search, and the SurfaceSwitch for beach or indoor
+ *     tours)
  *   → "Is this your playing history?" (any level, the player themself;
  *     looked up quietly during the earlier answers and skipped when nothing
  *     matches; it starts the reviewed claim)
- *   → Instagram (one compact "That's me" row; never for a minor)
- *   → the starting range on a 1–8 gauge → saved.
+ *   → Instagram (an example card, then the live lookup; never for a minor)
+ *   → the starting range on the RatingRing → saved.
  *
- * Every question can be skipped, and so can the whole flow. Steps cross in
- * (a fade with reduced motion).
+ * Every question can be skipped, and so can the whole flow. Steps Cross in;
+ * cards Rally in once; CrestSteps grows a crest from the line per phase.
  */
 import {
   COMPETITION_LEVELS,
-  PRO_TOURS,
   dunaRatingStartingRange,
   isDunaRatingPro,
   proTourStartingInputs,
   proTourById,
+  proTourGroups,
+  proTourSelectionSummary,
   type CompetitionLevel,
   type ProTourDiscipline,
 } from "@duna/core";
@@ -41,21 +44,34 @@ import type {
 } from "@duna/api";
 import { report } from "@duna/observability";
 import {
-  Avatar,
   Button,
+  CrossingLoader,
   Field,
-  Glass,
+  Chip,
+  FilterChip,
   Icon,
   Input,
+  InstagramGlyph,
   PaneTransition,
   ProBadge,
+  RatingRing,
+  SEARCH_DEBOUNCE_MS,
+  SearchField,
   Segmented,
-  Surface,
+  SurfaceSwitch,
+  Switch,
   Textarea,
+  UpdatingLine,
+  rallyStyle,
+  riseClassName,
   useAction,
+  useAsyncSearch,
+  useDebouncedValue,
+  useLatest,
+  type IconName,
 } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   lookupInstagramAction,
   playingHistoryAction,
@@ -74,7 +90,8 @@ import {
   parseBirthDate,
   type BirthDateParts,
 } from "./identity-fields";
-import { LevelArt, RangeGauge } from "./onboarding-art";
+import { EXAMPLE_INSTAGRAM, InstagramCard } from "./instagram-card";
+import { MeshHero, Pane, Stage } from "./stage";
 import { HISTORY_SENT_COPY, PlayingHistoryStep } from "./playing-history";
 import { VoiceStory } from "./voice-story";
 import "./onboarding.css";
@@ -92,6 +109,27 @@ type Step =
 
 const MAX_YEARS = 40;
 
+/** CrestSteps' three phases and the steps in each. */
+const PHASE_OF: Readonly<Record<Step, number | undefined>> = {
+  intro: undefined,
+  you: 0,
+  level: 0,
+  years: 1,
+  background: 1,
+  history: 1,
+  instagram: 2,
+  summary: 2,
+  done: 3,
+};
+
+/** The icon set's glyph for each competition level. */
+const LEVEL_ICONS: Readonly<Record<CompetitionLevel, IconName>> = {
+  professional: "podium",
+  collegiate: "college",
+  "local-tournaments": "tournament",
+  pickup: "court",
+};
+
 function rangeWords(level: CompetitionLevel | null, low: number, high: number) {
   if (!level) return "A wide start";
   const width = high - low;
@@ -104,12 +142,14 @@ function rangeWords(level: CompetitionLevel | null, low: number, high: number) {
       : "A rough start";
 }
 
-function compact(value: number | null): string {
-  if (value === null) return "–";
-  return new Intl.NumberFormat("en-US", {
-    notation: value >= 1_000 ? "compact" : "standard",
-    maximumFractionDigits: 1,
-  }).format(value);
+/** The ring's reliability band for a starting range: never full at the start. */
+function startReliability(
+  level: CompetitionLevel | null,
+  low: number,
+  high: number,
+) {
+  if (!level) return 0;
+  return high - low <= 1 ? 2 : 1;
 }
 
 /** An onboarding action's answer, or its plain-words error thrown. */
@@ -124,106 +164,6 @@ function settled<T>(
 
 function firstName(name: string) {
   return name.split(/\s+/)[0] ?? name;
-}
-
-/** One step: the question, one line under it, the answers, the actions. */
-export function Pane({
-  question,
-  lead,
-  children,
-  actions,
-}: {
-  readonly question: ReactNode;
-  readonly lead?: ReactNode;
-  readonly children?: ReactNode;
-  readonly actions: ReactNode;
-}) {
-  return (
-    <div className="ro-pane">
-      <div className="ro-head">
-        <h1 className="ro-question" id="ro-question">
-          {question}
-        </h1>
-        {lead ? <p className="ro-lead">{lead}</p> : null}
-      </div>
-      <div className="ro-controls">{children}</div>
-      <div className="ro-actions">{actions}</div>
-    </div>
-  );
-}
-
-/** The full-bleed Night Court stage with its progress bar and Skip. */
-export function Stage({
-  progress,
-  onBack,
-  onSkip,
-  transitionKey,
-  direction,
-  children,
-}: {
-  readonly progress?: number;
-  readonly onBack?: () => void;
-  readonly onSkip?: () => void;
-  readonly transitionKey: string;
-  readonly direction: "forward" | "back";
-  readonly children: ReactNode;
-}) {
-  return (
-    <Surface
-      aria-labelledby="ro-question"
-      as="section"
-      className="ro-stage"
-      variant="night-court"
-    >
-      <header className="ro-top">
-        <span className="ro-top__side">
-          {onBack ? (
-            <button
-              aria-label="Back"
-              className="ro-icon-button"
-              onClick={onBack}
-              type="button"
-            >
-              <Icon name="chevron-left" size="control" />
-            </button>
-          ) : null}
-        </span>
-        {progress === undefined ? (
-          <span />
-        ) : (
-          <span
-            aria-label="Progress"
-            aria-valuemax={100}
-            aria-valuemin={0}
-            aria-valuenow={Math.round(progress * 100)}
-            className="ro-bar"
-            role="progressbar"
-          >
-            <span
-              className="ro-bar__fill"
-              style={{ inlineSize: `${Math.round(progress * 100)}%` }}
-            />
-          </span>
-        )}
-        <span className="ro-top__side ro-top__side--end">
-          {onSkip ? (
-            <button className="ro-skip-link" onClick={onSkip} type="button">
-              Skip
-            </button>
-          ) : null}
-        </span>
-      </header>
-      <div className="ro-body">
-        <PaneTransition
-          className="ro-transition"
-          direction={direction}
-          transitionKey={transitionKey}
-        >
-          <Glass className="ro-panel">{children}</Glass>
-        </PaneTransition>
-      </div>
-    </Surface>
-  );
 }
 
 export function OnboardingFlow({
@@ -265,6 +205,7 @@ export function OnboardingFlow({
   const [history, setHistory] = useState<readonly PlayingHistoryCandidate[]>(
     [],
   );
+  const [historySearching, setHistorySearching] = useState(false);
   const [historySent, setHistorySent] = useState<readonly string[]>([]);
   const [savedStatus, setSavedStatus] = useState<
     "complete" | "guardian-required"
@@ -329,6 +270,7 @@ export function OnboardingFlow({
     let live = true;
     const [lvl, yrs, tourKey, collegeName] = historyKey.split("|");
     const timer = window.setTimeout(async () => {
+      setHistorySearching(true);
       const answer = await playingHistoryAction({
         // A `?claimProfile` link's profile is always shown first.
         ...(claimHandle ? { handle: claimHandle } : {}),
@@ -336,8 +278,10 @@ export function OnboardingFlow({
         yearsPlaying: yrs ? Number(yrs) : null,
         tourIds: tourKey ? tourKey.split(",") : [],
         collegeName: collegeName || null,
-      });
-      if (live && answer.ok) setHistory(answer.result.candidates);
+      }).catch(() => undefined);
+      if (!live) return;
+      setHistorySearching(false);
+      if (answer?.ok) setHistory(answer.result.candidates);
     }, 350);
     return () => {
       live = false;
@@ -399,18 +343,23 @@ export function OnboardingFlow({
 
   const nav = (answered: boolean, skipLabel = "Skip this question") =>
     answered ? (
-      <Button onClick={next} size="lg" variant="light">
+      <Button block onClick={next} size="lg" variant="primary">
         Continue
       </Button>
     ) : (
-      <Button onClick={next} size="lg" variant="ghost">
+      <Button block onClick={next} size="lg" variant="ghost">
         {skipLabel}
       </Button>
     );
   const who = subject.self ? null : firstName(subject.displayName);
-  const questions = steps.length - 1;
-  const progress =
-    step === "done" ? 1 : step === "intro" ? undefined : index / questions;
+  // A quiet line while the playing-history lookup runs on the steps before it.
+  const historyNote =
+    historySearching && (step === "years" || step === "background") ? (
+      <p className="ro-quiet">
+        <CrossingLoader label="Looking for your playing history" />
+        <span aria-hidden="true">Looking for your playing history</span>
+      </p>
+    ) : null;
 
   let pane: ReactNode;
   if (askingSkip) {
@@ -419,13 +368,15 @@ export function OnboardingFlow({
         actions={
           <>
             <Button
+              block
               onClick={() => setAskingSkip(false)}
               size="lg"
-              variant="light"
+              variant="primary"
             >
               Keep going
             </Button>
             <Button
+              block
               loading={skip.showPending}
               onClick={() => void skip.run()}
               variant="ghost"
@@ -439,12 +390,31 @@ export function OnboardingFlow({
       />
     );
   } else if (step === "intro") {
+    const asked: [IconName, string][] = [
+      ...(askIdentity
+        ? [["you", "Your name and date of birth"] as [IconName, string]]
+        : []),
+      ["level", "The level you compete at"],
+      ["clock", "How long you’ve played"],
+      ["tournament", "Where you’ve played"],
+      ...(showInstagram
+        ? [["highlight", "Your Instagram, if you like"] as [IconName, string]]
+        : []),
+    ];
     pane = (
       <Pane
         actions={
-          <Button onClick={next} size="lg" variant="light">
+          <Button block onClick={next} size="lg" variant="primary">
             Start
           </Button>
+        }
+        heroDetail={
+          claimHandle ? (
+            <p className="ro-hero__note">
+              <Icon name="verified" size="inline" /> Claiming @{claimHandle}.
+              Duna checks it once you’ve answered.
+            </p>
+          ) : null
         }
         lead="A few quick questions, about a minute."
         question={
@@ -454,63 +424,38 @@ export function OnboardingFlow({
         }
       >
         {subjects.length > 1 ? (
-          <div
+          <Segmented
             aria-label="Who is this for?"
-            className="ro-chips"
-            role="radiogroup"
-          >
-            {subjects.map((candidate) => (
-              <button
-                aria-checked={candidate.personId === subject.personId}
-                className="ro-chip"
-                key={candidate.personId}
-                onClick={() => {
-                  setSubjectId(candidate.personId);
-                  setLevel(candidate.level);
-                  setYears(candidate.yearsPlaying);
-                  setTours(candidate.proTours.map((tour) => tour.tourId));
-                  setCollege(null);
-                  setInstagram({
-                    handle: candidate.instagram?.handle ?? "",
-                    confirmed: false,
-                  });
-                }}
-                role="radio"
-                type="button"
-              >
-                {candidate.self ? "Me" : candidate.displayName}
-              </button>
-            ))}
-          </div>
+            block
+            onValueChange={(value) => {
+              const candidate = subjects.find(
+                (each) => each.personId === value,
+              );
+              if (!candidate) return;
+              setSubjectId(candidate.personId);
+              setLevel(candidate.level);
+              setYears(candidate.yearsPlaying);
+              setTours(candidate.proTours.map((tour) => tour.tourId));
+              setCollege(null);
+              setInstagram({
+                handle: candidate.instagram?.handle ?? "",
+                confirmed: false,
+              });
+            }}
+            options={subjects.map((candidate) => ({
+              value: candidate.personId,
+              label: candidate.self ? "Me" : candidate.displayName,
+            }))}
+            value={subject.personId}
+          />
         ) : null}
-        <ul className="ro-asked">
-          {askIdentity ? (
-            <li>
-              <Icon name="you" size="control" /> Your name and date of birth
+        <ul className="ro-list">
+          {asked.map(([icon, text], row) => (
+            <li className={riseClassName()} key={text} style={rallyStyle(row)}>
+              <Icon name={icon} size="control" /> {text}
             </li>
-          ) : null}
-          <li>
-            <Icon name="level" size="control" /> The level you compete at
-          </li>
-          <li>
-            <Icon name="clock" size="control" /> How long you’ve played
-          </li>
-          <li>
-            <Icon name="tournament" size="control" /> Where you’ve played
-          </li>
-          {showInstagram ? (
-            <li>
-              <Icon name="highlight" size="control" /> Your Instagram, if you
-              like
-            </li>
-          ) : null}
+          ))}
         </ul>
-        {claimHandle ? (
-          <p className="ro-note">
-            <Icon name="verified" size="inline" /> Claiming @{claimHandle}. Duna
-            checks it once you’ve answered.
-          </p>
-        ) : null}
       </Pane>
     );
   } else if (step === "you") {
@@ -537,10 +482,10 @@ export function OnboardingFlow({
           className="ro-levels"
           role="radiogroup"
         >
-          {COMPETITION_LEVELS.map((option) => (
+          {COMPETITION_LEVELS.map((option, row) => (
             <button
               aria-checked={level === option.value}
-              className="ro-level"
+              className={riseClassName({}, "ro-choice ro-level")}
               key={option.value}
               onClick={() => {
                 setLevel(option.value);
@@ -550,14 +495,17 @@ export function OnboardingFlow({
                 }, 220);
               }}
               role="radio"
+              style={rallyStyle(row)}
               type="button"
             >
-              <LevelArt level={option.value} />
+              <span className="ro-level__top">
+                <Icon name={LEVEL_ICONS[option.value]} size="nav" />
+                <span aria-hidden="true" className="ro-choice__tick">
+                  <Icon name="check" size="inline" />
+                </span>
+              </span>
               <span className="ro-level__title">{option.label}</span>
               <span className="ro-level__text">{option.description}</span>
-              <span aria-hidden="true" className="ro-level__tick">
-                <Icon name="check" size="inline" />
-              </span>
             </button>
           ))}
         </div>
@@ -574,7 +522,7 @@ export function OnboardingFlow({
             : "How long have you played?"
         }
       >
-        <div className="ro-years">
+        <div className="ro-card ro-years">
           <output aria-live="polite" className="ro-years__value">
             <span className="ro-years__number">
               {years === null
@@ -609,13 +557,14 @@ export function OnboardingFlow({
             value={Math.min(years ?? 0, MAX_YEARS)}
           />
           <div aria-hidden="true" className="ro-slider__scale">
-            <span>0</span>
-            <span>10</span>
-            <span>20</span>
-            <span>30</span>
-            <span>40+</span>
+            {[0, 10, 20, 30, 40].map((mark) => (
+              <span key={mark} style={{ "--ro-at": mark / MAX_YEARS } as never}>
+                {mark === MAX_YEARS ? `${mark}+` : mark}
+              </span>
+            ))}
           </div>
         </div>
+        {historyNote}
       </Pane>
     );
   } else if (step === "background" && level === "collegiate") {
@@ -626,19 +575,16 @@ export function OnboardingFlow({
         question="Where did you play in college?"
       >
         <CollegePicker college={college} onChange={setCollege} />
-        <label className="ro-toggle">
-          <input
-            checked={touredInCollege}
-            onChange={(event) =>
-              setTouredInCollege(event.currentTarget.checked)
-            }
-            type="checkbox"
-          />
-          I’ve also played a pro tour or league
-        </label>
+        <Switch
+          checked={touredInCollege}
+          className="ro-card ro-switch"
+          label="I’ve also played a pro tour or league"
+          onCheckedChange={(checked) => setTouredInCollege(checked)}
+        />
         {touredInCollege ? (
           <TourPicker onChange={setTours} selected={tours} />
         ) : null}
+        {historyNote}
       </Pane>
     );
   } else if (step === "background") {
@@ -649,6 +595,7 @@ export function OnboardingFlow({
         question="Which pro tours do you play?"
       >
         <TourPicker onChange={setTours} selected={tours} />
+        {historyNote}
       </Pane>
     );
   } else if (step === "history") {
@@ -670,41 +617,52 @@ export function OnboardingFlow({
     );
   } else if (step === "instagram") {
     pane = (
-      <Pane
+      <InstagramStep
         actions={nav(Boolean(instagram.handle))}
-        lead="It shows on your profile so partners can find you."
-        question="What’s your Instagram?"
-      >
-        <InstagramLookup
-          confirmed={instagram.confirmed}
-          handle={instagram.handle}
-          onChange={(handle, confirmed) => setInstagram({ handle, confirmed })}
-        />
-      </Pane>
+        confirmed={instagram.confirmed}
+        handle={instagram.handle}
+        onChange={(handle, confirmed) => setInstagram({ handle, confirmed })}
+      />
     );
   } else if (step === "summary") {
     pane = (
       <Pane
         actions={
           <Button
+            block
             loading={save.showPending}
             onClick={() => void save.run()}
             size="lg"
-            variant="light"
+            variant="primary"
           >
             Save my answers
           </Button>
         }
-        lead="It settles as you play confirmed matches."
-        question="Your starting Duna Rating"
+        hero={
+          <MeshHero
+            chip={
+              isDunaRatingPro(range.high) ? (
+                <span className="ro-mesh__pro">
+                  <ProBadge force size="sm" /> The Pro badge shows from 6.0
+                </span>
+              ) : (
+                rangeWords(level, range.low, range.high)
+              )
+            }
+            eyebrow="Duna Rating"
+            figure={<RangeFigure high={range.high} low={range.low} />}
+            line="It settles as you play confirmed matches."
+            panel={
+              <RangeCard
+                accuracy={`${rangeWords(level, range.low, range.high)} · ±${((range.high - range.low) / 2).toFixed(1)}`}
+                centre={range.centre}
+                reliability={startReliability(level, range.low, range.high)}
+              />
+            }
+            title="Your starting Duna Rating"
+          />
+        }
       >
-        <RangeCard
-          accuracy={`${rangeWords(level, range.low, range.high)} · ±${((range.high - range.low) / 2).toFixed(1)}`}
-          centre={range.centre}
-          high={range.high}
-          low={range.low}
-          pro={isDunaRatingPro(range.high)}
-        />
         {storyOpen ? (
           <div className="ro-story">
             <Field label="Anything else about how you play?" optional>
@@ -722,13 +680,14 @@ export function OnboardingFlow({
             />
           </div>
         ) : (
-          <button
-            className="ro-text-link"
+          <Button
+            icon={<Icon name="plus" size="inline" />}
             onClick={() => setStoryOpen(true)}
-            type="button"
+            size="sm"
+            variant="ghost"
           >
-            <Icon name="plus" size="inline" /> Add a note about how you play
-          </button>
+            Add a note about how you play
+          </Button>
         )}
       </Pane>
     );
@@ -737,6 +696,7 @@ export function OnboardingFlow({
       <Done
         historySent={historySent.length}
         range={range}
+        reliability={startReliability(level, range.low, range.high)}
         status={savedStatus}
         subject={subject}
       />
@@ -754,7 +714,9 @@ export function OnboardingFlow({
           ? () => setAskingSkip(true)
           : undefined
       }
-      {...(progress === undefined || askingSkip ? {} : { progress })}
+      {...(askingSkip || PHASE_OF[step] === undefined
+        ? {}
+        : { phase: PHASE_OF[step] })}
       transitionKey={askingSkip ? "skip" : `${subject.personId}:${step}`}
     >
       {pane}
@@ -817,107 +779,113 @@ function AboutYou({
   );
   return (
     <form
-      className="ro-pane"
+      className="ro-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (ready) void save.run();
       }}
     >
-      <div className="ro-head">
-        <h1 className="ro-question" id="ro-question">
-          About you
-        </h1>
-        <p className="ro-lead">
-          We ask for age-appropriate matches and safety.
-        </p>
-      </div>
-      <div className="ro-controls">
-        <div className="ro-confirm">
-          <Field label="Legal first name">
-            <Input
-              autoComplete="given-name"
-              name="given-name"
-              onValueChange={(v) => setGiven(String(v ?? ""))}
-              required
-              value={given}
-            />
-          </Field>
-          <Field label="Legal last name">
-            <Input
-              autoComplete="family-name"
-              name="family-name"
-              onValueChange={(v) => setFamily(String(v ?? ""))}
-              required
-              value={family}
-            />
-          </Field>
-        </div>
-        {identity.birthDate ? (
-          <dl className="ro-known">
-            <div>
-              <dt>Date of birth</dt>
-              <dd>{formatBirthDate(identity.birthDate)}</dd>
-            </div>
-          </dl>
-        ) : (
-          <div className="ro-confirm__dob">
-            <p className="ro-field-label" id="ro-dob-label">
-              Date of birth
-            </p>
-            <BirthDateInput
-              labelId="ro-dob-label"
-              onChange={setBirth}
-              value={birth}
-            />
+      <Pane
+        actions={
+          <Button
+            block
+            disabled={!ready}
+            loading={save.showPending}
+            size="lg"
+            type="submit"
+            variant="primary"
+          >
+            Continue
+          </Button>
+        }
+        lead="We ask for age-appropriate matches and safety."
+        question="About you"
+      >
+        <div className="ro-card ro-fields">
+          <div className="ro-fields__pair">
+            <Field label="Legal first name">
+              <Input
+                autoComplete="given-name"
+                name="given-name"
+                onValueChange={(v) => setGiven(String(v ?? ""))}
+                required
+                value={given}
+              />
+            </Field>
+            <Field label="Legal last name">
+              <Input
+                autoComplete="family-name"
+                name="family-name"
+                onValueChange={(v) => setFamily(String(v ?? ""))}
+                required
+                value={family}
+              />
+            </Field>
           </div>
-        )}
-      </div>
-      <div className="ro-actions">
-        <Button
-          disabled={!ready}
-          loading={save.showPending}
-          size="lg"
-          type="submit"
-          variant="light"
-        >
-          Continue
-        </Button>
-      </div>
+          {identity.birthDate ? (
+            <dl className="ro-known">
+              <div>
+                <dt>Date of birth</dt>
+                <dd>{formatBirthDate(identity.birthDate)}</dd>
+              </div>
+            </dl>
+          ) : (
+            <div className="ro-fields__dob">
+              <p className="ro-field-label" id="ro-dob-label">
+                Date of birth
+              </p>
+              <BirthDateInput
+                labelId="ro-dob-label"
+                onChange={setBirth}
+                value={birth}
+              />
+            </div>
+          )}
+        </div>
+      </Pane>
     </form>
   );
 }
 
-function RangeCard({
+/** The starting range as the hero's figure: Geist Mono, never Jost. */
+function RangeFigure({
   low,
   high,
-  centre,
-  accuracy,
-  pro,
 }: {
   readonly low: number;
   readonly high: number;
+}) {
+  return (
+    <span className="ro-range__figure">
+      <span>{low.toFixed(1)}</span>
+      <span aria-hidden="true">–</span>
+      <span className="ro-sr"> to </span>
+      <span>{high.toFixed(1)}</span>
+    </span>
+  );
+}
+
+/** The two-ring Duna Rating at the start, with its accuracy in words. */
+function RangeCard({
+  centre,
+  accuracy,
+  reliability,
+}: {
   readonly centre: number;
   readonly accuracy: string;
-  readonly pro: boolean;
+  readonly reliability: number;
 }) {
   return (
     <div className="ro-range">
-      <RangeGauge centre={centre} high={high} low={low} />
-      <p className="ro-range__figure">
-        <span>{low.toFixed(1)}</span>
-        <span aria-hidden="true" className="ro-range__dash">
-          –
-        </span>
-        <span className="ro-sr"> to </span>
-        <span>{high.toFixed(1)}</span>
-      </p>
+      <RatingRing
+        // The arc runs to the next half point; a start has reached nothing.
+        goal={Math.floor(centre * 2) / 2 + 0.5}
+        label="Starting"
+        reliability={reliability}
+        size={128}
+        value={centre}
+      />
       <p className="ro-range__accuracy">{accuracy}</p>
-      {pro ? (
-        <p className="ro-range__pro">
-          <ProBadge force size="md" />
-          <span>The Pro badge shows from 6.0</span>
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -929,33 +897,33 @@ function CollegePicker({
   readonly college: UniversityResult | null;
   readonly onChange: (college: UniversityResult | null) => void;
 }) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<readonly UniversityResult[]>([]);
-  const [error, setError] = useState<string>();
-  const sequence = useRef(0);
-  useEffect(() => {
-    const term = query.trim();
-    if (term.length < 2) {
-      setResults([]);
-      return;
-    }
-    const mine = ++sequence.current;
-    const timer = window.setTimeout(async () => {
+  const search = useAsyncSearch<UniversityResult>({
+    debounceMs: SEARCH_DEBOUNCE_MS,
+    minLength: 2,
+    search: async (term) => {
       const answer = await searchUniversitiesAction(term);
-      if (mine !== sequence.current) return;
-      if (answer.ok) {
-        setResults(answer.result);
-        setError(undefined);
-      } else setError(answer.error);
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [query]);
+      if (!answer.ok) throw new ActionError(answer.error);
+      return answer.result.slice(0, 6);
+    },
+  });
 
   if (college) {
     return (
-      <div className="ro-picked">
-        <Icon name="check" size="control" />
-        <span className="ro-picked__name">{college.name}</span>
+      <div className="ro-card ro-picked">
+        <Icon name="college" size="control" />
+        <span className="ro-picked__text">
+          <strong>{college.shortName ?? college.name}</strong>
+          {college.city || college.program ? (
+            <span>
+              {[
+                [college.city, college.state].filter(Boolean).join(", "),
+                college.program,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          ) : null}
+        </span>
         <Button onClick={() => onChange(null)} size="sm" variant="ghost">
           Change
         </Button>
@@ -963,45 +931,65 @@ function CollegePicker({
     );
   }
   return (
-    <div className="ro-search">
-      <Input
-        aria-label="Search for your college"
-        autoComplete="off"
-        onValueChange={(value) => setQuery(String(value ?? ""))}
-        placeholder="University of…"
-        value={query}
-      />
-      {error ? (
-        <p className="ro-note" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {results.length > 0 ? (
-        <ul aria-label="Colleges" className="ro-results">
-          {results.slice(0, 5).map((row) => (
-            <li key={row.id}>
-              <button
-                className="ro-result"
-                onClick={() => onChange(row)}
-                type="button"
-              >
-                <span className="ro-result__name">{row.name}</span>
-                <span className="ro-result__meta">
-                  {[row.state, row.country].filter(Boolean).join(", ")}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : query.trim().length >= 2 ? (
-        <p className="ro-note" aria-live="polite">
-          No match yet. Try the full name.
-        </p>
-      ) : null}
-    </div>
+    <SearchField
+      label="Search for your college"
+      loader="line"
+      messages={{
+        empty: () => "No match yet. Try the full name.",
+        success: () => "",
+      }}
+      onRetry={search.submit}
+      onSubmit={search.submit}
+      onValueChange={search.setQuery}
+      placeholder="University of…"
+      resultCount={search.results.length}
+      stale={search.stale}
+      status={search.status}
+      value={search.query}
+    >
+      <ul aria-label="Colleges" className="ro-results">
+        {search.results.map((row, at) => (
+          <li className={riseClassName()} key={row.id} style={rallyStyle(at)}>
+            <button
+              className="ro-result"
+              onClick={() => onChange(row)}
+              type="button"
+            >
+              <span className="ro-result__name">
+                <Highlight
+                  query={search.query}
+                  text={row.shortName ?? row.name}
+                />
+              </span>
+              <span className="ro-result__meta">
+                {[
+                  [row.city, row.state].filter(Boolean).join(", ") ||
+                    (row.program ? null : row.country),
+                  row.shortName ? row.name : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              {row.program ? (
+                <Chip className="ro-result__program" kind="taxonomy">
+                  {row.program}
+                </Chip>
+              ) : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </SearchField>
   );
 }
 
+/**
+ * Pro tours and leagues by where they are played, the US first: each a row
+ * with its full name, a region code, its tier and a line of context, and
+ * the Beach Pro Tour's three levels as choices on one row
+ * (`proTourGroups` in @duna/core). Selected rows take the ink ring and a
+ * check. No tour logos: they are trademarks Duna has no licence for.
+ */
 function TourPicker({
   selected,
   onChange,
@@ -1012,98 +1000,363 @@ function TourPicker({
   const [discipline, setDiscipline] = useState<ProTourDiscipline>(
     proTourById(selected[0] ?? "")?.discipline ?? "beach",
   );
-  const tours = PRO_TOURS.filter((tour) => tour.discipline === discipline);
+  const toggle = (tourId: string, on: boolean) =>
+    onChange(
+      on
+        ? [...selected.filter((id) => id !== tourId), tourId]
+        : selected.filter((id) => id !== tourId),
+    );
+  const summary = proTourSelectionSummary(selected);
   return (
     <div className="ro-tours">
-      <Segmented
+      <SurfaceSwitch
         aria-label="Beach or indoor"
-        onValueChange={(value) =>
-          value && setDiscipline(value as ProTourDiscipline)
-        }
+        block
+        onChange={setDiscipline}
         options={[
           { value: "beach", label: "Beach" },
           { value: "indoor", label: "Indoor" },
         ]}
         value={discipline}
       />
-      <div aria-label="Tours" className="ro-tour-chips" role="group">
-        {tours.map((tour) => {
-          const on = selected.includes(tour.id);
-          return (
-            <button
-              aria-pressed={on}
-              className="ro-chip ro-chip--tour"
-              key={tour.id}
-              onClick={() =>
-                onChange(
-                  on
-                    ? selected.filter((id) => id !== tour.id)
-                    : [...selected, tour.id],
-                )
-              }
-              title={tour.name}
-              type="button"
-            >
-              {on ? <Icon name="check" size="chip" /> : null}
-              {tour.shortName}
-            </button>
-          );
-        })}
-      </div>
+      <p
+        aria-live="polite"
+        className="ro-tours__summary"
+        data-count={summary ? "" : undefined}
+      >
+        {summary ?? "Choose any that apply."}
+      </p>
+      <PaneTransition
+        className="ro-tours__groups"
+        direction={discipline === "indoor" ? "forward" : "back"}
+        transitionKey={discipline}
+      >
+        {proTourGroups(discipline).map((group) => (
+          <section
+            aria-label={group.title}
+            className="ro-tours__group"
+            key={group.title}
+          >
+            <h2 className="ro-tours__title">{group.title}</h2>
+            <ul className="ro-tours__rows">
+              {group.rows.map((row, at) => {
+                const picked = row.choices.filter((choice) =>
+                  selected.includes(choice.tourId),
+                );
+                const single = row.choices.length === 1 ? row.choices[0] : null;
+                const body = (
+                  <>
+                    <span className="ro-tour__region">{row.region}</span>
+                    <span className="ro-tour__words">
+                      <span className="ro-tour__name">
+                        {row.name}
+                        {row.shortName ? (
+                          <span className="ro-tour__short">
+                            {row.shortName}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="ro-tour__context">
+                        {single ? (
+                          <>
+                            <span className="ro-tour__tier">{row.tier}</span>
+                            {" · "}
+                          </>
+                        ) : null}
+                        {row.context}
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className="ro-choice__tick">
+                      <Icon name="check" size="inline" />
+                    </span>
+                  </>
+                );
+                return (
+                  <li
+                    className={riseClassName({}, "ro-tour")}
+                    data-picked={picked.length > 0 ? "" : undefined}
+                    key={row.key}
+                    style={rallyStyle(at)}
+                  >
+                    {single ? (
+                      <button
+                        aria-pressed={picked.length > 0}
+                        className="ro-tour__button"
+                        onClick={() =>
+                          toggle(single.tourId, picked.length === 0)
+                        }
+                        type="button"
+                      >
+                        {body}
+                      </button>
+                    ) : (
+                      <div
+                        className="ro-tour__button"
+                        role="group"
+                        aria-label={row.name}
+                      >
+                        {body}
+                        <span className="ro-tour__choices">
+                          {row.choices.map((choice) => (
+                            <FilterChip
+                              key={choice.tourId}
+                              onPressedChange={(pressed) =>
+                                toggle(choice.tourId, pressed)
+                              }
+                              pressed={selected.includes(choice.tourId)}
+                            >
+                              {selected.includes(choice.tourId) ? (
+                                <Icon name="check" size="chip" />
+                              ) : null}
+                              {choice.label}
+                              <span className="ro-tour__choice-tier">
+                                {choice.tier}
+                              </span>
+                            </FilterChip>
+                          ))}
+                        </span>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </PaneTransition>
     </div>
   );
 }
 
-function InstagramLookup({
+/**
+ * The query marked in a name, ignoring case, accents and apostrophes
+ * ("hawaii" marks "Hawaiʻi").
+ */
+function Highlight({
+  text,
+  query,
+}: {
+  readonly text: string;
+  readonly query: string;
+}) {
+  const skip = /[ʻ'’]/;
+  const fold = (value: string) =>
+    value
+      .normalize("NFKD")
+      .replaceAll(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  const chars = [...text];
+  // The folded name, and for each folded letter the index of its character.
+  let folded = "";
+  const from: number[] = [];
+  chars.forEach((char, index) => {
+    if (skip.test(char)) return;
+    const letter = fold(char).charAt(0) || char;
+    folded += letter;
+    from.push(index);
+  });
+  const term = fold(
+    [...query.trim()].filter((char) => !skip.test(char)).join(""),
+  );
+  const at = term ? folded.indexOf(term) : -1;
+  if (at < 0) return <>{text}</>;
+  const start = from[at] ?? 0;
+  const end = (from[at + term.length - 1] ?? start) + 1;
+  return (
+    <>
+      {chars.slice(0, start).join("")}
+      <mark className="ro-mark">{chars.slice(start, end).join("")}</mark>
+      {chars.slice(end).join("")}
+    </>
+  );
+}
+
+/**
+ * Every Instagram lookup is a paid call, so the step is frugal: it waits
+ * 700 ms after typing stops, looks up only a well-formed handle of three
+ * characters or more, and never asks twice for one handle in a session
+ * (the server keeps its own cache and rate limit too). Enter looks up at
+ * once.
+ */
+const INSTAGRAM_LOOKUP_DEBOUNCE_MS = 700;
+const INSTAGRAM_HANDLE = /^(?!\.)(?!.*\.\.)(?!.*\.$)[a-z0-9._]{1,30}$/;
+const lookedUp = new Map<string, InstagramLookupResult>();
+
+function instagramHandle(value: string) {
+  return value.trim().replace(/^@/, "").toLowerCase();
+}
+
+function worthLookingUp(handle: string) {
+  return handle.length >= 3 && INSTAGRAM_HANDLE.test(handle);
+}
+
+/**
+ * The Instagram step: the example card on the Night Court surface first,
+ * then, as the player types, the lookup (the line grows under the field
+ * while it runs) and its answer in the same card.
+ */
+function InstagramStep({
   handle,
   confirmed,
   onChange,
+  actions,
 }: {
   readonly handle: string;
   readonly confirmed: boolean;
   readonly onChange: (handle: string, confirmed: boolean) => void;
+  readonly actions: ReactNode;
 }) {
   const [value, setValue] = useState(handle ? `@${handle}` : "");
-  const [result, setResult] = useState<InstagramLookupResult>();
-  const [error, setError] = useState<string>();
-  const lookup = useAction(
-    async () => {
-      const answer = await lookupInstagramAction(value);
-      if (!answer.ok) {
-        setError(answer.error);
-        setResult(undefined);
-        return answer;
-      }
-      setError(undefined);
-      setResult(answer.result);
-      const found =
-        answer.result.status === "found"
-          ? answer.result.profile.handle
-          : answer.result.handle;
-      onChange(found, false);
-      return answer;
-    },
-    {
-      report: (failure) =>
-        report(failure, { event: "web.onboarding.instagram_failed" }),
-    },
+  const [result, setResult] = useState<InstagramLookupResult | undefined>(() =>
+    handle ? lookedUp.get(handle) : undefined,
   );
+  const [error, setError] = useState<string>();
+  const latest = useLatest();
+  const typed = instagramHandle(value);
+  const settledValue = useDebouncedValue(typed, INSTAGRAM_LOOKUP_DEBOUNCE_MS);
+
+  const show = (found: InstagramLookupResult) => {
+    setError(undefined);
+    setResult(found);
+    onChange(
+      found.status === "found" ? found.profile.handle : found.handle,
+      false,
+    );
+  };
+
+  const lookUp = async (term: string, now = false) => {
+    if (!(now ? INSTAGRAM_HANDLE.test(term) : worthLookingUp(term))) return;
+    const known = lookedUp.get(term);
+    if (known) {
+      latest.abort();
+      show(known);
+      return;
+    }
+    const answer = await latest.run(() => lookupInstagramAction(term));
+    if (answer.status === "stale") return;
+    if (answer.status === "error") {
+      report(answer.error, { event: "web.onboarding.instagram_failed" });
+      setError("We couldn’t look that up just now. Try again.");
+      setResult(undefined);
+      return;
+    }
+    const found = answer.value;
+    if (!found.ok) {
+      setError(found.error);
+      setResult(undefined);
+      return;
+    }
+    lookedUp.set(term, found.result);
+    show(found.result);
+  };
+
+  useEffect(() => {
+    // The saved handle the step opens with is already known: no lookup.
+    if (settledValue === handle && !result) return;
+    void lookUp(settledValue);
+    // The debounced text drives the lookup; lookUp reads the newest state.
+  }, [settledValue]);
+
   const profile = result?.status === "found" ? result.profile : undefined;
+  const waiting =
+    latest.pending ||
+    (worthLookingUp(typed) && typed !== settledValue && !result && !error);
+  const phase =
+    !typed || (!waiting && !result && !error)
+      ? "example"
+      : waiting
+        ? "loading"
+        : profile
+          ? "found"
+          : "message";
+
+  let shown: ReactNode;
+  if (phase === "example") {
+    shown = <InstagramCard example profile={EXAMPLE_INSTAGRAM} />;
+  } else if (phase === "loading") {
+    shown = <InstagramCard loading />;
+  } else if (profile) {
+    shown = (
+      <InstagramCard confirmed={confirmed} profile={profile}>
+        {confirmed ? null : (
+          <>
+            <Button
+              onClick={() => onChange(profile.handle, true)}
+              size="sm"
+              variant="secondary"
+            >
+              That’s me
+            </Button>
+            <Button
+              onClick={() => {
+                setResult(undefined);
+                onChange("", false);
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              Not me
+            </Button>
+          </>
+        )}
+      </InstagramCard>
+    );
+  } else if (error) {
+    shown = (
+      <p className="ro-error" role="alert">
+        <Icon name="alert" size="inline" /> {error}
+      </p>
+    );
+  } else if (result && result.status !== "found") {
+    shown = (
+      <p className="ro-note">
+        <Icon
+          name={result.status === "not-configured" ? "key" : "info"}
+          size="control"
+        />
+        <span>
+          {result.message} We’ll save @{result.handle}.
+        </span>
+      </p>
+    );
+  }
+
   return (
-    <div className="ro-insta">
+    <Pane
+      actions={actions}
+      lead="It shows on your profile so partners can find you."
+      mark={<InstagramGlyph className="ro-hero__mark" size={28} />}
+      question="What’s your Instagram?"
+      visual={
+        <div aria-live="polite" className="ro-insta__shown">
+          <PaneTransition transitionKey={phase}>{shown}</PaneTransition>
+        </div>
+      }
+    >
       <form
         className="ro-insta__form"
         onSubmit={(event) => {
           event.preventDefault();
-          void lookup.run();
+          void lookUp(typed, true);
         }}
       >
         <Input
           aria-label="Instagram handle"
           autoCapitalize="none"
           autoComplete="off"
+          enterKeyHint="search"
+          icon={<InstagramGlyph clearSpace={false} size={20} />}
           onValueChange={(next) => {
-            setValue(String(next ?? ""));
+            const text = String(next ?? "");
+            setValue(text);
+            setError(undefined);
+            // A handle already looked up answers at once, without a call.
+            const known = lookedUp.get(instagramHandle(text));
+            if (known) {
+              latest.abort();
+              show(known);
+              return;
+            }
             setResult(undefined);
             onChange("", false);
           }}
@@ -1111,74 +1364,13 @@ function InstagramLookup({
           spellCheck={false}
           value={value}
         />
-        <Button
-          disabled={value.replace(/^@/, "").trim().length === 0}
-          loading={lookup.showPending}
-          type="submit"
-          variant="secondary"
-        >
-          Find me
-        </Button>
+        <UpdatingLine
+          active={latest.pending}
+          className="ro-insta__line"
+          label={`Looking up @${typed}`}
+        />
       </form>
-      {error ? (
-        <p className="ro-note" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <div aria-live="polite">
-        {profile ? (
-          <div
-            className="ro-lookup"
-            data-confirmed={confirmed ? "" : undefined}
-          >
-            <Avatar
-              decorative
-              name={profile.name ?? profile.handle}
-              size="md"
-              {...(profile.avatarUrl ? { src: profile.avatarUrl } : {})}
-            />
-            <div className="ro-lookup__who">
-              <p className="ro-lookup__name">@{profile.handle}</p>
-              <p className="ro-lookup__meta">
-                {compact(profile.followers)} followers ·{" "}
-                {compact(profile.following)} following
-              </p>
-            </div>
-            {confirmed ? (
-              <span className="ro-lookup__tick" aria-label="Confirmed">
-                <Icon name="check" size="control" />
-              </span>
-            ) : null}
-            {confirmed ? null : (
-              <div className="ro-lookup__actions">
-                <Button
-                  onClick={() => onChange(profile.handle, true)}
-                  size="sm"
-                  variant="primary"
-                >
-                  That’s me
-                </Button>
-                <button
-                  className="ro-text-link ro-text-link--ink"
-                  onClick={() => {
-                    setResult(undefined);
-                    onChange("", false);
-                  }}
-                  type="button"
-                >
-                  Not me
-                </button>
-              </div>
-            )}
-          </div>
-        ) : result && result.status !== "found" ? (
-          <p className="ro-note">
-            <Icon name="info" size="inline" /> {result.message} We’ll save @
-            {result.handle}.
-          </p>
-        ) : null}
-      </div>
-    </div>
+    </Pane>
   );
 }
 
@@ -1187,6 +1379,7 @@ function Done({
   status,
   historySent,
   range,
+  reliability,
 }: {
   readonly subject: RatingOnboardingSubject;
   readonly status?: "complete" | "guardian-required";
@@ -1196,6 +1389,7 @@ function Done({
     readonly high: number;
     readonly centre: number;
   };
+  readonly reliability: number;
 }) {
   const [guardianUrl, setGuardianUrl] = useState<string>();
   const guardian = useAction(
@@ -1218,42 +1412,59 @@ function Done({
       actions={
         <>
           <AppLink
-            className="td-btn td-btn--light td-btn--lg"
+            className="td-btn td-btn--primary td-btn--lg td-btn--block"
             href="/app/profile"
           >
             View profile
           </AppLink>
-          <AppLink className="td-btn td-btn--ghost" href="/app">
+          <AppLink className="td-btn td-btn--ghost td-btn--block" href="/app">
             Go to Home
           </AppLink>
         </>
       }
-      lead="It settles as you play confirmed matches."
-      question={
-        subject.self ? "You’re set" : `${firstName(subject.displayName)} is set`
+      hero={
+        <MeshHero
+          chip={
+            isDunaRatingPro(range.high) ? (
+              <span className="ro-mesh__pro">
+                <ProBadge force size="sm" /> The Pro badge shows from 6.0
+              </span>
+            ) : (
+              "Your starting range"
+            )
+          }
+          eyebrow="Saved"
+          figure={<RangeFigure high={range.high} low={range.low} />}
+          line="It settles as you play confirmed matches."
+          panel={
+            <RangeCard
+              accuracy="Your starting range"
+              centre={range.centre}
+              reliability={reliability}
+            />
+          }
+          title={
+            subject.self
+              ? "You’re set"
+              : `${firstName(subject.displayName)} is set`
+          }
+        />
       }
     >
-      <RangeCard
-        accuracy="Your starting range"
-        centre={range.centre}
-        high={range.high}
-        low={range.low}
-        pro={isDunaRatingPro(range.high)}
-      />
       {historySent > 0 ? (
-        <p className="ro-note">
-          <Icon name="verified" size="inline" /> Playing history sent.{" "}
-          {HISTORY_SENT_COPY}
+        <p className="ro-card ro-note">
+          <Icon name="verified" size="control" />
+          <span>Playing history sent. {HISTORY_SENT_COPY}</span>
         </p>
       ) : null}
       {status === "guardian-required" ? (
-        <div className="ro-guardian">
-          <p className="ro-note">
+        <div className="ro-card ro-guardian">
+          <p>
             A parent or guardian is needed before bookings, payments and coach
             messages turn on.
           </p>
           {guardianUrl ? (
-            <div className="ro-insta__form">
+            <div className="ro-guardian__link">
               <Input aria-label="Guardian link" readOnly value={guardianUrl} />
               <Button
                 onClick={() =>

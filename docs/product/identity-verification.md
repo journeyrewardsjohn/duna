@@ -20,7 +20,7 @@ always shows the check's state.
 | Webhook routing       | `synchronizeIdentityVerification` in `packages/api/src/identity-verification.ts`                                                       |
 | Table                 | `identity_verification_sessions`, purpose `profile-claim` (migration `0156_profile_claim_identity`)                                    |
 | Web                   | `apps/web/components/player/identity/` (`useProIdentityCheck`, `ProIdentityCheck`), `/app/identity-check`, `/identity-check/return`    |
-| Player app            | `apps/player/src/features/identity/` (`useProIdentityCheck`, `ProIdentityCheck`)                                                       |
+| Player app            | `apps/player/src/features/identity/` (`useProIdentityCheck`; the onboarding's `VerifyIdentity` step draws it)                          |
 | Super Admin           | HQ Sand data, profile claims (`apps/hq/components/admin/sand-admin.tsx`); MCP `review_profile_claim`, `request_profile_claim_id_check` |
 
 ## Which claims need a check

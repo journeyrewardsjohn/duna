@@ -360,6 +360,8 @@ test.describe("Tideline gallery, keyboard", () => {
     page,
   }) => {
     const lab = page.locator("section#interactions");
+    // A slow fake server, so a busy runner still sees the button busy.
+    await lab.getByRole("radio", { name: "2s" }).click();
     const save = lab.getByRole("button", { name: "Save result" });
     const width = (await save.boundingBox())!.width;
     await save.click();
@@ -782,7 +784,8 @@ test.describe("Tideline gallery, interaction kit", () => {
 
   test("a double click or double tap books once", async ({ page }) => {
     const lab = page.locator("section#interactions");
-    await lab.getByRole("radio", { name: "600ms" }).click();
+    // A slow fake server, so a busy runner still sees the button busy.
+    await lab.getByRole("radio", { name: "2s" }).click();
     const book = lab.getByRole("button", { name: "Book court 2" });
     await book.dblclick();
     await book.click({ force: true });
@@ -838,7 +841,7 @@ test.describe("Tideline gallery, interaction kit", () => {
     await input.pressSequentially("sa", { delay: 30 });
     await expect(counts).toHaveText("Requests: 1 · stale answers ignored: 0");
     // A second burst while it is in flight: one more request, answered fast.
-    await input.pressSequentially("m rivera", { delay: 30 });
+    await input.pressSequentially("m rivera", { delay: 10 });
     await expect(results).toHaveText("Results for “sam rivera”: Sam Rivera");
     await expect(counts).toHaveText("Requests: 2 · stale answers ignored: 0");
     // The first answer arrives late and is dropped: the results stay.

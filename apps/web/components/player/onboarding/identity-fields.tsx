@@ -8,12 +8,12 @@
  *   `bday-year`), a number keypad, auto-advance and plain validation. Never
  *   a calendar.
  * - `parseBirthDate`: the three fields to `YYYY-MM-DD`, or why not.
- * - `useCountUp`: a number that counts up once (still under reduced motion).
  *
  * The identity check for a professional claim is `useProIdentityCheck`
  * (`../identity/use-pro-identity-check.ts`).
  */
-import { useEffect, useRef, useState } from "react";
+import { Field, Icon, Input } from "@duna/ui/tideline";
+import { useRef } from "react";
 
 export interface BirthDateParts {
   readonly month: string;
@@ -84,6 +84,8 @@ export function BirthDateInput({
   const dayRef = useRef<HTMLInputElement>(null);
   const yearRef = useRef<HTMLInputElement>(null);
   const parsed = parseBirthDate(value);
+  const invalid =
+    !parsed.ok && Boolean(parsed.reason) && value.year.length === 4;
   const field = (
     key: keyof BirthDateParts,
     max: number,
@@ -93,6 +95,7 @@ export function BirthDateInput({
     inputMode: "numeric" as const,
     pattern: "[0-9]*",
     maxLength: max,
+    "aria-invalid": invalid || undefined,
     onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
       const digits = event.currentTarget.value
         .replaceAll(/\D/g, "")
@@ -109,65 +112,35 @@ export function BirthDateInput({
   return (
     <div className="ro-dob">
       <div aria-labelledby={labelId} className="ro-dob__fields" role="group">
-        <label className="ro-dob__field">
-          <span>Month</span>
-          <input
+        <Field label="Month">
+          <Input
             {...field("month", 2, dayRef)}
-            aria-invalid={!parsed.ok && parsed.reason ? true : undefined}
             autoComplete="bday-month"
             placeholder="MM"
           />
-        </label>
-        <label className="ro-dob__field">
-          <span>Day</span>
-          <input
+        </Field>
+        <Field label="Day">
+          <Input
             {...field("day", 2, yearRef)}
-            aria-invalid={!parsed.ok && parsed.reason ? true : undefined}
             autoComplete="bday-day"
             placeholder="DD"
             ref={dayRef}
           />
-        </label>
-        <label className="ro-dob__field ro-dob__field--year">
-          <span>Year</span>
-          <input
+        </Field>
+        <Field label="Year">
+          <Input
             {...field("year", 4)}
-            aria-invalid={!parsed.ok && parsed.reason ? true : undefined}
             autoComplete="bday-year"
             placeholder="YYYY"
             ref={yearRef}
           />
-        </label>
+        </Field>
       </div>
-      {!parsed.ok && parsed.reason && value.year.length === 4 ? (
-        <p className="ro-dob__error" role="alert">
-          {parsed.reason}
+      {invalid && !parsed.ok ? (
+        <p className="ro-error" role="alert">
+          <Icon name="alert" size="inline" /> {parsed.reason}
         </p>
       ) : null}
     </div>
   );
-}
-
-/** Counts from 0 to `target` once; reduced motion shows the number still. */
-export function useCountUp(target: number, durationMs = 900) {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (
-      typeof window === "undefined" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      setValue(target);
-      return;
-    }
-    let frame = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / durationMs);
-      setValue(Math.round(target * (1 - (1 - t) ** 3)));
-      if (t < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [target, durationMs]);
-  return value;
 }

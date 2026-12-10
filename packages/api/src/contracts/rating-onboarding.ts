@@ -20,6 +20,8 @@ export const instagramProfileSchema = z.object({
   handle: z.string(),
   name: z.string().nullable(),
   avatarUrl: z.string().nullable(),
+  /** Posts on the profile; absent from older lookups. */
+  posts: z.number().nullable().optional(),
   followers: z.number().nullable(),
   following: z.number().nullable(),
 });
@@ -81,6 +83,12 @@ export const universitySchema = z.object({
   name: z.string(),
   country: z.string(),
   state: z.string().optional(),
+  /** Known for the schools with a volleyball program. */
+  city: z.string().optional(),
+  /** The volleyball program: "D1 · Beach & Indoor". */
+  program: z.string().optional(),
+  /** The common name the search matched: "Cal", "Long Beach State". */
+  shortName: z.string().optional(),
 });
 
 export const instagramLookupSchema = z.discriminatedUnion("status", [

@@ -60,6 +60,16 @@ export const web: SurfaceContract = {
             "Find a game lives in app/(next) on components/discover (SITE-4); the old page is deleted",
         }) as const,
     ),
+    // The Duna Rating onboarding draws only with shared parts: the icon set,
+    // SurfaceSwitch, CrestSteps, RatingRing, OutcomeMoment and the Tideline
+    // motion verbs. A one-off glyph, pill toggle or keyframe here is a defect.
+    {
+      kind: "treeExcludes",
+      root: "apps/web/components/player/onboarding",
+      values: ["<svg", "<path", "@keyframes"],
+      message:
+        "The onboarding draws with Tideline parts (icon set, SurfaceSwitch, CrestSteps, RatingRing, motion verbs); a new glyph or motion belongs in packages/ui",
+    },
     {
       kind: "treeExcludes",
       root: "apps/web/components/discover",
