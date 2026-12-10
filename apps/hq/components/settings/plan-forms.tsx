@@ -10,12 +10,12 @@ import {
 import { report } from "@duna/observability";
 import {
   Button,
-  Checkbox,
   Field,
   NumberInput,
   RadioGroup,
   RadioOption,
   Segmented,
+  Switch,
   useAction,
   useConfirm,
 } from "@duna/ui/tideline";
@@ -196,7 +196,7 @@ export function ChangePlan({
               value={livePacks}
             />
           </Field>
-          <Checkbox
+          <Switch
             checked={payAsYouGo}
             description="Video beyond the plan and packs is billed as it is used, instead of stopping."
             disabled={!canChange}

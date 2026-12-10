@@ -1,22 +1,17 @@
 /**
- * Who can run a lesson. One definition for the storefront, checkout, lesson
- * scheduling and the offer editor, so a club cannot save an offer the public
+ * Who counts as a coach. One definition for "Every coach" on an offering,
+ * session generation, the storefront, checkout, lesson scheduling, the offer
+ * editor and the public coach list, so a club cannot save an offer the public
  * page then shows with no coach.
  *
- * A staff profile has one day-to-day role, but a Director or Manager can also
- * coach. Duna records that in two ways:
- *  - an active `coach` membership next to the staff profile (what "add myself
- *    to the working team" writes for an Owner or Director), which makes them
- *    one of the club's coaches everywhere;
- *  - being named on one lesson's "Chosen coaches" list.
+ * A staff profile has one day-to-day role. A Coach is always one of the
+ * club's coaches. A Director or Manager is one when "Activate for coaching"
+ * is on for them (`organization_staff_profiles.coaching_active`), and can
+ * always be named on one lesson's "Chosen coaches" list. Memberships decide
+ * what a person may do in Duna; they do not decide who coaches.
  */
-import { and, eq } from "drizzle-orm";
-import {
-  getDatabase,
-  organizationMemberships,
-  organizationStaffProfiles,
-  people,
-} from "@duna/db";
+import { and, eq, inArray, or } from "drizzle-orm";
+import { getDatabase, organizationStaffProfiles, people } from "@duna/db";
 
 /** Staff roles a club can put on a lesson by name. */
 const LESSON_ROLES: ReadonlySet<string> = new Set([
@@ -34,12 +29,31 @@ export type CoachingStaffMember = {
   readonly coaches: boolean;
 };
 
+/** Roles that become a coach with "Activate for coaching". */
+export function canActivateForCoaching(staffRole: string): boolean {
+  return staffRole === "director" || staffRole === "manager";
+}
+
 /** Whether an active staff member is one of the club's coaches. */
 export function isClubCoach(
   staffRole: string,
-  hasActiveCoachMembership: boolean,
+  coachingActive: boolean,
 ): boolean {
-  return staffRole === "coach" || hasActiveCoachMembership;
+  return (
+    staffRole === "coach" ||
+    (coachingActive && canActivateForCoaching(staffRole))
+  );
+}
+
+/** The same rule as a query condition on `organization_staff_profiles`. */
+export function clubCoachCondition() {
+  return or(
+    eq(organizationStaffProfiles.staffRole, "coach"),
+    and(
+      eq(organizationStaffProfiles.coachingActive, true),
+      inArray(organizationStaffProfiles.staffRole, ["director", "manager"]),
+    ),
+  );
 }
 
 /**
@@ -56,25 +70,10 @@ export async function loadCoachingStaff(
       email: people.email,
       availability: organizationStaffProfiles.availability,
       staffRole: organizationStaffProfiles.staffRole,
-      coachMembershipId: organizationMemberships.id,
+      coachingActive: organizationStaffProfiles.coachingActive,
     })
     .from(organizationStaffProfiles)
     .innerJoin(people, eq(organizationStaffProfiles.personId, people.id))
-    .leftJoin(
-      organizationMemberships,
-      and(
-        eq(
-          organizationMemberships.organizationId,
-          organizationStaffProfiles.organizationId,
-        ),
-        eq(
-          organizationMemberships.personId,
-          organizationStaffProfiles.personId,
-        ),
-        eq(organizationMemberships.role, "coach"),
-        eq(organizationMemberships.active, true),
-      ),
-    )
     .where(
       and(
         eq(organizationStaffProfiles.organizationId, organizationId),
@@ -83,9 +82,9 @@ export async function loadCoachingStaff(
     );
   return rows
     .filter((row) => LESSON_ROLES.has(row.staffRole))
-    .map(({ staffRole, coachMembershipId, ...member }) => ({
+    .map(({ staffRole, coachingActive, ...member }) => ({
       ...member,
-      coaches: isClubCoach(staffRole, coachMembershipId !== null),
+      coaches: isClubCoach(staffRole, coachingActive),
     }));
 }
 

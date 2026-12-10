@@ -26,33 +26,61 @@ export interface SwitchProps extends Omit<
   label?: ReactNode;
   /** A second line that describes the setting. */
   description?: ReactNode;
+  /**
+   * A save is in flight. The thumb stays where the person put it, the row
+   * dims and takes no more input until the save settles.
+   */
+  pending?: boolean;
 }
 
-/** A setting that applies as soon as it is flipped. UI SDK Switch. */
+/**
+ * An on/off setting. The whole row is the target: the words on the left, the
+ * switch on the right. Space and Enter flip it. UI SDK Switch, so it posts
+ * with a native form (`name`, `value`) and works as client state.
+ */
 export function Switch({
   label,
   description,
   className,
+  pending,
+  readOnly,
   ...props
 }: SwitchProps) {
+  const labelId = useId();
   const descriptionId = useId();
   return (
-    <div className={cx("td-switch", className)}>
+    <div
+      className={cx(
+        "td-switch",
+        !label && "td-switch--bare",
+        pending && "td-switch--pending",
+        className,
+      )}
+    >
       <label className="td-switch__row">
+        {label ? (
+          <span className="td-switch__text">
+            <span className="td-switch__label" id={labelId}>
+              {label}
+            </span>
+            {description ? (
+              <span className="td-switch__description" id={descriptionId}>
+                {description}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
         <UiSwitch
-          aria-describedby={description ? descriptionId : undefined}
+          aria-busy={pending || undefined}
+          aria-describedby={label && description ? descriptionId : undefined}
+          aria-labelledby={label ? labelId : undefined}
           className="td-switch__track"
+          readOnly={readOnly || pending}
           {...props}
         >
           <UiSwitchThumb className="td-switch__thumb" />
         </UiSwitch>
-        {label ? <span className="td-switch__label">{label}</span> : null}
       </label>
-      {description ? (
-        <p className="td-switch__description" id={descriptionId}>
-          {description}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -98,6 +126,77 @@ export function Checkbox({
         </p>
       ) : null}
     </div>
+  );
+}
+
+export interface ChoiceProps extends CheckboxProps {
+  /**
+   * `chip`: a pill among pills (days, tags). `row`: a full-width row (people,
+   * places). `mark`: the round mark alone, for picking rows of a table; name
+   * it with `aria-label`.
+   */
+  variant?: "chip" | "row" | "mark";
+}
+
+/**
+ * One of several things that can be picked together: a day of the week, a
+ * coach, a venue, a row of a table. The whole chip or row is the control and
+ * shows its chosen state with a fill and a check. For a single on/off setting
+ * use `Switch`.
+ */
+export function Choice({
+  label,
+  description,
+  className,
+  variant = "chip",
+  ...props
+}: ChoiceProps) {
+  const descriptionId = useId();
+  return (
+    <UiCheckbox
+      aria-describedby={description ? descriptionId : undefined}
+      className={cx("td-pick", `td-pick--${variant}`, className)}
+      {...props}
+    >
+      {label && variant !== "mark" ? (
+        <span className="td-pick__text">
+          <span className="td-pick__label">{label}</span>
+          {description ? (
+            <span className="td-pick__description" id={descriptionId}>
+              {description}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+      <span aria-hidden="true" className="td-pick__mark">
+        <Icon className="td-pick__tick" name="check" />
+        <Icon className="td-pick__dash" name="minus" />
+      </span>
+    </UiCheckbox>
+  );
+}
+
+export interface ChoiceGroupProps extends Omit<
+  ComponentProps<"div">,
+  "role" | "className"
+> {
+  className?: string;
+  /** How the choices sit: wrapping pills, or stacked rows. */
+  layout?: "chips" | "rows";
+}
+
+/** Lays out a set of `Choice`s and names it (`aria-label`). */
+export function ChoiceGroup({
+  className,
+  layout = "chips",
+  ...props
+}: ChoiceGroupProps) {
+  return (
+    <div
+      className={cx("td-picks", `td-picks--${layout}`, className)}
+      role="group"
+      {...props}
+    />
   );
 }
 

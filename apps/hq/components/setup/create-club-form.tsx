@@ -2,13 +2,13 @@
 
 import {
   Button,
-  Checkbox,
   Field,
   Input,
   Notice,
   RadioGroup,
   RadioOption,
   Segmented,
+  Switch,
 } from "@duna/ui/tideline";
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
@@ -148,7 +148,7 @@ export function CreateClubForm({
           ))}
         </RadioGroup>
       </fieldset>
-      <Checkbox
+      <Switch
         label={
           <>
             I can sign for this club and agree to the{" "}

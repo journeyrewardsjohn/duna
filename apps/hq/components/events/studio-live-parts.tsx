@@ -3,7 +3,8 @@
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
-  Checkbox,
+  Choice,
+  ChoiceGroup,
   Field,
   IconButton,
   MoneyInput,
@@ -128,8 +129,11 @@ export function EntryRuleEditor({
                         : "The club has no membership plans yet. Add one in Memberships; until then no one qualifies."}
                   </p>
                 ) : (
-                  <>
-                    <Checkbox
+                  <ChoiceGroup
+                    aria-label="Memberships that qualify"
+                    layout="rows"
+                  >
+                    <Choice
                       checked={rule.tierIds.length === 0}
                       label="Any of the club's memberships"
                       onCheckedChange={(checked) =>
@@ -144,7 +148,7 @@ export function EntryRuleEditor({
                       }
                     />
                     {info.memberships.map((tier) => (
-                      <Checkbox
+                      <Choice
                         checked={rule.tierIds.includes(tier.id)}
                         key={tier.id}
                         label={tier.name}
@@ -158,7 +162,7 @@ export function EntryRuleEditor({
                         }
                       />
                     ))}
-                  </>
+                  </ChoiceGroup>
                 )}
               </fieldset>
               <RadioGroup

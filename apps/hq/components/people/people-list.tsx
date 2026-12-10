@@ -3,8 +3,8 @@
 import {
   Avatar,
   Button,
-  Checkbox,
   Chip,
+  Choice,
   Dialog,
   DialogContent,
   EmptyFirstUse,
@@ -291,7 +291,7 @@ export function PeopleList({
       </div>
 
       <div className="people-listhead">
-        <Checkbox
+        <Choice
           checked={allShownSelected}
           disabled={shown.length === 0}
           label={allShownSelected ? "Clear selection" : "Select all shown"}
@@ -509,7 +509,8 @@ function PeopleRows({
               data-selected={selected.has(row.id) || undefined}
               key={row.id}
             >
-              <Checkbox
+              <Choice
+                variant="mark"
                 aria-label={`Select ${row.name}`}
                 checked={selected.has(row.id)}
                 className="people-row__check"

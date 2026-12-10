@@ -35,15 +35,17 @@ import {
   updateCatalogItem,
 } from "./catalog-service";
 import { CatalogSessionFitError } from "./catalog-session-fit";
+import { setStaffCoaching } from "./operator-service";
 
 const { pg, db } = createCatalogTestDatabase();
 state.db = db;
 
 const org = "10000000-0000-4000-8000-0000000000f1";
-/** Director with the owner and coach memberships: the club's only coach. */
+/** Director, owner, activated for coaching: the club's only coach. */
 const owner = "20000000-0000-4000-8000-0000000000f1";
-/** Manager, not a coach, with the evening hours. */
+/** Manager with the evening hours, not activated for coaching. */
 const manager = "20000000-0000-4000-8000-0000000000f2";
+const frontDesk = "20000000-0000-4000-8000-0000000000f3";
 const venue = "60000000-0000-4000-8000-0000000000f1";
 /** Wednesday 9 December 2026, 5 PM in New York. */
 const now = new Date("2026-12-09T22:00:00.000Z");
@@ -97,8 +99,6 @@ async function createDraft() {
     options: [],
     media: [],
     configuration: template(),
-    confirmed: true,
-    idempotencyKey: crypto.randomUUID(),
     requestId: "test",
     now,
   });
@@ -156,13 +156,15 @@ beforeEach(async () => {
       VALUES ('${venue}', '${org}', 'fit-test-courts', 'Fit Test Courts', 'America/New_York', 'active');
     INSERT INTO people (id, display_name, handle) VALUES
       ('${owner}', 'Olivia Owner', 'olivia-owner'),
-      ('${manager}', 'Marco Manager', 'marco-manager');
+      ('${manager}', 'Marco Manager', 'marco-manager'),
+      ('${frontDesk}', 'Fran Frontdesk', 'fran-frontdesk');
     INSERT INTO organization_memberships (organization_id, person_id, role) VALUES
-      ('${org}', '${owner}', 'owner'), ('${org}', '${owner}', 'coach'),
-      ('${org}', '${manager}', 'manager');
-    INSERT INTO organization_staff_profiles (organization_id, person_id, staff_role, availability, created_at) VALUES
-      ('${org}', '${owner}', 'director', '${hours([4], "07:00", "10:00")}'::jsonb, '2026-11-01T00:00:00.000Z'),
-      ('${org}', '${manager}', 'manager', '${hours([0, 1, 2, 3, 4, 5, 6], "09:00", "19:00")}'::jsonb, '2026-11-01T00:00:00.000Z');
+      ('${org}', '${owner}', 'owner'), ('${org}', '${manager}', 'manager'),
+      ('${org}', '${frontDesk}', 'front-desk');
+    INSERT INTO organization_staff_profiles (organization_id, person_id, staff_role, coaching_active, availability, created_at) VALUES
+      ('${org}', '${owner}', 'director', true, '${hours([4], "07:00", "10:00")}'::jsonb, '2026-11-01T00:00:00.000Z'),
+      ('${org}', '${manager}', 'manager', false, '${hours([0, 1, 2, 3, 4, 5, 6], "09:00", "19:00")}'::jsonb, '2026-11-01T00:00:00.000Z'),
+      ('${org}', '${frontDesk}', 'front-desk', false, '[]'::jsonb, '2026-11-01T00:00:00.000Z');
   `);
 });
 afterAll(() => pg.close());
@@ -179,7 +181,7 @@ describe("a group offering from a template", () => {
     const refusal = await publish(id).catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(CatalogSessionFitError);
     expect((refusal as Error).message).toBe(
-      "No coach is free for any session in this offering's schedule. The next is Thursday, December 10 at 6:00 PM (60 minutes) and can use Olivia Owner. Change the time in Schedule and sessions, choose who runs it in People, or add those hours in Team › Availability.",
+      "No coach is free for any session in this offering's schedule. The next is Thursday, December 10 at 6:00 PM (60 minutes) and can use Olivia Owner. Marco Manager has hours that fit: turn on Activate for coaching for Marco Manager in Team. Or change the time in Schedule and sessions, or choose who runs it in People.",
     );
     expect(await status(id)).toBe("draft");
   });
@@ -230,5 +232,66 @@ describe("changing the schedule of an offering on sale", () => {
     expect((await sessions(id)).map((row) => row.local_time)).toEqual(
       Array.from({ length: 8 }, () => "09:00:00"),
     );
+  });
+});
+
+describe("Activate for coaching", () => {
+  const activate = (
+    by: string,
+    personId: string,
+    coachingActive: boolean,
+    roles: readonly string[] = [],
+  ) =>
+    setStaffCoaching({
+      actor: { ...testActor(by, org), roles: [...roles] as never },
+      personId,
+      coachingActive,
+      requestId: "test",
+      now,
+    });
+
+  it("makes the manager a coach: the template's evening sessions appear and it goes on sale", async () => {
+    const id = await createDraft();
+    await activate(owner, manager, true, ["owner"]);
+    expect(await sessions(id)).toHaveLength(8);
+    expect((await sessions(id))[0]).toEqual({
+      local_time: "18:00:00",
+      coaches: [manager],
+    });
+    await publish(id);
+    expect(await status(id)).toBe("active");
+  });
+
+  it("off again leaves them out of every-coach offerings, and going on sale is refused", async () => {
+    await activate(owner, manager, true, ["owner"]);
+    await activate(owner, manager, false, ["owner"]);
+    const id = await createDraft();
+    expect(await sessions(id)).toEqual([]);
+    await expect(publish(id)).rejects.toThrow(
+      "turn on Activate for coaching for Marco Manager in Team",
+    );
+  });
+
+  it("can only be changed by someone who manages that person's access", async () => {
+    await expect(activate(frontDesk, manager, true)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    // A Manager cannot change the Owner's profile.
+    await expect(
+      activate(manager, owner, false, ["manager"]),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    // A Manager may change their own.
+    await activate(manager, manager, true, ["manager"]);
+    const saved = await pg.query<{ coaching_active: boolean }>(
+      `select coaching_active from organization_staff_profiles where person_id = $1`,
+      [manager],
+    );
+    expect(saved.rows[0]!.coaching_active).toBe(true);
+  });
+
+  it("is not offered for a role that cannot coach this way", async () => {
+    await expect(
+      activate(owner, frontDesk, true, ["owner"]),
+    ).rejects.toMatchObject({ code: "INVALID_CONFIGURATION" });
   });
 });

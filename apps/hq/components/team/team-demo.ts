@@ -44,6 +44,8 @@ function member(input: {
     profileVisibility: "members",
     role: input.role,
     isOwner: input.isOwner ?? false,
+    coaches: input.role === "coach",
+    coachingActive: false,
     workerClassification: pay?.classification ?? "not-set",
     compensationModel: pay ? (legacyModel[pay.model] ?? "hourly") : "not-set",
     currency: "USD",

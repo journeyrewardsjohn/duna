@@ -777,6 +777,7 @@ import {
   replaceCourtSchedule,
   transferOrganizationOwnership,
   updateCourtBookingConfiguration,
+  setStaffCoaching,
   updateStaffProfile,
   updateEventDraft,
   updateVenueProfile,
@@ -13072,6 +13073,45 @@ const operatorRouter = router({
             return await updateStaffProfile({
               actor: ctx.actor!,
               ...input,
+              requestId: ctx.requestId,
+              ipAddress: ctx.ipAddress,
+              now: ctx.now,
+            });
+          } catch (error) {
+            return throwDomainError(error);
+          }
+        },
+      }),
+    ),
+  setStaffCoaching: organizationProcedure("members:write")
+    .use(
+      rateLimitMiddleware({
+        id: "operator-staff-coaching",
+        capacity: 40,
+        refillPerMinute: 20,
+        scope: "organization",
+      }),
+    )
+    .input(
+      z.object({
+        personId: z.string().uuid(),
+        coachingActive: z.boolean(),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(operatorMutationResultOutput)
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "operator.setStaffCoaching",
+        request: input,
+        ctx,
+        execute: async () => {
+          try {
+            return await setStaffCoaching({
+              actor: ctx.actor!,
+              personId: input.personId,
+              coachingActive: input.coachingActive,
               requestId: ctx.requestId,
               ipAddress: ctx.ipAddress,
               now: ctx.now,

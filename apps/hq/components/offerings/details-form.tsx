@@ -2,7 +2,7 @@
 
 import {
   Button,
-  Checkbox,
+  Choice,
   Field,
   IconButton,
   Input,
@@ -268,7 +268,8 @@ export function DetailsForm({
         <fieldset className="of-fieldset">
           <legend className="pt-label">Recommend with it (up to 4)</legend>
           {others.map((other) => (
-            <Checkbox
+            <Choice
+              variant="row"
               checked={recommended.includes(other.id)}
               disabled={
                 disabled ||

@@ -181,7 +181,7 @@ test("moves a booking after its preview, prepares a message in Inbox, then undoe
   await panel.getByRole("button", { name: /^Change time/ }).click();
   await choose(page, "New start", "2:00 PM");
   await expect(
-    panel.getByRole("checkbox", { name: /Prepare a message for/ }),
+    panel.getByRole("switch", { name: /Prepare a message for/ }),
   ).toBeChecked();
   await panel.getByRole("button", { name: "Review the move" }).click();
   const question = page.getByRole("alertdialog");
@@ -291,9 +291,7 @@ test("removing a closure asks to acknowledge what stays cancelled under it", asy
   await panel.getByLabel("Why it is removed").fill("Sand arrived early");
   const review = panel.getByRole("button", { name: "Review the removal" });
   await expect(review).toBeDisabled();
-  await panel
-    .getByRole("checkbox", { name: /does not bring them back/ })
-    .check();
+  await panel.getByRole("switch", { name: /does not bring them back/ }).check();
   await review.click();
   await expect(panel).toContainText(/stays? cancelled/);
   await panel.getByRole("button", { name: "Remove block" }).click();

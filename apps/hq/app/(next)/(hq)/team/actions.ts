@@ -47,12 +47,12 @@ async function run<T>(
   try {
     const data = await perform();
     revalidatePath("/team", "layout");
-    log.info("hq.team.action_succeeded", { action });
+    log.info("hq.team.action.succeeded", { action });
     return { ok: true, data };
   } catch (error) {
     const code = codeOf(error);
     if (isPermissionDenied(error)) {
-      log.info("hq.team.action_denied", { action });
+      log.info("hq.team.action.denied", { action });
       return {
         ok: false,
         code: "denied",
@@ -62,7 +62,7 @@ async function run<T>(
       };
     }
     if (isNotConfigured(error)) {
-      log.info("hq.team.action_not_configured", { action });
+      log.info("hq.team.action.notConfigured", { action });
       return {
         ok: false,
         code: "not-configured",
@@ -79,7 +79,7 @@ async function run<T>(
         reference: requestId,
       };
     }
-    log.warn("hq.team.action_failed", { action, code: code ?? "unknown" });
+    log.warn("hq.team.action.failed", { action, code: code ?? "unknown" });
     return {
       ok: false,
       code: "failed",
@@ -234,6 +234,25 @@ export async function updateMemberAction(input: {
       confirmed: true,
       idempotencyKey: uuid(input.idempotencyKey),
     });
+  });
+}
+
+/** Turns "Activate for coaching" on or off for a Director or Manager. */
+export async function setCoachingAction(input: {
+  readonly personId: string;
+  readonly coachingActive: boolean;
+  readonly idempotencyKey: string;
+}) {
+  return run("setCoaching", async () => {
+    const caller = await getServerCaller();
+    const saved = await caller.operator.setStaffCoaching({
+      personId: input.personId,
+      coachingActive: input.coachingActive,
+      idempotencyKey: uuid(input.idempotencyKey),
+    });
+    // Who coaches decides which sessions an offering has.
+    revalidatePath("/offerings", "layout");
+    return saved;
   });
 }
 

@@ -724,7 +724,7 @@ function buildOrganizationOperatingContext(
   return {
     eventOpportunities,
     coachAvailability: workspace.staff
-      .filter((person) => person.active && person.role === "coach")
+      .filter((person) => person.active && person.coaches)
       .map((person) => ({
         personId: person.personId,
         displayName: person.displayName,

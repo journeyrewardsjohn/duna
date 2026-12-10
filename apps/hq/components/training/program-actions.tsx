@@ -9,7 +9,6 @@ import { hqHref } from "@duna/core/hq-routes";
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
-  Checkbox,
   Chip,
   EmptyState,
   Field,
@@ -19,6 +18,7 @@ import {
   rallyStyle,
   riseClassName,
   Select,
+  Switch,
   Textarea,
   useAction,
   useConfirm,
@@ -842,7 +842,7 @@ export function CancelProgram({
           value={reason}
         />
       </Field>
-      <Checkbox
+      <Switch
         checked={notify}
         description="Nothing is sent automatically: you review and send it in Inbox."
         label="Draft a message to the athletes"

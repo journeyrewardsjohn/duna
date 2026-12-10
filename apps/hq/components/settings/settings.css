@@ -389,7 +389,7 @@
       gap: var(--td-space-4);
       padding: 0 var(--td-space-4) var(--td-space-4);
 
-      > .td-check {
+      > .td-switch {
         grid-column: 1 / -1;
       }
     }

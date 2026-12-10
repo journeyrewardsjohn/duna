@@ -10,6 +10,7 @@ import {
 } from "@duna/db";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { stableHash } from "./canonical";
+import { canActivateForCoaching } from "./coaching-staff";
 import type { PlayerOrganizationAccess } from "./contracts";
 import type { ApiActor } from "./context";
 
@@ -252,6 +253,9 @@ export async function selfEnrollOrganizationStaff(input: {
     ),
   });
   const staffProfileId = existing?.id ?? crypto.randomUUID();
+  // Joining the working team is asking to be scheduled: a Director or
+  // Manager who does it is activated for coaching.
+  const joinsAsCoach = canActivateForCoaching(input.staffRole);
 
   const transactionalDatabase = getTransactionalDatabase();
   await transactionalDatabase.transaction(async (transaction) => {
@@ -262,6 +266,7 @@ export async function selfEnrollOrganizationStaff(input: {
         organizationId: input.actor.organizationId!,
         personId: input.actor.personId,
         staffRole: input.staffRole,
+        coachingActive: joinsAsCoach,
         workerClassification: "not-set",
         active: true,
       })
@@ -272,6 +277,7 @@ export async function selfEnrollOrganizationStaff(input: {
         ],
         set: {
           staffRole: input.staffRole,
+          coachingActive: joinsAsCoach,
           active: true,
           updatedAt: input.now,
         },

@@ -1,11 +1,11 @@
 "use client";
 import {
   Button,
-  Checkbox,
   Chip,
   Field,
   Input,
   Select,
+  Switch,
   Textarea,
 } from "@duna/ui/tideline";
 import type { AdminOrganizationDetail } from "@duna/api";
@@ -215,7 +215,7 @@ export function OrganizationPlanControls({
                   </small>
                 </span>
               </div>
-              <Checkbox
+              <Switch
                 checked={synchronizeStripe}
                 disabled={!stripeEligible}
                 name="synchronizeStripe"
@@ -338,7 +338,7 @@ export function OrganizationPlanControls({
               rows={3}
             />
           </Field>
-          <Checkbox
+          <Switch
             name="confirmed"
             required
             value="true"

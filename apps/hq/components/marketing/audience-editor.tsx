@@ -9,8 +9,8 @@ import { report } from "@duna/observability";
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
-  Checkbox,
   Chip,
+  Choice,
   Field,
   IconButton,
   Input,
@@ -376,7 +376,8 @@ export function AudienceEditor({
               <ul aria-label="People" className="mk-people">
                 {shownPeople.map((person) => (
                   <li className="mk-person" key={person.id}>
-                    <Checkbox
+                    <Choice
+                      variant="row"
                       checked={included.includes(person.id)}
                       description={[
                         person.roles.join(", "),
@@ -398,7 +399,7 @@ export function AudienceEditor({
                       }}
                     />
                     {mode === "hybrid" ? (
-                      <Checkbox
+                      <Choice
                         checked={excluded.includes(person.id)}
                         label="Leave out"
                         onCheckedChange={(checked) => {

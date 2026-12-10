@@ -4,11 +4,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageSection } from "@/components/shell/page-header";
+import { MemberCoaching } from "@/components/team/member-coaching";
 import { MemberDetails } from "@/components/team/member-details";
 import {
   glanceOf,
   loadAvailability,
   loadCompensation,
+  loadTeamWorkspace,
 } from "@/components/team/team-data";
 import {
   compensationSentence,
@@ -22,7 +24,8 @@ export const metadata: Metadata = { title: "Team member" };
 /**
  * A team member › Overview: when they are free (the shared rule, in
  * words), how busy they are, how they are paid (for whoever may see it),
- * what is missing, and their details for managers.
+ * what is missing, whether they count as a coach, and their details for
+ * managers.
  */
 export default async function TeamMemberPage({
   params,
@@ -35,10 +38,12 @@ export default async function TeamMemberPage({
   if (found.kind === "state") return found.node;
   const { page } = found;
   const { member, context, isSelf } = page;
-  const [availability, pay] = await Promise.all([
+  const [availability, pay, workspace] = await Promise.all([
     loadAvailability(member.id),
     isSelf || context.canSeePay ? loadCompensation(member.id) : undefined,
+    loadTeamWorkspace(),
   ]);
+  const team = workspace.state === "ok" ? workspace.data : undefined;
   const glance = glanceOf(availability, context);
   const missing = missingForMember(
     member,
@@ -144,6 +149,26 @@ export default async function TeamMemberPage({
           </li>
         </ul>
       </PageSection>
+
+      {member.role === "coach" ||
+      member.role === "director" ||
+      member.role === "manager" ? (
+        <PageSection id="member-coaching" title="Coaching">
+          <MemberCoaching
+            canChange={
+              context.canManage &&
+              (!member.isOwner || isSelf) &&
+              (member.role !== "director" ||
+                isSelf ||
+                (team?.canTransferOwnership ?? false))
+            }
+            coachingActive={member.coachingActive ?? false}
+            displayName={member.displayName}
+            personId={member.personId}
+            role={member.role}
+          />
+        </PageSection>
+      ) : null}
 
       {context.canManage ? (
         <PageSection id="member-details" title="Details">

@@ -119,6 +119,15 @@ export const hq: SurfaceContract = {
       values: [...legacySheets, '"@/lib/access"', "themed-tideline"],
       message: `${root} renders inside app/(next): design system only`,
     })),
+    // Owner decision, 10 December 2026 (docs/design/decisions.md): HQ has no
+    // checkboxes. An on/off setting is a Switch; several things picked
+    // together are a Choice.
+    ...["apps/hq/components", "apps/hq/app/(next)/(hq)"].map((root) => ({
+      kind: "treeExcludes" as const,
+      root,
+      values: ["<Checkbox", 'type="checkbox"'],
+      message: `${root} has no checkboxes: use Switch or Choice from @duna/ui/tideline`,
+    })),
     ...["apps/hq/app/global-error.tsx", "apps/hq/app/global-not-found.tsx"].map(
       (file) => ({
         kind: "excludes" as const,

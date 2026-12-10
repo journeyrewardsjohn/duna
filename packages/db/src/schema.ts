@@ -1697,6 +1697,12 @@ export const organizationStaffProfiles = pgTable(
       .notNull()
       .references(() => people.id, { onDelete: "cascade" }),
     staffRole: varchar("staff_role", { length: 24 }).notNull().default("coach"),
+    /**
+     * "Activate for coaching": a Director or Manager who also coaches. On
+     * makes them one of the club's coaches everywhere a coach is counted. A
+     * Coach is always one; the flag is ignored for every other role.
+     */
+    coachingActive: boolean("coaching_active").notNull().default(false),
     workerClassification: varchar("worker_classification", {
       length: 24,
     })

@@ -4,8 +4,8 @@ import { readParticipationRuleV2 } from "@duna/core";
 import { report } from "@duna/observability";
 import {
   Button,
-  Checkbox,
   Notice,
+  Switch,
   useAction,
   useConfirm,
   useOnline,
@@ -172,7 +172,7 @@ export function GroupSizeEditor(props: GroupSizeProps) {
                   ))}
                 </ul>
                 {preview.changeClass === "loosens" ? (
-                  <Checkbox
+                  <Switch
                     description="Only changes that are better for players can apply to booked sessions."
                     label="Also apply it to the booked sessions"
                     onCheckedChange={(checked) => {

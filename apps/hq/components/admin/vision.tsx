@@ -1,11 +1,11 @@
 "use client";
 import {
   Button,
-  Checkbox,
   Chip,
   Field,
   Input,
   Select,
+  Switch,
   Textarea,
 } from "@duna/ui/tideline";
 import type { AdminVisionOverview, VisionModelSummary } from "@duna/api";
@@ -386,7 +386,7 @@ function TrainingForm({
             />
           </Field>
         </div>
-        <Checkbox
+        <Switch
           disabled={!overview.canManage}
           name="confirmed"
           required
@@ -474,7 +474,7 @@ function BenchmarkForm({
             />
           </Field>
         </div>
-        <Checkbox
+        <Switch
           disabled={!overview.canManage}
           name="confirmed"
           required
@@ -577,7 +577,7 @@ function RegisterBundle({
             />
           </Field>
         </div>
-        <Checkbox
+        <Switch
           disabled={!overview.canManage}
           name="confirmed"
           required
@@ -710,7 +710,7 @@ function ModelReview({
             required
           />
         </Field>
-        <Checkbox
+        <Switch
           disabled={!canManage}
           name="confirmed"
           required

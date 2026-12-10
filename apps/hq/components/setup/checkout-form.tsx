@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Checkbox, Field, Icon, NumberInput } from "@duna/ui/tideline";
+import { Button, Field, Icon, NumberInput, Switch } from "@duna/ui/tideline";
 import { useFormStatus } from "react-dom";
 
 function Submit({
@@ -92,7 +92,7 @@ export function CheckoutForm({
             name="livePackQuantity"
           />
         </Field>
-        <Checkbox
+        <Switch
           label="Keep recording after the allowance and bill the exact extra"
           name="payAsYouGo"
           value="on"

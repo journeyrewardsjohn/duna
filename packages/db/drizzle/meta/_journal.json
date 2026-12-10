@@ -1100,6 +1100,13 @@
       "when": 1796690279963,
       "tag": "0156_profile_claim_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796906096233,
+      "tag": "0157_staff_coaching_active",
+      "breakpoints": true
     }
   ]
 }

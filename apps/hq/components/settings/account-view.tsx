@@ -4,10 +4,10 @@ import type { AccountDeletionReadiness } from "@duna/api";
 import { report } from "@duna/observability";
 import {
   Button,
-  Checkbox,
   Chip,
   Field,
   Notice,
+  Switch,
   Textarea,
   useAction,
   useConfirm,
@@ -282,7 +282,7 @@ export function AccountDeletion({
         <Notice tone="info">Nothing stops a deletion request.</Notice>
       )}
       {credits > 0 ? (
-        <Checkbox
+        <Switch
           checked={forfeit}
           disabled={!readiness.canRequestDeletion}
           label={`I understand I give up ${credits.toLocaleString("en-US")} club credits, as the club's terms and the law allow.`}

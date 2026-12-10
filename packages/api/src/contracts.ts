@@ -5608,10 +5608,12 @@ export const operatorStaffProfileSchema = z.object({
   role: z.enum(["coach", "director", "manager", "front-desk", "accountant"]),
   isOwner: z.boolean(),
   /**
-   * One of the club's coaches: the coach role, or a Director or Manager who
-   * also coaches (an active coach membership). Absent on older payloads.
+   * One of the club's coaches: the coach role, or a Director or Manager with
+   * "Activate for coaching" on. Absent on older payloads.
    */
   coaches: z.boolean().optional(),
+  /** "Activate for coaching" on a Director or Manager. False for other roles. */
+  coachingActive: z.boolean().optional(),
   workerClassification: z.enum(["not-set", "1099-contractor", "w2-employee"]),
   compensationModel: z.enum([
     "not-set",

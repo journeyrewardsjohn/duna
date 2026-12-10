@@ -5,7 +5,6 @@ import { Icon } from "@duna/ui/icons";
 import { report } from "@duna/observability";
 import {
   Button,
-  Checkbox,
   Combobox,
   Field,
   Input,
@@ -486,7 +485,7 @@ export function KobRounds({
               </Field>
             </div>
             <div className="ev-studio__round-foot">
-              <Checkbox
+              <Switch
                 checked={stage.carryPoints}
                 disabled={locked}
                 label="Points carry into the next round"

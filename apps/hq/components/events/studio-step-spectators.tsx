@@ -3,7 +3,6 @@
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
-  Checkbox,
   Field,
   Input,
   MoneyInput,
@@ -12,6 +11,7 @@ import {
   RadioGroup,
   RadioOption,
   ReferenceLine,
+  Switch,
 } from "@duna/ui/tideline";
 import { useRef } from "react";
 import { liveOf, spectatorCourtsOf } from "./studio-live";
@@ -231,7 +231,7 @@ export function SpectatorsStep({
                   className="ev-studio__checks"
                   data-field={`tickets.${index}.channels`}
                 >
-                  <Checkbox
+                  <Switch
                     checked={ticket.availableOnline}
                     label="Sold online"
                     onCheckedChange={(checked) =>
@@ -240,7 +240,7 @@ export function SpectatorsStep({
                       })
                     }
                   />
-                  <Checkbox
+                  <Switch
                     checked={ticket.availableInPerson}
                     label="Sold at the desk"
                     onCheckedChange={(checked) =>
@@ -249,7 +249,7 @@ export function SpectatorsStep({
                       })
                     }
                   />
-                  <Checkbox
+                  <Switch
                     checked={ticket.waitlistEnabled}
                     label="Waitlist when sold out"
                     onCheckedChange={(checked) =>
@@ -258,7 +258,7 @@ export function SpectatorsStep({
                       })
                     }
                   />
-                  <Checkbox
+                  <Switch
                     checked={ticket.approvalRequired}
                     label="You approve each order"
                     onCheckedChange={(checked) =>

@@ -2,13 +2,13 @@
 
 import {
   Button,
-  Checkbox,
   Chip,
   EmptyState,
   Field,
   Input,
   Notice,
   Select,
+  Switch,
   Textarea,
   useConfirm,
 } from "@duna/ui/tideline";
@@ -351,7 +351,7 @@ function ResultEditor({
           value={reason}
         />
       </Field>
-      <Checkbox
+      <Switch
         checked={notify}
         label="Notify players"
         onCheckedChange={(checked) => setNotify(checked === true)}

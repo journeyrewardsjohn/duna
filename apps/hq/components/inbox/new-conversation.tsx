@@ -5,7 +5,6 @@ import { Icon, type IconName } from "@duna/ui/icons";
 import {
   Avatar,
   Button,
-  Checkbox,
   Field,
   IconButton,
   Input,
@@ -662,7 +661,7 @@ export function NewConversation({
                         Add an answer
                       </Button>
                     ) : null}
-                    <Checkbox
+                    <Switch
                       checked={card.allowMultipleAnswers}
                       label="Allow more than one answer"
                       onCheckedChange={(checked) =>
@@ -671,7 +670,7 @@ export function NewConversation({
                         })
                       }
                     />
-                    <Checkbox
+                    <Switch
                       checked={card.hideVoterNames}
                       label="Hide who voted for what"
                       onCheckedChange={(checked) =>

@@ -1,10 +1,10 @@
 "use client";
 import {
   Button,
-  Checkbox,
   Chip,
   Field,
   Input,
+  Switch,
   Textarea,
 } from "@duna/ui/tideline";
 import type { AdminOrganizationDetail } from "@duna/api";
@@ -143,7 +143,7 @@ export function OrganizationCommissionControls({
               rows={3}
             />
           </Field>
-          <Checkbox
+          <Switch
             name="confirmed"
             value="true"
             label="I reviewed the effective rate and understand it will apply to new Duna Pay card payments."

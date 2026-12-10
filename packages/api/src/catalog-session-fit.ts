@@ -10,10 +10,12 @@
 import { and, eq, gt, inArray } from "drizzle-orm";
 import {
   catalogFulfillments,
+  catalogItems,
   catalogParticipationSettlements,
   catalogSessionOccurrences,
   getDatabase,
 } from "@duna/db";
+import { loadCoachingStaff } from "./coaching-staff";
 import { loadSessionCoaches } from "./session-coaches";
 import { generateBookableSessionOccurrences } from "./session-delivery";
 
@@ -98,10 +100,13 @@ export async function assertSessionsFitCoaches(input: {
       "Every date in this offering's schedule has passed. Add dates in Schedule and sessions before it goes on sale.",
     );
   }
+  const activate = await activationHint(input, configuration);
   if (coaches.length === 0) {
     throw new CatalogSessionFitError(
       "NO_SESSION_FITS_COACHES",
-      "This offering has no coach to run it. Choose who runs it in People.",
+      `This offering has no coach to run it. ${
+        activate ? `${activate} Or choose` : "Choose"
+      } who runs it in People.`,
     );
   }
   const when = new Intl.DateTimeFormat("en-US", {
@@ -117,8 +122,53 @@ export async function assertSessionsFitCoaches(input: {
     "NO_SESSION_FITS_COACHES",
     `${needed === 1 ? "No coach is" : `${needed} coaches are not`} free for any session in this offering's schedule. The next is ${when} (${configuration.durationMinutes} minutes) and can use ${nameList(
       coaches.map((coach) => coach.displayName),
-    )}. Change the time in Schedule and sessions, choose who runs it in People, or add those hours in Team › Availability.`,
+    )}. ${
+      activate
+        ? `${activate} Or change the time in Schedule and sessions, or choose who runs it in People.`
+        : "Change the time in Schedule and sessions, choose who runs it in People, or add those hours in Team › Availability."
+    }`,
   );
+}
+
+/**
+ * For an "every coach" offering nobody can run: a Director or Manager who is
+ * not activated for coaching but whose hours fit a session. The owner's
+ * shortest fix is their switch in Team.
+ */
+async function activationHint(
+  input: Parameters<typeof assertSessionsFitCoaches>[0],
+  configuration: NonNullable<
+    Awaited<ReturnType<typeof loadSessionCoaches>>
+  >["configuration"],
+): Promise<string | undefined> {
+  if (configuration.coachAssignmentMode !== "all") return undefined;
+  const notActivated = (await loadCoachingStaff(input.organizationId)).filter(
+    (member) => !member.coaches,
+  );
+  if (notActivated.length === 0) return undefined;
+  const named = await loadSessionCoaches({
+    organizationId: input.organizationId,
+    itemConfiguration: {
+      ...input.configuration,
+      coachAssignmentMode: "selected",
+      coachPersonIds: notActivated.map((member) => member.personId),
+    },
+    timezone: input.timezone,
+    now: input.now,
+  });
+  const fitting = (named?.coaches ?? []).filter(
+    (coach) =>
+      generateBookableSessionOccurrences({
+        configuration: { ...configuration, requiredCoachCount: 1 },
+        coaches: [coach],
+        now: input.now,
+        horizonDays: 730,
+        limit: 1,
+      }).length > 0,
+  );
+  const [first] = fitting;
+  if (!first) return undefined;
+  return `${first.displayName} has hours that fit: turn on Activate for coaching for ${first.displayName} in Team.`;
 }
 
 /**
@@ -237,4 +287,39 @@ export async function syncSessionsToSchedule(input: {
         catalogSessionOccurrences.startsAt,
       ],
     });
+}
+
+/**
+ * Who counts as a coach changed (Activate for coaching): brings the upcoming
+ * sessions of every "every coach" offering in line. Booked sessions are never
+ * touched.
+ */
+export async function syncEveryCoachSessions(input: {
+  readonly organizationId: string;
+  readonly timezone: string;
+  readonly now: Date;
+}): Promise<void> {
+  const items = await getDatabase()
+    .select({
+      id: catalogItems.id,
+      configuration: catalogItems.configuration,
+    })
+    .from(catalogItems)
+    .where(
+      and(
+        eq(catalogItems.organizationId, input.organizationId),
+        eq(catalogItems.type, "service"),
+        inArray(catalogItems.status, ["draft", "active"]),
+      ),
+    );
+  for (const item of items) {
+    if (item.configuration.coachAssignmentMode === "selected") continue;
+    await syncSessionsToSchedule({
+      organizationId: input.organizationId,
+      timezone: input.timezone,
+      catalogItemId: item.id,
+      configuration: item.configuration,
+      now: input.now,
+    });
+  }
 }

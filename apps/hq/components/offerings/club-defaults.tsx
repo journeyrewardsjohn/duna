@@ -3,7 +3,7 @@
 import { report } from "@duna/observability";
 import {
   Button,
-  Checkbox,
+  Choice,
   Notice,
   useAction,
   useConfirm,
@@ -115,7 +115,8 @@ export function ClubDefaultsForm({
       <fieldset className="of-fieldset">
         <legend className="pt-label">It applies to</legend>
         {kinds.map((kind) => (
-          <Checkbox
+          <Choice
+            variant="row"
             checked={applies.includes(kind.value)}
             disabled={!canWrite}
             key={kind.value}

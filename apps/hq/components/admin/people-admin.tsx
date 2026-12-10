@@ -7,12 +7,12 @@ import type {
 import {
   Avatar,
   Button,
-  Checkbox,
   Chip,
   EmptyState,
   Field,
   Input,
   Select,
+  Switch,
   Textarea,
 } from "@duna/ui/tideline";
 import Link from "next/link";
@@ -182,7 +182,7 @@ function PlatformWorkspaceSyncForm({
             required
           />
         </Field>
-        <Checkbox
+        <Switch
           description="The Duna workspace remains hidden from organization selectors and cannot become an operating context."
           label="I understand this synchronizes provider access."
           name="confirmed"
@@ -247,7 +247,7 @@ function PlatformAccessForm({
               required
             />
           </Field>
-          <Checkbox
+          <Switch
             description="This access is audited and the Duna system organization remains invisible in tenant selectors."
             label="I understand this changes platform-wide authority."
             name="confirmed"

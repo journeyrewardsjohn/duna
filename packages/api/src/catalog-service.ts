@@ -130,7 +130,11 @@ import {
   legacyAvailabilityView,
   loadBookingAvailability,
 } from "./services/team-availability";
-import { lessonCoaches, loadCoachingStaff } from "./coaching-staff";
+import {
+  clubCoachCondition,
+  lessonCoaches,
+  loadCoachingStaff,
+} from "./coaching-staff";
 import {
   assertSessionsFitCoaches,
   CatalogSessionFitError,
@@ -2869,27 +2873,13 @@ export async function loadPublicCoaches(
     .from(organizationStaffProfiles)
     .innerJoin(people, eq(organizationStaffProfiles.personId, people.id))
     .innerJoin(
-      organizationMemberships,
-      and(
-        eq(
-          organizationMemberships.organizationId,
-          organizationStaffProfiles.organizationId,
-        ),
-        eq(
-          organizationMemberships.personId,
-          organizationStaffProfiles.personId,
-        ),
-        eq(organizationMemberships.role, "coach"),
-        eq(organizationMemberships.active, true),
-      ),
-    )
-    .innerJoin(
       organizations,
       eq(organizations.id, organizationStaffProfiles.organizationId),
     )
     .where(
       and(
         eq(organizationStaffProfiles.active, true),
+        clubCoachCondition(),
         // A club's own page lists its coaches; every other list is
         // discovery and leaves out system and demo clubs.
         input.organizationSlug
