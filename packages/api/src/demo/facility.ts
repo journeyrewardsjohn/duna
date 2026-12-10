@@ -6,21 +6,19 @@ import {
   createVenue,
   publishVenue,
 } from "../operator-service";
-import { DEMO_TIMEZONE } from "./clock";
 import { count, type DemoSeedContext, seedRequest } from "./context";
-
-const COURTS = 6;
 
 export async function seedFacility(context: DemoSeedContext): Promise<void> {
   const actor = context.owner;
+  const venueProfile = context.profile.venue;
   const now = context.clock.day(-120, 9).at;
   const rate = await createRatePlan({
     actor,
     name: "Court rental",
-    baseAmountMinor: 4_000,
-    memberAmountMinor: 3_000,
-    nonMemberAmountMinor: 4_000,
-    rateUnitMinutes: 60,
+    baseAmountMinor: venueProfile.rateMinor,
+    memberAmountMinor: venueProfile.memberRateMinor,
+    nonMemberAmountMinor: venueProfile.rateMinor,
+    rateUnitMinutes: venueProfile.rateUnitMinutes,
     audience: "everyone",
     weekdays: [0, 1, 2, 3, 4, 5, 6],
     specificDates: [],
@@ -32,21 +30,26 @@ export async function seedFacility(context: DemoSeedContext): Promise<void> {
   });
   const venue = await createVenue({
     actor,
-    name: "Harbor Sands Courts",
+    name: venueProfile.name,
     locationKind: "private-venue",
-    environment: "outdoor",
-    description:
-      "Six lit sand courts a block from the pier, with a shaded deck and rental balls.",
-    capacity: 120,
-    amenities: ["Lights", "Showers", "Ball rental", "Shade deck"],
-    addressLine1: "1550 Ocean Front Walk",
-    locality: "Santa Monica",
-    administrativeArea: "CA",
-    postalCode: "90401",
-    countryCode: "US",
-    latitude: 34.0083,
-    longitude: -118.4988,
-    timezone: DEMO_TIMEZONE,
+    environment: venueProfile.environment,
+    description: venueProfile.description,
+    capacity: venueProfile.courts * 20,
+    amenities: [...venueProfile.amenities],
+    ...(venueProfile.addressLine1
+      ? { addressLine1: venueProfile.addressLine1 }
+      : {}),
+    ...(venueProfile.locality ? { locality: venueProfile.locality } : {}),
+    ...(venueProfile.administrativeArea
+      ? { administrativeArea: venueProfile.administrativeArea }
+      : {}),
+    ...(venueProfile.postalCode ? { postalCode: venueProfile.postalCode } : {}),
+    countryCode: venueProfile.countryCode,
+    ...(venueProfile.latitude !== undefined &&
+    venueProfile.longitude !== undefined
+      ? { latitude: venueProfile.latitude, longitude: venueProfile.longitude }
+      : {}),
+    timezone: context.clock.timezone,
     temporary: false,
     requestId: seedRequest("venue"),
     now,
@@ -54,11 +57,11 @@ export async function seedFacility(context: DemoSeedContext): Promise<void> {
   context.venueId = venue.id;
   const weekly = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
     weekday,
-    startsAtMinute: 7 * 60,
-    endsAtMinute: 22 * 60,
+    startsAtMinute: venueProfile.opensAtHour * 60,
+    endsAtMinute: venueProfile.closesAtHour * 60,
     mode: "open" as const,
   }));
-  for (let index = 0; index < COURTS; index += 1) {
+  for (let index = 0; index < venueProfile.courts; index += 1) {
     const court = await createCourt({
       actor,
       venueId: venue.id,
@@ -68,9 +71,9 @@ export async function seedFacility(context: DemoSeedContext): Promise<void> {
       capacity: 4,
       bookingPolicy: "public",
       ratePlanId: rate.id,
-      minimumDurationMinutes: 60,
-      maximumDurationMinutes: 180,
-      durationOptionsMinutes: [60, 90, 120],
+      minimumDurationMinutes: Math.min(...venueProfile.durationsMinutes),
+      maximumDurationMinutes: Math.max(180, ...venueProfile.durationsMinutes),
+      durationOptionsMinutes: [...venueProfile.durationsMinutes],
       bookingIncrementMinutes: 30,
       bufferBeforeMinutes: 0,
       bufferAfterMinutes: 0,
@@ -97,5 +100,5 @@ export async function seedFacility(context: DemoSeedContext): Promise<void> {
     now,
   });
   count(context, "venues");
-  count(context, "courts", COURTS);
+  count(context, "courts", venueProfile.courts);
 }

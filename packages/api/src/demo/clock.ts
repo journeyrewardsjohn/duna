@@ -30,8 +30,11 @@ export interface DemoMoment {
  */
 export class DemoClock {
   readonly today: string;
-  constructor(readonly now: Date) {
-    this.today = wallTime(now).slice(0, 10);
+  constructor(
+    readonly now: Date,
+    readonly timezone: string = DEMO_TIMEZONE,
+  ) {
+    this.today = wallTime(now, timezone).slice(0, 10);
   }
 
   day(offsetDays: number, hour: number, minute = 0): DemoMoment {
@@ -42,7 +45,7 @@ export class DemoClock {
     ];
     const calendar = new Date(Date.UTC(year, month - 1, date + offsetDays));
     const local = `${calendar.toISOString().slice(0, 10)}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-    return { local, at: venueWallTimeToUtc(local, DEMO_TIMEZONE) };
+    return { local, at: venueWallTimeToUtc(local, this.timezone) };
   }
 
   /** `minutes` from now (negative: ago), on a five-minute boundary. */
@@ -50,7 +53,7 @@ export class DemoClock {
     const at = new Date(
       Math.floor((this.now.getTime() + minutes * 60_000) / 300_000) * 300_000,
     );
-    return { local: wallTime(at), at };
+    return { local: wallTime(at, this.timezone), at };
   }
 
   /** A birth date `years` old today (and `days` past the birthday). */

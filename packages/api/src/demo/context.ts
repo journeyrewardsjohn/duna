@@ -2,6 +2,7 @@ import type { PersonRole } from "@duna/core";
 import type { ApiActor, ApiAgeBand } from "../context";
 import { scopesForRoles } from "../role-scopes";
 import type { DemoClock } from "./clock";
+import type { DemoClubProfile } from "./profile";
 import type { DemoRosterPerson } from "./roster";
 
 /** What every seeding step shares. */
@@ -9,6 +10,8 @@ export interface DemoSeedContext {
   readonly organizationId: string;
   readonly slug: string;
   readonly clock: DemoClock;
+  /** Names, prices, venue and coaches of the club being shown. */
+  readonly profile: DemoClubProfile;
   /** The club's Owner (the real HQ user), as a synthetic actor. */
   readonly owner: ApiActor;
   /** Roster key → person id. */

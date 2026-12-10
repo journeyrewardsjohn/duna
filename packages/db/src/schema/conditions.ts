@@ -104,3 +104,36 @@ export const conditionsSunTimes = pgTable(
     ),
   ],
 );
+
+/**
+ * One month of daily weather for a location, as counts: days that reached
+ * 70°F (21.1°C) and days with new snow. From the provider's historical
+ * reanalysis, which runs about a week behind; `throughDate` is the last day
+ * counted. A month whose days are all counted is final; the current month is
+ * fetched again at most once a day. A cache like the tables above.
+ */
+export const conditionsMonthTallies = pgTable(
+  "conditions_month_tallies",
+  {
+    locationKey: varchar("location_key", { length: 64 }).notNull(),
+    /** "2026-03". */
+    month: varchar("month", { length: 7 }).notNull(),
+    warmDays: integer("warm_days").notNull(),
+    snowDays: integer("snow_days").notNull(),
+    daysCounted: integer("days_counted").notNull(),
+    throughDate: date("through_date", { mode: "string" }).notNull(),
+    provider: varchar("provider", { length: 12 }).notNull(),
+    fetchedAt: at("fetched_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.locationKey, table.month] }),
+    check(
+      "conditions_month_tallies_provider_valid",
+      oneOf(table.provider, conditionsProviders),
+    ),
+    check(
+      "conditions_month_tallies_counts_valid",
+      sql`${table.warmDays} BETWEEN 0 AND ${table.daysCounted} AND ${table.snowDays} BETWEEN 0 AND ${table.daysCounted} AND ${table.daysCounted} BETWEEN 0 AND 31`,
+    ),
+  ],
+);

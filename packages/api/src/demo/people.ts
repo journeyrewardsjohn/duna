@@ -12,10 +12,13 @@ import {
   households,
   organizationMemberships,
   organizationParticipants,
+  organizationStaffProfiles,
   people,
   ratings,
 } from "@duna/db";
-import { count, type DemoSeedContext } from "./context";
+import { eq } from "drizzle-orm";
+import { createCatalogItem, setCatalogItemStatus } from "../catalog-service";
+import { count, type DemoSeedContext, seedRequest } from "./context";
 import type { DemoRosterPerson } from "./roster";
 
 export const DEMO_EMAIL_DOMAIN = "example.invalid";
@@ -182,4 +185,93 @@ export async function seedPeople(context: DemoSeedContext): Promise<void> {
   count(context, "people", roster.length);
   count(context, "households", householdIds.size);
   count(context, "juniors", roster.filter((entry) => entry.age < 18).length);
+}
+
+/**
+ * The coaches' public profiles on the club's own pages (a showcase demo):
+ * a staff profile and a bio. They stay out of every discovery list, as the
+ * club does (`loadPublicCoaches`).
+ */
+export async function seedCoachProfiles(
+  context: DemoSeedContext,
+): Promise<void> {
+  const database = getDatabase();
+  const coaches = context.roster.filter((entry) => entry.role === "coach");
+  for (const [index, entry] of coaches.slice(0, 2).entries()) {
+    const personId = context.people.get(entry.key)!;
+    const bio = context.profile.coaches[index as 0 | 1].bio;
+    if (bio) {
+      await database
+        .update(people)
+        .set({ experienceSummary: bio })
+        .where(eq(people.id, personId));
+    }
+    await database.insert(organizationStaffProfiles).values({
+      organizationId: context.organizationId,
+      personId,
+      staffRole: "coach",
+      currency: "USD",
+      countryCode: context.profile.venue.countryCode,
+      startedAt: context.clock.day(-entry.joinedDaysAgo, 9).local.slice(0, 10),
+      active: true,
+    });
+    count(context, "coachProfiles");
+  }
+  await seedPrivateLesson(
+    context,
+    coaches.slice(0, 2).map((entry) => context.people.get(entry.key)!),
+  );
+}
+
+/** A private lesson any of the coaches teaches, booked on the club's page. */
+async function seedPrivateLesson(
+  context: DemoSeedContext,
+  coachPersonIds: readonly string[],
+): Promise<void> {
+  const lesson = context.profile.privateLesson;
+  const now = context.clock.day(-60, 9).at;
+  const created = await createCatalogItem({
+    actor: context.owner,
+    type: "service",
+    subtype: "private-lesson",
+    title: lesson.title,
+    shortSummary: lesson.shortSummary,
+    visibility: "public",
+    taxable: false,
+    allowCard: true,
+    allowCash: false,
+    allowCredits: false,
+    membershipRequired: false,
+    priceMinor: lesson.priceMinor,
+    options: [],
+    media: [],
+    configuration: {
+      durationMinutes: lesson.minutes,
+      capacity: 1,
+      deliveryMode: "venue",
+      ...(context.venueId ? { venueId: context.venueId } : {}),
+      coachAssignmentMode: "all",
+      coachPersonIds: [...coachPersonIds],
+      requiredCoachCount: 1,
+      customerCoachSelection: true,
+      sessionSchedule: {
+        mode: "flexible",
+        timezone: context.clock.timezone,
+        weekly: [],
+        oneOff: [],
+        blackoutDates: [],
+      },
+    },
+    requestId: seedRequest("private-lesson"),
+    now,
+  });
+  await setCatalogItemStatus({
+    actor: context.owner,
+    catalogItemId: created.id,
+    status: "active",
+    confirmed: true,
+    requestId: seedRequest("private-lesson-publish"),
+    now,
+  });
+  count(context, "products");
 }

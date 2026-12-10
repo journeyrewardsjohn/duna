@@ -10,8 +10,16 @@
  *             HQ switches to `organizationId` (the club-context cookie).
  *   reset     throws its data away and builds it again.
  *   personas  the demo people PR 3 presents, by stable persona key.
+ *   showcase  the demo copy of a real club (../demo/showcase.ts): status and
+ *             open (a fresh build with the supplied names and prices). Only
+ *             the real club's Owner or a Super Admin.
  */
-import { isDatabaseConfigured } from "@duna/db";
+import {
+  getDatabase,
+  isDatabaseConfigured,
+  organizationMemberships,
+} from "@duna/db";
+import { and, eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, rateLimitMiddleware, router } from "../auth";
@@ -23,6 +31,8 @@ import {
   openDemoClub,
   resetDemoClub,
 } from "../demo";
+import { demoProfileInputSchema } from "../demo/profile";
+import { openShowcase, showcaseStatus } from "../demo/showcase";
 
 const demoClubSchema = z.object({
   organizationId: z.string().uuid(),
@@ -57,7 +67,86 @@ const demoWrite = protectedProcedure.use(
   }),
 );
 
+const showcaseSchema = demoClubSchema.extend({
+  sourceOrganizationId: z.string().uuid(),
+});
+
+/** The real club's active Owner, or a Super Admin. */
+async function requireShowcaseAccess(
+  ctx: ApiContext,
+  sourceOrganizationId: string,
+) {
+  const actor = requireConnected(ctx);
+  if (actor.roles.includes("super-admin")) return actor;
+  const [owner] = await getDatabase()
+    .select({ personId: organizationMemberships.personId })
+    .from(organizationMemberships)
+    .where(
+      and(
+        eq(organizationMemberships.organizationId, sourceOrganizationId),
+        eq(organizationMemberships.personId, actor.personId),
+        eq(organizationMemberships.role, "owner"),
+        eq(organizationMemberships.active, true),
+      ),
+    )
+    .limit(1);
+  if (!owner) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only the club's Owner can open its showcase demo.",
+    });
+  }
+  return actor;
+}
+
+const showcaseRouter = router({
+  status: protectedProcedure
+    .input(z.object({ sourceOrganizationId: z.string().uuid() }))
+    .output(showcaseSchema.nullable())
+    .query(async ({ ctx, input }) => {
+      await requireShowcaseAccess(ctx, input.sourceOrganizationId);
+      return (
+        (await showcaseStatus({
+          sourceOrganizationId: input.sourceOrganizationId,
+          now: ctx.now,
+        })) ?? null
+      );
+    }),
+  open: demoWrite
+    .input(
+      z.object({
+        sourceOrganizationId: z.string().uuid(),
+        profile: demoProfileInputSchema.optional(),
+        confirmed: z.literal(true),
+      }),
+    )
+    .output(z.object({ club: showcaseSchema, jobId: z.string().uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      const actor = await requireShowcaseAccess(
+        ctx,
+        input.sourceOrganizationId,
+      );
+      try {
+        return await openShowcase({
+          sourceOrganizationId: input.sourceOrganizationId,
+          personId: actor.personId,
+          ...(input.profile ? { profile: input.profile } : {}),
+          now: ctx.now,
+        });
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message === "Only a real club can have a showcase demo."
+        ) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+        }
+        throw error;
+      }
+    }),
+});
+
 export const demoRouter = router({
+  showcase: showcaseRouter,
   status: protectedProcedure
     .output(demoClubSchema.nullable())
     .query(async ({ ctx }) => {

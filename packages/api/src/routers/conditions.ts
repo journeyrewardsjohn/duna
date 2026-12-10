@@ -15,7 +15,14 @@
 import { conditionsVenueDayOutput } from "../router-outputs";
 import { conditionsDemo } from "@duna/core/demo/conditions";
 import { TRPCError } from "@trpc/server";
-import { organizationProcedure, publicProcedure, router } from "../auth";
+import { z } from "zod";
+import {
+  organizationProcedure,
+  publicProcedure,
+  rateLimitMiddleware,
+  router,
+} from "../auth";
+import { loadClubWeatherTally } from "../services/weather-tally";
 import {
   conditionsCourtWindInputSchema,
   conditionsCourtWindSchema,
@@ -69,6 +76,23 @@ export const conditionsOperatorRouter = router({
     }),
 });
 
+const weatherYearSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("ready"),
+    year: z.number().int(),
+    from: z.string(),
+    through: z.string(),
+    warmDays: z.number().int().nonnegative(),
+    snowDays: z.number().int().nonnegative(),
+    warmThresholdF: z.literal(70),
+    locality: z.string().optional(),
+    provider: z.literal("Tomorrow.io"),
+  }),
+  z.object({
+    status: z.enum(["not-configured", "no-location", "unavailable"]),
+  }),
+]);
+
 export const conditionsPublicRouter = router({
   status: publicProcedure
     .output(domainSeamStatusSchema)
@@ -84,6 +108,32 @@ export const conditionsPublicRouter = router({
         return { ...conditionsDemo.forecast, hours };
       }
       return notImplementedYet(DOMAIN, "forecast");
+    }),
+
+  /**
+   * A club's weather year so far: days that reached 70°F and days with new
+   * snow (club websites' "Sand vs Snow"). Counted from cached monthly
+   * tallies; see ../services/weather-tally.ts.
+   */
+  weatherYear: publicProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "conditions-weather-year",
+        capacity: 60,
+        refillPerMinute: 30,
+        scope: "ip",
+      }),
+    )
+    .input(z.object({ organizationSlug: z.string().trim().min(1).max(64) }))
+    .output(weatherYearSchema)
+    .query(async ({ ctx, input }) => {
+      if (usesDemoData()) return { status: "not-configured" as const };
+      const tally = await loadClubWeatherTally({
+        organizationSlug: input.organizationSlug,
+        now: ctx.now,
+      });
+      if (!tally) throw new TRPCError({ code: "NOT_FOUND" });
+      return tally;
     }),
 
   /** Sunrise, sunset and light phases for a date. */

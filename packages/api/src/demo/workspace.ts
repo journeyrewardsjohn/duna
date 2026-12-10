@@ -77,7 +77,7 @@ async function findDemoClub(personId: string) {
   return row;
 }
 
-function stateOf(
+export function stateOf(
   dataSet: typeof demoDataSets.$inferSelect | null | undefined,
   now: Date,
 ): DemoClubState {

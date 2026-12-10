@@ -36,7 +36,16 @@ export async function seedRentals(context: DemoSeedContext): Promise<void> {
     ["felix", 4, clock.day(6, 8), 120],
     ["ivy", 5, clock.day(9, 17, 30), 60],
   ];
-  for (const [key, court, start, minutes] of rentals) {
+  const courts = context.courtIds.length;
+  const shortest = Math.min(...context.profile.venue.durationsMinutes);
+  for (const [key, sample, start, sampleMinutes] of rentals) {
+    // The sample club rents its last two courts; a smaller club, its own.
+    const court = courts - 6 + sample;
+    const minutes = context.profile.venue.durationsMinutes.includes(
+      sampleMinutes,
+    )
+      ? sampleMinutes
+      : shortest;
     const actor = personActor(context, key);
     const bookedAt = new Date(
       Math.min(
@@ -46,7 +55,7 @@ export async function seedRentals(context: DemoSeedContext): Promise<void> {
     );
     const request = {
       actor,
-      courtId: context.courtIds[court]!,
+      courtId: context.courtIds[Math.max(0, court)]!,
       localStartsAt: start.local,
       durationMinutes: minutes,
       paymentMode: "full" as const,

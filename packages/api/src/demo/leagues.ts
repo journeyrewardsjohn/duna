@@ -13,6 +13,7 @@
 import { seedDemoLeagueSeasons } from "../services/leagues";
 import type { DemoSeedContext } from "./context";
 import { count } from "./context";
+import { profileName } from "./profile";
 import { demoPlayers } from "./roster";
 
 export async function seedLeagues(context: DemoSeedContext): Promise<void> {
@@ -25,6 +26,7 @@ export async function seedLeagues(context: DemoSeedContext): Promise<void> {
       owner: context.owner,
       now: context.clock.now,
       courtIds: context.courtIds,
+      rename: (name) => profileName(context.profile, name),
       ...(context.venueId ? { venueId: context.venueId } : {}),
     },
     context.organizationId,

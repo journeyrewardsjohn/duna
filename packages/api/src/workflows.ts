@@ -2684,6 +2684,10 @@ export async function processWorkflowJobById(
       // seeder drives the whole router.
       const { runDemoSeedJob } = await import("./demo/jobs");
       await runDemoSeedJob(claimed.payload, now);
+    } else if (claimed.kind === "demo.showcase.seed") {
+      // Showcase demos (../demo/showcase.ts): a real club's demo copy.
+      const { runShowcaseSeedJob } = await import("./demo/showcase");
+      await runShowcaseSeedJob(claimed.payload, now);
     } else if (claimed.kind === PREMIUM_DOUBLE_BILLING_JOB) {
       await resolvePremiumDoubleBilling(claimed.payload, now);
     } else if (claimed.kind === "rating.rebuild") {
