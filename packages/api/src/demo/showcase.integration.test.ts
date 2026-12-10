@@ -205,4 +205,68 @@ describe("a showcase demo", () => {
     );
     expect(clubs.rows[0]!.n).toBe(1);
   });
+  it("can show one guest coach: a contractor with a few weekly hours and a small-group lesson", async () => {
+    const opened = await caller().demo.showcase.open({
+      sourceOrganizationId: realClub,
+      profile: {
+        ...profile,
+        coaches: [
+          {
+            given: "Guest",
+            family: "Coach",
+            bio: "Guest coach.",
+            photoUrl: "https://example.com/guest.webp",
+            workerClassification: "1099-contractor",
+            availability: [{ weekday: 6, startsAt: "10:00", endsAt: "14:00" }],
+          },
+        ],
+        privateLesson: {
+          title: "Small-group session",
+          priceMinor: 50_000,
+          minutes: 120,
+          capacity: 6,
+        },
+      },
+      confirmed: true,
+    });
+    const job = await processWorkflowJobById(opened.jobId, now);
+    expect(job?.status).toBe("succeeded");
+    const coaches = await caller().public.coaches({
+      organizationSlug: opened.club.slug,
+    });
+    expect(coaches).toHaveLength(1);
+    expect(coaches[0]).toMatchObject({
+      displayName: "Guest Coach",
+      avatarUrl: "https://example.com/guest.webp",
+      bio: "Guest coach.",
+    });
+    expect(coaches[0]!.availability).toEqual([
+      expect.objectContaining({
+        weekday: 6,
+        startsAt: "10:00",
+        endsAt: "14:00",
+      }),
+    ]);
+    expect(coaches[0]!.services.map((item) => item.title)).toContain(
+      "Small-group session",
+    );
+    const staff = await pg.query<{ worker_classification: string }>(
+      `SELECT worker_classification FROM organization_staff_profiles WHERE organization_id = '${opened.club.organizationId}'`,
+    );
+    expect(staff.rows).toEqual([{ worker_classification: "1099-contractor" }]);
+    const lesson = await pg.query<{
+      price: number;
+      capacity: number;
+      minutes: number;
+    }>(
+      `SELECT (configuration->>'capacity')::int AS capacity, (configuration->>'durationMinutes')::int AS minutes,
+              (SELECT amount_minor FROM catalog_prices p WHERE p.catalog_item_id = c.id LIMIT 1)::int AS price
+       FROM catalog_items c WHERE organization_id = '${opened.club.organizationId}' AND title = 'Small-group session'`,
+    );
+    expect(lesson.rows[0]).toEqual({
+      capacity: 6,
+      minutes: 120,
+      price: 50_000,
+    });
+  });
 });

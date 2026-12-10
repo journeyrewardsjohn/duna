@@ -79,9 +79,10 @@ export async function seedDemoClub(input: {
 function rosterFor(profile: DemoClubProfile): readonly DemoRosterPerson[] {
   let coach = 0;
   return demoRoster.map((entry) => {
-    if (entry.role !== "coach" || coach > 1) return entry;
-    const named = profile.coaches[coach as 0 | 1];
+    if (entry.role !== "coach") return entry;
+    const named = profile.coaches[coach];
     coach += 1;
+    if (!named) return entry;
     return { ...entry, given: named.given, family: named.family };
   });
 }
