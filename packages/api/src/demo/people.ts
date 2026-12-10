@@ -23,8 +23,17 @@ import type { DemoRosterPerson } from "./roster";
 
 export const DEMO_EMAIL_DOMAIN = "example.invalid";
 
+/** A coach's handle reads as the coach's own name (their public page). */
 function handleFor(context: DemoSeedContext, entry: DemoRosterPerson) {
-  return `${entry.key}-${context.organizationId.replaceAll("-", "").slice(0, 10)}`.slice(
+  const base =
+    entry.role === "coach"
+      ? `coach-${`${entry.given} ${entry.family}`
+          .toLowerCase()
+          .normalize("NFKD")
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "")}`
+      : entry.key;
+  return `${base.slice(0, 36)}-${context.organizationId.replaceAll("-", "").slice(0, 10)}`.slice(
     0,
     48,
   );
