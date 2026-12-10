@@ -38,12 +38,12 @@ async function run<T>(
   try {
     const data = await perform();
     revalidatePath("/money", "layout");
-    log.info("hq.money.action_succeeded", { action });
+    log.info("hq.money.action.succeeded", { action });
     return { ok: true, data };
   } catch (error) {
     const code = codeOf(error);
     if (isPermissionDenied(error)) {
-      log.info("hq.money.action_denied", { action });
+      log.info("hq.money.action.denied", { action });
       return {
         ok: false,
         code: "denied",
@@ -52,7 +52,7 @@ async function run<T>(
       };
     }
     if (isNotConfiguredAnswer(error)) {
-      log.info("hq.money.action_not_configured", { action });
+      log.info("hq.money.action.notConfigured", { action });
       return {
         ok: false,
         code: "not-configured",
@@ -60,7 +60,7 @@ async function run<T>(
         reference: requestId,
       };
     }
-    log.warn("hq.money.action_failed", { action, code: code ?? "unknown" });
+    log.warn("hq.money.action.failed", { action, code: code ?? "unknown" });
     return {
       ok: false,
       code: "failed",

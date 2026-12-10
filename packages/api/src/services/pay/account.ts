@@ -14,7 +14,7 @@ import {
   organizationPayAccounts,
   organizations,
 } from "@duna/db";
-import { log } from "@duna/observability";
+import { log, report } from "@duna/observability";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import {
@@ -34,6 +34,7 @@ import type {
 import { updateOrganizationMoneySettings } from "../../money-service";
 import { startStripeOnboarding } from "../../operator-service";
 import {
+  ConnectPlatformNotReadyError,
   createConnectAccountSession,
   isStripeConfigured,
   retrieveConnectAccountFacts,
@@ -255,13 +256,28 @@ export async function startPayOnboarding(input: {
   const returnUrl = `${origin}${input.returnPath}`;
   if (input.method === "hosted" || !organization.stripeAccountId) {
     // Creates the connected account on first use, then the hosted link.
-    const hosted = await startStripeOnboarding({
-      actor: input.actor,
-      refreshUrl: returnUrl,
-      returnUrl,
-      requestId: input.requestId,
-      now: input.now,
-    });
+    let hosted: Awaited<ReturnType<typeof startStripeOnboarding>>;
+    try {
+      hosted = await startStripeOnboarding({
+        actor: input.actor,
+        refreshUrl: returnUrl,
+        returnUrl,
+        requestId: input.requestId,
+        now: input.now,
+      });
+    } catch (error) {
+      if (!(error instanceof ConnectPlatformNotReadyError)) throw error;
+      // Duna's side, not the club's: the club is told Duna Pay is not open
+      // yet, and the platform owner gets a named report to act on.
+      report(error, {
+        event: "pay.platform.accountsBlocked",
+        fields: {
+          organizationId: input.organizationId,
+          stripeCode: error.stripeCode,
+        },
+      });
+      return { state: "not-enabled" };
+    }
     if (input.method === "hosted") {
       await recordOnboardingMethod(input.organizationId, "hosted", input.now);
       return {
