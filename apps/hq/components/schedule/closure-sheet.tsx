@@ -3,7 +3,7 @@
 import { localDateOf } from "@duna/scheduling";
 import {
   Button,
-  Checkbox,
+  Choice,
   ConfirmSlot,
   Field,
   Input,
@@ -225,7 +225,8 @@ function ClosureForm({
       <fieldset className="sch-courts">
         <legend className="td-field__label">Courts</legend>
         {courts.map((court) => (
-          <Checkbox
+          <Choice
+            variant="row"
             checked={selected.includes(court.id)}
             key={court.id}
             label={court.name}

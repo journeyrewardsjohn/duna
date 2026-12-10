@@ -153,7 +153,7 @@ test("the group rule saves after showing what happens to booked sessions", async
   await expect(question).toContainText("keeps the rule people booked under");
   // The demo preview answers "loosens", so the choice to apply it is offered.
   await expect(
-    question.getByRole("checkbox", {
+    question.getByRole("switch", {
       name: "Also apply it to the booked sessions",
     }),
   ).toBeVisible();

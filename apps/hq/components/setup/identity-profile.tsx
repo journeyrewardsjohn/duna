@@ -3,8 +3,8 @@
 import { hqHref } from "@duna/core/hq-routes";
 import {
   Button,
-  Checkbox,
   Chip,
+  Choice,
   Input,
   Select,
   Textarea,
@@ -245,7 +245,7 @@ export function IdentityProfile({
         </Sentence>
         <Sentence label="You play">
           <span className="setup-checks setup-checks--row">
-            <Checkbox
+            <Choice
               checked={draft.sports.includes("beach")}
               label="Beach"
               onCheckedChange={(on) =>
@@ -257,7 +257,7 @@ export function IdentityProfile({
                 )
               }
             />
-            <Checkbox
+            <Choice
               checked={draft.sports.includes("indoor")}
               label="Indoor"
               onCheckedChange={(on) =>

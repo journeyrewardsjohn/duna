@@ -258,6 +258,14 @@ everyday UI. Celebrations are the exception the owner asked for:
   screens were even cooler"): simplify the chrome around the map, never the map.
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
+- **No checkboxes in HQ (10 December 2026).** "We should [not] have ugly
+  little check boxes, make them beautiful UI toggles that Apple would be proud
+  to call their own." An on/off setting is a `Switch` (51 by 31, words left,
+  switch right, the row is the target, Duna's action colour when on, never
+  blue). Several things picked together (days, coaches, venues, table rows)
+  are a `Choice`: a chip, a row or a round mark with a filled, checked chosen
+  state. The thumb settles fast without overshoot, because nothing bounces.
+  `Checkbox` stays in the kit for the player site only.
 
 ## How to work
 

@@ -4,13 +4,13 @@ import { localDateOf } from "@duna/scheduling";
 import {
   Avatar,
   Button,
-  Checkbox,
   Field,
   LoadingState,
   Notice,
   RadioGroup,
   RadioOption,
   ReferenceLine,
+  Switch,
   Textarea,
   type useConfirm,
 } from "@duna/ui/tideline";
@@ -308,7 +308,7 @@ export function BookingCancelForm({
         />
       </Field>
       {plan && plan.draft.recipients.length > 0 ? (
-        <Checkbox
+        <Switch
           checked={notify}
           description="It opens in Inbox for you to review and send. Nothing is sent from here."
           label={`Prepare a message for ${recipientsWords(plan.draft)}`}
@@ -566,7 +566,7 @@ export function RemoveBlockForm({
                   </li>
                 ))}
               </ul>
-              <Checkbox
+              <Switch
                 checked={acknowledged}
                 label="Removing it does not bring them back. I understand they stay cancelled."
                 onCheckedChange={(checked) => setAcknowledged(checked === true)}

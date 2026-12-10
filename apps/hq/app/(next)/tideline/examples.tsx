@@ -3,7 +3,8 @@
 import {
   Button,
   Calendar,
-  Checkbox,
+  Choice,
+  ChoiceGroup,
   Combobox,
   DatePicker,
   DateRangePicker,
@@ -82,6 +83,13 @@ export function SwitchExample() {
         Reminders are {on ? "on" : "off"}.
       </p>
       <Switch defaultChecked disabled label="Disabled, on" />
+      <Switch disabled label="Disabled, off" />
+      <Switch
+        defaultChecked
+        description="A save is in flight: it dims and takes no input."
+        label="Saving"
+        pending
+      />
     </div>
   );
 }
@@ -206,7 +214,7 @@ export function DialogExample() {
         <Field label="Match name">
           <Input defaultValue="Thursday doubles" />
         </Field>
-        <Checkbox defaultChecked label="Tell players about the change" />
+        <Switch defaultChecked label="Tell players about the change" />
         <DialogActions>
           <DialogClose>Cancel</DialogClose>
           <DialogClose value="confirm" variant="primary">
@@ -236,8 +244,10 @@ export function SheetExample() {
       <Sheet side="right">
         <SheetTrigger>Open drawer</SheetTrigger>
         <SheetContent description="Narrow the list of matches." title="Filters">
-          <Checkbox defaultChecked label="Competitive" />
-          <Checkbox label="Casual" />
+          <ChoiceGroup aria-label="Kinds of match">
+            <Choice defaultChecked label="Competitive" />
+            <Choice label="Casual" />
+          </ChoiceGroup>
           <SheetClose block variant="primary">
             Show matches
           </SheetClose>

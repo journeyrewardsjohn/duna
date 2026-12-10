@@ -1,11 +1,11 @@
 "use client";
 import {
   Button,
-  Checkbox,
   Chip,
   Field,
   Input,
   Select,
+  Switch,
   Textarea,
 } from "@duna/ui/tideline";
 import type {
@@ -244,7 +244,7 @@ function ScraperControlCard({
         </summary>
         <form action={save}>
           <input name="source" type="hidden" value={control.source} />
-          <Checkbox
+          <Switch
             defaultChecked={control.enabled}
             name="enabled"
             label="Permit new import requests"
@@ -343,7 +343,7 @@ function ScraperControlCard({
           )}
           {liveTransport && (
             <>
-              <Checkbox
+              <Switch
                 defaultChecked={control.liveTransportEnabled}
                 name="liveTransportEnabled"
                 label="Enable Duna live refresh health checks"
@@ -385,7 +385,7 @@ function ScraperControlCard({
               type="number"
             />
           </Field>
-          <Checkbox
+          <Switch
             defaultChecked={control.firecrawlChangeTracking}
             name="firecrawlChangeTracking"
             label="Use Firecrawl change tracking"
@@ -1363,7 +1363,7 @@ function ProfileClaimReview({
             { value: "rejected", label: "Reject + reopen profile" },
           ]}
         />
-        <Checkbox
+        <Switch
           name="officialProfileMatched"
           label="I compared the official profile page to the signed-in identity"
         />
@@ -1634,7 +1634,7 @@ function PlayerMergeReview({
               rows={3}
             />
           </Field>
-          <Checkbox
+          <Switch
             required
             label="I reviewed the canonical survivor, field conflicts, duplicate matches, and rating replay impact."
           />
@@ -2008,7 +2008,7 @@ function RatingConfigurationForm() {
       <Field label="Review reason">
         <Input name="reason" required />
       </Field>
-      <Checkbox
+      <Switch
         name="activate"
         value="true"
         label="Activate after saving (super-admin only)"

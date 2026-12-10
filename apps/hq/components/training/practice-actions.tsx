@@ -9,8 +9,8 @@ import { hqHref } from "@duna/core/hq-routes";
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
-  Checkbox,
   Chip,
+  Choice,
   Field,
   Input,
   Notice,
@@ -19,6 +19,7 @@ import {
   RallyOnChange,
   Segmented,
   Select,
+  Switch,
   Textarea,
   useAction,
   useConfirm,
@@ -203,7 +204,8 @@ export function SessionCoaches({
                 const role = chosen[verdict.personId];
                 return (
                   <li className="tr-row" key={verdict.personId}>
-                    <Checkbox
+                    <Choice
+                      variant="row"
                       checked={Boolean(role)}
                       description={`${verdict.free ? "Free" : "Not free"}: ${verdict.words}`}
                       label={verdict.displayName}
@@ -542,7 +544,7 @@ export function CancelPractice({ session }: { readonly session: Session }) {
           value={reason}
         />
       </Field>
-      <Checkbox
+      <Switch
         checked={notify}
         description="Nothing is sent automatically: you review and send it in Inbox."
         label="Draft a message to the athletes"
@@ -739,7 +741,8 @@ export function AfterPractice({
           <ul aria-label="Attendance" className="tr-rows">
             {attendance.map((row) => (
               <li className="tr-row" key={row.personId}>
-                <Checkbox
+                <Choice
+                  variant="row"
                   checked={row.present}
                   description={
                     row.proposed

@@ -4,7 +4,6 @@ import { hqHref } from "@duna/core/hq-routes";
 import { addCalendarDays, localDateOf } from "@duna/scheduling";
 import {
   Button,
-  Checkbox,
   Combobox,
   ConfirmSlot,
   DatePicker,
@@ -19,6 +18,7 @@ import {
   Sheet,
   SheetContent,
   successToast,
+  Switch,
   useAction,
   useConfirm,
 } from "@duna/ui/tideline";
@@ -635,7 +635,7 @@ function CreateForm({
 
           {permissions.setPrice && paymentIntent !== "free" ? (
             <>
-              <Checkbox
+              <Switch
                 checked={staffPrice}
                 label="Use a different price"
                 onCheckedChange={(checked) => setStaffPrice(checked === true)}

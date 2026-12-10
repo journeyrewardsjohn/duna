@@ -2523,6 +2523,34 @@ export async function createBookingPaymentIntent(input: {
   return { id: intent.id, clientSecret: intent.client_secret };
 }
 
+/**
+ * Stripe refused to create a connected account because Duna's own platform
+ * account cannot create accounts yet (it is not activated). Nothing the club
+ * did, and nothing a retry fixes: the platform owner finishes it in Stripe.
+ */
+export class ConnectPlatformNotReadyError extends Error {
+  constructor(
+    readonly stripeCode: string,
+    options?: ErrorOptions,
+  ) {
+    super(
+      "The platform account cannot create connected accounts yet.",
+      options,
+    );
+    this.name = "ConnectPlatformNotReadyError";
+  }
+}
+
+/**
+ * `account_create_activation_required` is the code Stripe answered in
+ * production; any other "…activation_required" on account creation is the
+ * same platform state.
+ */
+function platformNotReadyCode(error: unknown): string | undefined {
+  const code = stripeErrorCode(error);
+  return code && /(^|_)activation_required$/.test(code) ? code : undefined;
+}
+
 export async function createConnectOnboarding(input: {
   readonly accountId?: string;
   readonly personOrOrganizationId: string;
@@ -2542,47 +2570,55 @@ export async function createConnectOnboarding(input: {
   const accountId =
     input.accountId ??
     (
-      await stripe.v2.core.accounts.create({
-        contact_email: input.contactEmail,
-        display_name: input.displayName,
-        dashboard: "express",
-        defaults: {
-          responsibilities: {
-            fees_collector: "application",
-            losses_collector: "application",
-          },
-        },
-        identity: {
-          country: input.countryCode.toLowerCase(),
-        },
-        configuration: {
-          merchant: {
-            capabilities: {
-              card_payments: { requested: true },
+      await stripe.v2.core.accounts
+        .create({
+          contact_email: input.contactEmail,
+          display_name: input.displayName,
+          dashboard: "express",
+          defaults: {
+            responsibilities: {
+              fees_collector: "application",
+              losses_collector: "application",
             },
           },
-          recipient: {
-            capabilities: {
-              stripe_balance: {
-                stripe_transfers: { requested: true },
+          identity: {
+            country: input.countryCode.toLowerCase(),
+          },
+          configuration: {
+            merchant: {
+              capabilities: {
+                card_payments: { requested: true },
+              },
+            },
+            recipient: {
+              capabilities: {
+                stripe_balance: {
+                  stripe_transfers: { requested: true },
+                },
               },
             },
           },
-        },
-        include: ["configuration.recipient", "identity", "requirements"],
-        metadata: {
-          dunaEntityId: input.personOrOrganizationId,
-          dunaPartyType: input.partyType,
-          ...(input.feePolicy
-            ? {
-                dunaOperatorCommissionBps: String(input.feePolicy.rateBps),
-                dunaOperatorCommissionSource: input.feePolicy.source,
-                dunaOrganizationPlan: input.feePolicy.plan,
-                dunaFeePolicyVersion: ORGANIZATION_FEE_POLICY_VERSION,
-              }
-            : {}),
-        },
-      })
+          include: ["configuration.recipient", "identity", "requirements"],
+          metadata: {
+            dunaEntityId: input.personOrOrganizationId,
+            dunaPartyType: input.partyType,
+            ...(input.feePolicy
+              ? {
+                  dunaOperatorCommissionBps: String(input.feePolicy.rateBps),
+                  dunaOperatorCommissionSource: input.feePolicy.source,
+                  dunaOrganizationPlan: input.feePolicy.plan,
+                  dunaFeePolicyVersion: ORGANIZATION_FEE_POLICY_VERSION,
+                }
+              : {}),
+          },
+        })
+        .catch((error: unknown) => {
+          const code = platformNotReadyCode(error);
+          if (code) {
+            throw new ConnectPlatformNotReadyError(code, { cause: error });
+          }
+          throw error;
+        })
     ).id;
   if (input.accountId) {
     await stripe.v2.core.accounts.update(accountId, {

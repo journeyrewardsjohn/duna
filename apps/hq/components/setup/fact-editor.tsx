@@ -2,7 +2,7 @@
 
 import {
   Button,
-  Checkbox,
+  Choice,
   Field,
   Icon,
   IconButton,
@@ -53,7 +53,7 @@ export function HoursEditor({
         const window = byDay.get(weekday);
         return (
           <div className="setup-hours__day" key={weekday}>
-            <Checkbox
+            <Choice
               checked={Boolean(window)}
               label={label}
               onCheckedChange={(checked) =>
@@ -188,12 +188,14 @@ function FieldControl({
         );
       return (
         <div className="setup-checks">
-          <Checkbox
+          <Choice
+            variant="row"
             checked={values.includes("beach")}
             label="Beach volleyball"
             onCheckedChange={(on) => toggle("beach", on === true)}
           />
-          <Checkbox
+          <Choice
+            variant="row"
             checked={values.includes("indoor")}
             label="Indoor volleyball"
             onCheckedChange={(on) => toggle("indoor", on === true)}

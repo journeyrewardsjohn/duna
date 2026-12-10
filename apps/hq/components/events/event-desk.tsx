@@ -3,7 +3,6 @@
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
-  Checkbox,
   ConfirmSlot,
   CourtCard,
   Dialog,
@@ -1270,7 +1269,7 @@ function DeskSheet({
                 value={minutes}
               />
             </Field>
-            <Checkbox
+            <Switch
               checked={cascade}
               label="Also move the later matches planned on this court"
               onCheckedChange={(checked) => setCascade(Boolean(checked))}

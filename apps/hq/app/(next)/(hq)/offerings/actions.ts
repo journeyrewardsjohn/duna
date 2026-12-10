@@ -109,7 +109,7 @@ async function run<T>(
       : error instanceof Error &&
           error.message &&
           (!code || plainCodes.has(code)) &&
-          error.message.length < 300 &&
+          error.message.length < 500 &&
           !/database|sql|neon|vercel|stripe/i.test(error.message)
         ? `${error.message} Nothing was changed.`
         : "Something went wrong on our side. Nothing was changed; try again.";

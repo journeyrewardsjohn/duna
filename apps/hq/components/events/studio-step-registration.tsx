@@ -2,7 +2,6 @@
 
 import {
   Button,
-  Checkbox,
   Field,
   Input,
   NumberInput,
@@ -284,7 +283,7 @@ export function RegistrationStep({
               </Field>
             )}
             <div className="ev-studio__round-foot">
-              <Checkbox
+              <Switch
                 checked={policy.required}
                 label="Required to enter"
                 onCheckedChange={(checked) =>

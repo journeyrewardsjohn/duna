@@ -524,6 +524,7 @@ import {
   updateOrganizationProfileSettings,
   updateOrganizationTheme,
 } from "./catalog-service";
+import { CatalogSessionFitError } from "./catalog-session-fit";
 import {
   addEventPlayerEntry,
   addManualDivisionEntry,
@@ -776,6 +777,7 @@ import {
   replaceCourtSchedule,
   transferOrganizationOwnership,
   updateCourtBookingConfiguration,
+  setStaffCoaching,
   updateStaffProfile,
   updateEventDraft,
   updateVenueProfile,
@@ -929,6 +931,7 @@ import {
 } from "./privacy";
 import {
   BillingAddressRequiredError,
+  ConnectPlatformNotReadyError,
   createDunaPlusCheckout,
   isStripeConfigured,
 } from "./payments";
@@ -1532,6 +1535,14 @@ function throwDomainError(error: unknown): never {
       cause: error,
     });
   }
+  if (error instanceof ConnectPlatformNotReadyError) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message:
+        "Duna Pay isn't open for new clubs yet. Nothing is wrong on your side.",
+      cause: error,
+    });
+  }
   if (error instanceof PaymentOutcomeError) {
     throw new TRPCError({
       code: "NOT_FOUND",
@@ -1937,6 +1948,14 @@ function throwDomainError(error: unknown): never {
               ? "INTERNAL_SERVER_ERROR"
               : "PRECONDITION_FAILED";
     throw new TRPCError({ code, message: error.message, cause: error });
+  }
+  if (error instanceof CatalogSessionFitError) {
+    // The owner's settings, not a fault: said plainly.
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: error.message,
+      cause: error,
+    });
   }
   if (error instanceof CatalogCheckoutError) {
     const code =
@@ -13054,6 +13073,45 @@ const operatorRouter = router({
             return await updateStaffProfile({
               actor: ctx.actor!,
               ...input,
+              requestId: ctx.requestId,
+              ipAddress: ctx.ipAddress,
+              now: ctx.now,
+            });
+          } catch (error) {
+            return throwDomainError(error);
+          }
+        },
+      }),
+    ),
+  setStaffCoaching: organizationProcedure("members:write")
+    .use(
+      rateLimitMiddleware({
+        id: "operator-staff-coaching",
+        capacity: 40,
+        refillPerMinute: 20,
+        scope: "organization",
+      }),
+    )
+    .input(
+      z.object({
+        personId: z.string().uuid(),
+        coachingActive: z.boolean(),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(operatorMutationResultOutput)
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "operator.setStaffCoaching",
+        request: input,
+        ctx,
+        execute: async () => {
+          try {
+            return await setStaffCoaching({
+              actor: ctx.actor!,
+              personId: input.personId,
+              coachingActive: input.coachingActive,
               requestId: ctx.requestId,
               ipAddress: ctx.ipAddress,
               now: ctx.now,

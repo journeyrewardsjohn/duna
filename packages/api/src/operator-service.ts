@@ -61,7 +61,8 @@ import {
   saveFromLegacyEditor,
 } from "./services/team-availability";
 import { stableHash } from "./canonical";
-import { isClubCoach } from "./coaching-staff";
+import { syncEveryCoachSessions } from "./catalog-session-fit";
+import { canActivateForCoaching, isClubCoach } from "./coaching-staff";
 import {
   canWriteMoney,
   copyLegacyCompensation,
@@ -1742,9 +1743,6 @@ export async function loadOperatorWorkspace(
   const activeOwnerPersonIds = new Set(
     ownerRows.filter((row) => row.role === "owner").map((row) => row.personId),
   );
-  const coachMemberPersonIds = new Set(
-    ownerRows.filter((row) => row.role === "coach").map((row) => row.personId),
-  );
   const guardianCounts = new Map<string, number>();
   const guardianPendingCounts = new Map<string, number>();
   for (const row of guardianRows) {
@@ -2289,10 +2287,10 @@ export async function loadOperatorWorkspace(
             : "private",
         role: role as OperatorWorkspace["staff"][number]["role"],
         isOwner: activeOwnerPersonIds.has(row.profile.personId),
-        coaches: isClubCoach(
-          row.profile.staffRole,
-          coachMemberPersonIds.has(row.profile.personId),
-        ),
+        coaches: isClubCoach(row.profile.staffRole, row.profile.coachingActive),
+        coachingActive:
+          canActivateForCoaching(row.profile.staffRole) &&
+          row.profile.coachingActive,
         workerClassification: staffPayView.get(row.profile.id)!
           .workerClassification,
         compensationModel: staffPayView.get(row.profile.id)!.compensationModel,
@@ -3549,6 +3547,130 @@ function localDateIn(instant: Date, timezone: string): string {
   return `${value("year")}-${value("month")}-${value("day")}`;
 }
 
+/**
+ * "Activate for coaching" for a Director or Manager: on makes them one of the
+ * club's coaches everywhere a coach is counted. Whoever may update that
+ * person's team access may change it.
+ */
+export async function setStaffCoaching(input: {
+  readonly actor: ApiActor;
+  readonly personId: string;
+  readonly coachingActive: boolean;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<OperatorMutationResult> {
+  requireDatabase();
+  const organizationId = requireOrganization(input.actor);
+  const database = getDatabase();
+  const [current, targetOwnerMembership, actorProfile, organization] =
+    await Promise.all([
+      database.query.organizationStaffProfiles.findFirst({
+        where: and(
+          eq(organizationStaffProfiles.organizationId, organizationId),
+          eq(organizationStaffProfiles.personId, input.personId),
+        ),
+      }),
+      database.query.organizationMemberships.findFirst({
+        where: and(
+          eq(organizationMemberships.organizationId, organizationId),
+          eq(organizationMemberships.personId, input.personId),
+          eq(organizationMemberships.role, "owner"),
+          eq(organizationMemberships.active, true),
+        ),
+        columns: { id: true },
+      }),
+      database.query.organizationStaffProfiles.findFirst({
+        where: and(
+          eq(organizationStaffProfiles.organizationId, organizationId),
+          eq(organizationStaffProfiles.personId, input.actor.personId),
+          eq(organizationStaffProfiles.active, true),
+        ),
+        columns: { staffRole: true },
+      }),
+      organizationRow(organizationId),
+    ]);
+  if (!current) {
+    throw new OperatorServiceError(
+      "RESOURCE_NOT_FOUND",
+      "This team member is not connected to the organization.",
+    );
+  }
+  const actorIsOwner = input.actor.roles.includes("owner");
+  const actorCanManageTeam =
+    actorIsOwner ||
+    actorProfile?.staffRole === "director" ||
+    actorProfile?.staffRole === "manager" ||
+    input.actor.roles.includes("manager");
+  if (!actorCanManageTeam) {
+    throw new OperatorServiceError(
+      "FORBIDDEN",
+      "Only Directors and Managers can update team access.",
+    );
+  }
+  if (targetOwnerMembership && !actorIsOwner) {
+    throw new OperatorServiceError(
+      "FORBIDDEN",
+      "Only the organization Owner can update the Owner's team profile.",
+    );
+  }
+  if (
+    current.staffRole === "director" &&
+    !actorIsOwner &&
+    input.actor.personId !== input.personId
+  ) {
+    throw new OperatorServiceError(
+      "FORBIDDEN",
+      "Only the organization Owner can update another Director's access.",
+    );
+  }
+  if (!canActivateForCoaching(current.staffRole)) {
+    throw new OperatorServiceError(
+      "INVALID_CONFIGURATION",
+      current.staffRole === "coach"
+        ? "A Coach is always one of the club's coaches."
+        : "Only a Director or Manager can be activated for coaching.",
+    );
+  }
+  if (current.coachingActive !== input.coachingActive) {
+    await database.batch([
+      database
+        .update(organizationStaffProfiles)
+        .set({ coachingActive: input.coachingActive, updatedAt: input.now })
+        .where(eq(organizationStaffProfiles.id, current.id)),
+      database.insert(auditLog).values({
+        organizationId,
+        actorPersonId: input.actor.personId,
+        actorType: "person",
+        action: input.coachingActive
+          ? "staff-profile.coaching-activated"
+          : "staff-profile.coaching-deactivated",
+        entityType: "staff-profile",
+        entityId: current.id,
+        beforeHash: stableHash({ coachingActive: current.coachingActive }),
+        afterHash: stableHash({ coachingActive: input.coachingActive }),
+        reason: input.coachingActive
+          ? "Activated for coaching: counted as one of the club's coaches."
+          : "Coaching deactivated: no longer counted as one of the club's coaches.",
+        traceId: input.requestId,
+        ipAddress: input.ipAddress,
+        createdAt: input.now,
+      }),
+    ]);
+    // Who coaches changed, so the sessions of "every coach" offerings follow.
+    await syncEveryCoachSessions({
+      organizationId,
+      timezone: organization.timezone,
+      now: input.now,
+    });
+  }
+  return {
+    id: current.id,
+    entity: "staff-profile",
+    status: current.active ? "active" : "inactive",
+  };
+}
+
 export async function updateStaffProfile(input: {
   readonly actor: ApiActor;
   readonly personId: string;
@@ -3761,6 +3883,9 @@ export async function updateStaffProfile(input: {
   const membershipRole = membershipRoleForOrganizationStaffRole(input.role);
   const values = {
     staffRole: input.role,
+    // The flag belongs to a Director or Manager; any other role drops it.
+    coachingActive:
+      canActivateForCoaching(input.role) && current.coachingActive,
     workerClassification: input.workerClassification,
     addressLine1: input.addressLine1?.trim() || null,
     addressLine2: input.addressLine2?.trim() || null,

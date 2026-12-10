@@ -206,9 +206,7 @@ test("the waiver library starts empty and the editor checks before saving", asyn
   await page
     .getByRole("textbox", { name: "Full text" })
     .fill("I understand beach volleyball carries a risk of injury.");
-  await page
-    .getByRole("checkbox", { name: "Every member of the club" })
-    .check();
+  await page.getByRole("switch", { name: "Every member of the club" }).check();
   await page.getByRole("button", { name: "Add a key section" }).click();
   await page
     .getByRole("textbox", { name: "Section 1 title" })

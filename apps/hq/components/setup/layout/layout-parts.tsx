@@ -6,7 +6,6 @@ import { hqHref } from "@duna/core/hq-routes";
 import { report } from "@duna/observability";
 import {
   Button,
-  Checkbox,
   Chip,
   Dialog,
   DialogActions,
@@ -568,7 +567,7 @@ export function Inspector({
                       value={priority?.priority ?? null}
                     />
                   </Field>
-                  <Checkbox
+                  <Switch
                     checked={priority?.startsHere ?? false}
                     disabled={fixed || !priority}
                     label={`${division.name} starts here`}
@@ -576,7 +575,7 @@ export function Inspector({
                       patch({ startsHere: Boolean(checked) })
                     }
                   />
-                  <Checkbox
+                  <Switch
                     checked={priority?.allowWhenFree ?? false}
                     disabled={fixed || !priority}
                     label={`Others may use it when ${division.name} is done`}

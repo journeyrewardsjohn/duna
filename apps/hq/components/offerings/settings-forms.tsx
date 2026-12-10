@@ -3,7 +3,7 @@
 import { report } from "@duna/observability";
 import {
   Button,
-  Checkbox,
+  Choice,
   Field,
   Input,
   MoneyInput,
@@ -364,7 +364,8 @@ export function MembershipForm({
           </p>
         ) : (
           waivers.map((waiver) => (
-            <Checkbox
+            <Choice
+              variant="row"
               checked={waiverIds.includes(waiver.id)}
               disabled={disabled}
               key={waiver.id}
@@ -420,7 +421,8 @@ function Includes({
         <p className="pt-quiet">Nothing else to include yet.</p>
       ) : (
         offerings.map((offering) => (
-          <Checkbox
+          <Choice
+            variant="row"
             checked={value.includes(offering.id)}
             disabled={disabled}
             key={offering.id}

@@ -5,12 +5,12 @@ import { report } from "@duna/observability";
 import {
   Button,
   buttonClassName,
-  Checkbox,
   Field,
   Input,
   Notice,
   NumberInput,
   Select,
+  Switch,
   Textarea,
   useConfirm,
   useLeaveGuard,
@@ -264,7 +264,7 @@ export function WaiverEditor({
 
       <fieldset className="st-fieldset">
         <legend>Who signs, and how</legend>
-        <Checkbox
+        <Switch
           checked={draft.requiresParentForMinors}
           description="Anyone under 18 needs a parent or guardian Duna has verified."
           label="A parent or guardian signs for players under 18"
@@ -288,7 +288,7 @@ export function WaiverEditor({
             }
           />
         </Field>
-        <Checkbox
+        <Switch
           checked={draft.requiresSignature}
           description="Without it, ticking the box records their agreement."
           label="Sign by typing their full legal name"
@@ -314,14 +314,14 @@ export function WaiverEditor({
 
       <fieldset className="st-fieldset">
         <legend>Where it is required</legend>
-        <Checkbox
+        <Switch
           checked={draft.appliesToMembers}
           label="Every member of the club"
           onCheckedChange={(checked) =>
             update({ appliesToMembers: checked === true })
           }
         />
-        <Checkbox
+        <Switch
           checked={draft.appliesToBookings}
           label="Anyone booking or registering"
           onCheckedChange={(checked) =>
@@ -364,7 +364,7 @@ export function WaiverEditor({
               />
             </Field>
             <div className="st-keysection__foot">
-              <Checkbox
+              <Switch
                 checked={section.acknowledgementRequired}
                 label="Needs its own tap"
                 onCheckedChange={(checked) =>

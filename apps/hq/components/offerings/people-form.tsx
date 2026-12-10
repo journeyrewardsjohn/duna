@@ -3,7 +3,7 @@
 import { hqHref } from "@duna/core/hq-routes";
 import {
   Button,
-  Checkbox,
+  Choice,
   Field,
   NumberInput,
   RadioGroup,
@@ -138,7 +138,8 @@ export function CoachesForm({
         <fieldset className="of-fieldset">
           <legend className="pt-label">Coaches</legend>
           {coaches.map((coach) => (
-            <Checkbox
+            <Choice
+              variant="row"
               checked={ids.includes(coach.id)}
               disabled={disabled}
               key={coach.id}

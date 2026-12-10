@@ -1,11 +1,11 @@
 "use client";
 import {
   Button,
-  Checkbox,
   Chip,
   Field,
   Input,
   Select,
+  Switch,
   Textarea,
   Notice,
 } from "@duna/ui/tideline";
@@ -794,7 +794,7 @@ function ProfessionalMediaForm({
         <Field label="Caption" className="adm-wide">
           <Input name="caption" placeholder="Optional public caption" />
         </Field>
-        <Checkbox
+        <Switch
           defaultChecked
           name="featured"
           label="Feature this in the event hero"
@@ -845,22 +845,20 @@ function EventEditorialForm({ event }: { readonly event: ProfessionalEvent }) {
           ["End date", "endsOn", "overrideEndsOn", "date"],
         ] as const
       ).map(([label, field, toggle, type]) => (
-        <label key={field}>
-          <span>
-            <input
-              defaultChecked={Boolean(event.editorial.overrides[field])}
-              name={toggle}
-              type="checkbox"
-            />
-            Override {label.toLowerCase()}
-          </span>
+        <div key={field}>
+          <Switch
+            defaultChecked={Boolean(event.editorial.overrides[field])}
+            label={`Override ${label.toLowerCase()}`}
+            name={toggle}
+          />
           <Input
+            aria-label={label}
             defaultValue={String(event[field] ?? "")}
             name={field}
             type={type}
           />
           <small>Source: {event.scraped[field] ?? "Not provided"}</small>
-        </label>
+        </div>
       ))}
       <Field label="Event overview" className="adm-wide">
         <Textarea

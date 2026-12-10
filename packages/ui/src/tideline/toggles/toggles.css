@@ -29,21 +29,12 @@
     }
 
     .td-check__description,
-    .td-radio__description,
-    .td-switch__description {
+    .td-radio__description {
       margin-top: calc(var(--td-space-2) * -1);
       padding-bottom: var(--td-space-2);
+      padding-inline-start: calc(18px + var(--td-space-3));
       color: var(--td-ink-2);
       font: var(--td-type-meta);
-    }
-
-    .td-check__description,
-    .td-radio__description {
-      padding-inline-start: calc(18px + var(--td-space-3));
-    }
-
-    .td-switch__description {
-      padding-inline-start: calc(36px + var(--td-space-3));
     }
 
     .td-check__box,
@@ -153,18 +144,69 @@
       height: 8px;
     }
 
+    /*
+     * Switch. 51 by 31 with a 27px thumb. The row is the target: words on
+     * the left, the switch on the right. The thumb settles fast with no
+     * overshoot (nothing bounces) and stretches while pressed; the track
+     * colour cross-fades.
+     */
+
+    .td-switch {
+      --td-switch-width: 51px;
+      --td-switch-height: 31px;
+      --td-switch-inset: 2px;
+      --td-switch-thumb: calc(
+        var(--td-switch-height) - var(--td-switch-inset) * 2
+      );
+      --td-switch-stretch: 6px;
+      --td-switch-travel: calc(
+        var(--td-switch-width) - var(--td-switch-height)
+      );
+    }
+
+    .td-switch__row {
+      display: flex;
+      gap: var(--td-space-4);
+      justify-content: space-between;
+      min-height: max(var(--td-control), 44px);
+      padding-block: var(--td-space-1);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .td-switch--bare .td-switch__row {
+      display: inline-flex;
+    }
+
+    .td-switch--pending .td-switch__row {
+      cursor: progress;
+      pointer-events: none;
+    }
+
+    .td-switch__text {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .td-switch__description {
+      color: var(--td-ink-2);
+      font: var(--td-type-meta);
+    }
+
     .td-switch__track {
       display: inline-flex;
       align-items: center;
-      background: var(--td-surface-sunken);
+      width: var(--td-switch-width);
+      height: var(--td-switch-height);
+      padding: var(--td-switch-inset);
+      border-radius: var(--td-radius-pill);
+      background: color-mix(in oklab, var(--td-ink) 16%, transparent);
+      box-shadow: inset 0 0 0 1px
+        color-mix(in oklab, var(--td-border-control) 70%, transparent);
       transition:
         background-color var(--td-duration-base) var(--td-ease-ui),
-        box-shadow var(--td-duration-base) var(--td-ease-ui);
-      width: 36px;
-      height: 20px;
-      border-radius: var(--td-radius-pill);
-      box-shadow: inset 0 0 0 1.5px var(--td-border-control);
-      transition-duration: var(--td-duration-quick);
+        box-shadow var(--td-duration-base) var(--td-ease-ui),
+        opacity var(--td-duration-base) var(--td-ease-ui);
 
       &[data-checked] {
         background: var(--td-action);
@@ -172,29 +214,243 @@
       }
 
       &[data-disabled] {
-        opacity: 0.45;
+        opacity: 0.4;
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: var(--td-focus-ring);
       }
     }
 
+    .td-switch--pending .td-switch__track {
+      opacity: 0.55;
+    }
+
     .td-switch__thumb {
-      border-radius: 50%;
-      background: var(--td-text-2);
+      width: var(--td-switch-thumb);
+      height: var(--td-switch-thumb);
+      border-radius: var(--td-radius-pill);
+      background: var(--td-ink-0);
+      box-shadow:
+        0 3px 8px color-mix(in oklab, var(--td-ink-950) 15%, transparent),
+        0 1px 1px color-mix(in oklab, var(--td-ink-950) 16%, transparent),
+        0 0 0 0.5px color-mix(in oklab, var(--td-ink-950) 6%, transparent);
       transition:
-        translate var(--td-duration-base) var(--td-ease-tide),
+        translate 240ms var(--td-ease-tide),
+        width 200ms var(--td-ease-ui),
         background-color var(--td-duration-base) var(--td-ease-ui);
-      width: 14px;
-      height: 14px;
-      margin-inline-start: 3px;
-      transition-duration: var(--td-duration-quick);
 
       &[data-checked] {
         background: var(--td-on-action);
-        translate: 16px 0;
+        translate: var(--td-switch-travel) 0;
+      }
+    }
+
+    /* Pressed: the thumb stretches toward where it is going. */
+    .td-switch__row:active:not(:has([data-disabled], [data-readonly]))
+      .td-switch__thumb {
+      width: calc(var(--td-switch-thumb) + var(--td-switch-stretch));
+
+      &[data-checked] {
+        translate: calc(var(--td-switch-travel) - var(--td-switch-stretch)) 0;
       }
     }
 
     [dir="rtl"] .td-switch__thumb[data-checked] {
-      translate: -16px 0;
+      translate: calc(var(--td-switch-travel) * -1) 0;
+    }
+
+    [dir="rtl"]
+      .td-switch__row:active:not(:has([data-disabled], [data-readonly]))
+      .td-switch__thumb[data-checked] {
+      translate: calc((var(--td-switch-travel) - var(--td-switch-stretch)) * -1)
+        0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .td-switch__track,
+      .td-switch__thumb {
+        transition: none;
+      }
+    }
+
+    /*
+     * Choice: one of several things picked together. A pill, or a full-width
+     * row. Chosen is a fill and a check, never colour alone.
+     */
+
+    .td-pick {
+      position: relative;
+      display: inline-flex;
+      gap: var(--td-space-2);
+      align-items: center;
+      min-width: 0;
+      margin: 0;
+      border: 0;
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-border-control);
+      color: var(--td-ink);
+      font: var(--td-type-body);
+      letter-spacing: var(--td-type-body-tracking);
+      text-align: start;
+      cursor: pointer;
+      transition:
+        background-color var(--td-duration-quick) var(--td-ease-ui),
+        box-shadow var(--td-duration-quick) var(--td-ease-ui),
+        color var(--td-duration-quick) var(--td-ease-ui);
+      -webkit-tap-highlight-color: transparent;
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: var(--td-focus-ring);
+      }
+
+      &[data-disabled] {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+    }
+
+    .td-pick__text {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .td-pick__description {
+      color: var(--td-ink-2);
+      font: var(--td-type-meta);
+    }
+
+    .td-pick__mark {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+
+      .td-icon {
+        width: var(--td-size-icon-chip);
+        height: var(--td-size-icon-chip);
+        stroke-width: 2.5;
+      }
+
+      .td-pick__dash {
+        display: none;
+      }
+    }
+
+    .td-pick[data-indeterminate] {
+      .td-pick__tick {
+        display: none;
+      }
+
+      .td-pick__dash {
+        display: block;
+      }
+    }
+
+    .td-picks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      min-width: 0;
+    }
+
+    .td-picks--rows {
+      display: grid;
+    }
+
+    .td-pick--chip {
+      flex-direction: row-reverse;
+      min-height: 36px;
+      padding: 0 var(--td-space-4);
+      border-radius: var(--td-radius-pill);
+
+      /* The drawn chip is 36 tall; the target is not. */
+      &::before {
+        position: absolute;
+        inset: 50% 0 auto;
+        height: var(--td-size-target);
+        translate: 0 -50%;
+        content: "";
+      }
+
+      .td-pick__mark {
+        display: none;
+      }
+
+      &[data-checked] {
+        padding-inline-start: var(--td-space-3);
+        background: var(--td-action);
+        box-shadow: none;
+        color: var(--td-on-action);
+
+        .td-pick__mark {
+          display: inline-grid;
+        }
+
+        .td-pick__description {
+          color: inherit;
+        }
+      }
+    }
+
+    .td-pick--row {
+      display: flex;
+      gap: var(--td-space-4);
+      justify-content: space-between;
+      width: 100%;
+      min-height: max(var(--td-control), 44px);
+      padding: var(--td-space-2) var(--td-space-4);
+      border-radius: var(--td-radius-md);
+
+      &[data-checked] {
+        background: color-mix(in oklab, var(--td-action) 6%, var(--td-surface));
+        box-shadow: inset 0 0 0 1.5px var(--td-action);
+      }
+    }
+
+    /* The round mark of a row, and of a table row picked on its own. */
+    .td-pick--row,
+    .td-pick--mark {
+      .td-pick__mark {
+        width: 24px;
+        height: 24px;
+        border-radius: var(--td-radius-pill);
+        box-shadow: inset 0 0 0 1.5px var(--td-border-control);
+        color: transparent;
+        transition:
+          background-color var(--td-duration-quick) var(--td-ease-ui),
+          box-shadow var(--td-duration-quick) var(--td-ease-ui);
+      }
+
+      &:is([data-checked], [data-indeterminate]) .td-pick__mark {
+        background: var(--td-action);
+        box-shadow: none;
+        color: var(--td-on-action);
+      }
+    }
+
+    .td-pick--mark {
+      padding: 0;
+      border-radius: var(--td-radius-pill);
+      background: none;
+      box-shadow: none;
+
+      /* The drawn mark is 24; the target is not. */
+      &::before {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: var(--td-size-target);
+        height: var(--td-size-target);
+        translate: -50% -50%;
+        content: "";
+      }
+
+      &:focus-visible .td-pick__mark {
+        box-shadow: var(--td-focus-ring);
+      }
     }
 
     .td-check__box,

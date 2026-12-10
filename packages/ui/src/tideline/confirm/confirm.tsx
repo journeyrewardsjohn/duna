@@ -48,7 +48,7 @@ import {
   type SingleFlightAction,
 } from "../interactions/submit-core";
 import { errorToast, successToast, undoToast } from "../toast/notify";
-import { Checkbox } from "../toggles/toggles";
+import { Switch } from "../toggles/toggles";
 import {
   type BulkScope,
   confirmProblems,
@@ -441,7 +441,7 @@ function ConfirmBody({
       ) : null}
       {step?.kind === "acknowledge" ? (
         <div className="td-confirm__step" data-td-confirm-step="">
-          <Checkbox
+          <Switch
             checked={stepValue === true}
             label={step.sentence}
             onCheckedChange={(checked) => onStepChange(checked === true)}

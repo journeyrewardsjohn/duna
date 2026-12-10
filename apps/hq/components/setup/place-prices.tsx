@@ -6,8 +6,8 @@ import { Icon } from "@duna/ui/icons";
 import { report } from "@duna/observability";
 import {
   Button,
-  Checkbox,
   Chip,
+  Choice,
   DatePicker,
   DateRangePicker,
   Field,
@@ -295,7 +295,8 @@ export function RatePlanBuilder({
         <legend className="td-label">Courts</legend>
         <div className="pl-checks">
           {courts.map((court) => (
-            <Checkbox
+            <Choice
+              variant="row"
               checked={draft.courtIds.includes(court.id)}
               key={court.id}
               label={court.name}
@@ -422,7 +423,8 @@ export function RatePlanBuilder({
           />
           <div className="pl-checks">
             {shownPeople.map((person) => (
-              <Checkbox
+              <Choice
+                variant="row"
                 checked={draft.people.includes(person.personId)}
                 description={person.membershipName ?? undefined}
                 key={person.personId}

@@ -2,13 +2,13 @@
 
 import {
   Button,
-  Checkbox,
   Field,
   Input,
   NumberInput,
   RadioGroup,
   RadioOption,
   Rise,
+  Switch,
   Textarea,
   useConfirm,
 } from "@duna/ui/tideline";
@@ -149,7 +149,7 @@ export function RefundPolicyForm({
             value={terms}
           />
         </Field>
-        <Checkbox
+        <Switch
           checked={makeDefault}
           label="Use for new purchases by default"
           onCheckedChange={(checked) => setMakeDefault(Boolean(checked))}

@@ -5,7 +5,6 @@ import { hqHref } from "@duna/core/hq-routes";
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
-  Checkbox,
   Chip,
   Field,
   Input,
@@ -14,6 +13,7 @@ import {
   NumberInput,
   Segmented,
   Select,
+  Switch,
   Textarea,
   useAction,
   useAutosave,
@@ -1169,7 +1169,7 @@ function SlotPanel({
           value={slot.kind}
         />
       </Field>
-      <Checkbox
+      <Switch
         checked={slot.waiting}
         label="Waiting to come in"
         onCheckedChange={(checked) =>
@@ -1410,7 +1410,7 @@ function StepPanel({
           value={step.cue}
         />
       </Field>
-      <Checkbox
+      <Switch
         checked={step.after}
         description="Otherwise it starts as soon as its ball arrives."
         label="Wait until everything before it has finished"
@@ -1656,7 +1656,7 @@ function DetailsForm({
           {...text("description")}
         />
       </Field>
-      <Checkbox
+      <Switch
         checked={info.sourceOn}
         description="Keep where it comes from and the club's right to adapt it."
         label="Adapted from another source"
@@ -1699,7 +1699,7 @@ function DetailsForm({
               <Input maxLength={240} {...text("sourceAttribution")} />
             </Field>
           </div>
-          <Checkbox
+          <Switch
             checked={info.sourceRights}
             label="I confirm the club may adapt and store this material."
             onCheckedChange={(checked) =>

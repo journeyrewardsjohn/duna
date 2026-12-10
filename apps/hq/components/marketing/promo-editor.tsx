@@ -4,7 +4,8 @@ import type { PromoCodeWorkspace } from "@duna/api";
 import { report } from "@duna/observability";
 import {
   Button,
-  Checkbox,
+  Choice,
+  ChoiceGroup,
   Field,
   Input,
   Notice,
@@ -272,29 +273,29 @@ export function PromoEditor({
             />
           </Field>
           {draft.scope === "categories" ? (
-            <div className="mk-checks">
-              <Checkbox
+            <ChoiceGroup aria-label="Kinds" layout="chips">
+              <Choice
                 checked={draft.plans}
                 label="Memberships and plans"
                 onCheckedChange={(checked) =>
                   update({ plans: checked === true })
                 }
               />
-              <Checkbox
+              <Choice
                 checked={draft.services}
                 label="Services and lessons"
                 onCheckedChange={(checked) =>
                   update({ services: checked === true })
                 }
               />
-              <Checkbox
+              <Choice
                 checked={draft.products}
                 label="Products and events"
                 onCheckedChange={(checked) =>
                   update({ products: checked === true })
                 }
               />
-            </div>
+            </ChoiceGroup>
           ) : null}
           {draft.scope === "offerings" ? (
             workspace.catalog.length === 0 ? (
@@ -315,7 +316,8 @@ export function PromoEditor({
                 </Field>
                 <div className="mk-checks mk-checks--scroll">
                   {shownOfferings.map((item) => (
-                    <Checkbox
+                    <Choice
+                      variant="row"
                       checked={draft.catalogItemIds.includes(item.id)}
                       description={item.type.replaceAll("-", " ")}
                       key={item.id}
@@ -430,7 +432,8 @@ export function PromoEditor({
               </Field>
               <div className="mk-checks mk-checks--scroll">
                 {shownMembers.map((member) => (
-                  <Checkbox
+                  <Choice
+                    variant="row"
                     checked={draft.memberPersonIds.includes(member.id)}
                     key={member.id}
                     label={member.displayName}

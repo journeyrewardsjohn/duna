@@ -1,11 +1,11 @@
 "use client";
 import {
   Button,
-  Checkbox,
   Chip,
   Field,
   Input,
   Select,
+  Switch,
   Textarea,
 } from "@duna/ui/tideline";
 import type {
@@ -100,7 +100,7 @@ function QuotaPolicy({ overview }: { readonly overview: AdminVideoOverview }) {
           </Field>
         </div>
         <div>
-          <Checkbox
+          <Switch
             defaultChecked={overview.settings.enforceLiveLimit}
             disabled={!overview.canManage}
             name="enforceLiveLimit"
@@ -108,7 +108,7 @@ function QuotaPolicy({ overview }: { readonly overview: AdminVideoOverview }) {
             label="Apply global live ceiling"
             description="Cap plan allowances at this live-broadcast maximum."
           />
-          <Checkbox
+          <Switch
             defaultChecked={overview.settings.enforceUploadLimit}
             disabled={!overview.canManage}
             name="enforceUploadLimit"
@@ -126,7 +126,7 @@ function QuotaPolicy({ overview }: { readonly overview: AdminVideoOverview }) {
             required
           />
         </Field>
-        <Checkbox
+        <Switch
           disabled={!overview.canManage}
           name="confirmed"
           required
@@ -189,7 +189,7 @@ function GrantComplimentary({ canManage }: { readonly canManage: boolean }) {
             />
           </Field>
         </div>
-        <Checkbox
+        <Switch
           disabled={!canManage}
           name="confirmed"
           required
@@ -254,7 +254,7 @@ function GrantRow({
             placeholder="Revocation reason"
             required
           />
-          <Checkbox label="Confirm" name="confirmed" required value="true" />
+          <Switch label="Confirm" name="confirmed" required value="true" />
           <Button
             aria-label={`Revoke Complimentary Premium+ for ${grant.email}`}
             disabled={pending}
@@ -457,7 +457,7 @@ function CalibrationSampleRow({
               rows={3}
             />
           </Field>
-          <Checkbox
+          <Switch
             disabled={!canManage}
             name="confirmed"
             required

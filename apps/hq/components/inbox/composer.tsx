@@ -4,8 +4,8 @@ import type { ConciergeSendProposal } from "@duna/api";
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
-  Checkbox,
   Notice,
+  Switch,
   Textarea,
   useAction,
   useLeaveGuard,
@@ -245,7 +245,7 @@ export function Composer({
       ) : null}
       <ChannelStrip channels={channels} />
       <div className="inbox-composer__bar">
-        <Checkbox
+        <Switch
           checked={operational}
           description="Reaches people in their quiet hours"
           label="Schedule change or cancellation"

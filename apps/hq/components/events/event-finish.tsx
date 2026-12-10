@@ -2,7 +2,6 @@
 
 import {
   Button,
-  Checkbox,
   ConfirmSlot,
   Dialog,
   DialogActions,
@@ -12,6 +11,7 @@ import {
   Field,
   Notice,
   Skeleton,
+  Switch,
   Textarea,
   useConfirm,
 } from "@duna/ui/tideline";
@@ -232,7 +232,7 @@ export function FinishEvent({
                         <Blockers sections={sections} />
                       )}
                       {undecided > 0 && preview.inPlay.length === 0 ? (
-                        <Checkbox
+                        <Switch
                           checked={leave}
                           description="Their teams get no final place."
                           label={`Leave ${undecided === 1 ? "this match" : `these ${undecided} matches`} unplayed`}
@@ -561,7 +561,7 @@ export function ReopenResults({
                   value={reason}
                 />
               </Field>
-              <Checkbox
+              <Switch
                 checked={resume}
                 description="Scoring and court calls work again, so a replayed match can be played. Finish the event again afterwards."
                 label="Also go back to live"

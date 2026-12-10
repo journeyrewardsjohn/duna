@@ -3,14 +3,14 @@
 import { hqHref } from "@duna/core/hq-routes";
 import {
   Button,
-  Checkbox,
   Chip,
+  Choice,
   Field,
   Input,
   PaneTransition,
   Progress,
-  riseClassName,
   rallyStyle,
+  riseClassName,
   Textarea,
   useAction,
 } from "@duna/ui/tideline";
@@ -281,7 +281,8 @@ export function HandForm({ initial }: { readonly initial: HandFacts }) {
           {step.key === "sports" ? (
             <fieldset className="setup-checks">
               <legend className="td-sr">Sports</legend>
-              <Checkbox
+              <Choice
+                variant="row"
                 checked={facts.sports.includes("beach")}
                 label="Beach volleyball"
                 onCheckedChange={(on) =>
@@ -293,7 +294,8 @@ export function HandForm({ initial }: { readonly initial: HandFacts }) {
                   )
                 }
               />
-              <Checkbox
+              <Choice
+                variant="row"
                 checked={facts.sports.includes("indoor")}
                 label="Indoor volleyball"
                 onCheckedChange={(on) =>

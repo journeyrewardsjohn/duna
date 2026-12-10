@@ -1,11 +1,11 @@
 "use client";
 import {
   Button,
-  Checkbox,
   Chip,
   Field,
   Input,
   Select,
+  Switch,
   Textarea,
 } from "@duna/ui/tideline";
 import type { AdminOrganizationDetail, VideoAllowanceGrant } from "@duna/api";
@@ -87,7 +87,7 @@ function AllowanceGrantRow({
             placeholder="Why these extra hours are ending"
             required
           />
-          <Checkbox label="Confirm" name="confirmed" required value="true" />
+          <Switch label="Confirm" name="confirmed" required value="true" />
           <Button disabled={pending} type="submit" variant="secondary">
             {pending ? "Revoking…" : "Revoke"}
           </Button>
@@ -236,7 +236,7 @@ export function OrganizationVideoAllowanceControls({
               />
             </Field>
           </div>
-          <Checkbox
+          <Switch
             name="confirmed"
             required
             value="true"

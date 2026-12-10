@@ -40,7 +40,7 @@ state.db = db;
 // The real slug shape: a mixed-case suffix.
 const slug = "beach-test-X3N0ZSW4";
 const org = "10000000-0000-4000-8000-0000000000d1";
-/** Director staff profile, with the owner and coach memberships. */
+/** Director staff profile, owner, activated for coaching. */
 const owner = "20000000-0000-4000-8000-0000000000d1";
 /** Director staff profile, with only a manager membership. */
 const director = "20000000-0000-4000-8000-0000000000d2";
@@ -107,10 +107,10 @@ async function seed() {
     INSERT INTO organization_memberships (organization_id, person_id, role) VALUES
       ('${org}', '${owner}', 'owner'), ('${org}', '${owner}', 'coach'),
       ('${org}', '${director}', 'manager'), ('${org}', '${frontDesk}', 'front-desk');
-    INSERT INTO organization_staff_profiles (organization_id, person_id, staff_role, availability) VALUES
-      ('${org}', '${owner}', 'director', '${everyDay}'::jsonb),
-      ('${org}', '${director}', 'director', '${everyDay}'::jsonb),
-      ('${org}', '${frontDesk}', 'front-desk', '${everyDay}'::jsonb);
+    INSERT INTO organization_staff_profiles (organization_id, person_id, staff_role, coaching_active, availability) VALUES
+      ('${org}', '${owner}', 'director', true, '${everyDay}'::jsonb),
+      ('${org}', '${director}', 'director', false, '${everyDay}'::jsonb),
+      ('${org}', '${frontDesk}', 'front-desk', false, '${everyDay}'::jsonb);
     ${items
       .map(
         ([id, itemSlug, title, status, config], index) => `

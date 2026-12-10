@@ -5,7 +5,6 @@ import { Icon } from "@duna/ui/icons";
 import {
   Avatar,
   Button,
-  Checkbox,
   Chip,
   Combobox,
   ConfirmSlot,
@@ -16,6 +15,7 @@ import {
   Select,
   Sheet,
   SheetContent,
+  Switch,
   Textarea,
   useConfirm,
 } from "@duna/ui/tideline";
@@ -1054,7 +1054,7 @@ function MoveForm({
         can also drag it on the calendar.
       </p>
       {courtBooking && told.length > 0 ? (
-        <Checkbox
+        <Switch
           checked={notify}
           description="A draft opens in Inbox for you to review. Nothing is sent from here."
           label={`Prepare a message for ${namesWords(told.map((person) => person.name))}`}

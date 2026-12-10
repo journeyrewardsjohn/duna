@@ -1,11 +1,11 @@
 "use client";
 import {
   Button,
-  Checkbox,
   Chip,
   Field,
   Input,
   Select,
+  Switch,
   Textarea,
 } from "@duna/ui/tideline";
 import type { AdminPredictionOverview } from "@duna/api";
@@ -176,7 +176,7 @@ function MarketControl({
                 required
               />
             </Field>
-            <Checkbox
+            <Switch
               disabled={!canManage || determined}
               name="confirmed"
               required
@@ -222,7 +222,7 @@ function MarketControl({
                       required
                     />
                   </Field>
-                  <Checkbox
+                  <Switch
                     disabled={!canManage}
                     name="confirmed"
                     required
@@ -289,7 +289,7 @@ function MarketControl({
                       rows={3}
                     />
                   </Field>
-                  <Checkbox
+                  <Switch
                     disabled={!canManage}
                     name="confirmed"
                     required
@@ -461,7 +461,7 @@ function ManualResultControl({
             />
           </Field>
         </div>
-        <Checkbox
+        <Switch
           disabled={!canManage || pending}
           name="confirmed"
           required
@@ -509,7 +509,7 @@ function VerifiedSettlementRun({ canManage }: { readonly canManage: boolean }) {
             required
           />
         </Field>
-        <Checkbox
+        <Switch
           disabled={!canManage || pending}
           name="confirmed"
           required

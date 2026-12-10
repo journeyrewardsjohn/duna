@@ -7,14 +7,15 @@ import { unwrap } from "./money-action-result";
 
 /**
  * Opens identity verification. The backend returns a hosted link (opened
- * at once, it expires in minutes) or says it is not configured / not
- * enabled; HQ asks for the hosted flow, which needs no extra script on the
- * page. Single flight: a double click opens one session.
+ * at once, it expires in minutes) or says it is not configured, or not
+ * enabled (Duna cannot open accounts for new clubs yet). HQ asks for the
+ * hosted flow, which needs no extra script on the page. Single flight: a
+ * double click opens one session.
  */
 export function StartVerificationButton({ label }: { readonly label: string }) {
-  const [answer, setAnswer] = useState<"not-configured" | "not-enabled" | null>(
-    null,
-  );
+  const [answer, setAnswer] = useState<
+    "not-configured" | "not-enabled" | "unavailable" | null
+  >(null);
   const start = useAction(
     async () => {
       const session = unwrap(await startOnboardingAction());
@@ -25,7 +26,7 @@ export function StartVerificationButton({ label }: { readonly label: string }) {
       if (session.state === "embedded") {
         // HQ requests the hosted flow; an embedded answer means the server
         // chose it, so fall back to asking again later rather than guessing.
-        setAnswer("not-enabled");
+        setAnswer("unavailable");
         return session;
       }
       setAnswer(session.state);
@@ -46,11 +47,21 @@ export function StartVerificationButton({ label }: { readonly label: string }) {
       ) : answer === "not-enabled" ? (
         <Notice
           role="status"
+          title="Duna Pay isn't open for new clubs yet"
+          tone="info"
+        >
+          Nothing is wrong on your side, and nothing was changed. Duna is
+          finishing its own set-up for taking payments; try again later, or
+          contact Duna support to hear when it opens.
+        </Notice>
+      ) : answer === "unavailable" ? (
+        <Notice
+          role="status"
           title="Verification isn't available right now"
           tone="info"
         >
-          Duna Pay verification isn't turned on for your club yet. Contact Duna
-          support.
+          Verification didn't open. Nothing was changed; try again later, or
+          contact Duna support.
         </Notice>
       ) : null}
     </div>

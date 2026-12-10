@@ -3,7 +3,7 @@
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
-  Checkbox,
+  Choice,
   Field,
   Input,
   RadioGroup,
@@ -235,7 +235,8 @@ export function ArrivalFeatures({
         <legend className="td-label">Also at the place</legend>
         <div className="pl-checks">
           {venueAmenityOptions.map((option) => (
-            <Checkbox
+            <Choice
+              variant="row"
               checked={parsed.toggles.includes(option.value)}
               key={option.value}
               label={option.label}

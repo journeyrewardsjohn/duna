@@ -1,4 +1,10 @@
-import { Checkbox, RadioGroup, RadioOption } from "@duna/ui/tideline";
+import {
+  Checkbox,
+  Choice,
+  ChoiceGroup,
+  RadioGroup,
+  RadioOption,
+} from "@duna/ui/tideline";
 import { SwitchExample } from "../examples";
 import { type GalleryExample, galleryGroups } from "../gallery";
 import { OptimisticSwitchDemo } from "../interactions";
@@ -15,6 +21,36 @@ const examples: GalleryExample[] = [
     order: 30,
     title: "Switch",
     content: <SwitchExample />,
+  },
+  {
+    group: galleryGroups.controls,
+    order: 35,
+    title: "Choice",
+    content: (
+      <>
+        <ChoiceGroup aria-label="Days">
+          <Choice defaultChecked label="Mon" />
+          <Choice label="Tue" />
+          <Choice defaultChecked label="Wed" />
+          <Choice disabled label="Thu" />
+        </ChoiceGroup>
+        <ChoiceGroup aria-label="Coaches" layout="rows">
+          <Choice
+            defaultChecked
+            description="Free Thursday evenings."
+            label="Noa Castillo"
+            variant="row"
+          />
+          <Choice label="Sam Rivera" variant="row" />
+        </ChoiceGroup>
+        <Choice aria-label="Select Maya Chen" variant="mark" />
+        <Choice
+          aria-label="Select everyone"
+          checked="indeterminate"
+          variant="mark"
+        />
+      </>
+    ),
   },
   {
     group: galleryGroups.controls,
