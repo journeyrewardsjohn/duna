@@ -204,9 +204,10 @@ function planItem(
     people: planPeople(booking, input.player),
     cancel: past ? "" : cancelLine(booking, input.now, timeZone, locale),
     when: past ? `Played ${day}` : countdown(start, end, input.now),
-    weekday: new Intl.DateTimeFormat(locale, { weekday: "short", timeZone })
-      .format(new Date(start))
-      .toUpperCase(),
+    weekday: new Intl.DateTimeFormat(locale, {
+      weekday: "short",
+      timeZone,
+    }).format(new Date(start)),
     dayOfMonth: new Intl.DateTimeFormat(locale, {
       day: "numeric",
       timeZone,

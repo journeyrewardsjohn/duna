@@ -464,11 +464,9 @@
 
 .lc-root .lc-tbc__tag {
   color: var(--td-sun-ink);
-  font-family: var(--td-font-mono);
+  font-family: var(--td-font-ui);
   font-size: 0.75em;
   font-weight: 500;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 .lc-root .lc-review-note {
@@ -489,9 +487,8 @@
 .lc-root .lc-review-note__tag {
   margin: 0 0 var(--td-space-1);
   color: var(--td-sun-ink);
-  font-family: var(--td-font-mono);
+  font-family: var(--td-font-ui);
   font-size: var(--td-type-meta-size);
-  text-transform: uppercase;
 }
 
 .lc-root .lc-quote {
@@ -670,7 +667,7 @@
 
   .lc-root .lc-print-address {
     margin: 0;
-    font: 10pt var(--td-font-mono);
+    font: 10pt var(--td-font-ui);
   }
 
   .lc-root .lc-summary,

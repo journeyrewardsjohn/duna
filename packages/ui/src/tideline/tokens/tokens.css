@@ -235,13 +235,14 @@
       "Segoe UI",
       sans-serif
     );
-    --td-font-mono: var(
-      --duna-font-mono,
-      "Geist Mono",
-      ui-monospace,
-      "SF Mono",
-      Menlo,
-      monospace
+    --td-font-figure: var(
+      --duna-font-ui,
+      "Geist",
+      "Inter",
+      system-ui,
+      -apple-system,
+      "Segoe UI",
+      sans-serif
     );
     --td-font-brand: var(
       --duna-font-brand,
@@ -347,9 +348,9 @@
     --td-type-figure-sm: 600 20px/26px var(--td-font-numeric);
     --td-type-code-size: 13px;
     --td-type-code-line: 18px;
-    --td-type-code-weight: 400;
+    --td-type-code-weight: 600;
     --td-type-code-tracking: 0;
-    --td-type-code: 400 13px/18px var(--td-font-mono);
+    --td-type-code: 600 13px/18px var(--td-font-figure);
     --td-type-comfort-display-size: 64px;
     --td-type-comfort-display-line: 68px;
     --td-type-comfort-display-weight: 700;

@@ -48,7 +48,9 @@
         padding: 0 var(--td-space-1);
         border-radius: var(--td-radius-xs);
         background: var(--td-surface-sunken);
-        font-family: var(--td-font-mono);
+        font-family: var(--td-font-figure);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
         font-size: 0.875em;
         overflow-wrap: anywhere;
       }
@@ -134,7 +136,9 @@
     }
 
     .td-doc-copy__hash {
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
       font-size: var(--td-type-label-size);
     }
 

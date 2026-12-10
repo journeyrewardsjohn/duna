@@ -433,8 +433,8 @@ export function ResultScreen() {
         </Rise>
       ) : (
         <Card>
-          <Text family="mono" tone="text-2" variant="phone-meta">
-            WHAT THIS RESULT WOULD DO
+          <Text tone="text-2" variant="phone-meta" weight={500}>
+            What this result would do
           </Text>
           <Text variant="phone-body">{model.whatItWouldDo}</Text>
         </Card>

@@ -126,7 +126,7 @@
   }
 
   .live-sheet__points {
-    font: 600 72px/1 var(--td-font-mono);
+    font: 600 72px/1 var(--td-font-figure);
     font-variant-numeric: tabular-nums;
   }
 

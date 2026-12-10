@@ -229,12 +229,12 @@ uploads, `encodeQr`), playing posters and loops from the asset pipeline
 
 ### What is on the face
 
-| Slot         | Content                                                                                        | Type                                                         |
-| ------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Top left     | `ClubMark` 30 pt (logo on its colour, uploaded tile, or Jost monogram) + club display name     | Geist 600 13.5                                               |
-| Top right    | Plan chip (glass, e.g. "Annual", "Junior", "Family", "Staff", "Day", "Pack") **or** state chip | Geist 500 10.5; state chip Geist 600 11                      |
-| Bottom left  | Member name; for a junior "Held by {guardian}, guardian"; then `No. 0412 · Since Mar 2024`     | Geist 600 20 (confident); Geist Mono 10.5                    |
-| Bottom right | One live fact: credits left, valid-through, next booking, "Today", "Staff", or nothing         | Geist Mono 11, tabular, glass chip on the scrim tone at 50 % |
+| Slot         | Content                                                                                        | Type                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Top left     | `ClubMark` 30 pt (logo on its colour, uploaded tile, or Jost monogram) + club display name     | Geist 600 13.5                                              |
+| Top right    | Plan chip (glass, e.g. "Annual", "Junior", "Family", "Staff", "Day", "Pack") **or** state chip | Geist 500 10.5; state chip Geist 600 11                     |
+| Bottom left  | Member name; for a junior "Held by {guardian}, guardian"; then `No. 0412 · Since Mar 2024`     | Geist 600 20 (confident); Geist 600 tabular 10.5            |
+| Bottom right | One live fact: credits left, valid-through, next booking, "Today", "Staff", or nothing         | Geist 500 11, tabular, glass chip on the scrim tone at 50 % |
 
 **Deliberately not on the face:** price, the code (it is on the back), the
 Duna logo (the club owns the face; Duna signs the back), more than one number,
@@ -422,7 +422,7 @@ for recordings); the poster comes from the same pipeline.
   scaled to 94 % from their inner edge (they do not dim).
 - Snaps per card; a selection haptic on each snap; page dots under it (the
   current dot is an 18 pt Dune pill).
-- Caption under the dots in Geist Mono: "Tap the card to show your pass";
+- Caption under the dots in Geist 500, sentence case: "Tap the card to show your pass";
   while the pass shows, "Brightness up · tap again for the card".
 - One card: no dots, no stack switch. Two cards: carousel only.
 - Web: scroll-snap, mouse drag, arrow keys, trackpad swipe.

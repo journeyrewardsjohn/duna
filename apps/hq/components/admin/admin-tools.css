@@ -123,7 +123,8 @@
     }
 
     .adm-mono {
-      font-family: var(--td-font-mono);
+      /* Literal JSON and code: the platform monospace (the one exception). */
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       overflow-wrap: anywhere;
     }
 
@@ -131,7 +132,9 @@
       padding: 2px var(--td-space-2);
       border-radius: var(--td-radius-xs);
       background: var(--td-surface-subtle);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
     /* ---------- Converted consoles: plain elements, token styled ---------- */
@@ -225,7 +228,8 @@
       }
 
       :where(code) {
-        font-family: var(--td-font-mono);
+        /* Literal JSON and code: the platform monospace (the one exception). */
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
         overflow-wrap: anywhere;
       }
 

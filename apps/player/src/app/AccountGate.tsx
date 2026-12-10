@@ -232,8 +232,8 @@ export function ReturningAccountGate({
             <PersonAvatar name={name} photoUrl={photoUrl} ring size={128} />
           </Rise>
           <Rally itemStyle={styles.centerItem}>
-            <Text family="mono" tone="text-2" variant="micro">
-              {`${greeting.toUpperCase()}`}
+            <Text tone="text-2" variant="micro">
+              {greeting}
             </Text>
             <Title>{name}</Title>
             <Text style={styles.center} tone="text-2" variant="phone-body">

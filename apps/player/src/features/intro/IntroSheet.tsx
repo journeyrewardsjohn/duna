@@ -80,13 +80,7 @@ function IntroPage({
               <View
                 style={[styles.pointMark, { backgroundColor: ground.soft }]}
               >
-                <Text
-                  family="mono"
-                  style={{ color: ground.ink }}
-                  tabular
-                  variant="phone-meta"
-                  weight={600}
-                >
+                <Text figure style={{ color: ground.ink }} variant="phone-meta">
                   {String(index + 1)}
                 </Text>
               </View>

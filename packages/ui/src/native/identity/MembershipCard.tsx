@@ -99,7 +99,7 @@ function Chip({
             color: solid ? NIGHT : ink,
             fontFamily:
               tone === "fact"
-                ? fontFace("mono", 500)
+                ? fontFace("ui", 500)
                 : fontFace("ui", solid ? 600 : 500),
             fontSize: 12,
             lineHeight: 16,
@@ -348,7 +348,7 @@ export function CardFace({
                     shadowText,
                     {
                       color: ink,
-                      fontFamily: fontFace("mono", 400),
+                      fontFamily: fontFace("figure", 600),
                       fontSize: 12,
                       lineHeight: 16,
                       fontVariant: ["tabular-nums"],

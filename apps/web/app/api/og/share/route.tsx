@@ -19,11 +19,15 @@ export const runtime = "edge";
  */
 export async function GET(request: Request) {
   const { card, format } = parseShareCard(new URL(request.url).searchParams);
-  const [jost, geist] = await Promise.all([
+  const [jost, geist, geistSemiBold] = await Promise.all([
     fetch(new URL("../site/Jost-Medium.ttf", import.meta.url)).then(
       (response) => response.arrayBuffer(),
     ),
     fetch(new URL("../site/Geist-Medium.ttf", import.meta.url)).then(
+      (response) => response.arrayBuffer(),
+    ),
+    // Figures (scores, member numbers) are Geist 600.
+    fetch(new URL("../site/Geist-SemiBold.ttf", import.meta.url)).then(
       (response) => response.arrayBuffer(),
     ),
   ]);
@@ -33,7 +37,7 @@ export async function GET(request: Request) {
     fonts: [
       { name: "Jost", data: jost, weight: 500, style: "normal" },
       { name: "Geist", data: geist, weight: 500, style: "normal" },
-      { name: "Geist Mono", data: geist, weight: 500, style: "normal" },
+      { name: "Geist", data: geistSemiBold, weight: 600, style: "normal" },
     ],
     headers: { "Cache-Control": "public, max-age=86400, immutable" },
   });

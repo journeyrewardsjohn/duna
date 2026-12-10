@@ -1,4 +1,4 @@
-import { Geist, Geist_Mono, Jost } from "next/font/google";
+import { Geist, Jost } from "next/font/google";
 
 /**
  * Duna type, loaded once per app through `next/font/google` (Tideline 4.1.1,
@@ -10,10 +10,10 @@ import { Geist, Geist_Mono, Jost } from "next/font/google";
  *
  * - `--duna-font-brand` → `--td-font-brand`  Jost Medium 500: marketing
  *   headlines and ONE title per screen, never below 22px, never on a numeral.
- * - `--duna-font-ui`    → `--td-font-ui` (and display, numeric)  Geist: every
- *   other word, and numerals (600, tabular).
- * - `--duna-font-mono`  → `--td-font-mono`  Geist Mono: codes, small
- *   uppercase labels, NetScore.
+ * - `--duna-font-ui`    → `--td-font-ui` (and display, numeric, figure)
+ *   Geist: every other word; figures and codes are Geist 600 with tabular
+ *   figures (`--td-font-figure`, `.td-figure`). There is no mono face
+ *   (owner, 2026-12-08).
  *
  * Name a face in CSS through the `--td-font-*` tokens only. The same file
  * lives in `apps/web` and `apps/hq` because `next/font` must be called inside
@@ -35,18 +35,5 @@ export const geist = Geist({
   variable: "--duna-font-ui",
 });
 
-export const geistMono = Geist_Mono({
-  display: "swap",
-  fallback: ["ui-monospace", "SF Mono", "Menlo", "monospace"],
-  // Numerals in data and scores only: not needed for first paint.
-  preload: false,
-  subsets: ["latin"],
-  variable: "--duna-font-mono",
-});
-
-/** Add to `<html>`: defines the three variables for the whole document. */
-export const dunaFontClassName = [
-  jost.variable,
-  geist.variable,
-  geistMono.variable,
-].join(" ");
+/** Add to `<html>`: defines the two variables for the whole document. */
+export const dunaFontClassName = [jost.variable, geist.variable].join(" ");

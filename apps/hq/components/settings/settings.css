@@ -89,7 +89,6 @@
       margin: 0;
       color: var(--td-text);
       font: var(--td-type-body);
-      font-family: var(--td-font-mono);
       overflow-wrap: anywhere;
     }
 
@@ -149,9 +148,6 @@
     .st-value__label {
       color: var(--td-text-3);
       font: var(--td-type-micro);
-      font-family: var(--td-font-mono);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
     }
 
     .st-facts {
@@ -169,9 +165,6 @@
       dt {
         color: var(--td-text-3);
         font: var(--td-type-micro);
-        font-family: var(--td-font-mono);
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
       }
 
       dd {

@@ -58,8 +58,8 @@ export function WatchDraftSheet({
         <View style={styles.top}>
           <View style={styles.mark}>
             <Icon name="watch" size="nav" />
-            <Text family="mono" tone="text-2" variant="phone-meta">
-              SCORED ON APPLE WATCH
+            <Text tone="text-2" variant="phone-meta" weight={500}>
+              Scored on Apple Watch
             </Text>
           </View>
           {/* Closing keeps the score: it is offered again next time. */}

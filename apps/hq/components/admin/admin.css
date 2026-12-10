@@ -163,7 +163,8 @@
     .adm-metric__value {
       color: var(--td-text);
       font: var(--td-type-figure-sm);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-variant-numeric: tabular-nums;
     }
 
     /* ---------- Plain tables ---------- */
@@ -198,7 +199,9 @@
       }
 
       .td-num {
-        font-family: var(--td-font-mono);
+        font-family: var(--td-font-figure);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
     }
@@ -301,7 +304,6 @@
 
     .adm-streams__host {
       font: var(--td-type-meta);
-      font-family: var(--td-font-mono);
       overflow-wrap: anywhere;
     }
 

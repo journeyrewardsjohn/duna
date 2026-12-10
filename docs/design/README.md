@@ -22,7 +22,7 @@ builds it is in [`../plan/README.md`](../plan/README.md).
 | [`celebrations.md`](celebrations.md)                           | Celebration moments: powder burst, podium, membership, share cards        |
 
 In short: Jost Medium 500 for one title per screen and marketing headlines,
-Geist and Geist Mono for everything else, no serif; Night Court, Salt, Dune,
+Geist for everything else (figures and codes Geist 600 tabular; no mono face since 2026-12-08), no serif; Night Court, Salt, Dune,
 Hardwood, and Solar for live states only; orange retired; HQ on white.
 
 ## Superseded references

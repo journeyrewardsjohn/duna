@@ -30,6 +30,7 @@
     .ms-reference {
       display: block;
       font: var(--td-type-code);
+      font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
     }
 
@@ -692,6 +693,7 @@
       background: var(--td-surface-sunken);
       color: var(--td-text);
       font: var(--td-type-code);
+      font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
       user-select: all;
     }

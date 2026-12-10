@@ -830,7 +830,8 @@ export const tidelineTokens = {
     ui: '"Geist", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif',
     numeric:
       '"Geist", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif',
-    mono: '"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace',
+    figure:
+      '"Geist", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif',
     brand: '"Jost", "Geist", system-ui, sans-serif',
   },
   type: {
@@ -968,10 +969,10 @@ export const tidelineTokens = {
       letterSpacing: -0.2,
     },
     code: {
-      family: "mono",
+      family: "figure",
       fontSize: 13,
       lineHeight: 18,
-      fontWeight: 400,
+      fontWeight: 600,
       letterSpacing: 0,
     },
     "comfort-display": {

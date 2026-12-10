@@ -887,7 +887,7 @@ function GetPaidFlow({
                 },
               ]}
             >
-              <Text tone="text-2" variant="figure-sm" family="mono">
+              <Text tone="text-2" variant="figure-sm">
                 $
               </Text>
               <DunaTextInput
@@ -905,7 +905,10 @@ function GetPaidFlow({
                 placeholder="0.00"
                 style={[
                   styles.amountInput,
-                  { fontFamily: fontFace("mono", 600) },
+                  {
+                    fontFamily: fontFace("figure", 600),
+                    fontVariant: ["tabular-nums"],
+                  },
                 ]}
                 testID="get-paid-amount"
                 value={amountText}
@@ -1357,7 +1360,7 @@ function WhatStep({
           </Text>
         </View>
         {item.suggestedAmountMinor !== undefined ? (
-          <Numerals family="mono" variant="phone-body" weight={600}>
+          <Numerals variant="phone-body">
             {formatMoney(item.suggestedAmountMinor, currency)}
           </Numerals>
         ) : null}

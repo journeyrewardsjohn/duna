@@ -46,16 +46,11 @@ export function Card({
   );
 }
 
-/** A small uppercase label over a group (Geist Mono, the contract's labels). */
+/** A small label over a group: Geist, sentence case, normal tracking. */
 export function SectionLabel({ children }: { readonly children: string }) {
   return (
-    <Text
-      accessibilityRole="header"
-      family="mono"
-      tone="text-2"
-      variant="micro"
-    >
-      {children.toUpperCase()}
+    <Text accessibilityRole="header" tone="text-2" variant="micro">
+      {children}
     </Text>
   );
 }

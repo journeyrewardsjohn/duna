@@ -20,7 +20,7 @@
       --td-ns-big: 30px;
     }
 
-    /* "SET 1" stays on one line: the column fits the mono label (it wrapped at 44px). */
+    /* "Set 1" stays on one line: the column fits the label (it wrapped at 44px). */
     .td-ns--sm .td-ns__lab {
       width: 56px;
       white-space: nowrap;
@@ -70,7 +70,9 @@
 
     .td-ns__setswon {
       font: var(--td-type-meta);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
       color: var(--td-text-2);
     }
 
@@ -146,10 +148,10 @@
       background: var(--td-text);
     }
 
-    /* Numerals: Geist Mono, tabular. Winners ink 600, the rest muted. */
+    /* Numerals: Geist 600, tabular. Winners ink 600, the rest muted. */
     .td-ns__num {
-      font-family: var(--td-font-mono);
-      font-weight: 500;
+      font-family: var(--td-font-figure);
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
       line-height: 1;
       color: var(--td-text-3);
@@ -178,10 +180,7 @@
       width: 76px;
       padding-inline-end: var(--td-space-2);
       font: var(--td-type-micro);
-      font-family: var(--td-font-mono);
       text-align: start;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
       color: var(--td-text-3);
       vertical-align: middle;
     }
@@ -293,10 +292,7 @@
       thead th {
         padding-block: 0 var(--td-space-1);
         font: var(--td-type-micro);
-        font-family: var(--td-font-mono);
         color: var(--td-text-3);
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
       }
 
       tbody tr + tr > * {
@@ -401,8 +397,9 @@
     .td-ns__linescore {
       display: inline-flex;
       gap: 2px;
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
       color: var(--td-text);
 
       .td-ns__num {
@@ -495,12 +492,10 @@
     }
 
     .td-ring__label {
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-ui);
       font-size: max(12px, calc(var(--td-ring-size) * 0.042));
       font-weight: 500;
       line-height: 1.2;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
       color: var(--td-text-2);
     }
 

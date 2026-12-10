@@ -1,6 +1,6 @@
 /**
  * Money in words and figures for Pro (M-R4). Pure and unit-tested
- * (`money-format.test.ts`). Figures are drawn in Geist Mono by the screens;
+ * (`money-format.test.ts`). Figures are drawn in Geist 600 tabular by the screens;
  * this file only decides the characters.
  */
 

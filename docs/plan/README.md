@@ -98,7 +98,8 @@ low-risk changes, and local runs of suites CI already runs.
    policies; product copy never names infrastructure vendors.
 2. **Fonts and agent files.** The Duna Design System (Tideline 4.1.1) replaces
    Satoshi everywhere: Jost Medium 500 for one title per screen and marketing
-   headlines, Geist and Geist Mono for everything else.
+   headlines, Geist for everything else (figures Geist 600 tabular; Geist Mono
+   was removed on 2026-12-08).
 3. **Health.** Owner decision 2026-11-27: the adults-only gate is being
    replaced by a US-only HealthKit integration that includes junior players
    with a parent or guardian's consent; the rules are pending in

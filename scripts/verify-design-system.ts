@@ -9,12 +9,14 @@
  *   28 November 2026 (docs/plan/legacy-styles.md). A few checks still marked
  *   `legacy` guard behaviour, not styling; delete them with the screen.
  * - Repository-wide rules below protect accessibility, honesty and naming and
- *   accept both the legacy fonts and the Tideline fonts (Jost, Geist, Geist
- *   Mono).
+ *   accept both the legacy fonts and the Tideline fonts (Jost, Geist). No
+ *   product code may reach for a mono face (owner, 2026-12-08).
  * - The Tideline guard (`scripts/design-contracts/tideline-guard.ts`) runs
  *   only on `packages/ui/src/tideline/**` and paths a contract lists as
  *   `migrated`: no retired orange, Solar only in live states, no `!important`,
- *   no infrastructure vendor names in user-facing strings.
+ *   no infrastructure vendor names in user-facing strings, no tracked
+ *   capitals. Its mono-face rule runs on every product source: no Geist Mono,
+ *   no mono token and no monospace family outside literal Super Admin code.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
@@ -25,6 +27,7 @@ import { pro } from "./design-contracts/pro";
 import { publicWeb } from "./design-contracts/public";
 import { shared } from "./design-contracts/shared";
 import {
+  checkMonoFace,
   checkTidelineSource,
   rendersGlassGround,
   isTokenSource,
@@ -50,6 +53,8 @@ const contracts: readonly SurfaceContract[] = [
 const ignoredDirectories = new Set([
   ".expo",
   ".next",
+  ".output",
+  ".vercel",
   ".turbo",
   "build",
   "dist",
@@ -427,7 +432,7 @@ for (const contract of contracts) {
 // Repository-wide rules (legacy and Tideline code alike).
 // ---------------------------------------------------------------------------
 
-/** Product font families: Tideline (Jost, Geist, Geist Mono) and legacy files still shipping. */
+/** Product font families: Tideline (Jost, Geist) and legacy files still shipping. No mono face (owner, 2026-12-08). */
 const approvedFontFile = /(?:Jost|Geist|Satoshi|Fellix|Archivo)/i;
 const forbiddenProductFamily =
   /Fraunces|Figtree|JetBrains(?: Mono)?|Instrument Serif|Awesome Serif/i;
@@ -455,6 +460,21 @@ const designSources = [
 
 for (const file of designSources) {
   const fileLabel = relative(root, file);
+  if (/\.(?:css|[cm]?[jt]sx?|json)$/.test(fileLabel)) {
+    for (const finding of checkMonoFace(
+      fileLabel,
+      readFileSync(file, "utf8"),
+    )) {
+      violations.push(
+        `${fileLabel}:${finding.line} ${finding.message} [mono-face]`,
+      );
+    }
+  }
+  if (/Geist[\s_-]?Mono/i.test(fileLabel)) {
+    violations.push(
+      `${fileLabel} is a Geist Mono font file; the owner removed it on 2026-12-08`,
+    );
+  }
   if (forbiddenProductFamily.test(fileLabel)) {
     violations.push(`${fileLabel} is a retired or third-family font asset`);
   }
@@ -463,7 +483,7 @@ for (const file of designSources) {
     !approvedFontFile.test(fileLabel)
   ) {
     violations.push(
-      `${fileLabel} is not an approved Duna font asset (Jost, Geist, Geist Mono; legacy Satoshi/Fellix/Archivo)`,
+      `${fileLabel} is not an approved Duna font asset (Jost, Geist; legacy Satoshi/Fellix/Archivo)`,
     );
   }
   if (extname(file) === ".css") {
