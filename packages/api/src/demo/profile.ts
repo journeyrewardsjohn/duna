@@ -36,10 +36,24 @@ export interface DemoVenueProfile {
   readonly closesAtHour: number;
 }
 
+/** One weekly window a coach takes lessons, in the club's time zone. */
+export interface DemoAvailabilityWindow {
+  /** 0 is Sunday. */
+  readonly weekday: number;
+  readonly startsAt: string;
+  readonly endsAt: string;
+}
+
 export interface DemoCoachProfile {
   readonly given: string;
   readonly family: string;
   readonly bio?: string;
+  /** A public https photo the person opening the showcase supplied. */
+  readonly photoUrl?: string;
+  /** How the club engages the coach: a 1099 contractor or a W-2 employee. */
+  readonly workerClassification?: "1099-contractor" | "w2-employee";
+  /** The weekly hours the coach takes lessons; none means open hours. */
+  readonly availability?: readonly DemoAvailabilityWindow[];
 }
 
 export interface DemoProductProfile {
@@ -64,12 +78,20 @@ export interface DemoSessionOverride {
 export interface DemoClubProfile {
   readonly timezone: string;
   readonly venue: DemoVenueProfile;
-  /** The two coaches, in the order of the sample roster's coaches. */
-  readonly coaches: readonly [DemoCoachProfile, DemoCoachProfile];
+  /**
+   * The club's public coaches (one or two), in the order of the sample
+   * roster's coaches. A sample coach without one here stays on the roster
+   * for the sample clinics and gets no public profile.
+   */
+  readonly coaches: readonly [DemoCoachProfile, ...DemoCoachProfile[]];
   /** Give the coaches public profiles on the club's own pages. */
   readonly coachProfiles: boolean;
   /** The bookable private lesson the coaches offer (with coach profiles). */
-  readonly privateLesson: DemoProductProfile & { readonly minutes: number };
+  readonly privateLesson: DemoProductProfile & {
+    readonly minutes: number;
+    /** Players in one lesson (a small-group lesson above one). */
+    readonly capacity: number;
+  };
   readonly products: Readonly<Record<DemoProductKey, DemoProductProfile>>;
   /** Junior membership and the junior academy. */
   readonly juniors: boolean;
@@ -112,6 +134,7 @@ export const harborSandsProfile: DemoClubProfile = {
     shortSummary: "One-on-one coaching on the sand with a club coach.",
     priceMinor: 9_500,
     minutes: 60,
+    capacity: 1,
   },
   products: {
     adultMembership: {
@@ -149,6 +172,7 @@ export const harborSandsProfile: DemoClubProfile = {
 
 const money = z.number().int().min(0).max(1_000_000);
 const text = (max: number) => z.string().trim().min(1).max(max);
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 const productInputSchema = z
   .object({
@@ -186,9 +210,31 @@ export const demoProfileInputSchema = z
           given: text(40),
           family: text(40),
           bio: text(600).optional(),
+          photoUrl: z
+            .string()
+            .url()
+            .max(600)
+            .refine((value) => value.startsWith("https://"))
+            .optional(),
+          workerClassification: z
+            .enum(["1099-contractor", "w2-employee"])
+            .optional(),
+          availability: z
+            .array(
+              z
+                .object({
+                  weekday: z.number().int().min(0).max(6),
+                  startsAt: clockTime,
+                  endsAt: clockTime,
+                })
+                .refine((window) => window.startsAt < window.endsAt),
+            )
+            .max(14)
+            .optional(),
         }),
       )
-      .length(2)
+      .min(1)
+      .max(2)
       .optional(),
     products: z
       .object({
@@ -206,6 +252,7 @@ export const demoProfileInputSchema = z
         shortSummary: text(240),
         priceMinor: money,
         minutes: z.number().int().min(30).max(180),
+        capacity: z.number().int().min(1).max(12),
       })
       .partial()
       .optional(),
@@ -241,7 +288,7 @@ export function applyDemoProfileInput(
     ...base,
     venue: { ...base.venue, ...input.venue },
     coaches: input.coaches
-      ? [input.coaches[0]!, input.coaches[1]!]
+      ? [input.coaches[0]!, ...input.coaches.slice(1)]
       : base.coaches,
     products,
     privateLesson: { ...base.privateLesson, ...input.privateLesson },
@@ -264,11 +311,14 @@ export function profileSession<
   return override ? { ...session, ...override } : session;
 }
 
-/** The sample coaches' names, as this club's coaches. */
+/**
+ * The coach who teaches a sample private lesson, as this club's coach: the
+ * club's own coach at that place, or its first when it has only one.
+ */
 export function profileCoachName(
   profile: DemoClubProfile,
   index: 0 | 1,
 ): string {
-  const coach = profile.coaches[index];
+  const coach = profile.coaches[index] ?? profile.coaches[0];
   return `${coach.given} ${coach.family}`;
 }

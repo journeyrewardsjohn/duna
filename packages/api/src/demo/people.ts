@@ -23,8 +23,17 @@ import type { DemoRosterPerson } from "./roster";
 
 export const DEMO_EMAIL_DOMAIN = "example.invalid";
 
+/** A coach's handle reads as the coach's own name (their public page). */
 function handleFor(context: DemoSeedContext, entry: DemoRosterPerson) {
-  return `${entry.key}-${context.organizationId.replaceAll("-", "").slice(0, 10)}`.slice(
+  const base =
+    entry.role === "coach"
+      ? `coach-${`${entry.given} ${entry.family}`
+          .toLowerCase()
+          .normalize("NFKD")
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "")}`
+      : entry.key;
+  return `${base.slice(0, 36)}-${context.organizationId.replaceAll("-", "").slice(0, 10)}`.slice(
     0,
     48,
   );
@@ -196,22 +205,31 @@ export async function seedCoachProfiles(
   context: DemoSeedContext,
 ): Promise<void> {
   const database = getDatabase();
-  const coaches = context.roster.filter((entry) => entry.role === "coach");
-  for (const [index, entry] of coaches.slice(0, 2).entries()) {
+  const coaches = context.roster
+    .filter((entry) => entry.role === "coach")
+    .slice(0, context.profile.coaches.length);
+  for (const [index, entry] of coaches.entries()) {
     const personId = context.people.get(entry.key)!;
-    const bio = context.profile.coaches[index as 0 | 1].bio;
-    if (bio) {
+    const coach = context.profile.coaches[index]!;
+    if (coach.bio || coach.photoUrl) {
       await database
         .update(people)
-        .set({ experienceSummary: bio })
+        .set({
+          ...(coach.bio ? { experienceSummary: coach.bio } : {}),
+          ...(coach.photoUrl ? { avatarUrl: coach.photoUrl } : {}),
+        })
         .where(eq(people.id, personId));
     }
     await database.insert(organizationStaffProfiles).values({
       organizationId: context.organizationId,
       personId,
       staffRole: "coach",
+      workerClassification: coach.workerClassification ?? "not-set",
       currency: "USD",
       countryCode: context.profile.venue.countryCode,
+      availability: (coach.availability ?? []).map((window) => ({
+        ...window,
+      })),
       startedAt: context.clock.day(-entry.joinedDaysAgo, 9).local.slice(0, 10),
       active: true,
     });
@@ -219,7 +237,7 @@ export async function seedCoachProfiles(
   }
   await seedPrivateLesson(
     context,
-    coaches.slice(0, 2).map((entry) => context.people.get(entry.key)!),
+    coaches.map((entry) => context.people.get(entry.key)!),
   );
 }
 
@@ -247,7 +265,7 @@ async function seedPrivateLesson(
     media: [],
     configuration: {
       durationMinutes: lesson.minutes,
-      capacity: 1,
+      capacity: lesson.capacity,
       deliveryMode: "venue",
       ...(context.venueId ? { venueId: context.venueId } : {}),
       coachAssignmentMode: "all",
