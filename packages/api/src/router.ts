@@ -902,6 +902,15 @@ import {
   removeProfessionalWatchOption,
 } from "./sand-data/service";
 import {
+  acceptIdentitySuggestion,
+  bulkAcceptIdentitySuggestions,
+  linkImportedMatchSeat,
+  loadProResultsReview,
+  rejectIdentitySuggestion,
+  runProAutomationBackfill,
+  undoAutoApproval,
+} from "./sand-data/pro-automation";
+import {
   ensurePredictionMarket,
   loadAdminPredictionOverview,
   loadPredictionDiscovery,
@@ -16501,6 +16510,143 @@ const adminRouter = router({
         return await rejectImportedMatch({
           ...input,
           actor: ctx.actor!,
+          now: ctx.now,
+        });
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
+  /** Pro results desk: counts, link suggestions, matches that need a person, recent auto-approvals. */
+  proResults: superAdminProcedure.query(async ({ ctx }) => {
+    try {
+      return await loadProResultsReview({ actor: ctx.actor!, now: ctx.now });
+    } catch (error) {
+      return throwDomainError(error);
+    }
+  }),
+  runProAutomation: superAdminProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "admin-pro-automation-run",
+        capacity: 2,
+        refillPerMinute: 0.2,
+      }),
+    )
+    .input(
+      z
+        .object({
+          approvalLimit: z.number().int().min(1).max(400).default(400),
+        })
+        .optional(),
+    )
+    .mutation(async ({ input, ctx }) => {
+      try {
+        return await runProAutomationBackfill({
+          actor: ctx.actor!,
+          requestId: ctx.requestId,
+          approvalLimit: input?.approvalLimit,
+          now: ctx.now,
+        });
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
+  acceptProPlayerSuggestion: superAdminProcedure
+    .input(
+      z.object({
+        externalProfileId: z.string().uuid(),
+        personId: z.string().uuid(),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      try {
+        return await acceptIdentitySuggestion({
+          ...input,
+          actor: ctx.actor!,
+          now: ctx.now,
+        });
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
+  rejectProPlayerSuggestion: superAdminProcedure
+    .input(
+      z.object({
+        externalProfileId: z.string().uuid(),
+        personId: z.string().uuid(),
+        reason: z.string().trim().max(500).optional(),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      try {
+        return await rejectIdentitySuggestion({
+          ...input,
+          actor: ctx.actor!,
+          now: ctx.now,
+        });
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
+  bulkAcceptProPlayerSuggestions: superAdminProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "admin-pro-bulk-accept",
+        capacity: 3,
+        refillPerMinute: 1,
+      }),
+    )
+    .input(
+      z.object({
+        minScoreBps: z.number().int().min(8_000).max(10_000),
+        limit: z.number().int().min(1).max(100).default(100),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      try {
+        return await bulkAcceptIdentitySuggestions({
+          ...input,
+          actor: ctx.actor!,
+          now: ctx.now,
+        });
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
+  linkProMatchSeat: superAdminProcedure
+    .input(
+      z.object({
+        importedMatchId: z.string().uuid(),
+        externalPersonId: z.string().trim().min(1).max(200),
+        personId: z.string().uuid(),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      try {
+        return await linkImportedMatchSeat({
+          ...input,
+          actor: ctx.actor!,
+          requestId: ctx.requestId,
+          now: ctx.now,
+        });
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
+  undoProAutoApproval: superAdminProcedure
+    .input(
+      z.object({
+        importedMatchId: z.string().uuid(),
+        reason: z.string().trim().min(10).max(500),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      try {
+        return await undoAutoApproval({
+          ...input,
+          actor: ctx.actor!,
+          requestId: ctx.requestId,
+          ipAddress: ctx.ipAddress,
           now: ctx.now,
         });
       } catch (error) {
