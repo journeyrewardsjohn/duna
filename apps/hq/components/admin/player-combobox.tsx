@@ -266,7 +266,7 @@ export function PlayerCombobox({
               role="option"
               type="button"
             >
-              <span>
+              <span className="adm-row-main">
                 <strong>{option.displayName}</strong>
                 <small>
                   @{option.handle}

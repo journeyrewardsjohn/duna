@@ -5,10 +5,13 @@ import {
   Chip,
   Field,
   Input,
+  Notice,
+  RadioGroup,
+  RadioOption,
   Textarea,
 } from "@duna/ui/tideline";
 import type { AdminOrganizationDetail } from "@duna/api";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   updateOrganizationCommissionAction,
   type OrganizationCommissionActionState,
@@ -30,130 +33,144 @@ export function OrganizationCommissionControls({
     initialState,
   );
   const policy = billing.commission;
+  const [usePlanDefault, setUsePlanDefault] = useState(
+    policy.source !== "admin-override",
+  );
+  const plan = (value: string) => value.replaceAll("-", " ");
   return (
-    <section className="adm-card">
+    <section className="adm-card" aria-labelledby="org-fee-title">
       <header className="adm-card__head">
         <div>
           <span className="td-meta">Commercial policy</span>
-          <h2>Organization transaction fee</h2>
+          <h2 id="org-fee-title">Organization transaction fee</h2>
+          <p className="adm-quiet">
+            Duna takes this fee from every card payment the club receives.
+          </p>
         </div>
-        <span>{policy.rateBps / 100}%</span>
+        <Chip kind="metric" value={`${policy.rateBps / 100}%`}>
+          fee
+        </Chip>
       </header>
 
-      <div>
-        <dl>
-          <div>
-            <dt>Configured plan</dt>
-            <dd>{billing.configuredPlan.replaceAll("-", " ")}</dd>
-          </div>
-          <div>
-            <dt>Effective plan</dt>
-            <dd>{billing.effectivePlan.replaceAll("-", " ")}</dd>
-          </div>
-          <div>
-            <dt>Billing</dt>
-            <dd>{billing.subscriptionStatus.replaceAll("_", " ")}</dd>
-          </div>
-          <div>
-            <dt>Fee source</dt>
-            <dd>{policy.source.replace("-", " ")}</dd>
-          </div>
-        </dl>
-        <aside>
-          <Chip
-            tone={
-              policy.stripeSyncStatus === "synced"
-                ? "positive"
-                : policy.stripeSyncStatus === "failed"
-                  ? "danger"
-                  : "warning"
-            }
-          >
-            Stripe metadata {policy.stripeSyncStatus}
-          </Chip>
-          <p>
-            Duna calculates the fee from this saved policy for every connected
-            payment. Stripe account metadata mirrors it for operations; each
-            payment&apos;s application fee is authoritative.
-          </p>
-          {policy.stripeSyncError && <small>{policy.stripeSyncError}</small>}
-        </aside>
-      </div>
+      <dl aria-label="Fee policy" className="adm-facts">
+        <div>
+          <dt className="td-meta">Billing plan</dt>
+          <dd>{plan(billing.configuredPlan)}</dd>
+        </div>
+        <div>
+          <dt className="td-meta">Access today</dt>
+          <dd>{plan(billing.effectivePlan)}</dd>
+        </div>
+        <div>
+          <dt className="td-meta">Subscription</dt>
+          <dd>{billing.subscriptionStatus.replaceAll("_", " ")}</dd>
+        </div>
+        <div>
+          <dt className="td-meta">Fee source</dt>
+          <dd>
+            {policy.source === "admin-override"
+              ? "Custom rate"
+              : "Plan default"}
+          </dd>
+        </div>
+        <div>
+          <dt className="td-meta">Payment account</dt>
+          <dd>
+            <Chip
+              kind="status"
+              tone={
+                policy.stripeSyncStatus === "synced"
+                  ? "positive"
+                  : policy.stripeSyncStatus === "failed"
+                    ? "danger"
+                    : "warning"
+              }
+            >
+              {policy.stripeSyncStatus === "synced"
+                ? "In sync"
+                : policy.stripeSyncStatus}
+            </Chip>
+          </dd>
+        </div>
+      </dl>
+      {policy.stripeSyncError ? (
+        <Notice tone="danger">{policy.stripeSyncError}</Notice>
+      ) : null}
 
-      {!canManage && (
-        <p>
-          Super Admin access is required to change or synchronize this policy.
+      {!canManage ? (
+        <p className="adm-quiet">
+          Super Admin access is required to change this fee.
         </p>
-      )}
-      {canManage && (
-        <form action={action}>
+      ) : (
+        <form action={action} className="adm-form">
           <input
             name="organizationId"
             type="hidden"
             value={policy.organizationId}
           />
-          <fieldset>
-            <legend>Fee rule</legend>
-            <label>
-              <input
-                defaultChecked={policy.source === "plan-default"}
-                name="usePlanDefault"
-                type="radio"
-                value="true"
+          <input
+            name="usePlanDefault"
+            type="hidden"
+            value={usePlanDefault ? "true" : "false"}
+          />
+          <div className="adm-stack">
+            <h3 className="td-meta" id="org-fee-rule">
+              Fee rule
+            </h3>
+            <RadioGroup
+              aria-labelledby="org-fee-rule"
+              onValueChange={(value) => setUsePlanDefault(value === "plan")}
+              value={usePlanDefault ? "plan" : "custom"}
+            >
+              <RadioOption
+                description={`${policy.defaultRateBps / 100}% on the club's current plan.`}
+                label="Use the plan's fee"
+                value="plan"
               />
-              <span>
-                <strong>Use plan default</strong>
-                <small>
-                  {policy.defaultRateBps / 100}% for the effective plan
-                </small>
-              </span>
-            </label>
-            <label>
-              <input
-                defaultChecked={policy.source === "admin-override"}
-                name="usePlanDefault"
-                type="radio"
-                value="false"
+              <RadioOption
+                description="Applies to every card payment's subtotal."
+                label="Set a custom fee"
+                value="custom"
               />
-              <span>
-                <strong>Custom override</strong>
-                <small>Applies to all card transaction subtotals</small>
-              </span>
-            </label>
-          </fieldset>
-          <Field label="Override percentage">
-            <Input
-              defaultValue={String(
-                (policy.overrideRateBps ?? policy.rateBps) / 100,
-              )}
-              max="25"
-              min="0"
-              name="overridePercent"
-              step="0.01"
-              type="number"
-            />
-          </Field>
-          <Field label="Audit reason">
+            </RadioGroup>
+          </div>
+          {usePlanDefault ? null : (
+            <Field label="Custom fee (%)">
+              <Input
+                defaultValue={String(
+                  (policy.overrideRateBps ?? policy.rateBps) / 100,
+                )}
+                max="25"
+                min="0"
+                name="overridePercent"
+                required
+                step="0.01"
+                type="number"
+              />
+            </Field>
+          )}
+          <Field label="Reason for the audit log">
             <Textarea
               maxLength={500}
               minLength={10}
               name="reason"
-              placeholder="Why this organization needs a different commercial policy"
+              placeholder="Why this club needs a different fee"
               required
               rows={3}
             />
           </Field>
           <Checkbox
             name="confirmed"
+            required
             value="true"
-            label="I reviewed the effective rate and understand it will apply to new Duna Pay card payments."
+            label="I've checked the fee. It applies to the club's new card payments."
           />
-          <footer>
+          <div className="adm-actions">
             <FormNotice state={state} />
             <Button disabled={pending} type="submit" variant="primary">
-              {pending ? "Saving policy…" : "Save and sync policy"}
+              {pending ? "Saving…" : "Save fee"}
             </Button>
-          </footer>
+          </div>
         </form>
       )}
     </section>

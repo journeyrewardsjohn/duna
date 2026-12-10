@@ -64,7 +64,7 @@ function MarketControl({
           {determined ? null : market.status === "open" ? null : null}
           {determined ? "Determined" : market.status}
         </span>
-        <span>
+        <span className="adm-row-main">
           <strong>{market.title}</strong>
           <small>
             {market.yesLabel} · {market.noLabel}
@@ -382,7 +382,7 @@ function ManualResultControl({
     <details>
       <summary>
         <span>Needs final score</span>
-        <span>
+        <span className="adm-row-main">
           <strong>{match.title}</strong>
           <small>
             {match.yesLabel} vs {match.noLabel}

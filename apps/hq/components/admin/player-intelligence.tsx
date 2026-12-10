@@ -84,7 +84,7 @@ function BatchResearch() {
     <form action={action}>
       <input name="limit" type="hidden" value="4" />
       <div>
-        <span>
+        <span className="adm-row-main">
           <strong>Prepare the next four research dossiers</strong>
           <small>
             Firecrawl evidence → OpenAI through Vercel AI Gateway → human review
@@ -201,7 +201,7 @@ function PlayerQueue({
                   flagEmoji(player.countryCode)
                 )}
               </span>
-              <span>
+              <span className="adm-row-main">
                 <strong>{player.displayName}</strong>
                 <small>
                   {player.genderCategory} · {player.points.toLocaleString()} pts
@@ -322,7 +322,7 @@ function CanonicalIdentityEditor({
       <section>
         {detail.ranking && (
           <div>
-            <span>
+            <span className="adm-row-main">
               <strong>Imported ranking identity</strong>
               <small>
                 World #{detail.ranking.rank} ·{" "}
@@ -347,7 +347,7 @@ function CanonicalIdentityEditor({
         )}
         {detail.sourceProfiles.map((source) => (
           <div key={`${source.source}-${source.externalPersonId}`}>
-            <span>
+            <span className="adm-row-main">
               <strong>{source.sourceName}</strong>
               <small>
                 {source.externalPersonId}
@@ -368,7 +368,7 @@ function CanonicalIdentityEditor({
       </section>
       {detail.possibleCanonicalMatches.length > 0 && (
         <aside>
-          <span>
+          <span className="adm-row-main">
             <strong>Possible existing canonical profiles</strong>
             <small>
               If this record is a duplicate, merge it instead of giving two
@@ -636,7 +636,7 @@ function ProfileEditor({
       </div>
       <section>
         <header>
-          <span>
+          <span className="adm-row-main">
             <strong>Approved public artwork</strong>
             <small>
               These editorial URLs override generated or source imagery.
@@ -717,7 +717,7 @@ function EvidencePanel({
       </header>
       {proposal && (
         <div>
-          <span>
+          <span className="adm-row-main">
             <strong>{proposal.model}</strong>
             <small>
               Generated {new Date(proposal.generatedAt).toLocaleString()}{" "}
@@ -729,7 +729,7 @@ function EvidencePanel({
       <div>
         {evidence.map((item) => (
           <a href={item.url} key={item.url} rel="noreferrer" target="_blank">
-            <span>
+            <span className="adm-row-main">
               <strong>{item.title}</strong>
               <small>{item.description ?? new URL(item.url).hostname}</small>
             </span>
@@ -778,7 +778,7 @@ function MediaWorkflow({
   return (
     <article>
       <header>
-        <span>
+        <span className="adm-row-main">
           <strong>Identity-faithful artwork brief</strong>
           <small>{new Date(workflow.createdAt).toLocaleString()}</small>
         </span>

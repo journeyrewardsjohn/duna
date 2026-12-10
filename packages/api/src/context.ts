@@ -82,6 +82,45 @@ export const DUNA_ORGANIZATION_CONTEXT_COOKIE = "duna-organization-context";
 // Every subsequent platform role is stored and audited in Duna rather than
 // being inferred from a deploy variable or identity-provider metadata.
 const DUNA_SUPER_ADMIN_EMAIL = "john@beachelite.org";
+// Owner decision 2026-12-10: for now, every verified @duna.coach address is a
+// Super Admin. The grant is persisted in `admin_roles`, so removing this rule
+// later does not revoke grants already made; revoke those in Admin › People.
+const DUNA_SUPER_ADMIN_DOMAIN = "@duna.coach";
+
+/**
+ * The platform role a sign-in bootstraps, before persisted roles are read.
+ * The domain rule needs a verified address: an unverified sign-up must never
+ * become a Super Admin by typing a Duna address.
+ */
+export function bootstrapPlatformRole(input: {
+  readonly email: string;
+  readonly emailVerified: boolean;
+  readonly metadataRole?: unknown;
+  readonly configuredAdminEmails?: string;
+}): "super-admin" | "admin" | undefined {
+  const email = input.email.trim().toLowerCase();
+  if (email === DUNA_SUPER_ADMIN_EMAIL) return "super-admin";
+  if (
+    input.emailVerified &&
+    email.endsWith(DUNA_SUPER_ADMIN_DOMAIN) &&
+    email.length > DUNA_SUPER_ADMIN_DOMAIN.length
+  ) {
+    return "super-admin";
+  }
+  const configuredAdmins = new Set(
+    (input.configuredAdminEmails ?? "")
+      .split(",")
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  if (
+    input.metadataRole === "admin" ||
+    (email && configuredAdmins.has(email))
+  ) {
+    return "admin";
+  }
+  return undefined;
+}
 
 export function activeOrganizationIdFromCookie(
   cookieHeader: string | null | undefined,
@@ -370,20 +409,12 @@ async function resolveWorkOSActor(input: {
   const database = getDatabase();
   const person = await resolveWorkOSPerson(input.user);
   const now = new Date();
-  const configuredAdmins = new Set(
-    (process.env.DUNA_ADMIN_EMAILS ?? "")
-      .split(",")
-      .map((email: string) => email.trim().toLowerCase())
-      .filter(Boolean),
-  );
-  const email = input.user.email.toLowerCase();
-  const metadataRole = input.user.metadata.dunaRole;
-  const platformRole =
-    email === DUNA_SUPER_ADMIN_EMAIL
-      ? "super-admin"
-      : metadataRole === "admin" || (email && configuredAdmins.has(email))
-        ? "admin"
-        : undefined;
+  const platformRole = bootstrapPlatformRole({
+    email: input.user.email,
+    emailVerified: input.user.emailVerified,
+    metadataRole: input.user.metadata.dunaRole,
+    configuredAdminEmails: process.env.DUNA_ADMIN_EMAILS,
+  });
   const activeMemberships = (organizationId: string) =>
     database
       .select()
