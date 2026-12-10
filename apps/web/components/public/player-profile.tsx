@@ -241,7 +241,6 @@ export function PlayerProfile({
         </div>
         <div className="pub-hero__side td-rise">
           <RatingRing
-            animate={false}
             label="Duna Rating"
             reliability={ring.reliability}
             size={200}

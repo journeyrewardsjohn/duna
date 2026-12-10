@@ -147,7 +147,7 @@ your assumptions in the PR.
 | -------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | Does the rating ring's goal tick stay Solar?                   | Yes (handoff and artifact both name it). "Reached" chip uses `sun-wash`.    |
 | Does indoor take Hardwood as its accent?                       | Not yet; one warm signal (Dune)                                             |
-| What does the rating arc measure?                              | Progress through the current half point (3.00 to 3.50)                      |
+| What does the rating arc measure?                              | Progress through the current whole level (4.62: 62% of level 4 to level 5)  |
 | Weather "play call" thresholds, wind "good side"               | Proposed wording only; behind a flag                                        |
 | Sport variants of the mark                                     | Reference only, not official assets                                         |
 | Trademark clearance                                            | Not done; do not ship public brand assets on that assumption                |

@@ -10,7 +10,7 @@ import {
   momentTone,
 } from "@/lib/moment-share";
 import { shelfCountWords } from "./medal-shelf";
-import { nextMoment, presentMoment } from "./moments-model";
+import { nextMoment, presentMoment, ringLevelUp } from "./moments-model";
 
 const moments = momentsDemoMoments(new Date("2026-12-05T20:00:00Z"));
 const of = (kind: string) => moments.find((moment) => moment.kind === kind)!;
@@ -288,5 +288,16 @@ describe("the shared card", () => {
     expect(momentCardFormat("square")).toBe("square");
     expect(momentCardFormat("huge")).toBe("link");
     expect(momentCardFormat(null)).toBe("link");
+  });
+});
+
+describe("level-ups belong to the ring", () => {
+  it("are never laid over the page, and play once per level", () => {
+    const level = of("rating-milestone");
+    expect(level.key).toBe("rating-milestone:whole:4");
+    expect(nextMoment([level] as never, new Set())).toBeUndefined();
+    const up = ringLevelUp([level] as never);
+    expect(up).toMatchObject({ level: 4, keys: [level.key] });
+    expect(ringLevelUp([level] as never, new Set([level.key]))).toBeNull();
   });
 });

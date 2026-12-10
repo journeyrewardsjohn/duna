@@ -277,7 +277,7 @@ watches the rating move, watches film, manages membership and wallet.
 | PL-4.1 | Starts recording a finished result (scores per set)                                                | Web           | P8              | Main    |
 | PL-4.2 | Records the match once everyone agreed → single-flight; per-set scores; green "Won" check          | Web           | P-WEB-1         | Main    |
 | PL-4.3 | Sees the rating change per match in history                                                        | Web           | P8              | Main    |
-| PL-4.4 | Sees the rating ring with the new rating and progress to the next half point                       | Web           | P-WEB-1, C1     | Main    |
+| PL-4.4 | Sees the rating ring with the new rating and progress to the next level                            | Web           | P-WEB-1, C1     | Main    |
 | PL-4.n | Scores live on the phone or the Watch; rating and results in the app                               | Player, Watch | M-P4a, M-P7     | Native  |
 | PL-5.1 | Opens the film library (today: "This page couldn't load")                                          | Web           | P9              | Planned |
 | PL-5.2 | Shares a clip with a coach after a confirm                                                         | Web           | P9              | Planned |

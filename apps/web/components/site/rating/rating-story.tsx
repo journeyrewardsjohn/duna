@@ -137,6 +137,7 @@ export function RatingStory() {
         />
         <div className="site-story-rating__ring">
           <RatingRing
+            rise="change"
             animate={rated && (phase === "play" || replays > 0)}
             delta={rated ? Number((AFTER - BEFORE).toFixed(2)) : null}
             key={rated ? `rated-${replays}` : "before"}

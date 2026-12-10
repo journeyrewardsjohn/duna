@@ -1,3 +1,5 @@
+import type { RingLevelUp } from "@/components/player/moments/moments-model";
+import { LevelUpRing } from "@/components/player/rating/level-up-ring";
 import type { PersonSummary } from "@duna/core";
 import {
   Button,
@@ -5,7 +7,6 @@ import {
   Chip,
   EmptyState,
   Notice,
-  RatingRing,
   StatusChip,
   type TidelineTone,
 } from "@duna/ui/tideline";
@@ -90,11 +91,14 @@ export function MatchesView({
   me,
   actingFor,
   onDay,
+  levelUp = null,
 }: {
   readonly model: HistoryModel;
   readonly me: PersonSummary;
   readonly actingFor: string | null;
   readonly onDay?: string;
+  /** A level the person has not seen yet: the ring celebrates it once. */
+  readonly levelUp?: RingLevelUp | null;
 }) {
   if (actingFor) {
     return (
@@ -108,9 +112,13 @@ export function MatchesView({
   return (
     <>
       <section aria-labelledby="pp-rating" className="pp-split">
-        <Card className="pp-rating">
-          <RatingRing
+        <Card className="pp-rating td-ring-stage">
+          <LevelUpRing
+            {...(me.rating.ratedMatches !== undefined
+              ? { confirmedResults: me.rating.ratedMatches }
+              : {})}
             label="Duna Rating"
+            levelUp={levelUp}
             reliability={ring.reliability}
             size="card"
             value={ring.value}

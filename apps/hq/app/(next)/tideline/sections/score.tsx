@@ -2,6 +2,10 @@ import { NetScore, type NetScoreProps, RatingRing } from "@duna/ui/tideline";
 import { type GalleryExample, type GalleryGroup } from "../gallery";
 import styles from "../gallery.module.css";
 import { LiveScoreDemo } from "./kit/live-score-demo";
+import {
+  RatingRingLevelUpDemo,
+  RatingRingMotionDemo,
+} from "./kit/rating-ring-demos";
 
 const group: GalleryGroup = {
   id: "score",
@@ -226,32 +230,71 @@ const examples: GalleryExample[] = [
   {
     group,
     order: 60,
-    title: "RatingRing · profile hero",
+    title: "RatingRing · levels (profile hero)",
     content: (
-      <RatingRing delta={0.08} reliability={3} size="hero" value={3.42} />
-    ),
-  },
-  {
-    group,
-    order: 61,
-    title: "RatingRing · states (card size)",
-    content: (
-      <div className={styles.row}>
-        <RatingRing delta={0.08} reliability={3} size="card" value={3.42} />
-        <RatingRing delta={-0.04} reliability={2} size="card" value={3.38} />
-        <RatingRing matchesLeft={3} reliability={0} size="card" value={null} />
-        <RatingRing delta={0.1} reliability={3} size="card" value={3.5} />
+      <div className={styles.row} data-demo="rating-ring-levels">
+        <RatingRing
+          confirmedResults={12}
+          delta={0.08}
+          reliability={2}
+          size="hero"
+          value={4.62}
+        />
+        <RatingRing
+          confirmedResults={41}
+          reliability={3}
+          size="hero"
+          value={6.2}
+        />
+        <RatingRing
+          confirmedResults={212}
+          reliability={3}
+          size="hero"
+          value={8}
+        />
+        <RatingRing
+          confirmedResults={2}
+          matchesLeft={3}
+          reliability={1}
+          size="hero"
+          value={null}
+        />
       </div>
     ),
   },
   {
     group,
+    order: 61,
+    title: "RatingRing · motion (Rise, then the band in sequence)",
+    content: <RatingRingMotionDemo />,
+  },
+  {
+    group,
     order: 62,
+    title: "RatingRing · level reached (Rally, powder, Cross)",
+    content: <RatingRingLevelUpDemo />,
+  },
+  {
+    group,
+    order: 63,
+    title: "RatingRing · card size (the chip goes under the dial)",
+    content: (
+      <div className={styles.row}>
+        <RatingRing delta={0.08} reliability={3} size="card" value={4.62} />
+        <RatingRing delta={-0.04} reliability={2} size="card" value={3.38} />
+        <RatingRing reliability={3} size="card" value={6.2} />
+        <RatingRing matchesLeft={3} reliability={0} size="card" value={null} />
+      </div>
+    ),
+  },
+  {
+    group,
+    order: 64,
     title: "RatingRing · compact and inline",
     content: (
       <div className={styles.row}>
-        <RatingRing delta={0.08} reliability={3} size={84} value={3.42} />
-        <RatingRing delta={0.08} reliability={3} size="inline" value={3.42} />
+        <RatingRing delta={0.08} reliability={3} size={84} value={4.62} />
+        <RatingRing delta={0.08} reliability={3} size="inline" value={4.62} />
         <RatingRing
           matchesLeft={1}
           reliability={0}

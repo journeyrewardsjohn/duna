@@ -1,3 +1,4 @@
+import { pendingLevelUp } from "@/components/player/moments/pending";
 import "@/components/player/player.css";
 
 import { Button } from "@duna/ui/tideline";
@@ -56,6 +57,7 @@ export default async function MatchesPage({
     );
   }
   const { session, me, matches } = loaded.value;
+  const levelUp = session.actingFor ? null : await pendingLevelUp(me.id);
   const timeZone =
     (await headers()).get("x-vercel-ip-timezone") ?? "America/Los_Angeles";
   const model = historyModel({
@@ -70,6 +72,7 @@ export default async function MatchesPage({
       {head}
       <MatchesView
         actingFor={session.actingFor?.firstName ?? null}
+        levelUp={levelUp}
         me={me}
         model={model}
         {...(onDay ? { onDay } : {})}

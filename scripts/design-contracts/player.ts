@@ -118,7 +118,7 @@ export const player: SurfaceContract = {
       file: "apps/player/src/features/home/HomeScreen.tsx",
       values: [
         'title="Next up"',
-        "<RatingRing",
+        "<LevelUpRing",
         "<ConditionsLine",
         "<DunaMark",
         'label="Ask Duna"',

@@ -6,7 +6,10 @@ import { headers } from "next/headers";
 import { loadMatch } from "@/components/player/matches/matches-data";
 import { MatchView } from "@/components/player/matches/match-view";
 import { MomentsLayer } from "@/components/player/moments/moments-layer";
-import { pendingMomentsFor } from "@/components/player/moments/pending";
+import {
+  pendingLevelUp,
+  pendingMomentsFor,
+} from "@/components/player/moments/pending";
 import { ReadFailed } from "@/components/player/states";
 
 export const metadata: Metadata = { title: "Result" };
@@ -60,7 +63,11 @@ export default async function MatchPage({
     );
   }
   // The win or the loss, once, after the result is confirmed.
-  const moments = await pendingMomentsFor({ type: "match", id: match.id });
+  const [moments, levelUp] = await Promise.all([
+    pendingMomentsFor({ type: "match", id: match.id }),
+    // The level this result crossed plays in its ring, after the win.
+    pendingLevelUp(viewerId),
+  ]);
   const incoming = await headers();
   const host = incoming.get("x-forwarded-host") ?? incoming.get("host");
   const protocol = incoming.get("x-forwarded-proto") ?? "https";
@@ -70,6 +77,7 @@ export default async function MatchPage({
   return (
     <div className="pp">
       <MatchView
+        levelUp={levelUp}
         match={match}
         me={me}
         origin={origin}
