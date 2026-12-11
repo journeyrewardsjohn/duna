@@ -130,28 +130,28 @@ function ModelLabGuide({
       <ol>
         <li>
           <span>1</span>
-          <div>
+          <div className="adm-row-main">
             <strong>People share examples</strong>
             <small>Consent is attached to each recording.</small>
           </div>
         </li>
         <li>
           <span>2</span>
-          <div>
+          <div className="adm-row-main">
             <strong>You correct the evidence</strong>
             <small>Human labels prevent false court geometry.</small>
           </div>
         </li>
         <li>
           <span>3</span>
-          <div>
+          <div className="adm-row-main">
             <strong>Technical training is prepared</strong>
             <small>An immutable dataset and budget are required.</small>
           </div>
         </li>
         <li>
           <span>4</span>
-          <div>
+          <div className="adm-row-main">
             <strong>A candidate earns release</strong>
             <small>Held-out tests, shadow review, then two approvals.</small>
           </div>
@@ -182,7 +182,7 @@ function UploadedVideoEvidence({
         {overview.uploadedVideos.map((video) => (
           <article key={video.id}>
             <span></span>
-            <div>
+            <div className="adm-row-main">
               <strong>{video.title}</strong>
               <small>
                 {video.ownerName} · {formatDate(video.createdAt)} ·{" "}
@@ -270,7 +270,7 @@ function EvaluationEvidence({
               </small>
             </div>
             <div className="adm-grid">
-              <span>
+              <span className="adm-row-main">
                 <small>Contact F1</small>
                 <strong>
                   {run.qualityGate?.metrics.contactF1 !== undefined
@@ -278,7 +278,7 @@ function EvaluationEvidence({
                     : "—"}
                 </strong>
               </span>
-              <span>
+              <span className="adm-row-main">
                 <small>Rally F1</small>
                 <strong>
                   {run.qualityGate?.metrics.rallyF1 !== undefined
@@ -286,7 +286,7 @@ function EvaluationEvidence({
                     : "—"}
                 </strong>
               </span>
-              <span>
+              <span className="adm-row-main">
                 <small>Gate</small>
                 <strong>
                   {run.qualityGate?.productionEligible
@@ -642,13 +642,13 @@ function ModelReview({
         </div>
       </header>
       <div className="adm-grid">
-        <span>
+        <span className="adm-row-main">
           <small>Signed benchmark</small>
           <strong>
             {model.promotionAttestationAvailable ? "Verified" : "Required"}
           </strong>
         </span>
-        <span>
+        <span className="adm-row-main">
           <small>Court error P95</small>
           <strong>
             {model.qualityGate?.metrics.courtErrorP95Pixels !== undefined
@@ -656,7 +656,7 @@ function ModelReview({
               : "Not tested"}
           </strong>
         </span>
-        <span>
+        <span className="adm-row-main">
           <small>Contact F1</small>
           <strong>
             {model.qualityGate?.metrics.contactF1 !== undefined
@@ -664,7 +664,7 @@ function ModelReview({
               : "Not tested"}
           </strong>
         </span>
-        <span>
+        <span className="adm-row-main">
           <small>Rally F1</small>
           <strong>
             {model.qualityGate?.metrics.rallyF1 !== undefined
@@ -780,7 +780,7 @@ function Runs({ overview }: { readonly overview: AdminVisionOverview }) {
       <div>
         {runs.map((run) => (
           <article key={`${run.type}:${run.id}`}>
-            <span>
+            <span className="adm-row-main">
               <strong>{run.type}</strong>
               <small>{run.title}</small>
             </span>

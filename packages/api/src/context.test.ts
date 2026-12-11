@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activeOrganizationIdFromCookie,
+  bootstrapPlatformRole,
   createApiContext,
   createApiContextFromWorkOSSession,
   createDemoActor,
@@ -88,5 +89,59 @@ describe("API identity context", () => {
         "client_test",
       ),
     ).toBe(false);
+  });
+
+  describe("bootstrapPlatformRole", () => {
+    const verified = { emailVerified: true };
+
+    it("makes the owner bootstrap address a Super Admin", () => {
+      expect(
+        bootstrapPlatformRole({ ...verified, email: "John@BeachElite.org" }),
+      ).toBe("super-admin");
+    });
+
+    it("makes any verified @duna.coach address a Super Admin", () => {
+      expect(
+        bootstrapPlatformRole({ ...verified, email: "coach@duna.coach" }),
+      ).toBe("super-admin");
+    });
+
+    it("refuses the domain rule for unverified or look-alike addresses", () => {
+      expect(
+        bootstrapPlatformRole({
+          emailVerified: false,
+          email: "someone@duna.coach",
+        }),
+      ).toBeUndefined();
+      expect(
+        bootstrapPlatformRole({
+          ...verified,
+          email: "a@notduna.coach.evil.com",
+        }),
+      ).toBeUndefined();
+      expect(
+        bootstrapPlatformRole({ ...verified, email: "a@evilduna.coach" }),
+      ).toBeUndefined();
+    });
+
+    it("keeps the Admin allowlist and metadata role as Admin", () => {
+      expect(
+        bootstrapPlatformRole({
+          ...verified,
+          email: "ops@example.com",
+          configuredAdminEmails: " ops@example.com ,x@y.z",
+        }),
+      ).toBe("admin");
+      expect(
+        bootstrapPlatformRole({
+          ...verified,
+          email: "a@example.com",
+          metadataRole: "admin",
+        }),
+      ).toBe("admin");
+      expect(
+        bootstrapPlatformRole({ ...verified, email: "a@example.com" }),
+      ).toBeUndefined();
+    });
   });
 });
