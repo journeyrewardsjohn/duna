@@ -667,8 +667,11 @@ test.describe(BOTH_WIDTHS, () => {
     await expect(quote).toContainText("$18.00");
     await expect(quote).toContainText("Players needed");
     await expect(quote).toContainText("Cancels itself, if not full, at");
+    // Half a match holds a court only until the half-hold time before play;
+    // the slot the sheet offers can be closer than that depending on the
+    // time of day the suite runs, and then it takes one short of full.
     await expect(step.getByTestId("open-match-line")).toHaveText(
-      /^No court held yet\. 2 more players to hold one\.$/,
+      /^No court held yet\. [23] more players to hold one\.$/,
     );
     await expect(step).toContainText(
       "When is the court held, and when is it released?",
