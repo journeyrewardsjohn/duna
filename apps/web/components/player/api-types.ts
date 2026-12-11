@@ -22,5 +22,7 @@ export type MediaStudio = Out<Player["playerMediaStudio"]>;
 export type ClubSiteConnection = Out<Player["connect"]["sites"]>[number];
 export type CourtInvite = Out<Public["courtBookingInvite"]>;
 export type TeamClaim = Out<Player["teamClaim"]>;
+export type PartnerPost = Out<Player["partnerBoard"]>[number];
+export type PartnerPostJoin = Out<Player["joinPartnerPost"]>;
 export type CreatePickupInput = In<Player["createPickup"]>;
 export type UpdatePickupInput = In<Player["updatePickup"]>;

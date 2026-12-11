@@ -78,6 +78,22 @@ export const APP_ROUTES = {
     "Lessons, clinics and coaches to book",
     { external: true },
   ),
+  partners: route(
+    "/app/partners",
+    "find",
+    "Partner board",
+    "users",
+    "Players looking for a tournament partner",
+    { adultOnly: true, rebuilt: true },
+  ),
+  partnerPost: route(
+    "/app/partners/new",
+    "find",
+    "Find a partner",
+    "users",
+    "Post that you need a partner for a division",
+    { adultOnly: true, listed: false, rebuilt: true },
+  ),
   discoverMap: route(
     "/app/discover/map",
     "find",
@@ -434,6 +450,14 @@ export const NEW_ACTIONS: readonly {
     summary: "Open matches at your level",
     icon: "ball",
     href: APP_ROUTES.search.path,
+  },
+  {
+    key: "find-partner",
+    title: "Find a tournament partner",
+    summary: "The partner board, across Duna",
+    icon: "users",
+    href: APP_ROUTES.partners.path,
+    adultOnly: true,
   },
   {
     key: "host-pickup",

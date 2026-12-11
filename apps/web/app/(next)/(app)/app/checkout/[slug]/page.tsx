@@ -31,6 +31,7 @@ export default async function CheckoutPage({
     team?: string;
     participant?: string;
     session_id?: string;
+    partner?: string;
   }>;
 }) {
   const { slug } = await params;
@@ -60,6 +61,30 @@ export default async function CheckoutPage({
         caller.public.players({ limit: 50 }),
       ]);
     if (!event) return null;
+    // Teaming up with a free agent from the partner board: put them in the
+    // first teammate place. They accept the team link as usual.
+    const partnerPost =
+      query.partner && query.division
+        ? await caller.player
+            .partnerBoard({ divisionId: query.division, limit: 50 })
+            .then((posts) => posts.find((post) => post.id === query.partner))
+            .catch(() => undefined)
+        : undefined;
+    const initialTeammate = partnerPost
+      ? await caller.player
+          .teammateSearch({
+            query: partnerPost.poster.handle ?? partnerPost.poster.displayName,
+            divisionId: query.division,
+            limit: 20,
+          })
+          .then(
+            (results) =>
+              results.find(
+                (result) => result.person.id === partnerPost.poster.id,
+              )?.person,
+          )
+          .catch(() => undefined)
+      : undefined;
     const postPurchaseWaiverRequirements =
       query.checkout === "success" && event.organizationId
         ? await caller.player
@@ -84,6 +109,8 @@ export default async function CheckoutPage({
       settings,
       searchablePlayers,
       postPurchaseWaiverRequirements,
+      partnerPost,
+      initialTeammate,
     };
   }, "web.checkout.event_read_failed");
   if (!loaded.ok) {
@@ -127,6 +154,8 @@ export default async function CheckoutPage({
     settings,
     searchablePlayers,
     postPurchaseWaiverRequirements,
+    partnerPost,
+    initialTeammate,
   } = loaded.value;
   return (
     <div className="pp">
@@ -140,8 +169,13 @@ export default async function CheckoutPage({
         initialNotice={
           query.checkout === "cancelled"
             ? "Checkout was cancelled. Your temporary spot will be released automatically."
-            : undefined
+            : partnerPost
+              ? initialTeammate
+                ? `You’re registering with ${partnerPost.poster.displayName} from the partner board. They get the team link to accept.`
+                : `Add ${partnerPost.poster.displayName} as your teammate below, or invite them by email or text.`
+              : undefined
         }
+        initialTeammate={initialTeammate}
         initialTeamClaimToken={query.team}
         initialTicketQuantity={
           Number.isSafeInteger(requestedTicketQuantity) &&

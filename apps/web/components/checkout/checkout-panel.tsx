@@ -196,6 +196,7 @@ export function CheckoutPanel({
   initialTicketTypeId,
   initialTicketQuantity,
   initialTeamClaimToken,
+  initialTeammate,
   initialCheckoutSessionId,
   initialNotice,
   isDunaPlus,
@@ -210,6 +211,8 @@ export function CheckoutPanel({
   readonly initialTicketTypeId?: string;
   readonly initialTicketQuantity?: number;
   readonly initialTeamClaimToken?: string;
+  /** A partner board free agent to put in the first teammate place. */
+  readonly initialTeammate?: PersonSummary;
   readonly initialCheckoutSessionId?: string;
   readonly initialNotice?: string;
   readonly isDunaPlus: boolean;
@@ -264,6 +267,9 @@ export function CheckoutPanel({
         index,
         mode: "duna" as const,
         inviteTarget: "",
+        ...(index === 0 && initialTeammate
+          ? { personId: initialTeammate.id, person: initialTeammate }
+          : {}),
       }),
     );
   });
@@ -1206,6 +1212,15 @@ export function CheckoutPanel({
                 <p aria-live="polite" className="ck-copy">
                   {searchingTeammates ? "Searching…" : ""}
                 </p>
+                <div className="ck-copy">
+                  <Button
+                    href={`/app/partners?event=${encodeURIComponent(event.slug)}`}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    No partner yet? Find one on the partner board
+                  </Button>
+                </div>
                 <ul className="ck-rows">
                   {suggestedPlayers.map((candidate) => {
                     const metadata = searchMetadata.get(candidate.id);

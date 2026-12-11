@@ -348,10 +348,18 @@ export function TeamClaimView({
               </div>
             </div>
           ) : null}
-          <div>
+          <div className="pp-row-actions">
             <Button onClick={saveRoster} variant="secondary">
               Save roster
             </Button>
+            {claim.claimedPlayers < claim.expectedTeamSize ? (
+              <Button
+                href={`/app/partners/new?event=${encodeURIComponent(claim.eventSlug)}&division=${claim.divisionId}`}
+                variant="ghost"
+              >
+                No partner yet? Use the partner board
+              </Button>
+            ) : null}
           </div>
         </section>
       ) : null}

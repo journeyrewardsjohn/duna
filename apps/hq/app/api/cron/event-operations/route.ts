@@ -1,6 +1,7 @@
 import {
   autoAcceptReportedResults,
   reconcileScheduledDivisionSelections,
+  sweepPartnerPosts,
 } from "@duna/api";
 import { report } from "@duna/observability";
 import { NextResponse } from "next/server";
@@ -30,9 +31,17 @@ export async function GET(request: Request) {
       });
       return { accepted: 0, failedMatchIds: [] as string[] };
     });
+    // Partner board posts end when registration closes or the team fills.
+    const partnerPosts = await sweepPartnerPosts({ now }).catch(
+      (error: unknown) => {
+        report(error, { event: "cron.event_operations.partner_posts_failed" });
+        return { expired: 0, filled: 0 };
+      },
+    );
     return NextResponse.json({
       ...(await reconcileScheduledDivisionSelections({ now, limit: 200 })),
       reportedResults,
+      partnerPosts,
     });
   } catch (error) {
     return NextResponse.json(

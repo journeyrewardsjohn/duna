@@ -7943,3 +7943,62 @@ export type VisionCalibrationReviewSample = z.infer<
   typeof visionCalibrationReviewSampleSchema
 >;
 export type DunaPlusGrant = z.infer<typeof dunaPlusGrantSchema>;
+
+/** The Duna-wide partner board (services/partner-board). */
+export const partnerPostSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(["team", "player"]),
+  own: z.boolean(),
+  event: z.object({
+    sessionId: z.string().uuid(),
+    title: z.string(),
+    slug: z.string(),
+    startsAt: z.string(),
+    timezone: z.string(),
+    venueName: z.string().optional(),
+    place: z.string().optional(),
+  }),
+  division: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    teamSize: z.number().int(),
+    gender: z.string().optional(),
+    ageMinimum: z.number().optional(),
+    ageMaximum: z.number().optional(),
+    ratingMinimum: z.number().optional(),
+    ratingMaximum: z.number().optional(),
+  }),
+  poster: z.object({
+    id: z.string().uuid(),
+    displayName: z.string(),
+    handle: z.string().optional(),
+    avatarUrl: z.string().optional(),
+    homeMarket: z.string().optional(),
+    rating: z.number().optional(),
+  }),
+  openPlaces: z.number().int(),
+  ratingMinimum: z.number().optional(),
+  ratingMaximum: z.number().optional(),
+  note: z.string().optional(),
+  expiresAt: z.string(),
+  fit: z.object({
+    eligible: z.boolean(),
+    reasons: z.array(z.string()).readonly(),
+  }),
+});
+
+export const partnerPostJoinResultSchema = z.discriminatedUnion("next", [
+  z.object({
+    next: z.literal("pay-or-done"),
+    claimToken: z.string(),
+    paymentRequired: z.boolean(),
+    teamComplete: z.boolean(),
+  }),
+  z.object({
+    next: z.literal("register"),
+    eventSlug: z.string(),
+    divisionId: z.string().uuid(),
+    postId: z.string().uuid(),
+  }),
+  z.object({ next: z.literal("invited"), claimToken: z.string() }),
+]);
