@@ -3183,6 +3183,254 @@ export async function refundEventRegistration(
   return result;
 }
 
+/**
+ * The registration deadline for a team entry: the event's configured
+ * registration close, or the start of play when none is set.
+ */
+export function teamEntryDeadline(input: {
+  readonly registrationSettings: Record<string, unknown> | null | undefined;
+  readonly startsAt: Date;
+}): Date {
+  return (
+    registrationClose(input.registrationSettings ?? null) ?? input.startsAt
+  );
+}
+
+/**
+ * Withdraw every team entry that is still incomplete when registration
+ * closes, and refund what was paid.
+ *
+ * A team entry is complete when every teammate has claimed their spot and
+ * every spot is paid ("ready" or later). One still "assembling" at the
+ * deadline is withdrawn, whether the captain paid only their own spot or the
+ * whole team: each paid order on the entry is refunded to its original
+ * payment, the registration is marked refunded, and the captain and every
+ * teammate who paid are told. Demo clubs are skipped, as for every scheduled
+ * job.
+ *
+ * Re-entrant: an order already refunded is left alone, and an entry whose
+ * refunds did not all go through stays "assembling" for the next run.
+ */
+export async function withdrawIncompleteTeamEntries(input: {
+  readonly now: Date;
+  readonly limit?: number;
+}): Promise<{
+  readonly withdrawn: number;
+  /** Withdrawn, but a payment made outside Duna Pay is the club's to refund. */
+  readonly clubRefundTeamEntryIds: readonly string[];
+  readonly failedTeamEntryIds: readonly string[];
+}> {
+  requireDatabase();
+  const database = getDatabase();
+  const configuredClose = sql`coalesce(
+    ${eventBlueprints.registrationSettings}->>'registrationClosesAt',
+    ${eventBlueprints.registrationSettings}->>'registrationCloseAt',
+    ${eventBlueprints.registrationSettings}->>'closesAt'
+  )`;
+  const rows = await database
+    .select({
+      teamEntryId: teamEntries.id,
+      registrationId: registrations.id,
+      registrationOrderId: registrations.orderId,
+      payingPersonId: teamEntries.payingPersonId,
+      roster: teamEntries.roster,
+      eventTitle: sessions.title,
+      eventSlug: sessions.slug,
+      organizationId: sql<
+        string | null
+      >`coalesce(${programs.organizationId}, ${eventTypes.organizationId}, ${venues.organizationId})`,
+    })
+    .from(teamEntries)
+    .innerJoin(registrations, eq(teamEntries.registrationId, registrations.id))
+    .innerJoin(sessions, eq(registrations.sessionId, sessions.id))
+    .leftJoin(eventBlueprints, eq(sessions.id, eventBlueprints.sessionId))
+    .leftJoin(programs, eq(sessions.programId, programs.id))
+    .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
+    .leftJoin(venues, eq(sessions.venueId, venues.id))
+    .where(
+      and(
+        eq(teamEntries.status, "assembling"),
+        inArray(registrations.status, ["pending", "confirmed", "waitlisted"]),
+        inArray(sessions.status, [
+          "published",
+          "registration-open",
+          "live",
+          "weather-hold",
+        ]),
+        // The cron never advances a demo club's events.
+        sessionNotInDemoClub(sessions.id),
+        sql`coalesce(
+          case when ${configuredClose} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T'
+            then (${configuredClose})::timestamptz end,
+          ${sessions.startsAt}
+        ) <= ${input.now}`,
+      ),
+    )
+    .orderBy(asc(teamEntries.createdAt))
+    .limit(Math.max(1, Math.min(input.limit ?? 100, 500)));
+  let withdrawn = 0;
+  const failedTeamEntryIds: string[] = [];
+  const clubRefundTeamEntryIds: string[] = [];
+  for (const row of rows) {
+    if (!row.organizationId) continue;
+    const organizationId = row.organizationId;
+    const actor: ApiActor = {
+      personId: row.payingPersonId,
+      displayName: "Duna",
+      roles: ["player"],
+      organizationId,
+      scopes: [],
+      ageBand: "adult",
+      isDemo: false,
+    };
+    const orderIds = collectRegistrationOrderIds(
+      row.registrationOrderId,
+      row.roster,
+    );
+    const paidOrders = orderIds.length
+      ? await database
+          .select({
+            id: orders.id,
+            totalMinor: orders.totalMinor,
+            buyerPersonId: orders.buyerPersonId,
+          })
+          .from(orders)
+          .where(
+            and(
+              inArray(orders.id, [...orderIds]),
+              inArray(orders.status, ["paid", "partially-refunded"]),
+            ),
+          )
+      : [];
+    let failed = false;
+    const paidOutside = new Set<string>();
+    for (const order of paidOrders) {
+      try {
+        const result = await refundEventRegistration({
+          actor,
+          registrationId: row.registrationId,
+          orderId: order.id,
+          reason: "Team was not complete when registration closed",
+          requestId: `team-deadline:${row.teamEntryId}:${order.id}`,
+          now: input.now,
+        });
+        if (result.status === "failed") failed = true;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        if (message.includes("no original payment to refund")) {
+          // Paid outside Duna Pay (at the desk, say): the club refunds it.
+          paidOutside.add(order.id);
+        } else if (!message.includes("already been fully refunded")) {
+          failed = true;
+        }
+      }
+    }
+    if (failed) {
+      failedTeamEntryIds.push(row.teamEntryId);
+      continue;
+    }
+    await database.batch([
+      database
+        .update(teamEntries)
+        .set({
+          status: "expired",
+          selectionStatus: "withdrawn",
+          selectionReason: paidOutside.size
+            ? "Withdrawn at the registration deadline: the team was not complete and fully paid. A payment made outside Duna Pay needs the club to refund it."
+            : "Withdrawn at the registration deadline: the team was not complete and fully paid.",
+          updatedAt: input.now,
+        })
+        .where(eq(teamEntries.id, row.teamEntryId)),
+      database
+        .update(registrations)
+        .set({ status: "refunded", updatedAt: input.now })
+        .where(eq(registrations.id, row.registrationId)),
+    ]);
+    withdrawn += 1;
+    if (paidOutside.size) clubRefundTeamEntryIds.push(row.teamEntryId);
+    const refundedMinor = new Map<string, number>();
+    const clubOwes = new Map<string, number>();
+    for (const order of paidOrders) {
+      if (!order.buyerPersonId) continue;
+      if (paidOutside.has(order.id)) {
+        clubOwes.set(
+          order.buyerPersonId,
+          (clubOwes.get(order.buyerPersonId) ?? 0) + order.totalMinor,
+        );
+        continue;
+      }
+      refundedMinor.set(
+        order.buyerPersonId,
+        (refundedMinor.get(order.buyerPersonId) ?? 0) + order.totalMinor,
+      );
+    }
+    const recipients = new Set([
+      row.payingPersonId,
+      ...refundedMinor.keys(),
+      ...clubOwes.keys(),
+    ]);
+    const eventUrl = canonicalPublicWebUrl(`/events/${row.eventSlug}`);
+    for (const personId of recipients) {
+      const person = await database.query.people.findFirst({
+        where: eq(people.id, personId),
+      });
+      if (!person) continue;
+      const amount = refundedMinor.get(personId);
+      const owed = clubOwes.get(personId);
+      const refundLine =
+        [
+          amount
+            ? `We've refunded ${formatMinor(amount)} to the card you paid with. It can take 5 to 10 business days to appear.`
+            : "",
+          owed
+            ? `You paid ${formatMinor(owed)} outside Duna Pay, so the club will refund that to you directly.`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ") || "Nothing was charged to you for this entry.";
+      const subject = `Your team for ${row.eventTitle} was withdrawn and refunded`;
+      const body = `Registration for ${row.eventTitle} has closed and your team wasn't complete. Every teammate needs to accept and every spot needs to be paid by the deadline, so the team has been withdrawn. ${refundLine} ${eventUrl}`;
+      const delivery = person.email
+        ? await sendTransactionalEmail({
+            organizationId,
+            personId,
+            to: person.email,
+            subject,
+            text: `Hi ${person.displayName},\n\n${body}`,
+            idempotencyKey: `team-deadline-withdrawn:${row.teamEntryId}:${personId}`,
+          }).catch(() => ({ sent: false, messageId: undefined }))
+        : { sent: false, messageId: undefined };
+      await database.insert(messages).values({
+        id: crypto.randomUUID(),
+        organizationId,
+        recipientPersonId: personId,
+        guardianCopyPersonIds: [],
+        channel: person.email ? "email" : "in-app",
+        kind: "event-team-withdrawn",
+        subject,
+        body,
+        status: person.email ? (delivery.sent ? "sent" : "failed") : "queued",
+        providerMessageId: delivery.messageId,
+        scheduledAt: input.now,
+        sentAt: delivery.sent ? input.now : undefined,
+      });
+    }
+  }
+  return { withdrawn, clubRefundTeamEntryIds, failedTeamEntryIds };
+}
+
+function formatMinor(amountMinor: number): string {
+  const value = amountMinor / 100;
+  return `$${
+    Number.isInteger(value)
+      ? value.toLocaleString("en-US")
+      : value.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+  }`;
+}
+
 function generateBracket(input: {
   readonly id: string;
   readonly format: Bracket["format"];

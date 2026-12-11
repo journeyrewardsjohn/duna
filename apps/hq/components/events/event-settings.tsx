@@ -194,7 +194,11 @@ function DetailsForm({ view }: { readonly view: EventView }) {
             value={ends}
           />
         </Field>
-        <Field label="Registration closes" optional>
+        <Field
+          hint="Teams still incomplete or unpaid then are withdrawn and refunded automatically."
+          label="Registration closes"
+          optional
+        >
           <Input
             onChange={(event) => setCloses(event.target.value)}
             type="datetime-local"

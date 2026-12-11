@@ -52,7 +52,10 @@ import {
   operatorEventPaymentTreatment,
 } from "./event-entry-payment";
 import { loadAttendanceReliability } from "./attendance-service";
-import { reconcileDivisionSelection } from "./event-operations-service";
+import {
+  reconcileDivisionSelection,
+  teamEntryDeadline,
+} from "./event-operations-service";
 import { hasActiveDunaPlusMembership } from "./membership";
 import { resolveOrganizationCommissionPolicy } from "./organization-billing";
 import { sendTransactionalEmail } from "./resend";
@@ -1207,6 +1210,28 @@ async function saveTeamEntry(input: {
   }
   const id = crypto.randomUUID();
   const claimToken = crypto.randomUUID();
+  // Invitations run until registration closes: that is when Duna withdraws
+  // and refunds a team that is still incomplete.
+  const closing = await getDatabase()
+    .select({
+      startsAt: sessions.startsAt,
+      registrationSettings: eventBlueprints.registrationSettings,
+    })
+    .from(registrations)
+    .innerJoin(sessions, eq(registrations.sessionId, sessions.id))
+    .leftJoin(eventBlueprints, eq(sessions.id, eventBlueprints.sessionId))
+    .where(eq(registrations.id, input.registrationId))
+    .limit(1)
+    .then((rows) => rows[0]);
+  const claimExpiresAt = closing
+    ? teamEntryDeadline({
+        registrationSettings: closing.registrationSettings as Record<
+          string,
+          unknown
+        > | null,
+        startsAt: closing.startsAt,
+      })
+    : new Date(input.now.getTime() + 14 * 24 * 60 * 60_000);
   await getDatabase()
     .insert(teamEntries)
     .values({
@@ -1222,7 +1247,7 @@ async function saveTeamEntry(input: {
       })),
       status: input.expectedTeamSize === 1 ? "ready" : "assembling",
       claimToken,
-      claimExpiresAt: new Date(input.now.getTime() + 14 * 24 * 60 * 60_000),
+      claimExpiresAt,
       claimedAt: input.expectedTeamSize === 1 ? input.now : undefined,
       rosterLockedAt: input.expectedTeamSize === 1 ? input.now : undefined,
     });
@@ -1282,7 +1307,7 @@ async function deliverTeamInvitations(input: {
             personId: person?.id,
             to: email,
             subject: `${input.captain.displayName} invited you to ${input.eventTitle}`,
-            text: `Hi ${displayName},\n\n${body}\n\nYour team is not complete until every required player has claimed their spot and completed payment.`,
+            text: `Hi ${displayName},\n\n${body}\n\nYour team is not complete until every required player has claimed their spot and completed payment. If the team is still incomplete when registration closes, Duna withdraws it and refunds everything that was paid.`,
             idempotencyKey: `team-invite-${input.teamEntryId}-${index}-${stableHash({ email }).slice(0, 12)}`,
           });
           delivery = {
