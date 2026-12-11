@@ -1,6 +1,7 @@
 import {
   autoAcceptReportedResults,
   reconcileScheduledDivisionSelections,
+  withdrawIncompleteTeamEntries,
 } from "@duna/api";
 import { report } from "@duna/observability";
 import { NextResponse } from "next/server";
@@ -30,9 +31,25 @@ export async function GET(request: Request) {
       });
       return { accepted: 0, failedMatchIds: [] as string[] };
     });
+    // A team still incomplete when registration closes is withdrawn and
+    // refunded before seeding, so it never takes a place in the draw.
+    const teamDeadlines = await withdrawIncompleteTeamEntries({
+      now,
+      limit: 200,
+    }).catch((error: unknown) => {
+      report(error, {
+        event: "cron.event_operations.team_deadline_failed",
+      });
+      return {
+        withdrawn: 0,
+        clubRefundTeamEntryIds: [] as string[],
+        failedTeamEntryIds: [] as string[],
+      };
+    });
     return NextResponse.json({
       ...(await reconcileScheduledDivisionSelections({ now, limit: 200 })),
       reportedResults,
+      teamDeadlines,
     });
   } catch (error) {
     return NextResponse.json(

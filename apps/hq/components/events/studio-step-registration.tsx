@@ -5,6 +5,7 @@ import {
   Checkbox,
   Field,
   Input,
+  Notice,
   NumberInput,
   Select,
   Switch,
@@ -146,6 +147,11 @@ export function RegistrationStep({
         <p className="ev-quiet">
           Closing entries is when seeds are set and the draw is made.
         </p>
+        {draft.divisions.some((division) => division.teamFormat !== "solo") ? (
+          <Notice title="Teams have to be complete by then" tone="info">
+            {`Players pay first and add teammates after. A team counts once every teammate has accepted and every spot is paid. Any team still incomplete when entries close (${draft.registrationClosesAt ? wallWords(draft.registrationClosesAt) : wallWords(draft.startsAt)}) is withdrawn automatically, everything paid on it is refunded, and its players are told. Players see this deadline at checkout and on their invitations.`}
+          </Notice>
+        ) : null}
       </Group>
 
       <Group title="Waitlist, approval and refunds">
