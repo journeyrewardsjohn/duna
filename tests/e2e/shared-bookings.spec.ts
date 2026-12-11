@@ -397,11 +397,12 @@ test.describe("HQ", () => {
     page,
   }) => {
     await signIn(page, "club-owner");
-    await page.goto(hq(`/schedule?date=${placeDate(1)}&view=agenda`));
-    await page
-      .getByRole("button", { name: /Court hire/ })
-      .first()
-      .click();
+    // Opened by its address: late in the evening today's walk-in court
+    // hire runs past midnight and would be the first "Court hire" listed.
+    const day = placeDate(1);
+    await page.goto(
+      hq(`/schedule?date=${day}&view=agenda&open=demo:demo-${day}-hire`),
+    );
     const split = page
       .getByRole("dialog", { name: "Court hire" })
       .getByTestId("booking-split");
@@ -801,11 +802,12 @@ test.describe(BOTH_WIDTHS, () => {
       "HQ's desk flow is a desktop surface",
     );
     await signIn(page, "club-owner");
-    await page.goto(hq(`/schedule?date=${placeDate(1)}&view=agenda`));
-    await page
-      .getByRole("button", { name: /Court hire/ })
-      .first()
-      .click();
+    // Opened by its address: late in the evening today's walk-in court
+    // hire runs past midnight and would be the first "Court hire" listed.
+    const day = placeDate(1);
+    await page.goto(
+      hq(`/schedule?date=${day}&view=agenda&open=demo:demo-${day}-hire`),
+    );
     const split = page
       .getByRole("dialog", { name: "Court hire" })
       .getByTestId("booking-split");
