@@ -7,7 +7,12 @@
  * works like joining an open match: after one confirmation you take the
  * open place on a registered team (then pay your own spot, if the captain
  * didn't pay for the whole team), or register with a free agent as your
- * teammate. Your own posts can be taken down here.
+ * teammate. Outside the Duna Rating range they want, or as an adult
+ * answering a junior's post, you ask instead, with a short note, and the
+ * poster (or the junior's parent or guardian) decides. A guardian looking
+ * for their junior acts for them (`forPersonId`). Juniors are shown by first
+ * name and last initial, without a photo. Your own posts can be taken down
+ * here.
  */
 import { report } from "@duna/observability";
 import {
@@ -16,8 +21,10 @@ import {
   Card,
   Chip,
   EmptyState,
+  Field,
   Notice,
   Rise,
+  Textarea,
   useConfirm,
 } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
@@ -25,6 +32,7 @@ import { useState } from "react";
 import {
   closePartnerPostAction,
   joinPartnerPostAction,
+  requestPartnerPostAction,
 } from "@/app/(next)/(app)/app/partners/actions";
 import { unwrap } from "../action-result";
 import type { PartnerPost, PartnerPostJoin } from "../api-types";
@@ -73,16 +81,54 @@ function when(post: PartnerPost, iso: string, withTime = false): string {
   }).format(new Date(iso));
 }
 
+const NOTE_MAX = 140;
+
+function fitChip(post: PartnerPost): {
+  readonly tone: "positive" | "neutral" | "info";
+  readonly label: string;
+} {
+  if (post.fit.eligible)
+    return {
+      tone: "positive",
+      label: post.request?.status === "approved" ? "Approved" : "You fit",
+    };
+  if (post.request?.status === "pending")
+    return { tone: "info", label: "Asked" };
+  if (post.request?.status === "declined")
+    return { tone: "neutral", label: "Declined" };
+  if (post.fit.canRequest) return { tone: "neutral", label: "Ask first" };
+  return { tone: "neutral", label: "Not a fit" };
+}
+
+/** Who decides a request, in words. */
+function decidesWords(post: PartnerPost): string {
+  return post.fit.needs.includes("guardian")
+    ? `${post.poster.displayName} is a junior, so their parent or guardian decides.`
+    : `${post.poster.displayName} decides.`;
+}
+
 export function PartnerBoard({
   posts: initial,
   emptyHint,
+  forPersonId,
+  forName,
+  viewerIsJunior = false,
 }: {
   readonly posts: readonly PartnerPost[];
   readonly emptyHint: string;
+  /** A junior the signed-in guardian is looking for. */
+  readonly forPersonId?: string;
+  readonly forName?: string;
+  /** A junior's own account: a parent or guardian teams up for them. */
+  readonly viewerIsJunior?: boolean;
 }) {
   const confirm = useConfirm();
   const router = useRouter();
   const [posts, setPosts] = useState(initial);
+  const [asking, setAsking] = useState<string>();
+  const [note, setNote] = useState("");
+  const subject = forPersonId ? { subjectPersonId: forPersonId } : {};
+  const who = forName ?? "You";
   const [done, setDone] = useState<{
     readonly post: PartnerPost;
     readonly result: PartnerPostJoin;
@@ -94,18 +140,26 @@ export function PartnerBoard({
         tier: "confirm",
         title:
           post.kind === "team"
-            ? `Join ${post.poster.displayName}’s team?`
-            : `Team up with ${post.poster.displayName}?`,
+            ? forName
+              ? `Put ${forName} on ${post.poster.displayName}’s team?`
+              : `Join ${post.poster.displayName}’s team?`
+            : forName
+              ? `Team ${forName} up with ${post.poster.displayName}?`
+              : `Team up with ${post.poster.displayName}?`,
         description:
           post.kind === "team"
-            ? `${post.division.name} at ${post.event.title}, ${when(post, post.event.startsAt)}. You take the open place on their team now; your Duna profile is checked against the division’s rules. Paying your own spot comes next, if the captain didn’t pay for the whole team.`
-            : `${post.division.name} at ${post.event.title}, ${when(post, post.event.startsAt)}. You register with ${post.poster.displayName} as your teammate, or invite them to your team if you already have one here. They accept as usual.`,
+            ? `${post.division.name} at ${post.event.title}, ${when(post, post.event.startsAt)}. ${who} take${forName ? "s" : ""} the open place on their team now; the Duna profile is checked against the division’s rules. Paying the spot comes next, if the captain didn’t pay for the whole team.${forName ? " As their parent or guardian, this is your approval of the partner." : ""}`
+            : `${post.division.name} at ${post.event.title}, ${when(post, post.event.startsAt)}. ${who} register${forName ? "s" : ""} with ${post.poster.displayName} as the teammate, or invite${forName ? "s" : ""} them to the team if there already is one here. They accept as usual.`,
         verb: post.kind === "team" ? "Take the place" : "Team up",
         cancelLabel: "Not now",
         agentConfirm: `Teams up with ${post.poster.displayName} for ${post.division.name}`,
         perform: async ({ idempotencyKey }) =>
           unwrap(
-            await joinPartnerPostAction({ postId: post.id, idempotencyKey }),
+            await joinPartnerPostAction({
+              postId: post.id,
+              ...subject,
+              idempotencyKey,
+            }),
           ),
         success: (result) =>
           result.next === "register"
@@ -121,7 +175,7 @@ export function PartnerBoard({
         const result = outcome.result;
         if (result.next === "register") {
           router.push(
-            `/app/checkout/${result.eventSlug}?division=${result.divisionId}&partner=${result.postId}`,
+            `/app/checkout/${result.eventSlug}?division=${result.divisionId}&partner=${result.postId}${forPersonId ? `&for=${forPersonId}` : ""}`,
           );
           return;
         }
@@ -129,12 +183,48 @@ export function PartnerBoard({
         setPosts((current) => current.filter((item) => item.id !== post.id));
       });
 
+  const askToTeamUp = (post: PartnerPost) =>
+    void confirm
+      .run({
+        tier: "confirm",
+        title: `Ask ${post.poster.displayName} to team up?`,
+        description: `${post.division.name} at ${post.event.title}. ${decidesWords(post)} You’ll hear when they answer, and nothing is charged until you register or pay for the spot.`,
+        verb: "Send request",
+        cancelLabel: "Not now",
+        agentConfirm: `Asks to team up with ${post.poster.displayName} for ${post.division.name}`,
+        perform: async ({ idempotencyKey }) =>
+          unwrap(
+            await requestPartnerPostAction({
+              postId: post.id,
+              ...subject,
+              ...(note.trim() ? { note: note.trim() } : {}),
+              idempotencyKey,
+            }),
+          ),
+        success: "Request sent",
+        report: (error) =>
+          report(error, { event: "web.partner_board.request_failed" }),
+      })
+      .then((outcome) => {
+        if (outcome.status !== "done") return;
+        const result = outcome.result;
+        setAsking(undefined);
+        setNote("");
+        setPosts((current) =>
+          current.map((item) =>
+            item.id === post.id
+              ? { ...item, request: { id: result.id, status: result.status } }
+              : item,
+          ),
+        );
+      });
+
   const takeDown = (post: PartnerPost) =>
     void confirm
       .run({
         tier: "confirm",
-        title: "Take your post down?",
-        description: `Players stop seeing you on the partner board for ${post.division.name} at ${post.event.title}. Your registration doesn’t change.`,
+        title: "Take this post down?",
+        description: `Players stop seeing this post on the partner board for ${post.division.name} at ${post.event.title}. The registration doesn’t change.`,
         verb: "Take it down",
         cancelLabel: "Keep it up",
         agentConfirm: `Takes down the partner board post for ${post.division.name}`,
@@ -162,7 +252,9 @@ export function PartnerBoard({
                 ? `${done.post.poster.displayName} is invited`
                 : done.result.next === "pay-or-done" && done.result.teamComplete
                   ? "Your team is complete"
-                  : "You’re on the team"
+                  : forName
+                    ? `${forName} is on the team`
+                    : "You’re on the team"
             }
             tone="positive"
           >
@@ -176,11 +268,11 @@ export function PartnerBoard({
               {done.result.next === "pay-or-done" &&
               done.result.paymentRequired ? (
                 <Button
-                  href={`/app/checkout/${done.post.event.slug}?division=${done.post.division.id}&team=${done.result.claimToken}`}
+                  href={`/app/checkout/${done.post.event.slug}?division=${done.post.division.id}&team=${done.result.claimToken}${forPersonId ? `&for=${forPersonId}` : ""}`}
                   size="sm"
                   variant="primary"
                 >
-                  Pay for my spot
+                  {forName ? `Pay for ${forName}’s spot` : "Pay for my spot"}
                 </Button>
               ) : null}
               <Button
@@ -220,16 +312,18 @@ export function PartnerBoard({
                   <Chip kind="taxonomy">
                     {post.kind === "team" ? "Registered" : "Free agent"}
                   </Chip>
+                  {post.poster.junior ? (
+                    <Chip kind="identity">Junior</Chip>
+                  ) : null}
                   {post.own ? (
                     <Chip kind="status" tone="info">
-                      Your post
+                      {forName || post.poster.junior
+                        ? "Your junior’s post"
+                        : "Your post"}
                     </Chip>
                   ) : (
-                    <Chip
-                      kind="status"
-                      tone={post.fit.eligible ? "positive" : "neutral"}
-                    >
-                      {post.fit.eligible ? "You fit" : "Not a fit"}
+                    <Chip kind="status" tone={fitChip(post).tone}>
+                      {fitChip(post).label}
                     </Chip>
                   )}
                   <span className="pp-plan__kind">{post.division.name}</span>
@@ -238,7 +332,7 @@ export function PartnerBoard({
                   <Avatar
                     name={post.poster.displayName}
                     size="sm"
-                    src={post.poster.avatarUrl}
+                    src={post.poster.junior ? undefined : post.poster.avatarUrl}
                   />
                   <p className="pp-plan__title">{post.poster.displayName}</p>
                   {post.poster.rating !== undefined ? (
@@ -278,7 +372,38 @@ export function PartnerBoard({
                   </div>
                 </dl>
                 {!post.own && !post.fit.eligible ? (
-                  <p className="td-meta">{post.fit.reasons.join(". ")}.</p>
+                  <p className="td-meta">
+                    {post.fit.reasons.join(". ")}.
+                    {post.fit.canRequest && !post.request
+                      ? ` You can ask to team up${post.fit.needs.includes("guardian") ? "" : `, and ${post.poster.displayName} decides`}.`
+                      : ""}
+                    {post.request?.status === "pending"
+                      ? " You’ve asked. You’ll hear when they answer."
+                      : ""}
+                    {post.request?.status === "declined"
+                      ? " They said no this time. Other players are looking below."
+                      : ""}
+                  </p>
+                ) : null}
+                {post.request?.status === "approved" && !post.own ? (
+                  <p className="td-meta">
+                    Your request was approved. Take the place before
+                    registration closes.
+                  </p>
+                ) : null}
+                {asking === post.id ? (
+                  <Field
+                    hint={`Up to ${NOTE_MAX} characters.`}
+                    label={`A note to ${post.poster.junior ? "their parent or guardian" : post.poster.displayName}`}
+                    optional
+                  >
+                    <Textarea
+                      maxLength={NOTE_MAX}
+                      onChange={(event) => setNote(event.currentTarget.value)}
+                      rows={2}
+                      value={note}
+                    />
+                  </Field>
                 ) : null}
                 <div className="pp-row-actions">
                   {post.own ? (
@@ -289,13 +414,51 @@ export function PartnerBoard({
                     >
                       Take it down
                     </Button>
-                  ) : (
+                  ) : viewerIsJunior ? (
+                    <p className="td-meta">
+                      A parent or guardian teams up for you from their Duna
+                      account.
+                    </p>
+                  ) : post.fit.eligible ? (
                     <Button
-                      disabled={!post.fit.eligible}
                       onClick={() => teamUp(post)}
                       size="sm"
                       variant="primary"
                     >
+                      {post.kind === "team" ? "Take the open place" : "Team up"}
+                    </Button>
+                  ) : post.fit.canRequest && !post.request ? (
+                    asking === post.id ? (
+                      <>
+                        <Button
+                          onClick={() => askToTeamUp(post)}
+                          size="sm"
+                          variant="primary"
+                        >
+                          Send request
+                        </Button>
+                        <Button
+                          onClick={() => setAsking(undefined)}
+                          size="sm"
+                          variant="ghost"
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        onClick={() => {
+                          setNote("");
+                          setAsking(post.id);
+                        }}
+                        size="sm"
+                        variant="secondary"
+                      >
+                        Ask to team up
+                      </Button>
+                    )
+                  ) : (
+                    <Button disabled size="sm" variant="primary">
                       {post.kind === "team" ? "Take the open place" : "Team up"}
                     </Button>
                   )}

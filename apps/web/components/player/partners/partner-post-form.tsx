@@ -5,6 +5,9 @@
  * want in a partner (optional, on top of the division's own rules) and a
  * short note. Registered players post for their team; anyone else posts as
  * a free agent. Saving replaces your earlier post for the same division.
+ * A verified guardian posts for their junior (`forPersonId`): the junior is
+ * shown by first name and last initial, without a photo, and an adult who
+ * wants to partner them must ask the guardian first.
  */
 import { report } from "@duna/observability";
 import {
@@ -34,7 +37,11 @@ export function PartnerPostForm({
   eventTitle,
   eventSlug,
   rules,
+  forPersonId,
+  forName,
 }: {
+  readonly forPersonId?: string;
+  readonly forName?: string;
   readonly divisionId: string;
   readonly divisionName: string;
   readonly eventTitle: string;
@@ -60,7 +67,9 @@ export function PartnerPostForm({
       .run({
         tier: "confirm",
         title: "Post on the partner board?",
-        description: `Players across Duna see your name, your Duna Rating, ${divisionName} at ${eventTitle}, the range you want (${rangeLabel(ratingMinimum, ratingMaximum)})${note.trim() ? " and your note" : ""}. The post ends when you find a partner or registration closes.`,
+        description: forName
+          ? `Players across Duna see ${forName} by first name and last initial (no photo), their Duna Rating, ${divisionName} at ${eventTitle}, the range you want (${rangeLabel(ratingMinimum, ratingMaximum)})${note.trim() ? " and your note" : ""}. Other juniors can team up directly; an adult must ask you first. The post ends when ${forName} has a partner or registration closes.`
+          : `Players across Duna see your name, your Duna Rating, ${divisionName} at ${eventTitle}, the range you want (${rangeLabel(ratingMinimum, ratingMaximum)})${note.trim() ? " and your note" : ""}. The post ends when you find a partner or registration closes. Players outside your range can ask, and you decide.`,
         verb: "Post it",
         cancelLabel: "Keep editing",
         agentConfirm: `Posts on the partner board for ${divisionName}`,
@@ -68,13 +77,16 @@ export function PartnerPostForm({
           unwrap(
             await postForPartnerAction({
               divisionId,
+              ...(forPersonId ? { subjectPersonId: forPersonId } : {}),
               ...(ratingMinimum !== undefined ? { ratingMinimum } : {}),
               ...(ratingMaximum !== undefined ? { ratingMaximum } : {}),
               ...(note.trim() ? { note: note.trim() } : {}),
               idempotencyKey,
             }),
           ),
-        success: "You’re on the partner board",
+        success: forName
+          ? `${forName} is on the partner board`
+          : "You’re on the partner board",
         report: (error) =>
           report(error, { event: "web.partner_board.post_failed" }),
       })
@@ -85,13 +97,22 @@ export function PartnerPostForm({
   if (posted) {
     return (
       <Rise>
-        <Notice title="You’re on the partner board" tone="positive">
-          {posted === "team"
-            ? "A player who fits can take the open place on your team straight away. We’ll tell you when they do. Your team stays pending until every spot is paid."
-            : "A player who fits can register with you as their teammate. You’ll get the team link to accept."}
+        <Notice
+          title={
+            forName
+              ? `${forName} is on the partner board`
+              : "You’re on the partner board"
+          }
+          tone="positive"
+        >
+          {forName
+            ? "Another junior who fits can team up straight away. If an adult asks, you approve or decline them on the partner board, and we tell you either way."
+            : posted === "team"
+              ? "A player who fits can take the open place on your team straight away. We’ll tell you when they do. Your team stays pending until every spot is paid."
+              : "A player who fits can register with you as their teammate. You’ll get the team link to accept."}
           <div className="pp-row-actions">
             <Button
-              href={`/app/partners?event=${encodeURIComponent(eventSlug)}`}
+              href={`/app/partners?event=${encodeURIComponent(eventSlug)}${forPersonId ? `&for=${forPersonId}` : ""}`}
               size="sm"
               variant="primary"
             >
@@ -114,7 +135,9 @@ export function PartnerPostForm({
         <p className="pp-plan__when">{eventTitle}</p>
         {rules ? <p className="pp-plan__where">{rules}</p> : null}
         <p className="td-meta">
-          Your post stays up until you find a partner or registration closes.
+          {forName
+            ? `Posting for ${forName}, as their parent or guardian. The post stays up until ${forName} has a partner or registration closes.`
+            : "Your post stays up until you find a partner or registration closes."}
         </p>
       </Card>
       <section aria-labelledby="pp-range" className="pp-step">
@@ -124,7 +147,7 @@ export function PartnerPostForm({
         <p className="td-meta">
           The division’s age and gender rules always apply. Add a Duna Rating
           range if you want one; leave it empty for anyone who fits the
-          division.
+          division. Players outside the range can ask, and you decide.
         </p>
         <div className="pp-fieldrow">
           <Field

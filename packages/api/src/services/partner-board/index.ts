@@ -16,10 +16,16 @@
  *   team in that division with a place free, by inviting them to it. The
  *   free agent accepts that invitation as usual.
  * - The poster may set a Duna Rating range for their partner. A player
- *   outside it cannot team up from the board.
+ *   outside it asks to team up instead, as with an open match, and the
+ *   poster decides.
+ * - Juniors post and team up through a verified guardian, who acts for them
+ *   (`assertSubjectAuthority`); they are shown by first name and last
+ *   initial, without a photo. A junior's post pairs with juniors: an adult
+ *   (only where the division admits both) asks, and a verified guardian of
+ *   the junior approves before they can team up. A guardian teaming their
+ *   junior up with an adult's post is that approval.
  * - Posts end when the poster closes them, when registration closes, or
- *   when the team has no open place left. Juniors find partners through
- *   their club, not on a public board: posting and joining are for adults.
+ *   when the team has no open place left.
  * - Showcase demo clubs' posts appear on that event's own board only, never
  *   on the Duna-wide board.
  */
@@ -28,7 +34,9 @@ import {
   divisions,
   eventBlueprints,
   eventPartnerPosts,
+  eventPartnerRequests,
   getDatabase,
+  guardianships,
   messages,
   people,
   ratings,
@@ -36,15 +44,18 @@ import {
   sessions,
   teamEntries,
 } from "@duna/db";
-import { evaluateDivisionCriteria } from "@duna/core";
-import { and, eq, inArray, lte, sql } from "drizzle-orm";
+import { evaluateDivisionCriteria, juniorDisplayName } from "@duna/core";
+import { and, eq, inArray, lte, or, sql } from "drizzle-orm";
 import {
   CheckoutError,
   claimTeamEntry,
   updateTeamEntryRoster,
   type TeamClaimSummary,
 } from "../../checkout";
-import { evaluateRegistrationForSession } from "../../commerce";
+import {
+  assertSubjectAuthority,
+  evaluateRegistrationForSession,
+} from "../../commerce";
 import type { ApiActor } from "../../context";
 import { sessionNotInDemoClub } from "../../demo-workspaces";
 import { canonicalPublicWebUrl } from "../../public-web-url";
@@ -86,6 +97,8 @@ export interface PartnerPostView {
   };
   readonly poster: {
     readonly id: string;
+    /** A junior is shown by first name and last initial, with no photo. */
+    readonly junior: boolean;
     readonly displayName: string;
     readonly handle?: string;
     readonly avatarUrl?: string;
@@ -99,10 +112,57 @@ export interface PartnerPostView {
   readonly note?: string;
   readonly expiresAt: string;
   /** Whether the person looking fits the division's rules and the poster's range. */
-  readonly fit: {
-    readonly eligible: boolean;
-    readonly reasons: readonly string[];
+  readonly fit: PartnerFit;
+  /** The looking player's request to team up with this post, if any. */
+  readonly request?: {
+    readonly id: string;
+    readonly status: PartnerRequestStatus;
   };
+}
+
+export type PartnerRequestNeed = "rating" | "guardian";
+export type PartnerRequestStatus =
+  "pending" | "approved" | "declined" | "withdrawn" | "expired";
+
+export interface PartnerFit {
+  /** May team up directly. */
+  readonly eligible: boolean;
+  /** May ask the poster (or the junior's guardian) instead. */
+  readonly canRequest: boolean;
+  /** Why a request is needed. */
+  readonly needs: readonly PartnerRequestNeed[];
+  readonly reasons: readonly string[];
+}
+
+export interface PartnerRequestView {
+  readonly id: string;
+  readonly postId: string;
+  readonly status: PartnerRequestStatus;
+  readonly needs: readonly PartnerRequestNeed[];
+  readonly note?: string;
+  readonly createdAt: string;
+  readonly event: { readonly title: string; readonly slug: string };
+  readonly division: { readonly id: string; readonly name: string };
+  /** The player who would team up. */
+  readonly player: {
+    readonly id: string;
+    readonly junior: boolean;
+    readonly displayName: string;
+    readonly rating?: number;
+  };
+  /** The post's player. */
+  readonly poster: {
+    readonly id: string;
+    readonly junior: boolean;
+    readonly displayName: string;
+  };
+  /** The signed-in person may approve or decline it. */
+  readonly canDecide: boolean;
+}
+
+export interface PartnerJunior {
+  readonly id: string;
+  readonly displayName: string;
 }
 
 export type PartnerPostJoinResult =
@@ -173,37 +233,58 @@ type DivisionSettings = {
   readonly gender?: string;
 };
 
-/** The division's own rules, tightened by the poster's Duna Rating range. */
+/**
+ * The division's own rules, then the poster's Duna Rating range and the
+ * junior pairing rule. A division rule a player fails cannot be asked
+ * around; a rating outside the range, or an adult teaming up with a junior,
+ * can be asked for (`canRequest`). An approved request clears both.
+ */
 export function partnerFit(input: {
   readonly division: DivisionSettings;
   readonly postMinimum?: number | null;
   readonly postMaximum?: number | null;
+  readonly posterIsMinor?: boolean;
   readonly person: {
     readonly rating: number;
     readonly birthDate?: string | null;
     readonly genderCategory?: string | null;
     readonly isMinor: boolean;
   };
+  readonly approved?: boolean;
   readonly asOf: Date;
-}): { readonly eligible: boolean; readonly reasons: readonly string[] } {
+}): PartnerFit {
   const division = evaluateDivisionCriteria({
     criteria: input.division,
     participant: input.person,
     asOf: input.asOf,
   });
-  const reasons = [...division.reasons];
+  if (division.reasons.length) {
+    return {
+      eligible: false,
+      canRequest: false,
+      needs: [],
+      reasons: [...division.reasons],
+    };
+  }
+  const needs: PartnerRequestNeed[] = [];
+  const reasons: string[] = [];
   const outside =
     (input.postMinimum != null && input.person.rating < input.postMinimum) ||
     (input.postMaximum != null && input.person.rating > input.postMaximum);
   if (outside) {
+    needs.push("rating");
     reasons.push(
       `Looking for a partner rated ${formatRange(input.postMinimum, input.postMaximum)}`,
     );
   }
-  if (input.person.isMinor) {
-    reasons.push("Junior players find partners through their club");
+  if (input.posterIsMinor && !input.person.isMinor) {
+    needs.push("guardian");
+    reasons.push("A junior's parent or guardian approves an adult partner");
   }
-  return { eligible: reasons.length === 0, reasons };
+  if (input.approved || needs.length === 0) {
+    return { eligible: true, canRequest: false, needs: [], reasons: [] };
+  }
+  return { eligible: false, canRequest: true, needs, reasons };
 }
 
 async function loadDivisionContext(divisionId: string) {
@@ -311,6 +392,62 @@ export function openPlaces(entry: {
   return Math.max(0, entry.expectedTeamSize - 1 - claimed);
 }
 
+/**
+ * The player an action is for: the signed-in adult, or a junior they are a
+ * verified guardian of. A junior's own account cannot post or team up.
+ */
+async function actingFor(actor: ApiActor, subjectPersonId?: string) {
+  const { person } = await assertSubjectAuthority({
+    actor,
+    subjectPersonId: subjectPersonId ?? actor.personId,
+  });
+  return person;
+}
+
+async function verifiedGuardianIds(minorId: string) {
+  const rows = await getDatabase()
+    .select({ guardianId: guardianships.guardianId })
+    .from(guardianships)
+    .where(
+      and(eq(guardianships.minorId, minorId), eq(guardianships.verified, true)),
+    );
+  return rows.map((row) => row.guardianId);
+}
+
+/** The juniors this person is a verified guardian of. */
+export async function partnerJuniors(
+  actor: ApiActor,
+): Promise<readonly PartnerJunior[]> {
+  if (!process.env.DATABASE_URL) return [];
+  const rows = await getDatabase()
+    .select({ id: people.id, displayName: people.displayName })
+    .from(guardianships)
+    .innerJoin(people, eq(people.id, guardianships.minorId))
+    .where(
+      and(
+        eq(guardianships.guardianId, actor.personId),
+        eq(guardianships.verified, true),
+        eq(people.isMinor, true),
+      ),
+    );
+  return rows;
+}
+
+/** Who decides a request: the poster, or a junior poster's guardians. */
+async function requestDeciders(post: { readonly personId: string }) {
+  const poster = await getDatabase().query.people.findFirst({
+    where: eq(people.id, post.personId),
+  });
+  if (!poster) return [];
+  return poster.isMinor ? await verifiedGuardianIds(poster.id) : [poster.id];
+}
+
+const shownName = (person: {
+  readonly displayName: string;
+  readonly isMinor: boolean;
+}) =>
+  person.isMinor ? juniorDisplayName(person.displayName) : person.displayName;
+
 function validateRange(minimum?: number, maximum?: number) {
   for (const value of [minimum, maximum]) {
     if (
@@ -339,6 +476,8 @@ function validateRange(minimum?: number, maximum?: number) {
 export async function postForPartner(input: {
   readonly actor: ApiActor;
   readonly divisionId: string;
+  /** A junior the signed-in guardian posts for. */
+  readonly subjectPersonId?: string;
   readonly ratingMinimum?: number;
   readonly ratingMaximum?: number;
   readonly note?: string;
@@ -363,16 +502,9 @@ export async function postForPartner(input: {
       "This division is for individual players, so there is no partner to find.",
     );
   }
-  const { person } = await personWithRating(
-    input.actor.personId,
-    context.discipline,
-  );
-  if (person.isMinor) {
-    boardError(
-      "Junior players find partners through their club, not on the public partner board.",
-    );
-  }
-  const entry = await captainEntry(input.actor.personId, input.divisionId);
+  const person = await actingFor(input.actor, input.subjectPersonId);
+  const playerId = person.id;
+  const entry = await captainEntry(playerId, input.divisionId);
   let teamEntryId: string | null = null;
   if (entry) {
     if (entry.status !== "assembling" || openPlaces(entry) === 0) {
@@ -380,7 +512,7 @@ export async function postForPartner(input: {
     }
     teamEntryId = entry.id;
   } else {
-    if (await claimedElsewhere(input.actor.personId, input.divisionId)) {
+    if (await claimedElsewhere(playerId, input.divisionId)) {
       boardError("You're already on a team in this division.");
     }
     // A free agent must be able to enter: the same rules as a teammate.
@@ -388,7 +520,7 @@ export async function postForPartner(input: {
       actor: input.actor,
       sessionId: context.sessionId,
       divisionId: input.divisionId,
-      subjectPersonId: input.actor.personId,
+      subjectPersonId: playerId,
       inviteCodes: [],
       entryRole: "teammate",
       now: input.now,
@@ -400,13 +532,14 @@ export async function postForPartner(input: {
     ratingMinimum: input.ratingMinimum ?? null,
     ratingMaximum: input.ratingMaximum ?? null,
     note,
+    postedByPersonId: input.actor.personId,
     expiresAt: context.deadline,
     updatedAt: input.now,
   };
   const existing = await database.query.eventPartnerPosts.findFirst({
     where: and(
       eq(eventPartnerPosts.divisionId, input.divisionId),
-      eq(eventPartnerPosts.personId, input.actor.personId),
+      eq(eventPartnerPosts.personId, playerId),
       eq(eventPartnerPosts.status, "open"),
     ),
   });
@@ -425,7 +558,7 @@ export async function postForPartner(input: {
             ...values,
             sessionId: context.sessionId,
             divisionId: input.divisionId,
-            personId: input.actor.personId,
+            personId: playerId,
             status: "open",
             createdAt: input.now,
           })
@@ -437,9 +570,11 @@ export async function postForPartner(input: {
     action: existing ? "partner-post.updated" : "partner-post.created",
     entityType: "partner-post",
     entityId: id,
-    reason: teamEntryId
-      ? "A registered player asked for a teammate on the partner board."
-      : "A free agent asked for a partner on the partner board.",
+    reason: `${
+      teamEntryId
+        ? "A registered player asked for a teammate on the partner board."
+        : "A free agent asked for a partner on the partner board."
+    }${playerId === input.actor.personId ? "" : " Posted by a verified guardian for a junior."}`,
     traceId: input.requestId,
     ipAddress: input.ipAddress,
     createdAt: input.now,
@@ -454,17 +589,33 @@ export async function closePartnerPost(input: {
   readonly now: Date;
 }): Promise<{ readonly closed: boolean }> {
   const database = requireDatabase();
+  const post = await database.query.eventPartnerPosts.findFirst({
+    where: eq(eventPartnerPosts.id, input.postId),
+  });
+  if (!post) return { closed: false };
+  // The poster, or a verified guardian of a junior poster.
+  await actingFor(input.actor, post.personId);
   const closed = await database
     .update(eventPartnerPosts)
     .set({ status: "closed", updatedAt: input.now })
     .where(
       and(
         eq(eventPartnerPosts.id, input.postId),
-        eq(eventPartnerPosts.personId, input.actor.personId),
         eq(eventPartnerPosts.status, "open"),
       ),
     )
     .returning({ id: eventPartnerPosts.id });
+  if (closed.length) {
+    await database
+      .update(eventPartnerRequests)
+      .set({ status: "expired", updatedAt: input.now })
+      .where(
+        and(
+          eq(eventPartnerRequests.postId, input.postId),
+          eq(eventPartnerRequests.status, "pending"),
+        ),
+      );
+  }
   if (closed.length) {
     await database.insert(auditLog).values({
       actorPersonId: input.actor.personId,
@@ -502,6 +653,7 @@ type BoardRow = {
   team_size: number;
   settings: DivisionSettings | null;
   display_name: string;
+  poster_is_minor: boolean;
   handle: string | null;
   avatar_url: string | null;
   home_market: string | null;
@@ -518,6 +670,8 @@ const iso = (value: Date | string) => new Date(value).toISOString();
  */
 export async function searchPartnerPosts(input: {
   readonly actor: ApiActor;
+  /** A junior the signed-in guardian is looking for a partner for. */
+  readonly forPersonId?: string;
   readonly query?: string;
   readonly sessionId?: string;
   readonly divisionId?: string;
@@ -528,6 +682,12 @@ export async function searchPartnerPosts(input: {
 }): Promise<readonly PartnerPostView[]> {
   if (!process.env.DATABASE_URL) return [];
   const database = getDatabase();
+  const lookingId =
+    input.forPersonId && input.forPersonId !== input.actor.personId
+      ? (await actingFor(input.actor, input.forPersonId)).id
+      : input.actor.personId;
+  const juniors = input.mine === true ? await partnerJuniors(input.actor) : [];
+  const mineIds = [input.actor.personId, ...juniors.map((junior) => junior.id)];
   const query = input.query?.trim().slice(0, 80) ?? "";
   const nowIso = input.now.toISOString();
   const rows = await database.execute(sql`
@@ -539,7 +699,8 @@ export async function searchPartnerPosts(input: {
       venue.name AS venue_name, venue.locality, venue.administrative_area,
       division.id AS division_id, division.name AS division_name,
       division.discipline, division.team_size, division.settings,
-      poster.display_name, poster.handle, poster.avatar_url, poster.home_market,
+      poster.display_name, poster.is_minor AS poster_is_minor,
+      poster.handle, poster.avatar_url, poster.home_market,
       rating.display AS rating,
       entry.expected_team_size, entry.roster
     FROM event_partner_posts post
@@ -555,7 +716,6 @@ export async function searchPartnerPosts(input: {
       AND session.starts_at > ${nowIso}::timestamptz
       AND session.status IN ('published', 'registration-open')
       AND poster.status = 'active'
-      AND poster.is_minor = false
       AND (post.team_entry_id IS NULL OR entry.status = 'assembling')
       AND (
         post.team_entry_id IS NOT NULL OR NOT EXISTS (
@@ -576,13 +736,21 @@ export async function searchPartnerPosts(input: {
           : sessionNotInDemoClub(sql`post.session_id`)
       }
       AND ${input.divisionId ? sql`post.division_id = ${input.divisionId}::uuid` : sql`true`}
-      AND ${input.mine ? sql`post.person_id = ${input.actor.personId}::uuid` : sql`true`}
+      AND ${
+        input.mine
+          ? sql`post.person_id IN (${sql.join(
+              mineIds.map((id) => sql`${id}::uuid`),
+              sql`, `,
+            )})`
+          : sql`true`
+      }
       AND (
         ${query} = '' OR
         (
           coalesce(session.title, '') || ' ' || coalesce(division.name, '') || ' ' ||
           coalesce(venue.name, '') || ' ' || coalesce(venue.locality, '') || ' ' ||
-          coalesce(poster.display_name, '') || ' ' || coalesce(poster.home_market, '')
+          CASE WHEN poster.is_minor THEN split_part(poster.display_name, ' ', 1)
+            ELSE coalesce(poster.display_name, '') || ' ' || coalesce(poster.home_market, '') END
         ) ILIKE ${`%${query}%`}
       )
     ORDER BY session.starts_at ASC, post.created_at DESC
@@ -590,9 +758,10 @@ export async function searchPartnerPosts(input: {
   `);
   const boardRows = rows.rows as unknown as BoardRow[];
   const disciplines = [...new Set(boardRows.map((row) => row.discipline))];
-  const [viewer, viewerRatings] = await Promise.all([
+  const postIds = boardRows.map((row) => row.id);
+  const [viewer, viewerRatings, viewerRequests] = await Promise.all([
     database.query.people.findFirst({
-      where: eq(people.id, input.actor.personId),
+      where: eq(people.id, lookingId),
     }),
     disciplines.length
       ? database
@@ -600,7 +769,7 @@ export async function searchPartnerPosts(input: {
           .from(ratings)
           .where(
             and(
-              eq(ratings.personId, input.actor.personId),
+              eq(ratings.personId, lookingId),
               inArray(
                 ratings.discipline,
                 disciplines as (typeof ratings.$inferSelect.discipline)[],
@@ -608,7 +777,25 @@ export async function searchPartnerPosts(input: {
             ),
           )
       : Promise.resolve([]),
+    postIds.length
+      ? database
+          .select({
+            id: eventPartnerRequests.id,
+            postId: eventPartnerRequests.postId,
+            status: eventPartnerRequests.status,
+          })
+          .from(eventPartnerRequests)
+          .where(
+            and(
+              eq(eventPartnerRequests.personId, lookingId),
+              inArray(eventPartnerRequests.postId, postIds),
+            ),
+          )
+      : Promise.resolve([]),
   ]);
+  const requestByPost = new Map(
+    viewerRequests.map((row) => [row.postId, row] as const),
+  );
   const viewerRating = new Map(
     viewerRatings.map(
       (row) => [row.discipline as string, row.display] as const,
@@ -616,19 +803,29 @@ export async function searchPartnerPosts(input: {
   );
   const views = boardRows.map((row): PartnerPostView => {
     const settings = row.settings ?? {};
-    const own = row.person_id === input.actor.personId;
-    const fit = own
-      ? { eligible: false, reasons: ["This is your post"] }
+    const own =
+      row.person_id === lookingId ||
+      (input.mine === true && mineIds.includes(row.person_id));
+    const request = requestByPost.get(row.id);
+    const fit: PartnerFit = own
+      ? {
+          eligible: false,
+          canRequest: false,
+          needs: [],
+          reasons: ["This is your post"],
+        }
       : partnerFit({
           division: settings,
           postMinimum: row.rating_minimum,
           postMaximum: row.rating_maximum,
+          posterIsMinor: row.poster_is_minor,
           person: {
             rating: viewerRating.get(row.discipline) ?? 1,
             birthDate: viewer?.birthDate,
             genderCategory: viewer?.genderCategory,
             isMinor: viewer?.isMinor ?? true,
           },
+          approved: request?.status === "approved",
           asOf: new Date(row.starts_at),
         });
     const place = [row.locality, row.administrative_area]
@@ -665,14 +862,22 @@ export async function searchPartnerPosts(input: {
           ? { ratingMaximum: settings.ratingMaximum }
           : {}),
       },
-      poster: {
-        id: row.person_id,
-        displayName: row.display_name,
-        ...(row.handle ? { handle: row.handle } : {}),
-        ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
-        ...(row.home_market ? { homeMarket: row.home_market } : {}),
-        ...(row.rating != null ? { rating: row.rating } : {}),
-      },
+      poster: row.poster_is_minor
+        ? {
+            id: row.person_id,
+            junior: true,
+            displayName: juniorDisplayName(row.display_name),
+            ...(row.rating != null ? { rating: row.rating } : {}),
+          }
+        : {
+            id: row.person_id,
+            junior: false,
+            displayName: row.display_name,
+            ...(row.handle ? { handle: row.handle } : {}),
+            ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
+            ...(row.home_market ? { homeMarket: row.home_market } : {}),
+            ...(row.rating != null ? { rating: row.rating } : {}),
+          },
       openPlaces: row.team_entry_id
         ? openPlaces({
             expectedTeamSize: row.expected_team_size ?? row.team_size,
@@ -688,6 +893,14 @@ export async function searchPartnerPosts(input: {
       ...(row.note ? { note: row.note } : {}),
       expiresAt: iso(row.expires_at),
       fit,
+      ...(request
+        ? {
+            request: {
+              id: request.id,
+              status: request.status as PartnerRequestStatus,
+            },
+          }
+        : {}),
     };
   });
   return input.fitsMe
@@ -695,67 +908,87 @@ export async function searchPartnerPosts(input: {
     : views;
 }
 
-async function notifyPoster(input: {
-  readonly posterId: string;
-  readonly joinerName: string;
-  readonly eventTitle: string;
-  readonly eventSlug: string;
-  readonly divisionName: string;
-  readonly teamComplete: boolean;
-  readonly postId: string;
+/** Email (where we have an address) and an in-app message to each person. */
+async function notifyPeople(input: {
+  readonly personIds: readonly string[];
+  readonly kind: string;
+  readonly subject: string;
+  readonly body: string;
+  readonly idempotencyKey: string;
   readonly organizationId: string | null;
   readonly now: Date;
 }) {
+  if (!input.personIds.length) return;
   const database = getDatabase();
-  const poster = await database.query.people.findFirst({
-    where: eq(people.id, input.posterId),
+  const recipients = await database.query.people.findMany({
+    where: inArray(people.id, [...new Set(input.personIds)]),
   });
-  if (!poster) return;
-  const subject = `${input.joinerName} teamed up with you for ${input.eventTitle}`;
-  const body = `${input.joinerName} found your partner board post and took the open place on your ${input.divisionName} team. ${
-    input.teamComplete
-      ? "Your team is complete."
-      : "Your team stays pending until every teammate has accepted and every spot is paid."
-  } ${canonicalPublicWebUrl(`/events/${input.eventSlug}`)}`;
-  const delivery = poster.email
-    ? await sendTransactionalEmail({
-        organizationId: input.organizationId ?? undefined,
-        personId: poster.id,
-        to: poster.email,
-        subject,
-        text: `Hi ${poster.displayName},\n\n${body}`,
-        idempotencyKey: `partner-post-joined:${input.postId}:${input.joinerName}`,
-      }).catch(() => ({ sent: false, messageId: undefined }))
-    : { sent: false, messageId: undefined };
-  await database.insert(messages).values({
-    id: crypto.randomUUID(),
-    organizationId: input.organizationId,
-    recipientPersonId: poster.id,
-    guardianCopyPersonIds: [],
-    channel: poster.email ? "email" : "in-app",
-    kind: "event-partner-joined",
-    subject,
-    body,
-    status: poster.email ? (delivery.sent ? "sent" : "failed") : "queued",
-    providerMessageId: delivery.messageId,
-    scheduledAt: input.now,
-    sentAt: delivery.sent ? input.now : undefined,
-  });
+  for (const recipient of recipients) {
+    const delivery = recipient.email
+      ? await sendTransactionalEmail({
+          organizationId: input.organizationId ?? undefined,
+          personId: recipient.id,
+          to: recipient.email,
+          subject: input.subject,
+          text: `Hi ${recipient.displayName},\n\n${input.body}`,
+          idempotencyKey: `${input.idempotencyKey}:${recipient.id}`,
+        }).catch(() => ({ sent: false, messageId: undefined }))
+      : { sent: false, messageId: undefined };
+    await database.insert(messages).values({
+      id: crypto.randomUUID(),
+      organizationId: input.organizationId,
+      recipientPersonId: recipient.id,
+      guardianCopyPersonIds: [],
+      channel: recipient.email ? "email" : "in-app",
+      kind: input.kind,
+      subject: input.subject,
+      body: input.body,
+      status: recipient.email ? (delivery.sent ? "sent" : "failed") : "queued",
+      providerMessageId: delivery.messageId,
+      scheduledAt: input.now,
+      sentAt: delivery.sent ? input.now : undefined,
+    });
+  }
 }
 
-/**
- * Team up with a post. A registered team is joined directly (the claim
- * checks the division's rules); a free agent is registered with, or invited
- * to the joiner's own team.
- */
-export async function joinPartnerPost(input: {
+/** The poster, or a junior poster's verified guardians, are told. */
+async function posterRecipients(posterId: string) {
+  const poster = await getDatabase().query.people.findFirst({
+    where: eq(people.id, posterId),
+  });
+  if (!poster) return [];
+  return poster.isMinor ? await verifiedGuardianIds(poster.id) : [poster.id];
+}
+
+async function eventOrganizationId(sessionId: string) {
+  const row = (
+    await getDatabase().execute(sql`
+      SELECT coalesce(program.organization_id, event_type.organization_id, venue.organization_id) AS organization_id
+      FROM sessions session
+      LEFT JOIN programs program ON program.id = session.program_id
+      LEFT JOIN event_types event_type ON event_type.id = session.event_type_id
+      LEFT JOIN venues venue ON venue.id = session.venue_id
+      WHERE session.id = ${sessionId}::uuid
+    `)
+  ).rows[0] as { organization_id: string | null } | undefined;
+  return row?.organization_id ?? null;
+}
+
+type OpenPostContext = {
+  readonly post: typeof eventPartnerPosts.$inferSelect;
+  readonly context: Awaited<ReturnType<typeof loadDivisionContext>>;
+  readonly player: typeof people.$inferSelect;
+  readonly poster: typeof people.$inferSelect;
+  readonly fit: PartnerFit;
+};
+
+/** A post that can still be answered, and how the player fits it. */
+async function openPostFor(input: {
   readonly actor: ApiActor;
   readonly postId: string;
-  readonly applicationOrigin: string;
-  readonly requestId: string;
-  readonly ipAddress?: string;
+  readonly subjectPersonId?: string;
   readonly now: Date;
-}): Promise<PartnerPostJoinResult> {
+}): Promise<OpenPostContext> {
   const database = requireDatabase();
   const post = await database.query.eventPartnerPosts.findFirst({
     where: eq(eventPartnerPosts.id, input.postId),
@@ -767,7 +1000,8 @@ export async function joinPartnerPost(input: {
       "This player has already found a partner or the post has ended.",
     );
   }
-  if (post.personId === input.actor.personId) {
+  const player = await actingFor(input.actor, input.subjectPersonId);
+  if (post.personId === player.id) {
     boardError("This is your own post.");
   }
   const context = await loadDivisionContext(post.divisionId);
@@ -778,47 +1012,71 @@ export async function joinPartnerPost(input: {
   ) {
     boardError("Registration for this event has closed.");
   }
-  const { person, rating } = await personWithRating(
-    input.actor.personId,
-    context.discipline,
-  );
+  const [{ rating }, poster, approved] = await Promise.all([
+    personWithRating(player.id, context.discipline),
+    database.query.people.findFirst({ where: eq(people.id, post.personId) }),
+    database.query.eventPartnerRequests.findFirst({
+      where: and(
+        eq(eventPartnerRequests.postId, post.id),
+        eq(eventPartnerRequests.personId, player.id),
+        eq(eventPartnerRequests.status, "approved"),
+      ),
+    }),
+  ]);
+  if (!poster)
+    boardError("This partner board post was not found.", "EVENT_NOT_FOUND");
   const fit = partnerFit({
     division: (context.settings ?? {}) as DivisionSettings,
     postMinimum: post.ratingMinimum,
     postMaximum: post.ratingMaximum,
+    posterIsMinor: poster.isMinor,
     person: {
       rating,
-      birthDate: person.birthDate,
-      genderCategory: person.genderCategory,
-      isMinor: person.isMinor,
+      birthDate: player.birthDate,
+      genderCategory: player.genderCategory,
+      isMinor: player.isMinor,
     },
+    approved: Boolean(approved),
     asOf: context.startsAt,
   });
+  return { post, context, player, poster, fit };
+}
+
+/**
+ * Team up with a post. A registered team is joined directly (the claim
+ * checks the division's rules); a free agent is registered with, or invited
+ * to the joiner's own team. A guardian teams up for their junior.
+ */
+export async function joinPartnerPost(input: {
+  readonly actor: ApiActor;
+  readonly postId: string;
+  readonly subjectPersonId?: string;
+  readonly applicationOrigin: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<PartnerPostJoinResult> {
+  const database = requireDatabase();
+  const { post, context, player, fit } = await openPostFor(input);
   if (!fit.eligible) {
     boardError(
-      `You can't team up with this post: ${fit.reasons.join(". ")}.`,
+      fit.canRequest
+        ? `Ask to team up instead: ${fit.reasons.join(". ")}.`
+        : `You can't team up with this post: ${fit.reasons.join(". ")}.`,
       "EVENT_NOT_CHECKOUT_ELIGIBLE",
     );
   }
-  const organizationRow = (
-    await database.execute(sql`
-      SELECT coalesce(program.organization_id, event_type.organization_id, venue.organization_id) AS organization_id
-      FROM sessions session
-      LEFT JOIN programs program ON program.id = session.program_id
-      LEFT JOIN event_types event_type ON event_type.id = session.event_type_id
-      LEFT JOIN venues venue ON venue.id = session.venue_id
-      WHERE session.id = ${context.sessionId}::uuid
-    `)
-  ).rows[0] as { organization_id: string | null } | undefined;
-  const organizationId = organizationRow?.organization_id ?? null;
+  const playerId = player.id;
+  const playerName = shownName(player);
+  const organizationId = await eventOrganizationId(context.sessionId);
 
   if (!post.teamEntryId) {
     // A free agent. If the joiner already has a team here with a place
     // free, invite the free agent to it; otherwise register with them.
-    if (await claimedElsewhere(input.actor.personId, post.divisionId)) {
+    if (await claimedElsewhere(playerId, post.divisionId)) {
       boardError("You're already on a team in this division.");
     }
-    const mine = await captainEntry(input.actor.personId, post.divisionId);
+    const mine = await captainEntry(playerId, post.divisionId);
     if (!mine) {
       return {
         next: "register",
@@ -847,7 +1105,10 @@ export async function joinPartnerPost(input: {
           ...(member.inviteTarget ? { inviteTarget: member.inviteTarget } : {}),
           ...(member.displayName ? { displayName: member.displayName } : {}),
         })),
-        { personId: post.personId, displayName: poster?.displayName },
+        {
+          personId: post.personId,
+          displayName: poster ? shownName(poster) : undefined,
+        },
       ],
       applicationOrigin: input.applicationOrigin,
       requestId: input.requestId,
@@ -865,13 +1126,12 @@ export async function joinPartnerPost(input: {
   }
   if (
     entry.roster.some(
-      (member) =>
-        member.personId === input.actor.personId && member.status === "claimed",
+      (member) => member.personId === playerId && member.status === "claimed",
     )
   ) {
     boardError("You're already on this team.");
   }
-  if (await claimedElsewhere(input.actor.personId, post.divisionId)) {
+  if (await claimedElsewhere(playerId, post.divisionId)) {
     boardError("You're already on a team in this division.");
   }
   // The same rules a captain's invitation is checked against, before the
@@ -880,7 +1140,7 @@ export async function joinPartnerPost(input: {
     actor: input.actor,
     sessionId: context.sessionId,
     divisionId: post.divisionId,
-    subjectPersonId: input.actor.personId,
+    subjectPersonId: playerId,
     inviteCodes: [],
     entryRole: "teammate",
     now: input.now,
@@ -895,8 +1155,8 @@ export async function joinPartnerPost(input: {
         roster: [
           ...entry.roster,
           {
-            personId: input.actor.personId,
-            displayName: input.actor.displayName,
+            personId: playerId,
+            displayName: playerName,
             status: "selected",
             deliveryChannel: "in-app",
           },
@@ -908,6 +1168,7 @@ export async function joinPartnerPost(input: {
   const summary: TeamClaimSummary = await claimTeamEntry({
     actor: input.actor,
     claimToken: entry.claimToken,
+    ...(playerId === input.actor.personId ? {} : { subjectPersonId: playerId }),
     requestId: input.requestId,
     ipAddress: input.ipAddress,
     now: input.now,
@@ -921,7 +1182,7 @@ export async function joinPartnerPost(input: {
       .update(eventPartnerPosts)
       .set({
         status: "filled",
-        filledByPersonId: input.actor.personId,
+        filledByPersonId: playerId,
         filledAt: input.now,
         updatedAt: input.now,
       })
@@ -931,6 +1192,15 @@ export async function joinPartnerPost(input: {
           eq(eventPartnerPosts.status, "open"),
         ),
       );
+    await database
+      .update(eventPartnerRequests)
+      .set({ status: "expired", updatedAt: input.now })
+      .where(
+        and(
+          eq(eventPartnerRequests.postId, post.id),
+          eq(eventPartnerRequests.status, "pending"),
+        ),
+      );
   }
   await database.insert(auditLog).values({
     actorPersonId: input.actor.personId,
@@ -938,19 +1208,26 @@ export async function joinPartnerPost(input: {
     action: "partner-post.joined",
     entityType: "partner-post",
     entityId: post.id,
-    reason: "A player took the open place on a team from the partner board.",
+    reason:
+      playerId === input.actor.personId
+        ? "A player took the open place on a team from the partner board."
+        : "A verified guardian took the open place on a team for their junior.",
     traceId: input.requestId,
     ipAddress: input.ipAddress,
     createdAt: input.now,
   });
-  await notifyPoster({
-    posterId: post.personId,
-    joinerName: input.actor.displayName,
-    eventTitle: context.title,
-    eventSlug: context.slug,
-    divisionName: context.divisionName,
-    teamComplete: after?.status === "ready" || after?.status === "confirmed",
-    postId: post.id,
+  const teamComplete =
+    after?.status === "ready" || after?.status === "confirmed";
+  await notifyPeople({
+    personIds: await posterRecipients(post.personId),
+    kind: "event-partner-joined",
+    subject: `${playerName} teamed up for ${context.title}`,
+    body: `${playerName} found the partner board post and took the open place on the ${context.divisionName} team. ${
+      teamComplete
+        ? "The team is complete."
+        : "The team stays pending until every teammate has accepted and every spot is paid."
+    } ${canonicalPublicWebUrl(`/events/${context.slug}`)}`,
+    idempotencyKey: `partner-post-joined:${post.id}:${playerId}`,
     organizationId,
     now: input.now,
   }).catch(() => undefined);
@@ -958,8 +1235,317 @@ export async function joinPartnerPost(input: {
     next: "pay-or-done",
     claimToken: entry.claimToken,
     paymentRequired: summary.paymentRequired,
-    teamComplete: after?.status === "ready" || after?.status === "confirmed",
+    teamComplete,
   };
+}
+
+/**
+ * Ask to team up when joining directly is not allowed: outside the poster's
+ * Duna Rating range, or an adult asking to partner a junior. One request
+ * per player per post.
+ */
+export async function requestPartnerPost(input: {
+  readonly actor: ApiActor;
+  readonly postId: string;
+  readonly subjectPersonId?: string;
+  readonly note?: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<{ readonly id: string; readonly status: PartnerRequestStatus }> {
+  const database = requireDatabase();
+  const { post, context, player, fit } = await openPostFor(input);
+  if (fit.eligible) {
+    boardError(
+      "You fit this post, so you can team up directly.",
+      "EVENT_NOT_CHECKOUT_ELIGIBLE",
+    );
+  }
+  if (!fit.canRequest) {
+    boardError(
+      `You can't team up with this post: ${fit.reasons.join(". ")}.`,
+      "EVENT_NOT_CHECKOUT_ELIGIBLE",
+    );
+  }
+  if (await claimedElsewhere(player.id, post.divisionId)) {
+    boardError("You're already on a team in this division.");
+  }
+  const existing = await database.query.eventPartnerRequests.findFirst({
+    where: and(
+      eq(eventPartnerRequests.postId, post.id),
+      eq(eventPartnerRequests.personId, player.id),
+    ),
+  });
+  if (existing) {
+    boardError(
+      existing.status === "declined"
+        ? "This request was declined, so you can't ask again."
+        : "You've already asked to team up with this post.",
+    );
+  }
+  const note = input.note?.trim().slice(0, PARTNER_POST_NOTE_MAX) || null;
+  const created = await database
+    .insert(eventPartnerRequests)
+    .values({
+      postId: post.id,
+      personId: player.id,
+      requestedByPersonId: input.actor.personId,
+      needs: [...fit.needs],
+      note,
+      status: "pending",
+      createdAt: input.now,
+      updatedAt: input.now,
+    })
+    .onConflictDoNothing()
+    .returning({ id: eventPartnerRequests.id });
+  if (!created[0]) {
+    boardError("You've already asked to team up with this post.");
+  }
+  await database.insert(auditLog).values({
+    actorPersonId: input.actor.personId,
+    actorType: "person",
+    action: "partner-request.created",
+    entityType: "partner-request",
+    entityId: created[0].id,
+    reason: `Asked to team up from the partner board (${fit.needs.join(", ")}).`,
+    traceId: input.requestId,
+    ipAddress: input.ipAddress,
+    createdAt: input.now,
+  });
+  const playerName = shownName(player);
+  const guardianNeeded = fit.needs.includes("guardian");
+  await notifyPeople({
+    personIds: await requestDeciders(post),
+    kind: "event-partner-request",
+    subject: `${playerName} asked to team up for ${context.title}`,
+    body: `${playerName} would like to partner on the ${context.divisionName} team. ${
+      guardianNeeded
+        ? "They are an adult and the post is a junior's, so a parent or guardian decides."
+        : `They are outside the Duna Rating range you asked for (${formatRange(post.ratingMinimum, post.ratingMaximum)}).`
+    }${note ? ` Their note: "${note}"` : ""} Approve or decline on the partner board: ${canonicalPublicWebUrl("/app/partners")}`,
+    idempotencyKey: `partner-request:${created[0].id}`,
+    organizationId: await eventOrganizationId(context.sessionId),
+    now: input.now,
+  }).catch(() => undefined);
+  return { id: created[0].id, status: "pending" };
+}
+
+/** The poster (or a junior poster's verified guardian) approves or declines. */
+export async function decidePartnerRequest(input: {
+  readonly actor: ApiActor;
+  readonly requestId: string;
+  readonly approve: boolean;
+  readonly traceId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}): Promise<{ readonly status: PartnerRequestStatus }> {
+  const database = requireDatabase();
+  const request = await database.query.eventPartnerRequests.findFirst({
+    where: eq(eventPartnerRequests.id, input.requestId),
+  });
+  if (!request) boardError("This request was not found.", "EVENT_NOT_FOUND");
+  const post = await database.query.eventPartnerPosts.findFirst({
+    where: eq(eventPartnerPosts.id, request.postId),
+  });
+  if (!post) boardError("This request was not found.", "EVENT_NOT_FOUND");
+  const deciders = await requestDeciders(post);
+  if (!deciders.includes(input.actor.personId)) {
+    boardError(
+      "Only the player who posted, or a junior's parent or guardian, can decide this request.",
+      "EVENT_NOT_CHECKOUT_ELIGIBLE",
+    );
+  }
+  if (
+    input.approve &&
+    (post.status !== "open" || post.expiresAt <= input.now)
+  ) {
+    boardError("This post has ended, so the request can't be approved.");
+  }
+  const status = input.approve ? "approved" : "declined";
+  const moved = await database
+    .update(eventPartnerRequests)
+    .set({
+      status,
+      decidedByPersonId: input.actor.personId,
+      decidedAt: input.now,
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(eventPartnerRequests.id, request.id),
+        eq(eventPartnerRequests.status, "pending"),
+      ),
+    )
+    .returning({ id: eventPartnerRequests.id });
+  if (!moved.length) {
+    boardError("This request has already been decided or withdrawn.");
+  }
+  await database.insert(auditLog).values({
+    actorPersonId: input.actor.personId,
+    actorType: "person",
+    action: `partner-request.${status}`,
+    entityType: "partner-request",
+    entityId: request.id,
+    reason: request.needs.includes("guardian")
+      ? `A junior's verified guardian ${status} an adult partner.`
+      : `The poster ${status} a request from outside their Duna Rating range.`,
+    traceId: input.traceId,
+    ipAddress: input.ipAddress,
+    createdAt: input.now,
+  });
+  const context = await loadDivisionContext(post.divisionId);
+  await notifyPeople({
+    personIds: [request.requestedByPersonId],
+    kind: "event-partner-request-decided",
+    subject: input.approve
+      ? `You can team up for ${context.title}`
+      : `Your partner request for ${context.title}`,
+    body: input.approve
+      ? `Your request to partner on the ${context.divisionName} team was approved. Take the place from the partner board before registration closes: ${canonicalPublicWebUrl("/app/partners")}`
+      : `Your request to partner on the ${context.divisionName} team was declined. There are other players looking on the partner board: ${canonicalPublicWebUrl("/app/partners")}`,
+    idempotencyKey: `partner-request-decided:${request.id}`,
+    organizationId: await eventOrganizationId(context.sessionId),
+    now: input.now,
+  }).catch(() => undefined);
+  return { status };
+}
+
+/** The player (or the guardian who asked) withdraws a pending request. */
+export async function withdrawPartnerRequest(input: {
+  readonly actor: ApiActor;
+  readonly requestId: string;
+  readonly now: Date;
+}): Promise<{ readonly withdrawn: boolean }> {
+  const database = requireDatabase();
+  const moved = await database
+    .update(eventPartnerRequests)
+    .set({ status: "withdrawn", updatedAt: input.now })
+    .where(
+      and(
+        eq(eventPartnerRequests.id, input.requestId),
+        eq(eventPartnerRequests.status, "pending"),
+        or(
+          eq(eventPartnerRequests.requestedByPersonId, input.actor.personId),
+          eq(eventPartnerRequests.personId, input.actor.personId),
+        ),
+      ),
+    )
+    .returning({ id: eventPartnerRequests.id });
+  return { withdrawn: moved.length > 0 };
+}
+
+/**
+ * Requests on the signed-in person's posts (and their juniors'), and the
+ * requests they made. Juniors are shown by first name and last initial.
+ */
+export async function listPartnerRequests(input: {
+  readonly actor: ApiActor;
+  readonly now: Date;
+}): Promise<{
+  readonly incoming: readonly PartnerRequestView[];
+  readonly outgoing: readonly PartnerRequestView[];
+}> {
+  if (!process.env.DATABASE_URL) return { incoming: [], outgoing: [] };
+  const database = getDatabase();
+  const juniors = await partnerJuniors(input.actor);
+  const mine = [input.actor.personId, ...juniors.map((junior) => junior.id)];
+  const rows = await database.execute(sql`
+    SELECT
+      request.id, request.post_id, request.status, request.needs, request.note,
+      request.created_at, request.requested_by_person_id,
+      post.person_id AS poster_id, post.division_id,
+      session.title, session.slug, division.name AS division_name,
+      player.id AS player_id, player.display_name AS player_name,
+      player.is_minor AS player_is_minor,
+      poster.display_name AS poster_name, poster.is_minor AS poster_is_minor,
+      rating.display AS player_rating
+    FROM event_partner_requests request
+    JOIN event_partner_posts post ON post.id = request.post_id
+    JOIN sessions session ON session.id = post.session_id
+    JOIN divisions division ON division.id = post.division_id
+    JOIN people player ON player.id = request.person_id
+    JOIN people poster ON poster.id = post.person_id
+    LEFT JOIN ratings rating
+      ON rating.person_id = request.person_id AND rating.discipline = division.discipline
+    WHERE (
+      post.person_id IN (${sql.join(
+        mine.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})
+      OR request.person_id IN (${sql.join(
+        mine.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})
+      OR request.requested_by_person_id = ${input.actor.personId}::uuid
+    )
+      AND session.starts_at > ${input.now.toISOString()}::timestamptz
+    ORDER BY request.created_at DESC
+    LIMIT 50
+  `);
+  type Row = {
+    id: string;
+    post_id: string;
+    status: PartnerRequestStatus;
+    needs: PartnerRequestNeed[] | string;
+    note: string | null;
+    created_at: Date | string;
+    requested_by_person_id: string;
+    poster_id: string;
+    division_id: string;
+    title: string;
+    slug: string;
+    division_name: string;
+    player_id: string;
+    player_name: string;
+    player_is_minor: boolean;
+    poster_name: string;
+    poster_is_minor: boolean;
+    player_rating: number | null;
+  };
+  const incoming: PartnerRequestView[] = [];
+  const outgoing: PartnerRequestView[] = [];
+  for (const row of rows.rows as unknown as Row[]) {
+    const needs = (
+      Array.isArray(row.needs)
+        ? row.needs
+        : String(row.needs).replace(/[{}]/g, "").split(",").filter(Boolean)
+    ) as PartnerRequestNeed[];
+    const onMyPost = mine.includes(row.poster_id);
+    const canDecide =
+      row.status === "pending" &&
+      (row.poster_is_minor
+        ? juniors.some((junior) => junior.id === row.poster_id)
+        : row.poster_id === input.actor.personId);
+    const view: PartnerRequestView = {
+      id: row.id,
+      postId: row.post_id,
+      status: row.status,
+      needs,
+      ...(row.note ? { note: row.note } : {}),
+      createdAt: iso(row.created_at),
+      event: { title: row.title, slug: row.slug },
+      division: { id: row.division_id, name: row.division_name },
+      player: {
+        id: row.player_id,
+        junior: row.player_is_minor,
+        displayName: row.player_is_minor
+          ? juniorDisplayName(row.player_name)
+          : row.player_name,
+        ...(row.player_rating != null ? { rating: row.player_rating } : {}),
+      },
+      poster: {
+        id: row.poster_id,
+        junior: row.poster_is_minor,
+        displayName: row.poster_is_minor
+          ? juniorDisplayName(row.poster_name)
+          : row.poster_name,
+      },
+      canDecide,
+    };
+    if (onMyPost) incoming.push(view);
+    else outgoing.push(view);
+  }
+  return { incoming, outgoing };
 }
 
 /**
@@ -1002,6 +1588,14 @@ export async function sweepPartnerPosts(input: { readonly now: Date }) {
       ))
     )
     RETURNING post.id
+  `);
+  await database.execute(sql`
+    UPDATE event_partner_requests request
+    SET status = 'expired', updated_at = ${input.now.toISOString()}::timestamptz
+    WHERE request.status = 'pending' AND EXISTS (
+      SELECT 1 FROM event_partner_posts post
+      WHERE post.id = request.post_id AND post.status <> 'open'
+    )
   `);
   return { expired: expired.length, filled: filled.rows.length };
 }

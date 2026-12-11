@@ -2,12 +2,17 @@
 
 /**
  * The partner board's writes: post (or update) "looking for a partner",
- * take a post down, and team up with someone's post. Each one runs after a
- * confirmation in the page.
+ * take a post down, team up with someone's post, ask to team up (outside a
+ * Duna Rating range, or an adult with a junior), and approve, decline or
+ * withdraw a request. A guardian acts for their junior with
+ * `subjectPersonId`. Each one runs after a confirmation in the page.
  */
 import { headers } from "next/headers";
 import type { ActionResult } from "@/components/player/action-result";
-import type { PartnerPostJoin } from "@/components/player/api-types";
+import type {
+  PartnerPostJoin,
+  PartnerRequestStatus,
+} from "@/components/player/api-types";
 import { runAction } from "@/components/player/server-action";
 import { getServerCaller } from "@/lib/api";
 
@@ -22,6 +27,7 @@ function applicationOrigin(headersValue: Headers): string {
 
 export async function postForPartnerAction(input: {
   readonly divisionId: string;
+  readonly subjectPersonId?: string;
   readonly ratingMinimum?: number;
   readonly ratingMaximum?: number;
   readonly note?: string;
@@ -47,6 +53,7 @@ export async function closePartnerPostAction(input: {
 
 export async function joinPartnerPostAction(input: {
   readonly postId: string;
+  readonly subjectPersonId?: string;
   readonly idempotencyKey: string;
 }): Promise<ActionResult<PartnerPostJoin>> {
   return runAction("web.partner_board.join_failed", async () => {
@@ -54,9 +61,47 @@ export async function joinPartnerPostAction(input: {
     const caller = await getServerCaller();
     return caller.player.joinPartnerPost({
       postId: input.postId,
+      ...(input.subjectPersonId
+        ? { subjectPersonId: input.subjectPersonId }
+        : {}),
       confirmed: true,
       applicationOrigin: origin,
       idempotencyKey: input.idempotencyKey,
     });
+  });
+}
+
+export async function requestPartnerPostAction(input: {
+  readonly postId: string;
+  readonly subjectPersonId?: string;
+  readonly note?: string;
+  readonly idempotencyKey: string;
+}): Promise<
+  ActionResult<{ readonly id: string; readonly status: PartnerRequestStatus }>
+> {
+  return runAction("web.partner_board.request_failed", async () => {
+    const caller = await getServerCaller();
+    return caller.player.requestPartnerPost(input);
+  });
+}
+
+export async function decidePartnerRequestAction(input: {
+  readonly requestId: string;
+  readonly approve: boolean;
+  readonly idempotencyKey: string;
+}): Promise<ActionResult<{ readonly status: PartnerRequestStatus }>> {
+  return runAction("web.partner_board.decide_failed", async () => {
+    const caller = await getServerCaller();
+    return caller.player.decidePartnerRequest({ ...input, confirmed: true });
+  });
+}
+
+export async function withdrawPartnerRequestAction(input: {
+  readonly requestId: string;
+  readonly idempotencyKey: string;
+}): Promise<ActionResult<{ readonly withdrawn: boolean }>> {
+  return runAction("web.partner_board.withdraw_failed", async () => {
+    const caller = await getServerCaller();
+    return caller.player.withdrawPartnerRequest(input);
   });
 }

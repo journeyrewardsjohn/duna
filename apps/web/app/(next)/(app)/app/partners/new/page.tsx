@@ -13,7 +13,12 @@ export const metadata: Metadata = {
 };
 
 type Props = {
-  readonly searchParams: Promise<{ event?: string; division?: string }>;
+  readonly searchParams: Promise<{
+    event?: string;
+    division?: string;
+    /** A junior the signed-in guardian posts for. */
+    for?: string;
+  }>;
 };
 
 const GENDER: Record<string, string> = {
@@ -33,10 +38,12 @@ export default async function PartnerPostPage({ searchParams }: Props) {
   const loaded = await settleServerRead(async () => {
     if (!query.event) return null;
     const caller = await getServerCaller();
-    return (
-      caller.public.eventBySlug({ slug: query.event }).catch(() => undefined) ??
-      null
-    );
+    const [event, context] = await Promise.all([
+      caller.public.eventBySlug({ slug: query.event }).catch(() => undefined),
+      query.for ? caller.player.partnerBoardContext() : undefined,
+    ]);
+    const junior = context?.juniors.find((item) => item.id === query.for);
+    return event ? { event, junior } : null;
   }, "web.partner_board.post_read_failed");
   const head = (
     <header className="pp-head">
@@ -61,7 +68,8 @@ export default async function PartnerPostPage({ searchParams }: Props) {
       </div>
     );
   }
-  const event = loaded.value;
+  const event = loaded.value?.event;
+  const junior = loaded.value?.junior;
   const division = event?.divisions?.find((item) => item.id === query.division);
   if (!event || !division) {
     return (
@@ -102,6 +110,8 @@ export default async function PartnerPostPage({ searchParams }: Props) {
       {head}
       <PartnerPostForm
         divisionId={division.id}
+        forName={junior?.displayName.split(/\s+/)[0]}
+        forPersonId={junior?.id}
         divisionName={division.name}
         eventSlug={event.slug}
         eventTitle={event.title}

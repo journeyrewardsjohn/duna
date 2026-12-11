@@ -197,6 +197,7 @@ export function CheckoutPanel({
   initialTicketQuantity,
   initialTeamClaimToken,
   initialTeammate,
+  initialParticipantId,
   initialCheckoutSessionId,
   initialNotice,
   isDunaPlus,
@@ -213,6 +214,8 @@ export function CheckoutPanel({
   readonly initialTeamClaimToken?: string;
   /** A partner board free agent to put in the first teammate place. */
   readonly initialTeammate?: PersonSummary;
+  /** The participant to start with (a guardian's junior, from the partner board). */
+  readonly initialParticipantId?: string;
   readonly initialCheckoutSessionId?: string;
   readonly initialNotice?: string;
   readonly isDunaPlus: boolean;
@@ -249,6 +252,10 @@ export function CheckoutPanel({
   const [showDivisionChoices, setShowDivisionChoices] =
     useState(!initialDivisionId);
   const firstAvailableParticipant =
+    participants.find(
+      (participant) =>
+        participant.available && participant.person.id === initialParticipantId,
+    ) ??
     participants.find((participant) => participant.available) ??
     participants[0];
   const [selectedParticipantId, setSelectedParticipantId] = useState(

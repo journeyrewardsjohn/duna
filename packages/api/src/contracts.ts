@@ -7970,6 +7970,7 @@ export const partnerPostSchema = z.object({
   }),
   poster: z.object({
     id: z.string().uuid(),
+    junior: z.boolean(),
     displayName: z.string(),
     handle: z.string().optional(),
     avatarUrl: z.string().optional(),
@@ -7983,8 +7984,63 @@ export const partnerPostSchema = z.object({
   expiresAt: z.string(),
   fit: z.object({
     eligible: z.boolean(),
+    canRequest: z.boolean(),
+    needs: z.array(z.enum(["rating", "guardian"])).readonly(),
     reasons: z.array(z.string()).readonly(),
   }),
+  request: z
+    .object({
+      id: z.string().uuid(),
+      status: z.enum([
+        "pending",
+        "approved",
+        "declined",
+        "withdrawn",
+        "expired",
+      ]),
+    })
+    .optional(),
+});
+
+export const partnerRequestStatusSchema = z.enum([
+  "pending",
+  "approved",
+  "declined",
+  "withdrawn",
+  "expired",
+]);
+
+export const partnerRequestSchema = z.object({
+  id: z.string().uuid(),
+  postId: z.string().uuid(),
+  status: partnerRequestStatusSchema,
+  needs: z.array(z.enum(["rating", "guardian"])).readonly(),
+  note: z.string().optional(),
+  createdAt: z.string(),
+  event: z.object({ title: z.string(), slug: z.string() }),
+  division: z.object({ id: z.string().uuid(), name: z.string() }),
+  player: z.object({
+    id: z.string().uuid(),
+    junior: z.boolean(),
+    displayName: z.string(),
+    rating: z.number().optional(),
+  }),
+  poster: z.object({
+    id: z.string().uuid(),
+    junior: z.boolean(),
+    displayName: z.string(),
+  }),
+  canDecide: z.boolean(),
+});
+
+export const partnerBoardContextSchema = z.object({
+  /** The signed-in person is a junior: a guardian acts for them. */
+  viewerIsJunior: z.boolean(),
+  juniors: z
+    .array(z.object({ id: z.string().uuid(), displayName: z.string() }))
+    .readonly(),
+  incoming: z.array(partnerRequestSchema).readonly(),
+  outgoing: z.array(partnerRequestSchema).readonly(),
 });
 
 export const partnerPostJoinResultSchema = z.discriminatedUnion("next", [

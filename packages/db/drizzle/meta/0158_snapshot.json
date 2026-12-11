@@ -1,5 +1,5 @@
 {
-  "id": "5b9dfcdf-fbdf-41f5-bb80-bcff454089e9",
+  "id": "0fc7cc4d-6ee3-4ed9-8d2e-69382f4016fd",
   "prevId": "1d76956c-eb56-485c-ab27-65dab4cc62c5",
   "version": "7",
   "dialect": "postgresql",
@@ -70986,6 +70986,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "posted_by_person_id": {
+          "name": "posted_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "team_entry_id": {
           "name": "team_entry_id",
           "type": "uuid",
@@ -71138,6 +71144,15 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
+        "event_partner_posts_posted_by_person_id_people_id_fk": {
+          "name": "event_partner_posts_posted_by_person_id_people_id_fk",
+          "tableFrom": "event_partner_posts",
+          "tableTo": "people",
+          "columnsFrom": ["posted_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "event_partner_posts_team_entry_id_team_entries_id_fk": {
           "name": "event_partner_posts_team_entry_id_team_entries_id_fk",
           "tableFrom": "event_partner_posts",
@@ -71168,6 +71183,174 @@
         "event_partner_post_range_valid": {
           "name": "event_partner_post_range_valid",
           "value": "\"event_partner_posts\".\"rating_minimum\" IS NULL OR \"event_partner_posts\".\"rating_maximum\" IS NULL OR \"event_partner_posts\".\"rating_minimum\" <= \"event_partner_posts\".\"rating_maximum\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.event_partner_requests": {
+      "name": "event_partner_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "post_id": {
+          "name": "post_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_by_person_id": {
+          "name": "requested_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "needs": {
+          "name": "needs",
+          "type": "varchar(16)[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "varchar(140)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "decided_by_person_id": {
+          "name": "decided_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_partner_request_unique": {
+          "name": "event_partner_request_unique",
+          "columns": [
+            {
+              "expression": "post_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_partner_request_post_idx": {
+          "name": "event_partner_request_post_idx",
+          "columns": [
+            {
+              "expression": "post_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_partner_requests_post_id_event_partner_posts_id_fk": {
+          "name": "event_partner_requests_post_id_event_partner_posts_id_fk",
+          "tableFrom": "event_partner_requests",
+          "tableTo": "event_partner_posts",
+          "columnsFrom": ["post_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "event_partner_requests_person_id_people_id_fk": {
+          "name": "event_partner_requests_person_id_people_id_fk",
+          "tableFrom": "event_partner_requests",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "event_partner_requests_requested_by_person_id_people_id_fk": {
+          "name": "event_partner_requests_requested_by_person_id_people_id_fk",
+          "tableFrom": "event_partner_requests",
+          "tableTo": "people",
+          "columnsFrom": ["requested_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "event_partner_requests_decided_by_person_id_people_id_fk": {
+          "name": "event_partner_requests_decided_by_person_id_people_id_fk",
+          "tableFrom": "event_partner_requests",
+          "tableTo": "people",
+          "columnsFrom": ["decided_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "event_partner_request_status_valid": {
+          "name": "event_partner_request_status_valid",
+          "value": "\"event_partner_requests\".\"status\" IN ('pending', 'approved', 'declined', 'withdrawn', 'expired')"
         }
       },
       "isRLSEnabled": false
