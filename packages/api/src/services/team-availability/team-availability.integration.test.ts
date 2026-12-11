@@ -115,6 +115,10 @@ beforeEach(async () => {
         '2026-12-10T17:00:00.000Z', '2026-12-10T18:00:00.000Z', 'UTC', 'published', 8);
     INSERT INTO training_events (id, organization_id, kind, title, starts_at, ends_at, timezone, coach_person_id)
       VALUES ('${ids.event}', '${academy.org}', 'practice', 'Friday juniors', '2026-12-11T16:00:00.000Z', '2026-12-11T17:30:00.000Z', 'UTC', '${academy.coach}');
+    -- Legacy hours take effect from the profile's creation date: pin it to
+    -- the test clock, not the day the suite runs.
+    UPDATE organization_staff_profiles SET created_at = '${now.toISOString()}'
+      WHERE organization_id = '${academy.org}';
   `);
 });
 
