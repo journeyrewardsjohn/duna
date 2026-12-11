@@ -25,8 +25,13 @@ export default async function TeamClaimPage({
   const [{ token }, session] = await Promise.all([params, getAppSession()]);
   const loaded = await settleServerRead(async () => {
     const caller = await getServerCaller();
+    const juniors = await caller.player
+      .partnerBoardContext()
+      .then((context) => context.juniors)
+      .catch(() => []);
     return caller.player
       .teamClaim({ claimToken: token })
+      .then((claim) => (claim ? { claim, juniors } : null))
       .catch((error: unknown) => {
         const code = (error as { code?: unknown })?.code;
         if (
@@ -52,7 +57,14 @@ export default async function TeamClaimPage({
       </div>
     );
   }
-  const claim = loaded.value;
+  const claim = loaded.value?.claim;
+  // A guardian opening their junior's invitation accepts it for them.
+  const junior = loaded.value?.juniors.find((item) =>
+    claim?.roster.some(
+      (member) => member.personId === item.id && member.status !== "claimed",
+    ),
+  );
+  const juniorFirst = junior?.displayName.split(/\s+/)[0];
   if (!claim) {
     return (
       <div className="pp pp--narrow">
@@ -82,7 +94,9 @@ export default async function TeamClaimPage({
           <h1 className="td-display pp-title">
             {claim.alreadyClaimed
               ? "You’re on the team"
-              : `${claim.captainName} saved you a place`}
+              : juniorFirst
+                ? `${claim.captainName} saved ${juniorFirst} a place`
+                : `${claim.captainName} saved you a place`}
           </h1>
           <p className="td-lead">
             {claim.divisionName} at {claim.eventTitle}. Claiming adds your Duna
@@ -90,7 +104,15 @@ export default async function TeamClaimPage({
           </p>
         </div>
       </header>
-      <TeamClaimView claim={claim} claimToken={token} />
+      <TeamClaimView
+        claim={claim}
+        claimToken={token}
+        junior={
+          junior && juniorFirst
+            ? { id: junior.id, firstName: juniorFirst }
+            : undefined
+        }
+      />
     </div>
   );
 }
