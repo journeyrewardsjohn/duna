@@ -196,6 +196,8 @@ export function CheckoutPanel({
   initialTicketTypeId,
   initialTicketQuantity,
   initialTeamClaimToken,
+  initialTeammate,
+  initialParticipantId,
   initialCheckoutSessionId,
   initialNotice,
   isDunaPlus,
@@ -210,6 +212,10 @@ export function CheckoutPanel({
   readonly initialTicketTypeId?: string;
   readonly initialTicketQuantity?: number;
   readonly initialTeamClaimToken?: string;
+  /** A partner board free agent to put in the first teammate place. */
+  readonly initialTeammate?: PersonSummary;
+  /** The participant to start with (a guardian's junior, from the partner board). */
+  readonly initialParticipantId?: string;
   readonly initialCheckoutSessionId?: string;
   readonly initialNotice?: string;
   readonly isDunaPlus: boolean;
@@ -246,6 +252,10 @@ export function CheckoutPanel({
   const [showDivisionChoices, setShowDivisionChoices] =
     useState(!initialDivisionId);
   const firstAvailableParticipant =
+    participants.find(
+      (participant) =>
+        participant.available && participant.person.id === initialParticipantId,
+    ) ??
     participants.find((participant) => participant.available) ??
     participants[0];
   const [selectedParticipantId, setSelectedParticipantId] = useState(
@@ -264,6 +274,9 @@ export function CheckoutPanel({
         index,
         mode: "duna" as const,
         inviteTarget: "",
+        ...(index === 0 && initialTeammate
+          ? { personId: initialTeammate.id, person: initialTeammate }
+          : {}),
       }),
     );
   });
@@ -1206,6 +1219,15 @@ export function CheckoutPanel({
                 <p aria-live="polite" className="ck-copy">
                   {searchingTeammates ? "Searching…" : ""}
                 </p>
+                <div className="ck-copy">
+                  <Button
+                    href={`/app/partners?event=${encodeURIComponent(event.slug)}`}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    No partner yet? Find one on the partner board
+                  </Button>
+                </div>
                 <ul className="ck-rows">
                   {suggestedPlayers.map((candidate) => {
                     const metadata = searchMetadata.get(candidate.id);

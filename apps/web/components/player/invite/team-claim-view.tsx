@@ -55,9 +55,12 @@ interface Draft {
 export function TeamClaimView({
   claim: initial,
   claimToken,
+  junior,
 }: {
   readonly claim: TeamClaim;
   readonly claimToken: string;
+  /** The signed-in guardian's junior who holds a place on this team. */
+  readonly junior?: { readonly id: string; readonly firstName: string };
 }) {
   const confirm = useConfirm();
   const [claim, setClaim] = useState(initial);
@@ -94,13 +97,25 @@ export function TeamClaimView({
     void confirm
       .run({
         tier: "confirm",
-        title: `Join ${claim.captainName}’s team?`,
-        description: `${claim.divisionName} at ${claim.eventTitle}, ${when}. Your Duna profile is added to the roster. It doesn’t sign a waiver or charge anything.`,
-        verb: "Claim my place",
+        title: junior
+          ? `Put ${junior.firstName} on ${claim.captainName}’s team?`
+          : `Join ${claim.captainName}’s team?`,
+        description: junior
+          ? `${claim.divisionName} at ${claim.eventTitle}, ${when}. As ${junior.firstName}’s parent or guardian, you approve ${claim.captainName} as their partner, and ${junior.firstName}’s Duna profile is added to the roster. It doesn’t sign a waiver or charge anything.`
+          : `${claim.divisionName} at ${claim.eventTitle}, ${when}. Your Duna profile is added to the roster. It doesn’t sign a waiver or charge anything.`,
+        verb: junior ? `Accept for ${junior.firstName}` : "Claim my place",
         cancelLabel: "Not now",
-        agentConfirm: `Joins ${claim.captainName}'s team in ${claim.divisionName}`,
+        agentConfirm: junior
+          ? `Accepts a place on ${claim.captainName}'s team for their junior`
+          : `Joins ${claim.captainName}'s team in ${claim.divisionName}`,
         perform: async ({ idempotencyKey }) =>
-          unwrap(await claimTeamAction({ claimToken, idempotencyKey })),
+          unwrap(
+            await claimTeamAction({
+              claimToken,
+              ...(junior ? { subjectPersonId: junior.id } : {}),
+              idempotencyKey,
+            }),
+          ),
         success: (result) => result.message,
         report: (error) =>
           report(error, { event: "web.team_claim.claim_failed" }),
@@ -241,11 +256,13 @@ export function TeamClaimView({
             <div className="pp-row-actions">
               {paymentRequired ? (
                 <Button
-                  href={`/app/checkout/${claim.eventSlug}?division=${claim.divisionId}&team=${claimToken}`}
+                  href={`/app/checkout/${claim.eventSlug}?division=${claim.divisionId}&team=${claimToken}${junior ? `&for=${junior.id}` : ""}`}
                   size="sm"
                   variant="primary"
                 >
-                  Pay for my entry
+                  {junior
+                    ? `Pay for ${junior.firstName}’s entry`
+                    : "Pay for my entry"}
                 </Button>
               ) : null}
               <Button
@@ -263,7 +280,11 @@ export function TeamClaimView({
           <Checkbox
             checked={agreed}
             description="It doesn’t sign a waiver or charge anything."
-            label="Join this team with my Duna profile"
+            label={
+              junior
+                ? `Join this team with ${junior.firstName}’s Duna profile`
+                : "Join this team with my Duna profile"
+            }
             onCheckedChange={(checked) => setAgreed(checked === true)}
           />
           <div className="pp-submit">
@@ -273,7 +294,7 @@ export function TeamClaimView({
               size="lg"
               variant="primary"
             >
-              Claim my place
+              {junior ? `Accept for ${junior.firstName}` : "Claim my place"}
             </Button>
           </div>
         </div>
@@ -348,10 +369,18 @@ export function TeamClaimView({
               </div>
             </div>
           ) : null}
-          <div>
+          <div className="pp-row-actions">
             <Button onClick={saveRoster} variant="secondary">
               Save roster
             </Button>
+            {claim.claimedPlayers < claim.expectedTeamSize ? (
+              <Button
+                href={`/app/partners/new?event=${encodeURIComponent(claim.eventSlug)}&division=${claim.divisionId}`}
+                variant="ghost"
+              >
+                No partner yet? Use the partner board
+              </Button>
+            ) : null}
           </div>
         </section>
       ) : null}

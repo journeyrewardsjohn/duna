@@ -43,6 +43,8 @@ export async function updateTeamRosterAction(input: {
 
 export async function claimTeamAction(input: {
   readonly claimToken: string;
+  /** A junior the signed-in verified guardian accepts the place for. */
+  readonly subjectPersonId?: string;
   readonly idempotencyKey: string;
 }): Promise<
   ActionResult<{
@@ -54,6 +56,9 @@ export async function claimTeamAction(input: {
     const caller = await getServerCaller();
     const result = await caller.player.claimTeamEntry({
       claimToken: input.claimToken,
+      ...(input.subjectPersonId
+        ? { subjectPersonId: input.subjectPersonId }
+        : {}),
       confirmed: true,
       idempotencyKey: input.idempotencyKey,
     });
@@ -61,7 +66,9 @@ export async function claimTeamAction(input: {
       message:
         result.status === "ready"
           ? "The whole team is in."
-          : "Your place on the team is claimed.",
+          : input.subjectPersonId
+            ? "The place on the team is claimed."
+            : "Your place on the team is claimed.",
       paymentRequired: result.paymentRequired,
     };
   });

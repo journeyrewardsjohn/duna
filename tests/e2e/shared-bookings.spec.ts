@@ -397,11 +397,12 @@ test.describe("HQ", () => {
     page,
   }) => {
     await signIn(page, "club-owner");
-    await page.goto(hq(`/schedule?date=${placeDate(1)}&view=agenda`));
-    await page
-      .getByRole("button", { name: /Court hire/ })
-      .first()
-      .click();
+    // Opened by its address: late in the evening today's walk-in court
+    // hire runs past midnight and would be the first "Court hire" listed.
+    const day = placeDate(1);
+    await page.goto(
+      hq(`/schedule?date=${day}&view=agenda&open=demo:demo-${day}-hire`),
+    );
     const split = page
       .getByRole("dialog", { name: "Court hire" })
       .getByTestId("booking-split");
@@ -667,8 +668,11 @@ test.describe(BOTH_WIDTHS, () => {
     await expect(quote).toContainText("$18.00");
     await expect(quote).toContainText("Players needed");
     await expect(quote).toContainText("Cancels itself, if not full, at");
+    // Half a match holds a court only until the half-hold time before play;
+    // the slot the sheet offers can be closer than that depending on the
+    // time of day the suite runs, and then it takes one short of full.
     await expect(step.getByTestId("open-match-line")).toHaveText(
-      /^No court held yet\. 2 more players to hold one\.$/,
+      /^No court held yet\. [23] more players to hold one\.$/,
     );
     await expect(step).toContainText(
       "When is the court held, and when is it released?",
@@ -798,11 +802,12 @@ test.describe(BOTH_WIDTHS, () => {
       "HQ's desk flow is a desktop surface",
     );
     await signIn(page, "club-owner");
-    await page.goto(hq(`/schedule?date=${placeDate(1)}&view=agenda`));
-    await page
-      .getByRole("button", { name: /Court hire/ })
-      .first()
-      .click();
+    // Opened by its address: late in the evening today's walk-in court
+    // hire runs past midnight and would be the first "Court hire" listed.
+    const day = placeDate(1);
+    await page.goto(
+      hq(`/schedule?date=${day}&view=agenda&open=demo:demo-${day}-hire`),
+    );
     const split = page
       .getByRole("dialog", { name: "Court hire" })
       .getByTestId("booking-split");

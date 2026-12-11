@@ -1107,6 +1107,13 @@
       "when": 1796934260398,
       "tag": "0157_showcase_demos_and_weather_tallies",
       "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1796962240893,
+      "tag": "0158_partner_board",
+      "breakpoints": true
     }
   ]
 }

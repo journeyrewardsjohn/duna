@@ -41,6 +41,7 @@ import { stableHash } from "./canonical";
 import { canonicalPublicWebUrl } from "./public-web-url";
 import {
   evaluatePickupParticipant,
+  assertSubjectAuthority,
   evaluateRegistrationForSession,
   joinPickupGroup,
   registerForSession,
@@ -1439,7 +1440,7 @@ export async function startEventCheckout(input: {
   );
   if (joiningTeam) {
     const member = joiningTeam.roster.find(
-      (candidate) => candidate.personId === input.actor.personId,
+      (candidate) => candidate.personId === subjectPersonId,
     );
     if (
       joiningTeam.sessionId !== input.sessionId ||
@@ -1453,10 +1454,18 @@ export async function startEventCheckout(input: {
       );
     }
     if (subjectPersonId !== input.actor.personId) {
-      throw new CheckoutError(
-        "EVENT_NOT_CHECKOUT_ELIGIBLE",
-        "A team invitation must be paid from the invited player's profile.",
-      );
+      // A verified guardian may pay a junior's place; anyone else pays
+      // only their own.
+      const { person: subject } = await assertSubjectAuthority({
+        actor: input.actor,
+        subjectPersonId,
+      });
+      if (!subject.isMinor) {
+        throw new CheckoutError(
+          "EVENT_NOT_CHECKOUT_ELIGIBLE",
+          "A team invitation must be paid from the invited player's profile.",
+        );
+      }
     }
   }
   const policies = await loadCheckoutPolicies(input.sessionId);
@@ -2157,7 +2166,7 @@ export async function startEventCheckout(input: {
   ) {
     await attachTeamMemberOrder({
       record: joiningTeam,
-      personId: input.actor.personId,
+      personId: subjectPersonId,
       orderId,
       now: input.now,
     });
@@ -2870,6 +2879,31 @@ function teamEntryStatus(value: string): TeamClaimSummary["status"] {
   );
 }
 
+/**
+ * Whether this person is on a live team in the division other than the
+ * given entry: as its captain, or holding a claimed place on it.
+ */
+async function onAnotherTeam(
+  personId: string,
+  divisionId: string,
+  exceptTeamEntryId: string,
+) {
+  const rows = await getDatabase().execute(sql`
+    SELECT 1 FROM team_entries entry
+    JOIN registrations registration ON registration.id = entry.registration_id
+    WHERE registration.division_id = ${divisionId}::uuid
+      AND entry.id <> ${exceptTeamEntryId}::uuid
+      AND registration.status IN ('pending', 'confirmed', 'waitlisted', 'checked-in')
+      AND entry.status IN ('assembling', 'ready', 'confirmed')
+      AND (
+        registration.person_id = ${personId}::uuid OR
+        entry.roster @> jsonb_build_array(jsonb_build_object('personId', ${personId}::text, 'status', 'claimed'))
+      )
+    LIMIT 1
+  `);
+  return rows.rows.length > 0;
+}
+
 async function buildTeamClaimSummary(
   claimToken: string,
   actorPersonId: string,
@@ -2882,14 +2916,12 @@ async function buildTeamClaimSummary(
       "This team invitation was not found.",
     );
   }
+  // Shown as expired once the deadline passes. Reading never writes the
+  // status: the deadline sweep (withdrawIncompleteTeamEntries) withdraws
+  // the entry and refunds what was paid, and it only picks up entries
+  // still "assembling". (TLA+ PartnerBoard, RefundsExact.)
   const expired =
     record.claimExpiresAt <= now && record.status === "assembling";
-  if (expired) {
-    await getDatabase()
-      .update(teamEntries)
-      .set({ status: "expired", updatedAt: now })
-      .where(eq(teamEntries.id, record.id));
-  }
   const roster = record.roster;
   const alreadyClaimed =
     record.payingPersonId === actorPersonId ||
@@ -3004,6 +3036,11 @@ export async function loadTeamClaim(input: {
 export async function claimTeamEntry(input: {
   readonly actor: ApiActor;
   readonly claimToken: string;
+  /**
+   * The player taking the place when a verified guardian claims it for a
+   * junior. Defaults to the signed-in person.
+   */
+  readonly subjectPersonId?: string;
   readonly requestId: string;
   readonly ipAddress?: string;
   readonly now: Date;
@@ -3015,6 +3052,7 @@ export async function claimTeamEntry(input: {
     );
   }
   const database = getDatabase();
+  const subjectPersonId = input.subjectPersonId ?? input.actor.personId;
   const record = await loadTeamClaimRecord(input.claimToken);
   if (!record) {
     throw new CheckoutError(
@@ -3032,12 +3070,23 @@ export async function claimTeamEntry(input: {
       "This team invitation is no longer active.",
     );
   }
-  if (record.payingPersonId !== input.actor.personId) {
+  if (record.payingPersonId !== subjectPersonId) {
+    // One team per player in a division: a captain of another entry, or a
+    // player holding a place on one, cannot take this place too. (TLA+
+    // PartnerBoard, OneTeamPerPlayer.)
+    if (await onAnotherTeam(subjectPersonId, record.divisionId, record.id)) {
+      throw new CheckoutError(
+        "CHECKOUT_UNAVAILABLE",
+        subjectPersonId === input.actor.personId
+          ? "You're already on a team in this division."
+          : "This player is already on a team in this division.",
+      );
+    }
     await evaluateRegistrationForSession({
       actor: input.actor,
       sessionId: record.sessionId,
       divisionId: record.divisionId,
-      subjectPersonId: input.actor.personId,
+      subjectPersonId,
       inviteCodes: [],
       // Team completion: every player who takes a place is checked
       // (unless the club chose "captain only").
@@ -3045,7 +3094,7 @@ export async function claimTeamEntry(input: {
       now: input.now,
     });
     const person = await database.query.people.findFirst({
-      where: eq(people.id, input.actor.personId),
+      where: eq(people.id, subjectPersonId),
     });
     if (!person) {
       throw new CheckoutError(
@@ -3057,7 +3106,7 @@ export async function claimTeamEntry(input: {
     const normalizedPhone = person.phoneE164?.replace(/\D/g, "");
     const roster = record.roster.map((member) => ({ ...member }));
     let slotIndex = roster.findIndex(
-      (member) => member.personId === input.actor.personId,
+      (member) => member.personId === subjectPersonId,
     );
     if (slotIndex < 0) {
       slotIndex = roster.findIndex((member) => {
@@ -3083,8 +3132,11 @@ export async function claimTeamEntry(input: {
     }
     roster[slotIndex] = {
       ...roster[slotIndex]!,
-      personId: input.actor.personId,
-      displayName: input.actor.displayName,
+      personId: subjectPersonId,
+      displayName:
+        subjectPersonId === input.actor.personId
+          ? input.actor.displayName
+          : person.displayName,
       status: "claimed",
     };
     const claimedPlayers =
@@ -3104,9 +3156,9 @@ export async function claimTeamEntry(input: {
         .set({
           partnerPersonId:
             record.expectedTeamSize === 2
-              ? input.actor.personId
+              ? subjectPersonId
               : (record.roster.find((member) => member.personId)?.personId ??
-                input.actor.personId),
+                subjectPersonId),
           roster,
           status: ready ? "ready" : "assembling",
           claimedAt: ready ? input.now : undefined,
@@ -3137,11 +3189,7 @@ export async function claimTeamEntry(input: {
       now: input.now,
     });
   }
-  return buildTeamClaimSummary(
-    input.claimToken,
-    input.actor.personId,
-    input.now,
-  );
+  return buildTeamClaimSummary(input.claimToken, subjectPersonId, input.now);
 }
 
 function teamMemberKey(member: CheckoutTeamMember): string {

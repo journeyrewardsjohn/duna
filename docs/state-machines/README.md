@@ -3,7 +3,7 @@
 An inventory of every lifecycle in Duna (explicit and implicit), the formal models of the risky ones, and the ranked list of what is wrong. Written 1 December 2026 against `origin/main` at `72a5bcfd`. Documentation only: no product code changed.
 
 - **Inventory:** one file per machine, in `money/`, `competition/` and `identity/` (41 files).
-- **Formal models:** `tla/` holds twelve TLA+ modules, 77 TLC checks, a script that reruns them and `tla/RESULTS.md` with the result of every check.
+- **Formal models:** `tla/` holds thirteen TLA+ modules, 87 TLC checks, a script that reruns them and `tla/RESULTS.md` with the result of every check.
 - **Findings:** [`FINDINGS.md`](FINDINGS.md), ranked, each one checked against the code.
 
 ## How to read a machine file

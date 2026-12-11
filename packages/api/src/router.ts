@@ -112,6 +112,17 @@ import {
 } from "./routers/profile-claim-identity";
 import { streamHostsAdminRouter } from "./routers/stream-hosts";
 import { premiumIapPlayerRouter } from "./routers/premium-iap";
+import {
+  closePartnerPost,
+  decidePartnerRequest,
+  joinPartnerPost,
+  listPartnerRequests,
+  partnerJuniors,
+  postForPartner,
+  requestPartnerPost,
+  searchPartnerPosts,
+  withdrawPartnerRequest,
+} from "./services/partner-board";
 import { loadAppleEntitlementSafely } from "./services/premium-iap";
 import { appleSubscriptionCanStillBill } from "./services/premium-iap/double-billing";
 import { setupOperatorRouter } from "./routers/setup";
@@ -335,6 +346,10 @@ import {
   visionSessionSettingsSchema,
   visionTimelineEventSchema,
   visionLearningConsentInputSchema,
+  partnerBoardContextSchema,
+  partnerPostJoinResultSchema,
+  partnerPostSchema,
+  partnerRequestStatusSchema,
 } from "./contracts";
 import {
   archiveAudience,
@@ -8520,6 +8535,278 @@ const playerRouter = router({
         },
       }),
     ),
+  partnerBoard: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "partner-board-search",
+        capacity: 40,
+        refillPerMinute: 30,
+      }),
+    )
+    .input(
+      z.object({
+        query: z.string().trim().max(80).optional(),
+        forPersonId: z.string().uuid().optional(),
+        sessionId: z.string().uuid().optional(),
+        divisionId: z.string().uuid().optional(),
+        mine: z.boolean().optional(),
+        fitsMe: z.boolean().optional(),
+        limit: z.number().int().min(1).max(50).default(24),
+      }),
+    )
+    .output(z.array(partnerPostSchema).readonly())
+    .query(async ({ input, ctx }) => {
+      try {
+        return await searchPartnerPosts({
+          actor: ctx.actor!,
+          ...input,
+          now: ctx.now,
+        });
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
+  postForPartner: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "partner-board-post",
+        capacity: 10,
+        refillPerMinute: 4,
+      }),
+    )
+    .input(
+      z.object({
+        divisionId: z.string().uuid(),
+        subjectPersonId: z.string().uuid().optional(),
+        ratingMinimum: z.number().min(0).max(10).optional(),
+        ratingMaximum: z.number().min(0).max(10).optional(),
+        note: z.string().trim().max(140).optional(),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(
+      z.object({ id: z.string().uuid(), kind: z.enum(["team", "player"]) }),
+    )
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "player.postForPartner",
+        request: input,
+        ctx,
+        execute: async () => {
+          try {
+            return await postForPartner({
+              actor: ctx.actor!,
+              divisionId: input.divisionId,
+              subjectPersonId: input.subjectPersonId,
+              ratingMinimum: input.ratingMinimum,
+              ratingMaximum: input.ratingMaximum,
+              note: input.note,
+              requestId: ctx.requestId,
+              ipAddress: ctx.ipAddress,
+              now: ctx.now,
+            });
+          } catch (error) {
+            return throwDomainError(error);
+          }
+        },
+      }),
+    ),
+  closePartnerPost: protectedProcedure
+    .input(
+      z.object({
+        postId: z.string().uuid(),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(z.object({ closed: z.boolean() }))
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "player.closePartnerPost",
+        request: input,
+        ctx,
+        execute: async () => {
+          try {
+            return await closePartnerPost({
+              actor: ctx.actor!,
+              postId: input.postId,
+              requestId: ctx.requestId,
+              now: ctx.now,
+            });
+          } catch (error) {
+            return throwDomainError(error);
+          }
+        },
+      }),
+    ),
+  joinPartnerPost: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "partner-board-join",
+        capacity: 8,
+        refillPerMinute: 4,
+      }),
+    )
+    .input(
+      z.object({
+        postId: z.string().uuid(),
+        subjectPersonId: z.string().uuid().optional(),
+        confirmed: z.literal(true),
+        applicationOrigin: z.string().url().max(200),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(partnerPostJoinResultSchema)
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "player.joinPartnerPost",
+        request: input,
+        ctx,
+        execute: async () => {
+          try {
+            return await joinPartnerPost({
+              actor: ctx.actor!,
+              postId: input.postId,
+              subjectPersonId: input.subjectPersonId,
+              applicationOrigin: input.applicationOrigin,
+              requestId: ctx.requestId,
+              ipAddress: ctx.ipAddress,
+              now: ctx.now,
+            });
+          } catch (error) {
+            return throwDomainError(error);
+          }
+        },
+      }),
+    ),
+  partnerBoardContext: protectedProcedure
+    .output(partnerBoardContextSchema)
+    .query(async ({ ctx }) => {
+      try {
+        const [juniors, requests] = await Promise.all([
+          partnerJuniors(ctx.actor!),
+          listPartnerRequests({ actor: ctx.actor!, now: ctx.now }),
+        ]);
+        return {
+          viewerIsJunior:
+            ctx.actor!.ageBand === "teen" || ctx.actor!.ageBand === "under-13",
+          juniors,
+          ...requests,
+        };
+      } catch (error) {
+        return throwDomainError(error);
+      }
+    }),
+  requestPartnerPost: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "partner-board-request",
+        capacity: 8,
+        refillPerMinute: 4,
+      }),
+    )
+    .input(
+      z.object({
+        postId: z.string().uuid(),
+        subjectPersonId: z.string().uuid().optional(),
+        note: z.string().trim().max(140).optional(),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(
+      z.object({ id: z.string().uuid(), status: partnerRequestStatusSchema }),
+    )
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "player.requestPartnerPost",
+        request: input,
+        ctx,
+        execute: async () => {
+          try {
+            return await requestPartnerPost({
+              actor: ctx.actor!,
+              postId: input.postId,
+              subjectPersonId: input.subjectPersonId,
+              note: input.note,
+              requestId: ctx.requestId,
+              ipAddress: ctx.ipAddress,
+              now: ctx.now,
+            });
+          } catch (error) {
+            return throwDomainError(error);
+          }
+        },
+      }),
+    ),
+  decidePartnerRequest: protectedProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "partner-board-decide",
+        capacity: 20,
+        refillPerMinute: 10,
+      }),
+    )
+    .input(
+      z.object({
+        requestId: z.string().uuid(),
+        approve: z.boolean(),
+        confirmed: z.literal(true),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(z.object({ status: partnerRequestStatusSchema }))
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "player.decidePartnerRequest",
+        request: input,
+        ctx,
+        execute: async () => {
+          try {
+            return await decidePartnerRequest({
+              actor: ctx.actor!,
+              requestId: input.requestId,
+              approve: input.approve,
+              traceId: ctx.requestId,
+              ipAddress: ctx.ipAddress,
+              now: ctx.now,
+            });
+          } catch (error) {
+            return throwDomainError(error);
+          }
+        },
+      }),
+    ),
+  withdrawPartnerRequest: protectedProcedure
+    .input(
+      z.object({
+        requestId: z.string().uuid(),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(z.object({ withdrawn: z.boolean() }))
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "player.withdrawPartnerRequest",
+        request: input,
+        ctx,
+        execute: async () => {
+          try {
+            return await withdrawPartnerRequest({
+              actor: ctx.actor!,
+              requestId: input.requestId,
+              now: ctx.now,
+            });
+          } catch (error) {
+            return throwDomainError(error);
+          }
+        },
+      }),
+    ),
   teammateSearch: protectedProcedure
     .use(
       rateLimitMiddleware({
@@ -8574,6 +8861,7 @@ const playerRouter = router({
     .input(
       z.object({
         claimToken: teamClaimTokenSchema,
+        subjectPersonId: z.string().uuid().optional(),
         confirmed: z.literal(true),
         idempotencyKey: z.string().uuid(),
       }),
@@ -8590,6 +8878,7 @@ const playerRouter = router({
             return await claimTeamEntry({
               actor: ctx.actor!,
               claimToken: input.claimToken,
+              subjectPersonId: input.subjectPersonId,
               requestId: ctx.requestId,
               ipAddress: ctx.ipAddress,
               now: ctx.now,

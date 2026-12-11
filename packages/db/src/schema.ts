@@ -13630,6 +13630,8 @@ export * from "./schema/training-teams";
 // SPLIT: shared court bookings (owner guarantee, settlement), join requests
 // outside a Duna Rating range, and open-match court holds.
 export * from "./schema/shared-bookings";
+// PARTNERS: the Duna-wide partner board for tournament divisions.
+export * from "./schema/partner-board";
 // MOMENTS: the once-only ledger for celebrations, and share links.
 export * from "./schema/moments";
 // League seasons (docs/product/leagues.md).
