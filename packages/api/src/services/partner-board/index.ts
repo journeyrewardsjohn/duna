@@ -382,6 +382,19 @@ async function claimedElsewhere(personId: string, divisionId: string) {
   return rows.rows.length > 0;
 }
 
+/**
+ * Whether this person is on a live team in this division in any role: as
+ * captain of their own entry, or holding a place on someone else's. Taking
+ * a place on a team needs this; inviting a free agent to your own team
+ * needs only {@link claimedElsewhere}.
+ */
+async function onTeamInDivision(personId: string, divisionId: string) {
+  return (
+    Boolean(await captainEntry(personId, divisionId)) ||
+    (await claimedElsewhere(personId, divisionId))
+  );
+}
+
 export function openPlaces(entry: {
   readonly expectedTeamSize: number;
   readonly roster: Roster;
@@ -1131,7 +1144,7 @@ export async function joinPartnerPost(input: {
   ) {
     boardError("You're already on this team.");
   }
-  if (await claimedElsewhere(playerId, post.divisionId)) {
+  if (await onTeamInDivision(playerId, post.divisionId)) {
     boardError("You're already on a team in this division.");
   }
   // The same rules a captain's invitation is checked against, before the
@@ -1267,7 +1280,14 @@ export async function requestPartnerPost(input: {
       "EVENT_NOT_CHECKOUT_ELIGIBLE",
     );
   }
-  if (await claimedElsewhere(player.id, post.divisionId)) {
+  // Asking to take a place on a team needs the player to be on no team
+  // here; asking a free agent to join your own team only needs you not to
+  // hold a place on someone else's.
+  if (
+    post.teamEntryId
+      ? await onTeamInDivision(player.id, post.divisionId)
+      : await claimedElsewhere(player.id, post.divisionId)
+  ) {
     boardError("You're already on a team in this division.");
   }
   const existing = await database.query.eventPartnerRequests.findFirst({
@@ -1566,14 +1586,32 @@ export async function sweepPartnerPosts(input: { readonly now: Date }) {
       ),
     )
     .returning({ id: eventPartnerPosts.id });
+  // A post whose team was cancelled or withdrawn did not find a partner:
+  // it ends as expired, never as "found a partner". (TLA+ PartnerBoard,
+  // FilledMeansPartnered.)
+  const ended = await database.execute(sql`
+    UPDATE event_partner_posts post
+    SET status = 'expired', updated_at = ${input.now.toISOString()}::timestamptz
+    WHERE post.status = 'open' AND post.team_entry_id IS NOT NULL AND (
+      NOT EXISTS (
+        SELECT 1 FROM team_entries entry WHERE entry.id = post.team_entry_id
+      ) OR EXISTS (
+        SELECT 1 FROM team_entries entry
+        WHERE entry.id = post.team_entry_id
+          AND entry.status IN ('cancelled', 'expired')
+      )
+    )
+    RETURNING post.id
+  `);
   const filled = await database.execute(sql`
     UPDATE event_partner_posts post
     SET status = 'filled', filled_at = ${input.now.toISOString()}::timestamptz,
         updated_at = ${input.now.toISOString()}::timestamptz
     WHERE post.status = 'open' AND (
-      (post.team_entry_id IS NOT NULL AND NOT EXISTS (
+      (post.team_entry_id IS NOT NULL AND EXISTS (
         SELECT 1 FROM team_entries entry
-        WHERE entry.id = post.team_entry_id AND entry.status = 'assembling'
+        WHERE entry.id = post.team_entry_id
+          AND entry.status IN ('ready', 'confirmed')
       ))
       OR (post.team_entry_id IS NULL AND EXISTS (
         SELECT 1 FROM team_entries taken
@@ -1597,5 +1635,8 @@ export async function sweepPartnerPosts(input: { readonly now: Date }) {
       WHERE post.id = request.post_id AND post.status <> 'open'
     )
   `);
-  return { expired: expired.length, filled: filled.rows.length };
+  return {
+    expired: expired.length + ended.rows.length,
+    filled: filled.rows.length,
+  };
 }

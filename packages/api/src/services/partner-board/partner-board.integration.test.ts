@@ -35,6 +35,7 @@ vi.mock("@duna/db", async (importOriginal) => ({
     }),
 }));
 
+import { claimTeamEntry, loadTeamClaim } from "../../checkout";
 import type { ApiActor } from "../../context";
 import {
   applyAllMigrations,
@@ -893,5 +894,98 @@ describe("partner board", () => {
       .map((row) => row.status)
       .sort();
     expect(statuses).toEqual(["closed", "expired"]);
+  });
+  // The three gaps the TLA+ model (docs/state-machines/tla/PartnerBoard.tla)
+  // found in the as-built code.
+  it("ends a post as expired, not filled, when its team is cancelled", async () => {
+    const { id: postId } = await postForPartner({
+      actor: alex,
+      divisionId: ids.masters,
+      requestId: "t30",
+      now,
+    });
+    await db
+      .update(schema.teamEntries)
+      .set({ status: "cancelled" })
+      .where(
+        eq(schema.teamEntries.claimToken, "partner-board-claim-token-alex"),
+      );
+    expect(await sweepPartnerPosts({ now })).toEqual({ expired: 1, filled: 0 });
+    const [post] = await db
+      .select()
+      .from(schema.eventPartnerPosts)
+      .where(eq(schema.eventPartnerPosts.id, postId));
+    expect(post).toMatchObject({ status: "expired", filledByPersonId: null });
+  });
+
+  it("keeps a player to one team in a division", async () => {
+    // Blake captains a Masters team of their own.
+    const [registration] = await db
+      .insert(schema.registrations)
+      .values({
+        sessionId: ids.session,
+        divisionId: ids.masters,
+        personId: ids.blake,
+        status: "confirmed",
+        eligibilityDecision: {},
+      })
+      .returning();
+    await db.insert(schema.teamEntries).values({
+      registrationId: registration!.id,
+      payingPersonId: ids.blake,
+      expectedTeamSize: 2,
+      paymentMode: "self",
+      roster: [],
+      status: "assembling",
+      claimToken: "partner-board-claim-token-blake",
+      claimExpiresAt: closesAt,
+    });
+    const { id: postId } = await postForPartner({
+      actor: alex,
+      divisionId: ids.masters,
+      requestId: "t31",
+      now,
+    });
+    await expect(
+      joinPartnerPost({
+        actor: blake,
+        postId,
+        applicationOrigin: origin,
+        requestId: "t32",
+        now,
+      }),
+    ).rejects.toThrow(/already on a team in this division/);
+    await expect(
+      claimTeamEntry({
+        actor: blake,
+        claimToken: "partner-board-claim-token-alex",
+        requestId: "t33",
+        now,
+      }),
+    ).rejects.toThrow(/already on a team in this division/);
+    const [alexEntry] = await db
+      .select()
+      .from(schema.teamEntries)
+      .where(
+        eq(schema.teamEntries.claimToken, "partner-board-claim-token-alex"),
+      );
+    expect(alexEntry!.roster).toEqual([]);
+  });
+
+  it("leaves an incomplete team for the refunding sweep when its page is opened after the deadline", async () => {
+    const after = new Date(closesAt.getTime() + 60_000);
+    const summary = await loadTeamClaim({
+      actor: alex,
+      claimToken: "partner-board-claim-token-alex",
+      now: after,
+    });
+    expect(summary.status).toBe("expired");
+    const [entry] = await db
+      .select()
+      .from(schema.teamEntries)
+      .where(
+        eq(schema.teamEntries.claimToken, "partner-board-claim-token-alex"),
+      );
+    expect(entry!.status).toBe("assembling");
   });
 });

@@ -2879,6 +2879,31 @@ function teamEntryStatus(value: string): TeamClaimSummary["status"] {
   );
 }
 
+/**
+ * Whether this person is on a live team in the division other than the
+ * given entry: as its captain, or holding a claimed place on it.
+ */
+async function onAnotherTeam(
+  personId: string,
+  divisionId: string,
+  exceptTeamEntryId: string,
+) {
+  const rows = await getDatabase().execute(sql`
+    SELECT 1 FROM team_entries entry
+    JOIN registrations registration ON registration.id = entry.registration_id
+    WHERE registration.division_id = ${divisionId}::uuid
+      AND entry.id <> ${exceptTeamEntryId}::uuid
+      AND registration.status IN ('pending', 'confirmed', 'waitlisted', 'checked-in')
+      AND entry.status IN ('assembling', 'ready', 'confirmed')
+      AND (
+        registration.person_id = ${personId}::uuid OR
+        entry.roster @> jsonb_build_array(jsonb_build_object('personId', ${personId}::text, 'status', 'claimed'))
+      )
+    LIMIT 1
+  `);
+  return rows.rows.length > 0;
+}
+
 async function buildTeamClaimSummary(
   claimToken: string,
   actorPersonId: string,
@@ -2891,14 +2916,12 @@ async function buildTeamClaimSummary(
       "This team invitation was not found.",
     );
   }
+  // Shown as expired once the deadline passes. Reading never writes the
+  // status: the deadline sweep (withdrawIncompleteTeamEntries) withdraws
+  // the entry and refunds what was paid, and it only picks up entries
+  // still "assembling". (TLA+ PartnerBoard, RefundsExact.)
   const expired =
     record.claimExpiresAt <= now && record.status === "assembling";
-  if (expired) {
-    await getDatabase()
-      .update(teamEntries)
-      .set({ status: "expired", updatedAt: now })
-      .where(eq(teamEntries.id, record.id));
-  }
   const roster = record.roster;
   const alreadyClaimed =
     record.payingPersonId === actorPersonId ||
@@ -3048,6 +3071,17 @@ export async function claimTeamEntry(input: {
     );
   }
   if (record.payingPersonId !== subjectPersonId) {
+    // One team per player in a division: a captain of another entry, or a
+    // player holding a place on one, cannot take this place too. (TLA+
+    // PartnerBoard, OneTeamPerPlayer.)
+    if (await onAnotherTeam(subjectPersonId, record.divisionId, record.id)) {
+      throw new CheckoutError(
+        "CHECKOUT_UNAVAILABLE",
+        subjectPersonId === input.actor.personId
+          ? "You're already on a team in this division."
+          : "This player is already on a team in this division.",
+      );
+    }
     await evaluateRegistrationForSession({
       actor: input.actor,
       sessionId: record.sessionId,

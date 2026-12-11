@@ -76,3 +76,13 @@ SplitSettlement	split-control-no-cap	violates:WithinCap	-	Control: without the c
 OpenMatchCourt	openmatch-asbuilt-safe	pass	-	As built (doubles): a court only while held or locked, one player never holds, held only while time remains, cancelled exactly when refunded, locked or refunded by the start, a lock is final, every match is decided
 OpenMatchCourt	openmatch-private-never-freed	pass	-	A private booking opened to the public keeps its court and is never cancelled
 OpenMatchCourt	openmatch-control-lock-not-final	violates:LockedStays	-	Control: without the final lock a full match that loses a player releases its court
+PartnerBoard	partner-mixed-before-safe	pass	-	Before this change, adults and a junior in one division: age rules hold, an adult is only paired with a junior after the guardian agreed, a complete team is claimed and paid, nothing joins after close, a decline is final
+PartnerBoard	partner-mixed-before-oneteam	violates:OneTeamPerPlayer	F29 (fixed)	Before this change (controls show the model catches it): a player is on at most one team in the division (a captain could take a place on another team)
+PartnerBoard	partner-mixed-before-filled	violates:FilledMeansPartnered	F30 (fixed)	Before this change: a post shown as "found a partner" has one (a cancelled team's post was marked filled)
+PartnerBoard	partner-mixed-before-refunds	violates:RefundsExact	F31 (fixed)	Before this change: a withdrawn team is refunded (opening the team page after the deadline marked it expired with no refund)
+PartnerBoard	partner-mixed-fixed	pass	-	Fixed (the code on this branch): all safety, and once registration closes the sweeps settle every entry, post and request
+PartnerBoard	partner-mixed-fixed-captains	pass	-	Fixed, with every player able to captain: all safety and liveness
+PartnerBoard	partner-juniors-before-safe	pass	-	Before this change, juniors-only division: no adult can post, ask or join
+PartnerBoard	partner-juniors-fixed	pass	-	Fixed, juniors-only division: all safety and liveness
+PartnerBoard	partner-mixed-witness-approved	violates:NoApprovedAdultOnJuniorTeam	-	Witness: an adult reaches a junior's team after the guardian approves (the approval path is not vacuous)
+PartnerBoard	partner-mixed-witness-mixed-team	violates:NoCompleteMixedTeam	-	Witness: a complete adult-and-junior team is reachable
