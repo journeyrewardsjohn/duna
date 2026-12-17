@@ -18,7 +18,16 @@
  * shown publicly against it by anyone.
  *
  * A person who is not an adult never publishes (the uploader-age rule that
- * already existed). Unlinked videos are not this module's business.
+ * already existed).
+ *
+ * Film that is not linked to a Duna match but has players tagged on it (a
+ * parent's or a scout's recording, owner decision 2026-12-17) is judged
+ * against the tagged Duna players, the way linked film is judged against the
+ * match: a tagged player or their verified guardian may show it; anyone else
+ * once an adult tagged player has said yes ("show on my profile"), or while
+ * they hold Premium (owner decision 2026-12-17: Premium fans keep the same
+ * standing they have on Duna matches).
+ * Untagged, unlinked videos are not this module's business.
  *
  * Every read here is on the primary: these are permission checks.
  */
@@ -29,14 +38,17 @@ import {
   guardianships,
   liveMatchStreams,
   matches,
+  people,
   programs,
   registrations,
   sessions,
   teamMembers,
   teams,
   venues,
+  videoParticipants,
+  videos,
 } from "@duna/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { activeClubStaff, clubStaffKey } from "./club-staff";
 import { getDunaPlusEntitlement } from "./membership";
 
@@ -49,7 +61,9 @@ export type VideoLinkRelation =
   | "invited"
   /** Its camera was taken off the match. */
   | "removed"
-  | "unrelated";
+  | "unrelated"
+  /** Tagged film: an adult tagged player said yes. */
+  | "consented";
 
 export interface VideoLink {
   /** Any stable key for the caller (a video id, or a placeholder). */
@@ -79,6 +93,86 @@ function distinct(values: readonly (string | null | undefined)[]): string[] {
   ];
 }
 
+/**
+ * Relations for film linked to no match or event: when the uploader tagged
+ * players on it, the tagged players stand in for the match's teams.
+ */
+async function tagRelations(
+  links: readonly VideoLink[],
+  relations: Map<string, VideoLinkRelation>,
+): Promise<void> {
+  const videoIds = distinct(links.map((link) => link.videoId));
+  if (videoIds.length === 0) return;
+  const database = getDatabase();
+  const tagged = await database
+    .select({
+      videoId: videoParticipants.videoId,
+      personId: videoParticipants.personId,
+      profileStatus: videoParticipants.profileStatus,
+      ageBand: people.ageBand,
+    })
+    .from(videoParticipants)
+    .innerJoin(people, eq(videoParticipants.personId, people.id))
+    .where(
+      and(
+        inArray(videoParticipants.videoId, videoIds),
+        isNotNull(videoParticipants.side),
+      ),
+    );
+  // Tagged film with only guests named has nobody on Duna to say yes.
+  const filmRows = await database
+    .select({ id: videos.id })
+    .from(videos)
+    .where(and(inArray(videos.id, videoIds), eq(videos.taggedFilm, true)));
+  const taggedFilm = new Set(filmRows.map((row) => row.id));
+  if (tagged.length === 0 && taggedFilm.size === 0) return;
+  const owners = distinct(links.map((link) => link.ownerPersonId));
+  const wardRows = await database
+    .select({
+      guardianId: guardianships.guardianId,
+      minorId: guardianships.minorId,
+    })
+    .from(guardianships)
+    .where(
+      and(
+        inArray(guardianships.guardianId, owners),
+        eq(guardianships.verified, true),
+        eq(guardianships.reviewStatus, "verified"),
+      ),
+    );
+  for (const link of links) {
+    const rows = tagged.filter((row) => row.videoId === link.videoId);
+    if (rows.length === 0) {
+      if (link.videoId && taggedFilm.has(link.videoId)) {
+        relations.set(link.key, "unrelated");
+      }
+      continue;
+    }
+    if (rows.some((row) => row.personId === link.ownerPersonId)) {
+      relations.set(link.key, "participant");
+      continue;
+    }
+    const wards = new Set(
+      wardRows
+        .filter((row) => row.guardianId === link.ownerPersonId)
+        .map((row) => row.minorId),
+    );
+    if (rows.some((row) => wards.has(row.personId))) {
+      relations.set(link.key, "guardian");
+      continue;
+    }
+    // Only an adult's yes counts: a junior's answer is not consent here.
+    relations.set(
+      link.key,
+      rows.some(
+        (row) => row.profileStatus === "included" && row.ageBand === "adult",
+      )
+        ? "consented"
+        : "unrelated",
+    );
+  }
+}
+
 /** How each uploader stands to the match or event their video is linked to. */
 export async function videoLinkRelations(
   links: readonly VideoLink[],
@@ -86,6 +180,10 @@ export async function videoLinkRelations(
   const relations = new Map<string, VideoLinkRelation>();
   const linked = links.filter((link) => link.matchId || link.eventId);
   for (const link of links) relations.set(link.key, "unlinked");
+  await tagRelations(
+    links.filter((link) => !link.matchId && !link.eventId && link.videoId),
+    relations,
+  );
   if (linked.length === 0) return relations;
 
   const database = getDatabase();
@@ -327,7 +425,30 @@ export async function uploaderMayPublishLinkedVideo(input: {
   readonly hasPremium?: boolean;
   readonly now: Date;
 }): Promise<boolean> {
-  if (!input.matchId && !input.eventId) return true;
+  if (!input.matchId && !input.eventId) {
+    // Untagged, unlinked film is the uploader's own; tagged film follows
+    // the tagged players.
+    if (!input.videoId) return true;
+    const relation =
+      (
+        await videoLinkRelations([
+          {
+            key: "link",
+            ownerPersonId: input.personId,
+            videoId: input.videoId,
+          },
+        ])
+      ).get("link") ?? "unlinked";
+    return linkedVideoMayBePublic({
+      relation,
+      uploaderIsAdult: input.isAdult,
+      uploaderHasPremium:
+        relation === "unrelated"
+          ? (input.hasPremium ??
+            (await getDunaPlusEntitlement(input.personId, input.now)).active)
+          : false,
+    });
+  }
   if (!input.isAdult) return false;
   const relation =
     (
