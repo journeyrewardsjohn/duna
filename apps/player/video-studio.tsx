@@ -131,6 +131,7 @@ import {
   getCompletedFileBackedParts,
   isBackgroundUploadAvailable,
 } from "@duna/expo-background-upload";
+import { isUploadRefusal } from "./video-upload-refusal";
 import { PlayerPickerModal, type MobileSocialPalette } from "./player-social";
 import { startDunaLiveActivity } from "./live-activities";
 import { DunaIcon } from "./duna-icon";
@@ -8873,6 +8874,18 @@ export function VideoStudioScreen({
           void updateUploadLiveActivity(draft, "complete", 1);
           await load();
         } catch (reason) {
+          if (isUploadRefusal(reason)) {
+            // The server said no; another connection will not change that.
+            // Say why, keep the local original, and let the next saved video
+            // go rather than holding the whole queue behind this one.
+            reportTransfer({
+              id: draft.id,
+              stage: "waiting",
+              title: "Upload needs attention",
+              detail: `${displayError(reason)} The video is still safe on this iPhone.`,
+            });
+            continue;
+          }
           // Keep the protected local original and retry after the next network
           // change rather than surfacing a disruptive failure during capture.
           reportTransfer({
