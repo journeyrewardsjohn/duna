@@ -5,10 +5,10 @@
  * (or the uploader is in it, is a player's guardian, or has Premium).
  */
 import type { PersonSummary } from "@duna/core";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text as TideText, useHaptics, useTheme } from "@duna/ui/native";
 import type { NativeColors, NativeTokens } from "@duna/ui/native";
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
 import { DunaIcon } from "./duna-icon";
 import { PlayerPickerModal, type MobileSocialPalette } from "./player-social";
 import { DunaTextInput } from "./src/features/score/duna-text";
