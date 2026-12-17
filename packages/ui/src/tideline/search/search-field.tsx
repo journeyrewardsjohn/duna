@@ -60,6 +60,12 @@ export interface SearchFieldProps {
   onRetry?: () => void;
   placeholder?: string;
   messages?: Partial<SearchFieldMessages>;
+  /**
+   * How a wait shows: `ring` (the everyday spinner in place of the search
+   * glyph) or `line` (the brand's growing line under the box, Brand Book
+   * 2.0 section 6: loaders grow from the line). Default `ring`.
+   */
+  loader?: "ring" | "line";
   /** The results. They stay on screen while the next ones load. */
   children?: ReactNode;
   className?: string;
@@ -83,6 +89,7 @@ export function SearchField({
   onRetry,
   placeholder,
   messages,
+  loader = "ring",
   children,
   className,
 }: SearchFieldProps) {
@@ -108,7 +115,7 @@ export function SearchField({
     >
       <UiInputGroup className="td-search__box">
         <span className="td-search__icon">
-          {busy ? <Spinner /> : <Icon name="search" />}
+          {busy && loader === "ring" ? <Spinner /> : <Icon name="search" />}
         </span>
         <UiInput
           aria-describedby={statusId}
@@ -128,6 +135,13 @@ export function SearchField({
         <UiInputClear aria-label={text.clear} className="td-search__clear">
           <Icon name="close" size="sm" />
         </UiInputClear>
+        {loader === "line" && busy ? (
+          // Inside the field's bottom edge, only while a search runs; the
+          // status line below says "Searching".
+          <span aria-hidden="true" className="td-updating td-search__line">
+            <span className="td-updating__line" />
+          </span>
+        ) : null}
       </UiInputGroup>
       <div className="td-search__status">
         <p className="td-search__message" id={statusId} role="status">

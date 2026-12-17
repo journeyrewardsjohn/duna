@@ -12,6 +12,8 @@ export interface InstagramProfile {
   readonly handle: string;
   readonly name: string | null;
   readonly avatarUrl: string | null;
+  /** Posts on the profile, for the onboarding's profile card. */
+  readonly posts: number | null;
   readonly followers: number | null;
   readonly following: number | null;
 }
@@ -58,6 +60,7 @@ const profileSchema = z.object({
   full_name: z.string().optional(),
   serpapi_profile_pic_url: z.string().optional(),
   profile_pic_url: z.string().optional(),
+  posts: z.number().nonnegative().optional(),
   followers: z.number().nonnegative().optional(),
   following: z.number().nonnegative().optional(),
 });
@@ -129,6 +132,7 @@ export async function lookupInstagramProfile(
     avatarUrl:
       safeInstagramPhotoUrl(found.serpapi_profile_pic_url) ??
       safeInstagramPhotoUrl(found.profile_pic_url),
+    posts: found.posts ?? null,
     followers: found.followers ?? null,
     following: found.following ?? null,
   };

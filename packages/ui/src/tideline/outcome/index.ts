@@ -98,3 +98,4 @@ export {
   ShareSheet,
   type ShareSheetProps,
 } from "./share-sheet";
+export { useCountUp, type CountUpOptions } from "./count-up";

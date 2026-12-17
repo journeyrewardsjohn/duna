@@ -457,6 +457,24 @@ Playwright spec is `tests/e2e/tideline-time-conditions.spec.ts`.
 | `Conditions`     | `NotConfigured` for the unconfigured state | Full panel: temperature, play call (icon, words, crests), readings, hourly, sun arc, wind on court; loading, no data, stale, not configured                                         |
 | `ConditionsLine` | UI SDK Popover (wide) / Drawer (phone)     | One line that never wraps (drops parts in the core's priority order); call only when caution or stop; stop announced; opens `Conditions`                                            |
 
+## Brand switches, steps and the Instagram glyph (7 December 2026)
+
+Built for the Duna Rating onboarding, for every screen that needs them. Web
+in `@duna/ui/tideline`, native in `@duna/ui/native`; each pair shares a pure
+core so the two cannot drift.
+
+| Part                        | Use it for                                                                                                           | Not for                                  |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `SurfaceSwitch`             | Beach or Indoor: two options either side of the net line; the crest Crosses (`surface-switch-core.ts`)               | Any other choice of views (`Segmented`)  |
+| `CrestSteps`                | A flow of up to three phases: done crests ink, the current one warm, each grows from the net (`crest-steps-core.ts`) | A numbered stepper with more than three  |
+| `InstagramGlyph`            | Instagram's own glyph beside its name or a handle (`brand/instagram-glyph.ts`, the only third-party colour logo)     | Recolouring, effects, or any other brand |
+| `useCountUp`                | A celebration's number counting up once (`celebrations.md`); reduced motion shows the final value                    | Money or a rating before it is final     |
+| `SearchField loader="line"` | A search whose wait is the brand's growing line under the box                                                        |                                          |
+
+The icon set gained `college` (a pediment on four columns) for the level
+step. The onboarding folders are guarded (`scripts/design-contracts/web.ts`,
+`player.ts`): no inline SVG, paths or keyframes there.
+
 ## Not included yet
 
 - No existing screen has been refactored.

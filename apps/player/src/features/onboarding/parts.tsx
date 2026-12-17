@@ -1,12 +1,14 @@
 /**
- * The Duna Rating onboarding's parts, all on the Night court ground: the
- * frame that lays a question out by size and posture, glass choice cards,
- * the Dune action, glass chips, a thin progress bar and a glass field. Every
- * tap gives a haptic; every target is at least 48 pt (actions 56).
+ * The Duna Rating onboarding's parts, in Duna Live's language (Tideline 5):
+ * the question as a plain header on the (always dark) ground, the answers on the
+ * ground as white cards with a hairline (the chosen one wears a 2 pt ink
+ * ring), one dark button per view, white fields and short notes. Every tap
+ * gives a selection tick; every target is at least 48 pt (actions 56).
  */
 import {
   Pressable,
   StyleSheet,
+  Switch,
   View,
   type StyleProp,
   type TextInputProps,
@@ -14,18 +16,26 @@ import {
 } from "react-native";
 import type { TextInputInstance } from "react-native";
 import {
+  BackControl,
+  ButtonLoader,
+  CrestSteps,
+  Glass,
   Icon,
+  Numerals,
+  Surface,
   Text,
+  Title,
   textStyleFor,
   useHaptics,
   useTheme,
   type GlyphName,
 } from "@duna/ui/native";
+import { ProBadge } from "@duna/ui/native/identity";
 import { useLayout } from "@duna/ui/native/layout";
 import { DunaTextInput } from "../score/duna-text";
 import type { ReactNode, Ref } from "react";
 
-const PRESSED: ViewStyle = { opacity: 0.86, transform: [{ scale: 0.98 }] };
+const PRESSED: ViewStyle = { opacity: 0.8 };
 
 /** The widest a question's column grows on a large window. */
 const COLUMN_CAP = 600;
@@ -79,7 +89,181 @@ export function useFlowArrangement(): FlowArrangement {
   return { kind: "column", width: Math.min(width, COLUMN_CAP) };
 }
 
-/** The one action that moves the flow on: Dune on Night court, 56 pt. */
+/** The flow's three phases, drawn by `CrestSteps` in the top row. */
+export const FLOW_PHASES = ["You", "Your game", "Your rating"] as const;
+
+/** Back, where you are (CrestSteps) and Skip, on the ground. */
+export function FlowTopRow({
+  phase,
+  onBack,
+  onSkip,
+}: {
+  /** The phase in progress; `undefined` hides the steps (intro, skip). */
+  readonly phase?: number;
+  readonly onBack?: () => void;
+  readonly onSkip?: () => void;
+}) {
+  const { tokens } = useTheme();
+  return (
+    <View
+      style={[
+        styles.top,
+        { paddingHorizontal: tokens.space["3"], gap: tokens.space["2"] },
+      ]}
+    >
+      <View style={styles.topSide}>
+        {onBack ? (
+          <BackControl
+            onPress={onBack}
+            testID="rating-onboarding-back"
+            to="Back"
+          />
+        ) : null}
+      </View>
+      {phase === undefined ? (
+        <View />
+      ) : (
+        <CrestSteps
+          current={phase}
+          label="Duna Rating setup"
+          steps={FLOW_PHASES}
+          testID="rating-onboarding-steps"
+        />
+      )}
+      <View style={[styles.topSide, styles.topEnd]}>
+        {onSkip ? (
+          <ActionButton
+            kind="text"
+            label="Skip"
+            onPress={onSkip}
+            testID="rating-onboarding-skip"
+          />
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The question: the screen's own header, its one Jost title and its line on
+ * the ground with nothing behind them. `accessory` sits beside the title
+ * (Instagram's glyph); `children` sit under the line.
+ */
+export function HeroCard({
+  title,
+  lead,
+  accessory,
+  children,
+}: {
+  readonly title: string;
+  readonly lead?: string;
+  readonly accessory?: ReactNode;
+  readonly children?: ReactNode;
+}) {
+  const { colors, tokens } = useTheme();
+  return (
+    <View style={{ gap: tokens.space["2"], paddingTop: tokens.space["2"] }}>
+      <View style={[styles.row, { gap: tokens.space["3"] }]}>
+        <Title
+          nativeID="rating-onboarding-question"
+          size={28}
+          style={[styles.fill, { color: colors.text }]}
+        >
+          {title}
+        </Title>
+        {accessory}
+      </View>
+      {lead ? (
+        <Text style={{ color: colors["text-2"] }} variant="phone-body">
+          {lead}
+        </Text>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+/**
+ * The Night court mesh hero, Duna Live's "Your next match" card, kept for a
+ * rich moment (the starting rating, done) and never as a backdrop behind a
+ * question: a small eyebrow, the screen's Jost title, a big figure, one
+ * supporting line, a glass chip and the step's picture in a glass panel.
+ */
+export function MeshHero({
+  eyebrow,
+  title,
+  figure,
+  figureLabel,
+  line,
+  chip,
+  pro = false,
+  panel,
+}: {
+  readonly eyebrow?: string;
+  readonly title: string;
+  readonly figure?: string;
+  readonly figureLabel?: string;
+  readonly line?: string;
+  readonly chip?: string;
+  /** Shows the Pro badge in the chip. */
+  readonly pro?: boolean;
+  readonly panel?: ReactNode;
+}) {
+  const { colors, tokens } = useTheme();
+  return (
+    <Surface radius="panel" variant="night-court">
+      <View style={{ padding: tokens.space["5"], gap: tokens.space["2"] }}>
+        {eyebrow ? (
+          <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
+            {eyebrow}
+          </Text>
+        ) : null}
+        <Title
+          nativeID="rating-onboarding-question"
+          size={26}
+          style={{ color: colors["on-sf"] }}
+        >
+          {title}
+        </Title>
+        {figure ? (
+          <Numerals
+            accessibilityLabel={figureLabel}
+            family="ui"
+            style={{ color: colors["on-sf"], fontSize: 44, lineHeight: 52 }}
+            variant="figure-xl"
+            weight={600}
+          >
+            {figure}
+          </Numerals>
+        ) : null}
+        {line ? (
+          <Text style={{ color: colors["on-sf"] }} variant="phone-body">
+            {line}
+          </Text>
+        ) : null}
+        {chip ? (
+          <Glass style={{ alignSelf: "flex-start" }} variant="compact">
+            <View style={[styles.row, { gap: tokens.space["2"] }]}>
+              {pro ? <ProBadge force size="sm" /> : null}
+              <Text
+                style={{ color: colors["on-sf"] }}
+                variant="phone-meta"
+                weight={600}
+              >
+                {chip}
+              </Text>
+            </View>
+          </Glass>
+        ) : null}
+        {panel ? (
+          <Glass style={{ marginTop: tokens.space["2"] }}>{panel}</Glass>
+        ) : null}
+      </View>
+    </Surface>
+  );
+}
+
+/** The view's buttons: `primary` is its one dark button. */
 export function ActionButton({
   label,
   onPress,
@@ -101,7 +285,7 @@ export function ActionButton({
   const { colors, tokens } = useTheme();
   const haptics = useHaptics();
   const primary = kind === "primary";
-  const ink = primary ? tokens.brand["night-court"] : colors["on-sf"];
+  const ink = primary ? colors["on-action"] : colors.text;
   return (
     <Pressable
       accessibilityLabel={label}
@@ -118,32 +302,71 @@ export function ActionButton({
         {
           minHeight: primary ? 56 : 48,
           borderRadius: tokens.radius.pill,
-          backgroundColor: primary ? tokens.brand.dune : "transparent",
-          borderColor: kind === "quiet" ? colors["glass-edge"] : "transparent",
-          opacity: disabled ? 0.45 : busy ? 0.72 : 1,
+          backgroundColor: primary
+            ? disabled
+              ? colors["action-disabled"]
+              : colors.action
+            : "transparent",
+          borderColor: kind === "quiet" ? colors["line-strong"] : "transparent",
+          paddingHorizontal: kind === "text" ? tokens.space["3"] : 24,
         },
         pressed ? PRESSED : null,
       ]}
       testID={testID}
     >
-      {icon ? <Icon color={ink} name={icon} size="control" /> : null}
+      {busy ? (
+        <ButtonLoader color={ink} label={`${label}, working`} size={20} />
+      ) : icon ? (
+        <Icon color={ink} name={icon} size="control" />
+      ) : null}
       <Text
         maxFontSizeMultiplier={2}
         style={{ color: ink }}
         variant="phone-body"
         weight={600}
       >
-        {busy ? `${label}…` : label}
+        {label}
       </Text>
     </Pressable>
   );
 }
 
-/** A big glass answer (radio or checkbox) with a Dune tick when chosen. */
-export function ChoiceCard({
+/** A white card on the ground; `compact` for a row. */
+export function Panel({
+  children,
+  compact = false,
+  selected = false,
+  style,
+}: {
+  readonly children: ReactNode;
+  readonly compact?: boolean;
+  readonly selected?: boolean;
+  readonly style?: StyleProp<ViewStyle>;
+}) {
+  const { colors, tokens } = useTheme();
+  return (
+    <View
+      style={[
+        {
+          borderWidth: selected ? 2 : StyleSheet.hairlineWidth,
+          borderColor: selected ? colors.text : colors.line,
+          backgroundColor: colors.surface,
+          borderRadius: compact ? tokens.radius.field : tokens.radius.card,
+          padding: compact ? tokens.space["3"] : tokens.space["4"],
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** An answer as a white card (radio or checkbox) with an ink tick when chosen. */
+export function AnswerCard({
   title,
   text,
-  meta,
+  icon,
   selected,
   onPress,
   role = "radio",
@@ -152,7 +375,7 @@ export function ChoiceCard({
 }: {
   readonly title: string;
   readonly text?: string;
-  readonly meta?: string;
+  readonly icon?: GlyphName;
   readonly selected: boolean;
   readonly onPress: () => void;
   readonly role?: "radio" | "checkbox";
@@ -164,95 +387,131 @@ export function ChoiceCard({
   return (
     <Pressable
       accessibilityHint={text}
-      accessibilityLabel={meta ? `${title}, ${meta}` : title}
+      accessibilityLabel={title}
       accessibilityRole={role}
       accessibilityState={{ checked: selected }}
       onPress={() => {
         haptics.selection();
         onPress();
       }}
-      style={({ pressed }) => [
-        styles.choice,
-        {
-          minHeight: compact ? 64 : 84,
-          padding: compact ? tokens.space["3"] : tokens.space["4"],
-          borderRadius: compact ? tokens.radius.field : tokens.radius.card,
-          backgroundColor: selected
-            ? colors["glass-edge"]
-            : colors["glass-fill"],
-          borderColor: selected ? tokens.brand.dune : colors["glass-edge"],
-          borderWidth: selected ? 2 : StyleSheet.hairlineWidth * 2,
-        },
-        pressed ? PRESSED : null,
-      ]}
+      style={({ pressed }) => [pressed ? PRESSED : null]}
       testID={testID}
     >
-      <View style={[styles.fill, { gap: 2 }]}>
-        <Text
-          style={{ color: colors["on-sf"] }}
-          variant={compact ? "phone-body" : "phone-heading"}
-          weight={600}
-        >
-          {title}
-        </Text>
-        {text ? (
-          <Text style={{ color: colors["on-sf-muted"] }} variant="phone-meta">
-            {text}
-          </Text>
-        ) : null}
-        {meta ? (
-          <Text style={{ color: colors["on-sf-muted"] }} variant="micro">
-            {meta}
-          </Text>
-        ) : null}
-      </View>
-      <View
-        style={[
-          styles.tick,
-          {
-            width: compact ? 24 : 28,
-            height: compact ? 24 : 28,
-            borderRadius: 14,
-            backgroundColor: selected ? tokens.brand.dune : "transparent",
-            borderColor: selected ? tokens.brand.dune : colors["glass-edge"],
-          },
-        ]}
-      >
-        {selected ? (
-          <Icon
-            color={tokens.brand["night-court"]}
-            name="check"
-            size={compact ? "chip" : "inline"}
-          />
-        ) : null}
-      </View>
+      <Panel compact={compact} selected={selected}>
+        <View style={[styles.row, { gap: tokens.space["3"] }]}>
+          {icon ? <IconDisc icon={icon} /> : null}
+          <View style={[styles.fill, { gap: 2 }]}>
+            <Text
+              style={{ color: colors.text }}
+              variant="phone-body"
+              weight={600}
+            >
+              {title}
+            </Text>
+            {text ? (
+              <Text style={{ color: colors["text-2"] }} variant="phone-meta">
+                {text}
+              </Text>
+            ) : null}
+          </View>
+          <Tick selected={selected} />
+        </View>
+      </Panel>
     </Pressable>
   );
 }
 
-/** A glass pill: a quick answer ("5"), "Me", "Beach". Dune when chosen. */
-export function Chip({
+/** A yes / no answer as a row: its words and a switch on the action colour. */
+export function SwitchRow({
+  title,
+  value,
+  onChange,
+  testID,
+}: {
+  readonly title: string;
+  readonly value: boolean;
+  readonly onChange: (value: boolean) => void;
+  readonly testID?: string;
+}) {
+  const { colors, tokens } = useTheme();
+  const haptics = useHaptics();
+  return (
+    <Panel compact>
+      <View style={[styles.row, { gap: tokens.space["3"] }]}>
+        <Text
+          style={[styles.fill, { color: colors.text }]}
+          variant="phone-body"
+          weight={600}
+        >
+          {title}
+        </Text>
+        <Switch
+          accessibilityLabel={title}
+          onValueChange={(next) => {
+            haptics.selection();
+            onChange(next);
+          }}
+          testID={testID}
+          trackColor={{ false: colors["line-strong"], true: colors.action }}
+          value={value}
+        />
+      </View>
+    </Panel>
+  );
+}
+
+/** A glyph in a quiet disc: the leading mark of a row or tile. */
+export function IconDisc({ icon }: { readonly icon: GlyphName }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.disc, { backgroundColor: colors["surface-sunken"] }]}>
+      <Icon color={colors.text} name={icon} size="nav" />
+    </View>
+  );
+}
+
+/** The chosen answer's ink tick; an empty ring until then. */
+export function Tick({ selected }: { readonly selected: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[
+        styles.tick,
+        {
+          backgroundColor: selected ? colors.action : "transparent",
+          borderColor: selected ? colors.action : colors["line-strong"],
+        },
+      ]}
+    >
+      {selected ? (
+        <Icon color={colors["on-action"]} name="check" size="chip" />
+      ) : null}
+    </View>
+  );
+}
+
+/** A pill that toggles (a tour, "Me"): ink when chosen, with its tick. */
+export function ToggleChip({
   label,
   selected,
   onPress,
   accessibilityLabel,
-  role = "button",
+  role = "checkbox",
 }: {
   readonly label: string;
   readonly selected: boolean;
   readonly onPress: () => void;
   readonly accessibilityLabel?: string;
-  readonly role?: "button" | "radio" | "tab";
+  readonly role?: "checkbox" | "radio";
 }) {
   const { colors, tokens } = useTheme();
   const haptics = useHaptics();
+  const ink = selected ? colors["on-action"] : colors.text;
   return (
     <Pressable
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole={role}
-      accessibilityState={
-        role === "button" ? { selected } : { checked: selected, selected }
-      }
+      accessibilityState={{ checked: selected }}
       hitSlop={2}
       onPress={() => {
         haptics.selection();
@@ -261,19 +520,18 @@ export function Chip({
       style={({ pressed }) => [
         styles.chip,
         {
+          gap: tokens.space["1"],
           borderRadius: tokens.radius.pill,
-          backgroundColor: selected ? tokens.brand.dune : colors["glass-fill"],
-          borderColor: selected ? tokens.brand.dune : colors["glass-edge"],
+          backgroundColor: selected ? colors.action : colors.surface,
+          borderColor: selected ? colors.action : colors.line,
         },
         pressed ? PRESSED : null,
       ]}
     >
+      {selected ? <Icon color={ink} name="check" size="chip" /> : null}
       <Text
         maxFontSizeMultiplier={1.8}
-        style={{
-          color: selected ? tokens.brand["night-court"] : colors["on-sf"],
-        }}
-        tabular
+        style={{ color: ink }}
         variant="phone-body"
         weight={600}
       >
@@ -283,7 +541,8 @@ export function Chip({
   );
 }
 
-export function GlassField({
+/** A white field on the ground: its label, an optional leading mark, the input. */
+export function Field({
   label,
   hideLabel = false,
   style,
@@ -296,14 +555,15 @@ export function GlassField({
   readonly label: string;
   readonly hideLabel?: boolean;
   readonly style?: StyleProp<ViewStyle>;
-  readonly leading?: GlyphName;
+  /** A glyph name, or a drawn mark (Instagram's glyph). */
+  readonly leading?: GlyphName | ReactNode;
 }) {
-  const { colors, tokens } = useTheme();
+  const { colors, scheme, tokens } = useTheme();
   return (
     <View style={[{ gap: tokens.space["2"] }, style]}>
       {hideLabel ? null : (
         <Text
-          style={{ color: colors["on-sf-muted"] }}
+          style={{ color: colors["text-2"] }}
           variant="phone-meta"
           weight={600}
         >
@@ -316,25 +576,31 @@ export function GlassField({
           {
             minHeight: multiline ? 112 : 56,
             borderRadius: tokens.radius.field,
-            backgroundColor: colors["glass-fill"],
-            borderColor: colors["glass-edge"],
+            backgroundColor: colors.surface,
+            borderColor: colors["border-control"],
             paddingHorizontal: tokens.space["4"],
             gap: tokens.space["2"],
           },
         ]}
       >
-        {leading ? (
-          <Icon color={colors["on-sf-muted"]} name={leading} size="control" />
-        ) : null}
+        {typeof leading === "string" ? (
+          <Icon
+            color={colors["text-2"]}
+            name={leading as GlyphName}
+            size="control"
+          />
+        ) : (
+          leading
+        )}
         <DunaTextInput
           accessibilityLabel={label}
-          ref={inputRef}
-          keyboardAppearance="dark"
+          keyboardAppearance={scheme === "dark" ? "dark" : "light"}
           multiline={multiline}
-          placeholderTextColor={colors["on-sf-muted"]}
-          selectionColor={tokens.brand.dune}
+          placeholderTextColor={colors["text-3"]}
+          ref={inputRef}
+          selectionColor={colors.text}
           style={[
-            textStyleFor("phone-body", { color: colors["on-sf"] }),
+            textStyleFor("phone-body", { color: colors.text }),
             styles.input,
             {
               paddingVertical: multiline ? tokens.space["3"] : 0,
@@ -362,18 +628,14 @@ export function Note({
   readonly live?: boolean;
 }) {
   const { colors, tokens } = useTheme();
-  const color = tone === "strong" ? colors["on-sf"] : colors["on-sf-muted"];
+  const color = tone === "strong" ? colors.text : colors["text-2"];
   return (
     <View
       accessibilityLiveRegion={live ? "polite" : undefined}
       style={[styles.note, { gap: tokens.space["2"] }]}
     >
       <View style={styles.noteIcon}>
-        <Icon
-          color={tone === "strong" ? tokens.brand.dune : color}
-          name={icon}
-          size="inline"
-        />
+        <Icon color={color} name={icon} size="inline" />
       </View>
       <Text style={[styles.fill, { color }]} variant="phone-meta">
         {children}
@@ -382,63 +644,47 @@ export function Note({
   );
 }
 
-/** Where the person is: one dot per question, Dune up to the current one. */
-/** A thin bar under the header: how far through the questions. */
-export function ProgressBar({
-  count,
-  current,
-}: {
-  readonly count: number;
-  /** 0-based index of the question showing. */
-  readonly current: number;
-}) {
-  const { colors, tokens } = useTheme();
-  const share = Math.min(1, Math.max(0, (current + 1) / Math.max(1, count)));
-  return (
-    <View
-      accessibilityLabel={`Question ${current + 1} of ${count}`}
-      accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: count, now: current + 1 }}
-      accessible
-      style={[styles.bar, { backgroundColor: colors["glass-edge"] }]}
-    >
-      <View
-        style={[
-          styles.barFill,
-          { width: `${share * 100}%`, backgroundColor: tokens.brand.dune },
-        ]}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
+  row: { flexDirection: "row", alignItems: "center" },
+  top: {
+    minHeight: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  topSide: { flex: 1, minWidth: 48, flexDirection: "row" },
+  topEnd: { justifyContent: "flex-end" },
   action: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingHorizontal: 24,
     borderWidth: 1,
   },
-  choice: {
-    flexDirection: "row",
+  disc: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
-    gap: 12,
+    justifyContent: "center",
   },
   tick: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1.5,
   },
   chip: {
+    flexDirection: "row",
     minHeight: 48,
     minWidth: 56,
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   field: {
     flexDirection: "row",
@@ -448,44 +694,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, minHeight: 48 },
   note: { flexDirection: "row", alignItems: "flex-start" },
   noteIcon: { paddingTop: 1 },
-  bar: {
-    height: 3,
-    width: "100%",
-    maxWidth: 220,
-    borderRadius: 2,
-    overflow: "hidden",
-  },
-  barFill: { height: 3, borderRadius: 2 },
 });
-
-/**
- * A translucent pane over the flow's Night court surface (the same fill and
- * edge as the glass fields). The flow's `Surface` is the ground it sits on.
- */
-export function GlassPanel({
-  children,
-  compact = false,
-  style,
-}: {
-  readonly children: ReactNode;
-  readonly compact?: boolean;
-  readonly style?: StyleProp<ViewStyle>;
-}) {
-  const { colors, tokens } = useTheme();
-  return (
-    <View
-      style={[
-        {
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: colors["glass-edge"],
-          backgroundColor: colors["glass-fill"],
-          borderRadius: compact ? tokens.radius.field : tokens.radius.card,
-          padding: compact ? tokens.space["3"] : tokens.space["5"],
-        },
-        style,
-      ]}
-    >
-      {children}
-    </View>
-  );
-}

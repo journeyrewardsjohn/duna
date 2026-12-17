@@ -1,16 +1,14 @@
-import { StyleSheet, View } from "react-native";
 /**
  * About you on native: the typed date of birth (month, day, year) with the
  * number pad and iOS birthday autofill (`textContentType` birthdate month /
- * day / year), moving to the next field as each fills, never a calendar;
- * the one identity-check seam for pro claims; and a count-up for the
- * playing-history reveal.
+ * day / year), moving to the next field as each fills, never a calendar.
  */
-import { useReducedMotion, useTheme } from "@duna/ui/native";
-import { useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { useTheme } from "@duna/ui/native";
+import { useRef } from "react";
 import type { TextInputInstance } from "react-native";
 import { parseBirthDate, type BirthDateParts } from "./onboarding-model";
-import { GlassField, Note } from "./parts";
+import { Field, Note } from "./parts";
 
 export const EMPTY_BIRTH_DATE: BirthDateParts = {
   month: "",
@@ -43,7 +41,7 @@ export function BirthDateFields({
   return (
     <View style={{ gap: tokens.space["2"] }}>
       <View style={[styles.row, { gap: tokens.space["2"] }]}>
-        <GlassField
+        <Field
           autoComplete="birthdate-month"
           keyboardType="number-pad"
           label="Month"
@@ -55,7 +53,7 @@ export function BirthDateFields({
           textContentType="birthdateMonth"
           value={value.month}
         />
-        <GlassField
+        <Field
           autoComplete="birthdate-day"
           inputRef={dayRef}
           keyboardType="number-pad"
@@ -68,7 +66,7 @@ export function BirthDateFields({
           textContentType="birthdateDay"
           value={value.day}
         />
-        <GlassField
+        <Field
           autoComplete="birthdate-year"
           inputRef={yearRef}
           keyboardType="number-pad"
@@ -88,28 +86,6 @@ export function BirthDateFields({
       ) : null}
     </View>
   );
-}
-
-/** Counts from 0 to `target` once; reduced motion shows the number still. */
-export function useCountUp(target: number, durationMs = 900): number {
-  const reduceMotion = useReducedMotion();
-  const [value, setValue] = useState(reduceMotion ? target : 0);
-  useEffect(() => {
-    if (reduceMotion) {
-      setValue(target);
-      return;
-    }
-    let frame = 0;
-    const start = Date.now();
-    const tick = () => {
-      const t = Math.min(1, (Date.now() - start) / durationMs);
-      setValue(Math.round(target * (1 - (1 - t) ** 3)));
-      if (t < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [target, durationMs, reduceMotion]);
-  return value;
 }
 
 const styles = StyleSheet.create({

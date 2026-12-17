@@ -65,3 +65,4 @@ export {
   type ShareCardInput,
   type ShareMoment,
 } from "../../tideline/outcome/celebration-core";
+export { useCountUp, type CountUpOptions } from "./count-up";
